@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.21)
+project(criticality-shell VERSION 1.0.0 LANGUAGES CXX)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick)
+qt_standard_project_setup(REQUIRES 6.5)
+
+include(GNUInstallDirs)
+
+# Where things go on `cmake --install`. The defaults suit a system install
+# (`-DCMAKE_INSTALL_PREFIX=/usr`); override them to install per user.
+set(INSTALL_QMLDIR "${CMAKE_INSTALL_LIBDIR}/qt6/qml"
+    CACHE STRING "QML import directory for the Criticality module")
+set(INSTALL_QSCONFDIR "${CMAKE_INSTALL_SYSCONFDIR}/xdg/quickshell/criticality"
+    CACHE STRING "Quickshell config directory for the shell's QML")
+option(INSTALL_SHELL "Install the QML shell as well as the plugin" ON)
+
+add_subdirectory(plugin)
+
+if(INSTALL_SHELL)
+    install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
+    install(DIRECTORY assets components config modules services
+        DESTINATION "${INSTALL_QSCONFDIR}")
+endif()

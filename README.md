@@ -1,0 +1,268 @@
+# Criticality Shell
+
+A status bar for Hyprland, styled as a reactor control room. It's built on
+[Quickshell](https://quickshell.org) with a small C++/Qt plugin, and it's the
+desktop half of the
+[Criticality boot theme](https://github.com/taksyon/criticality-boot-theme)
+(GRUB, Plymouth, SDDM).
+
+The layout follows [Caelestia's shell](https://github.com/caelestia-dots/shell):
+a vertical bar on the left, a thin frame round the screen, and panels that
+slide out of the bar with concave fillets where they meet it.
+
+<p>
+  <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active window's title, a seven-segment clock and the SCRAM button">
+  <img src="docs/core-monitor.png" height="520" alt="The core monitor panel: k_eff readout, three gauges, and a strip chart of CPU load">
+</p>
+
+| | |
+|---|---|
+| ![Shift calendar and plant power control panels](docs/popouts.png) | ![The workspace rail mid-slide, an urgent workspace, and the special workspace](docs/workspaces.png) |
+
+## What's on the bar
+
+From top to bottom:
+
+| Entry | What it shows | Hover / click |
+|---|---|---|
+| `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor |
+| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber; the special workspace gets an amber **S** cell. | Click to go there, scroll to step, click **S** to toggle the special workspace |
+| `activeWindow` | Class and title, rotated up the bar. `NO LOAD` when nothing has focus. | Window details |
+| `spacer` | Pushes everything after it to the bottom. | |
+| `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
+| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, speaker, mic, network and Bluetooth, plus the battery as a control rod. | Panels for each; scroll a lamp to change volume |
+| `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
+| `power` | The SCRAM button. | Plant power control |
+
+### The reactor metaphor
+
+| On the panel | Is really |
+|---|---|
+| Thermal power | CPU use |
+| Core outlet | CPU package temperature |
+| Primary pressure | Memory in use |
+| Neutron flux | The CPU trace on the strip chart (last 3 minutes) |
+| k<sub>eff</sub> | Whether load is rising (> 1, *supercritical*), steady (1, *critical*) or falling (< 1, *subcritical*). It's the ratio of this sample's smoothed CPU to the last one's, which is how the effective multiplication factor of a real core works. |
+| Rods · cores | CPU cores and clock speed |
+| SCRAM | Shut down. Every session action needs a 0.9 s hold, so you can't trip the reactor by accident. |
+| Trip & restart / hot standby / cold standby / seal containment / end shift | Reboot / suspend / hibernate / lock / log out |
+
+## Install
+
+### NixOS with Home Manager
+
+```nix
+# flake.nix
+inputs.criticality-shell = {
+  url = "github:taksyon/criticality-shell";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# home.nix
+imports = [ inputs.criticality-shell.homeManagerModules.default ];
+
+programs.criticality-shell = {
+  enable = true;
+  # optional: written to ~/.config/criticality/shell.json
+  settings = {
+    bar.workspaces.shown = 8;
+    plant.unitName = "UNIT 02";
+  };
+};
+```
+
+This starts the bar as a systemd user service with your graphical session.
+To launch it from Hyprland instead, set `systemd.enable = false` and add
+`criticality-shell` to your autostart.
+
+Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
+`criticality-shell` command.
+
+The package bundles the plugin and JetBrains Mono, and points the shell at
+Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
+
+### Other distributions
+
+You need Quickshell 0.3 or newer, Qt 6.5 or newer (with the development
+headers), CMake, Ninja, and the
+[Material Symbols Rounded](https://github.com/google/material-design-icons/tree/master/variablefont)
+font.
+
+```bash
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+```
+
+```bash
+cmake --build build
+```
+
+```bash
+sudo cmake --install build
+```
+
+```bash
+quickshell -c criticality
+```
+
+That installs the plugin to `/usr/lib/qt6/qml/Criticality` and the shell to
+`/etc/xdg/quickshell/criticality`. If your distribution keeps QML modules
+elsewhere (`qtpaths6 --query QT_INSTALL_QML` says where), pass
+`-DINSTALL_QMLDIR=…` to match.
+
+### Hacking on it
+
+```bash
+nix develop
+```
+
+```bash
+cmake -B build -G Ninja && cmake --build build
+```
+
+```bash
+QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
+```
+
+Quickshell reloads QML when you save. Only changes to `plugin/` need a rebuild.
+
+## Configuration
+
+The shell reads `$XDG_CONFIG_HOME/criticality/shell.json` (or the file named by
+`$CRITICALITY_CONFIG`) and reloads it when it changes. Every key is optional:
+anything you leave out keeps its default. The defaults are:
+
+```jsonc
+{
+  "appearance": {
+    "scheme": "",               // a Caelestia scheme.json or "name hex" list; "" uses the bundled one
+    "font": "JetBrains Mono",
+    "iconFont": "Material Symbols Rounded",
+    "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
+    "animateCore": true         // spin the core and rings
+  },
+  "border": { "thickness": 8, "rounding": 14, "brackets": true },
+  "bar": {
+    "persistent": true,         // false: hide to a strip, slide out on hover
+    "width": 52,
+    "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
+    "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
+    "workspaces": { "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true },
+    "activeWindow": { "showClass": true, "maxLength": 320 },
+    "status": {
+      "lockKeys": true, "audio": true, "microphone": true, "kbLayout": false,
+      "network": true, "bluetooth": true, "battery": true
+    },
+    "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
+    "scroll": { "workspaces": true, "volume": true }
+  },
+  "plant": {
+    "interval": 2000,           // ms between samples
+    "sensor": "",               // e.g. "coretemp/Package id 0", "k10temp/Tctl", or a temp*_input path
+    "tempWarn": 85,             // °C: core outlet goes red and the core SCRAMs
+    "tempMax": 105,
+    "loadWarn": 0.85,
+    "unitName": "UNIT 01"
+  },
+  "session": {
+    "lock": ["loginctl", "lock-session"],
+    "logout": ["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\""],
+    "suspend": ["systemctl", "suspend"],
+    "hibernate": ["systemctl", "hibernate"],
+    "reboot": ["systemctl", "reboot"],
+    "shutdown": ["systemctl", "poweroff"],
+    "holdMs": 900
+  }
+}
+```
+
+### Colours
+
+The palette comes from your Caelestia scheme, in either format:
+
+- **`scheme.json`**: the file the Caelestia CLI writes, for example
+  `~/.local/state/caelestia/scheme.json`. If you point `appearance.scheme` at
+  it, the bar recolours itself whenever you switch schemes.
+- **A `name hex` list**: like `assets/scheme/criticality-dark.txt`, which is
+  the bundled default.
+
+The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
+Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
+`yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
+
+## Keybinds (IPC)
+
+The Nix package's `criticality-shell` command forwards to Quickshell, so it
+also takes Quickshell's subcommands:
+
+```bash
+criticality-shell ipc call bar toggle          # show/hide the bar
+```
+
+```bash
+criticality-shell ipc call bar open session    # open a panel
+```
+
+```bash
+criticality-shell ipc call bar close
+```
+
+If you installed with CMake, use `qs -c criticality ipc …` instead.
+
+The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
+`session`, `window` and `kblayout`. Bind them like any other command, e.g. in
+`hyprland.conf`:
+
+```ini
+bind = SUPER, Escape, exec, criticality-shell ipc call bar open session
+bind = SUPER, B, exec, criticality-shell ipc call bar toggle
+```
+
+In a Lua config, run the same commands from your exec binds.
+
+## Previewing without Hyprland
+
+`tools/fake-hyprland.py` serves enough of Hyprland's IPC socket for the bar to
+run under any wlroots compositor. It's how the screenshots above were taken,
+headless.
+
+```bash
+HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py serve &
+```
+
+```bash
+HYPRLAND_INSTANCE_SIGNATURE=fake QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
+```
+
+```bash
+HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
+```
+
+The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
+`title <text>`, `fullscreen` and `layout <name>`.
+
+## The plugin
+
+`plugin/` is a Qt Quick module, `Criticality`, holding the pieces QML is slow or
+awkward at:
+
+| Type | What it does |
+|---|---|
+| `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
+| `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
+| `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |
+| `HexCell` | A hexagon with ring, inner core and glow. |
+| `ArcGauge` | A 270° gauge with ticks, needle and warning band. |
+| `StripChart` | A chart recorder with grid, nominal line and fill. |
+
+## Credits
+
+- The core, ring and trefoil art and the colour scheme are from the
+  [Criticality boot theme](https://github.com/taksyon/criticality-boot-theme).
+- The layout and drawer design are after
+  [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.
+- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) is under the SIL
+  Open Font License (`assets/fonts/LICENSE-JetBrainsMono.txt`).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

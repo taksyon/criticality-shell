@@ -1,0 +1,30 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import qs.config
+
+// One frame + bar per screen.
+Variants {
+    model: Quickshell.screens
+
+    Scope {
+        id: scope
+
+        required property ShellScreen modelData
+        readonly property bool excluded: Config.bar.excludedScreens.includes(modelData.name)
+
+        Exclusions {
+            screen: scope.modelData
+            leftZone: win.exclusiveLeft
+            zone: win.exclusiveOther
+        }
+
+        ContentWindow {
+            id: win
+
+            screen: scope.modelData
+            barEnabled: !scope.excluded
+        }
+    }
+}

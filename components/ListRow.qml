@@ -1,0 +1,88 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.config
+import qs.services
+
+// One selectable line in a popout list (networks, devices, sinks).
+// `active` marks the current one with the panel's tab-and-wash treatment.
+Item {
+    id: root
+
+    property string icon
+    property string text
+    property string detail
+    property string trailing
+    property bool active
+    property bool busy
+    property color accent: Colours.coolant
+
+    signal clicked
+
+    implicitWidth: 300
+    implicitHeight: 34
+
+    Rectangle {
+        anchors.fill: parent
+        color: root.active ? Colours.alpha(root.accent, 0.1) : mouse.containsMouse && root.enabled ? Colours.plateRaised : "transparent"
+        border.color: root.active ? Colours.alpha(root.accent, 0.45) : "transparent"
+        border.width: 1
+    }
+    Rectangle {
+        visible: root.active
+        width: 2
+        height: parent.height
+        color: root.accent
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        spacing: 10
+
+        Icon {
+            visible: root.icon.length > 0
+            text: root.icon
+            size: 17
+            fill: root.active ? 1 : 0
+            color: root.active ? root.accent : root.enabled ? Colours.label : Colours.engraving
+        }
+        Column {
+            Layout.fillWidth: true
+            spacing: 1
+
+            Txt {
+                width: parent.width
+                text: root.text
+                elide: Text.ElideRight
+                color: root.active ? Colours.bright : root.enabled ? Colours.text : Colours.engraving
+            }
+            Txt {
+                visible: text.length > 0
+                width: parent.width
+                text: root.detail
+                elide: Text.ElideRight
+                label: true
+                font.pixelSize: Tokens.font.tiny
+                color: root.active ? root.accent : Colours.engraving
+            }
+        }
+        Txt {
+            visible: text.length > 0
+            text: root.busy ? "· · ·" : root.trailing
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            color: root.active ? root.accent : Colours.engraving
+        }
+    }
+
+    MouseArea {
+        id: mouse
+
+        anchors.fill: parent
+        hoverEnabled: true
+        enabled: root.enabled
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
+    }
+}

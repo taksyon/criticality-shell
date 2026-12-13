@@ -1,0 +1,66 @@
+import QtQuick
+import qs.config
+import qs.services
+
+// A segmented bar, like the rod-withdrawal track on the boot screens.
+// `value` 0..1 lights that share of the cells. With `interactive`, click or
+// drag to set a value (emitted through `moved`); the wheel nudges it.
+Item {
+    id: root
+
+    property real value: 0
+    property int cells: 24
+    property color colour: Colours.coolant
+    property color offColour: Colours.surface0
+    property real gap: 2
+    property bool vertical: false
+    property bool interactive: false
+    property real step: 0.05
+    // over-range (e.g. volume above 100%) lights the tail in this colour
+    property color overColour: Colours.hazard
+    property real overFrom: 1.0
+
+    signal moved(real value)
+
+    implicitWidth: vertical ? 10 : 240
+    implicitHeight: vertical ? 120 : 10
+
+    Repeater {
+        model: root.cells
+
+        Rectangle {
+            required property int index
+            readonly property real cellSize: ((root.vertical ? root.height : root.width) - root.gap * (root.cells - 1)) / root.cells
+            readonly property real threshold: (index + 0.5) / root.cells
+            readonly property bool on: root.value >= threshold - 0.5 / root.cells + 0.0001
+
+            x: root.vertical ? 0 : index * (cellSize + root.gap)
+            y: root.vertical ? root.height - (index + 1) * cellSize - index * root.gap : 0
+            width: root.vertical ? root.width : cellSize
+            height: root.vertical ? cellSize : root.height
+            color: on ? (threshold > root.overFrom ? root.overColour : root.colour) : root.offColour
+
+            Behavior on color {
+                CAnim { duration: Tokens.anim.fast }
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.interactive
+        cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+        function valueAt(m): real {
+            const f = root.vertical ? 1 - m.y / root.height : m.x / root.width;
+            return Math.max(0, Math.min(1, f));
+        }
+
+        onPressed: m => root.moved(valueAt(m))
+        onPositionChanged: m => {
+            if (pressed)
+                root.moved(valueAt(m));
+        }
+        onWheel: w => root.moved(Math.max(0, Math.min(1, root.value + (w.angleDelta.y > 0 ? root.step : -root.step))))
+    }
+}

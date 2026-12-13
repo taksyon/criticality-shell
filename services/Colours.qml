@@ -1,0 +1,153 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+
+// The Criticality palette. Defaults are built in; a Caelestia scheme file
+// (scheme.json, or the plain "name hex" list Caelestia exports) overrides
+// any colour it names, and is watched for changes.
+//
+// Two vocabularies are exposed, as in the scheme: Material roles (primary,
+// surfaceContainer, outlineVariant, ...) and Catppuccin-style names (red,
+// teal, base, surface1, ...). Components mostly use the short aliases at the
+// bottom (accent, coolant, hazard, plate, edge, ...).
+Singleton {
+    id: root
+
+    readonly property string defaultScheme: Quickshell.shellDir + "/assets/scheme/criticality-dark.txt"
+    readonly property string schemePath: Config.appearance.scheme || defaultScheme
+
+    // name -> "#rrggbb", from the scheme file (re-parsed whenever it changes)
+    readonly property var scheme: parse(schemeFile.text())
+
+    function pick(name: string, fallback: color): color {
+        const v = scheme[name];
+        return v ? v : fallback;
+    }
+
+    // Material roles. The on* roles get Caelestia's m3 prefix: QML reads any
+    // property named on<Capital> as a signal handler.
+    readonly property color primary: pick("primary", "#ff474c")
+    readonly property color m3onPrimary: pick("onPrimary", "#2b0607")
+    readonly property color primaryContainer: pick("primaryContainer", "#361314")
+    readonly property color m3onPrimaryContainer: pick("onPrimaryContainer", "#f9f9f7")
+    readonly property color inversePrimary: pick("inversePrimary", "#cc3a3e")
+    readonly property color secondary: pick("secondary", "#4fd8c4")
+    readonly property color secondaryContainer: pick("secondaryContainer", "#152f2b")
+    readonly property color m3onSecondaryContainer: pick("onSecondaryContainer", "#8ce8db")
+    readonly property color tertiary: pick("tertiary", "#ffb547")
+    readonly property color tertiaryContainer: pick("tertiaryContainer", "#362813")
+    readonly property color m3onTertiaryContainer: pick("onTertiaryContainer", "#ffcf85")
+    readonly property color error: pick("error", "#ff6b6f")
+    readonly property color errorContainer: pick("errorContainer", "#4a0000")
+    readonly property color success: pick("success", "#a3e635")
+    readonly property color background: pick("background", "#000000")
+    readonly property color surface: pick("surface", "#000000")
+    readonly property color surfaceContainerLow: pick("surfaceContainerLow", "#070707")
+    readonly property color surfaceContainer: pick("surfaceContainer", "#0f0f0f")
+    readonly property color surfaceContainerHigh: pick("surfaceContainerHigh", "#141414")
+    readonly property color surfaceContainerHighest: pick("surfaceContainerHighest", "#21262d")
+    readonly property color m3onSurface: pick("onSurface", "#c9d1d9")
+    readonly property color m3onSurfaceVariant: pick("onSurfaceVariant", "#8b949e")
+    readonly property color outline: pick("outline", "#6e7681")
+    readonly property color outlineVariant: pick("outlineVariant", "#30363d")
+    readonly property color shadow: pick("shadow", "#000000")
+
+    // named colours
+    readonly property color red: pick("red", "#ff474c")
+    readonly property color maroon: pick("maroon", "#cc3a3e")
+    readonly property color pink: pick("pink", "#ff6b6f")
+    readonly property color peach: pick("peach", "#ff8f4a")
+    readonly property color yellow: pick("yellow", "#ffb547")
+    readonly property color green: pick("green", "#a3e635")
+    readonly property color teal: pick("teal", "#4fd8c4")
+    readonly property color sky: pick("sky", "#8ce8db")
+    readonly property color blue: pick("blue", "#6c8cff")
+    readonly property color sapphire: pick("sapphire", "#99b0ff")
+    readonly property color mauve: pick("mauve", "#b48cff")
+    readonly property color lavender: pick("lavender", "#cfb3ff")
+    readonly property color rosewater: pick("rosewater", "#e6d49a")
+    readonly property color flamingo: pick("flamingo", "#c9a36b")
+    readonly property color text: pick("text", "#c9d1d9")
+    readonly property color subtext1: pick("subtext1", "#b1bac4")
+    readonly property color subtext0: pick("subtext0", "#8b949e")
+    readonly property color overlay2: pick("overlay2", "#7d8590")
+    readonly property color overlay1: pick("overlay1", "#6e7681")
+    readonly property color overlay0: pick("overlay0", "#484f58")
+    readonly property color surface2: pick("surface2", "#30363d")
+    readonly property color surface1: pick("surface1", "#21262d")
+    readonly property color surface0: pick("surface0", "#141414")
+    readonly property color base: pick("base", "#070707")
+    readonly property color mantle: pick("mantle", "#030303")
+    readonly property color crust: pick("crust", "#000000")
+
+    // control-room aliases
+    readonly property color frame: crust                 // the screen border and the bar
+    readonly property color plate: base                  // panels and plates
+    readonly property color plateRaised: surfaceContainer
+    readonly property color edge: surface1               // 1px panel borders
+    readonly property color edgeStrong: surface2
+    readonly property color engraving: overlay0          // dim labels, unlit lamps
+    readonly property color label: subtext0
+    readonly property color bright: m3onPrimaryContainer   // the brightest text
+    readonly property color accent: primary              // criticality red
+    readonly property color accentDim: inversePrimary
+    readonly property color coolant: secondary           // teal / Cherenkov
+    readonly property color hazard: tertiary             // amber
+    readonly property color uranium: success             // uranium glass green
+    readonly property color ion: mauve                   // violet
+
+    function alpha(c: color, a: real): color {
+        return Qt.rgba(c.r, c.g, c.b, a);
+    }
+
+    // a dark lamp housing tinted with `c`, for lit annunciator windows
+    function lampFill(c: color): color {
+        return Qt.rgba(c.r, c.g, c.b, 0.16);
+    }
+
+    function parse(text: string): var {
+        const out = {};
+        const hex = v => {
+            v = String(v).trim().replace(/^#/, "");
+            return /^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v) ? "#" + v : null;
+        };
+        const trimmed = text.trim();
+        if (trimmed.startsWith("{")) {
+            // Caelestia's scheme.json: { "colours": { "primary": "ff474c", ... } }
+            try {
+                const json = JSON.parse(trimmed);
+                const colours = json.colours ?? json.colors ?? json;
+                for (const k in colours) {
+                    const h = hex(colours[k]);
+                    if (h)
+                        out[k] = h;
+                }
+            } catch (e) {
+                console.warn("Colours: could not parse", root.schemePath, e);
+            }
+        } else {
+            for (const line of trimmed.split("\n")) {
+                const parts = line.trim().split(/\s+/);
+                if (parts.length < 2)
+                    continue;
+                const h = hex(parts[1]);
+                if (h)
+                    out[parts[0]] = h;
+            }
+        }
+        return out;
+    }
+
+    FileView {
+        id: schemeFile
+
+        path: root.schemePath
+        watchChanges: true
+        blockLoading: true
+        onFileChanged: reload()
+        onLoadFailed: err => console.warn("Colours: no scheme at", root.schemePath, "- using the built-in palette")
+    }
+}

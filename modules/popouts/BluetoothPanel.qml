@@ -1,0 +1,91 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Bluetooth
+import qs.config
+import qs.services
+import qs.components
+
+// BLUETOOTH: adapter power, a scan switch, and devices (connected first,
+// then paired, then the rest). Click a device to connect or disconnect.
+Panel {
+    id: root
+
+    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+    readonly property var devices: Bluetooth.devices.values.slice().sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
+
+    title: "Bluetooth"
+    tag: root.adapter?.name ?? "NO ADAPTER"
+    accent: Colours.blue
+
+    ColumnLayout {
+        width: 320
+        spacing: 10
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Icon {
+                text: root.adapter?.enabled ? "bluetooth" : "bluetooth_disabled"
+                fill: 1
+                size: 22
+                color: root.adapter?.enabled ? Colours.blue : Colours.engraving
+            }
+            Txt {
+                Layout.fillWidth: true
+                text: root.adapter?.enabled ? (root.adapter.discovering ? "SCANNING…" : root.devices.filter(d => d.connected).length + " CONNECTED") : "POWERED DOWN"
+                label: true
+                color: root.adapter?.enabled ? Colours.text : Colours.engraving
+            }
+            KeySwitch {
+                visible: !!root.adapter?.enabled
+                checked: !!root.adapter?.discovering
+                onText: "SCAN"
+                offText: "SCAN"
+                colour: Colours.blue
+                onToggled: c => root.adapter.discovering = c
+            }
+            KeySwitch {
+                checked: !!root.adapter?.enabled
+                colour: Colours.blue
+                onToggled: c => {
+                    if (root.adapter)
+                        root.adapter.enabled = c;
+                }
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+            visible: list.count > 0
+        }
+
+        Repeater {
+            id: list
+
+            model: root.adapter?.enabled ? root.devices.slice(0, 8) : []
+
+            ListRow {
+                required property BluetoothDevice modelData
+
+                Layout.fillWidth: true
+                icon: modelData.icon.includes("headset") || modelData.icon.includes("audio") ? "headphones" : modelData.icon.includes("phone") ? "smartphone" : modelData.icon.includes("input") ? "keyboard" : "bluetooth"
+                text: modelData.name || modelData.address
+                detail: modelData.connected ? "CONNECTED" : modelData.pairing ? "PAIRING" : modelData.paired ? "PAIRED" : "AVAILABLE"
+                trailing: modelData.batteryAvailable ? Math.round(modelData.battery * 100) + "%" : ""
+                active: modelData.connected
+                busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
+                accent: Colours.blue
+                onClicked: {
+                    if (modelData.connected)
+                        modelData.disconnect();
+                    else
+                        modelData.connect();
+                }
+            }
+        }
+    }
+}

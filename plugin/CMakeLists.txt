@@ -1,0 +1,37 @@
+# Criticality QML module: native pieces of the shell.
+#   PlantMonitor  CPU / memory / temperature / load, read from /proc and /sys
+#   LockKeys      Caps Lock / Num Lock from the keyboard LEDs (any compositor)
+#   SevenSegment  slanted 7-segment LED display with a blurred glow
+#   HexCell       one hexagonal fuel assembly (workspace cell) with glow
+#   ArcGauge      270 degree analogue dial
+#   StripChart    scrolling chart recorder
+
+qt_add_qml_module(criticality
+    URI Criticality
+    VERSION 1.0
+    # the plugin is the backing library: one .so to install
+    PLUGIN_TARGET criticality
+    OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Criticality"
+    SOURCES
+        src/glow.h src/glow.cpp
+        src/plantmonitor.h src/plantmonitor.cpp
+        src/lockkeys.h src/lockkeys.cpp
+        src/sevensegment.h src/sevensegment.cpp
+        src/hexcell.h src/hexcell.cpp
+        src/arcgauge.h src/arcgauge.cpp
+        src/stripchart.h src/stripchart.cpp
+)
+
+target_compile_features(criticality PRIVATE cxx_std_20)
+target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(criticality PRIVATE Qt6::Quick)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+install(TARGETS criticality
+    LIBRARY DESTINATION "${INSTALL_QMLDIR}/Criticality")
+install(FILES
+    "${CMAKE_BINARY_DIR}/qml/Criticality/qmldir"
+    "${CMAKE_BINARY_DIR}/qml/Criticality/criticality.qmltypes"
+    DESTINATION "${INSTALL_QMLDIR}/Criticality")
