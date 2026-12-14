@@ -28,10 +28,13 @@ Item {
     Txt {
         anchors.centerIn: parent
         visible: !root.hasArt
-        text: "NO SIGNAL"
+        // stacked in a small window, one line in a large one
+        text: root.width < 140 ? "NO\nSIGNAL" : "NO SIGNAL"
+        horizontalAlignment: Text.AlignHCenter
+        lineHeight: 1.3
         label: true
         color: Colours.engraving
-        font.letterSpacing: Tokens.font.trackingWide
+        font.letterSpacing: root.width < 140 ? Tokens.font.tracking : Tokens.font.trackingWide
     }
 
     Image {

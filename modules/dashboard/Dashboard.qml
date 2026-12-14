@@ -224,6 +224,7 @@ Item {
             // arrives as horizontal scrolling; this sits on top, takes only
             // that, and lets every other wheel and click through. One page
             // per swipe: the swipe has to stop before it can turn another.
+            // It turns after dashboard.swipeDistance px of scrolling.
             MouseArea {
                 id: swipe
 
@@ -248,7 +249,7 @@ Item {
                     // delta is the fingers going left.
                     const left = d < 0;
                     travel += left ? Math.abs(d) : -Math.abs(d);
-                    if (Math.abs(travel) >= 90) {
+                    if (Math.abs(travel) >= Math.max(5, Config.dashboard.swipeDistance)) {
                         // a swipe stops at the first and last page
                         root.tab = Math.max(0, Math.min(ShellState.dashboardTabs.length - 1, root.tab + (travel > 0 ? 1 : -1)));
                         spent = true;

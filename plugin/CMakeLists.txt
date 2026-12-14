@@ -7,6 +7,7 @@
 #   StripChart    scrolling chart recorder
 #   LogindSession logind's Lock / Unlock / PrepareForSleep, for the lock screen
 #   Telemetry     network throughput, filesystems and GPUs, for the dashboard
+#   Snapshot      crops and saves a grab of the frozen screen (screenshots)
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -24,6 +25,7 @@ qt_add_qml_module(criticality
         src/stripchart.h src/stripchart.cpp
         src/logindsession.h src/logindsession.cpp
         src/telemetry.h src/telemetry.cpp
+        src/snapshot.h src/snapshot.cpp
 )
 
 target_compile_features(criticality PRIVATE cxx_std_20)

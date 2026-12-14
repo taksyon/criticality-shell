@@ -66,7 +66,7 @@ Item {
             text: root.auth.phase === "prompt" ? "RESPONSE" : "PASSKEY"
             label: true
             color: Colours.engraving
-            font.pixelSize: 12 * root.u
+            font.pixelSize: Tokens.font.px(12) * root.u
             font.letterSpacing: 3.4 * root.u
         }
         Rectangle {
@@ -147,7 +147,7 @@ Item {
             visible: root.count > root.maxRods
             text: "+" + (root.count - root.maxRods)
             color: Colours.hazard
-            font.pixelSize: 13 * root.u
+            font.pixelSize: Tokens.font.px(13) * root.u
             font.weight: Font.Bold
         }
 
@@ -165,7 +165,7 @@ Item {
                     prompt: "AWAITING RESPONSE"
                 })[root.auth.phase] ?? "LOAD PASSKEY"
             color: root.auth.fault ? Colours.accent : root.auth.phase === "granted" ? Colours.uranium : root.auth.phase === "checking" ? Colours.coolant : Colours.edgeStrong
-            font.pixelSize: 13 * root.u
+            font.pixelSize: Tokens.font.px(13) * root.u
             font.letterSpacing: 3.4 * root.u
         }
     }

@@ -41,7 +41,7 @@ Item {
             visible: img.status !== Image.Ready
             text: (root.realName || root.user || "?").charAt(0).toUpperCase()
             color: Colours.accent
-            font.pixelSize: 48
+            font.pixelSize: Tokens.font.px(48)
             font.weight: Font.ExtraBold
         }
         Image {
@@ -113,14 +113,14 @@ Item {
             elide: Text.ElideRight
             text: (root.realName || root.user).toUpperCase()
             color: Colours.bright
-            font.pixelSize: 26
+            font.pixelSize: Tokens.font.px(26)
             font.weight: Font.Bold
             font.letterSpacing: 2
         }
         Txt {
             text: "ID  " + root.user
             color: Colours.coolant
-            font.pixelSize: 14
+            font.pixelSize: Tokens.font.px(14)
             font.letterSpacing: 2
         }
     }

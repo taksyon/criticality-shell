@@ -147,7 +147,7 @@ Item {
                     elide: Text.ElideRight
                     text: root.player ? (root.player.trackTitle || "UNTITLED") : "NO FEED ON ANY CHANNEL"
                     color: root.player ? Colours.bright : Colours.engraving
-                    font.pixelSize: 20
+                    font.pixelSize: Tokens.font.px(20)
                     font.weight: Font.Bold
                 }
                 Txt {

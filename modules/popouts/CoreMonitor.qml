@@ -43,7 +43,7 @@ Panel {
                         Txt {
                             text: "k"
                             color: Colours.label
-                            font.pixelSize: 26
+                            font.pixelSize: Tokens.font.px(26)
                             font.italic: true
                         }
                         Txt {
@@ -51,7 +51,7 @@ Panel {
                             anchors.bottomMargin: -2
                             text: "eff"
                             color: Colours.label
-                            font.pixelSize: 13
+                            font.pixelSize: Tokens.font.px(13)
                         }
                     }
                     Item {
@@ -60,7 +60,7 @@ Panel {
                     Txt {
                         text: Plant.keff.toFixed(3)
                         color: Plant.regimeColour
-                        font.pixelSize: 34
+                        font.pixelSize: Tokens.font.px(34)
                         font.weight: Font.Bold
                     }
                 }
@@ -245,7 +245,7 @@ Panel {
             Txt {
                 text: g.readout
                 color: dial.hot ? Colours.hazard : Colours.bright
-                font.pixelSize: 17
+                font.pixelSize: Tokens.font.px(17)
                 font.weight: Font.Bold
             }
             Txt {

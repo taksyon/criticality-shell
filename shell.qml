@@ -11,6 +11,7 @@ import qs.services
 import qs.config
 import qs.modules.drawers
 import qs.modules.lock
+import qs.modules.shutter
 
 ShellRoot {
     id: root
@@ -53,6 +54,8 @@ ShellRoot {
     }
 
     Drawers {}
+
+    Shutter {}
 
     LazyLoader {
         active: Config.lock.enabled

@@ -32,6 +32,12 @@ Item {
     property list<real> txHistory: []
     property list<real> gpuHistory: []
     readonly property int historyLength: 60
+    // the cores and the flux recorder beside them share a height: enough
+    // for a readable channel per core, when the cores get channels
+    readonly property real cpuHeight: {
+        const n = Plant.monitor.coreUsage.length;
+        return n > 0 && n <= 12 ? Math.max(92, n * (Tokens.font.tiny + 4) + (n - 1) * 2) : 92;
+    }
     readonly property real netPeak: Math.max(64 * 1024, ...rxHistory, ...txHistory) * 1.15
 
     implicitHeight: panel.implicitHeight
@@ -81,16 +87,22 @@ Item {
 
         Item {
             width: parent.width
-            height: 12
+            height: Tokens.font.small + 4
 
             Txt {
+                width: parent.width - traceValue.implicitWidth - 10
+                anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.title
+                elide: Text.ElideRight
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
             }
             Txt {
+                id: traceValue
+
                 anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.value
                 color: parent.parent.colour
                 font.pixelSize: Tokens.font.small
@@ -122,15 +134,21 @@ Item {
 
         Item {
             width: parent.width
-            height: 14
+            height: Tokens.font.small + 6
 
             Txt {
+                width: parent.width - sectionValue.implicitWidth - 10
+                anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.title
+                elide: Text.ElideRight
                 label: true
                 font.pixelSize: Tokens.font.tiny
             }
             Txt {
+                id: sectionValue
+
                 anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.value
                 color: parent.parent.valueColour
                 font.pixelSize: Tokens.font.small
@@ -230,22 +248,98 @@ Item {
                 width: parent.width
                 spacing: 24
 
+                // Up to 12 cores, each core gets its own channel on a
+                // multichannel recorder: its load over time, one strip per
+                // core. More than that and the strips would be slivers, so
+                // the cores stand as a row of fuel rods, widened to fill.
                 Section {
+                    id: cores
+
+                    readonly property var load: Plant.monitor.coreUsage
+                    readonly property int count: load.length
+                    readonly property bool channels: count > 0 && count <= 12
+                    readonly property real channelHeight: (root.cpuHeight - (count - 1) * 2) / Math.max(1, count)
+
                     width: (parent.width - 24) / 2
                     title: "FUEL ASSEMBLIES · " + Plant.monitor.coreCount + " CORES"
                     value: Plant.monitor.cpuFrequency > 0 ? (Plant.monitor.cpuFrequency / 1000).toFixed(2) + " GHz" : ""
 
+                    Column {
+                        id: channelStack
+
+                        visible: cores.channels
+                        width: parent.width
+                        spacing: 2
+
+                        Repeater {
+                            model: cores.channels ? cores.count : 0
+
+                            Item {
+                                id: channel
+
+                                required property int index
+                                readonly property real load: cores.load[index] ?? 0
+                                readonly property bool hot: load > Config.plant.loadWarn
+
+                                width: channelStack.width
+                                height: cores.channelHeight
+
+                                Txt {
+                                    id: channelName
+
+                                    width: Tokens.font.px(26)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "C" + channel.index.toString().padStart(2, "0")
+                                    label: true
+                                    color: channel.hot ? Colours.accent : Colours.engraving
+                                    font.pixelSize: Tokens.font.tiny
+                                    font.letterSpacing: 0.5
+                                }
+                                StripChart {
+                                    x: channelName.width + 6
+                                    width: parent.width - x - channelLoad.width - 8
+                                    height: parent.height
+                                    capacity: Plant.fluxCapacity
+                                    lo: 0
+                                    hi: 1
+                                    samples: Plant.coreFlux[channel.index] ?? []
+                                    filled: true
+                                    color: channel.hot ? Colours.accent : root.cpuColour
+                                    penColor: channel.hot ? Colours.pink : Colours.sky
+                                    gridColor: Colours.surface0
+                                    gridRows: 1
+                                    gridColumns: 15
+                                    backgroundColor: Colours.mantle
+                                    borderColor: Colours.edge
+                                    lineWidth: 1
+                                }
+                                Txt {
+                                    id: channelLoad
+
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Tokens.font.px(30)
+                                    horizontalAlignment: Text.AlignRight
+                                    text: Math.round(channel.load * 100) + "%"
+                                    color: channel.hot ? Colours.accent : root.cpuColour
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                            }
+                        }
+                    }
+
                     Row {
                         id: rods
 
-                        readonly property var load: Plant.monitor.coreUsage
-                        readonly property real rodWidth: Math.max(4, Math.min(14, (width - load.length * 3) / Math.max(1, load.length)))
+                        readonly property real rodWidth: Math.max(4, Math.min(24, (width - cores.count * 3) / Math.max(1, cores.count)))
+
+                        visible: !cores.channels
                         width: parent.width
                         spacing: 3
-                        height: 92
+                        height: root.cpuHeight
 
                         Repeater {
-                            model: rods.load.length
+                            model: cores.channels ? 0 : cores.count
 
                             Column {
                                 required property int index
@@ -255,18 +349,20 @@ Item {
                                 RodBar {
                                     vertical: true
                                     width: rods.rodWidth
-                                    height: 78
+                                    height: rods.height - 3 - rodLabel.height
                                     cells: 12
                                     gap: 1
-                                    value: rods.load[index] ?? 0
-                                    colour: (rods.load[index] ?? 0) > Config.plant.loadWarn ? Colours.accent : root.cpuColour
+                                    value: cores.load[index] ?? 0
+                                    colour: (cores.load[index] ?? 0) > Config.plant.loadWarn ? Colours.accent : root.cpuColour
                                 }
                                 Txt {
+                                    id: rodLabel
+
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: index
                                     label: true
                                     color: Colours.engraving
-                                    font.pixelSize: 7
+                                    font.pixelSize: Tokens.font.px(9)
                                     font.letterSpacing: 0
                                 }
                             }
@@ -281,7 +377,7 @@ Item {
 
                     StripChart {
                         width: parent.width
-                        height: 92
+                        height: root.cpuHeight
                         capacity: Plant.fluxCapacity
                         lo: 0
                         hi: 1
@@ -325,7 +421,7 @@ Item {
                     }
                     Item {
                         width: parent.width
-                        height: 12
+                        height: Tokens.font.small + 4
 
                         Txt {
                             text: "OUTFLOW"
@@ -377,7 +473,7 @@ Item {
 
                             Item {
                                 width: parent.width
-                                height: 12
+                                height: Tokens.font.small + 4
 
                                 Txt {
                                     width: 150
@@ -435,7 +531,7 @@ Item {
 
                             Item {
                                 width: parent.width
-                                height: 14
+                                height: Tokens.font.small + 6
 
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter

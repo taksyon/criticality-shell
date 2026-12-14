@@ -21,6 +21,7 @@ Singleton {
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
+    readonly property alias screenshot: adapter.screenshot
 
     FileView {
         path: root.path
@@ -40,6 +41,8 @@ Singleton {
                 // app names in the launcher. DejaVu Sans is the proportional
                 // sibling of DejaVu Sans Mono, which Hack is drawn from
                 property string sansFont: "DejaVu Sans"
+                // multiplies every text size; 1.15 is 15% larger
+                property real fontScale: 1
                 property string iconFont: "Material Symbols Rounded"
                 // multiplies every animation duration; 0 turns them off
                 property real animationSpeed: 1
@@ -123,6 +126,9 @@ Singleton {
                 property bool enabled: true
                 // open when the pointer touches the top edge above it
                 property bool showOnHover: true
+                // how far a two-finger sideways swipe goes before it turns
+                // the page, in px of scrolling
+                property real swipeDistance: 45
 
                 property JsonObject weather: JsonObject {
                     // "" locates you by IP (ip-api.com); "lat,lon"; or a
@@ -176,6 +182,17 @@ Singleton {
                 // output that gets the operator console, e.g. "DP-3"; ""
                 // uses the focused monitor. Other screens get the core.
                 property string consoleScreen: ""
+            }
+
+            property JsonObject screenshot: JsonObject {
+                // where shots are saved; "" is Screenshots/ in the XDG
+                // pictures directory. Takes a leading ~
+                property string directory: ""
+                // also put the image on the clipboard (wl-copy)
+                property bool clipboard: true
+                // opened with the saved file's path appended, e.g.
+                // ["swappy", "-f"]; [] opens nothing
+                property list<string> editor: []
             }
         }
     }

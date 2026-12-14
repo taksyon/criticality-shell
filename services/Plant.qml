@@ -31,6 +31,8 @@ Singleton {
     property list<real> flux: []
     // memory in use, 0..1, on the same clock as the flux
     property list<real> pressureTrace: []
+    // each core's load, 0..1, on the same clock: one list per core
+    property var coreFlux: []
     readonly property int fluxCapacity: 90
 
     readonly property bool overTemp: hasTemperature && temperature >= Config.plant.tempWarn
@@ -69,6 +71,15 @@ Singleton {
             while (p.length > root.fluxCapacity)
                 p.shift();
             root.pressureTrace = p;
+
+            const cores = coreUsage;
+            root.coreFlux = cores.map((u, i) => {
+                const c = (root.coreFlux[i] ?? []).slice();
+                c.push(u);
+                while (c.length > root.fluxCapacity)
+                    c.shift();
+                return c;
+            });
         }
     }
 }

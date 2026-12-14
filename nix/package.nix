@@ -9,6 +9,8 @@
   material-symbols,
   dejavu_fonts,
   brightnessctl,
+  wl-clipboard,
+  libnotify,
 }:
 stdenv.mkDerivation {
   pname = "criticality-shell";
@@ -53,7 +55,13 @@ stdenv.mkDerivation {
     makeWrapper ${lib.getExe quickshell} $out/bin/crit-shell \
       --prefix QML_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
       --prefix QML2_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
-      --suffix PATH : ${lib.makeBinPath [ brightnessctl ]} \
+      --suffix PATH : ${
+        lib.makeBinPath [
+          brightnessctl
+          wl-clipboard
+          libnotify
+        ]
+      } \
       --set-default CRITICALITY_SANS_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"

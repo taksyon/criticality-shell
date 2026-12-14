@@ -87,6 +87,7 @@ Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 
 The package bundles the plugin and JetBrains Mono, and points the shell at
 DejaVu Sans and Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
+It also brings `brightnessctl`, `wl-copy` and `notify-send` for the shell to run.
 
 ### Other distributions
 
@@ -94,7 +95,8 @@ You need Quickshell 0.3 or newer, Qt 6.5 or newer (with the development
 headers), CMake, Ninja, and the
 [Material Symbols Rounded](https://github.com/google/material-design-icons/tree/master/variablefont)
 font. For the brightness gauge to set the backlight, have `brightnessctl` on
-your `PATH` (the Nix package brings its own).
+your `PATH` (the Nix package brings its own); for screenshots on the clipboard,
+`wl-copy` (wl-clipboard).
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -146,6 +148,7 @@ anything you leave out keeps its default. The defaults are:
     "font": "JetBrains Mono",
     "sansFont": "DejaVu Sans",  // app names in the launcher
     "iconFont": "Material Symbols Rounded",
+    "fontScale": 1,             // multiplies every text size, e.g. 1.15
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "animateCore": true         // spin the core and rings
   },
@@ -185,6 +188,7 @@ anything you leave out keeps its default. The defaults are:
   "dashboard": {
     "enabled": true,
     "showOnHover": true,        // touch the top edge to lower it
+    "swipeDistance": 45,        // px of two-finger sideways scrolling that turns a page
     "weather": {
       "location": "",           // "" locates by IP; "lat,lon"; or a place name
       "fahrenheit": false,      // weather only; the performance page stays in °C
@@ -211,9 +215,18 @@ anything you leave out keeps its default. The defaults are:
     "pamService": "",           // "" uses assets/pam.d/criticality; a name uses /etc/pam.d/<name>
     "avatar": "",               // "" tries ~/.face, then AccountsService's icon
     "consoleScreen": ""         // output for the operator console; "" is the focused one
+  },
+  "screenshot": {
+    "directory": "",            // "" is Screenshots/ in your XDG pictures directory
+    "clipboard": true,          // also copy the image (wl-copy)
+    "editor": []                // opened with the file appended, e.g. ["swappy", "-f"]
   }
 }
 ```
+
+Text sizes are logical pixels, so they follow your monitor scale. The default
+body text is 14 px and the smallest labels 11 px, the usual desktop sizes; set
+`appearance.fontScale` if that reads too small or too large on your screens.
 
 ### Colours
 
@@ -244,7 +257,7 @@ pages as Caelestia's dashboard, as control-room instruments:
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
 | **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
-| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a rod per core, the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
+| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 
 Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
@@ -256,8 +269,9 @@ hex knob or click a page key to change page with the mouse, or call
 and `criticality:dashboardPrev`).
 
 On a touchpad, swipe two fingers left or right over it to turn the page
-(fingers left for the next one), one page per swipe. This assumes natural
-scrolling, the touchpad default, since Hyprland doesn't tell the shell.
+(fingers left for the next one), one page per swipe, once the swipe has gone
+`dashboard.swipeDistance` px. This assumes natural scrolling, the touchpad
+default, since Hyprland doesn't tell the shell.
 
 Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
 `dashboard.weather.location` empty, the shell finds you from your public IP
@@ -329,6 +343,20 @@ The password check uses PAM: `assets/pam.d/criticality` is the account
 password alone (`pam_unix`). Set `lock.pamService` to use one of the system's
 services instead, for a fingerprint reader say.
 
+## Screenshots
+
+Press the shortcut (`criticality:screenshot`) and the shutter arms: every
+screen is copied once and the copy laid over everything, so what you were
+looking at holds still (a menu, a tooltip, a frame of video) while you pick
+what to keep. Drag out a region, click a window (the one under the pointer is
+sighted as you move), or press Enter for the whole screen; Space takes what's
+sighted. Esc, a right click or the shortcut again puts the shutter away.
+
+The shot is cut from the frozen copy at full resolution, saved to
+`screenshot.directory` as `Screenshot_<date>_<time>.png`, and copied to the
+clipboard. With a notification daemon running you get a notification; set
+`screenshot.editor` to open each shot in an editor.
+
 ## Keybinds (IPC)
 
 The Nix package's `crit-shell` command forwards to Quickshell, so it
@@ -361,6 +389,7 @@ crit-shell ipc call dashboard next           # or prev
 crit-shell ipc call launcher toggle     # or open, close
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
+crit-shell ipc call screenshot freeze   # arm the shutter (or close)
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
@@ -375,6 +404,7 @@ bind = SUPER, B, exec, crit-shell ipc call bar toggle
 bind = SUPER, L, global, criticality:lock
 bind = SUPER, D, global, criticality:dashboard
 bindr = SUPER, SUPER_L, global, criticality:launcher
+bind = , Print, global, criticality:screenshot
 bindel = , XF86MonBrightnessUp, global, criticality:brightnessUp
 bindel = , XF86MonBrightnessDown, global, criticality:brightnessDown
 ```
@@ -416,6 +446,7 @@ awkward at:
 | `ArcGauge` | A 270° gauge with ticks, needle and warning band. |
 | `StripChart` | A chart recorder with grid, nominal line and fill. |
 | `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
+| `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits

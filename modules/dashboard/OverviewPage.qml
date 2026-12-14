@@ -233,14 +233,14 @@ Item {
                             Txt {
                                 text: "k"
                                 color: Colours.label
-                                font.pixelSize: 20
+                                font.pixelSize: Tokens.font.px(20)
                                 font.italic: true
                             }
                             Txt {
                                 anchors.bottom: parent.bottom
                                 text: "eff"
                                 color: Colours.label
-                                font.pixelSize: 11
+                                font.pixelSize: Tokens.font.px(11)
                             }
                             Item {
                                 width: 12
@@ -249,7 +249,7 @@ Item {
                             Txt {
                                 text: Plant.keff.toFixed(3)
                                 color: Plant.regimeColour
-                                font.pixelSize: 26
+                                font.pixelSize: Tokens.font.px(26)
                                 font.weight: Font.Bold
                             }
                         }
@@ -315,7 +315,7 @@ Item {
                             elide: Text.ElideRight
                             text: media.player ? (media.player.trackTitle || "UNTITLED") : "NO FEED"
                             color: media.player ? Colours.bright : Colours.engraving
-                            font.pixelSize: 16
+                            font.pixelSize: Tokens.font.px(16)
                             font.weight: Font.Bold
 
                             MouseArea {

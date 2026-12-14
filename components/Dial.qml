@@ -56,7 +56,7 @@ Item {
 
             text: root.readout
             color: dial.hot ? Colours.hazard : Colours.bright
-            font.pixelSize: 17
+            font.pixelSize: Tokens.font.px(17)
             font.weight: Font.Bold
         }
         Txt {

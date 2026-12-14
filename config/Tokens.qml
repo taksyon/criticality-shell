@@ -11,12 +11,21 @@ Singleton {
         readonly property string mono: Config.appearance.font
         readonly property string sans: Config.appearance.sansFont
         readonly property string icon: Config.appearance.iconFont
-        // control-room labels are small, wide-tracked capitals
-        readonly property real tiny: 9
-        readonly property real small: 10
-        readonly property real body: 12
-        readonly property real large: 15
-        readonly property real huge: 22
+        // appearance.fontScale: every size below goes through it
+        readonly property real scale: Math.max(0.5, Math.min(3, Config.appearance.fontScale))
+        // control-room labels are small, wide-tracked capitals. The sizes
+        // are logical pixels: at 1x on a ~96 DPI screen, 14 px is the usual
+        // desktop body size, and 11 px about the least that reads easily
+        readonly property int tiny: px(11)
+        readonly property int small: px(12)
+        readonly property int body: px(14)
+        readonly property int large: px(17)
+        readonly property int huge: px(26)
+
+        // a size in px, scaled
+        function px(size: real): int {
+            return Math.round(size * scale);
+        }
         readonly property real tracking: 2.2 // letterSpacing for labels
         readonly property real trackingWide: 3.4
     }
