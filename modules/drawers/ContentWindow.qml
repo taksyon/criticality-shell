@@ -231,6 +231,15 @@ PanelWindow {
             launcher.close();
         }
 
+        function onLauncherCommandRequested(text: string): void {
+            if (!win.focused)
+                return;
+            popouts.close();
+            dash.close();
+            emoji.close();
+            launcher.openWith(text);
+        }
+
         function onControlsRequested(toggle: bool): void {
             if (!win.focused) {
                 controls.close();

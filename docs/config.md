@@ -30,12 +30,13 @@ The sections:
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
 - [emoji](#emoji): the emoji picker
+- [wallpaper](#wallpaper): the wallpaper
 
 ## appearance
 
 | Key | Default | What it does |
 |---|---|---|
-| `scheme` | `""` | The colour scheme. Point it at a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`) and the shell recolours itself whenever you switch schemes. It also takes a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. `""` uses that bundled dark scheme. |
+| `scheme` | `"dark"` | The colour scheme: `"dark"` or `"light"`, the two that come with the shell, or a file of your own. A file can be a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`, and the shell recolours itself whenever you switch schemes there) or a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. The launcher's `:scheme` switches too; a scheme picked there wins over this one until you pick another. |
 | `font` | `"DejaVu Sans Mono"` | The main font. Every label, readout and number uses it. A monospace font keeps the readouts from jumping as digits change. Any installed font works, such as `"JetBrains Mono"`. |
 | `sansFont` | `"DejaVu Sans"` | A proportional font, used for app names in the launcher. |
 | `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
@@ -267,6 +268,15 @@ The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 |---|---|---|
 | `type` | `true` | Paste the pick into the window you were typing in, as well as copying it: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). `false` only copies it to the clipboard. |
 | `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. Symbols are drawn in `appearance.sansFont`. |
+
+## wallpaper
+
+The wallpaper behind every screen, picked in the launcher with `:wallpaper`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Draw the wallpaper. `false` leaves the background to another program (hyprpaper, swww, ...). |
+| `directory` | `""` | Where `:wallpaper` looks for images (JPEG, PNG, WebP, BMP), down to three folders deep. `~` works. `""` is `Wallpapers/` in your XDG pictures directory. |
 
 ## Example
 

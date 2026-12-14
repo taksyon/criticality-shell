@@ -39,6 +39,8 @@ Item {
     readonly property int shown: Math.max(3, Config.launcher.shown)
 
     property var results: []
+    // a line starting with ":" is a command (CommandDeck)
+    readonly property bool commanding: search.text.startsWith(":")
 
     function open(): void {
         if (!Config.launcher.enabled)
@@ -47,6 +49,14 @@ Item {
         isOpen = true;
         search.forceActiveFocus();
         strike.restart();
+    }
+
+    // open on a given command line (`ipc call launcher command wallpaper`)
+    function openWith(text: string): void {
+        if (!isOpen)
+            open();
+        search.text = text;
+        search.cursorPosition = text.length;
     }
 
     // a fresh search, ready to come out
@@ -110,12 +120,20 @@ Item {
     }
 
     function refresh(): void {
+        if (commanding) {
+            results = [];
+            return;
+        }
         results = Apps.query(search.text);
         list.currentIndex = results.length > 0 ? 0 : -1;
         list.positionViewAtBeginning();
     }
 
     function launch(index: int): void {
+        if (commanding) {
+            deck.activate(-1);
+            return;
+        }
         const e = results[index];
         if (!e)
             return;
@@ -124,6 +142,10 @@ Item {
     }
 
     function move(by: int): void {
+        if (commanding) {
+            deck.move(0, by);
+            return;
+        }
         if (results.length === 0)
             return;
         list.currentIndex = Math.max(0, Math.min(results.length - 1, list.currentIndex + by));
@@ -399,12 +421,12 @@ Item {
                     Rectangle {
                         width: 3
                         height: parent.height
-                        color: Colours.accent
+                        color: root.commanding ? Colours.hazard : Colours.accent
                     }
                     Txt {
                         x: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "LAUNCH CONTROL"
+                        text: root.commanding ? deck.title : "LAUNCH CONTROL"
                         color: Colours.text
                         font.pixelSize: Tokens.font.body
                         font.letterSpacing: Tokens.font.trackingWide
@@ -412,7 +434,7 @@ Item {
                     Txt {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Apps.entries.length + " PROGRAMS"
+                        text: root.commanding ? deck.tally : Apps.entries.length + " PROGRAMS"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -432,7 +454,7 @@ Item {
                         tl: 8
                         br: 8
                         color: Colours.frame
-                        borderColor: search.activeFocus ? Colours.alpha(Colours.accent, 0.6) : Colours.edgeStrong
+                        borderColor: search.activeFocus ? Colours.alpha(root.commanding ? Colours.hazard : Colours.accent, 0.6) : Colours.edgeStrong
                     }
 
                     Txt {
@@ -441,7 +463,7 @@ Item {
                         x: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: ">"
-                        color: Colours.accent
+                        color: root.commanding ? Colours.hazard : Colours.accent
                         font.pixelSize: Tokens.font.large
                         font.weight: Font.Bold
                     }
@@ -487,6 +509,8 @@ Item {
                                 root.close();
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 root.launch(list.currentIndex);
+                            else if (root.commanding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
+                                deck.move(event.key === Qt.Key_Tab ? 1 : -1, 0);
                             else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N)))
                                 root.move(1);
                             else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
@@ -516,9 +540,10 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        text: search.text.length === 0 ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
+                        // empty, it says how to reach the commands
+                        text: search.text.length === 0 ? "TYPE : FOR COMMANDS" : root.commanding ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
                         label: true
-                        color: root.results.length === 0 ? Colours.accent : Colours.engraving
+                        color: search.text.length === 0 ? Colours.alpha(Colours.engraving, 0.75) : root.results.length === 0 ? Colours.accent : Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
@@ -530,10 +555,24 @@ Item {
                     width: parent.width
                     height: root.rowHeight * root.shown
 
+                    CommandDeck {
+                        id: deck
+
+                        anchors.fill: parent
+                        visible: root.commanding
+                        query: root.commanding ? search.text : ""
+                        rowHeight: root.rowHeight
+                        onComplete: t => {
+                            search.text = t;
+                            search.cursorPosition = t.length;
+                        }
+                    }
+
                     ListView {
                         id: list
 
                         anchors.fill: parent
+                        visible: !root.commanding
                         clip: true
                         model: root.results
                         boundsBehavior: Flickable.StopAtBounds
@@ -546,7 +585,7 @@ Item {
 
                     // a rod at the right edge: how far down the list you are
                     Rectangle {
-                        visible: list.contentHeight > list.height
+                        visible: !root.commanding && list.contentHeight > list.height
                         x: parent.width - 2
                         y: list.visibleArea.yPosition * parent.height
                         width: 2
@@ -556,7 +595,7 @@ Item {
 
                     Txt {
                         anchors.centerIn: parent
-                        visible: root.results.length === 0
+                        visible: !root.commanding && root.results.length === 0
                         text: "NO PROGRAM ON FILE"
                         label: true
                         font.pixelSize: Tokens.font.small
@@ -579,7 +618,7 @@ Item {
                     }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
+                        text: root.commanding ? deck.keys : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -587,8 +626,9 @@ Item {
                     Txt {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "ROUTE " + (list.currentIndex + 1).toString().padStart(2, "0")
-                        visible: list.currentIndex >= 0
+                        readonly property int at: root.commanding ? (deck.count > 0 ? deck.currentIndex : -1) : list.currentIndex
+                        text: (root.commanding ? "SLOT " : "ROUTE ") + (at + 1).toString().padStart(2, "0")
+                        visible: at >= 0
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny

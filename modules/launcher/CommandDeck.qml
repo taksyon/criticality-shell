@@ -1,0 +1,345 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+// The launcher's commands: a line starting with ":" lists them, and a
+// command's name opens its own view.
+//   :wallpaper [filter]   the images in wallpaper.directory, as plates
+//   :scheme [filter]      the colour schemes, with swatches
+// Enter on a command fills it in; on a wallpaper or a scheme, applies it
+// (the launcher stays out, so you can see it and pick again).
+Item {
+    id: root
+
+    // the command line, ":" and all
+    required property string query
+    required property int rowHeight
+
+    // fill in the command line
+    signal complete(string text)
+
+    readonly property var commands: [
+        {
+            name: "wallpaper",
+            icon: "wallpaper",
+            detail: "Change the wallpaper"
+        },
+        {
+            name: "scheme",
+            icon: "palette",
+            detail: "Change the colour scheme"
+        }
+    ]
+
+    // ":wall paper" -> word "wall", arg "paper"
+    readonly property string body: query.replace(/^:/, "")
+    readonly property string word: body.split(/\s+/)[0].toLowerCase()
+    readonly property string arg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim().toLowerCase() : ""
+    readonly property string view: commands.some(c => c.name === word) ? word : "commands"
+
+    readonly property var results: {
+        if (view === "wallpaper")
+            return Wallpapers.files.filter(f => !arg || f.slice(Wallpapers.directory.length).toLowerCase().includes(arg));
+        if (view === "scheme")
+            return Colours.schemes.filter(s => !arg || Colours.schemeLabel(s).toLowerCase().includes(arg));
+        return commands.filter(c => c.name.startsWith(word));
+    }
+    readonly property int count: results.length
+    property int currentIndex: 0
+
+    readonly property string title: view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : "COMMAND LINE"
+    readonly property string tally: view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : count + (count === 1 ? " COMMAND" : " COMMANDS")
+    readonly property string keys: view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
+
+    onViewChanged: {
+        if (view === "wallpaper")
+            Wallpapers.refresh();
+        else if (view === "scheme")
+            Colours.loadPreviews();
+        currentIndex = 0;
+        reset();
+    }
+    onResultsChanged: {
+        // land on the one that's on, the first time the view opens
+        let i = 0;
+        if (view === "wallpaper")
+            i = Math.max(0, results.indexOf(Wallpapers.current));
+        else if (view === "scheme")
+            i = Math.max(0, results.indexOf(Colours.current));
+        currentIndex = arg ? 0 : (currentIndex > 0 && currentIndex < count ? currentIndex : i);
+        reset();
+    }
+    function reset(): void {
+        Qt.callLater(() => {
+            if (view === "wallpaper")
+                grid.positionViewAtIndex(currentIndex, GridView.Contain);
+            else
+                list.positionViewAtIndex(currentIndex, ListView.Contain);
+        });
+    }
+
+    // dx: Tab / Shift+Tab, a cell at a time; dy: the arrows, a row at a time
+    function move(dx: int, dy: int): void {
+        if (count === 0)
+            return;
+        const step = view === "wallpaper" ? dx + dy * grid.columns : dx + dy;
+        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + step));
+        reset();
+    }
+
+    function activate(index: int): void {
+        const r = results[index < 0 ? currentIndex : index];
+        if (r === undefined)
+            return;
+        if (index >= 0)
+            currentIndex = index;
+        if (view === "wallpaper")
+            Wallpapers.set(r);
+        else if (view === "scheme")
+            Colours.setScheme(r);
+        else
+            complete(":" + r.name + " ");
+    }
+
+    // ---- commands and schemes: rows -------------------------------------
+    ListView {
+        id: list
+
+        anchors.fill: parent
+        visible: root.view !== "wallpaper"
+        clip: true
+        model: root.view === "wallpaper" ? [] : root.results
+        currentIndex: root.currentIndex
+        boundsBehavior: Flickable.StopAtBounds
+
+        delegate: Item {
+            id: row
+
+            required property var modelData
+            required property int index
+            readonly property bool current: index === root.currentIndex
+            readonly property bool isScheme: root.view === "scheme"
+            readonly property var swatch: isScheme ? Colours.peek(modelData) : ({})
+
+            width: ListView.view.width
+            height: root.rowHeight
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.rightMargin: 6
+                color: row.current ? Colours.alpha(Colours.hazard, 0.1) : "transparent"
+                border.color: row.current ? Colours.alpha(Colours.hazard, 0.45) : "transparent"
+                border.width: 1
+            }
+            Rectangle {
+                visible: row.current
+                width: 2
+                height: parent.height
+                color: Colours.hazard
+            }
+
+            Icon {
+                visible: !row.isScheme
+                x: 16
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.isScheme ? "" : row.modelData.icon
+                size: 22
+                color: row.current ? Colours.hazard : Colours.label
+            }
+
+            // the scheme's own colours: frame, plate, text, and the lamps
+            Row {
+                id: chips
+
+                visible: row.isScheme
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3
+
+                Repeater {
+                    model: row.isScheme ? ["crust", "base", "text", "primary", "secondary", "tertiary", "success"] : []
+
+                    Rectangle {
+                        required property string modelData
+
+                        width: 12
+                        height: 22
+                        color: row.swatch[modelData] ?? Colours.surface1
+                        border.width: 1
+                        border.color: Colours.edgeStrong
+                    }
+                }
+            }
+
+            Column {
+                anchors.left: parent.left
+                anchors.leftMargin: row.isScheme ? 14 + chips.width + 14 : 52
+                anchors.right: tag.left
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                Txt {
+                    width: parent.width
+                    text: row.isScheme ? Colours.schemeLabel(row.modelData).toUpperCase() : ":" + row.modelData.name
+                    elide: Text.ElideRight
+                    font.pixelSize: Tokens.font.px(15)
+                    color: row.current ? Colours.bright : Colours.text
+                }
+                Txt {
+                    width: parent.width
+                    text: !row.isScheme ? row.modelData.detail : row.modelData === "dark" ? "REACTOR HALL: BLACK PLATE, LIT LAMPS" : row.modelData === "light" ? "DAY SHIFT: INSTRUMENT-GREY PAINT" : row.modelData
+                    elide: Text.ElideMiddle
+                    label: true
+                    font.pixelSize: Tokens.font.tiny
+                    color: row.current ? Colours.alpha(Colours.hazard, 0.9) : Colours.engraving
+                }
+            }
+
+            Txt {
+                id: tag
+
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.isScheme && Colours.current === row.modelData ? "ACTIVE" : row.current ? (row.isScheme ? "APPLY ↵" : "↵") : ""
+                label: true
+                font.pixelSize: Tokens.font.tiny
+                color: row.isScheme && Colours.current === row.modelData ? Colours.uranium : Colours.hazard
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.activate(row.index)
+            }
+        }
+    }
+
+    // ---- wallpapers: plates in a grid ----------------------------------
+    GridView {
+        id: grid
+
+        readonly property int columns: 3
+
+        anchors.fill: parent
+        anchors.rightMargin: 6
+        visible: root.view === "wallpaper"
+        clip: true
+        model: root.view === "wallpaper" ? root.results : []
+        cellWidth: Math.floor(width / columns)
+        cellHeight: Math.round(cellWidth * 0.66)
+        currentIndex: root.currentIndex
+        boundsBehavior: Flickable.StopAtBounds
+
+        delegate: Item {
+            id: plate
+
+            required property string modelData
+            required property int index
+            readonly property bool current: index === root.currentIndex
+            readonly property bool on: modelData === Wallpapers.current
+
+            width: grid.cellWidth
+            height: grid.cellHeight
+
+            Item {
+                id: frame
+
+                anchors.fill: parent
+                anchors.margins: 4
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    anchors.bottomMargin: 20
+                    source: "file://" + plate.modelData
+                    sourceSize.width: 320
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
+                    opacity: status === Image.Ready ? 1 : 0
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: 160 }
+                    }
+                }
+
+                Txt {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 4
+                    text: plate.modelData.replace(/.*\//, "").replace(/\.[^.]*$/, "")
+                    elide: Text.ElideMiddle
+                    label: true
+                    font.pixelSize: Tokens.font.tiny
+                    color: plate.current ? Colours.bright : Colours.engraving
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.width: plate.current ? 2 : 1
+                    border.color: plate.current ? Colours.hazard : plate.on ? Colours.uranium : Colours.edgeStrong
+                }
+                // the one on now
+                Rectangle {
+                    visible: plate.on
+                    x: 6
+                    y: 6
+                    width: onTxt.implicitWidth + 10
+                    height: 16
+                    color: Colours.alpha(Colours.frame, 0.85)
+                    border.width: 1
+                    border.color: Colours.uranium
+
+                    Txt {
+                        id: onTxt
+
+                        anchors.centerIn: parent
+                        text: "ON"
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                        color: Colours.uranium
+                    }
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.activate(plate.index)
+            }
+        }
+    }
+
+    // a rod at the right edge: how far down you are
+    Rectangle {
+        readonly property Flickable view: root.view === "wallpaper" ? grid : list
+        visible: view.contentHeight > view.height
+        x: parent.width - 2
+        y: view.visibleArea.yPosition * parent.height
+        width: 2
+        height: Math.max(12, view.visibleArea.heightRatio * parent.height)
+        color: Colours.alpha(Colours.hazard, 0.6)
+    }
+
+    Txt {
+        anchors.centerIn: parent
+        width: parent.width - 40
+        horizontalAlignment: Text.AlignHCenter
+        visible: root.count === 0 && !(root.view === "wallpaper" && Wallpapers.scanning)
+        text: root.view === "wallpaper" ? "NO IMAGES IN " + Wallpapers.directory : root.view === "scheme" ? "NO SUCH SCHEME" : "NO SUCH COMMAND"
+        wrapMode: Text.Wrap
+        label: true
+        font.pixelSize: Tokens.font.small
+        color: Colours.engraving
+    }
+}

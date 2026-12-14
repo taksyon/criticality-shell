@@ -39,6 +39,8 @@ Singleton {
     // the launcher on the focused monitor listens for these
     signal launcherRequested(bool toggle)
     signal launcherCloseRequested
+    // open the launcher on a command line, e.g. ":wallpaper "
+    signal launcherCommandRequested(string text)
     // bring out the level gauges on the focused monitor
     signal osdRequested
     // the control panel on the focused monitor
@@ -129,6 +131,12 @@ Singleton {
 
         function close(): void {
             root.launcherCloseRequested();
+        }
+
+        // open it on a command: `launcher command wallpaper` is :wallpaper
+        function command(text: string): void {
+            const t = text.trim();
+            root.launcherCommandRequested(t.startsWith(":") ? t + " " : ":" + t + " ");
         }
     }
 

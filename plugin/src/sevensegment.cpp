@@ -206,7 +206,10 @@ void SevenSegment::paint(QPainter *painter)
 
     QColor off = m_unlit;
     if (!off.isValid()) {
-        off = QColor::fromRgbF(m_color.redF() * 0.1, m_color.greenF() * 0.1, m_color.blueF() * 0.1);
+        // a faint wash of the lit colour, so it reads as a ghost on a dark
+        // plate and a light one alike
+        off = m_color;
+        off.setAlphaF(m_color.alphaF() * 0.1);
     }
     painter->setBrush(off);
     painter->drawPath(unlit);

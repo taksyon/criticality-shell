@@ -10,6 +10,7 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.config
+import qs.modules.background
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.shutter
@@ -66,6 +67,12 @@ ShellRoot {
         source: path ? "file://" + path : ""
         onStatusChanged: if (status === FontLoader.Error)
             console.warn("Couldn't load emoji font from CRITICALITY_EMOJI_FONT:", path)
+    }
+
+    LazyLoader {
+        active: Config.wallpaper.enabled
+
+        Wallpaper {}
     }
 
     Drawers {}

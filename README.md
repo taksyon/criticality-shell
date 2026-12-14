@@ -154,7 +154,7 @@ explains every option; the defaults are:
 ```jsonc
 {
   "appearance": {
-    "scheme": "",               // a Caelestia scheme.json or "name hex" list; "" uses the bundled one
+    "scheme": "dark",           // "dark", "light", or a Caelestia scheme.json / "name hex" list
     "font": "DejaVu Sans Mono",
     "sansFont": "DejaVu Sans",  // app names in the launcher
     "iconFont": "Material Symbols Sharp",
@@ -260,6 +260,10 @@ explains every option; the defaults are:
   "emoji": {
     "type": true,               // paste the pick into your window; false: clipboard only
     "font": ""                  // "" is Noto Color Emoji
+  },
+  "wallpaper": {
+    "enabled": true,            // false: leave the background to another program
+    "directory": ""             // where :wallpaper looks; "" is Wallpapers/ in your pictures
   }
 }
 ```
@@ -270,13 +274,22 @@ body text is 14 px and the smallest labels 11 px, the usual desktop sizes; set
 
 ### Colours
 
-The palette comes from your Caelestia scheme, in either format:
+Two schemes come with it: **dark** (the default: the reactor hall at night,
+black plate and lit lamps) and **light** (the day shift: pale instrument-grey
+paint, the same red, teal and amber deepened to read on it). Switch between
+them in the launcher with `:scheme`, or set `appearance.scheme`. A scheme
+picked in the launcher is kept in `$XDG_STATE_HOME/criticality/scheme.json`
+and wins over `appearance.scheme` until you pick another.
+
+`appearance.scheme` also takes a scheme file of your own, in either format:
 
 - **`scheme.json`**: the file the Caelestia CLI writes, for example
-  `~/.local/state/caelestia/scheme.json`. If you point `appearance.scheme` at
-  it, the bar recolours itself whenever you switch schemes.
-- **A `name hex` list**: like `assets/scheme/criticality-dark.txt`, which is
-  the bundled default.
+  `~/.local/state/caelestia/scheme.json`. Point `appearance.scheme` at it and
+  the bar recolours itself whenever you switch schemes.
+- **A `name hex` list**: like `assets/scheme/criticality-dark.txt` and
+  `criticality-light.txt`, the bundled ones.
+
+A file set there is offered in `:scheme` alongside dark and light.
 
 The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
@@ -446,6 +459,30 @@ if it runs as a systemd service, set `launcher.prefix` (for example
 `["app2unit", "--"]`) to give each its own unit; otherwise restarting the
 service stops them too.
 
+### Commands
+
+A line that starts with `:` is a command (the empty command line says so).
+`:` alone lists them; Enter on one fills it in.
+
+| Command | What it does |
+|---|---|
+| `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON. The arrows move a row, Tab a plate; Enter or a click puts it on. |
+| `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
+
+The launcher stays out after applying one, so you can try another; Esc puts
+it away. `crit-shell ipc call launcher command wallpaper` opens it on a
+command, for binding to a key.
+
+## Wallpaper
+
+The wallpaper is drawn on the background layer of every screen, cropped to
+fill it, and a new one fades in over the old. Pick it with `:wallpaper` in the
+launcher, or `crit-shell ipc call wallpaper set <path>`. The choice is kept
+in `$XDG_STATE_HOME/criticality/wallpaper.json`; on the first run, the one
+Caelestia had on is carried over. With none set, the background is the
+scheme's background colour. Set `wallpaper.enabled` to `false` to leave the
+background to another program (hyprpaper, swww, ...).
+
 ## Lock screen
 
 **Seal containment** locks the session (ext-session-lock, so the compositor
@@ -558,6 +595,8 @@ crit-shell ipc call dashboard next           # or prev
 
 ```bash
 crit-shell ipc call launcher toggle     # or open, close
+crit-shell ipc call launcher command wallpaper   # open it on :wallpaper (or scheme)
+crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
 crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, close

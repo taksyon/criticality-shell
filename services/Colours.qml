@@ -16,8 +16,60 @@ import qs.config
 Singleton {
     id: root
 
-    readonly property string defaultScheme: Quickshell.shellDir + "/assets/scheme/criticality-dark.txt"
-    readonly property string schemePath: Config.appearance.scheme || defaultScheme
+    // The bundled schemes, by name. appearance.scheme names one of these or
+    // points at a file of your own; a scheme picked in the launcher
+    // (`:scheme`) is kept in $XDG_STATE_HOME/criticality/scheme.json and
+    // wins until another is picked.
+    readonly property var builtins: ({
+            dark: Quickshell.shellDir + "/assets/scheme/criticality-dark.txt",
+            light: Quickshell.shellDir + "/assets/scheme/criticality-light.txt"
+        })
+    readonly property string defaultScheme: builtins.dark
+    property string picked: ""
+    readonly property string configured: Config.appearance.scheme || "dark"
+    readonly property string current: picked || configured
+    readonly property string schemePath: resolve(current)
+    // what `:scheme` offers: the bundled ones, and appearance.scheme when
+    // it's a file of your own
+    readonly property list<string> schemes: builtins[configured] ? Object.keys(builtins) : [...Object.keys(builtins), configured]
+
+    function resolve(name: string): string {
+        if (builtins[name])
+            return builtins[name];
+        if (name.startsWith("~"))
+            return Quickshell.env("HOME") + name.slice(1);
+        return name;
+    }
+
+    // a scheme's name as the launcher shows it
+    function schemeLabel(name: string): string {
+        return builtins[name] ? name : name.replace(/.*\//, "").replace(/\.[^.]*$/, "");
+    }
+
+    function setScheme(name: string): void {
+        picked = name === configured ? "" : name;
+        store.setText(JSON.stringify({
+            scheme: picked
+        }));
+    }
+
+    // a scheme's colours without switching to it, for the launcher's
+    // swatches: { name: "#rrggbb" }
+    function peek(name: string): var {
+        return previews[name] ?? (name === current ? scheme : {});
+    }
+    property var previews: ({})
+    // read every scheme on offer, for the launcher's swatches
+    function loadPreviews(): void {
+        if (previewProc.running)
+            return;
+        const names = schemes.filter(n => !previews[n]);
+        if (names.length === 0)
+            return;
+        previewProc.names = names;
+        previewProc.command = ["sh", "-c", 'for f; do echo "@@scheme"; cat -- "$f"; done', "sh", ...names.map(n => resolve(n))];
+        previewProc.running = true;
+    }
 
     // name -> "#rrggbb", from the scheme file (re-parsed whenever it changes)
     readonly property var scheme: parse(schemeFile.text())
@@ -139,6 +191,39 @@ Singleton {
             }
         }
         return out;
+    }
+
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
+
+    FileView {
+        id: store
+
+        path: root.stateDir + "/scheme.json"
+        // read before the first frame, so a light scheme doesn't flash dark
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const json = JSON.parse(text());
+                if (typeof json?.scheme === "string")
+                    root.picked = json.scheme;
+            } catch (err) {}
+        }
+    }
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
+
+    Process {
+        id: previewProc
+
+        property list<string> names
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = Object.assign({}, root.previews);
+                const parts = text.split("@@scheme\n").slice(1);
+                previewProc.names.forEach((n, i) => p[n] = root.parse(parts[i] ?? ""));
+                root.previews = p;
+            }
+        }
     }
 
     FileView {

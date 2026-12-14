@@ -20,6 +20,8 @@
   xdg-user-dirs,
   util-linux,
   pulseaudio,
+  coreutils,
+  findutils,
   bash,
 }:
 stdenv.mkDerivation {
@@ -81,6 +83,9 @@ stdenv.mkDerivation {
           xdg-user-dirs
           pulseaudio
           util-linux
+          # the wallpaper bank (find) and scheme swatches (cat)
+          coreutils
+          findutils
           bash
         ]
       } \

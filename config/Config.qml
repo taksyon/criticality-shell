@@ -26,6 +26,7 @@ Singleton {
     readonly property alias recording: adapter.recording
     readonly property alias notifications: adapter.notifications
     readonly property alias emoji: adapter.emoji
+    readonly property alias wallpaper: adapter.wallpaper
 
     FileView {
         path: root.path
@@ -38,9 +39,11 @@ Singleton {
             id: adapter
 
             property JsonObject appearance: JsonObject {
-                // a Caelestia scheme: its scheme.json, or a "name hex" list
-                // like assets/scheme/criticality-dark.txt. Empty: the bundled one
-                property string scheme: ""
+                // "dark" or "light" (bundled), or a file: a Caelestia
+                // scheme.json, or a "name hex" list like
+                // assets/scheme/criticality-dark.txt. The launcher's :scheme
+                // picks one too, and that wins until changed there
+                property string scheme: "dark"
                 // DejaVu Sans Mono: monospace, so readouts don't shift as digits
                 // change
                 property string font: "DejaVu Sans Mono"
@@ -180,6 +183,16 @@ Singleton {
             }
 
             // the app launcher out of the bottom of the frame
+            // the wallpaper, drawn behind everything on each screen; picked
+            // in the launcher with :wallpaper
+            property JsonObject wallpaper: JsonObject {
+                // false: leave the background to another program
+                property bool enabled: true
+                // where :wallpaper looks for images (and its subfolders);
+                // "" is Wallpapers/ in your XDG pictures directory
+                property string directory: ""
+            }
+
             property JsonObject launcher: JsonObject {
                 property bool enabled: true
                 // a lit slot in the bottom frame: click it, or drag it up
