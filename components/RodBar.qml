@@ -41,6 +41,8 @@ Item {
             color: on ? (threshold > root.overFrom ? root.overColour : root.colour) : root.offColour
 
             Behavior on color {
+                // only while shown: hidden, it would still redraw the window
+                enabled: root.visible
                 CAnim { duration: Tokens.anim.fast }
             }
         }

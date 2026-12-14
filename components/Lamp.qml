@@ -33,10 +33,13 @@ Item {
         border.color: root.showLit ? root.lampColour : root.hovered ? Colours.edgeStrong : "transparent"
         border.width: 1
 
+        // only while shown: hidden, they would still redraw the window
         Behavior on color {
+            enabled: root.visible
             CAnim { duration: Tokens.anim.fast }
         }
         Behavior on border.color {
+            enabled: root.visible
             CAnim { duration: Tokens.anim.fast }
         }
     }

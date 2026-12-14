@@ -4,6 +4,8 @@ import qs.services
 
 // A Material Symbols glyph by ligature name ("volume_up", "wifi", ...).
 Text {
+    id: glyph
+
     property real fill: 0
     property int size: 18
 
@@ -16,6 +18,8 @@ Text {
     verticalAlignment: Text.AlignVCenter
 
     Behavior on color {
+        // only while shown: hidden, it would still redraw the window
+        enabled: glyph.visible
         CAnim {}
     }
 }

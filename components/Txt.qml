@@ -5,6 +5,8 @@ import qs.services
 // Text in the control-room face. `label: true` gives the small, wide-tracked
 // capitals used for engraved panel legends.
 Text {
+    id: txt
+
     property bool label: false
 
     color: label ? Colours.label : Colours.text
@@ -17,6 +19,8 @@ Text {
     verticalAlignment: Text.AlignVCenter
 
     Behavior on color {
+        // only while shown: hidden, it would still redraw the window
+        enabled: txt.visible
         CAnim {}
     }
 }

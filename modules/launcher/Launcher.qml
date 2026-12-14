@@ -157,25 +157,28 @@ Item {
         id: handle
 
         readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0
-        readonly property real glow: !on ? 0 : grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : root.isOpen ? 0.55 : breath.level
+        // breathes like a standby lamp, on the shared ambient tick (Pulse);
+        // a touch, a hover or the open plate holds it at a fixed level. Only
+        // the hand-over between the two eases: an animation fed by the
+        // breath itself would never settle, and redraw every frame.
+        readonly property real breath: on && !root.isOpen && Pulse.running ? Pulse.wave(3.5, 0.4, 0.75) : 0.55
+        readonly property bool holding: grip.pressed || root.dragging || grip.containsMouse || root.isOpen
+        property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : 0.55
+        property real hold: holding ? 1 : 0
+        readonly property real glow: !on ? 0 : hold * level + (1 - hold) * breath
+
+        Behavior on level {
+            NumberAnimation { duration: 160 }
+        }
+        Behavior on hold {
+            NumberAnimation { duration: 160 }
+        }
 
         x: root.centreX - width / 2
         y: root.frameEdge
         // zero-sized when off, so the input mask lets the edge through
         width: on ? 240 : 0
         height: on ? root.thickness : 0
-
-        // breathes like a standby lamp
-        SequentialAnimation {
-            id: breath
-
-            property real level: 0.45
-
-            running: handle.on && !root.isOpen
-            loops: Animation.Infinite
-            NumberAnimation { target: breath; property: "level"; to: 0.75; duration: 1600; easing.type: Easing.InOutSine }
-            NumberAnimation { target: breath; property: "level"; to: 0.4; duration: 1900; easing.type: Easing.InOutSine }
-        }
 
         // the glow, cast up over the screen above the slot: a radial fade
         // in a half disc, squashed flat along the edge
@@ -191,10 +194,6 @@ Item {
             height: width / 2
             opacity: handle.glow
             preferredRendererType: Shape.CurveRenderer
-
-            Behavior on opacity {
-                NumberAnimation { duration: 160 }
-            }
 
             ShapePath {
                 strokeWidth: -1

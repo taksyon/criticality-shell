@@ -26,6 +26,9 @@ Item {
     opacity: dim ? 0.45 : 1
 
     Behavior on shown {
+        // only while shown: an animation runs (and redraws the whole
+        // window, every frame) even for an item nobody can see
+        enabled: root.visible
         Anim { duration: 700 * Tokens.anim.speed }
     }
 

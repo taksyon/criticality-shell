@@ -217,6 +217,7 @@ Item {
                     spacing: 14
 
                     CoreView {
+                        fluid: true
                         width: 108
                         height: 108
                         activity: Plant.activity

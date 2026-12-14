@@ -19,23 +19,53 @@ Item {
     implicitWidth: 120
     implicitHeight: 120
 
-    Timer {
-        // 12.5 fps at full power, a slow flicker when idle
-        interval: Math.round(80 / Math.max(0.25, root.activity))
-        repeat: true
-        running: root.running && root.visible && !root.scram
-        onTriggered: root.frame = (root.frame + 1) % 40
+    // Every display frame (`fluid`), for the big cores that are only up
+    // for a while (the core monitor, the dashboard, the lock screen); else
+    // on the shared ambient tick (Pulse), for the one always on screen in
+    // the bar, which would otherwise redraw the whole frame window at the
+    // display's rate.
+    property bool fluid: false
+    readonly property bool moving: running && visible
+    // glow brightness, breathing slowly
+    property real breath: 0.85
+    property real clock: 0
+    property real frames: 0
+    property real lastPulse: -1
+
+    function advance(dt: real): void {
+        if (dt <= 0 || dt > 0.5)
+            return;
+        clock += dt;
+        const rate = 0.3 + activity * 1.7; // ~6 to 40 deg/s
+        if (showRings) {
+            dial.rotation = (dial.rotation + dt * 6 * rate) % 360;
+            band.rotation = (band.rotation - dt * 10 * rate) % 360;
+        }
+        // the core's own frames: 12.5 fps at full power, a slow flicker
+        // when idle
+        if (!scram) {
+            frames += dt * 12.5 * Math.max(0.25, activity);
+            frame = Math.floor(frames) % 40;
+        }
+        breath = 0.85 + 0.15 * Math.sin(clock * 2 * Math.PI / 5.2);
     }
 
-    // one frame clock turns both rings, so speed follows `activity` live
     FrameAnimation {
-        running: root.running && root.visible && root.showRings
-        onTriggered: {
-            const rate = 0.3 + root.activity * 1.7; // ~6 to 40 deg/s
-            dial.rotation = (dial.rotation + frameTime * 6 * rate) % 360;
-            band.rotation = (band.rotation - frameTime * 10 * rate) % 360;
+        running: root.moving && root.fluid
+        onTriggered: root.advance(frameTime)
+    }
+
+    Connections {
+        target: Pulse
+        enabled: root.moving && !root.fluid
+
+        function onTimeChanged(): void {
+            if (root.lastPulse >= 0)
+                root.advance(Pulse.time - root.lastPulse);
+            root.lastPulse = Pulse.time;
         }
     }
+    onMovingChanged: lastPulse = -1
 
     Image {
         visible: root.showGlow
@@ -45,20 +75,7 @@ Item {
         source: Assets.url(root.scram ? "glow-red.png" : "glow-teal.png")
         sourceSize: Qt.size(360, 360)
         smooth: true
-        opacity: (root.scram ? 0.55 : 0.5 + 0.4 * root.activity) * breathe.value
-
-        QtObject {
-            id: breathe
-
-            property real value: 0.85
-
-            SequentialAnimation on value {
-                loops: Animation.Infinite
-                running: root.running && root.visible
-                NumberAnimation { to: 1.0; duration: 2600; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 0.7; duration: 2600; easing.type: Easing.InOutSine }
-            }
-        }
+        opacity: (root.scram ? 0.55 : 0.5 + 0.4 * root.activity) * root.breath
     }
 
     Image {

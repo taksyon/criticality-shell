@@ -28,6 +28,7 @@ Panel {
                 spacing: 2
 
                 CoreView {
+                    fluid: true
                     Layout.preferredWidth: 118
                     Layout.preferredHeight: 118
                     activity: Plant.activity

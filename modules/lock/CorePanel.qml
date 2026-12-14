@@ -39,6 +39,7 @@ Panel {
         spacing: 14
 
         CoreView {
+            fluid: true
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 260
             Layout.preferredHeight: 260

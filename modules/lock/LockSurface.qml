@@ -175,6 +175,7 @@ WlSessionLockSurface {
                 spacing: 22
 
                 CoreView {
+                    fluid: true
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(320, surface.height * 0.36)
                     height: width

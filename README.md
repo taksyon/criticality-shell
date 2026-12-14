@@ -152,7 +152,8 @@ anything you leave out keeps its default. The defaults are:
     "iconFont": "Material Symbols Rounded",
     "fontScale": 1,             // multiplies every text size, e.g. 1.15
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
-    "animateCore": true         // spin the core and rings
+    "animateCore": true,        // spin the core and rings
+    "ambientFps": 20            // frame rate of the always-on motion (bar core, launcher slot, charge sweep); 0 holds it still
   },
   "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
   "bar": {

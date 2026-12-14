@@ -18,7 +18,8 @@ Item {
     readonly property color tone: charging || full ? Colours.coolant : low ? Colours.accent : level < 0.3 ? Colours.hazard : Colours.uranium
     readonly property bool hovered: mouse.containsMouse
 
-    property real chargeSweep: 0
+    // the sweep up the rod while charging, on the shared ambient tick
+    readonly property real chargeSweep: charging && Pulse.running ? (Pulse.time % 1.8) / 1.8 : 0
     property bool flash: true
 
     implicitWidth: Tokens.bar.inner - 6
@@ -75,13 +76,6 @@ Item {
         font.weight: Font.Bold
     }
 
-    NumberAnimation on chargeSweep {
-        running: root.charging
-        loops: Animation.Infinite
-        from: 0
-        to: 1
-        duration: 1800
-    }
 
     Timer {
         running: root.low
