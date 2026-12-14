@@ -13,6 +13,11 @@ import qs.config
 //   qs -c criticality ipc call dashboard toggle      (or open media, close)
 //   qs -c criticality ipc call launcher toggle       (or open, close)
 //   qs -c criticality ipc call osd open
+//   qs -c criticality ipc call controls toggle       (or open, close)
+//   qs -c criticality ipc call record toggle         (or start, stop)
+//   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
+//   qs -c criticality ipc call emoji toggle          (or open, close)
+//   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
 //   qs -c criticality ipc call brightness up         (or down, set 40)
 Singleton {
     id: root
@@ -36,6 +41,15 @@ Singleton {
     signal launcherCloseRequested
     // bring out the level gauges on the focused monitor
     signal osdRequested
+    // the control panel on the focused monitor
+    signal controlsRequested(bool toggle)
+    signal controlsCloseRequested
+    // the emoji picker on the focused monitor
+    signal emojiRequested(bool toggle)
+    signal emojiCloseRequested
+    // the notification log on the focused monitor
+    signal logRequested(bool toggle)
+    signal logCloseRequested
 
     IpcHandler {
         target: "bar"
@@ -115,6 +129,101 @@ Singleton {
         function close(): void {
             root.launcherCloseRequested();
         }
+    }
+
+    // criticality-shell ipc call controls toggle | open | close
+    IpcHandler {
+        target: "controls"
+
+        function toggle(): void {
+            root.controlsRequested(true);
+        }
+        function open(): void {
+            root.controlsRequested(false);
+        }
+        function close(): void {
+            root.controlsCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:controls")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "controls"
+        description: "Toggle the control panel"
+        onPressed: root.controlsRequested(true)
+    }
+
+    // criticality-shell ipc call emoji toggle | open | close
+    IpcHandler {
+        target: "emoji"
+
+        function toggle(): void {
+            root.emojiRequested(true);
+        }
+        function open(): void {
+            root.emojiRequested(false);
+        }
+        function close(): void {
+            root.emojiCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:emoji")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "emoji"
+        description: "Toggle the emoji picker"
+        onPressed: root.emojiRequested(true)
+    }
+
+    // the notification log (the name Caelestia gives its sidebar), and
+    // clearing it
+    GlobalShortcut {
+        appid: "criticality"
+        name: "sidebar"
+        description: "Toggle the notification log"
+        onPressed: root.logRequested(true)
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "clearNotifs"
+        description: "Clear every notification"
+        onPressed: Notifs.clear()
+    }
+
+    // the power panel (Caelestia's session menu)
+    GlobalShortcut {
+        appid: "criticality"
+        name: "session"
+        description: "Open the plant power control (session) panel"
+        onPressed: root.openRequested("session")
+    }
+
+    // media keys, for whichever player the dashboard has in hand
+    GlobalShortcut {
+        appid: "criticality"
+        name: "mediaToggle"
+        description: "Play or pause"
+        onPressed: Players.active?.togglePlaying()
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "mediaNext"
+        description: "Next track"
+        onPressed: Players.active?.next()
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "mediaPrev"
+        description: "Previous track"
+        onPressed: Players.active?.previous()
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "mediaStop"
+        description: "Stop playback"
+        onPressed: Players.active?.stop()
     }
 
     IpcHandler {

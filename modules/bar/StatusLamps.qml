@@ -19,6 +19,9 @@ import qs.components
 //   network      lit red when disconnected
 //   bluetooth    teal when a device is connected
 //   battery      a vertical rod; flashes red when low and discharging
+//   notifications  lit amber while some wait unread, flashing red for a
+//                critical one; a struck-out bell while silenced. Click for
+//                the event log, right-click to silence
 Item {
     id: root
 
@@ -37,7 +40,8 @@ Item {
     readonly property bool netOn: Config.bar.status.network && Network.devices.length > 0
     readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
-    readonly property bool shown: capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn
+    readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
+    readonly property bool shown: capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
 
     function anchorFor(name: string): Item {
         return ({ audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
@@ -153,6 +157,38 @@ Item {
                 adapter.enabled = !adapter.enabled
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen("bluetooth", btLamp)
+        }
+        Lamp {
+            id: notifLamp
+
+            visible: root.notifsOn
+            icon: Notifs.silenced ? "notifications_off" : Notifs.unread > 0 ? "notifications_active" : "notifications"
+            iconFill: Notifs.unread > 0 ? 1 : 0
+            colour: Notifs.silenced ? Colours.engraving : Colours.label
+            lit: Notifs.unread > 0
+            alarm: Notifs.alarm
+            lampColour: Notifs.alarm ? Colours.accent : Colours.hazard
+            onClicked: m => {
+                if (m.button === Qt.LeftButton)
+                    ShellState.logRequested(true);
+                else
+                    Notifs.setSilenced(!Notifs.silenced);
+            }
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen("", null)
+
+            // how many, in the corner
+            Txt {
+                visible: Notifs.unread > 1
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 2
+                anchors.bottomMargin: 0
+                text: Notifs.unread > 9 ? "9+" : Notifs.unread
+                color: Colours.bright
+                font.pixelSize: Tokens.font.px(9)
+                font.weight: Font.Bold
+            }
         }
         BatteryRod {
             id: battery

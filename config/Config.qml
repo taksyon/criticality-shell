@@ -22,6 +22,10 @@ Singleton {
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
     readonly property alias screenshot: adapter.screenshot
+    readonly property alias controls: adapter.controls
+    readonly property alias recording: adapter.recording
+    readonly property alias notifications: adapter.notifications
+    readonly property alias emoji: adapter.emoji
 
     FileView {
         path: root.path
@@ -106,6 +110,8 @@ Singleton {
                     property bool network: true
                     property bool bluetooth: true
                     property bool battery: true
+                    // lit while notifications wait unread; click for the log
+                    property bool notifications: true
                 }
 
                 property JsonObject clock: JsonObject {
@@ -183,6 +189,46 @@ Singleton {
                 // ["uwsm", "app", "--"], so apps get their own systemd unit
                 // instead of living under the shell's process
                 property list<string> prefix: []
+            }
+
+            // the control panel out of the bottom frame, near the right corner
+            property JsonObject controls: JsonObject {
+                property bool enabled: true
+                // bring it up when the pointer touches the bottom edge under it
+                property bool showOnHover: true
+            }
+
+            // screen recording (wf-recorder), from the control panel or the
+            // record shortcuts
+            property JsonObject recording: JsonObject {
+                // where recordings go; "" is Recordings/ in the XDG videos
+                // directory. Takes a leading ~
+                property string directory: ""
+                // encode on the GPU (VA-API) when it can; software if not
+                property bool hardware: true
+            }
+
+            // the notification daemon: popups at the top right, and the
+            // event log from the right edge
+            property JsonObject notifications: JsonObject {
+                // false: leave notifications to another daemon (mako, dunst, ...)
+                property bool enabled: true
+                // ms a popup stays when the app doesn't say; critical ones
+                // stay until dismissed
+                property int timeout: 6000
+                // popups shown at once; the rest wait their turn
+                property int maxPopups: 4
+                // notifications the log keeps; the oldest go first
+                property int history: 100
+            }
+
+            // the emoji picker (criticality:emoji)
+            property JsonObject emoji: JsonObject {
+                // type the emoji into the window that had the keyboard
+                // (wtype); off, it only goes on the clipboard
+                property bool type: true
+                // emoji font family; "" is Noto Color Emoji
+                property string font: ""
             }
 
             property JsonObject lock: JsonObject {

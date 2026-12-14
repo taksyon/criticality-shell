@@ -10,7 +10,11 @@ import qs.components
 // frame, holding four pages behind a selector (dashboard, media,
 // performance, weather). Touch the top edge above it to bring it down;
 // opened over IPC or the global shortcut it stays down ("pinned") and takes
-// the keyboard: 1-4 or arrows switch pages, Escape raises it again.
+// the keyboard: 1-4 or arrows switch pages, Escape raises it again. The lock
+// key in its top-left corner keeps it down however it was opened: moving
+// away, clicking elsewhere and Escape leave it be, and it lets go of the
+// keyboard so the windows below can be used. Its toggle shortcut still
+// raises it (and unlocks it).
 Item {
     id: root
 
@@ -20,6 +24,7 @@ Item {
 
     property bool isOpen: false
     property bool pinned: false
+    property bool locked: false
     property int tab: 0
 
     readonly property alias hitbox: clipper
@@ -45,10 +50,22 @@ Item {
         Weather.touch();
     }
 
-    function close(): void {
+    // `force`: close even when locked (its own shortcut, IPC, fullscreen)
+    function close(force) {
+        if (locked && !force)
+            return;
         closeTimer.stop();
+        locked = false;
         pinned = false;
         isOpen = false;
+    }
+
+    function setLocked(on: bool): void {
+        locked = on;
+        if (on)
+            open(-1, false);
+        else if (!pinned && !plateHover.hovered)
+            closeTimer.restart();
     }
 
     // next/previous page, wrapping round
@@ -59,13 +76,13 @@ Item {
 
     function toggle(page: int): void {
         if (isOpen && (page < 0 || page === tab))
-            close();
+            close(true);
         else
             open(page, true);
     }
 
     onAvailableChanged: if (!available)
-        close()
+        close(true)
 
     // It locks open and locks shut: the same stroke both ways, catching just
     // short of the end and snapping in with a knock (Tokens.anim.strokes.lock).
@@ -130,18 +147,20 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !triggerHover.hovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered)
             root.isOpen = false
     }
 
-    // the strip of frame above the plate that brings it down
+    // the strip of frame above the plate that brings it down. Once it's
+    // down the strip runs the plate's whole width, so the pointer can run
+    // along the edge to the corners (the lock key) without it going up.
     Item {
         id: trigger
 
         x: root.centreX - width / 2
         y: 0
         // zero-sized when off, so the input mask lets the top edge through
-        width: visible ? Math.max(240, root.bodyWidth * 0.5) : 0
+        width: !visible ? 0 : root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(240, root.bodyWidth * 0.5)
         height: visible ? Math.max(4, root.thickness) : 0
         visible: root.available && Config.dashboard.showOnHover
 
@@ -215,8 +234,10 @@ Item {
                 x: root.gusset + root.gap
                 y: root.gap
                 tab: root.tab
+                locked: root.locked
                 active: root.reveal > 0
                 onTabRequested: t => root.tab = t
+                onLockRequested: on => root.setLocked(on)
             }
 
             // A two-finger horizontal swipe on the touchpad (or a tilt wheel)
@@ -276,7 +297,7 @@ Item {
         Keys.onPressed: event => {
             const n = ShellState.dashboardTabs.length;
             if (event.key === Qt.Key_Escape)
-                root.close();
+                root.close(false);
             else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab)
                 root.step(1);
             else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab)

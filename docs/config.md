@@ -26,6 +26,10 @@ The sections:
 - [launcher](#launcher): the app launcher from the bottom edge
 - [lock](#lock): the lock screen
 - [screenshot](#screenshot): the screenshot tool and preview
+- [controls](#controls): the control panel from the bottom right
+- [recording](#recording): screen recordings
+- [notifications](#notifications): the notification daemon, popups and event log
+- [emoji](#emoji): the emoji picker
 
 ## appearance
 
@@ -105,6 +109,7 @@ Each key turns one status lamp on or off.
 | `network` | `true` | Network connection. |
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
+| `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
 
 ### bar.clock
 
@@ -216,6 +221,49 @@ The screenshot tool and its preview window.
 | `directory` | `""` | Where shots are saved. `""` is `Screenshots/` in your XDG pictures directory. A leading `~` works. |
 | `autoSave` | `false` | Save every shot to `directory` as soon as it's taken. With `false`, shots stay in a temporary folder until you save one from the preview. |
 | `editor` | `["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]` | What the preview's EDIT key runs. `{file}` becomes the shot's path and `{dir}` becomes `directory` (created if need be). Without a `{file}`, the shot's path is appended to the end. `[]` hides the EDIT key. The Nix package includes satty. |
+
+## controls
+
+The control panel that comes up from the bottom of the frame at the right:
+switches for Wi-Fi, Bluetooth, the microphone and airplane mode, the screen
+recorder, keep-awake, and volume and brightness.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` turns the control panel off. |
+| `showOnHover` | `true` | Bring the panel up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
+
+## recording
+
+Screen recordings, made with `wf-recorder` from the control panel's record key,
+`crit-shell ipc call record toggle` or the `criticality:record` shortcuts.
+
+| Key | Default | What it does |
+|---|---|---|
+| `directory` | `""` | Where recordings are saved, as `Recording_<date>.mp4`. `""` is `Recordings/` in your XDG videos directory. A leading `~` works. |
+| `hardware` | `true` | Encode on the GPU with VA-API (`/dev/dri/renderD128`). If that won't start, the recording falls back to the CPU at once. `false` always uses the CPU. |
+
+## notifications
+
+The shell's notification daemon: popups at the top right, and the event log
+from the right edge. Silencing popups is a switch in the log, on the control
+panel and on the bar lamp, not a setting here; it's kept across restarts.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Run the notification daemon. Only one can run, so with another (Caelestia, mako, dunst) already up the shell stands aside anyway; `false` leaves notifications to it for good, and hides the event log and the bar lamp. |
+| `timeout` | `6000` | How long a popup stays, in ms, when the app doesn't say. Critical notifications stay until dismissed. |
+| `maxPopups` | `4` | Popups shown at once. The rest are in the event log. |
+| `history` | `100` | Notifications the event log keeps. Past that the oldest go. |
+
+## emoji
+
+The emoji picker (`criticality:emoji`, or `crit-shell ipc call emoji toggle`).
+
+| Key | Default | What it does |
+|---|---|---|
+| `type` | `true` | Type the emoji into the window you were typing in, with `wtype`, as well as copying it. `false` only copies it to the clipboard. |
+| `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. |
 
 ## Example
 

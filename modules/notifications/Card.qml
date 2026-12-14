@@ -1,0 +1,271 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Widgets
+import qs.config
+import qs.services
+import qs.components
+
+// One notification as an annunciator card: a lamp strip down the left in
+// the urgency's colour (critical: red, under a band of hazard striping),
+// the app and when, the summary and body, the app's picture, and its
+// actions as keys. Click it for the app's default action; the cross or a
+// right-click dismisses it. In a popup (`popup`) a rod along the bottom
+// runs down until it goes, and the pointer on it holds it.
+Item {
+    id: root
+
+    required property QtObject entry
+    property bool popup: false
+    // the time "now" for the age (ticked by whoever shows it)
+    property real now: Date.now()
+
+    readonly property color lamp: entry.critical ? Colours.accent : entry.low ? Colours.overlay1 : Colours.coolant
+    readonly property string iconSource: Notifs.iconSource(entry.appIcon)
+    readonly property string imageSource: Notifs.iconSource(entry.image)
+
+    implicitHeight: body.y + body.height + 12
+
+    function age(t: real): string {
+        const s = Math.max(0, Math.floor((now - t) / 1000));
+        if (s < 60)
+            return "NOW";
+        if (s < 3600)
+            return Math.floor(s / 60) + "M AGO";
+        if (s < 86400)
+            return Math.floor(s / 3600) + "H AGO";
+        return Qt.formatDateTime(new Date(t), "dd MMM").toUpperCase();
+    }
+
+    HoverHandler {
+        id: hover
+
+        onHoveredChanged: if (root.popup)
+            root.entry.held = hovered
+    }
+
+    CutBox {
+        anchors.fill: parent
+        tl: 10
+        br: 10
+        color: hover.hovered ? Colours.plateRaised : Colours.plate
+        borderColor: root.entry.critical ? Colours.alpha(Colours.accent, 0.7) : hover.hovered ? Colours.overlay0 : Colours.edgeStrong
+    }
+
+    // the lamp strip
+    Rectangle {
+        x: 1
+        y: 12
+        width: 3
+        height: parent.height - 24
+        color: root.lamp
+        opacity: root.entry.read && !root.popup ? 0.45 : 1
+    }
+
+    HazardStripes {
+        visible: root.entry.critical
+        x: 12
+        y: 1
+        width: parent.width - 24
+        height: 4
+        colour: Colours.accent
+        stripe: 5
+    }
+
+    // whole card: the default action, or right-click to dismiss
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        cursorShape: Qt.PointingHandCursor
+        onClicked: m => {
+            if (m.button === Qt.LeftButton)
+                root.entry.activate();
+            else
+                Notifs.dismiss(root.entry);
+        }
+    }
+
+    // APP NAME ................................ 5M AGO  ×
+    Item {
+        id: head
+
+        x: 14
+        y: 10
+        width: parent.width - 26
+        height: 18
+
+        Item {
+            id: appIcon
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: 16
+            height: 16
+
+            IconImage {
+                anchors.fill: parent
+                visible: root.iconSource.length > 0 && status !== Image.Error
+                source: root.iconSource
+                asynchronous: false
+            }
+            Icon {
+                anchors.centerIn: parent
+                visible: root.iconSource.length === 0
+                text: root.entry.critical ? "warning" : "notifications"
+                size: 15
+                fill: 1
+                color: root.lamp
+            }
+        }
+        Txt {
+            anchors.left: appIcon.right
+            anchors.leftMargin: 8
+            anchors.right: when.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.entry.appName || "UNKNOWN SOURCE"
+            label: true
+            elide: Text.ElideRight
+            color: root.entry.critical ? Colours.accent : Colours.label
+            font.pixelSize: Tokens.font.tiny
+        }
+        Txt {
+            id: when
+
+            anchors.right: cross.left
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.age(root.entry.time)
+            label: true
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.tiny
+        }
+        Icon {
+            id: cross
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: "close"
+            size: 16
+            color: crossMouse.containsMouse ? Colours.accent : Colours.engraving
+
+            MouseArea {
+                id: crossMouse
+
+                anchors.fill: parent
+                anchors.margins: -4
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Notifs.dismiss(root.entry)
+            }
+        }
+    }
+
+    Item {
+        id: body
+
+        x: 14
+        y: head.y + head.height + 6
+        width: parent.width - 26
+        height: Math.max(texts.height, picture.visible ? picture.height : 0) + (keys.visible ? keys.height + 10 : 0)
+
+        Rectangle {
+            id: picture
+
+            visible: root.imageSource.length > 0 && img.status !== Image.Error
+            width: 48
+            height: 48
+            color: Colours.crust
+            border.color: Colours.edgeStrong
+            border.width: 1
+
+            Image {
+                id: img
+
+                anchors.fill: parent
+                anchors.margins: 1
+                source: root.imageSource
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: false
+                sourceSize.width: 96
+                sourceSize.height: 96
+            }
+        }
+
+        Column {
+            id: texts
+
+            x: picture.visible ? picture.width + 12 : 0
+            width: parent.width - x
+            spacing: 4
+
+            Text {
+                width: parent.width
+                visible: text.length > 0
+                text: root.entry.summary
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                color: Colours.bright
+                font.family: Tokens.font.sans
+                font.pixelSize: Tokens.font.body
+                font.weight: Font.DemiBold
+                renderType: Text.NativeRendering
+            }
+            Text {
+                width: parent.width
+                visible: text.length > 0
+                text: root.entry.body
+                wrapMode: Text.Wrap
+                maximumLineCount: root.popup ? 4 : 6
+                elide: Text.ElideRight
+                textFormat: Text.StyledText
+                color: Colours.text
+                linkColor: Colours.coolant
+                font.family: Tokens.font.sans
+                font.pixelSize: Tokens.font.small
+                renderType: Text.NativeRendering
+                onLinkActivated: link => Qt.openUrlExternally(link)
+            }
+        }
+
+        // the app's actions
+        Row {
+            id: keys
+
+            readonly property int n: root.entry.actions.length
+
+            visible: n > 0
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 30
+            spacing: 6
+
+            Repeater {
+                model: root.entry.actions
+
+                Key {
+                    required property var modelData
+
+                    width: (keys.width - keys.spacing * (keys.n - 1)) / keys.n
+                    height: 30
+                    text: modelData?.text ?? ""
+                    fontSize: Tokens.font.tiny
+                    onClicked: root.entry.invoke(modelData)
+                }
+            }
+        }
+    }
+
+    // a popup's time running down
+    Rectangle {
+        visible: root.popup && !root.entry.critical
+        x: 12
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 3
+        width: (parent.width - 24) * root.entry.left
+        height: 2
+        color: Colours.alpha(root.lamp, root.entry.held ? 0.35 : 0.8)
+    }
+}

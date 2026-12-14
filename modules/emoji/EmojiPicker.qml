@@ -1,0 +1,579 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.config
+import qs.services
+import qs.components
+
+// The glyph register: an emoji picker on a plate driven up out of the
+// bottom frame, where the launcher comes out. Type to search (names and
+// CLDR keywords), arrows pick, Enter puts it in the window you were typing
+// in (and on the clipboard), Shift+Enter only copies; Escape or a click
+// elsewhere puts it away. The keys along the top jump to a group; the
+// swatches set the skin tone. Opened with criticality:emoji or
+// `ipc call emoji toggle`.
+Item {
+    id: root
+
+    required property real leftEdge
+    required property real thickness
+
+    property bool isOpen: false
+    readonly property alias hitbox: clipper
+    readonly property real gusset: Math.max(8, Config.border.rounding)
+    readonly property real gap: 14
+    readonly property real frameEdge: height - thickness
+    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
+
+    // 0 in the frame .. 1 out; driven by `Drive`, never bound
+    property real reveal: 0
+    readonly property real bodyWidth: console_.width + gap * 2
+    readonly property real bodyHeight: console_.height + gap * 2
+
+    readonly property int columns: 14
+    readonly property int rows: 6
+    readonly property real cell: console_.width / columns
+
+    // what the grid shows: the search's results, or the recent ones and
+    // then the whole table
+    property var results: []
+    property int recentCount: 0
+    readonly property bool searching: search.text.trim().length > 0
+
+    readonly property var groupIcons: ({
+            "Smileys": "mood",
+            "People": "emoji_people",
+            "Nature": "pets",
+            "Food": "restaurant",
+            "Travel": "flight",
+            "Activities": "sports_soccer",
+            "Objects": "lightbulb",
+            "Symbols": "emoji_symbols",
+            "Flags": "flag"
+        })
+    // the group the top of the grid is in (-1 the recent ones)
+    readonly property int groupAtTop: {
+        if (searching || grid.count === 0)
+            return -2;
+        const i = grid.indexAt(4, grid.contentY + 4);
+        if (i < 0)
+            return -2;
+        if (i < recentCount)
+            return -1;
+        return results[i]?.group ?? -2;
+    }
+
+    function open(): void {
+        search.text = "";
+        refresh();
+        isOpen = true;
+        search.forceActiveFocus();
+        strike.restart();
+    }
+
+    function close(): void {
+        isOpen = false;
+    }
+
+    function toggle(): void {
+        if (isOpen)
+            close();
+        else
+            open();
+    }
+
+    function refresh(): void {
+        if (searching) {
+            recentCount = 0;
+            results = Emoji.query(search.text);
+        } else {
+            const recent = Emoji.recentEntries();
+            recentCount = recent.length;
+            results = [...recent, ...Emoji.entries];
+        }
+        grid.currentIndex = results.length > 0 ? 0 : -1;
+        grid.positionViewAtBeginning();
+    }
+
+    function pick(index: int, insert: bool): void {
+        const e = results[index];
+        if (!e)
+            return;
+        close();
+        Emoji.pick(e, insert);
+    }
+
+    function move(by: int): void {
+        if (results.length === 0)
+            return;
+        grid.currentIndex = Math.max(0, Math.min(results.length - 1, grid.currentIndex + by));
+    }
+
+    function jump(group: int): void {
+        if (searching)
+            search.text = "";
+        const i = group < 0 ? 0 : recentCount + (Emoji.groupStart[group] ?? 0);
+        grid.positionViewAtIndex(i, GridView.Beginning);
+        grid.currentIndex = i;
+    }
+
+    Connections {
+        target: Emoji
+
+        function onEntriesChanged(): void {
+            if (root.isOpen)
+                root.refresh();
+        }
+    }
+
+    Drive {
+        target: root
+        open: root.isOpen
+        stroke: Tokens.anim.launcherStroke
+        kick: kick
+        axis: "y"
+        outward: -1
+    }
+
+    Item {
+        id: clipper
+
+        x: root.centreX - root.bodyWidth / 2 - root.gusset - 1
+        y: root.frameEdge + 1 - height
+        width: root.bodyWidth + root.gusset * 2 + 2
+        height: (root.bodyHeight + 2) * root.reveal
+        clip: true
+        visible: root.reveal > 0
+
+        Item {
+            id: drawer
+
+            x: 1
+            y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
+            width: root.bodyWidth + root.gusset * 2
+            height: root.bodyHeight
+
+            transform: Translate {
+                id: kick
+            }
+
+            // hides the frame's hairline where the plate joins it
+            Rectangle {
+                y: root.bodyHeight - 0.25
+                width: parent.width
+                height: 1.5
+                color: Colours.frame
+            }
+
+            MachinedPlate {
+                edge: "bottom"
+                along: root.bodyWidth
+                out: root.bodyHeight
+                gusset: root.gusset
+                cutStart: 12
+                cutEnd: 26
+                notchAt: 0.22
+                accent: Colours.uranium
+            }
+
+            Item {
+                id: console_
+
+                x: root.gusset + root.gap
+                y: root.gap
+                width: 644
+                height: footer.y + footer.height
+
+                PowerOn {
+                    id: strike
+
+                    target: console_
+                }
+
+                // GLYPH REGISTER ......................... 1,900 GLYPHS
+                Item {
+                    id: header
+
+                    width: parent.width
+                    height: 20
+
+                    Rectangle {
+                        width: 3
+                        height: parent.height
+                        color: Colours.uranium
+                    }
+                    Txt {
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "GLYPH REGISTER"
+                        color: Colours.text
+                        font.pixelSize: Tokens.font.body
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Emoji.entries.length + " GLYPHS"
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+
+                // the search line
+                Item {
+                    id: field
+
+                    y: header.height + 10
+                    width: parent.width
+                    height: 38
+
+                    CutBox {
+                        anchors.fill: parent
+                        tl: 8
+                        br: 8
+                        color: Colours.frame
+                        borderColor: search.activeFocus ? Colours.alpha(Colours.uranium, 0.6) : Colours.edgeStrong
+                    }
+
+                    Txt {
+                        id: prompt
+
+                        x: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ">"
+                        color: Colours.uranium
+                        font.pixelSize: Tokens.font.large
+                        font.weight: Font.Bold
+                    }
+
+                    TextInput {
+                        id: search
+
+                        anchors.left: prompt.right
+                        anchors.leftMargin: 10
+                        anchors.right: count.left
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Colours.bright
+                        selectionColor: Colours.alpha(Colours.uranium, 0.4)
+                        selectedTextColor: Colours.bright
+                        font.family: Tokens.font.mono
+                        font.pixelSize: Tokens.font.large
+                        clip: true
+                        cursorDelegate: Rectangle {
+                            width: 9
+                            color: Colours.uranium
+                            opacity: blink.on ? 0.85 : 0
+
+                            Timer {
+                                id: blink
+
+                                property bool on: true
+
+                                running: search.activeFocus
+                                interval: 530
+                                repeat: true
+                                onRunningChanged: on = true
+                                onTriggered: on = !on
+                            }
+                        }
+
+                        onTextChanged: root.refresh()
+
+                        Keys.onPressed: event => {
+                            const ctrl = event.modifiers & Qt.ControlModifier;
+                            const shift = event.modifiers & Qt.ShiftModifier;
+                            if (event.key === Qt.Key_Escape)
+                                root.close();
+                            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                root.pick(grid.currentIndex, !shift);
+                            else if (event.key === Qt.Key_Right || (ctrl && event.key === Qt.Key_L))
+                                root.move(1);
+                            else if (event.key === Qt.Key_Left && search.cursorPosition === 0 || (ctrl && event.key === Qt.Key_H))
+                                root.move(-1);
+                            else if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N)))
+                                root.move(root.columns);
+                            else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
+                                root.move(-root.columns);
+                            else if (event.key === Qt.Key_Tab)
+                                root.jump(Math.min(Emoji.groups.length - 1, Math.max(-1, root.groupAtTop) + 1));
+                            else if (event.key === Qt.Key_Backtab)
+                                root.jump(Math.max(root.recentCount > 0 ? -1 : 0, root.groupAtTop - 1));
+                            else if (event.key === Qt.Key_PageDown)
+                                root.move(root.columns * root.rows);
+                            else if (event.key === Qt.Key_PageUp)
+                                root.move(-root.columns * root.rows);
+                            else
+                                return;
+                            event.accepted = true;
+                        }
+
+                        Txt {
+                            visible: search.text.length === 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "SEARCH THE REGISTER"
+                            label: true
+                            font.pixelSize: Tokens.font.small
+                            color: Colours.engraving
+                        }
+                    }
+
+                    Txt {
+                        id: count
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: !root.searching ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
+                        label: true
+                        color: root.results.length === 0 ? Colours.accent : Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+
+                // the group keys, and the skin tone swatches
+                Item {
+                    id: selectors
+
+                    y: field.y + field.height + 10
+                    width: parent.width
+                    height: 34
+
+                    Row {
+                        spacing: 4
+
+                        Key {
+                            visible: root.recentCount > 0 || Emoji.recent.length > 0
+                            width: 38
+                            height: 34
+                            icon: "history"
+                            iconSize: 17
+                            latch: true
+                            lit: root.groupAtTop === -1
+                            lamp: Colours.uranium
+                            onClicked: root.jump(-1)
+                        }
+                        Repeater {
+                            model: Emoji.groups
+
+                            Key {
+                                required property string modelData
+                                required property int index
+
+                                width: 38
+                                height: 34
+                                icon: root.groupIcons[modelData] ?? "category"
+                                iconSize: 17
+                                latch: true
+                                lit: root.groupAtTop === index
+                                lamp: Colours.uranium
+                                onClicked: root.jump(index)
+                            }
+                        }
+                    }
+
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+
+                        Repeater {
+                            // none, then light .. dark (Fitzpatrick 1-2 .. 6)
+                            model: ["#f4c430", "#f7dece", "#f3d2a2", "#d5ab88", "#af7e57", "#7c533e"]
+
+                            Rectangle {
+                                id: swatch
+
+                                required property string modelData
+                                required property int index
+                                readonly property bool on: Emoji.tone === index
+
+                                width: 16
+                                height: 16
+                                rotation: 45
+                                color: modelData
+                                border.color: on ? Colours.bright : swatchMouse.containsMouse ? Colours.overlay1 : Colours.crust
+                                border.width: on ? 2 : 1
+                                scale: on ? 1 : 0.8
+
+                                Behavior on scale {
+                                    Anim { duration: Tokens.anim.fast }
+                                }
+
+                                MouseArea {
+                                    id: swatchMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Emoji.setTone(swatch.index)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    id: gridBox
+
+                    y: selectors.y + selectors.height + 8
+                    width: parent.width
+                    height: root.cell * root.rows
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Colours.alpha(Colours.crust, 0.5)
+                        border.color: Colours.edge
+                        border.width: 1
+                    }
+
+                    GridView {
+                        id: grid
+
+                        anchors.fill: parent
+                        clip: true
+                        model: root.results
+                        cellWidth: root.cell
+                        cellHeight: root.cell
+                        boundsBehavior: Flickable.StopAtBounds
+                        // no sliding highlight; the cell lights itself
+                        highlightFollowsCurrentItem: false
+                        cacheBuffer: root.cell * 4
+                        onCurrentIndexChanged: if (currentIndex >= 0)
+                            positionViewAtIndex(currentIndex, GridView.Contain)
+
+                        delegate: Cell {}
+                    }
+
+                    // how far down the register you are
+                    Rectangle {
+                        visible: grid.contentHeight > grid.height
+                        x: parent.width - 2
+                        y: grid.visibleArea.yPosition * parent.height
+                        width: 2
+                        height: Math.max(12, grid.visibleArea.heightRatio * parent.height)
+                        color: Colours.alpha(Colours.uranium, 0.6)
+                    }
+
+                    Txt {
+                        anchors.centerIn: parent
+                        visible: root.results.length === 0
+                        text: Emoji.loaded ? "NO GLYPH ON FILE" : "REGISTER UNAVAILABLE"
+                        label: true
+                        font.pixelSize: Tokens.font.small
+                        color: Colours.engraving
+                    }
+                }
+
+                // the one picked, by name and code point
+                Item {
+                    id: footer
+
+                    readonly property var current: root.results[grid.currentIndex] ?? null
+
+                    y: gridBox.y + gridBox.height + 10
+                    width: parent.width
+                    height: 34
+
+                    Text {
+                        id: big
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 34
+                        horizontalAlignment: Text.AlignHCenter
+                        text: footer.current ? Emoji.shown(footer.current) : ""
+                        font.family: Emoji.fontFamily
+                        font.pixelSize: 26
+                    }
+                    Column {
+                        x: big.width + 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x - hints.width - 16
+                        spacing: 2
+
+                        Txt {
+                            width: parent.width
+                            text: footer.current?.name ?? ""
+                            label: true
+                            elide: Text.ElideRight
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            width: parent.width
+                            text: {
+                                if (!footer.current)
+                                    return "";
+                                const s = Emoji.shown(footer.current);
+                                const cps = [];
+                                for (const ch of s) {
+                                    const cp = ch.codePointAt(0);
+                                    if (cp !== 0xfe0f && cp !== 0x200d)
+                                        cps.push("U+" + cp.toString(16).toUpperCase().padStart(4, "0"));
+                                }
+                                return cps.join(" ");
+                            }
+                            elide: Text.ElideRight
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                    }
+                    Txt {
+                        id: hints
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Config.emoji.type ? "↵ INSERT   ⇧↵ COPY   ESC ABORT" : "↵ COPY   ESC ABORT"
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+            }
+        }
+    }
+
+    component Cell: Item {
+        id: cellItem
+
+        required property var modelData
+        required property int index
+        readonly property bool current: GridView.isCurrentItem
+
+        width: root.cell
+        height: root.cell
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 2
+            color: cellItem.current ? Colours.alpha(Colours.uranium, 0.14) : mouse.containsMouse ? Colours.alpha(Colours.overlay0, 0.25) : "transparent"
+            border.color: cellItem.current ? Colours.alpha(Colours.uranium, 0.6) : "transparent"
+            border.width: 1
+        }
+        // the recent ones are marked off from the table
+        Rectangle {
+            visible: cellItem.index < root.recentCount
+            x: 3
+            y: 3
+            width: 4
+            height: 4
+            color: Colours.uranium
+            opacity: 0.6
+        }
+        Text {
+            anchors.centerIn: parent
+            text: Emoji.shown(cellItem.modelData)
+            font.family: Emoji.fontFamily
+            font.pixelSize: Math.round(root.cell * 0.56)
+        }
+        MouseArea {
+            id: mouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: m => root.pick(cellItem.index, !(m.modifiers & Qt.ShiftModifier))
+        }
+    }
+}

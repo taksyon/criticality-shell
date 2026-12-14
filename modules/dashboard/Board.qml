@@ -14,6 +14,8 @@ Item {
     id: root
 
     property int tab: 0
+    // held down by the lock key
+    property bool locked: false
     // the plate is out: pages may poll
     property bool active: false
     readonly property var pages: [
@@ -27,6 +29,7 @@ Item {
     readonly property Item currentPage: strip.children[tab] ?? null
 
     signal tabRequested(int tab)
+    signal lockRequested(bool on)
 
     implicitWidth: pageWidth
     implicitHeight: header.height + 14 + viewport.height
@@ -38,10 +41,26 @@ Item {
         width: parent.width
         height: 58
 
+        // the lock: a latching key that keeps the plate down
+        Key {
+            id: lockKey
+
+            anchors.verticalCenter: keyRow.verticalCenter
+            width: 34
+            height: 44
+            latch: true
+            led: true
+            lit: root.locked
+            icon: root.locked ? "lock" : "lock_open"
+            iconSize: 18
+            onClicked: root.lockRequested(!root.locked)
+        }
+
         // the rotary switch: a hex nut whose pointer swings to the page
         Item {
             id: knob
 
+            x: lockKey.width + 12
             width: 46
             height: 46
             anchors.verticalCenter: keyRow.verticalCenter
@@ -128,7 +147,7 @@ Item {
                     required property var modelData
                     required property int index
 
-                    width: 150
+                    width: 140
                     height: 44
                     latch: true
                     led: true
@@ -172,10 +191,10 @@ Item {
         Rectangle {
             id: carriage
 
-            readonly property real target: keyRow.x + root.tab * 158 + 12
+            readonly property real target: keyRow.x + root.tab * 148 + 12
             x: target
             y: rail.y - 1
-            width: 126
+            width: 116
             height: 4
             color: Colours.accent
 

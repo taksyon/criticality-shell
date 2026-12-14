@@ -10,10 +10,17 @@
   quickshell,
   material-symbols,
   dejavu_fonts,
+  noto-fonts-color-emoji,
+  wtype,
   brightnessctl,
   wl-clipboard,
   libnotify,
   satty,
+  wf-recorder,
+  slurp,
+  xdg-user-dirs,
+  util-linux,
+  bash,
 }:
 stdenv.mkDerivation {
   pname = "criticality-shell";
@@ -67,10 +74,20 @@ stdenv.mkDerivation {
           wl-clipboard
           libnotify
           satty
+          # screen recording: the recorder, the region picker, the videos
+          # directory; rfkill for airplane mode
+          wf-recorder
+          slurp
+          xdg-user-dirs
+          util-linux
+          bash
+          # the emoji picker types its pick into the focused window
+          wtype
         ]
       } \
       --set-default CRITICALITY_MONO_FONT_DIR "${dejavu_fonts}/share/fonts/truetype" \
       --set-default CRITICALITY_SANS_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
+      --set-default CRITICALITY_EMOJI_FONT "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf" \
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
   '';

@@ -103,6 +103,22 @@ Item {
         outward: -1
     }
 
+    // where it lives: a mark in the right frame, lit while it's out
+    Rectangle {
+        x: root.width - root.thickness / 2 - width / 2
+        y: root.centreY - height / 2
+        width: 2
+        height: 34
+        visible: Config.osd.enabled && root.thickness > 2
+        color: root.isOpen ? Colours.coolant : Colours.overlay0
+        opacity: root.isOpen ? 1 : 0.7
+
+        Behavior on color {
+            enabled: root.thickness > 2
+            CAnim { duration: Tokens.anim.fast }
+        }
+    }
+
     // the strip of right frame that brings it out
     Item {
         id: trigger

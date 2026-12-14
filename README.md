@@ -37,7 +37,7 @@ From top to bottom:
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
-| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network and Bluetooth, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. | Panels for each; the audio panel picks the output device, and its chevron folds out the input devices. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume |
+| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. | Panels for each; the audio panel picks the output device, and its chevron folds out the input devices. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: click for the event log, right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -100,7 +100,11 @@ and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
 brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard); to edit screenshots, `satty` (or set
-`screenshot.editor` to another editor).
+`screenshot.editor` to another editor). The control panel uses `rfkill`
+(util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
+`xdg-user-dir` to find your videos directory and `notify-send` to say where
+a recording went. The emoji picker needs the Noto Color Emoji font (or set
+`emoji.font`) and `wtype` to type its pick.
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -174,7 +178,8 @@ explains every option; the defaults are:
     "status": {
       "lockKeys": true, "audio": true, "kbLayout": false,
       "microphone": true,       // the mic-off mark on the audio lamp
-      "network": true, "bluetooth": true, "battery": true
+      "network": true, "bluetooth": true, "battery": true,
+      "notifications": true     // lit while notifications wait unread
     },
     "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
     "scroll": { "workspaces": true, "volume": true }
@@ -234,6 +239,24 @@ explains every option; the defaults are:
                "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
                                 // the preview's EDIT key: {file} is the shot, {dir} the
                                 // directory above; no {file}: the path is appended. [] hides it
+  },
+  "controls": {
+    "enabled": true,            // the control panel at the bottom right
+    "showOnHover": true         // touch the bottom edge there to bring it up
+  },
+  "recording": {
+    "directory": "",            // "" is Recordings/ in your XDG videos directory
+    "hardware": true            // encode on the GPU (VA-API) when it can; else the CPU
+  },
+  "notifications": {
+    "enabled": true,            // false: leave notifications to another daemon
+    "timeout": 6000,            // ms a popup stays when the app doesn't say
+    "maxPopups": 4,             // popups at once
+    "history": 100              // notifications the event log keeps
+  },
+  "emoji": {
+    "type": true,               // type the pick into your window (wtype); false: clipboard only
+    "font": ""                  // "" is Noto Color Emoji
   }
 }
 ```
@@ -277,7 +300,10 @@ pages as Caelestia's dashboard, as control-room instruments:
 Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
 with `crit-shell ipc call dashboard toggle` or the Hyprland global
 shortcut `criticality:dashboard`. Opened that way it stays down and takes the
-keyboard: **1**-**4**, the arrows or Tab change page, Esc raises it. Turn the
+keyboard: **1**-**4**, the arrows or Tab change page, Esc raises it. The
+padlock key at the top left locks it down: it then stays open whatever the
+pointer does and leaves the keyboard to your windows, until you unlock it or
+raise it with the toggle. Turn the
 hex knob or click a page key to change page with the mouse, or call
 `dashboard next` / `dashboard prev` (global shortcuts `criticality:dashboardNext`
 and `criticality:dashboardPrev`).
@@ -292,6 +318,79 @@ Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
 with [ip-api.com](https://ip-api.com), as Caelestia does; set a place name or
 `"lat,lon"` to skip that lookup. It's fetched only while the dashboard is
 open, at most every `refreshMinutes`.
+
+## Control panel
+
+The auxiliary bus comes up out of the bottom of the frame at the right, when
+you touch the bottom edge there (`controls.showOnHover`), or with
+`crit-shell ipc call controls toggle` or the global shortcut
+`criticality:controls`. On it:
+
+- **Lever switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
+  airplane mode (every radio, through rfkill). The lamp lights when the circuit
+  is live. ALERTS, under them, silences notification popups (see
+  [Notifications](#notifications)).
+- **Recording.** The red key records the focused screen with `wf-recorder`,
+  and stops it again; REGION records an area you pick with `slurp` instead, and
+  SOUND records what your speakers play. Files go to `recording.directory`
+  (default: Recordings/ in your XDG videos directory), and a notification says
+  where. The frame mark blinks red while it runs. Encoding is on the GPU
+  (VA-API) when it can be, else on the CPU (`recording.hardware`).
+- **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
+  minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
+  inhibitor, so hypridle and similar daemons respect it.
+- Volume and brightness rods, with a bright line at the level.
+
+```bash
+crit-shell ipc call controls toggle     # or open, close
+crit-shell ipc call record toggle       # or start, stop
+crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
+crit-shell ipc call keepAwake off
+```
+
+## Notifications
+
+The shell is a notification daemon. A notification slides out of the right
+frame edge at the top right of the focused screen, on an annunciator card:
+the app and when, the summary and body, the app's picture, and its actions
+as keys. A rod along the bottom runs down until it goes back in
+(`notifications.timeout`, or as long as the app asks); the pointer on it
+holds it. Click it for the app's default action (opening the chat, say); the
+cross or a right-click dismisses it. Critical ones come under hazard
+striping and stay until dismissed.
+
+Everything goes in the **event log** too, a tall plate out of the right side
+of the frame: open it with the notification lamp on the bar, the global
+shortcut `criticality:sidebar` or `crit-shell ipc call notifs toggle`.
+Opening it marks everything read. SILENCE there (or right-clicking the lamp,
+or the ALERTS lever on the control panel) holds popups back, though critical
+ones still come through; it stays set across restarts. CLEAR ALL, Delete or
+`criticality:clearNotifs` clears the log.
+
+Only one notification daemon can run. With another already up (Caelestia,
+mako, dunst), the shell stands aside; set `notifications.enabled` to `false`
+to leave notifications to it for good.
+
+```bash
+crit-shell ipc call notifs toggle       # or open, close
+crit-shell ipc call notifs clear
+crit-shell ipc call notifs silence      # silence, or unsilence
+```
+
+## Emoji picker
+
+The glyph register comes up out of the bottom frame where the launcher does,
+with the global shortcut `criticality:emoji` or
+`crit-shell ipc call emoji toggle`. Type to search by name or keyword
+(`lol`, `tada`, `us` for the flag); the arrows pick, Tab jumps a group, and
+Enter puts the emoji in the window you were typing in, with `wtype`, and on
+the clipboard. Shift+Enter (or Shift+click) only copies it. The keys along
+the top jump to a group, the clock key to the ones you used lately, and the
+swatches set the skin tone for emoji that take one; both are remembered.
+
+The table, `assets/emoji.tsv`, is every fully-qualified emoji in Unicode 17
+with CLDR's English keywords, built by `tools/gen-emoji.py` (run it to
+update; it says how).
 
 ## Level gauges
 
@@ -436,6 +535,11 @@ crit-shell ipc call launcher toggle     # or open, close
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
 crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, close
+crit-shell ipc call controls toggle     # the control panel
+crit-shell ipc call record toggle       # start/stop a screen recording
+crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
+crit-shell ipc call emoji toggle        # the emoji picker
+crit-shell ipc call notifs toggle       # the event log; or clear, silence
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
@@ -455,7 +559,33 @@ bind = SUPER, Print, global, criticality:screenshotScreen
 bind = SUPER SHIFT, S, global, criticality:screenshotWindow
 bindel = , XF86MonBrightnessUp, global, criticality:brightnessUp
 bindel = , XF86MonBrightnessDown, global, criticality:brightnessDown
+bind = CTRL ALT, Delete, global, criticality:session
+bindl = , XF86AudioPlay, global, criticality:mediaToggle
+bindl = , XF86AudioNext, global, criticality:mediaNext
+bindl = , XF86AudioPrev, global, criticality:mediaPrev
+bindl = , XF86AudioStop, global, criticality:mediaStop
+bind = CTRL ALT, R, global, criticality:record
+bind = SUPER ALT, R, global, criticality:recordSound
+bind = SUPER SHIFT ALT, R, global, criticality:recordRegion
+bind = SUPER, period, global, criticality:emoji
+bind = SUPER, N, global, criticality:sidebar
+bindl = CTRL ALT, C, global, criticality:clearNotifs
 ```
+
+To kill or restart the shell from a key, find it by its process rather than
+with `crit-shell kill`: Quickshell picks instances by their config's path,
+and on Nix a rebuild moves that, so the new `crit-shell` doesn't see the old
+shell.
+
+```bash
+pkill -f '[q]uickshell.*/share/criticality-shell'                       # kill
+pkill -f '[q]uickshell.*/share/criticality-shell'; sleep 1; crit-shell -d   # restart
+```
+
+`criticality:controls` opens the control panel; it has no default key here.
+The media shortcuts act on the player the dashboard shows. The record
+shortcuts start a recording, or stop the one running: of the screen, the
+screen with sound, or a region.
 
 In a Lua config, run the same commands from your exec binds.
 

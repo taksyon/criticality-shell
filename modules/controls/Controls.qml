@@ -1,0 +1,576 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Bluetooth
+import qs.config
+import qs.services
+import qs.components
+
+// The control panel: a plate driven up out of the bottom frame near the
+// right corner, with the quick switches (Wi-Fi, Bluetooth, microphone,
+// airplane mode) as console levers, a record key for the screen, keep-awake
+// with how long, and volume and brightness rods. Touch the bottom edge
+// under it to bring it up; opened by the shortcut or IPC it stays up until
+// a click elsewhere or Escape. The mark in the frame where it lives turns
+// into a blinking red lamp while a recording runs.
+Item {
+    id: root
+
+    required property real thickness
+
+    property bool isOpen: false
+    property bool pinned: false
+    readonly property alias hitbox: clipper
+    readonly property alias trigger: trigger
+    readonly property real gusset: Math.max(8, Config.border.rounding)
+    readonly property real gap: 14
+    // two lever tiles and the gap between
+    readonly property real rowWidth: 170 * 2 + 8
+    readonly property real frameEdge: height - thickness
+    // the plate's right end, in from the corner
+    readonly property real rightX: width - thickness - gusset - 28
+
+    // 0 in the frame .. 1 up; driven by `Drive`, never bound
+    property real reveal: 0
+    readonly property real bodyWidth: content.implicitWidth + gap * 2
+    readonly property real bodyHeight: content.implicitHeight + gap * 2
+
+    // the clock for the record timer and keep-awake countdown
+    property real now: Date.now()
+
+    function open(pin: bool): void {
+        if (!Config.controls.enabled)
+            return;
+        closeTimer.stop();
+        isOpen = true;
+        if (pin) {
+            pinned = true;
+            keys.forceActiveFocus();
+        }
+        radios.refresh();
+    }
+
+    function close(): void {
+        closeTimer.stop();
+        pinned = false;
+        isOpen = false;
+        awake.expanded = false;
+    }
+
+    function toggle(): void {
+        if (isOpen)
+            close();
+        else
+            open(true);
+    }
+
+    Drive {
+        target: root
+        open: root.isOpen
+        stroke: Tokens.anim.osdStroke
+        kick: kick
+        axis: "y"
+        outward: -1
+    }
+
+    Timer {
+        id: closeTimer
+
+        interval: 300
+        onTriggered: if (!root.pinned && !triggerHover.hovered && !plateHover.hovered) {
+            root.isOpen = false;
+            awake.expanded = false;
+        }
+    }
+
+    Timer {
+        running: root.reveal > 0 && (Recorder.recording || KeepAwake.minutes > 0)
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.now = Date.now()
+    }
+
+    // ---- airplane mode: every radio soft-blocked (rfkill) ----
+    QtObject {
+        id: radios
+
+        property bool silent: false
+
+        function refresh(): void {
+            if (!rfkillRead.running)
+                rfkillRead.running = true;
+        }
+        function set(on: bool): void {
+            silent = on;
+            Quickshell.execDetached(["rfkill", on ? "block" : "unblock", "all"]);
+            settle.restart();
+        }
+    }
+    Process {
+        id: rfkillRead
+
+        command: ["rfkill", "-n", "-o", "SOFT"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const states = text.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+                radios.silent = states.length > 0 && states.every(s => s === "blocked");
+            }
+        }
+    }
+    Timer {
+        id: settle
+
+        interval: 400
+        onTriggered: radios.refresh()
+    }
+    Timer {
+        running: root.reveal > 0
+        interval: 3000
+        repeat: true
+        onTriggered: radios.refresh()
+    }
+
+    // ---- where it lives: a mark in the bottom frame ----
+    Rectangle {
+        id: mark
+
+        property bool blink: true
+
+        x: root.rightX - root.bodyWidth / 2 - width / 2
+        y: root.height - root.thickness / 2 - height / 2
+        width: Recorder.recording ? 26 : 34
+        height: 2
+        visible: Config.controls.enabled && root.thickness > 2
+        color: Recorder.recording ? (blink ? Colours.accent : Colours.accentDim) : Colours.overlay0
+        opacity: Recorder.recording ? 1 : 0.7
+
+        Timer {
+            running: Recorder.recording
+            interval: 600
+            repeat: true
+            onTriggered: mark.blink = !mark.blink
+            onRunningChanged: mark.blink = true
+        }
+    }
+
+    // the strip of bottom frame that brings it up
+    Item {
+        id: trigger
+
+        x: root.rightX - root.bodyWidth / 2 - width / 2
+        y: root.height - height
+        // zero-sized when off, so the input mask lets the edge through
+        width: visible ? Math.max(160, root.bodyWidth * 0.6) : 0
+        height: visible ? Math.max(4, root.thickness) : 0
+        visible: Config.controls.enabled && Config.controls.showOnHover && root.thickness > 0
+
+        HoverHandler {
+            id: triggerHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    root.open(false);
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
+    }
+
+    Item {
+        id: clipper
+
+        x: root.rightX - root.bodyWidth - root.gusset - 1
+        width: root.bodyWidth + root.gusset * 2 + 2
+        height: (root.bodyHeight + 2) * root.reveal
+        y: root.frameEdge + 1 - height
+        clip: true
+        visible: root.reveal > 0
+
+        HoverHandler {
+            id: plateHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    closeTimer.stop();
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
+
+        Item {
+            id: drawer
+
+            x: 1
+            // its frame side stays on the frame edge; the rest slides up
+            y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
+            width: root.bodyWidth + root.gusset * 2
+            height: root.bodyHeight
+
+            transform: Translate {
+                id: kick
+            }
+
+            // hides the frame's hairline where the plate joins it
+            Rectangle {
+                y: root.bodyHeight - 0.25
+                width: parent.width
+                height: 1.5
+                color: Colours.frame
+            }
+
+            MachinedPlate {
+                edge: "bottom"
+                along: root.bodyWidth
+                out: root.bodyHeight
+                gusset: root.gusset
+                cutStart: 12
+                cutEnd: 22
+                notchAt: 0.7
+                accent: Colours.coolant
+            }
+
+            Column {
+                id: content
+
+                x: root.gusset + root.gap
+                y: root.gap
+                spacing: 8
+
+                Row {
+                    spacing: 8
+
+                    Txt {
+                        text: "CONTROL"
+                        label: true
+                        color: Colours.text
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        text: "AUX BUS"
+                        label: true
+                        color: Colours.engraving
+                    }
+                }
+
+                Grid {
+                    columns: 2
+                    spacing: 8
+
+                    LeverSwitch {
+                        icon: Network.wifiEnabled ? "wifi" : "wifi_off"
+                        label: "WI-FI"
+                        checked: Network.wifiEnabled
+                        onText: (Network.activeWifi?.name ?? "NO LINK").toUpperCase().slice(0, 14)
+                        onToggled: c => Network.setWifiEnabled(c)
+                    }
+                    LeverSwitch {
+                        readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+                        readonly property int linked: Bluetooth.devices.values.filter(d => d.connected).length
+
+                        enabled: !!adapter
+                        icon: checked ? "bluetooth" : "bluetooth_disabled"
+                        label: "BLUETOOTH"
+                        checked: !!adapter?.enabled
+                        onText: linked > 0 ? linked + " LINKED" : "ON"
+                        onToggled: c => adapter.enabled = c
+                    }
+                    LeverSwitch {
+                        icon: checked ? "mic" : "mic_off"
+                        label: "MICROPHONE"
+                        checked: !Audio.sourceMuted
+                        onText: "LIVE"
+                        offText: "MUTED"
+                        onToggled: Audio.toggleSourceMute()
+                    }
+                    LeverSwitch {
+                        icon: "flight"
+                        label: "AIRPLANE"
+                        checked: radios.silent
+                        colour: Colours.hazard
+                        onText: "RADIO SILENT"
+                        onToggled: c => radios.set(c)
+                    }
+                }
+
+                // notification popups on or held back (the log keeps them)
+                LeverSwitch {
+                    visible: Notifs.serving
+                    width: root.rowWidth
+                    inline: true
+                    icon: checked ? "notifications_active" : "notifications_off"
+                    label: "ALERTS"
+                    checked: !Notifs.silenced
+                    onText: Notifs.unread > 0 ? Notifs.unread + " UNREAD" : "SOUNDING"
+                    offText: "SILENCED · CRITICAL ONLY"
+                    onToggled: c => Notifs.setSilenced(!c)
+                }
+
+                // ---- record ----
+                Item {
+                    width: root.rowWidth
+                    height: 60
+
+                    CutBox {
+                        anchors.fill: parent
+                        tl: 8
+                        br: 8
+                        color: Recorder.running ? Colours.lampFill(Colours.accent) : Colours.plate
+                        borderColor: Recorder.running ? Colours.alpha(Colours.accent, 0.6) : Colours.edgeStrong
+                    }
+
+                    // the record key: a red cap in a bezel
+                    Item {
+                        id: recKey
+
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 40
+                        height: 40
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: Colours.crust
+                            border.color: recMouse.containsMouse ? Colours.overlay1 : Colours.edgeStrong
+                            border.width: 1
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            // a square stop while recording, a round cap to start
+                            width: Recorder.running ? 14 : 22
+                            height: width
+                            radius: Recorder.running ? 2 : width / 2
+                            color: Colours.accent
+                            opacity: recMouse.pressed ? 0.7 : 1
+                        }
+                        MouseArea {
+                            id: recMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!Recorder.running && Recorder.region)
+                                    root.close();
+                                Recorder.toggle();
+                            }
+                        }
+                    }
+                    Column {
+                        x: recKey.x + recKey.width + 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: recOptions.x - x - 8
+                        spacing: 4
+
+                        Txt {
+                            text: Recorder.recording ? "RECORDING" : Recorder.running ? "PICK A REGION" : "RECORD SCREEN"
+                            label: true
+                            color: Recorder.running ? Colours.accent : Colours.text
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            readonly property int secs: Recorder.recording ? Math.max(0, Math.floor((root.now - Recorder.startedAt) / 1000)) : 0
+
+                            text: Recorder.recording ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : Recorder.region ? "REGION" : "FOCUSED SCREEN"
+                            color: Recorder.recording ? Colours.bright : Colours.engraving
+                            font.pixelSize: Tokens.font.small
+                            font.weight: Font.Bold
+                        }
+                    }
+                    Row {
+                        id: recOptions
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
+
+                        Key {
+                            width: 44
+                            height: 38
+                            icon: "crop"
+                            iconSize: 18
+                            latch: true
+                            lit: Recorder.region
+                            enabled: !Recorder.running
+                            onClicked: Recorder.region = !Recorder.region
+                        }
+                        Key {
+                            width: 44
+                            height: 38
+                            icon: Recorder.sound ? "volume_up" : "volume_off"
+                            iconSize: 18
+                            latch: true
+                            lit: Recorder.sound
+                            enabled: !Recorder.running
+                            onClicked: Recorder.sound = !Recorder.sound
+                        }
+                    }
+                }
+
+                // ---- keep awake: a drop-down of how long ----
+                Item {
+                    id: awake
+
+                    property bool expanded: false
+
+                    width: root.rowWidth
+                    height: 48 + (expanded ? choices.height + 8 : 0)
+                    clip: true
+
+                    Behavior on height {
+                        Anim { duration: Tokens.anim.fast }
+                    }
+
+                    CutBox {
+                        width: parent.width
+                        height: 48
+                        tl: 8
+                        br: awake.expanded ? 0 : 8
+                        color: KeepAwake.active ? Colours.lampFill(Colours.hazard) : awakeMouse.containsMouse ? Colours.plateRaised : Colours.plate
+                        borderColor: KeepAwake.active ? Colours.alpha(Colours.hazard, 0.6) : Colours.edgeStrong
+                    }
+                    Icon {
+                        id: awakeIcon
+
+                        x: 14
+                        y: (48 - height) / 2
+                        text: "coffee"
+                        size: 22
+                        fill: KeepAwake.active ? 1 : 0
+                        color: KeepAwake.active ? Colours.hazard : Colours.label
+                    }
+                    Txt {
+                        x: awakeIcon.x + awakeIcon.width + 12
+                        y: (48 - height) / 2
+                        text: "KEEP AWAKE"
+                        label: true
+                        color: KeepAwake.active ? Colours.bright : Colours.text
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        y: (48 - height) / 2
+                        spacing: 6
+
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: KeepAwake.remaining(root.now)
+                            label: true
+                            color: KeepAwake.active ? Colours.hazard : Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "expand_more"
+                            size: 18
+                            color: Colours.label
+                            rotation: awake.expanded ? 180 : 0
+
+                            Behavior on rotation {
+                                Anim { duration: Tokens.anim.fast }
+                            }
+                        }
+                    }
+                    MouseArea {
+                        id: awakeMouse
+
+                        width: parent.width
+                        height: 48
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: awake.expanded = !awake.expanded
+                    }
+
+                    Row {
+                        id: choices
+
+                        y: 56
+                        spacing: 6
+
+                        Repeater {
+                            model: KeepAwake.choices
+
+                            Key {
+                                required property int modelData
+
+                                width: (root.rowWidth - 5 * 6) / 6
+                                height: 32
+                                text: KeepAwake.label(modelData)
+                                latch: true
+                                lit: KeepAwake.minutes === modelData
+                                lamp: Colours.hazard
+                                onClicked: {
+                                    KeepAwake.set(modelData);
+                                    root.now = Date.now();
+                                    awake.expanded = false;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- levels ----
+                Repeater {
+                    model: Brightness.available ? 2 : 1
+
+                    Row {
+                        id: level
+
+                        required property int index
+                        readonly property bool volume: index === 0
+
+                        spacing: 10
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: level.volume ? Audio.volumeIcon(Audio.volume, Audio.muted) : "brightness_medium"
+                            size: 20
+                            color: level.volume && Audio.muted ? Colours.accent : Colours.label
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: level.volume
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Audio.toggleMute()
+                            }
+                        }
+                        RodBar {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: root.rowWidth - 28 - 52
+                            height: 14
+                            cells: 30
+                            interactive: true
+                            marker: true
+                            // volume runs to 150%, the last third in amber
+                            value: level.volume ? Audio.volume / 1.5 : Brightness.value
+                            overFrom: level.volume ? 1 / 1.5 : 1.01
+                            colour: level.volume ? (Audio.muted ? Colours.overlay0 : Colours.coolant) : Colours.hazard
+                            onMoved: v => level.volume ? Audio.setVolume(v * 1.5) : Brightness.set(v)
+                        }
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 34
+                            horizontalAlignment: Text.AlignRight
+                            text: Math.round((level.volume ? Audio.volume : Brightness.value) * 100) + "%"
+                            label: true
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Item {
+        id: keys
+
+        focus: root.pinned
+        Keys.onEscapePressed: root.close()
+    }
+}

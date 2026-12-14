@@ -12,11 +12,16 @@ import qs.modules.popouts
 import qs.modules.dashboard
 import qs.modules.osd
 import qs.modules.launcher
+import qs.modules.controls
+import qs.modules.emoji
+import qs.modules.notifications
 
 // One full-screen, click-through layer per screen. It draws the frame, the
-// bar, the popouts, the dashboard, the level gauges and the launcher; the
-// input mask covers only the bar, whatever drawer is out, and the strips of
-// frame (top, right) that bring the dashboard and the gauges out.
+// bar, the popouts, the dashboard, the level gauges, the launcher, the
+// control panel, the emoji picker, the notification log and the
+// notification popups; the input mask covers only the bar, whatever is out,
+// and the strips of frame (top, right, bottom right) that bring the
+// dashboard, the gauges and the control panel out.
 PanelWindow {
     id: win
 
@@ -78,7 +83,8 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    WlrLayershell.keyboardFocus: popouts.pinned || dash.pinned || launcher.isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    readonly property bool wantsKeyboard: popouts.pinned || (dash.pinned && !dash.locked) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen
+    WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
         item: barArea
@@ -104,6 +110,21 @@ PanelWindow {
         Region {
             item: launcher.handle
         }
+        Region {
+            item: controls.hitbox
+        }
+        Region {
+            item: controls.trigger
+        }
+        Region {
+            item: emoji.hitbox
+        }
+        Region {
+            item: log.hitbox
+        }
+        Region {
+            item: notifPopups.hitbox
+        }
     }
 
     Behavior on barReveal {
@@ -114,6 +135,9 @@ PanelWindow {
         if (fullscreen) {
             popouts.close();
             launcher.close();
+            controls.close();
+            emoji.close();
+            log.close();
         }
     }
 
@@ -126,15 +150,24 @@ PanelWindow {
     }
 
     // a click anywhere else closes a pinned popout (session, tray menu), the
-    // launcher, or raises a pinned dashboard
+    // launcher, or raises a pinned dashboard (not a locked one)
     HyprlandFocusGrab {
-        active: popouts.pinned || dash.pinned || launcher.isOpen
+        active: win.wantsKeyboard
         windows: [win]
         onCleared: {
             popouts.close();
             dash.close();
             launcher.close();
+            controls.close();
+            emoji.close();
+            log.close();
         }
+    }
+
+    // keep awake (the control panel): hypridle holds off while it's on
+    IdleInhibitor {
+        window: win
+        enabled: KeepAwake.active
     }
 
     Connections {
@@ -166,7 +199,7 @@ PanelWindow {
         }
 
         function onDashboardCloseRequested(): void {
-            dash.close();
+            dash.close(true);
         }
 
         function onDashboardStepRequested(step: int): void {
@@ -181,6 +214,7 @@ PanelWindow {
             }
             popouts.close();
             dash.close();
+            emoji.close();
             if (toggle)
                 launcher.toggle();
             else if (!launcher.isOpen)
@@ -189,6 +223,57 @@ PanelWindow {
 
         function onLauncherCloseRequested(): void {
             launcher.close();
+        }
+
+        function onControlsRequested(toggle: bool): void {
+            if (!win.focused) {
+                controls.close();
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            if (toggle)
+                controls.toggle();
+            else
+                controls.open(true);
+        }
+
+        function onControlsCloseRequested(): void {
+            controls.close();
+        }
+
+        function onEmojiRequested(toggle: bool): void {
+            if (!win.focused || win.fullscreen) {
+                emoji.close();
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            if (toggle)
+                emoji.toggle();
+            else if (!emoji.isOpen)
+                emoji.open();
+        }
+
+        function onEmojiCloseRequested(): void {
+            emoji.close();
+        }
+
+        function onLogRequested(toggle: bool): void {
+            if (!win.focused || win.fullscreen) {
+                log.close();
+                return;
+            }
+            popouts.close();
+            controls.close();
+            if (toggle)
+                log.toggle();
+            else
+                log.open();
+        }
+
+        function onLogCloseRequested(): void {
+            log.close();
         }
 
         function onOsdRequested(): void {
@@ -256,8 +341,8 @@ PanelWindow {
         anchors.fill: parent
         thickness: win.thickness
         follows: win.focused
-        // the audio popout shows the volume itself
-        quiet: popouts.current === "audio"
+        // the audio popout shows the volume itself; the log covers it
+        quiet: popouts.current === "audio" || log.isOpen
     }
 
     Launcher {
@@ -266,6 +351,36 @@ PanelWindow {
         anchors.fill: parent
         leftEdge: win.barWidth
         thickness: win.thickness
+    }
+
+    Controls {
+        id: controls
+
+        anchors.fill: parent
+        thickness: win.thickness
+    }
+
+    EmojiPicker {
+        id: emoji
+
+        anchors.fill: parent
+        leftEdge: win.barWidth
+        thickness: win.thickness
+    }
+
+    Log {
+        id: log
+
+        anchors.fill: parent
+        thickness: win.thickness
+    }
+
+    Popups {
+        id: notifPopups
+
+        anchors.fill: parent
+        thickness: win.thickness
+        active: win.focused && !win.fullscreen
     }
 
     Shortcut {

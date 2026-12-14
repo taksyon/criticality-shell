@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma ShellId criticality
 //@ pragma DefaultEnv QS_NO_RELOAD_POPUP=1
 //@ pragma DefaultEnv QSG_RENDER_LOOP=threaded
 
@@ -56,6 +57,15 @@ ShellRoot {
         source: path ? "file://" + path : ""
         onStatusChanged: if (status === FontLoader.Error)
             console.warn("Couldn't load icon font from CRITICALITY_ICON_FONT:", path)
+    }
+
+    // The emoji picker's colour font (Noto Color Emoji): not bundled either.
+    FontLoader {
+        readonly property string path: Quickshell.env("CRITICALITY_EMOJI_FONT") ?? ""
+
+        source: path ? "file://" + path : ""
+        onStatusChanged: if (status === FontLoader.Error)
+            console.warn("Couldn't load emoji font from CRITICALITY_EMOJI_FONT:", path)
     }
 
     Drawers {}

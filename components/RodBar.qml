@@ -19,6 +19,9 @@ Item {
     // over-range (e.g. volume above 100%) lights the tail in this colour
     property color overColour: Colours.hazard
     property real overFrom: 1.0
+    // a bright line across the track at the level, standing proud of it
+    property bool marker: false
+    property color markerColour: Colours.bright
 
     signal moved(real value)
 
@@ -45,6 +48,27 @@ Item {
                 enabled: root.visible
                 CAnim { duration: Tokens.anim.fast }
             }
+        }
+    }
+
+    Rectangle {
+        visible: root.marker
+        readonly property real at: Math.max(0, Math.min(1, root.value))
+
+        x: root.vertical ? -3 : Math.round(at * (root.width - width))
+        y: root.vertical ? Math.round((1 - at) * (root.height - height)) : -3
+        width: root.vertical ? root.width + 6 : 2
+        height: root.vertical ? 2 : root.height + 6
+        color: root.markerColour
+
+        // a dark keyline, so it reads over lit and unlit cells alike
+        Rectangle {
+            z: -1
+            anchors.fill: parent
+            anchors.margins: -1
+            color: "transparent"
+            border.color: Colours.crust
+            border.width: 1
         }
     }
 
