@@ -9,13 +9,21 @@ Singleton {
     id: root
 
     readonly property var devices: Networking.devices.values
-    readonly property var wifiDevice: devices.find(d => d.type === DeviceType.Wifi) ?? null
-    readonly property var wiredDevice: devices.find(d => d.type === DeviceType.Wired) ?? null
+    // NetworkManager can list more than one of each: a Wi-Fi card also has
+    // a Wi-Fi Direct device (p2p-dev-wlp…), and VirtualBox or Docker add
+    // ethernet-like ones (left unmanaged by NetworkManager, so skipped).
+    // Take the one that's connected, else the first.
+    function pick(type: int): var {
+        const all = devices.filter(d => d.type === type && d.nmManaged !== false);
+        return all.find(d => d.connected) ?? all.find(d => !d.name.startsWith("p2p-")) ?? all[0] ?? null;
+    }
+    readonly property var wifiDevice: pick(DeviceType.Wifi)
+    readonly property var wiredDevice: pick(DeviceType.Wired)
 
     readonly property bool ethernet: !!wiredDevice?.connected
     readonly property var wifiNetworks: wifiDevice ? wifiDevice.networks.values : []
     readonly property var activeWifi: wifiNetworks.find(n => n.connected) ?? null
-    readonly property bool connected: ethernet || !!activeWifi
+    readonly property bool connected: ethernet || !!activeWifi || !!wifiDevice?.connected
     readonly property real strength: activeWifi?.signalStrength ?? 0
     readonly property bool wifiEnabled: Networking.wifiEnabled
     readonly property string name: ethernet ? (wiredDevice?.name ?? "Ethernet") : (activeWifi?.name ?? "")

@@ -3,7 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Networking
+// qualified: its `Network` type would hide the Network service below
+import Quickshell.Networking as QsNet
 import qs.config
 import qs.services
 import qs.components
@@ -90,7 +91,7 @@ Panel {
 
             ListRow {
                 required property var modelData
-                readonly property bool secured: modelData.security !== WifiSecurityType.Open && modelData.security !== WifiSecurityType.Owe
+                readonly property bool secured: modelData.security !== QsNet.WifiSecurityType.Open && modelData.security !== QsNet.WifiSecurityType.Owe
 
                 Layout.fillWidth: true
                 icon: Network.strengthIcon(modelData.signalStrength)

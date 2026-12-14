@@ -242,9 +242,11 @@ Item {
                     if (spent)
                         return;
                     const d = w.pixelDelta.x !== 0 ? w.pixelDelta.x : w.angleDelta.x;
-                    // a positive delta is the fingers going left, unless the
-                    // system scrolls "naturally" and says so (inverted)
-                    const left = (d > 0) !== w.inverted;
+                    // which way the fingers went. Under Hyprland the event
+                    // doesn't say whether scrolling is "natural", so this
+                    // reads it as natural (the touchpad default): a negative
+                    // delta is the fingers going left.
+                    const left = d < 0;
                     travel += left ? Math.abs(d) : -Math.abs(d);
                     if (Math.abs(travel) >= 90) {
                         // a swipe stops at the first and last page

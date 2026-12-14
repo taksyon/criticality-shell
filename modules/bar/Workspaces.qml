@@ -13,8 +13,11 @@ import qs.components
 //   occupied  teal hex, with a pip per window
 //   empty     dim outline
 //   urgent    flashing amber
-// A red rail on the plate's edge slides to the active cell, its leading end
-// moving first and the trailing end following (Caelestia's stretch).
+// A red rail on the plate's edge runs to the active cell, its leading end
+// moving first and the trailing end following (Caelestia's stretch). It
+// moves like a signal on a bad line, not a part: it steps in blocks, drops
+// out, throws coolant-teal echoes beside itself, and stutters as it locks
+// on.
 // A special workspace shows as an amber cell below the rest.
 Item {
     id: root
@@ -66,12 +69,50 @@ Item {
         property real railBottom: 0
         readonly property real targetTop: column.y + root.activeIndex * (root.cellSize + column.spacing) + 4
 
+        // the rail is drawn on a coarse grid, so it jumps rather than glides
+        readonly property real step: 5
+        readonly property real shownTop: Math.round(railTop / step) * step
+        readonly property real shownBottom: Math.max(shownTop + 2, Math.round(railBottom / step) * step)
+        readonly property bool moving: topAnim.running || bottomAnim.running
+        // re-rolled every few frames while moving; drives every glitch
+        property real noise: 0
+        property real noise2: 0
+
         visible: root.activeIndex >= 0 && !root.special
         x: 2
-        y: railTop
+        y: shownTop
         width: 2
-        height: Math.max(2, railBottom - railTop)
+        height: shownBottom - shownTop
         color: Colours.accent
+        // drops out now and then on the way, and stutters on arrival
+        property real flicker: 1
+        opacity: (moving && noise > 0.82 ? 0.15 : 1) * flicker
+
+        onMovingChanged: if (!moving)
+            lockOn.restart()
+
+        Timer {
+            interval: 40
+            repeat: true
+            running: rail.moving
+            onTriggered: {
+                rail.noise = Math.random();
+                rail.noise2 = Math.random();
+            }
+        }
+
+        // locking on: a short stutter once it arrives
+        SequentialAnimation {
+            id: lockOn
+
+            PropertyAction { target: rail; property: "flicker"; value: 0.2 }
+            PauseAnimation { duration: 35 }
+            PropertyAction { target: rail; property: "flicker"; value: 1 }
+            PauseAnimation { duration: 45 }
+            PropertyAction { target: rail; property: "flicker"; value: 0.45 }
+            PauseAnimation { duration: 30 }
+            PropertyAction { target: rail; property: "flicker"; value: 1 }
+        }
 
         property bool placed: false
 
@@ -113,6 +154,25 @@ Item {
             target: rail
             property: "railBottom"
         }
+    }
+
+    // the rail's glitches: a displaced teal echo of it, and a stray block
+    // of signal left somewhere along the path
+    Rectangle {
+        visible: rail.visible && rail.moving && rail.noise > 0.3
+        x: rail.noise2 > 0.5 ? 4 : 0
+        y: rail.shownTop + Math.round((rail.noise - 0.5) * 4) * rail.step
+        width: 2
+        height: Math.max(2, rail.height * (0.35 + rail.noise2 * 0.5))
+        color: Colours.alpha(Colours.coolant, 0.75)
+    }
+    Rectangle {
+        visible: rail.visible && rail.moving && rail.noise2 < 0.45
+        x: rail.noise > 0.6 ? 0 : 2
+        y: Math.round((rail.shownTop + (rail.noise - 0.5) * 3 * root.cellSize) / rail.step) * rail.step
+        width: rail.noise > 0.6 ? 6 : 2
+        height: rail.step
+        color: Colours.alpha(Colours.accent, 0.6)
     }
 
     Column {

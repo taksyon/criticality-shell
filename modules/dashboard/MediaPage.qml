@@ -181,7 +181,7 @@ Item {
                     }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Players.timecode ? Players.lengthText : "NO TIMECODE"
+                        text: Players.lengthText
                         label: true
                     }
                 }

@@ -345,7 +345,7 @@ Item {
                                 onMoved: v => Players.seekTo(v)
                             }
                             Txt {
-                                text: Players.timecode ? Players.positionText + " / " + Players.lengthText : "NO TIMECODE"
+                                text: Players.positionText + " / " + Players.lengthText
                                 label: true
                                 font.pixelSize: Tokens.font.tiny
                             }

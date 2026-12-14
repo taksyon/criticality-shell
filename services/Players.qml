@@ -32,8 +32,8 @@ Singleton {
     readonly property real position: Math.max(0, rawPosition - trackStart)
     readonly property real length: Math.max(0, rawLength - trackStart)
     // Some sources have no timecode: Firefox, for a site that doesn't tell
-    // it, reports position 0 and no length, and Quickshell then counts up
-    // from when playback started. Show no time for those, and don't seek.
+    // it, reports position 0 and no length. For those the counter runs on
+    // our own count (elapsed), the length shows --:--, and there's no seek.
     readonly property bool timecode: length > 0 && !!active?.positionSupported
     readonly property bool seekable: timecode && !!active?.canSeek
     readonly property real progress: timecode ? Math.max(0, Math.min(1, position / length)) : 0
@@ -49,14 +49,37 @@ Singleton {
             active.position = trackStart + Math.max(0, Math.min(1, fraction)) * length;
     }
 
-    onActiveChanged: trackStart = 0
+    onActiveChanged: {
+        trackStart = 0;
+        startedBlind = false;
+        elapsed = 0;
+        elapsedTick = Date.now();
+    }
+    onPlayingChanged: elapsedTick = Date.now()
+
+    // A source can start giving a timecode part-way through a track (Apple
+    // Music's site does after a seek), on its session clock. If we saw the
+    // track start without one, our own count says how far in it is, which
+    // gives where the track starts on that clock.
+    property bool startedBlind: false
+    onRawLengthChanged: {
+        if (!startedBlind || rawLength <= 0 || trackStart > 0)
+            return;
+        startedBlind = false;
+        const start = rawPosition - elapsed;
+        if (start > 3 && rawLength - start >= 20)
+            trackStart = start;
+    }
 
     Connections {
         target: root.active
 
         function onPostTrackChanged(): void {
             root.trackStart = 0;
+            root.elapsed = 0;
+            root.elapsedTick = Date.now();
             root.trackChangedAt = Date.now();
+            root.startedBlind = false;
             settle.restart();
         }
     }
@@ -71,6 +94,10 @@ Singleton {
             const p = root.active;
             if (!p)
                 return;
+            if (root.rawLength <= 0) {
+                root.startedBlind = true;
+                return;
+            }
             const played = p.isPlaying ? (Date.now() - root.trackChangedAt) / 1000 * (p.rate || 1) : 0;
             const start = p.position - played;
             // only a clear offset that leaves a plausible track after it
@@ -78,8 +105,14 @@ Singleton {
         }
     }
 
+    // With no timecode, count it ourselves: how long this track has been
+    // playing, from its start (or from when we first saw it), paused time
+    // left out. It can't see a seek made in the player itself.
+    property real elapsed: 0
+    property real elapsedTick: 0
+
     // the position and length as the counters show them
-    readonly property string positionText: timecode ? clock(position) : "--:--"
+    readonly property string positionText: clock(timecode ? position : elapsed)
     readonly property string lengthText: timecode ? clock(length) : "--:--"
 
     // "4:07", "1:02:33"
@@ -95,6 +128,9 @@ Singleton {
         repeat: true
         running: root.playing
         onTriggered: {
+            const now = Date.now();
+            root.elapsed += (now - root.elapsedTick) / 1000 * (root.active?.rate || 1);
+            root.elapsedTick = now;
             root.active?.positionChanged();
             // the clock went back below the track start (a stale position
             // was read, or the source reset): it has no offset after all

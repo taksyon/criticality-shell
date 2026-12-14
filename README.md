@@ -225,7 +225,7 @@ pages as Caelestia's dashboard, as control-room instruments:
 | Page | What's on it |
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
-| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) shows NO TIMECODE and can't be seeked. |
+| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
 | **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a rod per core, the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 
@@ -238,7 +238,8 @@ hex knob or click a page key to change page with the mouse, or call
 and `criticality:dashboardPrev`).
 
 On a touchpad, swipe two fingers left or right over it to turn the page
-(fingers left for the next one), one page per swipe.
+(fingers left for the next one), one page per swipe. This assumes natural
+scrolling, the touchpad default, since Hyprland doesn't tell the shell.
 
 Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
 `dashboard.weather.location` empty, the shell finds you from your public IP
