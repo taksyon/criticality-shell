@@ -1,0 +1,301 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import qs.config
+import qs.services
+import qs.components
+
+// The level gauges: a plate driven out of the right side of the frame with
+// the output volume and the screen backlight as vertical rod tracks, like
+// the rod-position indicators on a reactor console. It comes out by itself
+// when either level changes (keys, a gesture, another app), stays while the
+// pointer is on it, and goes back in a moment after the last change. Touch
+// the right edge to bring it out by hand; drag, click or scroll a rod to set
+// it, click the readout to mute.
+Item {
+    id: root
+
+    required property real thickness
+    // levels changing bring it out only where this is set (the focused screen)
+    property bool follows: true
+    // something on this screen already shows the volume (the audio popout)
+    property bool quiet: false
+
+    property bool isOpen: false
+    readonly property alias hitbox: clipper
+    readonly property alias trigger: trigger
+    readonly property real gusset: Math.max(8, Config.border.rounding)
+    readonly property real gap: 14
+    readonly property real frameEdge: width - thickness
+    readonly property real centreY: Math.round(thickness + (height - thickness * 2) / 2)
+
+    // 0 in the frame .. 1 out; driven by `drive`, never bound
+    property real reveal: 0
+    readonly property real bodyWidth: gauges.implicitWidth + gap * 2
+    readonly property real bodyHeight: gauges.implicitHeight + gap * 2
+
+    readonly property bool showBrightness: Config.osd.brightness && Brightness.available
+
+    function show(): void {
+        if (!Config.osd.enabled)
+            return;
+        isOpen = true;
+        hideTimer.restart();
+    }
+
+    function hide(): void {
+        hideTimer.stop();
+        isOpen = false;
+    }
+
+    // a level changed somewhere
+    function changed(): void {
+        if (armed && follows && !quiet)
+            show();
+        else if (isOpen)
+            hideTimer.restart();
+    }
+
+    // the levels all "change" as the services come up; ignore that
+    property bool armed: false
+
+    Timer {
+        running: true
+        interval: 2500
+        onTriggered: root.armed = true
+    }
+
+    Connections {
+        target: Audio
+
+        function onVolumeChanged(): void {
+            root.changed();
+        }
+        function onMutedChanged(): void {
+            root.changed();
+        }
+    }
+
+    Connections {
+        target: Brightness
+        enabled: root.showBrightness
+
+        function onRawChanged(): void {
+            root.changed();
+        }
+    }
+
+    Timer {
+        id: hideTimer
+
+        interval: Math.max(300, Config.osd.hideDelay)
+        onTriggered: if (!plateHover.hovered && !triggerHover.hovered)
+            root.isOpen = false
+    }
+
+    Drive {
+        target: root
+        open: root.isOpen
+        stroke: Tokens.anim.osdStroke
+        kick: kick
+        axis: "x"
+        outward: -1
+    }
+
+    // the strip of right frame that brings it out
+    Item {
+        id: trigger
+
+        x: root.width - width
+        y: root.centreY - height / 2
+        // zero-sized when off, so the input mask lets the edge through
+        width: visible ? Math.max(4, root.thickness) : 0
+        height: visible ? Math.max(160, root.bodyHeight * 0.6) : 0
+        visible: Config.osd.enabled && Config.osd.showOnHover && root.thickness > 0
+
+        HoverHandler {
+            id: triggerHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    root.show();
+                else
+                    hideTimer.restart();
+            }
+        }
+    }
+
+    // the visible window of the drawer, just inside the right frame edge
+    Item {
+        id: clipper
+
+        x: root.frameEdge + 1 - width
+        y: root.centreY - root.bodyHeight / 2 - root.gusset
+        width: (root.bodyWidth + 2) * root.reveal
+        height: root.bodyHeight + root.gusset * 2
+        clip: true
+        visible: root.reveal > 0
+
+        HoverHandler {
+            id: plateHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    hideTimer.stop();
+                else
+                    hideTimer.restart();
+            }
+        }
+
+        Item {
+            id: drawer
+
+            // its frame side stays on the frame edge; the rest slides out
+            x: root.frameEdge - root.bodyWidth * root.reveal - clipper.x
+            width: root.bodyWidth
+            height: parent.height
+
+            transform: Translate {
+                id: kick
+            }
+
+            // hides the frame's hairline where the plate joins it
+            Rectangle {
+                x: root.bodyWidth - 0.25
+                width: 1.5
+                height: parent.height
+                color: Colours.frame
+            }
+
+            MachinedPlate {
+                edge: "right"
+                along: root.bodyHeight
+                out: root.bodyWidth
+                gusset: root.gusset
+                cutStart: 18
+                cutEnd: 10
+                notchAt: 0.5
+                accent: Colours.coolant
+            }
+
+            RowLayout {
+                id: gauges
+
+                x: root.gap + 2
+                y: root.gusset + root.gap
+                spacing: 16
+
+                Gauge {
+                    heading: "VOL"
+                    icon: Audio.volumeIcon(Audio.volume, Audio.muted)
+                    // 0..150% up the rod, the top third in amber
+                    value: Audio.volume
+                    range: 1.5
+                    muted: Audio.muted
+                    colour: Colours.coolant
+                    onAdjust: v => Audio.setVolume(v)
+                    onToggle: Audio.toggleMute()
+                }
+
+                Gauge {
+                    visible: root.showBrightness
+                    heading: "LUM"
+                    icon: Brightness.value < 0.35 ? "brightness_low" : Brightness.value < 0.7 ? "brightness_medium" : "brightness_high"
+                    value: Brightness.value
+                    colour: Colours.hazard
+                    onAdjust: v => Brightness.set(v)
+                }
+            }
+        }
+    }
+
+    component Gauge: ColumnLayout {
+        id: gauge
+
+        property string heading
+        property string icon
+        property real value
+        property real range: 1
+        property bool muted
+        property color colour
+
+        signal adjust(real v)
+        signal toggle
+
+        spacing: 8
+
+        Txt {
+            Layout.alignment: Qt.AlignHCenter
+            text: gauge.heading
+            label: true
+            font.pixelSize: Tokens.font.tiny
+        }
+
+        Icon {
+            Layout.alignment: Qt.AlignHCenter
+            text: gauge.icon
+            fill: 1
+            size: 18
+            color: gauge.muted ? Colours.accent : gauge.colour
+        }
+
+        Item {
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: rod.width + 10
+            implicitHeight: rod.height
+
+            // engraved scale: a tick every quarter, a long one at 100%
+            Repeater {
+                model: 5
+
+                Rectangle {
+                    required property int index
+                    readonly property real at: index / 4 / gauge.range
+
+                    visible: at <= 1
+                    x: 0
+                    y: Math.round(rod.height * (1 - at)) - (index === 4 ? 1 : 0)
+                    width: index === 4 ? 6 : 3
+                    height: 1
+                    color: index === 4 && gauge.range > 1 ? Colours.hazard : Colours.engraving
+                }
+            }
+
+            RodBar {
+                id: rod
+
+                x: 10
+                width: 14
+                height: 168
+                vertical: true
+                cells: 24
+                interactive: true
+                gap: 2
+                value: gauge.value / gauge.range
+                overFrom: 1 / gauge.range
+                step: 0.05 / gauge.range
+                colour: gauge.muted ? Colours.surface2 : gauge.colour
+                overColour: gauge.muted ? Colours.surface2 : Colours.hazard
+                onMoved: v => gauge.adjust(v * gauge.range)
+            }
+        }
+
+        Txt {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 40
+            horizontalAlignment: Text.AlignHCenter
+            text: gauge.muted ? "MUTE" : Math.round(gauge.value * 100)
+            color: gauge.muted ? Colours.accent : Colours.bright
+            font.pixelSize: gauge.muted ? Tokens.font.tiny : Tokens.font.body
+            font.weight: Font.Bold
+            font.letterSpacing: gauge.muted ? 1 : 0
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: gauge.toggle()
+            }
+        }
+    }
+}

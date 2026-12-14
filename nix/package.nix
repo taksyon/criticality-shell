@@ -7,6 +7,7 @@
   qt6,
   quickshell,
   material-symbols,
+  brightnessctl,
 }:
 stdenv.mkDerivation {
   pname = "criticality-shell";
@@ -51,6 +52,7 @@ stdenv.mkDerivation {
     makeWrapper ${lib.getExe quickshell} $out/bin/criticality-shell \
       --prefix QML_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
       --prefix QML2_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
+      --suffix PATH : ${lib.makeBinPath [ brightnessctl ]} \
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
   '';

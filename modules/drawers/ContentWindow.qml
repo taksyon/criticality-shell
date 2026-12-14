@@ -10,16 +10,21 @@ import qs.components
 import qs.modules.bar
 import qs.modules.popouts
 import qs.modules.dashboard
+import qs.modules.osd
+import qs.modules.launcher
 
 // One full-screen, click-through layer per screen. It draws the frame, the
-// bar, the popouts and the dashboard; the input mask covers only the bar, an
-// open popout, the dashboard and the strip of top frame that lowers it.
+// bar, the popouts, the dashboard, the level gauges and the launcher; the
+// input mask covers only the bar, whatever drawer is out, and the strips of
+// frame (top, right) that bring the dashboard and the gauges out.
 PanelWindow {
     id: win
 
     property bool barEnabled: true
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
+    // requests over IPC and shortcuts go to the focused monitor's window
+    readonly property bool focused: Hypr.focusedMonitor === monitor || !Hypr.available
     // Real fullscreen (mode 2) hides the frame and bar; a maximized window
     // (mode 1) keeps them. Hyprland says only that the workspace has a
     // fullscreen window, so read the mode off its windows; if that isn't
@@ -60,7 +65,8 @@ PanelWindow {
 
     WlrLayershell.namespace: "criticality-shell"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: popouts.pinned || dash.pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // the launcher takes the keyboard outright, so typing goes straight in
+    WlrLayershell.keyboardFocus: launcher.isOpen ? WlrKeyboardFocus.Exclusive : popouts.pinned || dash.pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
         item: barArea
@@ -74,20 +80,30 @@ PanelWindow {
         Region {
             item: dash.trigger
         }
+        Region {
+            item: osd.hitbox
+        }
+        Region {
+            item: osd.trigger
+        }
+        Region {
+            item: launcher.hitbox
+        }
     }
 
     Behavior on barReveal {
         Anim { duration: Tokens.anim.spatial }
     }
 
-    // a click anywhere else closes a pinned popout (session, tray menu) or
-    // raises a pinned dashboard
+    // a click anywhere else closes a pinned popout (session, tray menu), the
+    // launcher, or raises a pinned dashboard
     HyprlandFocusGrab {
-        active: popouts.pinned || dash.pinned
+        active: popouts.pinned || dash.pinned || launcher.isOpen
         windows: [win]
         onCleared: {
             popouts.close();
             dash.close();
+            launcher.close();
         }
     }
 
@@ -95,8 +111,9 @@ PanelWindow {
         target: ShellState
 
         function onOpenRequested(name: string): void {
-            if (Hypr.focusedMonitor === win.monitor || !Hypr.available) {
+            if (win.focused) {
                 dash.close();
+                launcher.close();
                 popouts.openPinned(name, bar.anchorFor(name));
             }
         }
@@ -106,11 +123,12 @@ PanelWindow {
         }
 
         function onDashboardRequested(tab: int, toggle: bool): void {
-            if (Hypr.focusedMonitor !== win.monitor && Hypr.available) {
+            if (!win.focused) {
                 dash.close();
                 return;
             }
             popouts.close();
+            launcher.close();
             if (toggle)
                 dash.toggle(tab);
             else
@@ -124,6 +142,28 @@ PanelWindow {
         function onDashboardStepRequested(step: int): void {
             if (dash.isOpen)
                 dash.step(step);
+        }
+
+        function onLauncherRequested(toggle: bool): void {
+            if (!win.focused) {
+                launcher.close();
+                return;
+            }
+            popouts.close();
+            dash.close();
+            if (toggle)
+                launcher.toggle();
+            else if (!launcher.isOpen)
+                launcher.open();
+        }
+
+        function onLauncherCloseRequested(): void {
+            launcher.close();
+        }
+
+        function onOsdRequested(): void {
+            if (win.focused)
+                osd.show();
         }
     }
 
@@ -176,6 +216,24 @@ PanelWindow {
         leftEdge: win.barWidth
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
+    }
+
+    Osd {
+        id: osd
+
+        anchors.fill: parent
+        thickness: win.thickness
+        follows: win.focused
+        // the audio popout shows the volume itself
+        quiet: popouts.current === "audio"
+    }
+
+    Launcher {
+        id: launcher
+
+        anchors.fill: parent
+        leftEdge: win.barWidth
+        thickness: win.thickness
     }
 
     Shortcut {

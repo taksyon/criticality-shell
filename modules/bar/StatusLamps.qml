@@ -12,7 +12,10 @@ import qs.components
 // The annunciator: one window per status, dark when normal and lit when
 // something needs a look. Hover a lamp for its panel.
 //   CAPS / NUM   lit amber / teal while on (from the keyboard LEDs)
-//   audio, mic   lit red / amber when muted; click mutes, wheel sets volume
+//   audio        one lamp for output and mic: lit red when the output is
+//                muted, amber with a mic-off mark when only the mic is.
+//                Click mutes the output, right- or middle-click the mic,
+//                wheel sets the volume
 //   network      lit red when disconnected
 //   bluetooth    teal when a device is connected
 //   battery      a vertical rod; flashes red when low and discharging
@@ -30,6 +33,7 @@ Item {
     readonly property bool kbOn: Config.bar.status.kbLayout && Hypr.kbLayout.length > 0
     readonly property bool audioOn: Config.bar.status.audio && Audio.ready
     readonly property bool micOn: Config.bar.status.microphone && !!Audio.source?.ready
+    readonly property bool micMuted: micOn && Audio.sourceMuted
     readonly property bool netOn: Config.bar.status.network && Network.devices.length > 0
     readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
@@ -89,13 +93,21 @@ Item {
         Lamp {
             id: audioLamp
 
-            visible: root.audioOn
-            icon: Audio.volumeIcon(Audio.volume, Audio.muted)
-            lit: Audio.muted
-            lampColour: Colours.accent
-            onClicked: Audio.toggleMute()
+            // with the output lamp switched off, it stands in for the mic
+            readonly property bool output: root.audioOn
+
+            visible: root.audioOn || root.micOn
+            icon: output ? Audio.volumeIcon(Audio.volume, Audio.muted) : Audio.sourceMuted ? "mic_off" : "mic"
+            lit: (output && Audio.muted) || root.micMuted
+            lampColour: output && Audio.muted ? Colours.accent : Colours.hazard
+            onClicked: m => {
+                if (m.button !== Qt.LeftButton || !output)
+                    Audio.toggleSourceMute();
+                else
+                    Audio.toggleMute();
+            }
             onWheel: w => {
-                if (!Config.bar.scroll.volume)
+                if (!Config.bar.scroll.volume || !output)
                     return;
                 if (w.angleDelta.y > 0)
                     Audio.increment();
@@ -104,17 +116,18 @@ Item {
             }
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen("audio", audioLamp)
-        }
-        Lamp {
-            id: micLamp
 
-            visible: root.micOn
-            icon: Audio.sourceMuted ? "mic_off" : "mic"
-            lit: Audio.sourceMuted
-            lampColour: Colours.hazard
-            onClicked: Audio.toggleSourceMute()
-            onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen("audio", micLamp)
+            // the mic is muted: a small mark in the corner
+            Icon {
+                visible: audioLamp.output && root.micMuted
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 1
+                text: "mic_off"
+                size: 10
+                fill: 1
+                color: Colours.hazard
+            }
         }
         Lamp {
             id: netLamp

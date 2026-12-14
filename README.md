@@ -8,7 +8,8 @@ desktop half of the
 
 The layout follows [Caelestia's shell](https://github.com/caelestia-dots/shell):
 a vertical bar on the left, a thin frame round the screen, panels that slide
-out of the bar, and a dashboard that drops from the top. The panels are
+out of the bar, a dashboard that drops from the top, level gauges that come
+out of the right side and a launcher that rises from the bottom. The panels are
 machined plates rather than rounded cards: stepped chamfers, a keyed notch,
 bolts and a gusset where each one is welded to the frame. They move like
 hardware too, and not all the same hardware: most drawers run out on smooth
@@ -36,7 +37,7 @@ From top to bottom:
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
-| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, speaker, mic, network and Bluetooth, plus the battery as a control rod. | Panels for each; scroll a lamp to change volume |
+| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network and Bluetooth, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. | Panels for each. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -92,7 +93,8 @@ Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
 You need Quickshell 0.3 or newer, Qt 6.5 or newer (with the development
 headers), CMake, Ninja, and the
 [Material Symbols Rounded](https://github.com/google/material-design-icons/tree/master/variablefont)
-font.
+font. For the brightness gauge to set the backlight, have `brightnessctl` on
+your `PATH` (the Nix package brings its own).
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -155,7 +157,8 @@ anything you leave out keeps its default. The defaults are:
     "workspaces": { "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true },
     "activeWindow": { "maxLength": 180 },  // the app name, at most this long (px)
     "status": {
-      "lockKeys": true, "audio": true, "microphone": true, "kbLayout": false,
+      "lockKeys": true, "audio": true, "kbLayout": false,
+      "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true
     },
     "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
@@ -186,6 +189,19 @@ anything you leave out keeps its default. The defaults are:
       "fahrenheit": false,      // weather only; the performance page stays in °C
       "refreshMinutes": 20
     }
+  },
+  "osd": {
+    "enabled": true,
+    "showOnHover": true,        // touch the right edge to bring the gauges out
+    "hideDelay": 1600,          // ms they stay out after the last change
+    "brightness": true,         // a backlight gauge, where there is a backlight
+    "backlight": ""             // a /sys/class/backlight device; "" takes the first
+  },
+  "launcher": {
+    "enabled": true,
+    "shown": 7,                 // rows before the list scrolls
+    "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
+    "prefix": []                // before every launch, e.g. ["app2unit", "--"]
   },
   "lock": {
     "enabled": true,            // false: no lock screen; session.lock runs instead
@@ -247,6 +263,40 @@ with [ip-api.com](https://ip-api.com), as Caelestia does; set a place name or
 `"lat,lon"` to skip that lookup. It's fetched only while the dashboard is
 open, at most every `refreshMinutes`.
 
+## Level gauges
+
+A plate comes out of the right side of the frame with the output volume and
+the screen backlight as rod tracks. Volume runs to 150%, the last third in
+amber. It comes out by itself on the focused screen whenever either level
+changes, whatever changed it (keys, a touchpad gesture, `wpctl`, another app),
+and goes back in `osd.hideDelay` after the last change. It stays out while
+the pointer is on it. Touch the right edge to bring it out by hand. Drag,
+click or scroll a rod to set it; click the volume readout to mute.
+
+The backlight is read from `/sys/class/backlight` and set with `brightnessctl`
+(through logind, so no udev rule is needed). External monitors over DDC
+aren't covered. For the brightness keys, bind the global shortcuts
+`criticality:brightnessUp` and `criticality:brightnessDown`, or run
+`brightnessctl` yourself: the gauge shows the change either way.
+
+## Launcher
+
+**Launch control** rises out of the bottom of the frame: a command line over
+the installed applications (desktop entries). Type to search: every word
+has to match, a match at the start of the name or of a word in it ranks
+first, and the apps you launch most come first among equals. With nothing
+typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
+launches, Esc or a click elsewhere puts it away. It takes the keyboard while
+it's out.
+
+Open it with the global shortcut `criticality:launcher` or
+`criticality-shell ipc call launcher toggle`. Apps marked `Terminal=true` run
+in `launcher.terminal`. Launches are counted in
+`$XDG_STATE_HOME/criticality/launcher.json`. Apps are started by the shell, so
+if it runs as a systemd service, set `launcher.prefix` (for example
+`["app2unit", "--"]`) to give each its own unit; otherwise restarting the
+service stops them too.
+
 ## Lock screen
 
 **Seal containment** locks the session (ext-session-lock, so the compositor
@@ -302,6 +352,12 @@ criticality-shell ipc call dashboard close
 criticality-shell ipc call dashboard next           # or prev
 ```
 
+```bash
+criticality-shell ipc call launcher toggle     # or open, close
+criticality-shell ipc call osd open            # bring out the level gauges
+criticality-shell ipc call brightness up       # or down, set 40 (percent)
+```
+
 If you installed with CMake, use `qs -c criticality ipc …` instead.
 
 The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
@@ -313,6 +369,9 @@ bind = SUPER, Escape, exec, criticality-shell ipc call bar open session
 bind = SUPER, B, exec, criticality-shell ipc call bar toggle
 bind = SUPER, L, global, criticality:lock
 bind = SUPER, D, global, criticality:dashboard
+bindr = SUPER, SUPER_L, global, criticality:launcher
+bindel = , XF86MonBrightnessUp, global, criticality:brightnessUp
+bindel = , XF86MonBrightnessDown, global, criticality:brightnessDown
 ```
 
 In a Lua config, run the same commands from your exec binds.

@@ -1,0 +1,80 @@
+import QtQuick
+import qs.config
+
+// Drives a drawer out and back: `target.reveal` runs 0 (shut) .. 1 (out) on
+// one of Tokens.anim.strokes when `open` changes, and is pulled back on the
+// retract curve. Where the stroke has a knock, `kick` (a Translate) is
+// knocked back towards the frame along `axis`; `outward` is the sign of the
+// way out (+1 right or down, -1 left or up). The Popouts and Dashboard
+// drawers do this inline; newer drawers use this.
+Item {
+    id: root
+
+    required property QtObject target
+    property bool open: false
+    property string stroke: "slide"
+    property QtObject kick: null
+    property string axis: "x"
+    property real outward: 1
+
+    property real knockAt: -1
+    property bool knocked: false
+    readonly property bool running: anim.running
+
+    visible: false
+
+    onOpenChanged: drive()
+
+    function drive(): void {
+        const m = Tokens.anim.strokes[stroke] ?? Tokens.anim.strokes.slide;
+        anim.stop();
+        anim.from = target.reveal;
+        anim.to = open ? 1 : 0;
+        const distance = Math.abs(anim.to - anim.from);
+        if (open) {
+            anim.duration = Math.max(60, m.duration * distance);
+            anim.easing.bezierCurve = m.curve;
+            knockAt = m.knockAt > 0 ? anim.from + distance * m.knockAt : -1;
+            knock.amount = m.amount * outward;
+        } else {
+            anim.duration = Math.max(60, Tokens.anim.retract * distance);
+            anim.easing.bezierCurve = Tokens.anim.retractCurve;
+            knockAt = -1;
+        }
+        knocked = false;
+        anim.start();
+    }
+
+    function check(): void {
+        if (!knocked && knockAt > 0 && root.target.reveal >= knockAt - 0.002) {
+            knocked = true;
+            if (root.kick)
+                knock.restart();
+        }
+    }
+
+    NumberAnimation {
+        id: anim
+
+        target: root.target
+        property: "reveal"
+        easing.type: Easing.BezierSpline
+        onFinished: root.check()
+    }
+
+    Connections {
+        target: root.target
+
+        function onRevealChanged(): void {
+            if (anim.running)
+                root.check();
+        }
+    }
+
+    Recoil {
+        id: knock
+
+        target: root.kick
+        axis: root.axis
+    }
+}

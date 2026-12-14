@@ -11,7 +11,8 @@ import qs.services
 Item {
     id: root
 
-    // the frame edge it hangs from: "left" (the bar) or "top"
+    // the frame edge it hangs from: "left" (the bar), "top", "right" or
+    // "bottom". Right and bottom are the left and top plates mirrored.
     property string edge: "left"
     // body length along the frame edge, and depth out from it
     property real along: 100
@@ -22,8 +23,8 @@ Item {
     property real notchAt: 0.66
     property color accent: Colours.accent
 
-    readonly property bool horizontal: edge === "top"
-    readonly property var geo: Geom.plate(edge, along, out, {
+    readonly property bool horizontal: edge === "top" || edge === "bottom"
+    readonly property var geo: Geom.plate(horizontal ? "top" : "left", along, out, {
         gusset: gusset,
         cutStart: cutStart,
         cutEnd: cutEnd,
@@ -36,6 +37,13 @@ Item {
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
+
+        transform: Scale {
+            origin.x: root.width / 2
+            origin.y: root.height / 2
+            xScale: root.edge === "right" ? -1 : 1
+            yScale: root.edge === "bottom" ? -1 : 1
+        }
 
         // the plate: black at the frame, a dull sheen at the far edge
         ShapePath {

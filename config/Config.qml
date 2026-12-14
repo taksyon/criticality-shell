@@ -19,6 +19,8 @@ Singleton {
     readonly property alias session: adapter.session
     readonly property alias lock: adapter.lock
     readonly property alias dashboard: adapter.dashboard
+    readonly property alias osd: adapter.osd
+    readonly property alias launcher: adapter.launcher
 
     FileView {
         path: root.path
@@ -74,6 +76,7 @@ Singleton {
                 property JsonObject status: JsonObject {
                     property bool lockKeys: true
                     property bool audio: true
+                    // a mic-off mark on the audio lamp while the mic is muted
                     property bool microphone: true
                     property bool kbLayout: false
                     property bool network: true
@@ -125,6 +128,32 @@ Singleton {
                     property bool fahrenheit: false
                     property int refreshMinutes: 20
                 }
+            }
+
+            // the level gauges out of the right side of the frame
+            property JsonObject osd: JsonObject {
+                property bool enabled: true
+                // bring them out when the pointer touches the right edge
+                property bool showOnHover: true
+                // how long they stay out after the last change, in ms
+                property int hideDelay: 1600
+                // a gauge for the screen backlight, where there is one
+                property bool brightness: true
+                // which /sys/class/backlight device; "" takes the first
+                property string backlight: ""
+            }
+
+            // the app launcher out of the bottom of the frame
+            property JsonObject launcher: JsonObject {
+                property bool enabled: true
+                // rows on show before the list scrolls
+                property int shown: 7
+                // runs apps marked Terminal=true; the app's command is appended
+                property list<string> terminal: ["xdg-terminal-exec"]
+                // put in front of every launch, e.g. ["app2unit", "--"] or
+                // ["uwsm", "app", "--"], so apps get their own systemd unit
+                // instead of living under the shell's process
+                property list<string> prefix: []
             }
 
             property JsonObject lock: JsonObject {

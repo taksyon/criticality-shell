@@ -111,6 +111,11 @@ Singleton {
                 battery: "servo"
             })
 
+        // the level gauges pop out often, so they slide; the launcher
+        // is driven out on a servo
+        readonly property string osdStroke: "slide"
+        readonly property string launcherStroke: "servo"
+
         // smooth deceleration, for colour (an overshoot there would flash)
         readonly property var curve: [0.2, 0, 0, 1, 1, 1]
         readonly property var emphasized: [0.05, 0.7, 0.1, 1, 1, 1]

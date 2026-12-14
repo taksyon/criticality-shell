@@ -11,6 +11,9 @@ import qs.config
 //   qs -c criticality ipc call bar open session     (or core, audio, ...)
 //   qs -c criticality ipc call bar close
 //   qs -c criticality ipc call dashboard toggle      (or open media, close)
+//   qs -c criticality ipc call launcher toggle       (or open, close)
+//   qs -c criticality ipc call osd open
+//   qs -c criticality ipc call brightness up         (or down, set 40)
 Singleton {
     id: root
 
@@ -28,6 +31,11 @@ Singleton {
     signal dashboardCloseRequested
     // step an open dashboard's page (+1 next, -1 previous)
     signal dashboardStepRequested(int step)
+    // the launcher on the focused monitor listens for these
+    signal launcherRequested(bool toggle)
+    signal launcherCloseRequested
+    // bring out the level gauges on the focused monitor
+    signal osdRequested
 
     IpcHandler {
         target: "bar"
@@ -91,6 +99,72 @@ Singleton {
         name: "dashboardPrev"
         description: "Previous dashboard page"
         onPressed: root.dashboardStepRequested(-1)
+    }
+
+    IpcHandler {
+        target: "launcher"
+
+        function toggle(): void {
+            root.launcherRequested(true);
+        }
+
+        function open(): void {
+            root.launcherRequested(false);
+        }
+
+        function close(): void {
+            root.launcherCloseRequested();
+        }
+    }
+
+    IpcHandler {
+        target: "osd"
+
+        // (not "show": the ipc command line takes that as its own)
+        function open(): void {
+            root.osdRequested();
+        }
+    }
+
+    // percent: 0-100
+    IpcHandler {
+        target: "brightness"
+
+        function up(): void {
+            Brightness.increment();
+        }
+
+        function down(): void {
+            Brightness.decrement();
+        }
+
+        function set(percent: string): void {
+            const v = parseFloat(percent);
+            if (!isNaN(v))
+                Brightness.set(v / 100);
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:launcher")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "launcher"
+        description: "Toggle the app launcher"
+        onPressed: root.launcherRequested(true)
+    }
+
+    // the backlight keys; the level gauges show the change
+    GlobalShortcut {
+        appid: "criticality"
+        name: "brightnessUp"
+        description: "Raise the screen brightness"
+        onPressed: Brightness.increment()
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "brightnessDown"
+        description: "Lower the screen brightness"
+        onPressed: Brightness.decrement()
     }
 
     readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather"]
