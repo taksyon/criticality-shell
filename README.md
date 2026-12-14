@@ -87,7 +87,8 @@ Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 
 The package bundles the plugin and JetBrains Mono, and points the shell at
 DejaVu Sans and Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
-It also brings `brightnessctl`, `wl-copy` and `notify-send` for the shell to run.
+It also brings `brightnessctl`, `wl-copy`, `notify-send` and `satty` (the
+screenshot editor) for the shell to run.
 
 ### Other distributions
 
@@ -96,7 +97,8 @@ headers), CMake, Ninja, and the
 [Material Symbols Rounded](https://github.com/google/material-design-icons/tree/master/variablefont)
 font. For the brightness gauge to set the backlight, have `brightnessctl` on
 your `PATH` (the Nix package brings its own); for screenshots on the clipboard,
-`wl-copy` (wl-clipboard).
+`wl-copy` (wl-clipboard); to edit screenshots, `satty` (or set
+`screenshot.editor` to another editor).
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -224,8 +226,10 @@ anything you leave out keeps its default. The defaults are:
   "screenshot": {
     "directory": "",            // "" is Screenshots/ in your XDG pictures directory
     "autoSave": false,          // save every shot there at once; off: only from the preview
-    "editor": []                // the preview's EDIT key opens this with the file appended,
-                                // e.g. ["swappy", "-f"]; [] hides the key
+    "editor": ["satty", "--filename", "{file}", "--output-filename",
+               "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
+                                // the preview's EDIT key: {file} is the shot, {dir} the
+                                // directory above; no {file}: the path is appended. [] hides it
   }
 }
 ```
@@ -383,7 +387,7 @@ sighted. Esc, a right click or the shortcut again puts the shutter away.
 
 The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
-as `Screenshot_<date>_<time>.png`, **E** opens it in `screenshot.editor`,
+as `Screenshot_<date>_<time>.png`, **E** opens it in `screenshot.editor` (satty by default),
 Enter copies and closes, Esc or a click outside closes. Until you save it the
 shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.
@@ -444,7 +448,7 @@ bind = SUPER, D, global, criticality:dashboard
 bindr = SUPER, SUPER_L, global, criticality:launcher
 bind = , Print, global, criticality:screenshot
 bind = SUPER, Print, global, criticality:screenshotScreen
-bind = SUPER, S, global, criticality:screenshotWindow
+bind = SUPER SHIFT, S, global, criticality:screenshotWindow
 bindel = , XF86MonBrightnessUp, global, criticality:brightnessUp
 bindel = , XF86MonBrightnessDown, global, criticality:brightnessDown
 ```

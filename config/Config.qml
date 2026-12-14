@@ -201,9 +201,11 @@ Singleton {
                 // save every shot there as soon as it's taken. Off: shots
                 // are kept in memory until you save one from the preview
                 property bool autoSave: false
-                // the preview's EDIT key opens this with the shot's path
-                // appended, e.g. ["swappy", "-f"]; [] hides the key
-                property list<string> editor: []
+                // the preview's EDIT key runs this. {file} is the shot,
+                // {dir} the directory above (made if need be); without a
+                // {file} the shot's path is appended. [] hides the key.
+                // satty comes with the Nix package
+                property list<string> editor: ["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
             }
         }
     }

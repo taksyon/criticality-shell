@@ -70,7 +70,15 @@ Scope {
         if (!canEdit)
             return;
         handedOff = true;
-        Quickshell.execDetached([...Config.screenshot.editor, savedPath || path]);
+        const file = savedPath || path;
+        const cmd = Config.screenshot.editor.slice();
+        if (cmd.some(a => a.includes("{dir}")))
+            files.ensureDirectory(Config.screenshot.directory);
+        const dir = files.directory(Config.screenshot.directory);
+        const args = cmd.map(a => a.replace(/\{file\}/g, file).replace(/\{dir\}/g, dir));
+        if (!cmd.some(a => a.includes("{file}")))
+            args.push(file);
+        Quickshell.execDetached(args);
         close();
     }
 

@@ -300,7 +300,8 @@ Item {
         // run through a dozen; there one swipe is one workspace: it steps
         // once the swipe has gone far enough, then waits for it to end.
         // Qt gives a touchpad's deltas as angle = 12 x pixels; a wheel's
-        // as 120 a notch.
+        // as 120 a notch (with pixels at 8:1). Compared without signs:
+        // natural scrolling can flip one delta and not the other.
         property real swipe: 0
         property bool stepped: false
         property real notches: 0
@@ -308,7 +309,11 @@ Item {
         onWheel: w => {
             if (!Config.bar.scroll.workspaces || w.angleDelta.y === 0)
                 return;
-            const touchpad = w.pixelDelta.y !== 0 && Math.abs(w.angleDelta.y - w.pixelDelta.y * 12) < 1;
+            const angle = Math.abs(w.angleDelta.y);
+            const pixels = Math.abs(w.pixelDelta.y);
+            // a 12:1 stream is a touchpad; 8:1, or no pixels, a wheel;
+            // anything else, a wheel only if it comes in whole notches
+            const touchpad = pixels > 0 && (Math.abs(angle - pixels * 12) < 1 || (Math.abs(angle - pixels * 8) >= 1 && angle % 120 !== 0));
             let dir;
             if (touchpad) {
                 swipeEnd.restart();

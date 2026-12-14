@@ -26,7 +26,9 @@ Item {
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
     readonly property real frameEdge: height - thickness
-    readonly property real centreX: Math.round(leftEdge + (width - leftEdge - thickness) / 2)
+    // centred on the screen, not on the room right of the bar; kept clear
+    // of the bar should the screen be too narrow for that
+    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0

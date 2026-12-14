@@ -11,6 +11,7 @@
   brightnessctl,
   wl-clipboard,
   libnotify,
+  satty,
 }:
 stdenv.mkDerivation {
   pname = "criticality-shell";
@@ -60,6 +61,7 @@ stdenv.mkDerivation {
           brightnessctl
           wl-clipboard
           libnotify
+          satty
         ]
       } \
       --set-default CRITICALITY_SANS_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \

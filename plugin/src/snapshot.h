@@ -31,6 +31,8 @@ public:
     Q_INVOKABLE static QString directory(const QString &dir);
     // a file in `dir` named for the current time
     Q_INVOKABLE static QString newPath(const QString &dir);
+    // directory(dir), made if it isn't there; "" if it can't be
+    Q_INVOKABLE static QString ensureDirectory(const QString &dir);
     // a file for a shot that isn't kept (yet): in the runtime directory,
     // which is memory and goes at logout
     Q_INVOKABLE static QString scratchPath();

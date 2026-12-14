@@ -50,6 +50,12 @@ static QString scratchDir()
     return QDir::cleanPath(runtime + QStringLiteral("/criticality-shots"));
 }
 
+QString Snapshot::ensureDirectory(const QString &dir)
+{
+    const QString d = directory(dir);
+    return QDir().mkpath(d) ? d : QString();
+}
+
 QString Snapshot::scratchPath()
 {
     return newPath(scratchDir());
