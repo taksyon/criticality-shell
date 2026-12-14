@@ -1,0 +1,166 @@
+import QtQuick
+import QtQuick.Layouts
+import Criticality
+import qs.config
+import qs.services
+import qs.components
+
+// OPERATOR CONSOLE: the shift clock, who's on shift, the passkey field and
+// an annunciator row, as on the greeter.
+Panel {
+    id: root
+
+    required property Auth auth
+    property bool focused: true
+
+    title: "Operator Console"
+    tag: auth.phase === "granted" ? "ACCESS GRANTED" : "CONTAINMENT SEALED"
+    accent: auth.fault ? Colours.accent : auth.phase === "granted" ? Colours.uranium : Colours.hazard
+    padding: 22
+
+    LockKeys {
+        id: locks
+    }
+
+    // an annunciator window: dark until its condition holds
+    component Tile: Rectangle {
+        id: tile
+
+        property string text
+        property color lamp: Colours.coolant
+        property bool lit: false
+        property bool alarm: false
+        readonly property bool showLit: lit && (!alarm || blink.phase)
+
+        Layout.fillWidth: true
+        implicitHeight: 46
+        color: showLit ? Colours.lampFill(lamp) : "transparent"
+        border.color: showLit ? lamp : Colours.edge
+        border.width: 1
+
+        Txt {
+            anchors.fill: parent
+            anchors.margins: 4
+            text: tile.text
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: tile.showLit ? Qt.lighter(tile.lamp, 1.2) : Colours.engraving
+            font.pixelSize: Tokens.font.tiny
+            font.weight: Font.Bold
+            font.letterSpacing: 1.4
+        }
+
+        Timer {
+            id: blink
+
+            property bool phase: true
+
+            running: tile.lit && tile.alarm
+            interval: 520
+            repeat: true
+            onRunningChanged: phase = true
+            onTriggered: phase = !phase
+        }
+    }
+
+    ColumnLayout {
+        width: 520
+        spacing: 16
+
+        // shift clock
+        Row {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 12
+
+            SevenSegment {
+                height: 78
+                width: implicitWidth
+                text: Time.hours + ":" + Time.minutes
+                color: Colours.accent
+                glow: 14
+            }
+            SevenSegment {
+                anchors.bottom: parent.bottom
+                height: 36
+                width: implicitWidth
+                text: Time.seconds
+                color: Colours.hazard
+                glow: 8
+            }
+            Txt {
+                visible: !Time.twentyFour
+                anchors.top: parent.top
+                text: Time.amPm
+                label: true
+                color: Colours.hazard
+            }
+        }
+        Txt {
+            Layout.alignment: Qt.AlignHCenter
+            text: Time.format("ddd  dd  MMM  yyyy")
+            label: true
+            font.pixelSize: Tokens.font.body
+            font.letterSpacing: 6
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+
+        OperatorBadge {
+            Layout.fillWidth: true
+        }
+
+        Passkey {
+            Layout.fillWidth: true
+            auth: root.auth
+            focused: root.focused
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 4
+            columnSpacing: 8
+            rowSpacing: 8
+
+            Tile {
+                text: "AUTH IN\nPROGRESS"
+                lit: root.auth.phase === "checking"
+            }
+            Tile {
+                text: root.auth.phase === "lockout" ? "OPERATOR\nLOCKED OUT" : root.auth.phase === "error" ? "AUTH\nSYSTEM FAULT" : root.auth.faults > 1 ? "PASSKEY FAULT\n× " + root.auth.faults : "PASSKEY\nFAULT"
+                lamp: Colours.accent
+                lit: root.auth.fault
+                alarm: true
+            }
+            Tile {
+                text: "CAPS LOCK\nON"
+                lamp: Colours.hazard
+                lit: locks.capsLock
+            }
+            Tile {
+                text: "KBD LAYOUT\n" + (Hypr.kbLayout || "—")
+                lit: Hypr.kbLayout.length > 0
+            }
+        }
+
+        // what PAM had to say (a lockout notice, a second prompt)
+        Txt {
+            Layout.fillWidth: true
+            visible: root.auth.message.length > 0
+            text: root.auth.message
+            wrapMode: Text.WordWrap
+            color: Colours.hazard
+            font.pixelSize: Tokens.font.small
+            font.letterSpacing: 1.4
+        }
+
+        Txt {
+            Layout.alignment: Qt.AlignHCenter
+            text: "ENTER  UNSEAL   ·   ESC  CLEAR"
+            label: true
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.tiny
+        }
+    }
+}

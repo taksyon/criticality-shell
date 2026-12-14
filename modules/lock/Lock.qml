@@ -1,0 +1,169 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Criticality
+import qs.config
+import qs.services
+
+// SEAL CONTAINMENT: the lock screen. One surface per screen, all sharing
+// this state: the operator console on one, the core on the rest.
+//
+// Ways in: logind's Lock signal (`loginctl lock-session`, hypridle), sleep
+// (lock.beforeSleep), the bar's power panel, `criticality-shell ipc call
+// lock lock`, and the Hyprland global shortcut criticality:lock. Ways out:
+// the passkey, or logind's Unlock (`loginctl unlock-session`).
+Scope {
+    id: root
+
+    // Kept here rather than bound to the WlSessionLock: Quickshell doesn't
+    // notify `locked` when it's set back to false, so a binding stays true
+    property bool locked: false
+    // every screen has its surface up: the compositor shows nothing else
+    property bool secure: false
+    // passkey accepted: the doors are opening, the lock releases after
+    property bool unsealing: false
+    // the screen that gets the operator console, picked when locking
+    property string consoleScreen: ""
+    readonly property string hostName: hostFile.text().trim()
+    readonly property Auth auth: authenticator
+
+    // how long the doors take to open or shut
+    readonly property int doorMs: Tokens.anim.slow * 1.5
+
+    function seal(): void {
+        if (lock.locked) {
+            // locked again while the doors were opening: shut them
+            if (unsealing) {
+                release.stop();
+                grant.stop();
+                unsealing = false;
+                authenticator.reset();
+            }
+            return;
+        }
+        consoleScreen = pickConsoleScreen();
+        authenticator.reset();
+        unsealing = false;
+        locked = true;
+        lock.locked = true;
+    }
+
+    function unseal(): void {
+        if (!lock.locked || unsealing)
+            return;
+        grant.stop();
+        unsealing = true;
+        release.restart();
+    }
+
+    function pickConsoleScreen(): string {
+        const names = Quickshell.screens.map(s => s.name);
+        for (const n of [Config.lock.consoleScreen, Hypr.focusedMonitor?.name])
+            if (n && names.includes(n))
+                return n;
+        return names[0] ?? "";
+    }
+
+    WlSessionLock {
+        id: lock
+
+        onSecureStateChanged: root.secure = secure
+
+        LockSurface {
+            lockScreen: root
+        }
+    }
+
+    Auth {
+        id: authenticator
+
+        // a beat on ACCESS GRANTED before the doors move
+        onSucceeded: grant.restart()
+    }
+
+    Timer {
+        id: grant
+
+        interval: 350
+        onTriggered: root.unseal()
+    }
+
+    Timer {
+        id: release
+
+        interval: root.doorMs + 60
+        onTriggered: {
+            lock.locked = false;
+            root.locked = false;
+            root.secure = false;
+            root.unsealing = false;
+            authenticator.reset();
+        }
+    }
+
+    LogindSession {
+        id: logind
+
+        lockedHint: root.secure
+        onLockRequested: root.seal()
+        onUnlockRequested: root.unseal()
+        onPrepareForSleep: sleeping => {
+            if (sleeping && Config.lock.beforeSleep)
+                root.seal();
+        }
+    }
+
+    Connections {
+        target: ShellState
+
+        function onLockRequested(): void {
+            root.seal();
+        }
+    }
+
+    IpcHandler {
+        target: "lock"
+
+        function lock(): void {
+            root.seal();
+        }
+
+        function isLocked(): bool {
+            return root.locked;
+        }
+    }
+
+    // bind it with hl.dsp.global("criticality:lock")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "lock"
+        description: "Seal containment (lock the session)"
+        onPressed: root.seal()
+    }
+
+    // The shell restarted (or crashed) under a locked session: Hyprland
+    // keeps the session locked and waits for a new lock client, so be it.
+    Process {
+        running: Hypr.available
+        command: ["hyprctl", "-j", "locked"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    if (JSON.parse(text).locked === true)
+                        root.seal();
+                } catch (e) {}
+            }
+        }
+    }
+
+    FileView {
+        id: hostFile
+
+        path: "/etc/hostname"
+        printErrors: false
+    }
+}

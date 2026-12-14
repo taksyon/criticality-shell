@@ -45,8 +45,12 @@ stdenv.mkDerivation {
   ];
 
   postInstall = ''
+    # Qt 6 puts QML2_IMPORT_PATH ahead of QML_IMPORT_PATH, and NixOS sessions
+    # set it to the profiles' qml dirs: prefix both, or an installed copy of
+    # the plugin from another build wins over this one
     makeWrapper ${lib.getExe quickshell} $out/bin/criticality-shell \
       --prefix QML_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
+      --prefix QML2_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
   '';

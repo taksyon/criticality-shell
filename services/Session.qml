@@ -12,8 +12,12 @@ Singleton {
             Quickshell.execDetached(command);
     }
 
+    // the shell's own lock screen, or session.lock when that's turned off
     function lock(): void {
-        run(Config.session.lock);
+        if (Config.lock.enabled)
+            ShellState.lockRequested();
+        else
+            run(Config.session.lock);
     }
 
     function logout(): void {

@@ -1,0 +1,142 @@
+import QtQuick
+import Quickshell
+import Quickshell.Services.Pam
+import qs.config
+
+// The passkey and its check against PAM. Every lock surface types into the
+// one buffer here, so it doesn't matter which screen has the keyboard.
+Scope {
+    id: root
+
+    property string buffer: ""
+    // idle, checking, granted, rejected, prompt (PAM asked for more),
+    // lockout (too many tries), error (PAM itself failed)
+    property string phase: "idle"
+    // what PAM said, e.g. pam_faillock's lockout notice
+    property string message: ""
+    // rejected passkeys since the lock went on
+    property int faults: 0
+    // whether this attempt's first prompt has had the buffer
+    property bool sent: false
+
+    readonly property bool busy: phase === "checking" || phase === "granted"
+    readonly property bool fault: ["rejected", "lockout", "error"].includes(phase)
+
+    signal succeeded
+    signal rejected
+
+    function type(text: string): void {
+        if (busy || phase === "lockout")
+            return;
+        if (phase === "rejected" || phase === "error")
+            phase = "idle";
+        buffer += text;
+    }
+
+    function backspace(): void {
+        if (!busy)
+            buffer = buffer.slice(0, -1);
+    }
+
+    function clear(): void {
+        if (!busy)
+            buffer = "";
+    }
+
+    function submit(): void {
+        if (busy || phase === "lockout")
+            return;
+        // a follow-up prompt in the same conversation
+        if (pam.active && pam.responseRequired) {
+            phase = "checking";
+            pam.respond(buffer);
+            buffer = "";
+            return;
+        }
+        if (buffer.length === 0)
+            return;
+        message = "";
+        sent = false;
+        phase = "checking";
+        if (!pam.start()) {
+            phase = "error";
+            message = "PAM WOULD NOT START";
+        }
+    }
+
+    function reset(): void {
+        if (pam.active)
+            pam.abort();
+        buffer = "";
+        phase = "idle";
+        message = "";
+        faults = 0;
+        sent = false;
+        cool.stop();
+    }
+
+    PamContext {
+        id: pam
+
+        config: Config.lock.pamService || "criticality"
+        configDirectory: Config.lock.pamService ? "/etc/pam.d" : Quickshell.shellDir + "/assets/pam.d"
+
+        onResponseRequiredChanged: {
+            if (!responseRequired)
+                return;
+            if (!root.sent) {
+                root.sent = true;
+                respond(root.buffer);
+            } else {
+                // a second question (OTP, ...): show it, wait for Enter
+                root.buffer = "";
+                root.phase = "prompt";
+                root.message = message;
+            }
+        }
+
+        onPamMessage: {
+            if (!responseRequired && message)
+                root.message = message;
+        }
+
+        onCompleted: result => {
+            root.buffer = "";
+            if (result === PamResult.Success) {
+                root.phase = "granted";
+                root.succeeded();
+                return;
+            }
+            if (result === PamResult.MaxTries) {
+                root.phase = "lockout";
+            } else if (result === PamResult.Failed) {
+                root.phase = "rejected";
+                root.faults++;
+            } else {
+                root.phase = "error";
+            }
+            root.rejected();
+            cool.restart();
+        }
+
+        // PAM couldn't run the conversation at all (no such service, ...);
+        // `completed` may not follow, so end the attempt here
+        onError: err => {
+            root.message = String(PamError.toString(err)).toUpperCase();
+            root.buffer = "";
+            root.phase = "error";
+            root.rejected();
+            cool.restart();
+        }
+    }
+
+    // a fault lamp stays lit a while, then the console settles; a lockout
+    // clears too, so you can try again once PAM lets you
+    Timer {
+        id: cool
+
+        interval: root.phase === "lockout" ? 30000 : 5000
+        onTriggered: if (root.fault)
+            root.phase = "idle"
+    }
+}

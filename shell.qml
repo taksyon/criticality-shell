@@ -8,7 +8,9 @@
 import QtQuick
 import Quickshell
 import qs.services
+import qs.config
 import qs.modules.drawers
+import qs.modules.lock
 
 ShellRoot {
     id: root
@@ -42,4 +44,10 @@ ShellRoot {
     }
 
     Drawers {}
+
+    LazyLoader {
+        active: Config.lock.enabled
+
+        Lock {}
+    }
 }

@@ -171,6 +171,13 @@ anything you leave out keeps its default. The defaults are:
     "reboot": ["systemctl", "reboot"],
     "shutdown": ["systemctl", "poweroff"],
     "holdMs": 900
+  },
+  "lock": {
+    "enabled": true,            // false: no lock screen; session.lock runs instead
+    "beforeSleep": true,        // lock when logind announces sleep
+    "pamService": "",           // "" uses assets/pam.d/criticality; a name uses /etc/pam.d/<name>
+    "avatar": "",               // "" tries ~/.face, then AccountsService's icon
+    "consoleScreen": ""         // output for the operator console; "" is the focused one
   }
 }
 ```
@@ -189,6 +196,33 @@ The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
 
+## Lock screen
+
+**Seal containment** locks the session (ext-session-lock, so the compositor
+shows nothing else until it's unlocked). Blast doors close over every screen;
+the operator console comes up on the focused one (or `lock.consoleScreen`) and
+the core on the rest. Type your password anywhere: each character loads a fuel
+rod, Enter checks it, Esc clears it. A good passkey opens the doors again.
+
+It locks on:
+
+- logind's Lock signal: `loginctl lock-session`, hypridle, anything that asks
+  logind. The shell also sets the session's `LockedHint`.
+- sleep, if `lock.beforeSleep` is on. The shell takes no sleep delay, so to be
+  sure the lock is up before the machine sleeps, let hypridle lock first
+  (`before_sleep_cmd = loginctl lock-session`, `inhibit_sleep = 3`).
+- **Seal containment** in the plant power panel.
+- `criticality-shell ipc call lock lock`, or the Hyprland global shortcut
+  `criticality:lock`.
+
+`loginctl unlock-session` unlocks it from outside. If the shell crashes while
+locked, Hyprland keeps the session locked; the shell locks again when it
+restarts.
+
+The password check uses PAM: `assets/pam.d/criticality` is the account
+password alone (`pam_unix`). Set `lock.pamService` to use one of the system's
+services instead, for a fingerprint reader say.
+
 ## Keybinds (IPC)
 
 The Nix package's `criticality-shell` command forwards to Quickshell, so it
@@ -206,6 +240,10 @@ criticality-shell ipc call bar open session    # open a panel
 criticality-shell ipc call bar close
 ```
 
+```bash
+criticality-shell ipc call lock lock           # seal containment
+```
+
 If you installed with CMake, use `qs -c criticality ipc …` instead.
 
 The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
@@ -215,6 +253,7 @@ The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
 ```ini
 bind = SUPER, Escape, exec, criticality-shell ipc call bar open session
 bind = SUPER, B, exec, criticality-shell ipc call bar toggle
+bind = SUPER, L, global, criticality:lock
 ```
 
 In a Lua config, run the same commands from your exec binds.
@@ -253,10 +292,11 @@ awkward at:
 | `HexCell` | A hexagon with ring, inner core and glow. |
 | `ArcGauge` | A 270° gauge with ticks, needle and warning band. |
 | `StripChart` | A chart recorder with grid, nominal line and fill. |
+| `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
 
 ## Credits
 
-- The core, ring and trefoil art and the colour scheme are from the
+- The core, ring, trefoil and fuel rod art and the colour scheme are from the
   [Criticality boot theme](https://github.com/taksyon/criticality-boot-theme).
 - The layout and drawer design are after
   [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.

@@ -5,6 +5,7 @@
 #   HexCell       one hexagonal fuel assembly (workspace cell) with glow
 #   ArcGauge      270 degree analogue dial
 #   StripChart    scrolling chart recorder
+#   LogindSession logind's Lock / Unlock / PrepareForSleep, for the lock screen
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -20,11 +21,12 @@ qt_add_qml_module(criticality
         src/hexcell.h src/hexcell.cpp
         src/arcgauge.h src/arcgauge.cpp
         src/stripchart.h src/stripchart.cpp
+        src/logindsession.h src/logindsession.cpp
 )
 
 target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(criticality PRIVATE Qt6::Quick)
+target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
 endif()

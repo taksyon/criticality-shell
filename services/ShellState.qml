@@ -18,6 +18,8 @@ Singleton {
     // windows on the focused monitor listen for these
     signal openRequested(string name)
     signal closeRequested
+    // the lock screen (modules/lock) listens for this
+    signal lockRequested
 
     IpcHandler {
         target: "bar"

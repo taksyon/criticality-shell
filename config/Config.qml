@@ -17,6 +17,7 @@ Singleton {
     readonly property alias bar: adapter.bar
     readonly property alias plant: adapter.plant
     readonly property alias session: adapter.session
+    readonly property alias lock: adapter.lock
 
     FileView {
         path: root.path
@@ -109,6 +110,23 @@ Singleton {
                 property list<string> reboot: ["systemctl", "reboot"]
                 property list<string> shutdown: ["systemctl", "poweroff"]
                 property int holdMs: 900
+            }
+
+            property JsonObject lock: JsonObject {
+                // false: no lock screen (leave locking to hyprlock, swaylock, ...)
+                property bool enabled: true
+                // lock when logind says the machine is about to sleep. The
+                // shell takes no sleep delay, so pair it with hypridle's
+                // before_sleep_cmd for a lock that's up before the screen goes
+                property bool beforeSleep: true
+                // PAM service: "" uses the bundled assets/pam.d/criticality,
+                // a name ("login", "swaylock", ...) one from /etc/pam.d
+                property string pamService: ""
+                // operator photo; "" tries ~/.face, then AccountsService's icon
+                property string avatar: ""
+                // output that gets the operator console, e.g. "DP-3"; ""
+                // uses the focused monitor. Other screens get the core.
+                property string consoleScreen: ""
             }
         }
     }
