@@ -10,23 +10,98 @@ import qs.components
 
 // AUDIO: output and input levels as rod tracks (drag, click or scroll),
 // live peak meters, mute switches, the output devices, and the input
-// devices on a fold-out to the right (the chevron, bottom right).
-Panel {
+// devices on a plate that folds out from behind it (the chevron, bottom
+// right).
+Item {
     id: root
-
-    title: "Audio"
-    tag: "PIPEWIRE"
-    accent: Colours.coolant
 
     // the input devices fold out to the right, from the chevron
     property bool inputsOpen: false
+    // how far the fold-out stands clear of the panel. The drawer is given
+    // the new width at once and grows to it on its own animation; the
+    // fold-out (`shown`) follows on the same one, so the two keep step
+    readonly property real reach: inputsOpen ? fold.width - fold.tuck : 0
+    property real shown: reach
 
-    RowLayout {
-        spacing: 0
+    Behavior on shown {
+        Anim {
+            duration: Tokens.anim.normal
+        }
+    }
+
+    readonly property color accent: Colours.coolant
+
+    implicitWidth: main.implicitWidth + reach
+    implicitHeight: Math.max(main.implicitHeight, fold.y + fold.height)
+
+    // The fold-out: a plate of its own, a level further into the screen.
+    // It sits behind the panel, smaller and darker, and slides out from
+    // under its right edge, which keeps its own border.
+    Item {
+        id: fold
+
+        // how far it stays tucked under the panel
+        readonly property real tuck: 10
+
+        x: main.width - width + root.shown
+        y: 14
+        width: 300
+        height: Math.max(main.height - 28, foldList.implicitHeight + 32)
+        visible: root.shown > 0
+
+        CutBox {
+            anchors.fill: parent
+            tr: 10
+            bl: 6
+            color: Colours.mantle
+            borderColor: Colours.edge
+        }
+
+        // the panel's shadow across its tucked edge
+        Rectangle {
+            x: fold.tuck
+            width: 14
+            height: parent.height
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Colours.alpha(Colours.shadow, 0.6) }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
 
         ColumnLayout {
-            Layout.preferredWidth: 340
-            Layout.alignment: Qt.AlignTop
+            id: foldList
+
+            x: fold.tuck + 14
+            y: 14
+            width: fold.width - x - 14
+            spacing: 10
+
+            Txt {
+                text: "INPUT DEVICE"
+                label: true
+                font.pixelSize: Tokens.font.tiny
+            }
+
+            Repeater {
+                model: Audio.sources
+
+                Device {
+                    icon: "mic"
+                }
+            }
+        }
+    }
+
+    Panel {
+        id: main
+
+        title: "Audio"
+        tag: "PIPEWIRE"
+        accent: root.accent
+
+        ColumnLayout {
+            width: 340
             spacing: 12
 
             Channel {
@@ -79,19 +154,19 @@ Panel {
                 Layout.preferredHeight: 24
 
                 Txt {
-                    anchors.right: fold.left
+                    anchors.right: chevron.left
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     text: "INPUT DEVICE" + (Audio.sources.length === 1 ? "" : "S")
                     label: true
-                    color: fold.hovered || root.inputsOpen ? Colours.coolant : Colours.engraving
+                    color: chevron.hovered || root.inputsOpen ? Colours.coolant : Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                 }
 
                 Item {
-                    id: fold
+                    id: chevron
 
-                    readonly property bool hovered: foldMouse.containsMouse
+                    readonly property bool hovered: chevronMouse.containsMouse
 
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -102,14 +177,14 @@ Panel {
                         anchors.fill: parent
                         tl: 5
                         br: 5
-                        color: fold.hovered ? Colours.plateRaised : "transparent"
-                        borderColor: root.inputsOpen || fold.hovered ? Colours.coolant : Colours.edgeStrong
+                        color: chevron.hovered ? Colours.plateRaised : "transparent"
+                        borderColor: root.inputsOpen || chevron.hovered ? Colours.coolant : Colours.edgeStrong
                     }
                     Icon {
                         anchors.centerIn: parent
                         text: "chevron_right"
                         size: 18
-                        color: root.inputsOpen || fold.hovered ? Colours.coolant : Colours.label
+                        color: root.inputsOpen || chevron.hovered ? Colours.coolant : Colours.label
                         rotation: root.inputsOpen ? 180 : 0
 
                         Behavior on rotation {
@@ -117,50 +192,12 @@ Panel {
                         }
                     }
                     MouseArea {
-                        id: foldMouse
+                        id: chevronMouse
 
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.inputsOpen = !root.inputsOpen
-                    }
-                }
-            }
-        }
-
-        // the fold-out
-        Item {
-            Layout.fillHeight: true
-            Layout.preferredWidth: root.inputsOpen ? 300 : 0
-            clip: true
-
-            Behavior on Layout.preferredWidth {
-                Anim {}
-            }
-
-            Rectangle {
-                x: 14
-                width: 1
-                height: parent.height
-                color: Colours.edge
-            }
-
-            ColumnLayout {
-                x: 28
-                width: 272
-                spacing: 12
-
-                Txt {
-                    text: "INPUT DEVICE"
-                    label: true
-                    font.pixelSize: Tokens.font.tiny
-                }
-
-                Repeater {
-                    model: Audio.sources
-
-                    Device {
-                        icon: "mic"
                     }
                 }
             }
