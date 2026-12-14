@@ -99,7 +99,7 @@ Item {
                                 height: 56
                                 width: implicitWidth
                                 text: root.now ? Math.round(root.now.temp) + "°" : ""
-                                color: Colours.coolant
+                                color: Colours.hazard
                                 glow: 10
                             }
                             Txt {
@@ -409,7 +409,7 @@ Item {
             width: root.width
             title: "24H Recorder"
             tag: "TEMP " + Weather.unit + "  ·  PRECIP %"
-            accent: Colours.coolant
+            accent: Colours.hazard
 
             Item {
                 id: rec
@@ -446,8 +446,8 @@ Item {
                     samples: rec.temps
                     filled: false
                     lineWidth: 2
-                    color: Colours.coolant
-                    penColor: Colours.hazard
+                    color: Colours.hazard
+                    penColor: Colours.bright
                     gridColor: Colours.alpha(Colours.surface1, 0.6)
                     backgroundColor: "transparent"
                     borderColor: "transparent"

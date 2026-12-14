@@ -418,6 +418,16 @@ Item {
                             enabled: !Recorder.running
                             onClicked: Recorder.sound = !Recorder.sound
                         }
+                        Key {
+                            width: 44
+                            height: 38
+                            icon: Recorder.mic ? "mic" : "mic_off"
+                            iconSize: 18
+                            latch: true
+                            lit: Recorder.mic
+                            enabled: !Recorder.running
+                            onClicked: Recorder.mic = !Recorder.mic
+                        }
                     }
                 }
 

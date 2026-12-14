@@ -102,8 +102,9 @@ brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard); to edit screenshots, `satty` (or set
 `screenshot.editor` to another editor). The control panel uses `rfkill`
 (util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
-`xdg-user-dir` to find your videos directory and `notify-send` to say where
-a recording went. The emoji picker needs the Noto Color Emoji font (or set
+`xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
+server) to record sound and microphone together, and `notify-send` to say
+where a recording went. The emoji picker needs the Noto Color Emoji font (or set
 `emoji.font`).
 
 ```bash
@@ -214,7 +215,7 @@ explains every option; the defaults are:
   "osd": {
     "enabled": true,
     "showOnHover": true,        // touch the right edge to bring the gauges out
-    "hideDelay": 1600,          // ms they stay out after the last change
+    "hideDelay": 900,           // ms they stay out after the last change
     "brightness": true,         // a backlight gauge, where there is a backlight
     "backlight": ""             // a /sys/class/backlight device; "" takes the first
   },
@@ -333,7 +334,9 @@ you touch the bottom edge there (`controls.showOnHover`), or with
   [Notifications](#notifications)).
 - **Recording.** The red key records the focused screen with `wf-recorder`,
   and stops it again; REGION records an area you pick with `slurp` instead, and
-  SOUND records what your speakers play. Files go to `recording.directory`
+  SOUND records what your speakers play and MIC your microphone (the default
+  input). With both on, they're mixed into one track through a sink made for
+  the recording and taken down after it. Files go to `recording.directory`
   (default: Recordings/ in your XDG videos directory), and a notification says
   where. The frame mark blinks red while it runs. Encoding is on the GPU
   (VA-API) when it can be, else on the CPU (`recording.hardware`).

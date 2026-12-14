@@ -19,6 +19,7 @@
   slurp,
   xdg-user-dirs,
   util-linux,
+  pulseaudio,
   bash,
 }:
 stdenv.mkDerivation {
@@ -74,10 +75,11 @@ stdenv.mkDerivation {
           libnotify
           satty
           # screen recording: the recorder, the region picker, the videos
-          # directory; rfkill for airplane mode
+          # directory, pactl to mix sound and mic; rfkill for airplane mode
           wf-recorder
           slurp
           xdg-user-dirs
+          pulseaudio
           util-linux
           bash
         ]

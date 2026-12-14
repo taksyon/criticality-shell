@@ -98,12 +98,13 @@ Singleton {
                     knockAt: 0.6,
                     amount: 2.5
                 },
-                // dropped from an overhead drawer: lets go, falls and gathers
-                // speed, then its momentum runs out on the rails and it
-                // comes to rest, with no bounce. The dashboard opening.
+                // dropped from an overhead drawer: heavy, so it falls the
+                // way a weight does, slow off the latch and still gathering
+                // speed when it hits the bottom stop, where it stops dead
+                // (no rebound). The dashboard opening.
                 drop: {
-                    curve: [0.4, 0, 0.2, 1, 1, 1],
-                    duration: 560 * speed,
+                    curve: [0.45, 0, 0.8, 0.4, 1, 1],
+                    duration: 340 * speed,
                     knockAt: -1,
                     amount: 0
                 },
@@ -112,7 +113,7 @@ Singleton {
                 // closing.
                 lift: {
                     curve: [0.45, 0, 0.75, 0.3, 1, 1],
-                    duration: 400 * speed,
+                    duration: 320 * speed,
                     knockAt: -1,
                     amount: 0
                 },

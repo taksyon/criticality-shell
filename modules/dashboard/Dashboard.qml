@@ -84,8 +84,9 @@ Item {
     onAvailableChanged: if (!available)
         close(true)
 
-    // It drops out of an overhead drawer, falling and then running out of
-    // momentum, and is pushed back up into it, gathering speed as it goes
+    // It drops out of an overhead drawer like a weight, gathering speed all
+    // the way to the bottom stop, and is pushed back up into it, gathering
+    // speed as it goes
     // (Tokens.anim.strokes.drop and .lift). No knock at either end.
     onIsOpenChanged: drive()
 

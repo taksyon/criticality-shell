@@ -7,7 +7,11 @@ import Quickshell.Hyprland
 import qs.config
 
 // Screen recording, with wf-recorder: the focused screen, or a region picked
-// with slurp, optionally with what's playing (the default output's monitor).
+// with slurp, optionally with what's playing (the default output's monitor)
+// and the microphone (the default input). wf-recorder takes one audio
+// source, so with both a null sink is made for the recording and each is
+// looped into it (pactl, on PipeWire's Pulse server); it's taken down when
+// the recording ends.
 // Saved as Recording_<date>.mp4 in recording.directory (default
 // Videos/Recordings). Hardware encoding (VA-API) is tried first when
 // recording.hardware is on; if the encoder won't start, it falls back to
@@ -19,6 +23,7 @@ Singleton {
     // the next recording's options (the control panel's keys)
     property bool region: false
     property bool sound: false
+    property bool mic: false
 
     readonly property bool running: proc.running
     // false while the region is being picked
@@ -31,7 +36,7 @@ Singleton {
             return;
         recording = false;
         lastFile = "";
-        proc.command = ["bash", "-c", script, "recorder", Config.recording.directory, region ? "1" : "0", sound ? "1" : "0", Config.recording.hardware ? "1" : "0", Hypr.focusedMonitor?.name ?? ""];
+        proc.command = ["bash", "-c", script, "recorder", Config.recording.directory, region ? "1" : "0", sound ? "1" : "0", mic ? "1" : "0", Config.recording.hardware ? "1" : "0", Hypr.focusedMonitor?.name ?? ""];
         proc.running = true;
     }
 
@@ -48,7 +53,7 @@ Singleton {
     }
 
     readonly property string script: `
-dir=$1 region=$2 sound=$3 hw=$4 output=$5
+dir=$1 region=$2 sound=$3 mic=$4 hw=$5 output=$6
 [ -n "$dir" ] || dir="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/Recordings"
 case $dir in "~"*) dir="$HOME\${dir#\\~}" ;; esac
 mkdir -p "$dir" || exit 2
@@ -63,7 +68,27 @@ if [ "$region" = 1 ]; then
 elif [ -n "$output" ]; then
     args+=(-o "$output")
 fi
-[ "$sound" = 1 ] && args+=(--audio=@DEFAULT_MONITOR@)
+# the mix sink of a recording that never got to take it down
+unmix() {
+    pactl list short modules 2>/dev/null | awk '/sink_name=crit-rec-mix|sink=crit-rec-mix/ { print $1 }' |
+        while read -r m; do pactl unload-module "$m"; done
+}
+if [ "$sound" = 1 ] && [ "$mic" = 1 ]; then
+    unmix
+    trap unmix EXIT
+    out=$(pactl get-default-sink) && in=$(pactl get-default-source) || exit 5
+    pactl load-module module-null-sink sink_name=crit-rec-mix \
+        sink_properties="device.description=Criticality-recording priority.session=1 priority.driver=1" >/dev/null || exit 5
+    for src in "$out.monitor" "$in"; do
+        pactl load-module module-loopback source="$src" sink=crit-rec-mix latency_msec=20 \
+            source_dont_move=true sink_dont_move=true >/dev/null || exit 5
+    done
+    args+=(--audio=crit-rec-mix.monitor)
+elif [ "$sound" = 1 ]; then
+    args+=(--audio=@DEFAULT_MONITOR@)
+elif [ "$mic" = 1 ]; then
+    args+=(--audio=@DEFAULT_SOURCE@)
+fi
 record() {
     wf-recorder "\${args[@]}" "$@" -f "$file" -y >/dev/null 2>&1 &
     pid=$!
@@ -109,6 +134,8 @@ echo "SAVED $file"
             root.recording = false;
             if (code === 0 && root.lastFile)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-i", "video-x-generic", "Recording saved", root.lastFile]);
+            else if (code === 5)
+                Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "Couldn't mix the sound and the microphone (pactl)"]);
             else if (code !== 3)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "wf-recorder couldn't record (exit " + code + ")"]);
         }
@@ -138,6 +165,7 @@ echo "SAVED $file"
             if (!root.running) {
                 root.region = false;
                 root.sound = false;
+                root.mic = false;
             }
             root.toggle();
         }
@@ -150,6 +178,7 @@ echo "SAVED $file"
             if (!root.running) {
                 root.region = false;
                 root.sound = true;
+                root.mic = false;
             }
             root.toggle();
         }
@@ -162,6 +191,7 @@ echo "SAVED $file"
             if (!root.running) {
                 root.region = true;
                 root.sound = false;
+                root.mic = false;
             }
             root.toggle();
         }

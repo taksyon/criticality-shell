@@ -184,7 +184,7 @@ out of the right side of the frame when a level changes.
 |---|---|---|
 | `enabled` | `true` | `false` removes the gauges. |
 | `showOnHover` | `true` | Bring the gauges out when the pointer touches the right edge of the screen. |
-| `hideDelay` | `1600` | How long, in ms, the gauges stay out after the last change. |
+| `hideDelay` | `900` | How long, in ms, the gauges stay out after the last change. |
 | `brightness` | `true` | A gauge for screen brightness, on machines with a backlight. |
 | `backlight` | `""` | Which device under `/sys/class/backlight` to read. `""` takes the first one. |
 

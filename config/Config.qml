@@ -169,7 +169,7 @@ Singleton {
                 // bring them out when the pointer touches the right edge
                 property bool showOnHover: true
                 // how long they stay out after the last change, in ms
-                property int hideDelay: 1600
+                property int hideDelay: 900
                 // a gauge for the screen backlight, where there is one
                 property bool brightness: true
                 // which /sys/class/backlight device; "" takes the first
