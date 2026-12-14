@@ -1,0 +1,240 @@
+# shell.json reference
+
+Criticality Shell reads its settings from `$XDG_CONFIG_HOME/criticality/shell.json`
+(usually `~/.config/criticality/shell.json`). Set `$CRITICALITY_CONFIG` to use
+another file.
+
+- **Every key is optional.** Anything you leave out keeps the default listed
+  here, so a file holding only the keys you change is enough.
+- **Edits apply live.** The shell watches the file and reloads it when it
+  changes, with no restart.
+- **Sections nest.** A key written `bar.clock.showSeconds` here goes in the
+  file as `{ "bar": { "clock": { "showSeconds": false } } }`.
+- **Commands are lists.** Settings that run a program take the program and
+  its arguments as separate strings, as in `["systemctl", "suspend"]`. There
+  is no shell in between, so wrap shell syntax in `["sh", "-c", "..."]`.
+
+The sections:
+
+- [appearance](#appearance): fonts, colours, animation
+- [border](#border): the frame around the screen
+- [bar](#bar): the left bar and what's on it
+- [plant](#plant): the system readings behind the reactor gauges
+- [session](#session): power and session commands
+- [dashboard](#dashboard): the panel from the top edge
+- [osd](#osd): the level gauges from the right edge
+- [launcher](#launcher): the app launcher from the bottom edge
+- [lock](#lock): the lock screen
+- [screenshot](#screenshot): the screenshot tool and preview
+
+## appearance
+
+| Key | Default | What it does |
+|---|---|---|
+| `scheme` | `""` | The colour scheme. Point it at a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`) and the shell recolours itself whenever you switch schemes. It also takes a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. `""` uses that bundled dark scheme. |
+| `font` | `"JetBrains Mono"` | The main font. Every label, readout and number uses it. A monospace font keeps the readouts from jumping as digits change. |
+| `sansFont` | `"DejaVu Sans"` | A proportional font, used for app names in the launcher. |
+| `iconFont` | `"Material Symbols Rounded"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names. |
+| `fontScale` | `1` | Multiplies every text size. `1.15` makes text 15% larger. Sizes are in logical pixels, so they already follow your monitor scale. |
+| `animationSpeed` | `1` | Multiplies every animation's duration. `0.5` makes animations twice as fast, `2` twice as slow, and `0` turns animation off. |
+| `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
+| `ambientFps` | `20` | Frames per second for motion that never stops: the bar's core, the launcher slot's breathing, and the battery's charging sweep. Each frame redraws the whole screen-sized frame window, so this setting accounts for most of the shell's CPU use at idle. 20 is smooth enough for slow motion. `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
+
+## border
+
+The frame drawn around the edges of every screen.
+
+| Key | Default | What it does |
+|---|---|---|
+| `thickness` | `8` | Width of the frame, in px. |
+| `rounding` | `14` | Radius of the inner corners, and of the curved gusset where a panel meets the frame, in px. |
+| `brackets` | `true` | Corner brackets with a red pip, as on the boot screens. |
+
+## bar
+
+The bar down the left side of the screen.
+
+| Key | Default | What it does |
+|---|---|---|
+| `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches the left edge. |
+| `width` | `52` | Width of the bar, in px. The smallest allowed is 40. |
+| `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
+| `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
+
+Bar entries:
+
+| Entry | What it is |
+|---|---|
+| `logo` | The reactor core, which spins faster as CPU load rises. Hover for the core monitor. |
+| `workspaces` | One cell per workspace, plus cells for special workspaces. |
+| `activeWindow` | The focused app's name, reading up the bar. |
+| `spacer` | Pushes everything after it to the bottom. If `activeWindow` is in the list, that entry takes the free space instead. |
+| `tray` | System tray icons. |
+| `status` | Status lamps (lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
+| `clock` | The time and date. |
+| `power` | The SCRAM button, which opens the power and session panel. |
+
+### bar.workspaces
+
+| Key | Default | What it does |
+|---|---|---|
+| `shown` | `6` | How many workspace cells show at a time. Past that, the cells move in groups: 1 to 6, then 7 to 12, and so on. |
+| `showEmpty` | `true` | Show cells for empty workspaces within the group. `false` shows only workspaces that exist. |
+| `perMonitor` | `false` | Show only the workspaces on this bar's monitor. |
+| `windowPips` | `true` | A pip under the number for each window on the workspace, up to 3. |
+| `specials` | `true` | Give special workspaces (scratchpads) cells of their own under the normal ones. They are coloured yellow, blue and green in turn. |
+| `spareSpecial` | `true` | Add one empty **+** cell after the special workspaces. Clicking it opens a new special workspace, named `s1`, `s2` and so on. |
+| `specialOrder` | `["special"]` | The order of special workspace cells. Names in this list come first, in this order. Then other names follow alphabetically, then `s1`, `s2` and so on. If a gesture or keybind cycles through special workspaces, give it the same order. |
+
+### bar.activeWindow
+
+| Key | Default | What it does |
+|---|---|---|
+| `maxLength` | `180` | The longest the app's name may run down the bar, in px. Longer names are cut short. |
+
+### bar.status
+
+Each key turns one status lamp on or off.
+
+| Key | Default | What it shows |
+|---|---|---|
+| `lockKeys` | `true` | Caps Lock and Num Lock. |
+| `audio` | `true` | Output volume and mute. Click mutes the output. Right- or middle-click mutes the mic. Scroll sets the volume. |
+| `microphone` | `true` | A mic-off mark on the audio lamp while the microphone is muted. |
+| `kbLayout` | `false` | The keyboard layout. |
+| `network` | `true` | Network connection. |
+| `bluetooth` | `true` | Bluetooth. |
+| `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
+
+### bar.clock
+
+| Key | Default | What it does |
+|---|---|---|
+| `twentyFourHour` | `true` | 24-hour time. `false` uses 12-hour time. |
+| `showSeconds` | `true` | Show seconds. |
+| `showDate` | `true` | Show the date under the time. |
+
+### bar.scroll
+
+| Key | Default | What it does |
+|---|---|---|
+| `workspaces` | `true` | Scrolling over the workspace cells switches workspace. A touchpad swipe moves one workspace. A mouse wheel moves one per notch. While a special workspace is open, scrolling steps through the special workspaces. |
+| `volume` | `true` | Scrolling over the audio lamp sets the volume. |
+
+## plant
+
+The system readings behind the reactor gauges. The plant service samples CPU,
+memory and temperature, and the bar, dashboard, core monitor and lock screen
+all read from it.
+
+| Key | Default | What it does |
+|---|---|---|
+| `interval` | `2000` | Time between samples, in ms. A shorter interval updates the gauges more often, at the cost of a little more CPU. |
+| `sensor` | `""` | The CPU temperature sensor. `""` picks one: a known CPU chip (`coretemp`, `k10temp` and the like) if there is one, otherwise a CPU thermal zone. To choose one yourself, give a hwmon chip and label such as `"coretemp/Package id 0"` or `"k10temp/Tctl"`, or the full path of a `temp*_input` file. |
+| `tempWarn` | `85` | CPU temperature, in °C, at which the temperature gauges go red and the core SCRAMs (dims, with a red trefoil). |
+| `tempMax` | `105` | The top of the temperature gauges' scale, in °C. |
+| `loadWarn` | `0.85` | CPU load, from 0 to 1, at which the load gauges and per-core rods turn to the warning colour. |
+| `unitName` | `"UNIT 01"` | The name stencilled on the dashboard, core monitor and lock screen. |
+
+## session
+
+The commands behind the power panel, which the `power` entry's SCRAM button
+opens.
+
+| Key | Default | What it does |
+|---|---|---|
+| `lock` | `["loginctl", "lock-session"]` | Locks the session when the built-in lock screen is off (`lock.enabled: false`). While it's on, the shell locks with its own screen and this command isn't used. |
+| `logout` | `["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\""]` | Logs out. |
+| `suspend` | `["systemctl", "suspend"]` | Suspends. |
+| `hibernate` | `["systemctl", "hibernate"]` | Hibernates. |
+| `reboot` | `["systemctl", "reboot"]` | Reboots. |
+| `shutdown` | `["systemctl", "poweroff"]` | Powers off. |
+| `holdMs` | `900` | How long, in ms, to hold a power panel button before it acts, so a stray click doesn't shut the machine down. The lock button never needs longer than 400 ms. |
+
+## dashboard
+
+The panel that lowers from the top edge, with overview, media, performance and
+weather pages.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` removes the dashboard. |
+| `showOnHover` | `true` | Lower it when the pointer touches the top edge of the screen. With `false`, open it with a keybind (`crit-shell ipc call dashboard toggle`). |
+| `swipeDistance` | `45` | How far a two-finger sideways swipe on the touchpad has to go to turn the page, in px of scrolling. Smaller turns pages sooner. |
+
+### dashboard.weather
+
+| Key | Default | What it does |
+|---|---|---|
+| `location` | `""` | Where the weather is for. `""` locates you by IP address (ip-api.com). It also takes coordinates as `"lat,lon"`, or a place name, which Open-Meteo's geocoder looks up. |
+| `fahrenheit` | `false` | Weather temperatures in °F. The performance page stays in °C. |
+| `refreshMinutes` | `20` | The most often weather is fetched, in minutes, while the dashboard is in use. The smallest allowed is 5. Nothing is fetched until the dashboard first opens. |
+
+## osd
+
+The level gauges (volume, and brightness where there is a backlight) that slide
+out of the right side of the frame when a level changes.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` removes the gauges. |
+| `showOnHover` | `true` | Bring the gauges out when the pointer touches the right edge of the screen. |
+| `hideDelay` | `1600` | How long, in ms, the gauges stay out after the last change. |
+| `brightness` | `true` | A gauge for screen brightness, on machines with a backlight. |
+| `backlight` | `""` | Which device under `/sys/class/backlight` to read. `""` takes the first one. |
+
+## launcher
+
+The app launcher, which rises from the bottom edge.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` removes the launcher. |
+| `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). |
+| `shown` | `7` | How many rows of apps show before the list scrolls. |
+| `terminal` | `["xdg-terminal-exec"]` | The terminal that runs apps marked `Terminal=true`. The app's command is appended. |
+| `prefix` | `[]` | A command put in front of every launch. `["app2unit", "--"]` or `["uwsm", "app", "--"]` give each app its own systemd unit instead of running it under the shell's process. |
+
+## lock
+
+The built-in lock screen.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` turns off the built-in lock screen. Locking then runs `session.lock`, so point that at another locker (hyprlock, swaylock and so on). |
+| `beforeSleep` | `true` | Lock when logind announces the machine is about to sleep. The shell doesn't hold sleep back, so pair this with hypridle's `before_sleep_cmd` to make sure the lock is up before the screen turns off. |
+| `pamService` | `""` | The PAM service that checks your password. `""` uses the bundled `assets/pam.d/criticality`. A name such as `"login"` uses `/etc/pam.d/<name>`. |
+| `avatar` | `""` | The operator photo. `""` tries `~/.face`, then your AccountsService icon. |
+| `consoleScreen` | `""` | The output that shows the password console, such as `"DP-3"`. `""` uses the focused monitor. Other screens show the core. |
+
+## screenshot
+
+The screenshot tool and its preview window.
+
+| Key | Default | What it does |
+|---|---|---|
+| `directory` | `""` | Where shots are saved. `""` is `Screenshots/` in your XDG pictures directory. A leading `~` works. |
+| `autoSave` | `false` | Save every shot to `directory` as soon as it's taken. With `false`, shots stay in a temporary folder until you save one from the preview. |
+| `editor` | `["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]` | What the preview's EDIT key runs. `{file}` becomes the shot's path and `{dir}` becomes `directory` (created if need be). Without a `{file}`, the shot's path is appended to the end. `[]` hides the EDIT key. The Nix package includes satty. |
+
+## Example
+
+A file that changes a few things and leaves everything else at its default:
+
+```json
+{
+  "appearance": {
+    "font": "Hack Nerd Font Mono",
+    "fontScale": 1.1,
+    "ambientFps": 0
+  },
+  "bar": {
+    "clock": { "twentyFourHour": false, "showSeconds": false },
+    "workspaces": { "specialOrder": ["special", "sysmon", "explorer"] }
+  },
+  "dashboard": {
+    "weather": { "location": "Chicago", "fahrenheit": true }
+  },
+  "launcher": { "prefix": ["app2unit", "--"] }
+}
+```

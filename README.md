@@ -141,7 +141,8 @@ Quickshell reloads QML when you save. Only changes to `plugin/` need a rebuild.
 
 The shell reads `$XDG_CONFIG_HOME/criticality/shell.json` (or the file named by
 `$CRITICALITY_CONFIG`) and reloads it when it changes. Every key is optional:
-anything you leave out keeps its default. The defaults are:
+anything you leave out keeps its default. [docs/config.md](docs/config.md)
+explains every option; the defaults are:
 
 ```jsonc
 {
