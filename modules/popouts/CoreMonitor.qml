@@ -14,6 +14,28 @@ Panel {
     accent: Plant.regimeColour
 
     readonly property real gib: 1024 * 1024 * 1024
+    // the radiation monitor's colour: lit on the display, by alarm level
+    readonly property color radColour: [Colours.displayUranium, Colours.displayHazard, Colours.displayAccent][Radiation.level]
+    property bool detFlash: false
+
+    // the tube counts fast while this is open
+    Component.onCompleted: Radiation.listeners++
+    Component.onDestruction: Radiation.listeners--
+
+    Connections {
+        target: Radiation
+
+        function onCounted(n: int): void {
+            root.detFlash = true;
+            detOff.restart();
+        }
+    }
+    Timer {
+        id: detOff
+
+        interval: 45
+        onTriggered: root.detFlash = false
+    }
 
     ColumnLayout {
         width: 420
@@ -191,6 +213,172 @@ Panel {
             }
         }
 
+        // ---- area radiation monitor ------------------------------------
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Txt {
+                    text: "AREA RADIATION MONITOR · ARM-01 · GM"
+                    label: true
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Txt {
+                    text: Radiation.levelName
+                    color: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
+                    font.pixelSize: Tokens.font.small
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1.5
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                // the meter face: the reading, its unit and the count rate
+                Display {
+                    padX: 10
+                    padY: 7
+
+                    Row {
+                        spacing: 8
+
+                        SevenSegment {
+                            height: 40
+                            width: implicitWidth
+                            text: Radiation.doseRate < 10 ? Radiation.doseRate.toFixed(2) : Radiation.doseRate < 100 ? Radiation.doseRate.toFixed(1) : Math.round(Radiation.doseRate).toString()
+                            color: root.radColour
+                            glow: 8
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 3
+
+                            Txt {
+                                text: "µSv/h"
+                                color: Colours.displayText
+                                font.pixelSize: Tokens.font.small
+                                font.weight: Font.Bold
+                            }
+                            Txt {
+                                text: Math.round(Radiation.cpm) + " CPM"
+                                color: Colours.displayLabel
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 5
+
+                    // detector, alert and high lamps
+                    Row {
+                        spacing: 5
+
+                        RadLamp {
+                            text: "DET"
+                            lit: root.detFlash
+                            colour: Colours.coolant
+                        }
+                        RadLamp {
+                            text: "ALERT"
+                            lit: Radiation.level >= 1
+                            colour: Colours.hazard
+                        }
+                        RadLamp {
+                            text: "HIGH"
+                            lit: Radiation.level >= 2
+                            colour: Colours.accent
+                        }
+                    }
+
+                    // a log scale, 0.01 to 100 µSv/h, as survey meters read
+                    RodBar {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 8
+                        cells: 32
+                        value: (Math.log10(Math.max(0.01, Radiation.doseRate)) + 2) / 4
+                        colour: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: 10
+
+                        Repeater {
+                            model: ["0.01", "0.1", "1", "10", "100"]
+
+                            Txt {
+                                required property string modelData
+                                required property int index
+
+                                x: index / 4 * (parent.width - width)
+                                text: modelData
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny - 2
+                                font.letterSpacing: 0
+                            }
+                        }
+                    }
+                }
+            }
+
+            // the trend: 3 min, log scale, the ALERT setpoint marked
+            StripChart {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 44
+                capacity: Radiation.traceCapacity
+                lo: -2
+                hi: 2
+                samples: Radiation.trace
+                filled: true
+                color: root.radColour
+                penColor: Colours.displayText
+                gridColor: Colours.displayGrid
+                backgroundColor: Colours.display
+                borderColor: Colours.displayEdge
+                gridRows: 4
+                nominal: Math.log10(Radiation.alertLevel)
+                nominalColor: Colours.alpha(Colours.displayHazard, 0.6)
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Txt {
+                    text: "SHIFT DOSE  " + Radiation.formatDose(Radiation.shiftDose)
+                    label: true
+                    // the unit keeps its case: µSv, not MSV
+                    font.capitalization: Font.MixedCase
+                    color: Colours.text
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Txt {
+                    text: "SETPOINTS  " + Radiation.alertLevel + " / " + Radiation.highLevel + " µSv/h"
+                    label: true
+                    font.capitalization: Font.MixedCase
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+
         GridLayout {
             Layout.fillWidth: true
             columns: 4
@@ -277,6 +465,29 @@ Panel {
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
+        }
+    }
+
+    // an annunciator window: dark until lit
+    component RadLamp: Rectangle {
+        property string text
+        property bool lit
+        property color colour
+
+        width: 46
+        height: 18
+        color: lit ? Colours.lampFill(colour) : "transparent"
+        border.color: lit ? colour : Colours.edge
+        border.width: 1
+
+        Txt {
+            anchors.centerIn: parent
+            text: parent.text
+            label: true
+            color: parent.lit ? parent.colour : Colours.engraving
+            font.pixelSize: Tokens.font.tiny - 1
+            font.letterSpacing: 1
+            font.weight: parent.lit ? Font.Bold : Font.Normal
         }
     }
 

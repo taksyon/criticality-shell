@@ -22,9 +22,13 @@ Item {
         { name: "Dashboard", icon: "dashboard" },
         { name: "Media", icon: "queue_music" },
         { name: "Performance", icon: "speed" },
-        { name: "Weather", icon: "cloud" }
+        { name: "Weather", icon: "cloud" },
+        { name: "Operator", icon: "badge" }
     ]
     readonly property int pageWidth: 900
+    // the selector keys share what's left between the knob and the
+    // console legend on the right
+    readonly property int keyWidth: Math.min(140, Math.floor((pageWidth - 110 - 172 - (pages.length - 1) * 8) / pages.length))
     readonly property int pageGap: 40
     readonly property Item currentPage: strip.children[tab] ?? null
 
@@ -65,7 +69,8 @@ Item {
             height: 46
             anchors.verticalCenter: keyRow.verticalCenter
 
-            readonly property real angleFor: -60 + root.tab * 40
+            readonly property real angleFor: -60 + root.tab * detent
+            readonly property real detent: 160 / Math.max(1, root.pages.length - 1)
             property real angle: angleFor
 
             Behavior on angle {
@@ -87,7 +92,7 @@ Item {
                     transform: Rotation {
                         origin.x: 1
                         origin.y: knob.height / 2 + 3
-                        angle: -60 + index * 40
+                        angle: -60 + index * knob.detent
                     }
                 }
             }
@@ -147,7 +152,7 @@ Item {
                     required property var modelData
                     required property int index
 
-                    width: 140
+                    width: root.keyWidth
                     height: 44
                     latch: true
                     led: true
@@ -166,11 +171,12 @@ Item {
                     }
                     Txt {
                         anchors.left: parent.left
-                        anchors.leftMargin: 36
+                        anchors.leftMargin: 30
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: 3 + key.travel
                         text: key.modelData.name
                         label: true
+                        font.letterSpacing: 0.6
                         color: key.lit ? Colours.bright : key.hovered ? Colours.text : Colours.label
                         font.pixelSize: Tokens.font.small
                     }
@@ -191,10 +197,10 @@ Item {
         Rectangle {
             id: carriage
 
-            readonly property real target: keyRow.x + root.tab * 148 + 12
+            readonly property real target: keyRow.x + root.tab * (root.keyWidth + 8) + 12
             x: target
             y: rail.y - 1
-            width: 116
+            width: root.keyWidth - 24
             height: 4
             color: Colours.accent
 
@@ -267,6 +273,11 @@ Item {
                 x: (root.pageWidth + root.pageGap) * 3
                 width: root.pageWidth
                 live: root.active && root.tab === 3
+            }
+            OperatorPage {
+                x: (root.pageWidth + root.pageGap) * 4
+                width: root.pageWidth
+                live: root.active && root.tab === 4
             }
         }
     }

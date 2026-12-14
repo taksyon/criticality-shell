@@ -39,7 +39,9 @@ Singleton {
             id: adapter
 
             property JsonObject appearance: JsonObject {
-                // "dark" or "light" (bundled), or a file: a Caelestia
+                // a bundled scheme ("dark", "light", "dark-grey",
+                // "light-grey", "dark-high-contrast",
+                // "light-high-contrast"), or a file: a Caelestia
                 // scheme.json, or a "name hex" list like
                 // assets/scheme/criticality-dark.txt. The launcher's :scheme
                 // picks one too, and that wins until changed there
@@ -55,6 +57,10 @@ Singleton {
                 property string iconFont: "Material Symbols Sharp"
                 // multiplies every animation duration; 0 turns them off
                 property real animationSpeed: 1
+                // see-through panels: 0 is solid, 0.3 lets 30% of what's
+                // behind show through the frame, bar, drawers and panels
+                // (up to 0.9). Displays and instruments stay solid
+                property real transparency: 0
                 // spin the core and rings
                 property bool animateCore: true
                 // frames a second for the motion that never stops (the

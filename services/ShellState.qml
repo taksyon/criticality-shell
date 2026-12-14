@@ -17,6 +17,7 @@ import qs.config
 //   qs -c criticality ipc call record toggle         (or start, stop)
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
+//   qs -c criticality ipc call cheatsheet toggle     (or open, close)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
 //   qs -c criticality ipc call brightness up         (or down, set 40)
 Singleton {
@@ -24,6 +25,8 @@ Singleton {
 
     // runtime override of Config.bar.persistent (toggled over IPC)
     property bool barHidden: false
+    // the keybind cheatsheet (modules/cheatsheet), on the focused monitor
+    property bool cheatsheetOpen: false
 
     // windows on the focused monitor listen for these
     signal openRequested(string name)
@@ -196,6 +199,29 @@ Singleton {
         onPressed: root.emojiRequested(true, "symbols")
     }
 
+    // criticality-shell ipc call cheatsheet toggle | open | close
+    IpcHandler {
+        target: "cheatsheet"
+
+        function toggle(): void {
+            root.cheatsheetOpen = !root.cheatsheetOpen;
+        }
+        function open(): void {
+            root.cheatsheetOpen = true;
+        }
+        function close(): void {
+            root.cheatsheetOpen = false;
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:cheatsheet")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "cheatsheet"
+        description: "Toggle the keybind cheatsheet"
+        onPressed: root.cheatsheetOpen = !root.cheatsheetOpen
+    }
+
     // the notification log (the name Caelestia gives its sidebar), and
     // clearing it
     GlobalShortcut {
@@ -309,7 +335,7 @@ Singleton {
         onPressed: Brightness.decrement()
     }
 
-    readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather"]
+    readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather", "operator"]
 
     function tabIndex(tab: string): int {
         const t = String(tab ?? "").trim().toLowerCase();

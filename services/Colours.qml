@@ -24,7 +24,9 @@ Singleton {
             dark: Quickshell.shellDir + "/assets/scheme/criticality-dark.txt",
             light: Quickshell.shellDir + "/assets/scheme/criticality-light.txt",
             "dark-grey": Quickshell.shellDir + "/assets/scheme/criticality-dark-grey.txt",
-            "light-grey": Quickshell.shellDir + "/assets/scheme/criticality-light-grey.txt"
+            "light-grey": Quickshell.shellDir + "/assets/scheme/criticality-light-grey.txt",
+            "dark-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-dark-high-contrast.txt",
+            "light-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-light-high-contrast.txt"
         })
     readonly property string defaultScheme: builtins.dark
     property string picked: ""
@@ -45,7 +47,7 @@ Singleton {
 
     // a scheme's name as the launcher shows it
     function schemeLabel(name: string): string {
-        return builtins[name] ? name.replace("-", " ") : name.replace(/.*\//, "").replace(/\.[^.]*$/, "");
+        return builtins[name] ? name.replace(/-/g, " ") : name.replace(/.*\//, "").replace(/\.[^.]*$/, "");
     }
 
     function setScheme(name: string): void {
@@ -137,10 +139,14 @@ Singleton {
     readonly property color mantle: pick("mantle", "#030303")
     readonly property color crust: pick("crust", "#000000")
 
+    // appearance.transparency: how much of what's behind shows through the
+    // frame and the plates. Displays and instrument faces stay solid
+    readonly property real panelOpacity: 1 - Math.max(0, Math.min(0.9, Config.appearance.transparency))
+
     // control-room aliases
-    readonly property color frame: crust                 // the screen border and the bar
-    readonly property color plate: base                  // panels and plates
-    readonly property color plateRaised: surfaceContainer
+    readonly property color frame: alpha(crust, panelOpacity)           // the screen border and the bar
+    readonly property color plate: alpha(base, panelOpacity)            // panels and plates
+    readonly property color plateRaised: alpha(surfaceContainer, Math.min(1, panelOpacity + 0.1))
     readonly property color edge: surface1               // 1px panel borders
     readonly property color edgeStrong: surface2
     readonly property color engraving: overlay0          // dim labels, unlit lamps

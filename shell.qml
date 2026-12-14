@@ -11,6 +11,7 @@ import Quickshell
 import qs.services
 import qs.config
 import qs.modules.background
+import qs.modules.cheatsheet
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.shutter
@@ -78,6 +79,12 @@ ShellRoot {
     Drawers {}
 
     Shutter {}
+
+    LazyLoader {
+        active: ShellState.cheatsheetOpen
+
+        Cheatsheet {}
+    }
 
     LazyLoader {
         active: Config.lock.enabled

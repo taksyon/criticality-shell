@@ -1,0 +1,122 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import qs.config
+
+// The area radiation monitor: a mock Geiger-Müller tube in the plant (see
+// Plant.qml). Nothing here is measured. The "true" dose rate follows the
+// core: natural background at idle, a little more under load, and a jump
+// when the core outlet runs hot (SCRAM advisory). The tube counts at random
+// (Poisson) at that rate, and the reading is worked out from the counts the
+// way a survey meter does, with a time constant, so it wanders like a real
+// one does near background.
+//
+// The rates are realistic: ~0.1 µSv/h is ordinary background, the ALERT
+// setpoint is 2.5 µSv/h and HIGH 25 µSv/h, and the tube's sensitivity is an
+// SBM-20's (about 175 counts per minute per µSv/h).
+//
+// It ticks fast (10 Hz) while something shows it (`listeners`, counted up
+// and down by whatever displays it) and once a second otherwise, so the
+// operator's dose keeps adding up in the background.
+Singleton {
+    id: root
+
+    // counts per second per µSv/h
+    readonly property real sensitivity: 2.9
+    readonly property real background: 0.10
+    readonly property real alertLevel: 2.5
+    readonly property real highLevel: 25
+
+    property int listeners: 0
+
+    // what the tube is exposed to, µSv/h
+    readonly property real trueRate: background + 0.55 * Plant.activity * Plant.activity + (Plant.overTemp ? 8 : 0)
+
+    // the reading: counts smoothed with the meter's time constant
+    property real cps: trueRate * sensitivity
+    readonly property real cpm: cps * 60
+    readonly property real doseRate: cps / sensitivity // µSv/h
+    readonly property int level: doseRate >= highLevel ? 2 : doseRate >= alertLevel ? 1 : 0
+    readonly property string levelName: ["NORMAL", "ALERT", "HIGH RAD"][level]
+
+    // dose since the shell started, µSv
+    property real shiftDose: 0
+    // year to date: a steady mock occupational dose for the days gone by
+    // (a few µSv a working day, fixed per operator), plus this shift
+    readonly property real dailyDose: 2 + (hash(Quickshell.env("USER") ?? "") % 400) / 100
+    readonly property real ytdDose: dayOfYear(Time.now) * dailyDose * 5 / 7 + shiftDose
+    // the administrative control level: 20 mSv a year
+    readonly property real annualLimit: 20000
+
+    // log10 of the reading every 2 s, for the trend: -2 (0.01) .. 2 (100)
+    property list<real> trace: []
+    readonly property int traceCapacity: 90
+
+    // a count just landed: flash the lamp, click the speaker
+    signal counted(int n)
+
+    function hash(s: string): int {
+        let h = 7;
+        for (let i = 0; i < s.length; i++)
+            h = (h * 31 + s.charCodeAt(i)) % 1000003;
+        return h;
+    }
+
+    function dayOfYear(d: date): int {
+        return Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 86400000);
+    }
+
+    // a dose in µSv, in the unit that suits it
+    function formatDose(uSv: real): string {
+        return uSv >= 1000 ? (uSv / 1000).toFixed(2) + " mSv" : uSv.toFixed(uSv < 10 ? 2 : 1) + " µSv";
+    }
+
+    function poisson(lambda: real): int {
+        if (lambda > 30)
+            return Math.max(0, Math.round(lambda + Math.sqrt(lambda) * gauss()));
+        const l = Math.exp(-lambda);
+        let k = 0, p = 1;
+        do {
+            k++;
+            p *= Math.random();
+        } while (p > l);
+        return k - 1;
+    }
+
+    function gauss(): real {
+        return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    }
+
+    property real lastTick: Date.now()
+    property real lastTrace: 0
+
+    Timer {
+        running: true
+        repeat: true
+        interval: root.listeners > 0 ? 100 : 1000
+        onTriggered: {
+            const now = Date.now();
+            const dt = Math.min(5, (now - root.lastTick) / 1000);
+            root.lastTick = now;
+            if (dt <= 0)
+                return;
+
+            const n = root.poisson(root.trueRate * root.sensitivity * dt);
+            if (n > 0)
+                root.counted(n);
+            // a survey meter's time constant: slow near background, where
+            // the counts are sparse, quicker once the rate climbs
+            const tau = root.cps < 5 ? 18 : root.cps < 50 ? 6 : 2;
+            root.cps += (n / dt - root.cps) * Math.min(1, dt / tau);
+            root.shiftDose += root.doseRate * dt / 3600;
+
+            if (now - root.lastTrace >= 2000) {
+                root.lastTrace = now;
+                const t = root.trace.slice(-(root.traceCapacity - 1));
+                t.push(Math.log10(Math.max(0.01, root.doseRate)));
+                root.trace = t;
+            }
+        }
+    }
+}

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the grey schemes: assets/scheme/criticality-{dark,light}-grey.txt.
+"""Generate the grey and high-contrast schemes:
+assets/scheme/criticality-{dark,light}-{grey,high-contrast}.txt.
 
 Both are painted in real control-panel greys. Their lamps are not the
 default scheme's red, teal and amber lightened or darkened: each grey scheme
@@ -40,6 +41,15 @@ so every gauge still reads the same way.
                 ion       Neptunium       Np(III) is blue-violet
                 rosewater Caesium
                 flamingo  Zircaloy        fuel cladding, oxidised bronze
+
+  dark high contrast   "Containment, emergency lighting". Black plates,
+                       light-grey edges, white text, and lamps bright
+                       enough to read at a glance (7:1 or better on
+                       black; only accentDim, the blink's off phase, is
+                       dimmer).
+  light high contrast  "Containment, survey sheet". White plates, black
+                       edges and text, lamps deep enough to read like
+                       print (6.7:1 or better on white).
 
 Every scheme also has a display: the smoked glass in front of a clock's
 digits, a counter or a chart. It stays dark in every scheme, as it does in
@@ -181,6 +191,91 @@ PALETTES = {
             "sky": "9be3ff",
             "blue": "7d8bff",   # Cobalt-60
             "mauve": "a78bff",  # Neptunium
+        },
+    },
+    "dark-high-contrast": {
+        "dark": True,
+        "crust": "000000",
+        "mantle": "000000",
+        "base": "000000",
+        "surface0": "333333",   # unlit cells: visible against black
+        "container": "1a1a1a",
+        "containerHigh": "262626",
+        "surface1": "a6a6a6",   # edges: bright, not hairlines in the dark
+        "surface2": "d9d9d9",
+        "overlay0": "c4c4c4",   # dim legends, still 11:1
+        "overlay1": "cccccc",
+        "overlay2": "d4d4d4",
+        "subtext0": "e6e6e6",
+        "subtext1": "f0f0f0",
+        "text": "ffffff",
+        "bright": "ffffff",
+        "red": "ff5f6d",
+        "maroon": "d23a49",
+        "pink": "ff8fb1",
+        "peach": "ffa14a",
+        "yellow": "ffd000",
+        "green": "66ff4f",
+        "teal": "00e8ff",
+        "sky": "a6f4ff",
+        "blue": "80a8ff",
+        "sapphire": "b8ccff",
+        "mauve": "d98cff",
+        "lavender": "ecc4ff",
+        "rosewater": "ffe08a",
+        "flamingo": "e8b76a",
+        "display": "000000",
+        "displayEdge": "d9d9d9",
+        "displayGrid": "333333",
+        "displayText": "ffffff",
+        "displayLabel": "d9d9d9",
+        "lit": {},
+    },
+    "light-high-contrast": {
+        "dark": False,
+        "crust": "f0f0f0",
+        "mantle": "f7f7f7",
+        "base": "ffffff",
+        "surface0": "c7c7c7",   # unlit cells: visible against white
+        "container": "ededed",
+        "containerHigh": "e0e0e0",
+        "surface1": "333333",   # edges: black ink
+        "surface2": "000000",
+        "overlay0": "3d3d3d",   # dim legends, still 11:1
+        "overlay1": "333333",
+        "overlay2": "2b2b2b",
+        "subtext0": "1f1f1f",
+        "subtext1": "141414",
+        "text": "000000",
+        "bright": "000000",
+        "red": "b0001e",
+        "maroon": "7a0015",
+        "pink": "a8003f",
+        "peach": "9e3d00",
+        "yellow": "804d00",
+        "green": "1d6b00",
+        "teal": "005c70",
+        "sky": "004a5c",
+        "blue": "0032b3",
+        "sapphire": "1f47c2",
+        "mauve": "6200c4",
+        "lavender": "6b2fc2",
+        "rosewater": "6b5200",
+        "flamingo": "6b4a1f",
+        "display": "000000",
+        "displayEdge": "000000",
+        "displayGrid": "333333",
+        "displayText": "ffffff",
+        "displayLabel": "d9d9d9",
+        "lit": {
+            "red": "ff5f6d",
+            "peach": "ffa14a",
+            "yellow": "ffd000",
+            "green": "66ff4f",
+            "teal": "00e8ff",
+            "sky": "a6f4ff",
+            "blue": "80a8ff",
+            "mauve": "d98cff",
         },
     },
 }
