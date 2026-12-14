@@ -11,8 +11,9 @@ a vertical bar on the left, a thin frame round the screen, panels that slide
 out of the bar, and a dashboard that drops from the top. The panels are
 machined plates rather than rounded cards: stepped chamfers, a keyed notch,
 bolts and a gusset where each one is welded to the frame. They move like
-hardware too: actuators that travel, pause at a detent, drive home and knock
-against the stop, and panel lights that flicker on.
+hardware too, and not all the same hardware: most drawers run out on smooth
+slides or servos, the core monitor catches on a detent and knocks, plant power
+control slams into its stop, and panel lights flicker on.
 
 <p>
   <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active app's name, a seven-segment clock and the SCRAM button">
@@ -181,7 +182,7 @@ anything you leave out keeps its default. The defaults are:
     "showOnHover": true,        // touch the top edge to lower it
     "weather": {
       "location": "",           // "" locates by IP; "lat,lon"; or a place name
-      "fahrenheit": false,
+      "fahrenheit": false,      // weather only; the performance page stays in °C
       "refreshMinutes": 20
     }
   },
@@ -214,18 +215,49 @@ Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 The auxiliary console drops out of the top of the frame. It has the same four
 pages as Caelestia's dashboard, as control-room instruments:
 
+![The dashboard page: shift clock and operator, the month, the core, the audio feed and the weather outside](docs/dashboard.png)
+
+| | | |
+|---|---|---|
+| ![The media page: a tape deck with cover art, reels, counter and transport keys](docs/dashboard-media.png) | ![The performance page: six dials, a rod per CPU core, the flux recorder, network, storage and GPU](docs/dashboard-performance.png) | ![The weather page: current conditions, wind vane, humidity, barometer, daylight, a 24 hour recorder and five days ahead](docs/dashboard-weather.png) |
+
 | Page | What's on it |
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
-| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). |
-| **Performance** | Six dials (CPU, temperature, memory, swap, GPU, GPU temperature), a rod per core, the CPU flux recorder, network in and out, storage per volume, and each GPU with VRAM. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
+| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) shows NO TIMECODE and can't be seeked. |
+| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a rod per core, the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 
 Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
 with `criticality-shell ipc call dashboard toggle` or the Hyprland global
 shortcut `criticality:dashboard`. Opened that way it stays down and takes the
 keyboard: **1**-**4**, the arrows or Tab change page, Esc raises it. Turn the
-hex knob or click a page key to change page with the mouse.
+hex knob or click a page key to change page with the mouse, or call
+`dashboard next` / `dashboard prev` (global shortcuts `criticality:dashboardNext`
+and `criticality:dashboardPrev`).
+
+To page it with a three-finger swipe, let the swipe change meaning while the
+dashboard is down. The shell maps an empty layer named `criticality-dashboard`
+for exactly that long, so a Hyprland Lua config can watch for it:
+
+```lua
+local function page(step)
+    hl.dispatch(hl.dsp.global(step > 0 and "criticality:dashboardNext" or "criticality:dashboardPrev"))
+end
+local function dashboard_swipe(on)
+    if on then
+        hl.gesture({ fingers = 3, direction = "horizontal", action = "unset" })
+        hl.gesture({ fingers = 3, direction = "left", action = function() page(1) end })
+        hl.gesture({ fingers = 3, direction = "right", action = function() page(-1) end })
+    else
+        hl.gesture({ fingers = 3, direction = "left", action = "unset" })
+        hl.gesture({ fingers = 3, direction = "right", action = "unset" })
+        hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+    end
+end
+hl.on("layer.opened", function(l) if l.namespace == "criticality-dashboard" then dashboard_swipe(true) end end)
+hl.on("layer.closed", function(l) if l.namespace == "criticality-dashboard" then dashboard_swipe(false) end end)
+```
 
 Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
 `dashboard.weather.location` empty, the shell finds you from your public IP
@@ -285,6 +317,7 @@ criticality-shell ipc call lock lock           # seal containment
 criticality-shell ipc call dashboard toggle         # lower/raise the dashboard
 criticality-shell ipc call dashboard open weather   # dashboard, media, performance, weather
 criticality-shell ipc call dashboard close
+criticality-shell ipc call dashboard next           # or prev
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.

@@ -10,8 +10,10 @@ import qs.components
 // The popout drawer. It is driven out of the bar as a machined plate braced
 // into the frame (MachinedPlate: gussets, cut corners, a keyed notch) and
 // holds one control panel at a time, centred on the bar item that opened it.
-// It moves like a mechanism: a two-stage stroke with a detent, a knock as
-// it hits the stop, and the panel inside strikes up like a display.
+// It moves like a mechanism, and not every drawer is the same mechanism:
+// most run out on a smooth slide or a servo, the core monitor catches on a
+// detent partway and knocks, and plant power control slams into its stop
+// (Tokens.anim.strokes). The panel inside strikes up like a display.
 //
 // Hover-opened popouts close shortly after the pointer leaves both the bar
 // and the popout. Click-opened ("pinned") ones stay until dismissed: Escape,
@@ -45,7 +47,33 @@ Item {
         return anchorItem.mapToItem(root, 0, anchorItem.height / 2).y;
     }
 
-    property real reveal: isOpen ? 1 : 0
+    // 0 shut .. 1 fully out; driven by `stroke`, never bound
+    property real reveal: 0
+    property real knockAt: -1
+    property bool knocked: false
+
+    onIsOpenChanged: drive()
+
+    function drive(): void {
+        const m = Tokens.anim.strokes[Tokens.anim.popoutStrokes[current] ?? "slide"];
+        stroke.stop();
+        stroke.from = reveal;
+        stroke.to = isOpen ? 1 : 0;
+        const distance = Math.abs(stroke.to - stroke.from);
+        if (isOpen) {
+            stroke.duration = Math.max(60, m.duration * distance);
+            stroke.easing.bezierCurve = m.curve;
+            // where on this stroke the knock falls (it may start part-way out)
+            knockAt = m.knockAt > 0 ? stroke.from + distance * m.knockAt : -1;
+            knock.amount = m.amount;
+        } else {
+            stroke.duration = Math.max(60, Tokens.anim.retract * distance);
+            stroke.easing.bezierCurve = Tokens.anim.retractCurve;
+            knockAt = -1;
+        }
+        knocked = false;
+        stroke.start();
+    }
 
     function hoverOpen(name: string, item: Item): void {
         if (pinned)
@@ -100,14 +128,25 @@ Item {
         }
     }
 
-    Behavior on reveal {
-        Actuate {}
+    NumberAnimation {
+        id: stroke
+
+        target: root
+        property: "reveal"
+        easing.type: Easing.BezierSpline
+        onFinished: root.checkKnock()
     }
 
-    // fully out: the drawer knocks against its stop
-    readonly property bool home: reveal >= 1
-    onHomeChanged: if (home)
-        knock.restart()
+    // the knock, where this stroke has one: on a detent or at the stop
+    onRevealChanged: if (stroke.running)
+        checkKnock()
+
+    function checkKnock(): void {
+        if (!knocked && knockAt > 0 && reveal >= knockAt - 0.002) {
+            knocked = true;
+            knock.restart();
+        }
+    }
 
     Recoil {
         id: knock

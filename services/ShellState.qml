@@ -26,6 +26,8 @@ Singleton {
     // the current one
     signal dashboardRequested(int tab, bool toggle)
     signal dashboardCloseRequested
+    // step an open dashboard's page (+1 next, -1 previous)
+    signal dashboardStepRequested(int step)
 
     IpcHandler {
         target: "bar"
@@ -43,7 +45,7 @@ Singleton {
         }
     }
 
-    // criticality-shell ipc call dashboard toggle | open [tab] | close
+    // criticality-shell ipc call dashboard toggle | open [tab] | close | next | prev
     // tab: dashboard, media, performance, weather (or 0-3)
     IpcHandler {
         target: "dashboard"
@@ -59,6 +61,14 @@ Singleton {
         function close(): void {
             root.dashboardCloseRequested();
         }
+
+        function next(): void {
+            root.dashboardStepRequested(1);
+        }
+
+        function prev(): void {
+            root.dashboardStepRequested(-1);
+        }
     }
 
     // bind with hl.dsp.global("criticality:dashboard")
@@ -67,6 +77,20 @@ Singleton {
         name: "dashboard"
         description: "Toggle the dashboard"
         onPressed: root.dashboardRequested(-1, true)
+    }
+
+    // page an open dashboard; for a touchpad swipe, see the README
+    GlobalShortcut {
+        appid: "criticality"
+        name: "dashboardNext"
+        description: "Next dashboard page"
+        onPressed: root.dashboardStepRequested(1)
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "dashboardPrev"
+        description: "Previous dashboard page"
+        onPressed: root.dashboardStepRequested(-1)
     }
 
     readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather"]

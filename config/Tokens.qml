@@ -41,7 +41,9 @@ Singleton {
         readonly property int slow: 420 * speed
         readonly property int spatial: 380 * speed
         // a drawer's full stroke, detent included
-        readonly property int actuate: 560 * speed
+        readonly property int actuate: 460 * speed
+        // any drawer pulled back in
+        readonly property int retract: 210 * speed
 
         // Motion is mechanical, not organic: things are driven, they don't
         // float. Each curve is a list of cubic segments (c1, c2, end).
@@ -52,6 +54,53 @@ Singleton {
         // actuator: a two-stage stroke. Drives 60% of the way, catches on a
         // detent, then drives home and hits the stop. For drawers and doors.
         readonly property var actuator: [0.18, 0, 0.3, 0.6, 0.42, 0.6, 0.46, 0.6, 0.5, 0.6, 0.54, 0.6, 0.66, 0.6, 0.88, 0.9, 1, 1]
+        // retract: pulled back in, picking up speed as it goes
+        readonly property var retractCurve: [0.45, 0, 0.85, 0.45, 1, 1]
+
+        // Strokes for the popout drawers. Not every drawer is the same
+        // machine: most run out on smooth slides, a few are heavier and you
+        // feel them. knockAt is where on the stroke the plate knocks (a
+        // detent it catches on, or the end stop); -1 for none.
+        readonly property var strokes: ({
+                // a plain slide on good bearings, slowing into place
+                slide: {
+                    curve: [0.22, 1, 0.36, 1, 1, 1],
+                    duration: 280 * speed,
+                    knockAt: -1,
+                    amount: 0
+                },
+                // servo-positioned: arrives a hair past and settles
+                servo: {
+                    curve: servo,
+                    duration: 320 * speed,
+                    knockAt: -1,
+                    amount: 0
+                },
+                // two-stage: catches on a detent 60% out, knocks, drives home
+                stage: {
+                    curve: actuator,
+                    duration: 460 * speed,
+                    knockAt: 0.6,
+                    amount: 2.5
+                },
+                // a heavy ram: gathers speed the whole way and slams the stop
+                ram: {
+                    curve: [0.5, 0, 0.82, 0.55, 1, 1],
+                    duration: 300 * speed,
+                    knockAt: 1,
+                    amount: 4
+                }
+            })
+        // which drawer runs on which stroke; anything else slides
+        readonly property var popoutStrokes: ({
+                core: "stage",
+                session: "ram",
+                audio: "servo",
+                bluetooth: "servo",
+                window: "servo",
+                battery: "servo"
+            })
+
         // smooth deceleration, for colour (an overshoot there would flash)
         readonly property var curve: [0.2, 0, 0, 1, 1, 1]
         readonly property var emphasized: [0.05, 0.7, 0.1, 1, 1, 1]

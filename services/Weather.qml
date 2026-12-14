@@ -108,14 +108,14 @@ Singleton {
     }
 
     function forecast(gen: int): void {
-        const url = "https://api.open-meteo.com/v1/forecast" + `?latitude=${lat}&longitude=${lon}` + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure,wind_speed_10m,wind_direction_10m,weather_code,is_day" + "&hourly=temperature_2m,precipitation_probability&forecast_hours=24" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=6" + "&timezone=auto" + (fahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
+        const url = "https://api.open-meteo.com/v1/forecast" + `?latitude=${lat}&longitude=${lon}` + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,weather_code,is_day" + "&hourly=temperature_2m,precipitation_probability&forecast_hours=24" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=6" + "&timezone=auto" + (fahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
         get(url, gen, r => {
             const c = r.current;
             root.current = {
                 temp: c.temperature_2m,
                 feels: c.apparent_temperature,
                 humidity: c.relative_humidity_2m,
-                pressure: c.surface_pressure,
+                pressure: c.pressure_msl, // sea level, as barometers read
                 wind: c.wind_speed_10m,
                 windDir: c.wind_direction_10m,
                 code: c.weather_code,

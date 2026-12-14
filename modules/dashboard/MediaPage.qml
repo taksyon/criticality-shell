@@ -165,7 +165,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 24
                         width: implicitWidth
-                        text: Players.clock(Players.position)
+                        text: Players.positionText
                         color: Colours.hazard
                         glow: 6
                     }
@@ -176,12 +176,12 @@ Item {
                         cells: 56
                         value: Players.progress
                         colour: Colours.hazard
-                        interactive: !!root.player?.canSeek
+                        interactive: Players.seekable
                         onMoved: v => Players.seekTo(v)
                     }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Players.length > 0 ? Players.clock(Players.length) : "--:--"
+                        text: Players.timecode ? Players.lengthText : "NO TIMECODE"
                         label: true
                     }
                 }

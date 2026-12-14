@@ -29,6 +29,8 @@ Singleton {
     property real population: 0.05 // smoothed CPU, never 0 so k_eff stays finite
     property real keff: 1.0
     property list<real> flux: []
+    // memory in use, 0..1, on the same clock as the flux
+    property list<real> pressureTrace: []
     readonly property int fluxCapacity: 90
 
     readonly property bool overTemp: hasTemperature && temperature >= Config.plant.tempWarn
@@ -61,6 +63,12 @@ Singleton {
             while (f.length > root.fluxCapacity)
                 f.shift();
             root.flux = f;
+
+            const p = root.pressureTrace.slice();
+            p.push(memUsage);
+            while (p.length > root.fluxCapacity)
+                p.shift();
+            root.pressureTrace = p;
         }
     }
 }

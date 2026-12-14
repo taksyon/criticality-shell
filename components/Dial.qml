@@ -15,12 +15,14 @@ Item {
     property var readout
     property string unit
     property string label
+    // what it really reads ("CPU LOAD"), in the dial's colour
+    property string tag
     property color colour: Colours.coolant
     property bool dim: false
     property real shown: value
 
     implicitWidth: 132
-    implicitHeight: 122
+    implicitHeight: tag ? 136 : 122
     opacity: dim ? 0.45 : 1
 
     Behavior on shown {
@@ -65,8 +67,10 @@ Item {
         }
     }
     Txt {
+        id: legend
+
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        y: dial.height + 8
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
@@ -74,5 +78,32 @@ Item {
         label: true
         color: Colours.engraving
         font.pixelSize: Tokens.font.tiny
+    }
+    // the tag, on a small plate in the dial's colour
+    Item {
+        visible: !!root.tag
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: legend.bottom
+        anchors.topMargin: 3
+        width: tagText.implicitWidth + 12
+        height: tagText.implicitHeight + 2
+
+        CutBox {
+            anchors.fill: parent
+            tr: 3
+            bl: 3
+            color: Colours.alpha(root.colour, 0.14)
+            borderColor: Colours.alpha(root.colour, 0.5)
+        }
+        Txt {
+            id: tagText
+
+            anchors.centerIn: parent
+            text: root.tag
+            label: true
+            color: root.colour
+            font.pixelSize: Tokens.font.tiny - 1
+            font.weight: Font.Bold
+        }
     }
 }

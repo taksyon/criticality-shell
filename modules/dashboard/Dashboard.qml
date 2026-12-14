@@ -50,6 +50,12 @@ Item {
         isOpen = false;
     }
 
+    // next/previous page, wrapping round
+    function step(by: int): void {
+        const n = ShellState.dashboardTabs.length;
+        tab = ((tab + by) % n + n) % n;
+    }
+
     function toggle(page: int): void {
         if (isOpen && (page < 0 || page === tab))
             close();
@@ -189,9 +195,9 @@ Item {
             if (event.key === Qt.Key_Escape)
                 root.close();
             else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab)
-                root.tab = (root.tab + 1) % n;
+                root.step(1);
             else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab)
-                root.tab = (root.tab + n - 1) % n;
+                root.step(-1);
             else if (event.key >= Qt.Key_1 && event.key < Qt.Key_1 + n)
                 root.tab = event.key - Qt.Key_1;
             else

@@ -19,7 +19,12 @@ Singleton {
     // seconds; Quickshell only re-reads the position when asked to
     readonly property real position: active?.position ?? 0
     readonly property real length: active?.lengthSupported ? active.length : 0
-    readonly property real progress: length > 0 ? Math.max(0, Math.min(1, position / length)) : 0
+    // Some sources have no timecode: Firefox, for a site that doesn't tell
+    // it, reports position 0 and no length, and Quickshell then counts up
+    // from when playback started. Show no time for those, and don't seek.
+    readonly property bool timecode: length > 0 && !!active?.positionSupported
+    readonly property bool seekable: timecode && !!active?.canSeek
+    readonly property real progress: timecode ? Math.max(0, Math.min(1, position / length)) : 0
 
     function select(step: int): void {
         if (list.length === 0)
@@ -28,9 +33,13 @@ Singleton {
     }
 
     function seekTo(fraction: real): void {
-        if (active?.canSeek && length > 0)
-            active.position = fraction * length;
+        if (seekable)
+            active.position = Math.max(0, Math.min(1, fraction)) * length;
     }
+
+    // the position and length as the counters show them
+    readonly property string positionText: timecode ? clock(position) : "--:--"
+    readonly property string lengthText: timecode ? clock(length) : "--:--"
 
     // "4:07", "1:02:33"
     function clock(seconds: real): string {

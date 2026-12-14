@@ -8,8 +8,12 @@ import qs.components
 
 // PERFORMANCE: the instrumentation board. Dials across the top; per-core
 // fuel-assembly rods and the flux recorder; then the network recorder,
-// storage and the GPUs. A GPU that's runtime-suspended shows STANDBY and
-// isn't read (reading would wake it).
+// storage and memory, and the GPUs. A GPU that's runtime-suspended shows
+// STANDBY and isn't read (reading would wake it).
+//
+// Each system keeps one colour on every instrument that reads it: CPU
+// coolant teal, memory ion violet, GPU hazard amber, network blue/peach,
+// storage uranium green.
 Item {
     id: root
 
@@ -17,8 +21,16 @@ Item {
     readonly property real gib: 1024 * 1024 * 1024
     readonly property var gpu: tele.gpus.find(g => g.state === "active" && g.busy >= 0) ?? tele.gpus[0] ?? null
 
+    readonly property color cpuColour: Colours.coolant
+    readonly property color memColour: Colours.ion
+    readonly property color gpuColour: Colours.hazard
+    readonly property color rxColour: Colours.blue
+    readonly property color txColour: Colours.peach
+    readonly property color diskColour: Colours.uranium
+
     property list<real> rxHistory: []
     property list<real> txHistory: []
+    property list<real> gpuHistory: []
     readonly property int historyLength: 60
     readonly property real netPeak: Math.max(64 * 1024, ...rxHistory, ...txHistory) * 1.15
 
@@ -49,6 +61,55 @@ Item {
             };
             root.rxHistory = push(root.rxHistory, rxRate);
             root.txHistory = push(root.txHistory, txRate);
+            const g = root.gpu;
+            root.gpuHistory = push(root.gpuHistory, g && g.state === "active" && g.busy >= 0 ? g.busy / 100 : 0);
+        }
+    }
+
+    // a small recorder with its legend and reading over it
+    component Trace: Column {
+        property string title
+        property string value
+        property color colour
+        property color pen
+        property int capacity
+        property list<real> samples
+
+        width: parent?.width ?? 0
+        spacing: 3
+        topPadding: 4
+
+        Item {
+            width: parent.width
+            height: 12
+
+            Txt {
+                text: parent.parent.title
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+            Txt {
+                anchors.right: parent.right
+                text: parent.parent.value
+                color: parent.parent.colour
+                font.pixelSize: Tokens.font.small
+                font.weight: Font.Bold
+            }
+        }
+        StripChart {
+            width: parent.width
+            height: 36
+            capacity: parent.capacity
+            lo: 0
+            hi: 1
+            samples: parent.samples
+            filled: true
+            color: parent.colour
+            penColor: parent.pen
+            gridColor: Colours.surface0
+            backgroundColor: Colours.mantle
+            borderColor: Colours.edge
         }
     }
 
@@ -101,7 +162,8 @@ Item {
                     readout: Math.round(Plant.power * 100)
                     unit: "%"
                     label: "THERMAL POWER"
-                    colour: Plant.regimeColour
+                    tag: "CPU LOAD"
+                    colour: root.cpuColour
                 }
                 Dial {
                     value: Plant.temperature
@@ -110,6 +172,8 @@ Item {
                     readout: Plant.hasTemperature ? Math.round(Plant.temperature) : "—"
                     unit: "°C"
                     label: "CORE OUTLET"
+                    tag: "CPU TEMP"
+                    colour: root.cpuColour
                     dim: !Plant.hasTemperature
                 }
                 Dial {
@@ -119,6 +183,8 @@ Item {
                     readout: (Plant.monitor.memUsed / root.gib).toFixed(1)
                     unit: "GiB"
                     label: "PRIMARY PRESS"
+                    tag: "RAM"
+                    colour: root.memColour
                 }
                 Dial {
                     value: Plant.monitor.swapUsage * 100
@@ -126,7 +192,8 @@ Item {
                     readout: Plant.monitor.swapTotal > 0 ? Math.round(Plant.monitor.swapUsage * 100) : "—"
                     unit: "%"
                     label: "RELIEF TANK"
-                    colour: Colours.ion
+                    tag: "SWAP"
+                    colour: root.memColour
                     dim: Plant.monitor.swapTotal <= 0
                 }
                 Dial {
@@ -136,7 +203,8 @@ Item {
                     readout: on ? Math.round(root.gpu.busy) : root.gpu ? "STBY" : "—"
                     unit: on ? "%" : ""
                     label: "AUX TURBINE"
-                    colour: Colours.hazard
+                    tag: "GPU LOAD"
+                    colour: root.gpuColour
                     dim: !on
                 }
                 Dial {
@@ -147,7 +215,8 @@ Item {
                     readout: on ? Math.round(root.gpu.temp) : "—"
                     unit: on ? "°C" : ""
                     label: "TURBINE TEMP"
-                    colour: Colours.hazard
+                    tag: "GPU TEMP"
+                    colour: root.gpuColour
                     dim: !on
                 }
             }
@@ -190,7 +259,7 @@ Item {
                                     cells: 12
                                     gap: 1
                                     value: rods.load[index] ?? 0
-                                    colour: (rods.load[index] ?? 0) > Config.plant.loadWarn ? Colours.accent : Colours.coolant
+                                    colour: (rods.load[index] ?? 0) > Config.plant.loadWarn ? Colours.accent : root.cpuColour
                                 }
                                 Txt {
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -218,8 +287,8 @@ Item {
                         hi: 1
                         samples: Plant.flux
                         filled: true
-                        color: Colours.coolant
-                        penColor: Colours.hazard
+                        color: root.cpuColour
+                        penColor: Colours.sky
                         gridColor: Colours.surface0
                         backgroundColor: Colours.mantle
                         borderColor: Colours.edge
@@ -238,6 +307,7 @@ Item {
                     width: 300
                     title: "COOLANT LOOP · NETWORK"
                     value: "▼ " + root.bytes(tele.rxRate) + "/s"
+                    valueColour: root.rxColour
 
                     StripChart {
                         width: parent.width
@@ -247,8 +317,8 @@ Item {
                         hi: root.netPeak
                         samples: root.rxHistory
                         filled: true
-                        color: Colours.coolant
-                        penColor: Colours.sky
+                        color: root.rxColour
+                        penColor: Colours.sapphire
                         gridColor: Colours.surface0
                         backgroundColor: Colours.mantle
                         borderColor: Colours.edge
@@ -266,7 +336,7 @@ Item {
                         Txt {
                             anchors.right: parent.right
                             text: "▲ " + root.bytes(tele.txRate) + "/s"
-                            color: Colours.hazard
+                            color: root.txColour
                             font.pixelSize: Tokens.font.small
                             font.weight: Font.Bold
                         }
@@ -279,8 +349,8 @@ Item {
                         hi: root.netPeak
                         samples: root.txHistory
                         filled: true
-                        color: Colours.hazard
-                        penColor: Colours.yellow
+                        color: root.txColour
+                        penColor: Colours.rosewater
                         gridColor: Colours.surface0
                         backgroundColor: Colours.mantle
                         borderColor: Colours.edge
@@ -291,7 +361,7 @@ Item {
                     width: 270
                     title: "CONTAINMENT · STORAGE"
                     value: tele.disks.length + (tele.disks.length === 1 ? " VOLUME" : " VOLUMES")
-                    valueColour: Colours.label
+                    valueColour: root.diskColour
 
                     Repeater {
                         model: tele.disks.slice(0, 4)
@@ -329,9 +399,18 @@ Item {
                                 height: 6
                                 cells: 30
                                 value: disk.share
-                                colour: disk.share > 0.9 ? Colours.accent : disk.share > 0.75 ? Colours.hazard : Colours.coolant
+                                colour: disk.share > 0.9 ? Colours.accent : root.diskColour
                             }
                         }
+                    }
+
+                    Trace {
+                        title: "PRIMARY PRESS · RAM"
+                        value: root.bytes(Plant.monitor.memUsed) + " / " + root.bytes(Plant.monitor.memTotal)
+                        colour: root.memColour
+                        pen: Colours.lavender
+                        capacity: Plant.fluxCapacity
+                        samples: Plant.pressureTrace
                     }
                 }
 
@@ -386,7 +465,7 @@ Item {
                                 height: 6
                                 cells: 24
                                 value: gpuRow.vram
-                                colour: Colours.ion
+                                colour: root.gpuColour
                             }
                             Txt {
                                 visible: gpuRow.modelData.vramTotal > 0
@@ -397,6 +476,16 @@ Item {
                                 font.letterSpacing: 0.5
                             }
                         }
+                    }
+
+                    Trace {
+                        visible: !!root.gpu
+                        title: "TURBINE LOAD · " + (root.gpu?.name ?? "GPU")
+                        value: root.gpu?.state === "active" && root.gpu.busy >= 0 ? Math.round(root.gpu.busy) + " %" : "STANDBY"
+                        colour: root.gpuColour
+                        pen: Colours.rosewater
+                        capacity: root.historyLength
+                        samples: root.gpuHistory
                     }
                 }
             }

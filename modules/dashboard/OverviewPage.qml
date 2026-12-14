@@ -341,11 +341,11 @@ Item {
                                 cells: 40
                                 value: Players.progress
                                 colour: Colours.hazard
-                                interactive: !!media.player?.canSeek
+                                interactive: Players.seekable
                                 onMoved: v => Players.seekTo(v)
                             }
                             Txt {
-                                text: Players.clock(Players.position) + " / " + Players.clock(Players.length)
+                                text: Players.timecode ? Players.positionText + " / " + Players.lengthText : "NO TIMECODE"
                                 label: true
                                 font.pixelSize: Tokens.font.tiny
                             }
