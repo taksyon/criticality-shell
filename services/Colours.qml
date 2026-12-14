@@ -22,7 +22,9 @@ Singleton {
     // wins until another is picked.
     readonly property var builtins: ({
             dark: Quickshell.shellDir + "/assets/scheme/criticality-dark.txt",
-            light: Quickshell.shellDir + "/assets/scheme/criticality-light.txt"
+            light: Quickshell.shellDir + "/assets/scheme/criticality-light.txt",
+            "dark-grey": Quickshell.shellDir + "/assets/scheme/criticality-dark-grey.txt",
+            "light-grey": Quickshell.shellDir + "/assets/scheme/criticality-light-grey.txt"
         })
     readonly property string defaultScheme: builtins.dark
     property string picked: ""
@@ -43,7 +45,7 @@ Singleton {
 
     // a scheme's name as the launcher shows it
     function schemeLabel(name: string): string {
-        return builtins[name] ? name : name.replace(/.*\//, "").replace(/\.[^.]*$/, "");
+        return builtins[name] ? name.replace("-", " ") : name.replace(/.*\//, "").replace(/\.[^.]*$/, "");
     }
 
     function setScheme(name: string): void {

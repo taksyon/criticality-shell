@@ -88,19 +88,36 @@ Item {
             // dimmed while the passkey is with PAM, pulsing
             opacity: root.auth.phase === "checking" ? checkPulse.value : 1
 
+            // A rod per channel, made once: each shows while there's a
+            // character for it. (A model of the count itself rebuilt every
+            // rod on each key, and they all faded in again: a flicker.)
             Repeater {
-                model: Math.min(root.count, root.maxRods)
+                model: root.maxRods
 
                 Image {
+                    id: rod
+
+                    required property int index
+                    readonly property bool loaded: index < root.count
+
                     width: 18 * root.u
                     height: 30 * root.u
                     source: Assets.url("rod.png")
                     sourceSize: Qt.size(30, 50)
                     smooth: true
                     mipmap: true
+                    // out of the row while empty, so the open channel
+                    // follows the last rod
+                    visible: loaded
+                    // only the newest rod drops into its channel
+                    onLoadedChanged: if (loaded)
+                        dropIn.restart()
 
-                    // the newest rod drops into its channel
-                    NumberAnimation on opacity {
+                    NumberAnimation {
+                        id: dropIn
+
+                        target: rod
+                        property: "opacity"
                         from: 0
                         to: 1
                         duration: Tokens.anim.fast

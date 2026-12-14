@@ -35,6 +35,13 @@ Item {
         }
     ]
 
+    readonly property var schemeNotes: ({
+            dark: "REACTOR HALL: BLACK PLATE, LIT LAMPS",
+            light: "DAY SHIFT: INSTRUMENT-GREY PAINT",
+            "dark-grey": "RAL 7016 ANTHRACITE PANEL, SIGNAL LAMPS",
+            "light-grey": "RAL 7035 CABINET GREY, SAFETY-COLOUR LEGENDS"
+        })
+
     // ":wall paper" -> word "wall", arg "paper"
     readonly property string body: query.replace(/^:/, "")
     readonly property string word: body.split(/\s+/)[0].toLowerCase()
@@ -192,7 +199,7 @@ Item {
                 }
                 Txt {
                     width: parent.width
-                    text: !row.isScheme ? row.modelData.detail : row.modelData === "dark" ? "REACTOR HALL: BLACK PLATE, LIT LAMPS" : row.modelData === "light" ? "DAY SHIFT: INSTRUMENT-GREY PAINT" : row.modelData
+                    text: !row.isScheme ? row.modelData.detail : root.schemeNotes[row.modelData] ?? row.modelData
                     elide: Text.ElideMiddle
                     label: true
                     font.pixelSize: Tokens.font.tiny
