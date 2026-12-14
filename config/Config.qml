@@ -198,10 +198,11 @@ Singleton {
                 // where shots are saved; "" is Screenshots/ in the XDG
                 // pictures directory. Takes a leading ~
                 property string directory: ""
-                // also put the image on the clipboard (wl-copy)
-                property bool clipboard: true
-                // opened with the saved file's path appended, e.g.
-                // ["swappy", "-f"]; [] opens nothing
+                // save every shot there as soon as it's taken. Off: shots
+                // are kept in memory until you save one from the preview
+                property bool autoSave: false
+                // the preview's EDIT key opens this with the shot's path
+                // appended, e.g. ["swappy", "-f"]; [] hides the key
                 property list<string> editor: []
             }
         }

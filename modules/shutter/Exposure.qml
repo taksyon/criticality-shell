@@ -60,7 +60,8 @@ PanelWindow {
                 name: o.class || t.title || "WINDOW",
                 special: Hypr.isSpecial(t.workspace),
                 floating: !!o.floating,
-                order: o.focusHistoryID ?? 1000
+                order: o.focusHistoryID ?? 1000,
+                active: t === Hypr.activeToplevel
             });
         }
         return list.sort((a, b) => (b.special - a.special) || (b.floating - a.floating) || (a.order - b.order));
@@ -72,17 +73,38 @@ PanelWindow {
     readonly property string kind: dragging ? "REGION" : hovered ? "WINDOW" : "FULL SCREEN"
     readonly property bool whole: !dragging && !hovered
 
-    function take(r: rect): void {
+    // A rect read from a property stays tied to it (Qt 6 value-type
+    // references): copy one to keep what it says now.
+    function copy(r: rect): rect {
+        return Qt.rect(r.x, r.y, r.width, r.height);
+    }
+
+    function take(area: rect): void {
+        const r = copy(area);
         if (shot || !ready || r.width < 2 || r.height < 2)
             return;
         shot = true;
-        if (!shutter.shoot(frozen, frozen.sourceSize.width > 0 ? frozen.sourceSize : Qt.size(width * pxScale, height * pxScale), r)) {
+        if (!shutter.shoot(frozen, frozen.sourceSize.width > 0 ? frozen.sourceSize : Qt.size(width * pxScale, height * pxScale), r, modelData)) {
             shot = false;
             return;
         }
         blades.rect = r;
         blades.start();
     }
+
+    // screen / window shots: taken as soon as the copy is in, on the
+    // focused screen, with no sight
+    readonly property bool picking: shutter.auto === ""
+    readonly property var activeWindow: windows.find(w => w.active) ?? null
+
+    function autoTake(): void {
+        if (picking || !ready || !focusedHere || shot)
+            return;
+        take(shutter.auto === "window" && activeWindow ? activeWindow.rect : screenRect);
+    }
+
+    onReadyChanged: autoTake()
+    Component.onCompleted: autoTake()
 
     function pad(n: real, digits: int): string {
         return Math.round(n).toString().padStart(digits, "0");
@@ -116,7 +138,7 @@ PanelWindow {
         id: sight
 
         anchors.fill: parent
-        visible: win.ready
+        visible: win.ready && win.picking
         opacity: win.ready && !win.shot ? 1 : 0
         focus: true
 
@@ -345,6 +367,13 @@ PanelWindow {
                     color: Colours.bright
                     font.letterSpacing: Tokens.font.trackingWide
                 }
+                Txt {
+                    text: win.shutter.purpose === "clip" ? "→ CLIPBOARD" : "→ PREVIEW"
+                    label: true
+                    color: Colours.coolant
+                    font.pixelSize: Tokens.font.tiny
+                    anchors.verticalCenter: parent.verticalCenter
+                }
                 Repeater {
                     model: [["DRAG", "REGION"], ["CLICK", "WINDOW"], ["↵", "SCREEN"], ["ESC", "ABORT"]]
 
@@ -395,7 +424,9 @@ PanelWindow {
             onReleased: mouse => {
                 if (mouse.button !== Qt.LeftButton || !win.pressed)
                     return;
-                const r = win.target;
+                // a copy: `win.target` itself would be read again after
+                // the drag ends, and give the window under the pointer
+                const r = win.copy(win.target);
                 win.pressed = false;
                 win.dragging = false;
                 win.take(r);

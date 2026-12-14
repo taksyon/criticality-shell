@@ -102,11 +102,12 @@ Item {
             font.pixelSize: Tokens.font.tiny
         }
 
-        // a short coolant tick marks where the legend starts, at its foot
+        // a coolant rule marks where the legend starts, at its foot; wider
+        // than the letters are tall, so it can't be read as an I
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            width: 10
+            width: 22
             height: 2
             color: root.empty ? Colours.surface2 : Colours.coolant
         }

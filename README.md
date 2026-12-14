@@ -11,12 +11,11 @@ a vertical bar on the left, a thin frame round the screen, panels that slide
 out of the bar, a dashboard that drops from the top, level gauges that come
 out of the right side and a launcher that rises from the bottom. The panels are
 machined plates rather than rounded cards: stepped chamfers, a keyed notch,
-bolts and a gusset where each one is welded to the frame. They move like
-hardware too, and not all the same hardware: most drawers run out on smooth
-slides or servos, the core monitor catches on a detent and plant power
-control slams into its stop, each taking the hit as a burst of signal
-glitch in its accent colour; the dashboard locks into place open and shut,
-and panel lights flicker on.
+bolts and a gusset where each one is welded to the frame. The bar's
+drawers come in like a bad signal: they run out in coarse steps, drop out,
+throw echoes and stray blocks in their accent colour and stutter as they lock
+on, the way the workspace rail glitches between cells. The dashboard moves
+like hardware, locking into place open and shut, and panel lights flicker on.
 
 <p>
   <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active app's name, a seven-segment clock and the SCRAM button">
@@ -224,8 +223,9 @@ anything you leave out keeps its default. The defaults are:
   },
   "screenshot": {
     "directory": "",            // "" is Screenshots/ in your XDG pictures directory
-    "clipboard": true,          // also copy the image (wl-copy)
-    "editor": []                // opened with the file appended, e.g. ["swappy", "-f"]
+    "autoSave": false,          // save every shot there at once; off: only from the preview
+    "editor": []                // the preview's EDIT key opens this with the file appended,
+                                // e.g. ["swappy", "-f"]; [] hides the key
   }
 }
 ```
@@ -381,10 +381,19 @@ what to keep. Drag out a region, click a window (the one under the pointer is
 sighted as you move), or press Enter for the whole screen; Space takes what's
 sighted. Esc, a right click or the shortcut again puts the shutter away.
 
-The shot is cut from the frozen copy at full resolution, saved to
-`screenshot.directory` as `Screenshot_<date>_<time>.png`, and copied to the
-clipboard. With a notification daemon running you get a notification; set
-`screenshot.editor` to open each shot in an editor.
+The shot is cut from the frozen copy at full resolution and held up in the
+preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
+as `Screenshot_<date>_<time>.png`, **E** opens it in `screenshot.editor`,
+Enter copies and closes, Esc or a click outside closes. Until you save it the
+shot is only in memory (the runtime directory) and goes when the preview
+closes; set `screenshot.autoSave` to save every shot as it's taken.
+
+| Shortcut (global) | IPC | Takes | Then |
+| --- | --- | --- | --- |
+| `criticality:screenshot` | `screenshot freeze` | what you pick | preview |
+| `criticality:screenshotScreen` | `screenshot screen` | the focused screen, at once | preview |
+| `criticality:screenshotWindow` | `screenshot window` | the active window, at once | preview |
+| `criticality:screenshotClip` | `screenshot clip` | what you pick | clipboard only |
 
 ## Keybinds (IPC)
 
@@ -418,7 +427,7 @@ crit-shell ipc call dashboard next           # or prev
 crit-shell ipc call launcher toggle     # or open, close
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
-crit-shell ipc call screenshot freeze   # arm the shutter (or close)
+crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, close
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
@@ -434,6 +443,8 @@ bind = SUPER, L, global, criticality:lock
 bind = SUPER, D, global, criticality:dashboard
 bindr = SUPER, SUPER_L, global, criticality:launcher
 bind = , Print, global, criticality:screenshot
+bind = SUPER, Print, global, criticality:screenshotScreen
+bind = SUPER, S, global, criticality:screenshotWindow
 bindel = , XF86MonBrightnessUp, global, criticality:brightnessUp
 bindel = , XF86MonBrightnessDown, global, criticality:brightnessDown
 ```

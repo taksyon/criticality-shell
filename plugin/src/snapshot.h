@@ -31,6 +31,15 @@ public:
     Q_INVOKABLE static QString directory(const QString &dir);
     // a file in `dir` named for the current time
     Q_INVOKABLE static QString newPath(const QString &dir);
+    // a file for a shot that isn't kept (yet): in the runtime directory,
+    // which is memory and goes at logout
+    Q_INVOKABLE static QString scratchPath();
+    // copy a scratch shot into `dir` (as directory() resolves it) under a
+    // new name; returns its path, or "" if it couldn't
+    Q_INVOKABLE static QString keep(const QString &from, const QString &dir);
+    // delete a scratch shot; anything outside the scratch directory is
+    // left alone
+    Q_INVOKABLE static bool discard(const QString &path);
 
     // grab `item` at `size`, crop `rect` and save it to `path`; `grabbed`
     // fires as soon as the pixels are in hand (the item may go), then

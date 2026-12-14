@@ -3,6 +3,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImage>
 #include <QPointer>
@@ -39,6 +40,37 @@ QString Snapshot::newPath(const QString &dir)
     for (int i = 2; QFileInfo::exists(path); ++i)
         path = base + QLatin1Char('_') + QString::number(i) + QStringLiteral(".png");
     return path;
+}
+
+static QString scratchDir()
+{
+    QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtime.isEmpty())
+        runtime = QDir::tempPath();
+    return QDir::cleanPath(runtime + QStringLiteral("/criticality-shots"));
+}
+
+QString Snapshot::scratchPath()
+{
+    return newPath(scratchDir());
+}
+
+QString Snapshot::keep(const QString &from, const QString &dir)
+{
+    if (!QFileInfo::exists(from))
+        return {};
+    const QString to = newPath(dir);
+    if (!QDir().mkpath(QFileInfo(to).absolutePath()) || !QFile::copy(from, to))
+        return {};
+    return to;
+}
+
+bool Snapshot::discard(const QString &path)
+{
+    const QFileInfo info(path);
+    if (QDir::cleanPath(info.absolutePath()) != scratchDir())
+        return false;
+    return QFile::remove(info.absoluteFilePath());
 }
 
 bool Snapshot::save(QQuickItem *item, const QSize &size, const QRectF &rect, const QString &path)

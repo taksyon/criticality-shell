@@ -10,11 +10,10 @@ import qs.components
 // The popout drawer. It is driven out of the bar as a machined plate braced
 // into the frame (MachinedPlate: gussets, cut corners, a keyed notch) and
 // holds one control panel at a time, centred on the bar item that opened it.
-// It moves like a mechanism, and not every drawer is the same mechanism:
-// most run out on a smooth slide or a servo, the core monitor catches on a
-// detent partway, and plant power control slams into its stop
-// (Tokens.anim.strokes). Where a stroke hits something, the plate glitches
-// (GlitchHit) instead of knocking. The panel inside strikes up like a display.
+// It comes in with a flicker of bad signal rather than a machine's knock:
+// for the first moments of the stroke the plate steps on a coarse grid and
+// throws a few artefacts in its accent, then glides home and locks on with a
+// faint stutter (GlitchHit, the workspace rail's glitch turned well down). The panel inside strikes up like a display.
 //
 // Hover-opened popouts close shortly after the pointer leaves both the bar
 // and the popout. Click-opened ("pinned") ones stay until dismissed: Escape,
@@ -50,29 +49,24 @@ Item {
 
     // 0 shut .. 1 fully out; driven by `stroke`, never bound
     property real reveal: 0
-    property real knockAt: -1
-    property bool knocked: false
+    // what's drawn of it: `reveal`, but sampled on the glitch's coarse clock
+    // and grid for the first moments of a move
+    property real shown: 0
 
     onIsOpenChanged: drive()
 
     function drive(): void {
-        const m = Tokens.anim.strokes[Tokens.anim.popoutStrokes[current] ?? "slide"];
         stroke.stop();
         stroke.from = reveal;
         stroke.to = isOpen ? 1 : 0;
         const distance = Math.abs(stroke.to - stroke.from);
         if (isOpen) {
-            stroke.duration = Math.max(60, m.duration * distance);
-            stroke.easing.bezierCurve = m.curve;
-            // where on this stroke the knock falls (it may start part-way out)
-            knockAt = m.knockAt > 0 ? stroke.from + distance * m.knockAt : -1;
-            knock.amount = m.amount;
+            stroke.duration = Math.max(60, Tokens.anim.popout * distance);
+            stroke.easing.bezierCurve = Tokens.anim.popoutCurve;
         } else {
             stroke.duration = Math.max(60, Tokens.anim.retract * distance);
             stroke.easing.bezierCurve = Tokens.anim.retractCurve;
-            knockAt = -1;
         }
-        knocked = false;
         stroke.start();
     }
 
@@ -135,19 +129,20 @@ Item {
         target: root
         property: "reveal"
         easing.type: Easing.BezierSpline
-        onFinished: root.checkKnock()
+        onFinished: {
+            root.shown = root.reveal;
+            if (root.isOpen)
+                glitch.hit();
+        }
     }
 
-    // the hit, where this stroke has one (on a detent or at the stop): a
-    // glitch, not a mechanical knock
-    onRevealChanged: if (stroke.running)
-        checkKnock()
+    onRevealChanged: if (!glitch.live)
+        shown = reveal
 
-    function checkKnock(): void {
-        if (!knocked && knockAt > 0 && reveal >= knockAt - 0.002) {
-            knocked = true;
-            knock.hit();
-        }
+    // the stroke, on the glitch's grid
+    function sample(): void {
+        const span = bodyWidth + 2;
+        shown = Math.max(0, Math.min(1, Math.round(reveal * span / glitch.step) * glitch.step / span));
     }
 
     // keeps the last content's size while sliding shut
@@ -184,7 +179,7 @@ Item {
 
         x: root.barWidth - 1
         y: root.animatedY - root.rounding
-        width: (root.bodyWidth + 2) * root.reveal
+        width: (root.bodyWidth + 2) * root.shown
         height: root.bodyHeight + root.rounding * 2
         clip: true
         visible: root.reveal > 0
@@ -203,7 +198,7 @@ Item {
         Item {
             id: drawer
 
-            x: 1 - root.bodyWidth * (1 - root.reveal)
+            x: 1 - root.bodyWidth * (1 - root.shown)
             width: root.bodyWidth
             height: parent.height
 
@@ -229,10 +224,16 @@ Item {
             }
 
             GlitchHit {
-                id: knock
+                id: glitch
 
+                // over the plate's body, not the gussets above and below it
+                anchors.topMargin: root.rounding
+                anchors.bottomMargin: root.rounding
                 kick: kick
+                fade: drawer
                 tone: loader.item?.accent ?? Colours.accent
+                moving: stroke.running
+                onTicked: root.sample()
             }
 
             Loader {

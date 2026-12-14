@@ -54,6 +54,8 @@ Singleton {
         readonly property int actuate: 460 * speed
         // any drawer pulled back in
         readonly property int retract: 210 * speed
+        // a bar popout coming out (it glitches on the way: see GlitchHit)
+        readonly property int popout: 300 * speed
 
         // Motion is mechanical, not organic: things are driven, they don't
         // float. Each curve is a list of cubic segments (c1, c2, end).
@@ -64,13 +66,16 @@ Singleton {
         // actuator: a two-stage stroke. Drives 60% of the way, catches on a
         // detent, then drives home and hits the stop. For drawers and doors.
         readonly property var actuator: [0.18, 0, 0.3, 0.6, 0.42, 0.6, 0.46, 0.6, 0.5, 0.6, 0.54, 0.6, 0.66, 0.6, 0.88, 0.9, 1, 1]
+        // popout: out fast and easing in, no overshoot or knock; the bar
+        // popouts glitch instead
+        readonly property var popoutCurve: [0.2, 0.8, 0.35, 1, 1, 1]
         // retract: pulled back in, picking up speed as it goes
         readonly property var retractCurve: [0.45, 0, 0.85, 0.45, 1, 1]
 
-        // Strokes for the popout drawers. Not every drawer is the same
-        // machine: most run out on smooth slides, a few are heavier and you
-        // feel them. knockAt is where on the stroke the plate knocks (a
-        // detent it catches on, or the end stop); -1 for none.
+        // Strokes for the drawers that still move like machines (the
+        // dashboard, the launcher, the level gauges: see Drive). knockAt is
+        // where on the stroke the plate knocks (a detent it catches on, or
+        // the end stop); -1 for none.
         readonly property var strokes: ({
                 // a plain slide on good bearings, slowing into place
                 slide: {
@@ -98,10 +103,10 @@ Singleton {
                 // with the knock. Used both ways by the dashboard, so it
                 // locks open and locks shut.
                 lock: {
-                    curve: [0.2, 0, 0.32, 0.93, 0.56, 0.93, 0.62, 0.93, 0.68, 0.93, 0.76, 0.93, 0.86, 0.93, 0.92, 0.955, 1, 1],
+                    curve: [0.2, 0, 0.3, 0.975, 0.6, 0.975, 0.64, 0.975, 0.68, 0.975, 0.74, 0.975, 0.84, 0.975, 0.92, 0.985, 1, 1],
                     duration: 480 * speed,
                     knockAt: 1,
-                    amount: 3
+                    amount: 2
                 },
                 // a heavy ram: gathers speed the whole way and slams the stop
                 ram: {
@@ -111,16 +116,6 @@ Singleton {
                     amount: 4
                 }
             })
-        // which drawer runs on which stroke; anything else slides
-        readonly property var popoutStrokes: ({
-                core: "stage",
-                session: "ram",
-                audio: "servo",
-                bluetooth: "servo",
-                window: "servo",
-                battery: "servo"
-            })
-
         // the level gauges pop out often, so they slide; the launcher
         // is driven out on a servo
         readonly property string osdStroke: "slide"

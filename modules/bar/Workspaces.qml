@@ -295,11 +295,52 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
+        // A wheel notch is one workspace. A touchpad sends a stream of
+        // small deltas (and its glide after you lift off), which used to
+        // run through a dozen; there one swipe is one workspace: it steps
+        // once the swipe has gone far enough, then waits for it to end.
+        // Qt gives a touchpad's deltas as angle = 12 x pixels; a wheel's
+        // as 120 a notch.
+        property real swipe: 0
+        property bool stepped: false
+        property real notches: 0
+
         onWheel: w => {
             if (!Config.bar.scroll.workspaces || w.angleDelta.y === 0)
                 return;
+            const touchpad = w.pixelDelta.y !== 0 && Math.abs(w.angleDelta.y - w.pixelDelta.y * 12) < 1;
+            let dir;
+            if (touchpad) {
+                swipeEnd.restart();
+                if (stepped)
+                    return;
+                swipe += w.angleDelta.y;
+                // about 40 px of finger travel
+                if (Math.abs(swipe) < 480)
+                    return;
+                dir = swipe > 0 ? -1 : 1;
+                stepped = true;
+            } else {
+                // a high-resolution wheel sends notches in parts
+                notches += w.angleDelta.y;
+                if (Math.abs(notches) < 120)
+                    return;
+                dir = notches > 0 ? -1 : 1;
+                notches = 0;
+            }
             const sel = Config.bar.workspaces.showEmpty ? "r" : "e";
-            Hypr.focusWorkspace(`${sel}${w.angleDelta.y > 0 ? "-" : "+"}1`);
+            Hypr.focusWorkspace(`${sel}${dir < 0 ? "-" : "+"}1`);
+        }
+
+        // no deltas for a moment: the swipe (and its glide) is over
+        Timer {
+            id: swipeEnd
+
+            interval: 220
+            onTriggered: {
+                parent.swipe = 0;
+                parent.stepped = false;
+            }
         }
     }
 
