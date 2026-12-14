@@ -29,6 +29,27 @@ Singleton {
     property string kbLayout: ""
     property string kbLayoutFull: ""
 
+    // appearance.blur: Hyprland blurs what shows through the shell's
+    // see-through panels (only while appearance.transparency is above 0).
+    // The layer rule is made over `hyprctl eval` and kept in a Lua global,
+    // so it can be switched off again; a config reload starts Hyprland's Lua
+    // afresh and drops it, so it's made again after one. Needs a Lua config
+    // (Hyprland 0.57+); with hyprland.conf, add a layerrule yourself.
+    readonly property bool blurWanted: Config.appearance.blur && Config.appearance.transparency > 0
+
+    onBlurWantedChanged: applyBlur()
+    Component.onCompleted: applyBlur()
+
+    function applyBlur(): void {
+        if (!available || !Hyprland.usingLua)
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", blurWanted
+            ? "_G.criticalityBlur = _G.criticalityBlur or hl.layer_rule({ name = \"criticality-blur\", "
+              + "match = { namespace = \"^criticality-(shell|cheatsheet)$\" }, blur = true, ignore_alpha = 0.05 }); "
+              + "_G.criticalityBlur:set_enabled(true)"
+            : "if _G.criticalityBlur then _G.criticalityBlur:set_enabled(false) end"]);
+    }
+
     function lua(s: string): string {
         return `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
     }
@@ -235,6 +256,7 @@ Singleton {
                 Hyprland.refreshWorkspaces();
             } else if (n === "configreloaded") {
                 devices.running = true;
+                root.applyBlur();
             }
         }
     }

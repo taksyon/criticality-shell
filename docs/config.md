@@ -42,7 +42,8 @@ The sections:
 | `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
 | `fontScale` | `1` | Multiplies every text size. `1.15` makes text 15% larger. Sizes are in logical pixels, so they already follow your monitor scale. |
 | `animationSpeed` | `1` | Multiplies every animation's duration. `0.5` makes animations twice as fast, `2` twice as slow, and `0` turns animation off. |
-| `transparency` | `0` | See-through panels, in every scheme. `0` is solid; `0.3` lets 30% of what's behind show through the frame, the bar, the drawers, popouts and menus, and the panels on them (at most `0.9`). Display windows (clocks, counters, chart traces) and instrument faces stay solid, so readouts stay legible. Pair it with a Hyprland blur rule for frosted glass: `hl.layer_rule({ match = { namespace = "criticality-shell" }, blur = true, ignore_alpha = 0.05 })` in Lua, or `layerrule = blur, criticality-shell` and `layerrule = ignorealpha 0.05, criticality-shell` in hyprland.conf. |
+| `transparency` | `0` | See-through panels, in every scheme. `0` is solid; `0.3` lets 30% of what's behind show through the frame, the bar, the drawers, popouts and menus, and the panels on them (at most `0.9`). Display windows (clocks, counters, chart traces) and instrument faces stay solid, so readouts stay legible. Hyprland blurs what shows through unless `blur` is off. |
+| `blur` | `true` | While `transparency` is above `0`, Hyprland blurs what shows through the shell (frosted glass). The shell sets the layer rule itself over `hyprctl eval`, and again after each config reload, so this needs Hyprland's Lua config (0.57+). Blur costs GPU time; `false` leaves the panels clear. With a `hyprland.conf`, it does nothing: add `layerrule = blur, criticality-shell` and `layerrule = ignorealpha 0.05, criticality-shell` yourself. |
 | `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
 | `ambientFps` | `20` | Frames per second for motion that never stops: the bar's core, the launcher slot's breathing, and the battery's charging sweep. Each frame redraws the whole screen-sized frame window, so this setting accounts for most of the shell's CPU use at idle. 20 is smooth enough for slow motion. `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
 
@@ -202,6 +203,7 @@ The app launcher, which rises from the bottom edge.
 | `shown` | `7` | How many rows of apps show before the list scrolls. |
 | `terminal` | `["xdg-terminal-exec"]` | The terminal that runs apps marked `Terminal=true`. The app's command is appended. |
 | `prefix` | `[]` | A command put in front of every launch. `["app2unit", "--"]` or `["uwsm", "app", "--"]` give each app its own systemd unit instead of running it under the shell's process. |
+| `vimKeys` | `false` | Vim keys. Escape goes to normal mode instead of closing (Escape again closes): `j` goes down into the results and `k` back up, past the first onto the search line; `gg`/`G` the first and last; `h l w b e 0 ^ $` move and `x X D C s S dd cc dw cw` edit the line, `u` undoes, and counts work (`3j`). `i a I A` type again, `/` starts a new search, `:` a command. Enter launches in either mode; the mode shows in the corner, as in Vim. |
 
 ## lock
 

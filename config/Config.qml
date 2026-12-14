@@ -61,6 +61,10 @@ Singleton {
                 // behind show through the frame, bar, drawers and panels
                 // (up to 0.9). Displays and instruments stay solid
                 property real transparency: 0
+                // and Hyprland blurs what shows through them (frosted
+                // glass). Only while transparency is above 0; needs
+                // Hyprland's Lua config
+                property bool blur: true
                 // spin the core and rings
                 property bool animateCore: true
                 // frames a second for the motion that never stops (the
@@ -211,6 +215,9 @@ Singleton {
                 // ["uwsm", "app", "--"], so apps get their own systemd unit
                 // instead of living under the shell's process
                 property list<string> prefix: []
+                // Vim keys: Escape goes to normal mode (j/k into the
+                // results, i/a to type again) instead of closing
+                property bool vimKeys: false
             }
 
             // the control panel out of the bottom frame, near the right corner

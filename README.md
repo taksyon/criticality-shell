@@ -162,6 +162,7 @@ explains every option; the defaults are:
     "fontScale": 1,             // multiplies every text size, e.g. 1.15
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "transparency": 0,          // 0 solid .. 0.9: see-through frame, drawers and panels
+    "blur": true,               // Hyprland blurs what shows through (Lua config)
     "animateCore": true,        // spin the core and rings
     "ambientFps": 20            // frame rate of the always-on motion (bar core, launcher slot, charge sweep); 0 holds it still
   },
@@ -227,7 +228,8 @@ explains every option; the defaults are:
     "handle": true,             // the lit slot in the bottom frame (click or drag up)
     "shown": 7,                 // rows before the list scrolls
     "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
-    "prefix": []                // before every launch, e.g. ["app2unit", "--"]
+    "prefix": [],               // before every launch, e.g. ["app2unit", "--"]
+    "vimKeys": false            // Esc to normal mode: j/k through the results, i/a to type
   },
   "lock": {
     "enabled": true,            // false: no lock screen; session.lock runs instead
@@ -498,6 +500,14 @@ first, and the apps you launch most come first among equals. With nothing
 typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
+
+With `launcher.vimKeys`, Esc drops to normal mode instead (the corner says
+NORMAL, as Vim's does, and Esc again puts it away). `j` steps off the
+search line onto the first result and on down the list; `k` comes back up,
+and past the first result onto the line. On the line, the usual motions and
+edits work (`h l w b e 0 $`, `x D C dd cw`, `u`, counts). `i`, `a`, `I` or
+`A` puts the cursor back on the line to type, from anywhere; `/` starts a
+fresh search and `:` a command. Enter launches in either mode.
 
 Open it with the global shortcut `criticality:launcher`,
 `crit-shell ipc call launcher toggle`, or from the lit slot in the

@@ -13,7 +13,8 @@ import qs.components
 // It comes in with a flicker of bad signal rather than a machine's knock:
 // for the first moments of the stroke the plate steps on a coarse grid and
 // throws a few artefacts in its accent, then glides home and locks on with a
-// faint stutter (GlitchHit, the workspace rail's glitch turned well down). The panel inside strikes up like a display.
+// faint stutter (GlitchHit, the workspace rail's glitch turned well down,
+// and down again: intensity 0.4). The panel inside strikes up like a display.
 //
 // Hover-opened popouts close shortly after the pointer leaves both the bar
 // and the popout. Click-opened ("pinned") ones stay until dismissed: Escape,
@@ -232,6 +233,11 @@ Item {
                 kick: kick
                 fade: drawer
                 tone: loader.item?.accent ?? Colours.accent
+                // a hint of bad signal, not a dropout: fewer, fainter
+                // artefacts, a shorter glitchy stretch on a finer grid
+                intensity: 0.4
+                span: 120
+                step: 2
                 moving: stroke.running
                 onTicked: root.sample()
             }
@@ -285,6 +291,8 @@ Item {
                 id: strike
 
                 target: loader.item
+                // a shallow drop-out, not a blackout
+                dip: 0.6
             }
         }
     }

@@ -14,6 +14,14 @@ import qs.components
 // away. The apps launched most come first. Opened with the global shortcut
 // criticality:launcher, `ipc call launcher toggle`, or from the lit slot in
 // the bottom frame below it: click it, or take hold and drag the plate up.
+//
+// With launcher.vimKeys, Escape leaves the line for normal mode instead of
+// closing (Escape again closes). There j goes down into the results, from
+// the line onto the first; k comes back up, and past the first onto the
+// line again; gg and G the first and last, Ctrl+D/U half a list. On the
+// line h l w b e 0 ^ $ move, x X D C s S dd cc edit and u undoes (counts
+// work: 3j, 2x). i a I A type again, from wherever the cursor is; / starts
+// a new search and : a command. Enter launches in either mode.
 Item {
     id: root
 
@@ -61,6 +69,7 @@ Item {
 
     // a fresh search, ready to come out
     function prepare(): void {
+        vimReset();
         search.text = "";
         refresh();
         pointerAt = null;
@@ -149,6 +158,304 @@ Item {
         if (results.length === 0)
             return;
         list.currentIndex = Math.max(0, Math.min(results.length - 1, list.currentIndex + by));
+    }
+
+    // ---- Vim keys (launcher.vimKeys) ----------------------------------
+    readonly property bool vimKeys: Config.launcher.vimKeys
+    // normal mode (else insert, typing on the line as usual)
+    property bool vimNormal: false
+    // normal mode, down in the results rather than on the line
+    property bool vimInList: false
+    // the first key of gg, dd or cc, and a count typed before a key
+    property string vimPending: ""
+    property string vimCount: ""
+    property var vimUndo: []
+
+    function vimReset(): void {
+        vimNormal = false;
+        vimInList = false;
+        vimPending = "";
+        vimCount = "";
+        vimUndo = [];
+    }
+
+    function row(): int {
+        return commanding ? deck.currentIndex : list.currentIndex;
+    }
+    function rows(): int {
+        return commanding ? deck.count : results.length;
+    }
+    function setRow(i: int): void {
+        const r = Math.max(0, Math.min(rows() - 1, i));
+        if (commanding)
+            deck.move(0, r - deck.currentIndex);
+        else
+            list.currentIndex = r;
+    }
+
+    // in normal mode the cursor sits on a character, not after the last
+    function vimClamp(p: int): int {
+        return Math.max(0, Math.min(search.text.length - 1, p));
+    }
+
+    function vimNormalMode(): void {
+        vimNormal = true;
+        vimInList = false;
+        vimPending = "";
+        vimCount = "";
+        search.cursorPosition = vimClamp(search.cursorPosition - 1);
+    }
+
+    function vimInsert(pos: int): void {
+        vimNormal = false;
+        vimInList = false;
+        vimPending = "";
+        vimCount = "";
+        search.cursorPosition = Math.max(0, Math.min(search.text.length, pos));
+    }
+
+    // change the line, remembering the old one for u
+    function vimEdit(text: string, pos: int): void {
+        if (text === search.text)
+            return;
+        vimUndo = vimUndo.concat([{ text: search.text, pos: search.cursorPosition }]).slice(-50);
+        search.text = text;
+        search.cursorPosition = vimNormal ? vimClamp(pos) : Math.max(0, Math.min(text.length, pos));
+    }
+
+    function vimDown(n: int): void {
+        if (rows() === 0)
+            return;
+        if (!vimInList) {
+            // off the line, onto the first result
+            vimInList = true;
+            setRow(0);
+            n--;
+        }
+        if (n > 0)
+            move(n);
+    }
+
+    function vimUp(n: int): void {
+        if (!vimInList)
+            return;
+        for (let i = 0; i < n; i++) {
+            const was = row();
+            move(-1);
+            // already at the top: back onto the line
+            if (row() === was) {
+                vimInList = false;
+                return;
+            }
+        }
+    }
+
+    // a character's kind, for word motions: space, word, punctuation
+    function charKind(c: string): int {
+        return /\s/.test(c) ? 0 : /\w/.test(c) ? 1 : 2;
+    }
+
+    // where w, b or e goes from p; w may land past the end (for dw)
+    function wordMotion(key: string, p: int): int {
+        const s = search.text, n = s.length;
+        if (key === "w") {
+            const k = charKind(s[p] ?? " ");
+            while (p < n && k !== 0 && charKind(s[p]) === k)
+                p++;
+            while (p < n && charKind(s[p]) === 0)
+                p++;
+        } else if (key === "b") {
+            p--;
+            while (p > 0 && charKind(s[p]) === 0)
+                p--;
+            const k = charKind(s[p] ?? " ");
+            while (p > 0 && charKind(s[p - 1]) === k)
+                p--;
+        } else {
+            p++;
+            while (p < n - 1 && charKind(s[p]) === 0)
+                p++;
+            const k = charKind(s[p] ?? " ");
+            while (p < n - 1 && charKind(s[p + 1]) === k)
+                p++;
+        }
+        return key === "w" ? p : Math.max(0, p);
+    }
+
+    // a key in normal mode; every key is taken, so nothing types
+    function vimKey(event: var): void {
+        const k = event.key;
+        const ctrl = event.modifiers & Qt.ControlModifier;
+        const half = Math.max(1, Math.floor(shown / 2));
+        if (k === Qt.Key_Escape) {
+            if (vimPending || vimCount) {
+                vimPending = "";
+                vimCount = "";
+            } else {
+                close();
+            }
+            return;
+        }
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            launch(list.currentIndex);
+            return;
+        }
+        if (ctrl) {
+            if (k === Qt.Key_D)
+                vimDown(half);
+            else if (k === Qt.Key_U)
+                vimUp(half);
+            else if (k === Qt.Key_J || k === Qt.Key_N)
+                vimDown(1);
+            else if (k === Qt.Key_K || k === Qt.Key_P)
+                vimUp(1);
+            return;
+        }
+        const t = k === Qt.Key_Down ? "j" : k === Qt.Key_Up ? "k" : k === Qt.Key_Left ? "h" : k === Qt.Key_Right ? "l" : k === Qt.Key_PageDown ? "pgdn" : k === Qt.Key_PageUp ? "pgup" : event.text;
+        if (/^[1-9]$/.test(t) || (t === "0" && vimCount)) {
+            vimCount += t;
+            return;
+        }
+        const count = Math.max(1, parseInt(vimCount || "1"));
+        const pending = vimPending;
+        vimCount = "";
+        vimPending = "";
+
+        const s = search.text, p = search.cursorPosition, n = s.length;
+        if (pending === "g") {
+            if (t === "g" && rows() > 0) {
+                vimInList = true;
+                setRow(0);
+            }
+            return;
+        }
+        if (pending === "d" || pending === "c") {
+            if (vimInList)
+                return;
+            // dd / cc the whole line, d$ / c$ to its end, dw to the next
+            // word, de / ce / cw to the end of this one
+            let from = p, to = n;
+            if (t === pending)
+                from = 0;
+            else if (t === "w" && pending === "d")
+                to = wordMotion("w", p);
+            else if (t === "w" || t === "e")
+                to = wordMotion("e", p) + 1;
+            else if (t !== "$")
+                return;
+            vimEdit(s.slice(0, from) + s.slice(to), from);
+            if (pending === "c")
+                vimInsert(from);
+            return;
+        }
+
+        switch (t) {
+        case "j":
+            vimDown(count);
+            return;
+        case "k":
+            vimUp(count);
+            return;
+        case "pgdn":
+            vimDown(shown);
+            return;
+        case "pgup":
+            vimUp(shown);
+            return;
+        case "G":
+            if (rows() > 0) {
+                vimInList = true;
+                setRow(rows() - 1);
+            }
+            return;
+        case "g":
+        case "d":
+        case "c":
+            vimPending = t;
+            return;
+        case "i":
+            vimInsert(p);
+            return;
+        case "a":
+            vimInsert(n === 0 ? 0 : p + 1);
+            return;
+        case "I":
+            vimInsert(0);
+            return;
+        case "A":
+            vimInsert(n);
+            return;
+        case "/":
+            vimEdit("", 0);
+            vimInsert(0);
+            return;
+        case ":":
+            vimEdit(":", 1);
+            vimInsert(1);
+            return;
+        case "u":
+            if (vimUndo.length) {
+                const last = vimUndo[vimUndo.length - 1];
+                vimUndo = vimUndo.slice(0, -1);
+                search.text = last.text;
+                search.cursorPosition = vimClamp(last.pos);
+                vimInList = false;
+            }
+            return;
+        }
+        // the rest edit or move on the line
+        if (vimInList)
+            return;
+        switch (t) {
+        case "h":
+            search.cursorPosition = vimClamp(p - count);
+            break;
+        case "l":
+        case " ":
+            search.cursorPosition = vimClamp(p + count);
+            break;
+        case "0":
+            search.cursorPosition = 0;
+            break;
+        case "^":
+            search.cursorPosition = vimClamp(Math.max(0, s.search(/\S/)));
+            break;
+        case "$":
+            search.cursorPosition = vimClamp(n - 1);
+            break;
+        case "w":
+        case "b":
+        case "e": {
+            let q = p;
+            for (let i = 0; i < count; i++)
+                q = vimClamp(wordMotion(t, q));
+            search.cursorPosition = q;
+            break;
+        }
+        case "x":
+            if (n)
+                vimEdit(s.slice(0, p) + s.slice(p + count), p);
+            break;
+        case "X":
+            if (p > 0)
+                vimEdit(s.slice(0, Math.max(0, p - count)) + s.slice(p), p - count);
+            break;
+        case "D":
+            vimEdit(s.slice(0, p), p - 1);
+            break;
+        case "C":
+            vimEdit(s.slice(0, p), p);
+            vimInsert(p);
+            break;
+        case "s":
+            vimEdit(s.slice(0, p) + s.slice(p + count), p);
+            vimInsert(p);
+            break;
+        case "S":
+            vimEdit("", 0);
+            vimInsert(0);
+            break;
+        }
     }
 
     // the catalogue changes when apps are installed
@@ -454,7 +761,7 @@ Item {
                         tl: 8
                         br: 8
                         color: Colours.frame
-                        borderColor: search.activeFocus ? Colours.alpha(root.commanding ? Colours.hazard : Colours.accent, 0.6) : Colours.edgeStrong
+                        borderColor: search.activeFocus && !root.vimInList ? Colours.alpha(root.vimNormal ? Colours.coolant : root.commanding ? Colours.hazard : Colours.accent, 0.6) : Colours.edgeStrong
                     }
 
                     Txt {
@@ -463,7 +770,7 @@ Item {
                         x: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: ">"
-                        color: root.commanding ? Colours.hazard : Colours.accent
+                        color: root.vimNormal ? Colours.coolant : root.commanding ? Colours.hazard : Colours.accent
                         font.pixelSize: Tokens.font.large
                         font.weight: Font.Bold
                     }
@@ -482,11 +789,14 @@ Item {
                         font.family: Tokens.font.mono
                         font.pixelSize: Tokens.font.large
                         clip: true
+                        // normal mode doesn't type (the keys are taken first,
+                        // and this stops an input method too)
+                        readOnly: root.vimNormal
                         // a block cursor that blinks like a terminal's
                         cursorDelegate: Rectangle {
                             width: 9
                             color: Colours.accent
-                            opacity: blink.on ? 0.85 : 0
+                            opacity: blink.on && !root.vimNormal ? 0.85 : 0
 
                             Timer {
                                 id: blink
@@ -505,7 +815,14 @@ Item {
 
                         Keys.onPressed: event => {
                             const ctrl = event.modifiers & Qt.ControlModifier;
-                            if (event.key === Qt.Key_Escape)
+                            if (root.vimNormal) {
+                                root.vimKey(event);
+                                event.accepted = true;
+                                return;
+                            }
+                            if (event.key === Qt.Key_Escape && root.vimKeys)
+                                root.vimNormalMode();
+                            else if (event.key === Qt.Key_Escape)
                                 root.close();
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 root.launch(list.currentIndex);
@@ -522,6 +839,22 @@ Item {
                             else
                                 return;
                             event.accepted = true;
+                        }
+
+                        // normal mode: a steady block on the character
+                        Rectangle {
+                            readonly property rect at: {
+                                search.text;
+                                return search.positionToRectangle(search.cursorPosition);
+                            }
+                            readonly property real next: search.cursorPosition < search.text.length ? search.positionToRectangle(search.cursorPosition + 1).x : at.x + 9
+
+                            visible: root.vimNormal && !root.vimInList && search.activeFocus
+                            x: at.x
+                            y: at.y
+                            width: Math.max(2, next - at.x)
+                            height: at.height
+                            color: Colours.alpha(Colours.coolant, 0.55)
                         }
 
                         Txt {
@@ -616,12 +949,25 @@ Item {
                         height: 1
                         color: Colours.edge
                     }
-                    Txt {
+                    Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.commanding ? deck.keys : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
-                        label: true
-                        color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        spacing: 10
+
+                        // the mode, where Vim shows it
+                        Txt {
+                            visible: root.vimKeys
+                            text: (root.vimNormal ? "NORMAL" : "INSERT") + (root.vimCount + root.vimPending ? "  " + root.vimCount + root.vimPending : "")
+                            label: true
+                            color: root.vimNormal ? Colours.coolant : Colours.accent
+                            font.pixelSize: Tokens.font.tiny
+                            font.weight: Font.Bold
+                        }
+                        Txt {
+                            text: root.vimNormal ? "J K SELECT   I A EDIT   ↵ " + (root.commanding ? "RUN" : "LAUNCH") + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : root.vimKeys ? "↑↓ SELECT   ↵ LAUNCH   ESC NORMAL" : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
+                            label: true
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
                     }
                     Txt {
                         anchors.right: parent.right

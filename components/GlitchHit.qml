@@ -25,6 +25,9 @@ Item {
     property int span: 170
     // the grid the plate moves on, in px; the clock is `ticker`
     property real step: 4
+    // how much goes wrong: 1 is the full set; lower makes the artefacts
+    // rarer and fainter, the dimming and jitter gentler
+    property real intensity: 1
 
     readonly property bool live: moving && burst.running && Tokens.anim.speed > 0
 
@@ -49,7 +52,7 @@ Item {
         n3 = Math.random();
         // a few pixels of noise near the leading edge
         const list = [];
-        const count = Math.floor(Math.random() * 4);
+        const count = Math.floor(Math.random() * (1 + 3 * intensity));
         for (let i = 0; i < count; i++)
             list.push({
                 x: Math.random(),
@@ -59,7 +62,7 @@ Item {
             });
         specks = list;
         if (kick)
-            kick.x = live && n2 > 0.88 ? (n3 < 0.5 ? -1 : 1) : 0;
+            kick.x = live && n2 > 1 - 0.12 * intensity ? (n3 < 0.5 ? -1 : 1) : 0;
     }
 
     anchors.fill: parent
@@ -88,7 +91,7 @@ Item {
         target: root.fade
         property: "opacity"
         // barely: a flicker, not a dropout
-        value: (root.live && root.n1 > 0.9 ? 0.82 : 1) * root.flicker
+        value: (root.live && root.n1 > 1 - 0.1 * root.intensity ? 1 - 0.18 * root.intensity : 1) * root.flicker
     }
 
     Timer {
@@ -111,24 +114,24 @@ Item {
         ScriptAction {
             script: {
                 root.roll();
-                if (root.kick)
+                if (root.kick && root.intensity >= 0.5)
                     root.kick.x = root.n3 < 0.5 ? -1 : 1;
             }
         }
-        PropertyAction { target: root; property: "flicker"; value: 0.85 }
+        PropertyAction { target: root; property: "flicker"; value: 1 - 0.15 * root.intensity }
         PauseAnimation { duration: 30 }
         ScriptAction {
             script: if (root.kick)
                 root.kick.x = 0
         }
-        PropertyAction { target: root; property: "flicker"; value: 0.95 }
+        PropertyAction { target: root; property: "flicker"; value: 1 - 0.05 * root.intensity }
         PauseAnimation { duration: 25 }
         PropertyAction { target: root; property: "flicker"; value: 1 }
     }
 
     // a displaced echo of the leading edge, a grid step off
     Rectangle {
-        visible: root.live && root.n1 > 0.3
+        visible: root.live && root.n1 > 1 - 0.7 * root.intensity
         x: parent.width - width - (root.n2 > 0.5 ? root.step : 0)
         y: Math.floor(root.n3 * (parent.height - height) / root.step) * root.step
         width: 2
@@ -137,7 +140,7 @@ Item {
     }
     // and its off-colour twin, split the other way
     Rectangle {
-        visible: root.live && root.n2 > 0.45
+        visible: root.live && root.n2 > 1 - 0.55 * root.intensity
         x: parent.width - width - (root.n2 > 0.5 ? 0 : root.step) - 1
         y: Math.floor(root.n1 * (parent.height - height) / root.step) * root.step
         width: 1
@@ -147,7 +150,7 @@ Item {
 
     // a stray block of signal left behind the edge
     Rectangle {
-        visible: root.live && root.n2 < 0.5
+        visible: root.live && root.n2 < 0.5 * root.intensity
         x: parent.width - width - Math.round(1 + root.n1 * 4) * root.step
         y: Math.floor(root.n3 * (parent.height - height) / root.step) * root.step
         width: root.n1 > 0.6 ? root.step * 3 : root.step
@@ -173,7 +176,7 @@ Item {
     // a torn band across the plate: now and then on the way, and once
     // when it locks on
     Rectangle {
-        visible: (root.live && root.n3 > 0.8) || root.flicker < 0.9
+        visible: (root.live && root.n3 > 1 - 0.2 * root.intensity) || root.flicker < 0.9
         x: Math.round((root.n1 - 0.5) * 2) * root.step
         y: Math.round(root.n2 * (parent.height - height))
         width: parent.width
