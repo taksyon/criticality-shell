@@ -94,6 +94,9 @@ Singleton {
                     // alphabetically, then s1, s2, ... Keep it in step with
                     // any swipe that cycles special workspaces
                     property list<string> specialOrder: ["special"]
+                    // a sign in the middle of the screen while an empty
+                    // special workspace is open (what's under it shows)
+                    property bool specialSign: true
                 }
 
                 property JsonObject activeWindow: JsonObject {

@@ -104,6 +104,67 @@ Singleton {
         onTriggered: ringFile.reload()
     }
 
+    // The special workspaces with windows, the open one (`openName`, `open`)
+    // and a spare: the bar's special cells, in the order a swipe cycles
+    // them. Entries: { name, ws (null for the spare), spare }
+    function specialsFor(openName: string, open: HyprlandWorkspace): var {
+        if (!Config.bar.workspaces.specials)
+            return [];
+        // the compositor's own ring, when it keeps one: it remembers special
+        // workspaces Hyprland has dropped, and its swipe walks the same list
+        const ring = root.specialRing;
+        if (ring) {
+            const list = ring.map(e => ({
+                        name: e.name,
+                        ws: root.workspaces.values.find(w => w.name === "special:" + e.name) ?? null,
+                        // the spare stops being one once it's open
+                        spare: e.spare && e.name !== openName
+                    }));
+            // the ring is written a moment after a switch
+            if (openName && !list.some(e => e.name === openName)) {
+                const spare = list.findIndex(e => e.spare);
+                const entry = {
+                    name: openName,
+                    ws: open,
+                    spare: false
+                };
+                if (spare >= 0)
+                    list[spare] = entry;
+                else
+                    list.push(entry);
+            }
+            return list;
+        }
+        const all = root.workspaces.values.filter(w => root.isSpecial(w));
+        const list = all.filter(w => w.toplevels.values.length > 0 || root.trimSpecial(w.name) === openName).map(w => ({
+                    name: root.trimSpecial(w.name),
+                    ws: w,
+                    spare: false
+                }));
+        // Hyprland can announce the open one before listing it
+        if (openName && !list.some(e => e.name === openName))
+            list.push({
+                name: openName,
+                ws: open,
+                spare: false
+            });
+        if (Config.bar.workspaces.spareSpecial && list.every(e => (e.ws?.toplevels?.values.length ?? 0) > 0))
+            list.push({
+                name: root.spareSpecialName(),
+                ws: null,
+                spare: true
+            });
+        return list.sort((a, b) => (root.specialRank(a.name) - root.specialRank(b.name)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    }
+
+    // a special workspace's colour, by its place in that list: the bar's
+    // cell, its rail and the empty-special sign share it
+    readonly property list<color> specialTones: [Colours.yellow, Colours.blue, Colours.green]
+    function specialToneFor(openName: string, open: HyprlandWorkspace): color {
+        const i = specialsFor(openName, open).findIndex(e => e.name === openName);
+        return specialTones[Math.max(0, i) % specialTones.length];
+    }
+
     // where a special workspace sorts (bar.workspaces.specialOrder first,
     // then other names, then s1, s2, ...); ties go by name
     function specialRank(name: string): int {

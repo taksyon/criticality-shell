@@ -126,6 +126,9 @@ PanelWindow {
             item: log.handle
         }
         Region {
+            item: specialSign.hitbox
+        }
+        Region {
             item: notifPopups.hitbox
         }
     }
@@ -292,6 +295,17 @@ PanelWindow {
         visible: win.frameShown
         leftEdge: win.barWidth
         thickness: win.thickness
+    }
+
+    // under the drawers: they come out over it
+    SpecialSign {
+        id: specialSign
+
+        anchors.fill: parent
+        monitor: win.monitor
+        leftEdge: win.barWidth
+        thickness: win.thickness
+        suppressed: win.fullscreen || !Hypr.available
     }
 
     Item {

@@ -89,6 +89,7 @@ Bar entries:
 | `specials` | `true` | Give special workspaces (scratchpads) cells of their own under the normal ones. They are coloured yellow, blue and green in turn. |
 | `spareSpecial` | `true` | Add one empty **+** cell after the special workspaces. Clicking it opens a new special workspace, named `s1`, `s2` and so on. |
 | `specialOrder` | `["special"]` | The order of special workspace cells. Names in this list come first, in this order. Then other names follow alphabetically, then `s1`, `s2` and so on. If a gesture or keybind cycles through special workspaces, give it the same order. |
+| `specialSign` | `true` | While an empty special workspace is open, hang a sign in its colour in the middle of the screen and run a line in that colour round the inside of the frame, so the workspace showing through doesn't pass for the one you're on. Click the sign to close the special workspace. |
 
 ### bar.activeWindow
 

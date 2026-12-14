@@ -33,59 +33,12 @@ Item {
     readonly property int shownCount: Math.max(1, Config.bar.workspaces.shown)
     readonly property HyprlandWorkspace special: Hypr.specialWorkspaceFor(monitor)
     readonly property string specialName: special ? Hypr.trimSpecial(special.name) : ""
-    readonly property list<color> specialTones: [Colours.yellow, Colours.blue, Colours.green]
+    readonly property list<color> specialTones: Hypr.specialTones
 
     // The special workspaces with windows, the open one, and a spare: the
     // same set and order as a swipe that cycles them (see the README).
     // Entries: { name, ws (null for the spare), spare }
-    readonly property var specials: {
-        if (!Config.bar.workspaces.specials)
-            return [];
-        // the compositor's own ring, when it keeps one: it remembers special
-        // workspaces Hyprland has dropped, and its swipe walks the same list
-        const ring = Hypr.specialRing;
-        if (ring) {
-            const list = ring.map(e => ({
-                        name: e.name,
-                        ws: e.spare ? null : Hypr.workspaces.values.find(w => w.name === "special:" + e.name) ?? null,
-                        spare: e.spare
-                    }));
-            // the ring is written a moment after a switch
-            if (root.specialName && !list.some(e => e.name === root.specialName)) {
-                const spare = list.findIndex(e => e.spare);
-                const open = {
-                    name: root.specialName,
-                    ws: root.special,
-                    spare: false
-                };
-                if (spare >= 0)
-                    list[spare] = open;
-                else
-                    list.push(open);
-            }
-            return list;
-        }
-        const all = Hypr.workspaces.values.filter(w => Hypr.isSpecial(w));
-        const list = all.filter(w => w.toplevels.values.length > 0 || Hypr.trimSpecial(w.name) === root.specialName).map(w => ({
-                    name: Hypr.trimSpecial(w.name),
-                    ws: w,
-                    spare: false
-                }));
-        // Hyprland can announce the open one before listing it
-        if (root.specialName && !list.some(e => e.name === root.specialName))
-            list.push({
-                name: root.specialName,
-                ws: root.special,
-                spare: false
-            });
-        if (Config.bar.workspaces.spareSpecial && list.every(e => (e.ws?.toplevels?.values.length ?? 0) > 0))
-            list.push({
-                name: Hypr.spareSpecialName(),
-                ws: null,
-                spare: true
-            });
-        return list.sort((a, b) => (Hypr.specialRank(a.name) - Hypr.specialRank(b.name)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    }
+    readonly property var specials: Hypr.specialsFor(specialName, special)
     readonly property int specialIndex: specials.findIndex(e => e.name === root.specialName)
     // the rail sits on the open special workspace, when it has a cell
     readonly property bool inSpecial: !!special && specialIndex >= 0
@@ -286,7 +239,8 @@ Item {
                 isSpecial: true
                 spare: modelData.spare
                 specialName: modelData.name
-                specialTone: root.specialTones[index % root.specialTones.length]
+                // the spare is grey until it's opened and becomes a workspace
+                specialTone: modelData.spare ? Colours.overlay1 : root.specialTones[index % root.specialTones.length]
                 active: modelData.name === root.specialName
             }
         }

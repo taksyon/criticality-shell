@@ -173,7 +173,8 @@ explains every option; the defaults are:
       "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true,
       "specials": true,         // special workspaces as cells of their own
       "spareSpecial": true,     // plus an empty one (+) that opens s1, s2, ...
-      "specialOrder": ["special"]  // these first; then other names, then s1, s2, ...
+      "specialOrder": ["special"], // these first; then other names, then s1, s2, ...
+      "specialSign": true       // a sign while an empty special workspace is open
     },
     "activeWindow": { "maxLength": 180 },  // the app name, at most this long (px)
     "status": {
@@ -471,6 +472,15 @@ restarts.
 The password check uses PAM: `assets/pam.d/criticality` is the account
 password alone (`pam_unix`). Set `lock.pamService` to use one of the system's
 services instead, for a fingerprint reader say.
+
+### Empty special workspaces
+
+An open special workspace with no windows shows the workspace under it, so
+it's easy to miss that you're still in it. While one is, a sign in its colour
+hangs in the middle of the screen, naming it and the workspace showing
+through, and a line in the same colour runs round the inside of the frame.
+Click the sign to put the special workspace away. Turn it off with
+`bar.workspaces.specialSign`.
 
 ### Cycling special workspaces
 
