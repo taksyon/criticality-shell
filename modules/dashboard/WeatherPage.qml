@@ -95,12 +95,17 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 6
 
-                            SevenSegment {
-                                height: 56
-                                width: implicitWidth
-                                text: root.now ? Math.round(root.now.temp) + "°" : ""
-                                color: Colours.hazard
-                                glow: 10
+                            Display {
+                                padX: 10
+                                padY: 8
+
+                                SevenSegment {
+                                    height: 56
+                                    width: implicitWidth
+                                    text: root.now ? Math.round(root.now.temp) + "°" : ""
+                                    color: Colours.displayHazard
+                                    glow: 10
+                                }
                             }
                             Txt {
                                 text: root.desc?.text ?? ""
@@ -422,6 +427,15 @@ Item {
                 width: root.inner
                 height: 108
 
+                // the plot sits behind glass; the hour legends stay
+                // engraved on the plate below it
+                Display {
+                    x: -4
+                    y: -4
+                    width: parent.width + 8
+                    height: 88 + 5
+                }
+
                 Repeater {
                     model: Weather.hourly
 
@@ -432,7 +446,7 @@ Item {
                         y: 88 - height
                         width: rec.slot - 4
                         height: Math.max(1, 30 * modelData.rain / 100)
-                        color: Colours.alpha(Colours.ion, modelData.rain > 50 ? 0.7 : 0.35)
+                        color: Colours.alpha(Colours.displayIon, modelData.rain > 50 ? 0.7 : 0.35)
                     }
                 }
 
@@ -446,9 +460,9 @@ Item {
                     samples: rec.temps
                     filled: false
                     lineWidth: 2
-                    color: Colours.hazard
-                    penColor: Colours.bright
-                    gridColor: Colours.alpha(Colours.surface1, 0.6)
+                    color: Colours.displayHazard
+                    penColor: Colours.displayText
+                    gridColor: Colours.displayGrid
                     backgroundColor: "transparent"
                     borderColor: "transparent"
                     gridColumns: 8
@@ -459,14 +473,14 @@ Item {
                     y: 0
                     text: Math.round(rec.hi - 2) + "°"
                     label: true
-                    color: Colours.engraving
+                    color: Colours.displayLabel
                     font.pixelSize: Tokens.font.tiny
                 }
                 Txt {
                     y: 76
                     text: Math.round(rec.lo + 2) + "°"
                     label: true
-                    color: Colours.engraving
+                    color: Colours.displayLabel
                     font.pixelSize: Tokens.font.tiny
                 }
 
@@ -491,7 +505,7 @@ Item {
                     width: parent.width
                     height: 1
                     y: 88
-                    color: Colours.edge
+                    color: Colours.displayEdge
                 }
             }
         }

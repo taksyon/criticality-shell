@@ -117,11 +117,11 @@ Item {
             hi: 1
             samples: parent.samples
             filled: true
-            color: parent.colour
-            penColor: parent.pen
-            gridColor: Colours.surface0
-            backgroundColor: Colours.mantle
-            borderColor: Colours.edge
+            color: Colours.lit(parent.colour)
+            penColor: Colours.lit(parent.pen)
+            gridColor: Colours.displayGrid
+            backgroundColor: Colours.display
+            borderColor: Colours.displayEdge
         }
     }
 
@@ -304,13 +304,13 @@ Item {
                                     hi: 1
                                     samples: Plant.coreFlux[channel.index] ?? []
                                     filled: true
-                                    color: channel.hot ? Colours.accent : root.cpuColour
-                                    penColor: channel.hot ? Colours.pink : Colours.sky
-                                    gridColor: Colours.surface0
+                                    color: Colours.lit(channel.hot ? Colours.accent : root.cpuColour)
+                                    penColor: Colours.lit(channel.hot ? Colours.pink : Colours.sky)
+                                    gridColor: Colours.displayGrid
                                     gridRows: 1
                                     gridColumns: 15
-                                    backgroundColor: Colours.mantle
-                                    borderColor: Colours.edge
+                                    backgroundColor: Colours.display
+                                    borderColor: Colours.displayEdge
                                     lineWidth: 1
                                 }
                                 Txt {
@@ -383,13 +383,13 @@ Item {
                         hi: 1
                         samples: Plant.flux
                         filled: true
-                        color: root.cpuColour
-                        penColor: Colours.sky
-                        gridColor: Colours.surface0
-                        backgroundColor: Colours.mantle
-                        borderColor: Colours.edge
+                        color: Colours.lit(root.cpuColour)
+                        penColor: Colours.lit(Colours.sky)
+                        gridColor: Colours.displayGrid
+                        backgroundColor: Colours.display
+                        borderColor: Colours.displayEdge
                         nominal: Config.plant.loadWarn
-                        nominalColor: Colours.alpha(Colours.accent, 0.4)
+                        nominalColor: Colours.alpha(Colours.displayAccent, 0.5)
                     }
                 }
             }
@@ -413,11 +413,11 @@ Item {
                         hi: root.netPeak
                         samples: root.rxHistory
                         filled: true
-                        color: root.rxColour
-                        penColor: Colours.sapphire
-                        gridColor: Colours.surface0
-                        backgroundColor: Colours.mantle
-                        borderColor: Colours.edge
+                        color: Colours.lit(root.rxColour)
+                        penColor: Colours.lit(Colours.sapphire)
+                        gridColor: Colours.displayGrid
+                        backgroundColor: Colours.display
+                        borderColor: Colours.displayEdge
                     }
                     Item {
                         width: parent.width
@@ -445,11 +445,11 @@ Item {
                         hi: root.netPeak
                         samples: root.txHistory
                         filled: true
-                        color: root.txColour
-                        penColor: Colours.rosewater
-                        gridColor: Colours.surface0
-                        backgroundColor: Colours.mantle
-                        borderColor: Colours.edge
+                        color: Colours.lit(root.txColour)
+                        penColor: Colours.lit(Colours.rosewater)
+                        gridColor: Colours.displayGrid
+                        backgroundColor: Colours.display
+                        borderColor: Colours.displayEdge
                     }
                 }
 

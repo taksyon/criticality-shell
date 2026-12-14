@@ -39,20 +39,28 @@ Panel {
             Layout.fillWidth: true
             spacing: 14
 
-            SevenSegment {
-                Layout.preferredHeight: 46
-                Layout.preferredWidth: implicitWidth
-                height: 46
-                text: String(Math.round(root.level * 100)).padStart(3, " ")
-                color: root.tone
-                glow: 9
-            }
-            Txt {
-                Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 6
-                text: "%"
-                color: root.tone
-                font.pixelSize: Tokens.font.large
+            Display {
+                padX: 10
+                padY: 7
+
+                Row {
+                    spacing: 4
+
+                    SevenSegment {
+                        height: 46
+                        width: implicitWidth
+                        text: String(Math.round(root.level * 100)).padStart(3, " ")
+                        color: Colours.lit(root.tone)
+                        glow: 9
+                    }
+                    Txt {
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 2
+                        text: "%"
+                        color: Colours.lit(root.tone)
+                        font.pixelSize: Tokens.font.large
+                    }
+                }
             }
             Item {
                 Layout.fillWidth: true

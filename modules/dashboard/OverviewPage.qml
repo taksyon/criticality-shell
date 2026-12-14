@@ -76,23 +76,28 @@ Item {
                     width: 262
                     spacing: 10
 
-                    Row {
-                        spacing: 8
+                    Display {
+                        padX: 12
+                        padY: 9
 
-                        SevenSegment {
-                            height: 54
-                            width: implicitWidth
-                            text: Time.hours + ":" + Time.minutes
-                            color: Colours.accent
-                            glow: 11
-                        }
-                        SevenSegment {
-                            anchors.bottom: parent.bottom
-                            height: 26
-                            width: implicitWidth
-                            text: Time.seconds
-                            color: Colours.hazard
-                            glow: 6
+                        Row {
+                            spacing: 8
+
+                            SevenSegment {
+                                height: 54
+                                width: implicitWidth
+                                text: Time.hours + ":" + Time.minutes
+                                color: Colours.displayAccent
+                                glow: 11
+                            }
+                            SevenSegment {
+                                anchors.bottom: parent.bottom
+                                height: 26
+                                width: implicitWidth
+                                text: Time.seconds
+                                color: Colours.displayHazard
+                                glow: 6
+                            }
                         }
                     }
                     Txt {
@@ -414,12 +419,17 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 4
 
-                        SevenSegment {
-                            height: 38
-                            width: implicitWidth
-                            text: wx.now ? Math.round(wx.now.temp) + "°" : ""
-                            color: Colours.coolant
-                            glow: 8
+                        Display {
+                            padX: 8
+                            padY: 6
+
+                            SevenSegment {
+                                height: 38
+                                width: implicitWidth
+                                text: wx.now ? Math.round(wx.now.temp) + "°" : ""
+                                color: Colours.displayCoolant
+                                glow: 8
+                            }
                         }
                         Txt {
                             text: wx.desc?.text ?? ""

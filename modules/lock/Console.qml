@@ -68,31 +68,37 @@ Panel {
         spacing: 16
 
         // shift clock
-        Row {
+        Display {
             Layout.alignment: Qt.AlignHCenter
-            spacing: 12
+            padX: 18
+            padY: 12
+            cut: 6
 
-            SevenSegment {
-                height: 78
-                width: implicitWidth
-                text: Time.hours + ":" + Time.minutes
-                color: Colours.accent
-                glow: 14
-            }
-            SevenSegment {
-                anchors.bottom: parent.bottom
-                height: 36
-                width: implicitWidth
-                text: Time.seconds
-                color: Colours.hazard
-                glow: 8
-            }
-            Txt {
-                visible: !Time.twentyFour
-                anchors.top: parent.top
-                text: Time.amPm
-                label: true
-                color: Colours.hazard
+            Row {
+                spacing: 12
+
+                SevenSegment {
+                    height: 78
+                    width: implicitWidth
+                    text: Time.hours + ":" + Time.minutes
+                    color: Colours.displayAccent
+                    glow: 14
+                }
+                SevenSegment {
+                    anchors.bottom: parent.bottom
+                    height: 36
+                    width: implicitWidth
+                    text: Time.seconds
+                    color: Colours.displayHazard
+                    glow: 8
+                }
+                Txt {
+                    visible: !Time.twentyFour
+                    anchors.top: parent.top
+                    text: Time.amPm
+                    label: true
+                    color: Colours.displayHazard
+                }
             }
         }
         Txt {

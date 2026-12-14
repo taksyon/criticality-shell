@@ -181,13 +181,13 @@ Panel {
                 hi: 1
                 samples: Plant.flux
                 filled: true
-                color: Colours.coolant
-                penColor: Colours.hazard
-                gridColor: Colours.surface0
-                backgroundColor: Colours.mantle
-                borderColor: Colours.edge
+                color: Colours.lit(Colours.coolant)
+                penColor: Colours.lit(Colours.hazard)
+                gridColor: Colours.displayGrid
+                backgroundColor: Colours.display
+                borderColor: Colours.displayEdge
                 nominal: Config.plant.loadWarn
-                nominalColor: Colours.alpha(Colours.accent, 0.4)
+                nominalColor: Colours.alpha(Colours.displayAccent, 0.5)
             }
         }
 

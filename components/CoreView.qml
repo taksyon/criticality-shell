@@ -67,6 +67,19 @@ Item {
     }
     onMovingChanged: lastPulse = -1
 
+    // the viewport: a dark port into the pool, in every scheme. The ring
+    // scale is drawn in pale ink, which vanishes on a light plate
+    Rectangle {
+        visible: root.showRings
+        anchors.centerIn: parent
+        width: parent.width
+        height: width
+        radius: width / 2
+        color: Colours.display
+        border.color: Colours.displayEdge
+        border.width: 1
+    }
+
     Image {
         visible: root.showGlow
         anchors.centerIn: parent

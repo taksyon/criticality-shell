@@ -108,3 +108,16 @@ success a3e635
 onSuccess 1a2600
 successContainer 253110
 onSuccessContainer c2f56b
+display 000000
+displayEdge 21262d
+displayGrid 141414
+displayText c9d1d9
+displayLabel 8b949e
+displayRed ff474c
+displayPeach ff8f4a
+displayYellow ffb547
+displayGreen a3e635
+displayTeal 4fd8c4
+displaySky 8ce8db
+displayBlue 6c8cff
+displayMauve b48cff

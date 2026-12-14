@@ -153,6 +153,41 @@ Singleton {
     readonly property color uranium: success             // uranium glass green
     readonly property color ion: mauve                   // violet
 
+    // a light scheme: pale plates, printed (dark) legends
+    readonly property bool isLight: background.hslLightness > 0.5
+
+    // The display: the smoked glass in front of a clock's digits, a counter
+    // or a chart trace. It stays dark in every scheme, as real ones do, and
+    // has its own lit colours, so on a light scheme a readout is lit on
+    // glass rather than printed on the plate. A scheme sets these as
+    // display, displayEdge, ... displayRed (see the bundled ones); a scheme
+    // without them gets the dark scheme's glass and lamps when it's light,
+    // and its own plate and lamps when it's dark.
+    readonly property color display: pick("display", isLight ? "#121514" : crust)
+    readonly property color displayEdge: pick("displayEdge", isLight ? "#383e37" : edge)
+    readonly property color displayGrid: pick("displayGrid", isLight ? "#232825" : surface0)
+    readonly property color displayText: pick("displayText", isLight ? "#d4dad2" : text)
+    readonly property color displayLabel: pick("displayLabel", isLight ? "#8a9388" : subtext0)
+    readonly property color displayAccent: pick("displayRed", isLight ? "#ff474c" : accent)
+    readonly property color displayHazard: pick("displayYellow", isLight ? "#ffb547" : hazard)
+    readonly property color displayCoolant: pick("displayTeal", isLight ? "#4fd8c4" : coolant)
+    readonly property color displayUranium: pick("displayGreen", isLight ? "#a3e635" : uranium)
+    readonly property color displayIon: pick("displayMauve", isLight ? "#b48cff" : ion)
+    readonly property color displaySky: pick("displaySky", isLight ? "#8ce8db" : sky)
+    readonly property color displayPeach: pick("displayPeach", isLight ? "#ff8f4a" : peach)
+    readonly property color displayBlue: pick("displayBlue", isLight ? "#6c8cff" : blue)
+
+    // a plate colour as it's lit on the display: for readouts whose colour
+    // is worked out from state (coolant when charging, accent when low...)
+    function lit(c: color): color {
+        const pairs = [[accent, displayAccent], [hazard, displayHazard], [coolant, displayCoolant], [uranium, displayUranium], [ion, displayIon], [sky, displaySky], [peach, displayPeach], [blue, displayBlue], [bright, displayText], [text, displayText], [label, displayLabel], [engraving, displayLabel]];
+        for (const [from, to] of pairs)
+            if (Qt.colorEqual(c, from))
+                return to;
+        // anything else keeps its hue, lifted to read on the glass
+        return c.hslLightness < 0.62 ? Qt.hsla(c.hslHue, c.hslSaturation, 0.68, c.a) : c;
+    }
+
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
     }

@@ -182,13 +182,19 @@ WlSessionLockSurface {
                     activity: Plant.activity
                     scram: Plant.overTemp
                 }
-                SevenSegment {
+                Display {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: 64
-                    width: implicitWidth
-                    text: Time.hours + ":" + Time.minutes
-                    color: Colours.accent
-                    glow: 12
+                    padX: 16
+                    padY: 10
+                    cut: 6
+
+                    SevenSegment {
+                        height: 64
+                        width: implicitWidth
+                        text: Time.hours + ":" + Time.minutes
+                        color: Colours.displayAccent
+                        glow: 12
+                    }
                 }
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter

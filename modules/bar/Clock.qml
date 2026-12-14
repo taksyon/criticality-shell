@@ -4,9 +4,9 @@ import qs.config
 import qs.services
 import qs.components
 
-// The shift clock, stacked to fit the bar: red 7-segment hours over
-// minutes, amber seconds, then the date as engraved legends. Hover for the
-// calendar.
+// The shift clock, stacked to fit the bar: 7-segment hours over minutes in
+// the accent, seconds in the hazard colour, lit behind a dark display
+// window, then the date as engraved legends. Hover for the calendar.
 Item {
     id: root
 
@@ -29,38 +29,52 @@ Item {
         y: 8
         spacing: 2
 
-        SevenSegment {
+        // the digits, lit behind their own glass
+        Display {
             anchors.horizontalCenter: parent.horizontalCenter
-            height: 27
-            width: implicitWidth
-            text: Time.hours
-            color: Colours.accent
-            glow: 7
-        }
-        SevenSegment {
-            anchors.horizontalCenter: parent.horizontalCenter
-            height: 27
-            width: implicitWidth
-            text: Time.minutes
-            color: Colours.accent
-            glow: 7
-        }
-        SevenSegment {
-            visible: Config.bar.clock.showSeconds
-            anchors.horizontalCenter: parent.horizontalCenter
-            height: 16
-            width: implicitWidth
-            text: Time.seconds
-            color: Colours.hazard
-            glow: 5
-        }
-        Txt {
-            visible: !Config.bar.clock.twentyFourHour
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Time.amPm
-            label: true
-            color: Colours.hazard
-            font.pixelSize: Tokens.font.tiny
+            width: Tokens.bar.inner - 10
+            padX: 2
+            padY: 5
+            cut: 3
+
+            Column {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 2
+
+                SevenSegment {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    height: 27
+                    width: implicitWidth
+                    text: Time.hours
+                    color: Colours.displayAccent
+                    glow: 7
+                }
+                SevenSegment {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    height: 27
+                    width: implicitWidth
+                    text: Time.minutes
+                    color: Colours.displayAccent
+                    glow: 7
+                }
+                SevenSegment {
+                    visible: Config.bar.clock.showSeconds
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    height: 16
+                    width: implicitWidth
+                    text: Time.seconds
+                    color: Colours.displayHazard
+                    glow: 5
+                }
+                Txt {
+                    visible: !Config.bar.clock.twentyFourHour
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: Time.amPm
+                    label: true
+                    color: Colours.displayHazard
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
         }
 
         Item {

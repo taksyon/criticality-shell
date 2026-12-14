@@ -1,25 +1,55 @@
 #!/usr/bin/env python3
 """Generate the grey schemes: assets/scheme/criticality-{dark,light}-grey.txt.
 
-Both are painted in real control-panel greys and lit with real signal
-colours, rather than the black-and-neon of the default dark scheme:
+Both are painted in real control-panel greys. Their lamps are not the
+default scheme's red, teal and amber lightened or darkened: each grey scheme
+has its own set, named for what glows, burns or stains in and around a
+reactor, and coloured after it. The roles stay put (accent is the alarm,
+hazard the warning, coolant nominal, uranium good, ion the violet extra),
+so every gauge still reads the same way.
 
-  dark grey   RAL 7016 Anthracite panels in a RAL 7021 Black grey frame,
-              RAL 7015 Slate edges, legends in RAL 7037 Dust grey up to
-              RAL 7035 Light grey; lit pilot lamps.
-  light grey  RAL 7035 Light grey cabinets (the usual enclosure grey) in a
-              RAL 7047 Telegrey 4 frame, ANSI 70 / ANSI 61 Light Gray
-              edges, legends in ANSI 49 Medium Gray down to RAL 7021;
-              printed legend colours.
+  dark grey   "Hot cell". RAL 7016 Anthracite panels in a RAL 7021 Black
+              grey frame, lit like a hot cell's window wall:
+                accent    Corium          the molten core, red-orange lava
+                accentDim Elephant's Foot the corium mass under Chernobyl 4
+                error     Strontium       strontium burns crimson
+                peach     Sodium          sodium-vapour lamps, sodium coolant
+                hazard    Yellowcake      uranium ore concentrate
+                uranium   Tritium         the green of tritium vials
+                coolant   Cherenkov       the blue glow in the pool
+                sky       Heavy water
+                blue      Cobalt-60       the teletherapy source
+                sapphire  Xenon           the poison, and the arc lamp
+                ion       Americium       its salts dissolve pink-violet
+                rosewater Caesium         the gold metal
+                flamingo  Carnotite       the ochre ore
 
-The lamps follow the signal colours (RAL 3020 Traffic red, RAL 1003 Signal
-yellow, RAL 6032 Signal green, RAL 5015 Sky blue, RAL 2004 Pure orange) and
-ANSI Z535.1 safety colours (Safety Red, Safety Orange, and Safety Purple,
-the radiation-hazard colour, for ion violet): brightened to read as lit on
-the dark panel, deepened to read as print on the light one.
+  light grey  "Radiochemistry lab". Grey sheet-metal cabinets (between
+              RAL 7038 Agate grey and RAL 7040 Window grey) with legends
+              printed in the colours of the lab bench:
+                accent    Trefoil         the radiation sign's first
+                                          colour: magenta, Berkeley 1946
+                accentDim Pitchblende     deep wine-black ore
+                error     Strontium
+                peach     Yellowcake      printed mustard
+                hazard    Sodium fire     orange: ANSI Z535 "warning"
+                uranium   Trinitite       the bottle-green glass the
+                                          Trinity test left in the sand
+                coolant   Heavy water     deep petrol blue
+                blue      Cobalt-60
+                ion       Neptunium       Np(III) is blue-violet
+                rosewater Caesium
+                flamingo  Zircaloy        fuel cladding, oxidised bronze
+
+Every scheme also has a display: the smoked glass in front of a clock's
+digits, a counter or a chart. It stays dark in every scheme, as it does in
+a real control room, and carries its own lit colours (`display*`); on the
+light scheme those are the same hues as the printed legends, lit.
 
 Every role the dark scheme has is written, in its order; the Material
-containers and on-colours are mixed from the palette below.
+containers and on-colours are mixed from the palette below. A contrast
+report is printed for checking a change: lamps against the plate, and the
+display's lit colours against the glass.
 
     python3 tools/gen-schemes.py
 """
@@ -45,6 +75,21 @@ def mix(a, b, t):
     return hexc(tuple(x + (y - x) * t for x, y in zip(a, b)))
 
 
+def luminance(h):
+    c = [v / 255 for v in rgb(h)]
+    c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def contrast(a, b):
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+LAMPS = ["red", "maroon", "pink", "peach", "yellow", "green", "teal", "sky",
+         "blue", "sapphire", "mauve", "lavender", "rosewater", "flamingo"]
+LIT = ["red", "peach", "yellow", "green", "teal", "sky", "blue", "mauve"]
+
 PALETTES = {
     "dark-grey": {
         "dark": True,
@@ -64,54 +109,79 @@ PALETTES = {
         "subtext1": "bcc0bb",
         "text": "cbd0cc",       # RAL 7035 Light grey
         "bright": "ecece7",     # RAL 9003 Signal white
-        # lit lamps
-        "red": "ff5047",        # RAL 3020 Traffic red, lit
-        "maroon": "af2b1e",     # RAL 3000 Flame red
-        "pink": "ff6a5c",
-        "peach": "ff6b2c",      # RAL 2004 Pure orange, lit
-        "yellow": "f9a800",     # RAL 1003 Signal yellow
-        "green": "33c47a",      # RAL 6032 Signal green, lit
-        "teal": "34c3b0",       # RAL 6033 Mint turquoise, lit
-        "sky": "8fe3d6",
-        "blue": "3b8eea",       # RAL 5015 Sky blue, lit
-        "sapphire": "7db2f2",
-        "mauve": "c078f0",      # ANSI Z535 Safety Purple, lit
-        "lavender": "d0a8f5",
-        "rosewater": "e3cf9a",
-        "flamingo": "c49e6a",
+        # hot cell lamps
+        "red": "ff5a2a",        # Corium
+        "maroon": "b8461f",     # Elephant's Foot
+        "pink": "ff5c79",       # Strontium
+        "peach": "ffa033",      # Sodium
+        "yellow": "f2cb3a",     # Yellowcake
+        "green": "52f07c",      # Tritium
+        "teal": "3ab5ff",       # Cherenkov
+        "sky": "a0dcff",        # Heavy water
+        "blue": "7b86ff",       # Cobalt-60
+        "sapphire": "b0b8ff",   # Xenon
+        "mauve": "e46cff",      # Americium
+        "lavender": "f0b0ff",
+        "rosewater": "e6c584",  # Caesium
+        "flamingo": "d4a253",   # Carnotite
+        # the display: darker glass than the frame, a slate bezel; the
+        # lamps are lit already, so they light it as they are
+        "display": "16191b",
+        "displayEdge": "52575b",
+        "displayGrid": "272c2f",
+        "displayText": "dfe3df",
+        "displayLabel": "8a8f8c",
+        "lit": {},
     },
     "light-grey": {
         "dark": False,
-        "crust": "d3d5d3",      # RAL 7047 Telegrey 4
-        "mantle": "cfd2cf",
-        "base": "cbd0cc",       # RAL 7035 Light grey
-        "surface0": "c5cac6",
-        "container": "c2c7c3",
-        "containerHigh": "bcc1bd",
-        "surface1": "aab0ae",   # ANSI 70 Light Gray
-        "surface2": "8e9593",   # ANSI 61 Light Gray
-        "overlay0": "6f7472",
-        "overlay1": "5e6361",
-        "overlay2": "575e5e",   # ANSI 49 Medium Gray
-        "subtext0": "4a5154",   # RAL 7012 Basalt grey
-        "subtext1": "3a4043",
-        "text": "2e3234",       # RAL 7021 Black grey
-        "bright": "1c1e21",     # RAL 9011 Graphite black
-        # printed legends
-        "red": "c8102e",        # ANSI Z535 Safety Red (Pantone 186 C)
-        "maroon": "9b111e",     # RAL 3003 Ruby red
-        "pink": "d6303c",
-        "peach": "d9541b",      # ANSI Z535 Safety Orange, deepened
-        "yellow": "966000",     # RAL 1003 Signal yellow, deepened to print
-        "green": "2e7d46",      # RAL 6024 Traffic green
-        "teal": "0f7c70",
-        "sky": "0b5f57",
-        "blue": "1f5aa6",       # RAL 5005 Signal blue, lifted
-        "sapphire": "3567b5",
-        "mauve": "6b3fa0",      # ANSI Z535 Safety Purple
-        "lavender": "7f59b4",
-        "rosewater": "8c7330",
-        "flamingo": "80602f",
+        "crust": "b9bdba",
+        "mantle": "b4b8b5",
+        "base": "afb4b0",       # between RAL 7038 Agate and 7040 Window grey
+        "surface0": "a8ada9",
+        "container": "a4a9a5",
+        "containerHigh": "9da29e",
+        "surface1": "8a908d",
+        "surface2": "737977",
+        "overlay0": "585d5b",
+        "overlay1": "4c5150",
+        "overlay2": "444a4a",
+        "subtext0": "363c3f",
+        "subtext1": "2b3033",   # RAL 7021 Black grey
+        "text": "1f2326",
+        "bright": "111316",     # RAL 9011 Graphite black
+        # radiochemistry lab legends
+        "red": "9c0f4c",        # Trefoil
+        "maroon": "650c2b",     # Pitchblende
+        "pink": "a8172b",       # Strontium
+        "peach": "665300",      # Yellowcake
+        "yellow": "8f3a07",     # Sodium fire
+        "green": "355f14",      # Trinitite
+        "teal": "075a78",       # Heavy water
+        "sky": "074a63",
+        "blue": "25329c",       # Cobalt-60
+        "sapphire": "3a46ad",
+        "mauve": "4e2cad",      # Neptunium
+        "lavender": "5f45b5",
+        "rosewater": "5f4a12",  # Caesium
+        "flamingo": "5f4b2e",   # Zircaloy
+        # the display: near-black glass in a graphite bezel, and the
+        # legends' hues lit behind it
+        "display": "15191b",
+        "displayEdge": "2b3033",
+        "displayGrid": "262b2e",
+        "displayText": "d6dcd8",
+        "displayLabel": "8d9692",
+        "lit": {
+            "red": "ff3d8f",    # Trefoil, lit
+            "peach": "e8cf3a",  # Yellowcake
+            "yellow": "ff8a2a", # Sodium fire
+            "green": "9be05a",  # Trinitite
+            "teal": "3fc6f0",   # Heavy water
+            "sky": "9be3ff",
+            "blue": "7d8bff",   # Cobalt-60
+            "mauve": "a78bff",  # Neptunium
+        },
     },
 }
 
@@ -122,6 +192,7 @@ def roles(p):
     # containers: the lamp washed into the plate
     cont = lambda c: mix(p["base"], p[c], 0.22 if dark else 0.2)
     oncont = lambda c: mix(p[c], p["bright"], 0.45) if dark else mix(p[c], p["bright"], 0.55)
+    lit = lambda c: p["lit"].get(c, p[c])
     r = {
         "primary_paletteKeyColor": p["red"],
         "secondary_paletteKeyColor": p["teal"],
@@ -198,8 +269,24 @@ def roles(p):
         "base": p["base"], "mantle": p["mantle"], "crust": p["crust"],
         "success": p["green"], "onSuccess": ink, "successContainer": cont("green"),
         "onSuccessContainer": oncont("green"),
+        # the display window, and what lights it
+        "display": p["display"], "displayEdge": p["displayEdge"], "displayGrid": p["displayGrid"],
+        "displayText": p["displayText"], "displayLabel": p["displayLabel"],
+        **{"display" + c.capitalize(): lit(c) for c in LIT},
     }
     return r
+
+
+def report(name, p):
+    lit = lambda c: p["lit"].get(c, p[c])
+    print(f"  {name}: contrast of lamps on the plate ({p['base']}), and lit on the display ({p['display']})")
+    for c in LAMPS:
+        on_display = f"{contrast(lit(c), p['display']):5.1f}" if c in LIT else ""
+        print(f"    {c:10} {contrast(p[c], p['base']):5.1f}  {on_display}")
+    for c in ("text", "subtext0", "overlay0"):
+        print(f"    {c:10} {contrast(p[c], p['base']):5.1f}")
+    for c in ("displayText", "displayLabel"):
+        print(f"    {c:10}        {contrast(p[c], p['display']):5.1f}")
 
 
 def main():
@@ -213,6 +300,7 @@ def main():
         with open(path, "w") as f:
             f.writelines(f"{k} {r[k]}\n" for k in order)
         print("wrote", os.path.relpath(path))
+        report(name, p)
 
 
 if __name__ == "__main__":

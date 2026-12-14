@@ -36,25 +36,30 @@ Panel {
         width: 300
         spacing: 10
 
-        // HH:MM ss, red and amber
-        Row {
+        // HH:MM ss, accent and hazard, behind glass
+        Display {
             Layout.alignment: Qt.AlignHCenter
-            spacing: 6
+            padX: 14
+            padY: 9
 
-            SevenSegment {
-                height: 52
-                width: implicitWidth
-                text: Time.hours + ":" + Time.minutes
-                color: Colours.accent
-                glow: 10
-            }
-            SevenSegment {
-                anchors.bottom: parent.bottom
-                height: 28
-                width: implicitWidth
-                text: Time.seconds
-                color: Colours.hazard
-                glow: 6
+            Row {
+                spacing: 6
+
+                SevenSegment {
+                    height: 52
+                    width: implicitWidth
+                    text: Time.hours + ":" + Time.minutes
+                    color: Colours.displayAccent
+                    glow: 10
+                }
+                SevenSegment {
+                    anchors.bottom: parent.bottom
+                    height: 28
+                    width: implicitWidth
+                    text: Time.seconds
+                    color: Colours.displayHazard
+                    glow: 6
+                }
             }
         }
         Txt {

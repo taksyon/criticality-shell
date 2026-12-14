@@ -330,13 +330,19 @@ Item {
                 Row {
                     spacing: 12
 
-                    SevenSegment {
+                    Display {
                         anchors.verticalCenter: parent.verticalCenter
-                        height: 24
-                        width: implicitWidth
-                        text: Players.positionText
-                        color: Colours.hazard
-                        glow: 6
+                        padX: 6
+                        padY: 4
+                        cut: 3
+
+                        SevenSegment {
+                            height: 24
+                            width: implicitWidth
+                            text: Players.positionText
+                            color: Colours.displayHazard
+                            glow: 6
+                        }
                     }
                     RodBar {
                         anchors.verticalCenter: parent.verticalCenter

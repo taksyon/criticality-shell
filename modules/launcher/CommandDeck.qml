@@ -38,8 +38,8 @@ Item {
     readonly property var schemeNotes: ({
             dark: "REACTOR HALL: BLACK PLATE, LIT LAMPS",
             light: "DAY SHIFT: INSTRUMENT-GREY PAINT",
-            "dark-grey": "RAL 7016 ANTHRACITE PANEL, SIGNAL LAMPS",
-            "light-grey": "RAL 7035 CABINET GREY, SAFETY-COLOUR LEGENDS"
+            "dark-grey": "HOT CELL: ANTHRACITE PANEL, CORIUM AND CHERENKOV LAMPS",
+            "light-grey": "RADIOCHEMISTRY LAB: AGATE GREY, TREFOIL AND HEAVY-WATER INKS"
         })
 
     // ":wall paper" -> word "wall", arg "paper"
