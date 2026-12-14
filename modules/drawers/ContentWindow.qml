@@ -20,7 +20,19 @@ PanelWindow {
     property bool barEnabled: true
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool fullscreen: !!monitor?.activeWorkspace?.hasFullscreen
+    // Real fullscreen (mode 2) hides the frame and bar; a maximized window
+    // (mode 1) keeps them. Hyprland says only that the workspace has a
+    // fullscreen window, so read the mode off its windows; if that isn't
+    // known yet, assume real fullscreen.
+    readonly property int fullscreenMode: {
+        const ws = monitor?.activeWorkspace;
+        if (!ws?.hasFullscreen)
+            return 0;
+        const modes = (ws.toplevels?.values ?? []).map(t => t.lastIpcObject?.fullscreen ?? 0);
+        const mode = Math.max(0, ...modes);
+        return mode > 0 ? mode : 2;
+    }
+    readonly property bool fullscreen: fullscreenMode === 2
     readonly property int thickness: fullscreen ? 0 : Config.border.thickness
 
     // the bar is either pinned open, or tucked into the frame until hovered
@@ -29,8 +41,13 @@ PanelWindow {
     property real barReveal: barOpen ? 1 : 0
     readonly property real barWidth: fullscreen ? 0 : thickness + (Tokens.bar.width - thickness) * barReveal
 
-    readonly property int exclusiveLeft: barEnabled && persistent && !fullscreen ? Tokens.bar.width : thickness
-    readonly property int exclusiveOther: thickness
+    // The space reserved for the frame and bar stays put through fullscreen.
+    // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
+    // the windows already there when it comes back: dropping it for
+    // fullscreen left them stretched behind the bar afterwards, until the
+    // workspace was switched.
+    readonly property int exclusiveLeft: barEnabled && persistent ? Tokens.bar.width : Config.border.thickness
+    readonly property int exclusiveOther: Config.border.thickness
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore

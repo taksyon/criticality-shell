@@ -100,7 +100,8 @@ Singleton {
             if (["activespecial", "focusedmon", "moveworkspace"].includes(n)) {
                 Hyprland.refreshMonitors();
                 Hyprland.refreshWorkspaces();
-            } else if (["openwindow", "closewindow", "movewindow"].includes(n)) {
+            } else if (["openwindow", "closewindow", "movewindow", "fullscreen"].includes(n)) {
+                // (fullscreen: to learn which kind, from the window's mode)
                 Hyprland.refreshToplevels();
                 Hyprland.refreshWorkspaces();
             } else if (n === "configreloaded") {
