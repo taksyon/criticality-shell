@@ -49,6 +49,8 @@ class Desktop:
         self.lock = threading.Lock()
         self.active = 2
         self.special = ""  # e.g. "special:scratch"
+        # special workspaces by id; a new name gets the next id down
+        self.special_ids = {-99: "special:special", -98: "special:scratch", -97: "special:sysmon"}
         self.fullscreen = False
         self.urgent = set()
         # id -> list of (class, title)
@@ -59,19 +61,31 @@ class Desktop:
             (3, "code", "criticality-color-theme.json — Visual Studio Code", False),
             (5, "vesktop", "#reactor-ops — Vesktop", True),
             (-98, "spotify", "Spotify Premium", False),
+            (-99, "foot", "scratchpad", False),
+            (-97, "foot", "btop", False),
         ]
         self.focus_addr = 1
 
     # --- JSON views ---------------------------------------------------
     def ws_name(self, wid):
-        return "special:scratch" if wid == -98 else str(wid)
+        return self.special_ids.get(wid, str(wid))
+
+    def special_id(self, full):
+        for wid, name in self.special_ids.items():
+            if name == full:
+                return wid
+        wid = min(self.special_ids) - 1
+        self.special_ids[wid] = full
+        return wid
 
     def workspace_ids(self):
         ids = {c[0] for c in self.clients} | {self.active}
+        if self.special:
+            ids.add(self.special_id(self.special))
         return sorted(ids, key=lambda i: (i < 0, i))
 
     def monitors(self):
-        sp = {"id": -98, "name": self.special} if self.special else {"id": 0, "name": ""}
+        sp = {"id": self.special_id(self.special), "name": self.special} if self.special else {"id": 0, "name": ""}
         return [{
             "id": 0, "name": MON, "description": "Fake Headless Output", "make": "fake",
             "model": "headless", "serial": "", "width": 2000, "height": 1250,
@@ -177,8 +191,13 @@ def toggle_special(name):
         D.special = ""
         emit(f"activespecial>>,{MON}", f"activespecialv2>>,,{MON}")
     else:
+        new = full not in D.special_ids.values()
         D.special = full
-        emit(f"activespecial>>{full},{MON}", f"activespecialv2>>-98,{full},{MON}")
+        wid = D.special_id(full)
+        # Hyprland announces a new workspace before showing it
+        if new:
+            emit(f"createworkspace>>{full}", f"createworkspacev2>>{wid},{full}")
+        emit(f"activespecial>>{full},{MON}", f"activespecialv2>>{wid},{full},{MON}")
 
 
 def dispatch(arg):

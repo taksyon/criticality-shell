@@ -18,7 +18,9 @@ import qs.components
 // moves like a signal on a bad line, not a part: it steps in blocks, drops
 // out, throws coolant-teal echoes beside itself, and stutters as it locks
 // on.
-// A special workspace shows as an amber cell below the rest.
+// Special workspaces get cells of their own under the rest, yellow, blue
+// and green by turns, with one spare (+) to open a new one. While one is
+// open the rail runs down to it, and its glitches take the cell's colour.
 Item {
     id: root
 
@@ -30,6 +32,64 @@ Item {
     readonly property int activeId: monitor?.activeWorkspace?.id ?? 1
     readonly property int shownCount: Math.max(1, Config.bar.workspaces.shown)
     readonly property HyprlandWorkspace special: Hypr.specialWorkspaceFor(monitor)
+    readonly property string specialName: special ? Hypr.trimSpecial(special.name) : ""
+    readonly property list<color> specialTones: [Colours.yellow, Colours.blue, Colours.green]
+
+    // The special workspaces with windows, the open one, and a spare: the
+    // same set and order as a swipe that cycles them (see the README).
+    // Entries: { name, ws (null for the spare), spare }
+    readonly property var specials: {
+        if (!Config.bar.workspaces.specials)
+            return [];
+        // the compositor's own ring, when it keeps one: it remembers special
+        // workspaces Hyprland has dropped, and its swipe walks the same list
+        const ring = Hypr.specialRing;
+        if (ring) {
+            const list = ring.map(e => ({
+                        name: e.name,
+                        ws: e.spare ? null : Hypr.workspaces.values.find(w => w.name === "special:" + e.name) ?? null,
+                        spare: e.spare
+                    }));
+            // the ring is written a moment after a switch
+            if (root.specialName && !list.some(e => e.name === root.specialName)) {
+                const spare = list.findIndex(e => e.spare);
+                const open = {
+                    name: root.specialName,
+                    ws: root.special,
+                    spare: false
+                };
+                if (spare >= 0)
+                    list[spare] = open;
+                else
+                    list.push(open);
+            }
+            return list;
+        }
+        const all = Hypr.workspaces.values.filter(w => Hypr.isSpecial(w));
+        const list = all.filter(w => w.toplevels.values.length > 0 || Hypr.trimSpecial(w.name) === root.specialName).map(w => ({
+                    name: Hypr.trimSpecial(w.name),
+                    ws: w,
+                    spare: false
+                }));
+        // Hyprland can announce the open one before listing it
+        if (root.specialName && !list.some(e => e.name === root.specialName))
+            list.push({
+                name: root.specialName,
+                ws: root.special,
+                spare: false
+            });
+        if (Config.bar.workspaces.spareSpecial && list.every(e => (e.ws?.toplevels?.values.length ?? 0) > 0))
+            list.push({
+                name: Hypr.spareSpecialName(),
+                ws: null,
+                spare: true
+            });
+        return list.sort((a, b) => (Hypr.specialRank(a.name) - Hypr.specialRank(b.name)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    }
+    readonly property int specialIndex: specials.findIndex(e => e.name === root.specialName)
+    // the rail sits on the open special workspace, when it has a cell
+    readonly property bool inSpecial: !!special && specialIndex >= 0
+    readonly property color railTone: inSpecial ? specialTones[specialIndex % specialTones.length] : Colours.accent
 
     readonly property list<int> ids: {
         if (Config.bar.workspaces.showEmpty) {
@@ -50,7 +110,7 @@ Item {
     readonly property int activeIndex: ids.indexOf(activeId)
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + 10 + (special ? specialCell.height + 6 : 0)
+    implicitHeight: column.implicitHeight + 10 + (specials.length > 0 ? specialColumn.implicitHeight + 11 : 0)
 
     Behavior on implicitHeight {
         Anim {}
@@ -67,7 +127,7 @@ Item {
 
         property real railTop: 0
         property real railBottom: 0
-        readonly property real targetTop: column.y + root.activeIndex * (root.cellSize + column.spacing) + 4
+        readonly property real targetTop: root.inSpecial ? specialColumn.y + root.specialIndex * (root.cellSize + specialColumn.spacing) + 4 : column.y + root.activeIndex * (root.cellSize + column.spacing) + 4
 
         // the rail is drawn on a coarse grid, so it jumps rather than glides
         readonly property real step: 5
@@ -78,12 +138,14 @@ Item {
         property real noise: 0
         property real noise2: 0
 
-        visible: root.activeIndex >= 0 && !root.special
+        visible: root.inSpecial || (root.activeIndex >= 0 && !root.special)
         x: 2
         y: shownTop
         width: 2
         height: shownBottom - shownTop
-        color: Colours.accent
+        // takes its colour from where it's going: the jump is part of the
+        // glitch
+        color: root.railTone
         // drops out now and then on the way, and stutters on arrival
         property real flicker: 1
         opacity: (moving && noise > 0.82 ? 0.15 : 1) * flicker
@@ -117,7 +179,7 @@ Item {
         property bool placed: false
 
         function move(): void {
-            if (root.activeIndex < 0)
+            if (root.activeIndex < 0 && !root.inSpecial)
                 return;
             // derived here, not in a binding: a binding on targetTop may not have
             // re-evaluated yet when targetTop's change handler runs
@@ -164,7 +226,7 @@ Item {
         y: rail.shownTop + Math.round((rail.noise - 0.5) * 4) * rail.step
         width: 2
         height: Math.max(2, rail.height * (0.35 + rail.noise2 * 0.5))
-        color: Colours.alpha(Colours.coolant, 0.75)
+        color: Colours.alpha(root.inSpecial ? Qt.lighter(root.railTone, 1.35) : Colours.coolant, 0.75)
     }
     Rectangle {
         visible: rail.visible && rail.moving && rail.noise2 < 0.45
@@ -172,7 +234,7 @@ Item {
         y: Math.round((rail.shownTop + (rail.noise - 0.5) * 3 * root.cellSize) / rail.step) * rail.step
         width: rail.noise > 0.6 ? 6 : 2
         height: rail.step
-        color: Colours.alpha(Colours.accent, 0.6)
+        color: Colours.alpha(root.railTone, 0.6)
     }
 
     Column {
@@ -195,17 +257,39 @@ Item {
         }
     }
 
-    Cell {
-        id: specialCell
-
-        visible: !!root.special
+    // a hairline between the numbered cells and the special ones
+    Rectangle {
+        visible: root.specials.length > 0
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 6
-        ws: root.special
-        wsId: -99
-        isSpecial: true
-        active: true
+        y: column.y + column.height + 5
+        width: root.cellSize - 10
+        height: 1
+        color: Colours.edgeStrong
+    }
+
+    Column {
+        id: specialColumn
+
+        y: column.y + column.height + 11
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 1
+
+        Repeater {
+            model: root.specials
+
+            Cell {
+                required property var modelData
+                required property int index
+
+                ws: modelData.ws
+                wsId: -99
+                isSpecial: true
+                spare: modelData.spare
+                specialName: modelData.name
+                specialTone: root.specialTones[index % root.specialTones.length]
+                active: modelData.name === root.specialName
+            }
+        }
     }
 
     MouseArea {
@@ -231,12 +315,15 @@ Item {
         property HyprlandWorkspace ws
         property bool active
         property bool isSpecial: false
+        property bool spare: false
+        property string specialName
+        property color specialTone: Colours.hazard
 
         readonly property int windows: ws?.toplevels?.values.length ?? 0
         readonly property bool occupied: windows > 0
         readonly property bool urgent: !!ws?.urgent
         readonly property bool elsewhere: !Config.bar.workspaces.perMonitor && !!ws?.monitor && ws.monitor !== root.monitor
-        readonly property color tone: isSpecial ? Colours.hazard : urgent ? Colours.hazard : active ? Colours.accent : occupied ? (elsewhere ? Colours.overlay1 : Colours.coolant) : Colours.surface2
+        readonly property color tone: isSpecial ? specialTone : urgent ? Colours.hazard : active ? Colours.accent : occupied ? (elsewhere ? Colours.overlay1 : Colours.coolant) : Colours.surface2
         property bool flash: true
 
         width: root.cellSize
@@ -253,10 +340,10 @@ Item {
         HexCell {
             anchors.fill: parent
             hexSize: 0.92
-            color: cell.active || cell.isSpecial ? Colours.alpha(cell.tone, 0.18) : cell.occupied ? Colours.alpha(cell.tone, 0.10) : "transparent"
-            borderColor: cell.urgent && !cell.flash ? Colours.surface2 : cell.tone
+            color: cell.active ? Colours.alpha(cell.tone, 0.18) : cell.occupied ? Colours.alpha(cell.tone, 0.10) : "transparent"
+            borderColor: cell.urgent && !cell.flash ? Colours.surface2 : cell.spare ? Colours.alpha(cell.tone, 0.4) : cell.tone
             borderWidth: cell.active ? 1.6 : 1.1
-            glow: cell.active || cell.isSpecial ? 7 : 0
+            glow: cell.active ? 7 : 0
             glowStrength: 0.9
             opacity: cell.elsewhere && !cell.active ? 0.6 : 1
 
@@ -268,8 +355,9 @@ Item {
         Txt {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: cell.occupied && Config.bar.workspaces.windowPips ? -2 : 0
-            text: cell.isSpecial ? Hypr.trimSpecial(cell.ws?.name ?? "S").charAt(0).toUpperCase() : cell.wsId
-            color: cell.active ? Colours.bright : cell.isSpecial ? Colours.hazard : cell.occupied ? Colours.sky : Colours.engraving
+            // special: the name's first two letters (SP, SY, S1), or + on the spare
+            text: cell.spare ? "+" : cell.isSpecial ? cell.specialName.slice(0, 2).toUpperCase() : cell.wsId
+            color: cell.active ? Colours.bright : cell.spare ? Colours.alpha(cell.tone, 0.6) : cell.isSpecial ? cell.tone : cell.occupied ? Colours.sky : Colours.engraving
             font.pixelSize: Tokens.font.small + 1
             font.weight: Font.Bold
         }
@@ -288,7 +376,7 @@ Item {
                 Rectangle {
                     width: 3
                     height: 2
-                    color: cell.active ? Colours.accent : Colours.coolant
+                    color: cell.isSpecial ? cell.tone : cell.active ? Colours.accent : Colours.coolant
                 }
             }
         }
@@ -297,8 +385,9 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: {
+                // open (or switch to) it; clicked while open, it closes
                 if (cell.isSpecial)
-                    Hypr.toggleSpecial(cell.ws?.name ?? "special");
+                    Hypr.toggleSpecial(cell.specialName);
                 else if (!cell.active)
                     Hypr.focusWorkspace(cell.wsId);
             }

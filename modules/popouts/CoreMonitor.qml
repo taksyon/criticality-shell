@@ -23,11 +23,25 @@ Panel {
             Layout.fillWidth: true
             spacing: 16
 
-            CoreView {
-                Layout.preferredWidth: 118
-                Layout.preferredHeight: 118
-                activity: Plant.activity
-                scram: Plant.overTemp
+            ColumnLayout {
+                Layout.alignment: Qt.AlignTop
+                spacing: 2
+
+                CoreView {
+                    Layout.preferredWidth: 118
+                    Layout.preferredHeight: 118
+                    activity: Plant.activity
+                    scram: Plant.overTemp
+                }
+                // the shell's own process, for kill / top / debugging
+                Txt {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "PID " + Plant.monitor.shellPid
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: 1
+                }
             }
 
             ColumnLayout {

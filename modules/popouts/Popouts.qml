@@ -12,8 +12,9 @@ import qs.components
 // holds one control panel at a time, centred on the bar item that opened it.
 // It moves like a mechanism, and not every drawer is the same mechanism:
 // most run out on a smooth slide or a servo, the core monitor catches on a
-// detent partway and knocks, and plant power control slams into its stop
-// (Tokens.anim.strokes). The panel inside strikes up like a display.
+// detent partway, and plant power control slams into its stop
+// (Tokens.anim.strokes). Where a stroke hits something, the plate glitches
+// (GlitchHit) instead of knocking. The panel inside strikes up like a display.
 //
 // Hover-opened popouts close shortly after the pointer leaves both the bar
 // and the popout. Click-opened ("pinned") ones stay until dismissed: Escape,
@@ -137,22 +138,16 @@ Item {
         onFinished: root.checkKnock()
     }
 
-    // the knock, where this stroke has one: on a detent or at the stop
+    // the hit, where this stroke has one (on a detent or at the stop): a
+    // glitch, not a mechanical knock
     onRevealChanged: if (stroke.running)
         checkKnock()
 
     function checkKnock(): void {
         if (!knocked && knockAt > 0 && reveal >= knockAt - 0.002) {
             knocked = true;
-            knock.restart();
+            knock.hit();
         }
-    }
-
-    Recoil {
-        id: knock
-
-        target: kick
-        amount: 3
     }
 
     // keeps the last content's size while sliding shut
@@ -231,6 +226,13 @@ Item {
                 out: root.bodyWidth
                 gusset: root.rounding
                 accent: loader.item?.accent ?? Colours.accent
+            }
+
+            GlitchHit {
+                id: knock
+
+                kick: kick
+                tone: loader.item?.accent ?? Colours.accent
             }
 
             Loader {

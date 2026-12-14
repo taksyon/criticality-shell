@@ -71,7 +71,7 @@ stdenv.mkDerivation {
 
   meta = {
     description = "A reactor-control-room status bar for Hyprland, built on Quickshell";
-    license = lib.licenses.mit;
+    license = lib.licenses.gpl3Only;
     platforms = lib.platforms.linux;
     mainProgram = "crit-shell";
   };

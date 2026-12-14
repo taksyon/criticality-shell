@@ -72,6 +72,16 @@ Singleton {
                     property bool perMonitor: false
                     // one pip per window under the number (max 3)
                     property bool windowPips: true
+                    // special workspaces as their own cells under the rest,
+                    // in yellow, blue and green by turns
+                    property bool specials: true
+                    // and one empty cell for a new special workspace,
+                    // named s1, s2, ... (click it to open it)
+                    property bool spareSpecial: true
+                    // these names first, in this order; then other names
+                    // alphabetically, then s1, s2, ... Keep it in step with
+                    // any swipe that cycles special workspaces
+                    property list<string> specialOrder: ["special"]
                 }
 
                 property JsonObject activeWindow: JsonObject {

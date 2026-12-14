@@ -13,8 +13,9 @@ out of the right side and a launcher that rises from the bottom. The panels are
 machined plates rather than rounded cards: stepped chamfers, a keyed notch,
 bolts and a gusset where each one is welded to the frame. They move like
 hardware too, and not all the same hardware: most drawers run out on smooth
-slides or servos, the core monitor catches on a detent and knocks, plant power
-control slams into its stop, the dashboard locks into place open and shut,
+slides or servos, the core monitor catches on a detent and plant power
+control slams into its stop, each taking the hit as a burst of signal
+glitch in its accent colour; the dashboard locks into place open and shut,
 and panel lights flicker on.
 
 <p>
@@ -32,8 +33,8 @@ From top to bottom:
 
 | Entry | What it shows | Hover / click |
 |---|---|---|
-| `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor |
-| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber; the special workspace gets an amber **S** cell. | Click to go there, scroll to step, click **S** to toggle the special workspace |
+| `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
+| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**; while one is open the rail runs down to it in its colour. | Click to go there, scroll to step; click a special cell to open it or switch to it (again to close it), **+** for a new one |
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
@@ -158,7 +159,12 @@ anything you leave out keeps its default. The defaults are:
     "width": 52,
     "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
-    "workspaces": { "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true },
+    "workspaces": {
+      "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true,
+      "specials": true,         // special workspaces as cells of their own
+      "spareSpecial": true,     // plus an empty one (+) that opens s1, s2, ...
+      "specialOrder": ["special"]  // these first; then other names, then s1, s2, ...
+    },
     "activeWindow": { "maxLength": 180 },  // the app name, at most this long (px)
     "status": {
       "lockKeys": true, "audio": true, "kbLayout": false,
@@ -343,6 +349,29 @@ The password check uses PAM: `assets/pam.d/criticality` is the account
 password alone (`pam_unix`). Set `lock.pamService` to use one of the system's
 services instead, for a fingerprint reader say.
 
+### Cycling special workspaces
+
+The bar's special cells are the ring a "next / previous special workspace"
+binding should walk. On its own the bar shows the special workspaces with
+windows, the open one, and, when all of those have windows, a spare named
+`s1` (or the first free `s<n>`), which Hyprland creates when you switch to
+it. Sort order: `bar.workspaces.specialOrder`, then other names
+alphabetically, then `s1`, `s2`, ...
+
+Hyprland drops a special workspace once it's empty and hidden, and won't make
+one persistent at runtime. To keep them, your compositor config can keep the
+ring itself and write it to `$XDG_RUNTIME_DIR/criticality-special-ring`: one
+name per line in order (anything after the name is ignored), the spare as
+`+name`. While that file exists the bar draws exactly those cells, so a
+remembered workspace Hyprland has dropped still has its cell, and switching
+to it makes it again.
+[The author's gestures.lua](https://github.com/taksyon/dotfiles/blob/main/nix/home/dylan/programs/caelestia/hypr/gestures.lua)
+does this for a Hyprland Lua config: it remembers every special workspace
+created, keeps at most one empty one (the open one, else the last open), and
+walks the ring with a 3-finger swipe. It also sets
+`misc.close_special_on_empty = false`, so closing a special workspace's last
+window leaves it open.
+
 ## Screenshots
 
 Press the shortcut (`criticality:screenshot`) and the shutter arms: every
@@ -460,4 +489,5 @@ awkward at:
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
+The bundled JetBrains Mono keeps its own licence, above.

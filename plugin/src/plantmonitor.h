@@ -1,6 +1,7 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <QCoreApplication>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -27,6 +28,8 @@ class PlantMonitor : public QObject
     Q_PROPERTY(QString sensorHint READ sensorHint WRITE setSensorHint NOTIFY sensorHintChanged)
 
     Q_PROPERTY(qreal cpuUsage READ cpuUsage NOTIFY updated)
+    // the shell's own process (the one this plugin is loaded in)
+    Q_PROPERTY(qint64 shellPid READ shellPid CONSTANT)
     Q_PROPERTY(QList<qreal> coreUsage READ coreUsage NOTIFY updated)
     Q_PROPERTY(int coreCount READ coreCount NOTIFY updated)
     Q_PROPERTY(qreal cpuFrequency READ cpuFrequency NOTIFY updated) // MHz, average
@@ -61,6 +64,7 @@ public:
 
     qreal cpuUsage() const { return m_cpu; }
     QList<qreal> coreUsage() const { return m_cores; }
+    static qint64 shellPid() { return QCoreApplication::applicationPid(); }
     int coreCount() const { return m_cores.size(); }
     qreal cpuFrequency() const { return m_freq; }
     QString cpuModel() const { return m_model; }

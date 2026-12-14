@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import qs.config
 
 // Hyprland state and dispatchers. Hyprland 0.57+ with a Lua config takes Lua
 // dispatch expressions (hl.dsp.*); older / hyprlang configs take the classic
@@ -53,6 +54,59 @@ Singleton {
 
     function isSpecial(ws: HyprlandWorkspace): bool {
         return !!ws && (ws.id < 0 || ws.name.startsWith("special:"));
+    }
+
+    // The special workspace ring, when the compositor config keeps one (see
+    // the README): $XDG_RUNTIME_DIR/criticality-special-ring, a name per
+    // line in order, the spare as +name. null without the file.
+    readonly property var specialRing: {
+        const text = ringFile.loaded ? ringFile.text() : "";
+        const names = text.split("\n").map(l => l.trim().split(/\s+/)[0]).filter(n => !!n);
+        if (names.length === 0)
+            return null;
+        return names.map(n => n.startsWith("+") ? {
+                name: n.slice(1),
+                spare: true
+            } : {
+                name: n,
+                spare: false
+            });
+    }
+
+    FileView {
+        id: ringFile
+
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-special-ring"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        // it may appear after the shell starts
+        onLoadFailed: ringRetry.start()
+    }
+    Timer {
+        id: ringRetry
+
+        interval: 3000
+        onTriggered: ringFile.reload()
+    }
+
+    // where a special workspace sorts (bar.workspaces.specialOrder first,
+    // then other names, then s1, s2, ...); ties go by name
+    function specialRank(name: string): int {
+        const i = Config.bar.workspaces.specialOrder.indexOf(name);
+        if (i >= 0)
+            return i;
+        const m = /^s([0-9]+)$/.exec(name);
+        return m ? 1000 + Number(m[1]) : 500;
+    }
+
+    // the name a new special workspace gets: the first free s1, s2, ...
+    function spareSpecialName(): string {
+        const taken = workspaces.values.filter(w => isSpecial(w)).map(w => trimSpecial(w.name));
+        let n = 1;
+        while (taken.includes("s" + n))
+            n++;
+        return "s" + n;
     }
 
     function trimSpecial(name: string): string {

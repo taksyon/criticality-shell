@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-only
 #include "snapshot.h"
 
 #include <QDateTime>
@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
+#include <QQuickWindow>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QTimer>
@@ -45,22 +46,31 @@ bool Snapshot::save(QQuickItem *item, const QSize &size, const QRectF &rect, con
     if (m_busy || !item || item->width() <= 0 || item->height() <= 0 || size.isEmpty() || rect.isEmpty())
         return false;
 
-    m_grab = item->grabToImage(size);
+    // grabToImage renders at the size asked for times the window's device
+    // pixel ratio (1.6 on a 1.6x output), so ask for `size` divided by it
+    // to come out at the capture's own pixels, not scaled up from them
+    const qreal dpr = item->window() ? item->window()->effectiveDevicePixelRatio() : 1.0;
+    m_grab = item->grabToImage(QSize(qRound(size.width() / dpr), qRound(size.height() / dpr)));
     if (!m_grab)
         return false;
     setBusy(true);
 
     // the item's size now, while it's sure to be there
-    const qreal sx = size.width() / item->width();
-    const qreal sy = size.height() / item->height();
+    const QSizeF itemSize(item->width(), item->height());
     QPointer<Snapshot> self(this);
     // (the result lives in m_grab, not the lambda: a lambda holding it
     // would keep its own sender alive)
-    connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [self, sx, sy, rect, path] {
+    connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [self, itemSize, rect, path] {
         if (!self)
             return;
-        const QRect crop = QRectF(rect.x() * sx, rect.y() * sy, rect.width() * sx, rect.height() * sy).toAlignedRect();
-        const QImage image = self->m_grab->image().copy(crop);
+        // item coordinates to the image's pixels, from the image Qt actually
+        // made rather than the size asked for
+        const QImage full = self->m_grab->image();
+        const qreal sx = full.width() / itemSize.width();
+        const qreal sy = full.height() / itemSize.height();
+        const QRect crop = QRectF(rect.x() * sx, rect.y() * sy, rect.width() * sx, rect.height() * sy).toAlignedRect() & full.rect();
+        QImage image = full.copy(crop);
+        image.setDevicePixelRatio(1);
         // let it go once its signal has returned, not from inside it
         QTimer::singleShot(0, [done = std::exchange(self->m_grab, {})] {});
         Q_EMIT self->grabbed();
