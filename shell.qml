@@ -33,6 +33,15 @@ ShellRoot {
     FontLoader {
         source: "file://" + Quickshell.shellDir + "/assets/fonts/JetBrainsMono-MediumItalic.ttf"
     }
+    // Nor is the sans (DejaVu Sans, on nearly every system already). The
+    // Nix package points this at its file; otherwise fontconfig finds it.
+    FontLoader {
+        readonly property string path: Quickshell.env("CRITICALITY_SANS_FONT") ?? ""
+
+        source: path ? "file://" + path : ""
+        onStatusChanged: if (status === FontLoader.Error)
+            console.warn("Couldn't load sans font from CRITICALITY_SANS_FONT:", path)
+    }
     // The icon font isn't bundled (it's ~10 MB). Packagers can point this at
     // MaterialSymbolsRounded*.ttf; otherwise it's found through fontconfig.
     FontLoader {

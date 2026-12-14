@@ -37,6 +37,9 @@ Singleton {
                 // like assets/scheme/criticality-dark.txt. Empty: the bundled one
                 property string scheme: ""
                 property string font: "JetBrains Mono"
+                // app names in the launcher. DejaVu Sans is the proportional
+                // sibling of DejaVu Sans Mono, which Hack is drawn from
+                property string sansFont: "DejaVu Sans"
                 property string iconFont: "Material Symbols Rounded"
                 // multiplies every animation duration; 0 turns them off
                 property real animationSpeed: 1

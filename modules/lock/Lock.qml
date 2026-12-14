@@ -13,7 +13,7 @@ import qs.services
 // this state: the operator console on one, the core on the rest.
 //
 // Ways in: logind's Lock signal (`loginctl lock-session`, hypridle), sleep
-// (lock.beforeSleep), the bar's power panel, `criticality-shell ipc call
+// (lock.beforeSleep), the bar's power panel, `crit-shell ipc call
 // lock lock`, and the Hyprland global shortcut criticality:lock. Ways out:
 // the passkey, or logind's Unlock (`loginctl unlock-session`).
 Scope {

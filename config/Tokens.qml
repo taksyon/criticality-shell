@@ -9,6 +9,7 @@ Singleton {
 
     readonly property QtObject font: QtObject {
         readonly property string mono: Config.appearance.font
+        readonly property string sans: Config.appearance.sansFont
         readonly property string icon: Config.appearance.iconFont
         // control-room labels are small, wide-tracked capitals
         readonly property real tiny: 9

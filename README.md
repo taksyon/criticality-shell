@@ -80,13 +80,13 @@ programs.criticality-shell = {
 
 This starts the bar as a systemd user service with your graphical session.
 To launch it from Hyprland instead, set `systemd.enable = false` and add
-`criticality-shell` to your autostart.
+`crit-shell` to your autostart.
 
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
-`criticality-shell` command.
+`crit-shell` command.
 
 The package bundles the plugin and JetBrains Mono, and points the shell at
-Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
+DejaVu Sans and Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
 
 ### Other distributions
 
@@ -144,6 +144,7 @@ anything you leave out keeps its default. The defaults are:
   "appearance": {
     "scheme": "",               // a Caelestia scheme.json or "name hex" list; "" uses the bundled one
     "font": "JetBrains Mono",
+    "sansFont": "DejaVu Sans",  // app names in the launcher
     "iconFont": "Material Symbols Rounded",
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "animateCore": true         // spin the core and rings
@@ -247,7 +248,7 @@ pages as Caelestia's dashboard, as control-room instruments:
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 
 Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
-with `criticality-shell ipc call dashboard toggle` or the Hyprland global
+with `crit-shell ipc call dashboard toggle` or the Hyprland global
 shortcut `criticality:dashboard`. Opened that way it stays down and takes the
 keyboard: **1**-**4**, the arrows or Tab change page, Esc raises it. Turn the
 hex knob or click a page key to change page with the mouse, or call
@@ -291,7 +292,7 @@ launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
 
 Open it with the global shortcut `criticality:launcher`,
-`criticality-shell ipc call launcher toggle`, or from the lit slot in the
+`crit-shell ipc call launcher toggle`, or from the lit slot in the
 bottom frame beneath it, which glows brighter under the pointer: click it, or
 take hold and drag the plate up. Let go past a third of the way, or with a
 flick, and it drives itself the rest of the way out; otherwise it drops back. Apps marked `Terminal=true` run
@@ -317,7 +318,7 @@ It locks on:
   sure the lock is up before the machine sleeps, let hypridle lock first
   (`before_sleep_cmd = loginctl lock-session`, `inhibit_sleep = 3`).
 - **Seal containment** in the plant power panel.
-- `criticality-shell ipc call lock lock`, or the Hyprland global shortcut
+- `crit-shell ipc call lock lock`, or the Hyprland global shortcut
   `criticality:lock`.
 
 `loginctl unlock-session` unlocks it from outside. If the shell crashes while
@@ -330,36 +331,36 @@ services instead, for a fingerprint reader say.
 
 ## Keybinds (IPC)
 
-The Nix package's `criticality-shell` command forwards to Quickshell, so it
+The Nix package's `crit-shell` command forwards to Quickshell, so it
 also takes Quickshell's subcommands:
 
 ```bash
-criticality-shell ipc call bar toggle          # show/hide the bar
+crit-shell ipc call bar toggle          # show/hide the bar
 ```
 
 ```bash
-criticality-shell ipc call bar open session    # open a panel
+crit-shell ipc call bar open session    # open a panel
 ```
 
 ```bash
-criticality-shell ipc call bar close
+crit-shell ipc call bar close
 ```
 
 ```bash
-criticality-shell ipc call lock lock           # seal containment
+crit-shell ipc call lock lock           # seal containment
 ```
 
 ```bash
-criticality-shell ipc call dashboard toggle         # lower/raise the dashboard
-criticality-shell ipc call dashboard open weather   # dashboard, media, performance, weather
-criticality-shell ipc call dashboard close
-criticality-shell ipc call dashboard next           # or prev
+crit-shell ipc call dashboard toggle         # lower/raise the dashboard
+crit-shell ipc call dashboard open weather   # dashboard, media, performance, weather
+crit-shell ipc call dashboard close
+crit-shell ipc call dashboard next           # or prev
 ```
 
 ```bash
-criticality-shell ipc call launcher toggle     # or open, close
-criticality-shell ipc call osd open            # bring out the level gauges
-criticality-shell ipc call brightness up       # or down, set 40 (percent)
+crit-shell ipc call launcher toggle     # or open, close
+crit-shell ipc call osd open            # bring out the level gauges
+crit-shell ipc call brightness up       # or down, set 40 (percent)
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
@@ -369,8 +370,8 @@ The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
 `hyprland.conf`:
 
 ```ini
-bind = SUPER, Escape, exec, criticality-shell ipc call bar open session
-bind = SUPER, B, exec, criticality-shell ipc call bar toggle
+bind = SUPER, Escape, exec, crit-shell ipc call bar open session
+bind = SUPER, B, exec, crit-shell ipc call bar toggle
 bind = SUPER, L, global, criticality:lock
 bind = SUPER, D, global, criticality:dashboard
 bindr = SUPER, SUPER_L, global, criticality:launcher

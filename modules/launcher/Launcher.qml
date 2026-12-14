@@ -33,7 +33,13 @@ Item {
     readonly property real bodyWidth: console_.width + gap * 2
     readonly property real bodyHeight: console_.height + gap * 2
 
-    readonly property int rowHeight: 44
+    readonly property int rowHeight: 46
+    // the launcher's type runs a little larger than the rest of the shell
+    readonly property real textScale: 1.15
+
+    function fs(size: real): int {
+        return Math.round(size * textScale);
+    }
     readonly property int shown: Math.max(3, Config.launcher.shown)
 
     property var results: []
@@ -369,7 +375,7 @@ Item {
 
                 x: root.gusset + root.gap
                 y: root.gap
-                width: 560
+                width: 640
                 height: header.height + field.height + listBox.height + footer.height + 30
 
                 PowerOn {
@@ -395,7 +401,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "LAUNCH CONTROL"
                         color: Colours.text
-                        font.pixelSize: Tokens.font.body
+                        font.pixelSize: root.fs(Tokens.font.body)
                         font.letterSpacing: Tokens.font.trackingWide
                     }
                     Txt {
@@ -404,7 +410,7 @@ Item {
                         text: Apps.entries.length + " PROGRAMS"
                         label: true
                         color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        font.pixelSize: root.fs(Tokens.font.tiny)
                     }
                 }
 
@@ -431,7 +437,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: ">"
                         color: Colours.accent
-                        font.pixelSize: Tokens.font.large
+                        font.pixelSize: root.fs(Tokens.font.large)
                         font.weight: Font.Bold
                     }
 
@@ -447,7 +453,7 @@ Item {
                         selectionColor: Colours.alpha(Colours.accent, 0.4)
                         selectedTextColor: Colours.bright
                         font.family: Tokens.font.mono
-                        font.pixelSize: Tokens.font.large
+                        font.pixelSize: root.fs(Tokens.font.large)
                         clip: true
                         // a block cursor that blinks like a terminal's
                         cursorDelegate: Rectangle {
@@ -494,6 +500,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "ENTER PROGRAM DESIGNATION"
                             label: true
+                            font.pixelSize: root.fs(Tokens.font.small)
                             color: Colours.engraving
                         }
                     }
@@ -507,7 +514,7 @@ Item {
                         text: search.text.length === 0 ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
                         label: true
                         color: root.results.length === 0 ? Colours.accent : Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        font.pixelSize: root.fs(Tokens.font.tiny)
                     }
                 }
 
@@ -547,6 +554,7 @@ Item {
                         visible: root.results.length === 0
                         text: "NO PROGRAM ON FILE"
                         label: true
+                        font.pixelSize: root.fs(Tokens.font.small)
                         color: Colours.engraving
                     }
                 }
@@ -569,7 +577,7 @@ Item {
                         text: "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
                         label: true
                         color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        font.pixelSize: root.fs(Tokens.font.tiny)
                     }
                     Txt {
                         anchors.right: parent.right
@@ -578,7 +586,7 @@ Item {
                         visible: list.currentIndex >= 0
                         label: true
                         color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        font.pixelSize: root.fs(Tokens.font.tiny)
                     }
                 }
             }
@@ -617,7 +625,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: (row.index + 1).toString().padStart(2, "0")
             color: row.current ? Colours.accent : Colours.engraving
-            font.pixelSize: Tokens.font.tiny
+            font.pixelSize: root.fs(Tokens.font.tiny)
         }
 
         Item {
@@ -655,6 +663,9 @@ Item {
                 width: parent.width
                 text: row.modelData?.name ?? ""
                 elide: Text.ElideRight
+                font.family: Tokens.font.sans
+                font.weight: Font.Normal
+                font.pixelSize: root.fs(Tokens.font.body + 1)
                 color: row.current ? Colours.bright : Colours.text
             }
             Txt {
@@ -663,7 +674,7 @@ Item {
                 text: row.modelData?.genericName || row.modelData?.comment || ""
                 elide: Text.ElideRight
                 label: true
-                font.pixelSize: Tokens.font.tiny
+                font.pixelSize: root.fs(Tokens.font.tiny)
                 color: row.current ? Colours.alpha(Colours.accent, 0.9) : Colours.engraving
             }
         }
@@ -680,14 +691,14 @@ Item {
                 visible: row.modelData?.runInTerminal ?? false
                 text: "TERM"
                 label: true
-                font.pixelSize: Tokens.font.tiny
+                font.pixelSize: root.fs(Tokens.font.tiny)
                 color: Colours.coolant
             }
             Txt {
                 visible: row.current
                 text: "EXEC ↵"
                 label: true
-                font.pixelSize: Tokens.font.tiny
+                font.pixelSize: root.fs(Tokens.font.tiny)
                 color: Colours.accent
             }
         }
