@@ -11,7 +11,6 @@
   material-symbols,
   dejavu_fonts,
   noto-fonts-color-emoji,
-  wtype,
   brightnessctl,
   wl-clipboard,
   libnotify,
@@ -81,8 +80,6 @@ stdenv.mkDerivation {
           xdg-user-dirs
           util-linux
           bash
-          # the emoji picker types its pick into the focused window
-          wtype
         ]
       } \
       --set-default CRITICALITY_MONO_FONT_DIR "${dejavu_fonts}/share/fonts/truetype" \

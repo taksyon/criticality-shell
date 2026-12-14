@@ -123,6 +123,9 @@ PanelWindow {
             item: log.hitbox
         }
         Region {
+            item: log.handle
+        }
+        Region {
             item: notifPopups.hitbox
         }
     }
@@ -375,6 +378,8 @@ PanelWindow {
 
         anchors.fill: parent
         thickness: win.thickness
+        // below the gauges' drawer, clear of its plate and hover strip
+        handleY: osd.centreY + Math.max(80, osd.bodyHeight / 2 + osd.gusset) + 24
     }
 
     Popups {

@@ -255,6 +255,7 @@ panel and on the bar lamp, not a setting here; it's kept across restarts.
 | `timeout` | `6000` | How long a popup stays, in ms, when the app doesn't say. Critical notifications stay until dismissed. |
 | `maxPopups` | `4` | Popups shown at once. The rest are in the event log. |
 | `history` | `100` | Notifications the event log keeps. Past that the oldest go. |
+| `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes the event log. Amber while some wait unread, flashing red for a critical one, dim otherwise. |
 
 ## emoji
 
@@ -263,7 +264,7 @@ The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 
 | Key | Default | What it does |
 |---|---|---|
-| `type` | `true` | Type the pick into the window you were typing in, with `wtype`, as well as copying it. `false` only copies it to the clipboard. |
+| `type` | `true` | Paste the pick into the window you were typing in, as well as copying it: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). `false` only copies it to the clipboard. |
 | `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. Symbols are drawn in `appearance.sansFont`. |
 
 ## Example

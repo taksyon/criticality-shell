@@ -12,8 +12,11 @@ import qs.config
 // Greek, currency, box drawing, ...). For each, the search over it and the
 // ones used lately; with the skin tone and which table was open last, kept
 // in $XDG_STATE_HOME/criticality/emoji.json. Then putting the pick where
-// it's wanted: on the clipboard and, with emoji.type, typed into the window
-// that had the keyboard (wtype).
+// it's wanted: on the clipboard and, with emoji.type, pasted into the window
+// that had the keyboard. Pasting, not typing: a virtual keyboard (wtype)
+// sends the text on the physical "1" key with a keymap of its own, and
+// Chromium, Electron and Firefox read the key, so typed a "1". Hyprland
+// presses Ctrl+V (Ctrl+Shift+V in a terminal) on the real keyboard instead.
 Singleton {
     id: root
 
@@ -54,8 +57,23 @@ Singleton {
         reg.recent = [e.emoji, ...reg.recent.filter(x => x !== e.emoji)].slice(0, recentMax);
         save();
         Quickshell.execDetached(["wl-copy", "--", text]);
-        if (insert && Config.emoji.type)
-            Quickshell.execDetached(["sh", "-c", 'sleep 0.12; wtype -- "$1"', "emoji", text]);
+        if (insert && Config.emoji.type) {
+            paste.terminal = terminalPattern.test(Hypr.activeClass());
+            paste.restart();
+        }
+    }
+
+    // window classes that paste with Ctrl+Shift+V
+    readonly property var terminalPattern: /term|foot|kitty|alacritty|wezterm|ghostty|konsole|console|tilix|terminator|rio|xterm|urxvt|^st(-|$)/i
+
+    // once the picker has let go of the keyboard and the clipboard is set
+    Timer {
+        id: paste
+
+        property bool terminal: false
+
+        interval: 160
+        onTriggered: Hypr.sendShortcut(terminal ? "CTRL SHIFT" : "CTRL", "v")
     }
 
     function setTone(t: int): void {

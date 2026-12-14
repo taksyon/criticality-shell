@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import qs.config
 import qs.services
@@ -10,8 +11,8 @@ import qs.components
 // with every notification on record, newest first, a SILENCE key that holds
 // the popups back (critical ones still come) and CLEAR ALL. Opening it marks
 // everything read. Opened with criticality:sidebar, `ipc call notifs
-// toggle` or the bar's notification lamp; Escape or a click elsewhere puts
-// it away.
+// toggle`, the bar's notification lamp or the lit slot in the right frame
+// below the gauges; Escape or a click elsewhere puts it away.
 Item {
     id: root
 
@@ -19,6 +20,10 @@ Item {
 
     property bool isOpen: false
     readonly property alias hitbox: clipper
+    readonly property alias handle: handle
+    // where the slot in the frame starts (the window puts it below the
+    // gauges' drawer)
+    property real handleY: height / 2
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
     readonly property real margin: 20
@@ -265,6 +270,138 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // the slot in the right frame that brings it out: amber while some wait
+    // unread, flashing red for a critical one, dim otherwise
+    Item {
+        id: handle
+
+        readonly property bool on: Config.notifications.handle && Notifs.serving && root.thickness > 2
+        readonly property color lamp: Notifs.alarm ? Colours.accent : Colours.hazard
+        readonly property real glow: !on ? 0 : Notifs.alarm && !flash.phase ? 0.15 : root.isOpen || Notifs.unread > 0 ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.7 : 0.3
+
+        x: root.width - width
+        y: Math.min(root.handleY, root.height - root.thickness - height - 8)
+        // zero-sized when off, so the input mask lets the edge through
+        width: on ? root.thickness : 0
+        height: on ? 56 : 0
+
+        // the light it casts out over the screen: a radial fade in a half
+        // disc, squashed flat against the frame; none while it's dim
+        Shape {
+            id: glowShape
+
+            readonly property real reach: 22
+
+            visible: handle.on
+            x: -width
+            y: handle.height / 2 - height / 2
+            width: height / 2
+            height: handle.height + 40
+            opacity: Math.max(0, handle.glow - 0.3) / 0.7
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillGradient: RadialGradient {
+                    centerX: glowShape.width
+                    centerY: glowShape.height / 2
+                    centerRadius: glowShape.height / 2
+                    focalX: centerX
+                    focalY: centerY
+
+                    GradientStop {
+                        position: 0
+                        color: Colours.alpha(handle.lamp, 0.5)
+                    }
+                    GradientStop {
+                        position: 0.4
+                        color: Colours.alpha(handle.lamp, 0.16)
+                    }
+                    GradientStop {
+                        position: 1
+                        color: "transparent"
+                    }
+                }
+
+                PathRectangle {
+                    x: 0
+                    y: 0
+                    width: glowShape.width
+                    height: glowShape.height
+                }
+            }
+            transform: Scale {
+                origin.x: glowShape.width
+                xScale: glowShape.reach / glowShape.width
+            }
+
+            Behavior on opacity {
+                NumberAnimation { duration: 160 }
+            }
+        }
+
+        // the slot machined into the frame, and the strip lit in it
+        Rectangle {
+            visible: handle.on
+            anchors.centerIn: parent
+            width: Math.min(4, parent.width - 2)
+            height: parent.height - 20
+            color: Colours.surface0
+            border.color: Colours.edge
+            border.width: 1
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                color: handle.lamp
+                opacity: 0.2 + 0.8 * handle.glow
+
+                Behavior on opacity {
+                    NumberAnimation { duration: 160 }
+                }
+            }
+        }
+        // end stops above and below it
+        Repeater {
+            model: handle.on ? 2 : 0
+
+            Rectangle {
+                required property int index
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: index === 0 ? 3 : handle.height - 7
+                width: 4
+                height: 4
+                rotation: 45
+                color: Colours.surface1
+                border.color: Colours.overlay0
+                border.width: 0.6
+            }
+        }
+
+        Timer {
+            id: flash
+
+            property bool phase: true
+
+            running: handle.on && Notifs.alarm
+            interval: 520
+            repeat: true
+            onRunningChanged: phase = true
+            onTriggered: phase = !phase
+        }
+
+        MouseArea {
+            id: grip
+
+            anchors.fill: parent
+            enabled: handle.on
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: ShellState.logRequested(true)
         }
     }
 

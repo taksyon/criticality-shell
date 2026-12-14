@@ -42,8 +42,13 @@ Item {
 
     // what the grid shows: the search's results, or the recent ones and
     // then the whole table
+    // (browsing, each group starts a row of its own: the rest of the row
+    // before it is padded with nulls, so a jump puts the group's first cell
+    // top left, and the top row says which group is on show)
     property var results: []
     property int recentCount: 0
+    // where each group starts in `results`
+    property var groupIndex: []
     readonly property bool searching: search.text.trim().length > 0
 
     readonly property var groupIcons: ({
@@ -68,6 +73,13 @@ Item {
             return -1;
         return results[i]?.group ?? -2;
     }
+
+    // the group whose key is lit: the one last jumped to, until the grid is
+    // scrolled (a group near the end can't scroll to the top, so the top
+    // row alone would light the one before it), then the one at the top
+    property int jumpedTo: -2
+    property bool jumping: false
+    readonly property int litGroup: jumpedTo > -2 ? jumpedTo : groupAtTop
 
     // `m`: the table to open on; "" keeps the last one
     function open(m: string): void {
@@ -105,12 +117,30 @@ Item {
             recentCount = 0;
             results = reg.query(search.text);
         } else {
-            const recent = reg.recentEntries();
-            recentCount = recent.length;
-            results = [...recent, ...reg.entries];
+            const out = [];
+            const pad = () => {
+                while (out.length % root.columns !== 0)
+                    out.push(null);
+            };
+            for (const e of reg.recentEntries())
+                out.push(e);
+            pad();
+            recentCount = out.length;
+            const starts = [];
+            const all = reg.entries;
+            for (let g = 0; g < reg.groups.length; g++) {
+                starts.push(out.length);
+                const end = reg.groupStart[g + 1] ?? all.length;
+                for (let i = reg.groupStart[g]; i < end; i++)
+                    out.push(all[i]);
+                pad();
+            }
+            groupIndex = starts;
+            results = out;
         }
         grid.currentIndex = results.length > 0 ? 0 : -1;
         grid.positionViewAtBeginning();
+        jumpedTo = -2;
     }
 
     function pick(index: int, insert: bool): void {
@@ -121,18 +151,32 @@ Item {
         Emoji.pick(e, insert);
     }
 
+    // by cells; the padding at the end of a group's last row is passed over
     function move(by: int): void {
         if (results.length === 0)
             return;
-        grid.currentIndex = Math.max(0, Math.min(results.length - 1, grid.currentIndex + by));
+        let i = Math.max(0, Math.min(results.length - 1, grid.currentIndex + by));
+        if (!results[i]) {
+            let j = i;
+            if (by === 1)
+                while (j < results.length && !results[j])
+                    j++;
+            if (by !== 1 || j >= results.length)
+                for (j = i; j > 0 && !results[j]; j--) {}
+            i = j;
+        }
+        grid.currentIndex = i;
     }
 
     function jump(group: int): void {
         if (searching)
             search.text = "";
-        const i = group < 0 ? 0 : recentCount + (reg.groupStart[group] ?? 0);
+        const i = group < 0 ? 0 : groupIndex[group] ?? 0;
+        jumping = true;
         grid.positionViewAtIndex(i, GridView.Beginning);
         grid.currentIndex = i;
+        jumping = false;
+        jumpedTo = group;
     }
 
     Connections {
@@ -354,9 +398,9 @@ Item {
                             else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
                                 root.move(-root.columns);
                             else if (event.key === Qt.Key_Tab)
-                                root.jump(Math.min(root.reg.groups.length - 1, Math.max(-1, root.groupAtTop) + 1));
+                                root.jump(Math.min(root.reg.groups.length - 1, Math.max(-1, root.litGroup) + 1));
                             else if (event.key === Qt.Key_Backtab)
-                                root.jump(Math.max(root.recentCount > 0 ? -1 : 0, root.groupAtTop - 1));
+                                root.jump(Math.max(root.recentCount > 0 ? -1 : 0, root.litGroup - 1));
                             else if (event.key === Qt.Key_PageDown)
                                 root.move(root.columns * root.rows);
                             else if (event.key === Qt.Key_PageUp)
@@ -408,7 +452,7 @@ Item {
                             icon: "history"
                             iconSize: 17
                             latch: true
-                            lit: root.groupAtTop === -1
+                            lit: root.litGroup === -1
                             lamp: Colours.uranium
                             onClicked: root.jump(-1)
                         }
@@ -428,7 +472,7 @@ Item {
                                 fontSize: Tokens.font.px(16)
                                 iconSize: 17
                                 latch: true
-                                lit: root.groupAtTop === index
+                                lit: root.litGroup === index
                                 lamp: Colours.uranium
                                 onClicked: root.jump(index)
                             }
@@ -505,6 +549,8 @@ Item {
                         cacheBuffer: root.cell * 4
                         onCurrentIndexChanged: if (currentIndex >= 0)
                             positionViewAtIndex(currentIndex, GridView.Contain)
+                        onContentYChanged: if (!root.jumping)
+                            root.jumpedTo = -2
 
                         delegate: Cell {}
                     }
@@ -617,7 +663,7 @@ Item {
         }
         // the recent ones are marked off from the table
         Rectangle {
-            visible: cellItem.index < root.recentCount
+            visible: cellItem.index < root.recentCount && !!cellItem.modelData
             x: 3
             y: 3
             width: 4
@@ -627,7 +673,7 @@ Item {
         }
         Text {
             anchors.centerIn: parent
-            text: Emoji.shown(cellItem.modelData)
+            text: cellItem.modelData ? Emoji.shown(cellItem.modelData) : ""
             font.family: root.symbols ? Tokens.font.sans : Emoji.fontFamily
             font.pixelSize: Math.round(root.cell * (root.symbols ? 0.5 : 0.56))
             color: cellItem.current ? Colours.bright : Colours.text
@@ -638,6 +684,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            enabled: !!cellItem.modelData
             onClicked: m => root.pick(cellItem.index, !(m.modifiers & Qt.ShiftModifier))
         }
     }

@@ -98,15 +98,23 @@ Singleton {
                     knockAt: 0.6,
                     amount: 2.5
                 },
-                // locking in: runs almost the whole way, catches just short
-                // of the end, then snaps the last few percent into the lock
-                // with the knock. Used both ways by the dashboard, so it
-                // locks open and locks shut.
-                lock: {
-                    curve: [0.2, 0, 0.3, 0.975, 0.6, 0.975, 0.64, 0.975, 0.68, 0.975, 0.74, 0.975, 0.84, 0.975, 0.92, 0.985, 1, 1],
-                    duration: 480 * speed,
-                    knockAt: 1,
-                    amount: 2
+                // dropped from an overhead drawer: lets go, falls and gathers
+                // speed, then its momentum runs out on the rails and it
+                // comes to rest, with no bounce. The dashboard opening.
+                drop: {
+                    curve: [0.4, 0, 0.2, 1, 1, 1],
+                    duration: 560 * speed,
+                    knockAt: -1,
+                    amount: 0
+                },
+                // pushed back up into its drawer: starts slow against its
+                // weight and picks up speed until it's gone. The dashboard
+                // closing.
+                lift: {
+                    curve: [0.45, 0, 0.75, 0.3, 1, 1],
+                    duration: 400 * speed,
+                    knockAt: -1,
+                    amount: 0
                 },
                 // a heavy ram: gathers speed the whole way and slams the stop
                 ram: {

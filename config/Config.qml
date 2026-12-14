@@ -220,12 +220,14 @@ Singleton {
                 property int maxPopups: 4
                 // notifications the log keeps; the oldest go first
                 property int history: 100
+                // the lit slot in the right frame that brings out the log
+                property bool handle: true
             }
 
             // the emoji picker (criticality:emoji)
             property JsonObject emoji: JsonObject {
-                // type the emoji into the window that had the keyboard
-                // (wtype); off, it only goes on the clipboard
+                // paste the pick into the window that had the keyboard
+                // (Hyprland presses Ctrl+V); off, it only goes on the clipboard
                 property bool type: true
                 // emoji font family; "" is Noto Color Emoji
                 property string font: ""

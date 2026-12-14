@@ -37,6 +37,20 @@ Singleton {
         Hyprland.dispatch(request);
     }
 
+    // press a key combination in the active window, as Hyprland's own
+    // keyboard: `mods` such as "CTRL SHIFT", `key` a keysym name ("v")
+    function sendShortcut(mods: string, key: string): void {
+        if (Hyprland.usingLua)
+            dispatch(`hl.dsp.send_shortcut({ mods = ${lua(mods)}, key = ${lua(key)} })`);
+        else
+            dispatch(`sendshortcut ${mods}, ${key}, activewindow`);
+    }
+
+    // the active window's class ("" with none)
+    function activeClass(): string {
+        return activeToplevel?.lastIpcObject?.class ?? "";
+    }
+
     function focusWorkspace(ws: var): void {
         if (Hyprland.usingLua)
             dispatch(`hl.dsp.focus({ workspace = ${lua(ws)} })`);

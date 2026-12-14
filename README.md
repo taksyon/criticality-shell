@@ -104,7 +104,7 @@ brings its own); for screenshots on the clipboard,
 (util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
 `xdg-user-dir` to find your videos directory and `notify-send` to say where
 a recording went. The emoji picker needs the Noto Color Emoji font (or set
-`emoji.font`) and `wtype` to type its pick.
+`emoji.font`).
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -252,10 +252,11 @@ explains every option; the defaults are:
     "enabled": true,            // false: leave notifications to another daemon
     "timeout": 6000,            // ms a popup stays when the app doesn't say
     "maxPopups": 4,             // popups at once
-    "history": 100              // notifications the event log keeps
+    "history": 100,             // notifications the event log keeps
+    "handle": true              // the lit slot in the right frame that opens it
   },
   "emoji": {
-    "type": true,               // type the pick into your window (wtype); false: clipboard only
+    "type": true,               // paste the pick into your window; false: clipboard only
     "font": ""                  // "" is Noto Color Emoji
   }
 }
@@ -360,7 +361,8 @@ cross, a right-click or a two-finger swipe to the right dismisses it. Critical o
 striping and stay until dismissed.
 
 Everything goes in the **event log** too, a tall plate out of the right side
-of the frame: open it with the notification lamp on the bar, the global
+of the frame: open it with the notification lamp on the bar, the lit slot
+in the right frame below the volume and brightness gauges, the global
 shortcut `criticality:sidebar` or `crit-shell ipc call notifs toggle`.
 Opening it marks everything read. SILENCE there (or right-clicking the lamp,
 or the ALERTS lever on the control panel) holds popups back, though critical
@@ -386,8 +388,8 @@ with the global shortcut `criticality:emoji` or
 `criticality:symbols` or `ipc call emoji symbols` opens it on the symbols.
 Type to search by name or keyword (`lol`, `tada`, `us` for the flag,
 `infinity`, `rightwards`); the arrows pick, Tab jumps a group, and Enter
-puts the pick in the window you were typing in, with `wtype`, and on the
-clipboard. Shift+Enter (or Shift+click) only copies it. The keys along the
+puts the pick on the clipboard and pastes it into the window you were typing
+in (Hyprland presses Ctrl+V for it, or Ctrl+Shift+V in a terminal). Shift+Enter (or Shift+click) only copies it. The keys along the
 top jump to a group; the clock key, first, to the ones you used lately in
 that table, which is where it opens. The swatches set the skin tone for
 emoji that take one. Recent picks, the tone and the table are remembered.

@@ -84,36 +84,19 @@ Item {
     onAvailableChanged: if (!available)
         close(true)
 
-    // It locks open and locks shut: the same stroke both ways, catching just
-    // short of the end and snapping in with a knock (Tokens.anim.strokes.lock).
+    // It drops out of an overhead drawer, falling and then running out of
+    // momentum, and is pushed back up into it, gathering speed as it goes
+    // (Tokens.anim.strokes.drop and .lift). No knock at either end.
     onIsOpenChanged: drive()
 
-    property real knockProgress: -1
-    property bool knocked: false
-
     function drive(): void {
-        const m = Tokens.anim.strokes.lock;
+        const m = isOpen ? Tokens.anim.strokes.drop : Tokens.anim.strokes.lift;
         stroke.stop();
         stroke.from = reveal;
         stroke.to = isOpen ? 1 : 0;
-        const distance = Math.abs(stroke.to - stroke.from);
-        stroke.duration = Math.max(60, m.duration * distance);
+        stroke.duration = Math.max(60, m.duration * Math.abs(stroke.to - stroke.from));
         stroke.easing.bezierCurve = m.curve;
-        // the knock pushes back against the way it was going
-        knock.amount = isOpen ? m.amount : -m.amount;
-        knockProgress = distance > 0.2 ? m.knockAt : -1;
-        knocked = false;
         stroke.start();
-    }
-
-    function checkKnock(): void {
-        if (knocked || knockProgress < 0 || stroke.to === stroke.from)
-            return;
-        const progress = (reveal - stroke.from) / (stroke.to - stroke.from);
-        if (progress >= knockProgress - 0.002) {
-            knocked = true;
-            knock.restart();
-        }
     }
 
     NumberAnimation {
@@ -122,10 +105,7 @@ Item {
         target: root
         property: "reveal"
         easing.type: Easing.BezierSpline
-        onFinished: root.checkKnock()
     }
-    onRevealChanged: if (stroke.running)
-        checkKnock()
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99
         Anim {}
@@ -133,14 +113,6 @@ Item {
     Behavior on bodyHeight {
         enabled: root.reveal > 0.99
         Anim {}
-    }
-
-    Recoil {
-        id: knock
-
-        target: kick
-        axis: "y"
-        amount: 3
     }
 
     Timer {
@@ -205,10 +177,6 @@ Item {
             width: root.bodyWidth + root.gusset * 2
             height: root.bodyHeight
 
-            transform: Translate {
-                id: kick
-            }
-
             // hides the frame's hairline where the plate joins it
             Rectangle {
                 y: -1
@@ -217,11 +185,10 @@ Item {
                 color: Colours.frame
             }
             // and keeps the frame's own row the frame's colour while the
-            // plate moves: its knock at the end stop would otherwise push
-            // the plate's edge into the frame for an instant (a grey strip)
+            // plate moves, so its edge never shows in the frame as a strip
             Rectangle {
                 z: 10
-                y: -drawer.y - kick.y
+                y: -drawer.y
                 width: parent.width
                 height: 1
                 color: Colours.frame
