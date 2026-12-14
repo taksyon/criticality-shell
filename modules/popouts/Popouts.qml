@@ -7,9 +7,11 @@ import qs.config
 import qs.services
 import qs.components
 
-// The popout drawer. It slides out of the bar as a black extension of the
-// frame (joined to it by concave fillets, as Caelestia's are) and holds one
-// control panel at a time, centred on the bar item that opened it.
+// The popout drawer. It is driven out of the bar as a machined plate braced
+// into the frame (MachinedPlate: gussets, cut corners, a keyed notch) and
+// holds one control panel at a time, centred on the bar item that opened it.
+// It moves like a mechanism: a two-stage stroke with a detent, a knock as
+// it hits the stop, and the panel inside strikes up like a display.
 //
 // Hover-opened popouts close shortly after the pointer leaves both the bar
 // and the popout. Click-opened ("pinned") ones stay until dismissed: Escape,
@@ -29,8 +31,10 @@ Item {
 
     readonly property bool isOpen: current !== ""
     readonly property alias hitbox: clipper
-    readonly property real rounding: Math.max(6, Config.border.rounding)
-    readonly property real gap: Math.max(6, thickness)
+    // the gussets bracing the plate into the frame
+    readonly property real rounding: Math.max(8, Config.border.rounding)
+    // room round the panel for the plate's bevel and bolts
+    readonly property real gap: Math.max(12, thickness + 4)
 
     readonly property real anchorY: {
         if (!anchorItem)
@@ -97,7 +101,19 @@ Item {
     }
 
     Behavior on reveal {
-        Anim { duration: Tokens.anim.spatial }
+        Actuate {}
+    }
+
+    // fully out: the drawer knocks against its stop
+    readonly property bool home: reveal >= 1
+    onHomeChanged: if (home)
+        knock.restart()
+
+    Recoil {
+        id: knock
+
+        target: kick
+        amount: 3
     }
 
     // keeps the last content's size while sliding shut
@@ -157,6 +173,10 @@ Item {
             width: root.bodyWidth
             height: parent.height
 
+            transform: Translate {
+                id: kick
+            }
+
             // hides the frame's hairline where the drawer joins it
             Rectangle {
                 x: -1
@@ -166,101 +186,12 @@ Item {
                 color: Colours.frame
             }
 
-            // black body + fillets, in one path
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    id: bodyPath
-
-                    readonly property real r: root.rounding
-                    readonly property real w: root.bodyWidth
-                    readonly property real h: root.bodyHeight
-
-                    fillColor: Colours.frame
-                    strokeWidth: -1
-                    startX: 0
-                    startY: 0
-
-                    // top fillet, curving from the frame edge into the body
-                    PathArc {
-                        x: bodyPath.r
-                        y: bodyPath.r
-                        radiusX: bodyPath.r
-                        radiusY: bodyPath.r
-                        direction: PathArc.Counterclockwise
-                    }
-                    PathLine { x: bodyPath.w - bodyPath.r; y: bodyPath.r }
-                    PathArc {
-                        x: bodyPath.w
-                        y: bodyPath.r * 2
-                        radiusX: bodyPath.r
-                        radiusY: bodyPath.r
-                    }
-                    PathLine { x: bodyPath.w; y: bodyPath.h }
-                    PathArc {
-                        x: bodyPath.w - bodyPath.r
-                        y: bodyPath.h + bodyPath.r
-                        radiusX: bodyPath.r
-                        radiusY: bodyPath.r
-                    }
-                    PathLine { x: bodyPath.r; y: bodyPath.h + bodyPath.r }
-                    // bottom fillet
-                    PathArc {
-                        x: 0
-                        y: bodyPath.h + bodyPath.r * 2
-                        radiusX: bodyPath.r
-                        radiusY: bodyPath.r
-                        direction: PathArc.Counterclockwise
-                    }
-                    PathLine { x: 0; y: 0 }
-                }
-
-                // hairline continuing the frame's inner edge round the drawer
-                ShapePath {
-                    id: linePath
-
-                    readonly property real r: root.rounding
-                    readonly property real w: root.bodyWidth
-                    readonly property real h: root.bodyHeight
-
-                    fillColor: "transparent"
-                    strokeColor: Colours.edge
-                    strokeWidth: 1
-                    startX: -0.5
-                    startY: 0
-
-                    PathArc {
-                        x: linePath.r
-                        y: linePath.r - 0.5
-                        radiusX: linePath.r + 0.5
-                        radiusY: linePath.r + 0.5
-                        direction: PathArc.Counterclockwise
-                    }
-                    PathLine { x: linePath.w - linePath.r; y: linePath.r - 0.5 }
-                    PathArc {
-                        x: linePath.w + 0.5
-                        y: linePath.r * 2
-                        radiusX: linePath.r + 0.5
-                        radiusY: linePath.r + 0.5
-                    }
-                    PathLine { x: linePath.w + 0.5; y: linePath.h }
-                    PathArc {
-                        x: linePath.w - linePath.r
-                        y: linePath.h + linePath.r + 0.5
-                        radiusX: linePath.r + 0.5
-                        radiusY: linePath.r + 0.5
-                    }
-                    PathLine { x: linePath.r; y: linePath.h + linePath.r + 0.5 }
-                    PathArc {
-                        x: -0.5
-                        y: linePath.h + linePath.r * 2
-                        radiusX: linePath.r + 0.5
-                        radiusY: linePath.r + 0.5
-                        direction: PathArc.Counterclockwise
-                    }
-                }
+            MachinedPlate {
+                edge: "left"
+                along: root.bodyHeight
+                out: root.bodyWidth
+                gusset: root.rounding
+                accent: loader.item?.accent ?? Colours.accent
             }
 
             Loader {
@@ -272,6 +203,9 @@ Item {
                 opacity: switching ? 0 : 1
                 property bool switching: false
                 property string shown: ""
+
+                // each new panel strikes up like a display
+                onLoaded: strike.restart()
 
                 sourceComponent: {
                     switch (shown) {
@@ -300,8 +234,15 @@ Item {
                 }
 
                 Behavior on opacity {
-                    Anim { duration: Tokens.anim.fast }
+                    enabled: !strike.running
+                    NumberAnimation { duration: Tokens.anim.fast }
                 }
+            }
+
+            PowerOn {
+                id: strike
+
+                target: loader.item
             }
         }
     }

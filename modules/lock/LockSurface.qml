@@ -29,7 +29,7 @@ WlSessionLockSurface {
         NumberAnimation {
             duration: surface.lockScreen.doorMs
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Tokens.anim.emphasized
+            easing.bezierCurve: Tokens.anim.actuator
         }
     }
 

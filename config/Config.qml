@@ -18,6 +18,7 @@ Singleton {
     readonly property alias plant: adapter.plant
     readonly property alias session: adapter.session
     readonly property alias lock: adapter.lock
+    readonly property alias dashboard: adapter.dashboard
 
     FileView {
         path: root.path
@@ -66,8 +67,8 @@ Singleton {
                 }
 
                 property JsonObject activeWindow: JsonObject {
-                    property bool showClass: true
-                    property int maxLength: 320
+                    // longest the app name may run down the bar, in px
+                    property int maxLength: 180
                 }
 
                 property JsonObject status: JsonObject {
@@ -110,6 +111,20 @@ Singleton {
                 property list<string> reboot: ["systemctl", "reboot"]
                 property list<string> shutdown: ["systemctl", "poweroff"]
                 property int holdMs: 900
+            }
+
+            property JsonObject dashboard: JsonObject {
+                property bool enabled: true
+                // open when the pointer touches the top edge above it
+                property bool showOnHover: true
+
+                property JsonObject weather: JsonObject {
+                    // "" locates you by IP (ip-api.com); "lat,lon"; or a
+                    // place name, looked up with Open-Meteo's geocoder
+                    property string location: ""
+                    property bool fahrenheit: false
+                    property int refreshMinutes: 20
+                }
             }
 
             property JsonObject lock: JsonObject {

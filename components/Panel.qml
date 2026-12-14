@@ -3,9 +3,10 @@ import QtQuick.Layouts
 import qs.config
 import qs.services
 
-// A control-board panel for popouts: header strip with a coloured tab, a
-// wide-tracked title, a dim tag on the right, engraved corner ticks, and a
-// body that takes the children. Sizes itself to its content.
+// A control-board panel: a cut-corner plate (square at the top left, where
+// the coloured tab sits), a wide-tracked title, a dim tag on the right, a
+// pair of bolts, and a body that takes the children. Sizes itself to its
+// content.
 Item {
     id: root
 
@@ -19,11 +20,15 @@ Item {
     implicitWidth: Math.max(body.childrenRect.width + padding * 2, header.implicitWidth)
     implicitHeight: headerHeight + body.childrenRect.height + padding * 2
 
-    Rectangle {
+    // the top-right cut, and the header clears it
+    readonly property real cut: 14
+
+    CutBox {
         anchors.fill: parent
+        tr: root.cut
+        bl: 8
         color: Colours.plate
-        border.color: Colours.edge
-        border.width: 1
+        borderColor: Colours.edge
     }
 
     Item {
@@ -53,7 +58,7 @@ Item {
             id: tagText
 
             anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.rightMargin: root.cut + 6
             anchors.verticalCenter: parent.verticalCenter
             text: root.tag
             label: true
@@ -77,8 +82,21 @@ Item {
         height: childrenRect.height
     }
 
-    CornerTicks {
-        arm: 8
-        inset: 5
+    // two bolts in the bottom-right corner
+    Repeater {
+        model: 2
+
+        Rectangle {
+            required property int index
+
+            x: root.width - 9 - index * 9
+            y: root.height - 9
+            width: 4
+            height: 4
+            rotation: 45
+            color: Colours.surface1
+            border.color: Colours.overlay0
+            border.width: 0.6
+        }
     }
 }

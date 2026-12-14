@@ -5,8 +5,9 @@ import qs.config
 import qs.services
 import qs.components
 
-// The focused window, written down the bar like a panel legend: the app
-// class in teal capitals, then the title. Hover for details.
+// The focused window's app, written down the bar like a panel legend in
+// teal capitals. Only the name: a title can be any length and would push the
+// rest of the bar off the screen. Hover for the title and details.
 Item {
     id: root
 
@@ -16,13 +17,20 @@ Item {
     readonly property bool shown: Hypr.available
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
-    readonly property string appClass: String(window?.lastIpcObject?.class ?? "").toUpperCase()
-    readonly property string title: window?.title ?? ""
+    readonly property string appClass: String(window?.lastIpcObject?.class ?? "")
+    // the desktop entry's name ("Visual Studio Code"), else the class with
+    // any reverse-DNS prefix dropped (org.gnome.Nautilus -> Nautilus)
+    readonly property string appName: {
+        if (!appClass)
+            return "";
+        const entry = DesktopEntries.heuristicLookup(appClass);
+        return (entry?.name || appClass.split(".").pop()).toUpperCase();
+    }
     readonly property bool empty: !window
     readonly property int maxLength: Config.bar.activeWindow.maxLength
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: (empty ? idle.implicitWidth : Math.min(maxLength, row.implicitWidth)) + 14
+    implicitHeight: (empty ? idle.implicitWidth : Math.min(maxLength, name.implicitWidth)) + 14
 
     Behavior on implicitHeight {
         Anim {}
@@ -40,41 +48,29 @@ Item {
     Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 10
-        width: row.height
-        height: Math.min(root.maxLength, row.implicitWidth)
+        width: name.height
+        height: Math.min(root.maxLength, name.implicitWidth)
 
-        Row {
-            id: row
+        Txt {
+            id: name
 
             visible: !root.empty
-            // rotate a horizontal row a quarter turn, reading top to bottom
+            // rotate a horizontal legend a quarter turn, reading top to bottom
             transform: [
                 Rotation {
                     angle: 90
                 },
                 Translate {
-                    x: row.height
+                    x: name.height
                 }
             ]
-            spacing: 8
-
-            Txt {
-                id: cls
-
-                visible: Config.bar.activeWindow.showClass && text.length > 0
-                text: root.appClass
-                color: Colours.coolant
-                font.pixelSize: Tokens.font.small
-                font.weight: Font.Bold
-                font.letterSpacing: Tokens.font.tracking
-            }
-            Txt {
-                text: root.title
-                width: Math.min(implicitWidth, root.maxLength - (cls.visible ? cls.implicitWidth + row.spacing : 0))
-                elide: Text.ElideRight
-                color: Colours.text
-                font.pixelSize: Tokens.font.small + 1
-            }
+            width: Math.min(implicitWidth, root.maxLength)
+            elide: Text.ElideRight
+            text: root.appName
+            color: Colours.coolant
+            font.pixelSize: Tokens.font.small
+            font.weight: Font.Bold
+            font.letterSpacing: Tokens.font.tracking
         }
 
         Txt {

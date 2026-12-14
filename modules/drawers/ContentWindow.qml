@@ -9,9 +9,11 @@ import qs.services
 import qs.components
 import qs.modules.bar
 import qs.modules.popouts
+import qs.modules.dashboard
 
 // One full-screen, click-through layer per screen. It draws the frame, the
-// bar and the popouts; the input mask covers only the bar and an open popout.
+// bar, the popouts and the dashboard; the input mask covers only the bar, an
+// open popout, the dashboard and the strip of top frame that lowers it.
 PanelWindow {
     id: win
 
@@ -41,7 +43,7 @@ PanelWindow {
 
     WlrLayershell.namespace: "criticality-shell"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: popouts.pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: popouts.pinned || dash.pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
         item: barArea
@@ -49,29 +51,57 @@ PanelWindow {
         Region {
             item: popouts.hitbox
         }
+        Region {
+            item: dash.hitbox
+        }
+        Region {
+            item: dash.trigger
+        }
     }
 
     Behavior on barReveal {
         Anim { duration: Tokens.anim.spatial }
     }
 
-    // a click anywhere else closes a pinned popout (session, tray menu)
+    // a click anywhere else closes a pinned popout (session, tray menu) or
+    // raises a pinned dashboard
     HyprlandFocusGrab {
-        active: popouts.pinned
+        active: popouts.pinned || dash.pinned
         windows: [win]
-        onCleared: popouts.close()
+        onCleared: {
+            popouts.close();
+            dash.close();
+        }
     }
 
     Connections {
         target: ShellState
 
         function onOpenRequested(name: string): void {
-            if (Hypr.focusedMonitor === win.monitor || !Hypr.available)
+            if (Hypr.focusedMonitor === win.monitor || !Hypr.available) {
+                dash.close();
                 popouts.openPinned(name, bar.anchorFor(name));
+            }
         }
 
         function onCloseRequested(): void {
             popouts.close();
+        }
+
+        function onDashboardRequested(tab: int, toggle: bool): void {
+            if (Hypr.focusedMonitor !== win.monitor && Hypr.available) {
+                dash.close();
+                return;
+            }
+            popouts.close();
+            if (toggle)
+                dash.toggle(tab);
+            else
+                dash.open(tab, true);
+        }
+
+        function onDashboardCloseRequested(): void {
+            dash.close();
         }
     }
 
@@ -115,6 +145,15 @@ PanelWindow {
         thickness: Math.max(win.thickness, 6)
         screen: win.screen
         barHovered: barHover.hovered
+    }
+
+    Dashboard {
+        id: dash
+
+        anchors.fill: parent
+        leftEdge: win.barWidth
+        thickness: win.thickness
+        available: Config.dashboard.enabled && !win.fullscreen
     }
 
     Shortcut {

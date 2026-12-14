@@ -40,7 +40,19 @@ Singleton {
         readonly property int normal: 260 * speed
         readonly property int slow: 420 * speed
         readonly property int spatial: 380 * speed
-        // decelerate hard, like a heavy control rod settling into place
+        // a drawer's full stroke, detent included
+        readonly property int actuate: 560 * speed
+
+        // Motion is mechanical, not organic: things are driven, they don't
+        // float. Each curve is a list of cubic segments (c1, c2, end).
+        //
+        // servo: accelerates hard, arrives still moving, stops dead and
+        // rebounds a hair, as a positioning servo does. The default.
+        readonly property var servo: [0.3, 0, 0.45, 1.07, 0.7, 1.03, 0.8, 1.0, 0.88, 0.995, 1, 1]
+        // actuator: a two-stage stroke. Drives 60% of the way, catches on a
+        // detent, then drives home and hits the stop. For drawers and doors.
+        readonly property var actuator: [0.18, 0, 0.3, 0.6, 0.42, 0.6, 0.46, 0.6, 0.5, 0.6, 0.54, 0.6, 0.66, 0.6, 0.88, 0.9, 1, 1]
+        // smooth deceleration, for colour (an overshoot there would flash)
         readonly property var curve: [0.2, 0, 0, 1, 1, 1]
         readonly property var emphasized: [0.05, 0.7, 0.1, 1, 1, 1]
     }

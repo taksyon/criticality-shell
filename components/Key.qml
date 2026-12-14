@@ -1,0 +1,105 @@
+import QtQuick
+import qs.config
+import qs.services
+
+// A hardware push key: a cut-corner cap on a dark skirt, so it stands
+// proud of the panel. Pressing drives it down onto the skirt; a `latch` key
+// stays down while `lit`, like a latching selector. Shows an icon (Material
+// Symbols) or text, and an optional LED strip along its top.
+Item {
+    id: root
+
+    property string icon
+    property string text
+    property bool lit: false
+    property bool latch: false
+    property bool led: false
+    property color lamp: Colours.hazard
+    property real cut: 6
+    property int iconSize: 20
+    property real fontSize: Tokens.font.small
+    readonly property bool pressed: mouse.pressed
+    readonly property bool hovered: mouse.containsMouse
+    readonly property real travel: !enabled ? 0 : pressed ? 3 : (latch && lit) ? 2 : 0
+
+    signal clicked
+
+    implicitWidth: 48
+    implicitHeight: 40
+    opacity: enabled ? 1 : 0.35
+
+    // the skirt the cap sits on
+    CutBox {
+        y: 3
+        width: parent.width
+        height: parent.height - 3
+        tl: root.cut
+        br: root.cut
+        color: Colours.crust
+        borderColor: Colours.edge
+    }
+
+    Item {
+        id: cap
+
+        width: parent.width
+        height: parent.height - 3
+        y: root.travel
+
+        Behavior on y {
+            Anim { duration: Tokens.anim.fast }
+        }
+
+        CutBox {
+            anchors.fill: parent
+            tl: root.cut
+            br: root.cut
+            color: root.pressed ? Colours.surface0 : root.lit ? Colours.lampFill(root.lamp) : Colours.plateRaised
+            borderColor: root.lit ? root.lamp : root.hovered ? Colours.edgeStrong : Colours.edge
+        }
+
+        Rectangle {
+            visible: root.led
+            x: root.cut + 4
+            y: 4
+            width: parent.width - root.cut * 2 - 8
+            height: 2
+            color: root.lit ? root.lamp : Colours.surface1
+
+            Behavior on color {
+                CAnim { duration: Tokens.anim.fast }
+            }
+        }
+
+        Icon {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: root.led ? 2 : 0
+            visible: root.icon.length > 0
+            text: root.icon
+            size: root.iconSize
+            fill: root.lit ? 1 : 0
+            color: root.lit ? Qt.lighter(root.lamp, 1.15) : root.hovered ? Colours.bright : Colours.text
+        }
+
+        Txt {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: root.led ? 2 : 0
+            visible: root.text.length > 0
+            text: root.text
+            label: true
+            color: root.lit ? Qt.lighter(root.lamp, 1.2) : root.hovered ? Colours.bright : Colours.label
+            font.pixelSize: root.fontSize
+            font.weight: Font.Bold
+        }
+    }
+
+    MouseArea {
+        id: mouse
+
+        anchors.fill: parent
+        hoverEnabled: true
+        enabled: root.enabled
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
+    }
+}

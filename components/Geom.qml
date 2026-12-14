@@ -1,0 +1,171 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+
+// Polygon geometry for the shell's machined shapes: cut-corner boxes, and
+// the drawer plates that come out of the frame. Everything is straight lines
+// and 45° cuts; nothing in the control room is rounded.
+Singleton {
+    id: root
+
+    // A box with its corners cut off: tl, tr, br, bl are the cut sizes.
+    function box(w: real, h: real, tl: real, tr: real, br: real, bl: real): var {
+        const pts = [];
+        const add = (x, y) => pts.push(Qt.point(x, y));
+        add(tl, 0);
+        add(w - tr, 0);
+        if (tr > 0)
+            add(w, tr);
+        add(w, h - br);
+        if (br > 0)
+            add(w - br, h);
+        add(bl, h);
+        if (bl > 0)
+            add(0, h - bl);
+        add(0, tl);
+        if (tl > 0)
+            add(tl, 0);
+        return pts;
+    }
+
+    // A hexagon (pointy side up) of radius r round (cx, cy), closed.
+    function hex(cx: real, cy: real, r: real): var {
+        const pts = [];
+        for (let i = 0; i <= 6; i++) {
+            const a = Math.PI / 180 * (60 * i - 90);
+            pts.push(Qt.point(cx + r * Math.cos(a), cy + r * Math.sin(a)));
+        }
+        return pts;
+    }
+
+    // Offset a closed polygon (no repeated end point) inwards by d: each edge
+    // moves along its inward normal, and neighbouring edges meet again.
+    function inset(pts: var, d: real): var {
+        const n = pts.length;
+        let area = 0;
+        for (let i = 0; i < n; i++) {
+            const p = pts[i], q = pts[(i + 1) % n];
+            area += p.x * q.y - q.x * p.y;
+        }
+        const sign = area > 0 ? 1 : -1;
+        const lines = [];
+        for (let i = 0; i < n; i++) {
+            const p = pts[i], q = pts[(i + 1) % n];
+            const dx = q.x - p.x, dy = q.y - p.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len * sign, ny = dx / len * sign;
+            lines.push({
+                x: p.x + nx * d,
+                y: p.y + ny * d,
+                dx: dx,
+                dy: dy
+            });
+        }
+        const out = [];
+        for (let i = 0; i < n; i++) {
+            const a = lines[(i + n - 1) % n], b = lines[i];
+            const cross = a.dx * b.dy - a.dy * b.dx;
+            if (Math.abs(cross) < 1e-9) {
+                out.push(Qt.point(b.x, b.y));
+                continue;
+            }
+            const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / cross;
+            out.push(Qt.point(a.x + a.dx * t, a.y + a.dy * t));
+        }
+        return out;
+    }
+
+    // A drawer plate hanging off the frame.
+    //
+    // Worked out along the frame edge (a) and out from it (o), then laid on
+    // the screen: edge "left" puts a down the screen and o rightwards, edge
+    // "top" puts a rightwards and o down. The body is `along` x `out`; angled
+    // gussets of size `gusset` brace it into the frame at both ends, so the
+    // whole plate is `along + 2 * gusset` long.
+    //
+    //   opts: gusset, cutStart (stepped double chamfer on the far corner at
+    //   the start), cutEnd (plain chamfer at the end), notchAt (0..1, where
+    //   a keyed notch sits along the outer edge), bevel (inset of the inner
+    //   line)
+    //
+    // Returns polylines in item coordinates: outline (closed, for the fill),
+    // hairline (round the outside, not along the frame), bevel, stripe (an
+    // accent mark on the outer edge), key (a mark under the notch) and bolts
+    // (hexagon outlines).
+    function plate(edge: string, along: real, out: real, opts: var): var {
+        const g = opts.gusset ?? 12;
+        const total = along + 2 * g;
+        const fit = Math.max(0, Math.min(along, out) - g - 4);
+        const cA = Math.min(opts.cutStart ?? 22, fit);
+        const cB = Math.min(opts.cutEnd ?? 10, fit);
+        const land = cA > 8 ? 4 : 0;
+        const bevel = opts.bevel ?? 5;
+
+        const P = [];
+        const add = (a, o) => P.push([a, o]);
+
+        add(0, 0);
+        add(g, g);
+        // start side, then the stepped double chamfer
+        add(g, out - cA);
+        if (land > 0) {
+            add(g + cA / 2, out - cA / 2);
+            add(g + cA / 2 + land, out - cA / 2);
+        }
+        add(g + cA + land, out);
+
+        // outer edge, with a keyed notch if there's room
+        const outerFrom = g + cA + land, outerTo = g + along - cB;
+        const nl = 44, nd = 5;
+        const nAt = outerFrom + (outerTo - outerFrom) * (opts.notchAt ?? 0.66) - nl / 2;
+        const hasNotch = nAt - outerFrom > 28 && outerTo - (nAt + nl) > 28;
+        if (hasNotch) {
+            add(nAt, out);
+            add(nAt + nd, out - nd);
+            add(nAt + nl - nd, out - nd);
+            add(nAt + nl, out);
+        }
+        add(outerTo, out);
+        add(g + along, out - cB);
+        // end side, then its gusset back into the frame
+        add(g + along, g);
+        add(total, 0);
+
+        const map = p => edge === "left" ? Qt.point(p[1], p[0]) : Qt.point(p[0], p[1]);
+
+        // the body without its gussets, for the bevel line
+        const body = [[g, 0]].concat(P.slice(2, P.length - 2), [[g + along, 0]]).map(map);
+        const inner = inset(body, bevel);
+        // drop the closing edge, which would run along the frame
+        const bevelLine = inner.slice(0);
+
+        const stripeFrom = outerFrom + 6;
+        const stripe = [[stripeFrom, out - 1.5], [stripeFrom + Math.min(34, (outerTo - outerFrom) * 0.25), out - 1.5]].map(map);
+        const key = hasNotch ? [[nAt + nd + 3, out - nd - 3], [nAt + nl - nd - 3, out - nd - 3]].map(map) : [];
+
+        const bolts = [];
+        const bolt = (a, o) => {
+            const c = map([a, o]);
+            bolts.push(hex(c.x, c.y, 2.6));
+        };
+        if (out - cA > g + 30) {
+            bolt(g + bevel + 4, g + 14);
+            bolt(g + along - bevel - 4, g + 14);
+        }
+        if (outerTo - outerFrom > 60) {
+            bolt(outerFrom + 10, out - bevel - 4);
+            bolt(outerTo - 10, out - bevel - 4);
+        }
+
+        const outline = P.map(map);
+        return {
+            outline: outline.concat([outline[0]]),
+            hairline: outline,
+            bevel: bevelLine,
+            stripe: stripe,
+            key: key,
+            bolts: bolts
+        };
+    }
+}

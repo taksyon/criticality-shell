@@ -6,6 +6,7 @@
 #   ArcGauge      270 degree analogue dial
 #   StripChart    scrolling chart recorder
 #   LogindSession logind's Lock / Unlock / PrepareForSleep, for the lock screen
+#   Telemetry     network throughput, filesystems and GPUs, for the dashboard
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -22,6 +23,7 @@ qt_add_qml_module(criticality
         src/arcgauge.h src/arcgauge.cpp
         src/stripchart.h src/stripchart.cpp
         src/logindsession.h src/logindsession.cpp
+        src/telemetry.h src/telemetry.cpp
 )
 
 target_compile_features(criticality PRIVATE cxx_std_20)

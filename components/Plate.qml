@@ -1,31 +1,33 @@
 import QtQuick
 import qs.services
 
-// A dark instrument plate with a 1px edge. `accent` draws the coloured tab
-// strip across the top, the way the control-board panels mark their role.
-Rectangle {
+// A dark instrument plate with a 1px edge and two corners cut. `accent`
+// draws the coloured tab strip across the top, the way the control-board
+// panels mark their role.
+Item {
     id: root
 
+    property color color: Colours.plate
     property color accent: "transparent"
     property real accentSize: 2
+    // kept for callers; the cut corners replace the old corner ticks
     property bool ticks: false
+    property real cut: 5
 
-    color: Colours.plate
-    border.color: Colours.edge
-    border.width: 1
+    CutBox {
+        anchors.fill: parent
+        tr: root.cut
+        bl: root.cut
+        color: root.color
+        borderColor: Colours.edge
+    }
 
     Rectangle {
         visible: root.accent.a > 0
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        x: 1
+        y: 1
+        width: parent.width - root.cut - 2
         height: root.accentSize
         color: root.accent
-    }
-
-    CornerTicks {
-        visible: root.ticks
-        arm: 5
-        inset: 3
     }
 }

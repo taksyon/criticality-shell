@@ -7,11 +7,15 @@ desktop half of the
 (GRUB, Plymouth, SDDM).
 
 The layout follows [Caelestia's shell](https://github.com/caelestia-dots/shell):
-a vertical bar on the left, a thin frame round the screen, and panels that
-slide out of the bar with concave fillets where they meet it.
+a vertical bar on the left, a thin frame round the screen, panels that slide
+out of the bar, and a dashboard that drops from the top. The panels are
+machined plates rather than rounded cards: stepped chamfers, a keyed notch,
+bolts and a gusset where each one is welded to the frame. They move like
+hardware too: actuators that travel, pause at a detent, drive home and knock
+against the stop, and panel lights that flicker on.
 
 <p>
-  <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active window's title, a seven-segment clock and the SCRAM button">
+  <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active app's name, a seven-segment clock and the SCRAM button">
   <img src="docs/core-monitor.png" height="520" alt="The core monitor panel: k_eff readout, three gauges, and a strip chart of CPU load">
 </p>
 
@@ -27,7 +31,7 @@ From top to bottom:
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber; the special workspace gets an amber **S** cell. | Click to go there, scroll to step, click **S** to toggle the special workspace |
-| `activeWindow` | Class and title, rotated up the bar. `NO LOAD` when nothing has focus. | Window details |
+| `activeWindow` | The app's name, rotated down the bar. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
 | `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, speaker, mic, network and Bluetooth, plus the battery as a control rod. | Panels for each; scroll a lamp to change volume |
@@ -140,14 +144,14 @@ anything you leave out keeps its default. The defaults are:
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "animateCore": true         // spin the core and rings
   },
-  "border": { "thickness": 8, "rounding": 14, "brackets": true },
+  "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
   "bar": {
     "persistent": true,         // false: hide to a strip, slide out on hover
     "width": 52,
     "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
     "workspaces": { "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true },
-    "activeWindow": { "showClass": true, "maxLength": 320 },
+    "activeWindow": { "maxLength": 180 },  // the app name, at most this long (px)
     "status": {
       "lockKeys": true, "audio": true, "microphone": true, "kbLayout": false,
       "network": true, "bluetooth": true, "battery": true
@@ -172,6 +176,15 @@ anything you leave out keeps its default. The defaults are:
     "shutdown": ["systemctl", "poweroff"],
     "holdMs": 900
   },
+  "dashboard": {
+    "enabled": true,
+    "showOnHover": true,        // touch the top edge to lower it
+    "weather": {
+      "location": "",           // "" locates by IP; "lat,lon"; or a place name
+      "fahrenheit": false,
+      "refreshMinutes": 20
+    }
+  },
   "lock": {
     "enabled": true,            // false: no lock screen; session.lock runs instead
     "beforeSleep": true,        // lock when logind announces sleep
@@ -195,6 +208,30 @@ The palette comes from your Caelestia scheme, in either format:
 The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
+
+## Dashboard
+
+The auxiliary console drops out of the top of the frame. It has the same four
+pages as Caelestia's dashboard, as control-room instruments:
+
+| Page | What's on it |
+|---|---|
+| **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
+| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). |
+| **Performance** | Six dials (CPU, temperature, memory, swap, GPU, GPU temperature), a rod per core, the CPU flux recorder, network in and out, storage per volume, and each GPU with VRAM. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
+| **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
+
+Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
+with `criticality-shell ipc call dashboard toggle` or the Hyprland global
+shortcut `criticality:dashboard`. Opened that way it stays down and takes the
+keyboard: **1**-**4**, the arrows or Tab change page, Esc raises it. Turn the
+hex knob or click a page key to change page with the mouse.
+
+Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
+`dashboard.weather.location` empty, the shell finds you from your public IP
+with [ip-api.com](https://ip-api.com), as Caelestia does; set a place name or
+`"lat,lon"` to skip that lookup. It's fetched only while the dashboard is
+open, at most every `refreshMinutes`.
 
 ## Lock screen
 
@@ -244,6 +281,12 @@ criticality-shell ipc call bar close
 criticality-shell ipc call lock lock           # seal containment
 ```
 
+```bash
+criticality-shell ipc call dashboard toggle         # lower/raise the dashboard
+criticality-shell ipc call dashboard open weather   # dashboard, media, performance, weather
+criticality-shell ipc call dashboard close
+```
+
 If you installed with CMake, use `qs -c criticality ipc …` instead.
 
 The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
@@ -254,6 +297,7 @@ The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
 bind = SUPER, Escape, exec, criticality-shell ipc call bar open session
 bind = SUPER, B, exec, criticality-shell ipc call bar toggle
 bind = SUPER, L, global, criticality:lock
+bind = SUPER, D, global, criticality:dashboard
 ```
 
 In a Lua config, run the same commands from your exec binds.
@@ -293,6 +337,7 @@ awkward at:
 | `ArcGauge` | A 270° gauge with ticks, needle and warning band. |
 | `StripChart` | A chart recorder with grid, nominal line and fill. |
 | `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
+| `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits
 

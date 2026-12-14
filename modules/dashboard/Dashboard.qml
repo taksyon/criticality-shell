@@ -1,0 +1,210 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+// The auxiliary console: a machined plate lowered out of the top of the
+// frame, holding four pages behind a selector (dashboard, media,
+// performance, weather). Touch the top edge above it to bring it down;
+// opened over IPC or the global shortcut it stays down ("pinned") and takes
+// the keyboard: 1-4 or arrows switch pages, Escape raises it again.
+Item {
+    id: root
+
+    required property real leftEdge
+    required property real thickness
+    property bool available: true
+
+    property bool isOpen: false
+    property bool pinned: false
+    property int tab: 0
+
+    readonly property alias hitbox: clipper
+    readonly property alias trigger: trigger
+    readonly property real gusset: Math.max(8, Config.border.rounding)
+    readonly property real gap: 14
+    readonly property real centreX: Math.round(leftEdge + (width - leftEdge - thickness) / 2)
+
+    property real reveal: isOpen ? 1 : 0
+    property real bodyWidth: board.implicitWidth + gap * 2
+    property real bodyHeight: board.implicitHeight + gap * 2
+
+    function open(page: int, pin: bool): void {
+        closeTimer.stop();
+        if (page >= 0)
+            tab = page;
+        isOpen = true;
+        if (pin) {
+            pinned = true;
+            keys.forceActiveFocus();
+        }
+        Weather.touch();
+    }
+
+    function close(): void {
+        closeTimer.stop();
+        pinned = false;
+        isOpen = false;
+    }
+
+    function toggle(page: int): void {
+        if (isOpen && (page < 0 || page === tab))
+            close();
+        else
+            open(page, true);
+    }
+
+    onAvailableChanged: if (!available)
+        close()
+
+    Behavior on reveal {
+        Actuate {}
+    }
+    Behavior on bodyWidth {
+        enabled: root.reveal > 0.99
+        Anim {}
+    }
+    Behavior on bodyHeight {
+        enabled: root.reveal > 0.99
+        Anim {}
+    }
+
+    // all the way down: it knocks against the stop
+    readonly property bool home: reveal >= 1
+    onHomeChanged: if (home)
+        knock.restart()
+
+    Recoil {
+        id: knock
+
+        target: kick
+        axis: "y"
+        amount: 3
+    }
+
+    Timer {
+        id: closeTimer
+
+        interval: 300
+        onTriggered: if (!root.pinned && !triggerHover.hovered && !plateHover.hovered)
+            root.isOpen = false
+    }
+
+    // the strip of frame above the plate that brings it down
+    Item {
+        id: trigger
+
+        x: root.centreX - width / 2
+        y: 0
+        // zero-sized when off, so the input mask lets the top edge through
+        width: visible ? Math.max(240, root.bodyWidth * 0.5) : 0
+        height: visible ? Math.max(4, root.thickness) : 0
+        visible: root.available && Config.dashboard.showOnHover
+
+        HoverHandler {
+            id: triggerHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    root.open(-1, false);
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
+    }
+
+    Item {
+        id: clipper
+
+        x: root.centreX - root.bodyWidth / 2 - root.gusset - 1
+        y: root.thickness - 1
+        width: root.bodyWidth + root.gusset * 2 + 2
+        height: (root.bodyHeight + 2) * Math.min(1, root.reveal)
+        clip: true
+        visible: root.reveal > 0
+
+        HoverHandler {
+            id: plateHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    closeTimer.stop();
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
+
+        Item {
+            id: drawer
+
+            x: 1
+            y: 1 - root.bodyHeight * (1 - Math.min(1, root.reveal))
+            width: root.bodyWidth + root.gusset * 2
+            height: root.bodyHeight
+
+            transform: Translate {
+                id: kick
+            }
+
+            // hides the frame's hairline where the plate joins it
+            Rectangle {
+                y: -1
+                width: parent.width
+                height: 1.5
+                color: Colours.frame
+            }
+
+            MachinedPlate {
+                edge: "top"
+                along: root.bodyWidth
+                out: root.bodyHeight
+                gusset: root.gusset
+                cutStart: 26
+                cutEnd: 12
+                notchAt: 0.22
+                accent: Colours.hazard
+            }
+
+            Board {
+                id: board
+
+                x: root.gusset + root.gap
+                y: root.gap
+                tab: root.tab
+                active: root.reveal > 0
+                onTabRequested: t => root.tab = t
+            }
+        }
+    }
+
+    Item {
+        id: keys
+
+        focus: root.pinned
+        Keys.onPressed: event => {
+            const n = ShellState.dashboardTabs.length;
+            if (event.key === Qt.Key_Escape)
+                root.close();
+            else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab)
+                root.tab = (root.tab + 1) % n;
+            else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab)
+                root.tab = (root.tab + n - 1) % n;
+            else if (event.key >= Qt.Key_1 && event.key < Qt.Key_1 + n)
+                root.tab = event.key - Qt.Key_1;
+            else
+                return;
+            event.accepted = true;
+        }
+    }
+
+    // keep the weather fresh while it's on show
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.isOpen
+        onTriggered: Weather.touch()
+    }
+}

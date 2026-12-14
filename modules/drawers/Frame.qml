@@ -2,10 +2,12 @@ import QtQuick
 import QtQuick.Shapes
 import qs.config
 import qs.services
+import qs.components
 
-// The screen border: solid black outside a rounded inner rectangle, with a
-// hairline along the inner edge and, optionally, the corner brackets with a
-// red pip from the GRUB / Plymouth screens.
+// The screen border: solid black outside an inner rectangle with its corners
+// cut at 45° (border.rounding is the cut), a hairline along the inner edge
+// and, optionally, the corner brackets with a red pip from the GRUB /
+// Plymouth screens.
 Item {
     id: root
 
@@ -15,6 +17,9 @@ Item {
     property color colour: Colours.frame
 
     readonly property rect inner: Qt.rect(leftEdge, thickness, width - leftEdge - thickness, height - thickness * 2)
+    readonly property real cut: Math.min(rounding, inner.width / 2, inner.height / 2)
+    readonly property var innerPath: Geom.box(inner.width, inner.height, cut, cut, cut, cut).map(p => Qt.point(p.x + inner.x, p.y + inner.y))
+    readonly property var edgePath: Geom.box(inner.width + 1, inner.height + 1, cut, cut, cut, cut).map(p => Qt.point(p.x + inner.x - 0.5, p.y + inner.y - 0.5))
 
     Shape {
         anchors.fill: parent
@@ -31,12 +36,8 @@ Item {
                 width: root.width
                 height: root.height
             }
-            PathRectangle {
-                x: root.inner.x
-                y: root.inner.y
-                width: root.inner.width
-                height: root.inner.height
-                radius: root.rounding
+            PathPolyline {
+                path: root.innerPath
             }
         }
 
@@ -45,13 +46,10 @@ Item {
             fillColor: "transparent"
             strokeColor: Colours.edge
             strokeWidth: 1
+            joinStyle: ShapePath.MiterJoin
 
-            PathRectangle {
-                x: root.inner.x - 0.5
-                y: root.inner.y - 0.5
-                width: root.inner.width + 1
-                height: root.inner.height + 1
-                radius: root.rounding + 0.5
+            PathPolyline {
+                path: root.edgePath
             }
         }
     }

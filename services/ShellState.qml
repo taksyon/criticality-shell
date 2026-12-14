@@ -3,12 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.config
 
 // Shell-wide state and the IPC surface:
 //   qs -c criticality ipc call bar toggle
 //   qs -c criticality ipc call bar open session     (or core, audio, ...)
 //   qs -c criticality ipc call bar close
+//   qs -c criticality ipc call dashboard toggle      (or open media, close)
 Singleton {
     id: root
 
@@ -20,6 +22,10 @@ Singleton {
     signal closeRequested
     // the lock screen (modules/lock) listens for this
     signal lockRequested
+    // the dashboard on the focused monitor listens for these; tab -1 keeps
+    // the current one
+    signal dashboardRequested(int tab, bool toggle)
+    signal dashboardCloseRequested
 
     IpcHandler {
         target: "bar"
@@ -35,5 +41,40 @@ Singleton {
         function close(): void {
             root.closeRequested();
         }
+    }
+
+    // criticality-shell ipc call dashboard toggle | open [tab] | close
+    // tab: dashboard, media, performance, weather (or 0-3)
+    IpcHandler {
+        target: "dashboard"
+
+        function toggle(): void {
+            root.dashboardRequested(-1, true);
+        }
+
+        function open(tab: string): void {
+            root.dashboardRequested(root.tabIndex(tab), false);
+        }
+
+        function close(): void {
+            root.dashboardCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:dashboard")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "dashboard"
+        description: "Toggle the dashboard"
+        onPressed: root.dashboardRequested(-1, true)
+    }
+
+    readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather"]
+
+    function tabIndex(tab: string): int {
+        const t = String(tab ?? "").trim().toLowerCase();
+        if (/^[0-9]+$/.test(t))
+            return Math.min(Number(t), dashboardTabs.length - 1);
+        return dashboardTabs.indexOf(t);
     }
 }
