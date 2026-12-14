@@ -53,6 +53,55 @@ Singleton {
             source.audio.muted = !source.audio.muted;
     }
 
+    // Picking a device. WirePlumber only follows a choice it can play to:
+    // an output with nothing plugged in (an empty HDMI port) is passed
+    // over and the old one kept. So check it took; if not, mark it
+    // `refused` for a moment and put the choice back, or audio would jump
+    // to that port whenever something is plugged into it later.
+    property PwNode pending: null
+    property PwNode refused: null
+    property PwNode fallback: null
+
+    function choose(node: PwNode): void {
+        if (!node || node === sink || node === source)
+            return;
+        refused = null;
+        fallback = node.isSink ? sink : source;
+        pending = node;
+        if (node.isSink)
+            Pipewire.preferredDefaultAudioSink = node;
+        else
+            Pipewire.preferredDefaultAudioSource = node;
+        verify.restart();
+    }
+
+    Timer {
+        id: verify
+
+        interval: 1200
+        onTriggered: {
+            const node = root.pending;
+            root.pending = null;
+            if (!node || node === root.sink || node === root.source)
+                return;
+            root.refused = node;
+            if (root.fallback) {
+                if (node.isSink)
+                    Pipewire.preferredDefaultAudioSink = root.fallback;
+                else
+                    Pipewire.preferredDefaultAudioSource = root.fallback;
+            }
+            forget.restart();
+        }
+    }
+
+    Timer {
+        id: forget
+
+        interval: 3500
+        onTriggered: root.refused = null
+    }
+
     function nameOf(node: PwNode): string {
         return node?.description || node?.nickname || node?.name || "—";
     }

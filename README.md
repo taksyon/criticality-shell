@@ -33,11 +33,11 @@ From top to bottom:
 | Entry | What it shows | Hover / click |
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
-| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**; while one is open the rail runs down to it in its colour. | Click to go there, scroll to step; click a special cell to open it or switch to it (again to close it), **+** for a new one |
+| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**; while one is open the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
-| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network and Bluetooth, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. | Panels for each. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume |
+| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network and Bluetooth, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. | Panels for each; the audio panel picks the output device, and its chevron folds out the input devices. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 

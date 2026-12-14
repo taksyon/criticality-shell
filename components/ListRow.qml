@@ -15,6 +15,7 @@ Item {
     property bool active
     property bool busy
     property color accent: Colours.coolant
+    property color trailingColour: active ? accent : Colours.engraving
 
     signal clicked
 
@@ -72,7 +73,7 @@ Item {
             text: root.busy ? "· · ·" : root.trailing
             label: true
             font.pixelSize: Tokens.font.tiny
-            color: root.active ? root.accent : Colours.engraving
+            color: root.trailingColour
         }
     }
 

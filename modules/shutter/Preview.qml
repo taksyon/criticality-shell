@@ -173,12 +173,15 @@ Scope {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                 }
 
+                // outlined like a window (Hyprland's active border is the
+                // accent at 90%), but finer: one device pixel
                 CutBox {
                     anchors.fill: parent
                     tl: 12
                     br: 12
                     color: Colours.alpha(Colours.plate, 0.97)
-                    borderColor: Colours.edgeStrong
+                    borderColor: Colours.alpha(Colours.accent, 0.9)
+                    borderWidth: 1 / win.dpr
                 }
 
                 // ---- header: what it is, how big, and where it is ------

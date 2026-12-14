@@ -333,6 +333,14 @@ Item {
                 dir = notches > 0 ? -1 : 1;
                 notches = 0;
             }
+            // with a special workspace open, through the specials instead
+            // (down the list is next), the way the 3-finger swipe walks them
+            if (root.inSpecial) {
+                const n = root.specials.length;
+                if (n > 1)
+                    Hypr.toggleSpecial(root.specials[(root.specialIndex + dir + n) % n].name);
+                return;
+            }
             const sel = Config.bar.workspaces.showEmpty ? "r" : "e";
             Hypr.focusWorkspace(`${sel}${dir < 0 ? "-" : "+"}1`);
         }
