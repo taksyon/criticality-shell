@@ -120,9 +120,13 @@ Item {
         stripe: 5
     }
 
-    // whole card: the default action, or right-click to dismiss
+    // whole card: the default action, or right-click to dismiss. It stays
+    // where the card started while a swipe slides the card away, so the
+    // pointer doesn't drop off it partway and end the swipe.
     MouseArea {
-        anchors.fill: parent
+        x: -root.travel
+        width: parent.width
+        height: parent.height
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: m => {
