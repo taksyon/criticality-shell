@@ -13,7 +13,8 @@ machined plates rather than rounded cards: stepped chamfers, a keyed notch,
 bolts and a gusset where each one is welded to the frame. They move like
 hardware too, and not all the same hardware: most drawers run out on smooth
 slides or servos, the core monitor catches on a detent and knocks, plant power
-control slams into its stop, and panel lights flicker on.
+control slams into its stop, the dashboard locks into place open and shut,
+and panel lights flicker on.
 
 <p>
   <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active app's name, a seven-segment clock and the SCRAM button">
@@ -32,8 +33,8 @@ From top to bottom:
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber; the special workspace gets an amber **S** cell. | Click to go there, scroll to step, click **S** to toggle the special workspace |
-| `activeWindow` | The app's name, rotated down the bar. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
-| `spacer` | Pushes everything after it to the bottom. | |
+| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
+| `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
 | `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, speaker, mic, network and Bluetooth, plus the battery as a control rod. | Panels for each; scroll a lamp to change volume |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
@@ -236,28 +237,8 @@ hex knob or click a page key to change page with the mouse, or call
 `dashboard next` / `dashboard prev` (global shortcuts `criticality:dashboardNext`
 and `criticality:dashboardPrev`).
 
-To page it with a three-finger swipe, let the swipe change meaning while the
-dashboard is down. The shell maps an empty layer named `criticality-dashboard`
-for exactly that long, so a Hyprland Lua config can watch for it:
-
-```lua
-local function page(step)
-    hl.dispatch(hl.dsp.global(step > 0 and "criticality:dashboardNext" or "criticality:dashboardPrev"))
-end
-local function dashboard_swipe(on)
-    if on then
-        hl.gesture({ fingers = 3, direction = "horizontal", action = "unset" })
-        hl.gesture({ fingers = 3, direction = "left", action = function() page(1) end })
-        hl.gesture({ fingers = 3, direction = "right", action = function() page(-1) end })
-    else
-        hl.gesture({ fingers = 3, direction = "left", action = "unset" })
-        hl.gesture({ fingers = 3, direction = "right", action = "unset" })
-        hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-    end
-end
-hl.on("layer.opened", function(l) if l.namespace == "criticality-dashboard" then dashboard_swipe(true) end end)
-hl.on("layer.closed", function(l) if l.namespace == "criticality-dashboard" then dashboard_swipe(false) end end)
-```
+On a touchpad, swipe two fingers left or right over it to turn the page
+(fingers left for the next one), one page per swipe.
 
 Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
 `dashboard.weather.location` empty, the shell finds you from your public IP

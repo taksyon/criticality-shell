@@ -21,7 +21,19 @@ Item {
 
     required property Item popouts
     readonly property string popoutName: ""
-    readonly property bool shown: column.visibleChildren.length > 0
+    // Which lamps are fitted. `shown` must come from these and not from the
+    // lamps' `visible`: an item inside a hidden one reads as not visible, so
+    // once the whole block was hidden (every lamp off while services were
+    // still starting) it could never show again.
+    readonly property bool capsOn: Config.bar.status.lockKeys && locks.capsLock
+    readonly property bool numOn: Config.bar.status.lockKeys && locks.numLock
+    readonly property bool kbOn: Config.bar.status.kbLayout && Hypr.kbLayout.length > 0
+    readonly property bool audioOn: Config.bar.status.audio && Audio.ready
+    readonly property bool micOn: Config.bar.status.microphone && !!Audio.source?.ready
+    readonly property bool netOn: Config.bar.status.network && Network.devices.length > 0
+    readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
+    readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
+    readonly property bool shown: capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn
 
     function anchorFor(name: string): Item {
         return ({ audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
@@ -50,7 +62,7 @@ Item {
         spacing: 3
 
         Lamp {
-            visible: Config.bar.status.lockKeys && locks.capsLock
+            visible: root.capsOn
             text: "CAPS"
             lit: true
             lampColour: Colours.hazard
@@ -58,7 +70,7 @@ Item {
                 root.popouts.hoverOpen("", null)
         }
         Lamp {
-            visible: Config.bar.status.lockKeys && locks.numLock
+            visible: root.numOn
             text: "NUM"
             lit: true
             lampColour: Colours.coolant
@@ -68,7 +80,7 @@ Item {
         Lamp {
             id: kbLamp
 
-            visible: Config.bar.status.kbLayout && Hypr.kbLayout.length > 0
+            visible: root.kbOn
             text: Hypr.kbLayout
             colour: Colours.label
             onHoveredChanged: if (hovered)
@@ -77,7 +89,7 @@ Item {
         Lamp {
             id: audioLamp
 
-            visible: Config.bar.status.audio && Audio.ready
+            visible: root.audioOn
             icon: Audio.volumeIcon(Audio.volume, Audio.muted)
             lit: Audio.muted
             lampColour: Colours.accent
@@ -96,7 +108,7 @@ Item {
         Lamp {
             id: micLamp
 
-            visible: Config.bar.status.microphone && !!Audio.source?.ready
+            visible: root.micOn
             icon: Audio.sourceMuted ? "mic_off" : "mic"
             lit: Audio.sourceMuted
             lampColour: Colours.hazard
@@ -107,7 +119,7 @@ Item {
         Lamp {
             id: netLamp
 
-            visible: Config.bar.status.network && Network.devices.length > 0
+            visible: root.netOn
             icon: Network.icon
             lit: !Network.connected
             alarm: Network.wifiEnabled && !Network.connected
@@ -121,7 +133,7 @@ Item {
             readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
             readonly property bool anyConnected: Bluetooth.devices.values.some(d => d.connected)
 
-            visible: Config.bar.status.bluetooth && !!adapter
+            visible: root.btOn
             icon: !adapter?.enabled ? "bluetooth_disabled" : anyConnected ? "bluetooth_connected" : "bluetooth"
             colour: !adapter?.enabled ? Colours.engraving : anyConnected ? Colours.coolant : Colours.label
             onClicked: if (adapter)
@@ -132,7 +144,7 @@ Item {
         BatteryRod {
             id: battery
 
-            visible: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
+            visible: root.batteryOn
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen("battery", battery)
         }

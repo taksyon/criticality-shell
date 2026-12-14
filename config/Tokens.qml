@@ -83,6 +83,16 @@ Singleton {
                     knockAt: 0.6,
                     amount: 2.5
                 },
+                // locking in: runs almost the whole way, catches just short
+                // of the end, then snaps the last few percent into the lock
+                // with the knock. Used both ways by the dashboard, so it
+                // locks open and locks shut.
+                lock: {
+                    curve: [0.2, 0, 0.32, 0.93, 0.56, 0.93, 0.62, 0.93, 0.68, 0.93, 0.76, 0.93, 0.86, 0.93, 0.92, 0.955, 1, 1],
+                    duration: 480 * speed,
+                    knockAt: 1,
+                    amount: 3
+                },
                 // a heavy ram: gathers speed the whole way and slams the stop
                 ram: {
                     curve: [0.5, 0, 0.82, 0.55, 1, 1],

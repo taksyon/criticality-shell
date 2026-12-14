@@ -17,6 +17,9 @@ Item {
     required property ShellScreen screen
     required property HyprlandMonitor monitor
     required property Item popouts
+    // the active window's legend takes the bar's free length itself (so it
+    // can sit centred in it); then the spacer has nothing left to fill
+    readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
 
     // the item a popout should line up with, for popouts opened over IPC
     function anchorFor(name: string): Item {
@@ -51,10 +54,13 @@ Item {
                 required property string modelData
 
                 Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: modelData === "spacer"
+                readonly property bool fills: modelData === "spacer" ? !root.legendFills : modelData === "activeWindow"
+
+                Layout.fillHeight: fills
                 Layout.preferredWidth: item?.implicitWidth ?? 0
                 Layout.preferredHeight: modelData === "spacer" ? -1 : item?.implicitHeight ?? 0
-                visible: item?.shown ?? true
+                // an idle spacer is dropped, so it adds no gap either
+                visible: (item?.shown ?? true) && (modelData !== "spacer" || fills)
 
                 sourceComponent: {
                     switch (modelData) {

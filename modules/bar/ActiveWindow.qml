@@ -5,9 +5,11 @@ import qs.config
 import qs.services
 import qs.components
 
-// The focused window's app, written down the bar like a panel legend in
-// teal capitals. Only the name: a title can be any length and would push the
-// rest of the bar off the screen. Hover for the title and details.
+// The focused window's app, written up the bar like a panel legend in teal
+// capitals, reading bottom to top. Only the name: a title can be any length.
+// The entry takes the bar's free length (Bar.qml) and the legend sits centred
+// in it, so a longer name never moves anything else. Hover the legend for
+// the title and details.
 Item {
     id: root
 
@@ -29,42 +31,50 @@ Item {
     readonly property bool empty: !window
     readonly property int maxLength: Config.bar.activeWindow.maxLength
 
+    // as long as the text, but never more than maxLength or the room there is
+    readonly property real textLength: Math.max(0, Math.min(maxLength, height - 24, empty ? idle.implicitWidth : name.implicitWidth))
+
     implicitWidth: Tokens.bar.inner
-    implicitHeight: (empty ? idle.implicitWidth : Math.min(maxLength, name.implicitWidth)) + 14
+    implicitHeight: 40
 
-    Behavior on implicitHeight {
-        Anim {}
-    }
-
-    // a short coolant tick marks the start of the legend
-    Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 0
-        width: 10
-        height: 2
-        color: root.empty ? Colours.surface2 : Colours.coolant
+    // the pointer crossing the empty bar round the legend closes hover popouts
+    HoverHandler {
+        onHoveredChanged: if (hovered && !legendHover.hovered)
+            root.popouts.hoverOpen("", null)
     }
 
     Item {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 10
-        width: name.height
-        height: Math.min(root.maxLength, name.implicitWidth)
+        id: legend
+
+        anchors.centerIn: parent
+        width: Math.max(name.height, 10)
+        height: root.textLength + 10
+
+        Behavior on height {
+            Anim {}
+        }
+
+        HoverHandler {
+            id: legendHover
+
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen(root.empty ? "" : root.popoutName, legend)
+        }
 
         Txt {
             id: name
 
             visible: !root.empty
-            // rotate a horizontal legend a quarter turn, reading top to bottom
+            // a horizontal legend turned a quarter left, reading upwards
             transform: [
                 Rotation {
-                    angle: 90
+                    angle: -90
                 },
                 Translate {
-                    x: name.height
+                    y: name.width
                 }
             ]
-            width: Math.min(implicitWidth, root.maxLength)
+            width: root.textLength
             elide: Text.ElideRight
             text: root.appName
             color: Colours.coolant
@@ -77,12 +87,13 @@ Item {
             id: idle
 
             visible: root.empty
+            x: (name.height - height) / 2
             transform: [
                 Rotation {
-                    angle: 90
+                    angle: -90
                 },
                 Translate {
-                    x: idle.height
+                    y: idle.width
                 }
             ]
             text: "NO LOAD"
@@ -90,10 +101,14 @@ Item {
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
         }
-    }
 
-    HoverHandler {
-        onHoveredChanged: if (hovered)
-            root.popouts.hoverOpen(root.empty ? "" : root.popoutName, root)
+        // a short coolant tick marks where the legend starts, at its foot
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            width: 10
+            height: 2
+            color: root.empty ? Colours.surface2 : Colours.coolant
+        }
     }
 }

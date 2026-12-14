@@ -161,27 +161,6 @@ PanelWindow {
         available: Config.dashboard.enabled && !win.fullscreen
     }
 
-    // An empty layer that exists only while this screen's dashboard is down.
-    // Hyprland sees it come and go (layer.opened / layer.closed, namespace
-    // criticality-dashboard), so a config can turn the three-finger swipe
-    // into page turns for as long as the dashboard is open.
-    LazyLoader {
-        active: dash.isOpen
-
-        PanelWindow {
-            screen: win.screen
-            color: "transparent"
-            implicitWidth: 1
-            implicitHeight: 1
-            mask: Region {}
-            exclusionMode: ExclusionMode.Ignore
-            anchors.top: true
-            anchors.left: true
-            WlrLayershell.namespace: "criticality-dashboard"
-            WlrLayershell.layer: WlrLayer.Background
-        }
-    }
-
     Shortcut {
         enabled: popouts.pinned
         sequence: "Escape"

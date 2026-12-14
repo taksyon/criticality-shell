@@ -28,7 +28,8 @@ Item {
     readonly property real gap: 14
     readonly property real centreX: Math.round(leftEdge + (width - leftEdge - thickness) / 2)
 
-    property real reveal: isOpen ? 1 : 0
+    // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
+    property real reveal: 0
     property real bodyWidth: board.implicitWidth + gap * 2
     property real bodyHeight: board.implicitHeight + gap * 2
 
@@ -66,9 +67,48 @@ Item {
     onAvailableChanged: if (!available)
         close()
 
-    Behavior on reveal {
-        Actuate {}
+    // It locks open and locks shut: the same stroke both ways, catching just
+    // short of the end and snapping in with a knock (Tokens.anim.strokes.lock).
+    onIsOpenChanged: drive()
+
+    property real knockProgress: -1
+    property bool knocked: false
+
+    function drive(): void {
+        const m = Tokens.anim.strokes.lock;
+        stroke.stop();
+        stroke.from = reveal;
+        stroke.to = isOpen ? 1 : 0;
+        const distance = Math.abs(stroke.to - stroke.from);
+        stroke.duration = Math.max(60, m.duration * distance);
+        stroke.easing.bezierCurve = m.curve;
+        // the knock pushes back against the way it was going
+        knock.amount = isOpen ? m.amount : -m.amount;
+        knockProgress = distance > 0.2 ? m.knockAt : -1;
+        knocked = false;
+        stroke.start();
     }
+
+    function checkKnock(): void {
+        if (knocked || knockProgress < 0 || stroke.to === stroke.from)
+            return;
+        const progress = (reveal - stroke.from) / (stroke.to - stroke.from);
+        if (progress >= knockProgress - 0.002) {
+            knocked = true;
+            knock.restart();
+        }
+    }
+
+    NumberAnimation {
+        id: stroke
+
+        target: root
+        property: "reveal"
+        easing.type: Easing.BezierSpline
+        onFinished: root.checkKnock()
+    }
+    onRevealChanged: if (stroke.running)
+        checkKnock()
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99
         Anim {}
@@ -77,11 +117,6 @@ Item {
         enabled: root.reveal > 0.99
         Anim {}
     }
-
-    // all the way down: it knocks against the stop
-    readonly property bool home: reveal >= 1
-    onHomeChanged: if (home)
-        knock.restart()
 
     Recoil {
         id: knock
@@ -182,6 +217,51 @@ Item {
                 tab: root.tab
                 active: root.reveal > 0
                 onTabRequested: t => root.tab = t
+            }
+
+            // A two-finger horizontal swipe on the touchpad (or a tilt wheel)
+            // turns the page: fingers to the left for the next one. It
+            // arrives as horizontal scrolling; this sits on top, takes only
+            // that, and lets every other wheel and click through. One page
+            // per swipe: the swipe has to stop before it can turn another.
+            MouseArea {
+                id: swipe
+
+                property real travel: 0
+                property bool spent: false
+
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+
+                onWheel: w => {
+                    if (Math.abs(w.angleDelta.x) <= Math.abs(w.angleDelta.y)) {
+                        w.accepted = false;
+                        return;
+                    }
+                    swipeRest.restart();
+                    if (spent)
+                        return;
+                    const d = w.pixelDelta.x !== 0 ? w.pixelDelta.x : w.angleDelta.x;
+                    // a positive delta is the fingers going left, unless the
+                    // system scrolls "naturally" and says so (inverted)
+                    const left = (d > 0) !== w.inverted;
+                    travel += left ? Math.abs(d) : -Math.abs(d);
+                    if (Math.abs(travel) >= 90) {
+                        // a swipe stops at the first and last page
+                        root.tab = Math.max(0, Math.min(ShellState.dashboardTabs.length - 1, root.tab + (travel > 0 ? 1 : -1)));
+                        spent = true;
+                    }
+                }
+
+                Timer {
+                    id: swipeRest
+
+                    interval: 220
+                    onTriggered: {
+                        swipe.travel = 0;
+                        swipe.spent = false;
+                    }
+                }
             }
         }
     }

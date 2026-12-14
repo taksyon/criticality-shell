@@ -8,8 +8,8 @@ import qs.components
 
 // The dashboard's face: a selector along the top (a hex-nut rotary switch,
 // latching keys, and a carriage that runs along a rail to the chosen one),
-// then the pages behind a shutter. Pages stand side by side and the strip is
-// driven across, so changing page is a stroke, not a fade.
+// then the pages behind a shutter. Pages stand side by side and the strip
+// glides across, smooth and without a knock, so it can follow a swipe.
 Item {
     id: root
 
@@ -50,7 +50,7 @@ Item {
             property real angle: angleFor
 
             Behavior on angle {
-                Actuate { duration: Tokens.anim.normal * 1.4 }
+                Glide {}
             }
 
             // detent marks, one per page
@@ -180,7 +180,7 @@ Item {
             color: Colours.accent
 
             Behavior on x {
-                Actuate { duration: Tokens.anim.normal * 1.4 }
+                Glide {}
             }
         }
 
@@ -216,7 +216,7 @@ Item {
         clip: true
 
         Behavior on height {
-            Anim {}
+            Glide {}
         }
 
         Item {
@@ -225,7 +225,7 @@ Item {
             x: -root.tab * (root.pageWidth + root.pageGap)
 
             Behavior on x {
-                Actuate {}
+                Glide {}
             }
 
             OverviewPage {

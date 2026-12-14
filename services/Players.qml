@@ -16,9 +16,21 @@ Singleton {
     readonly property int index: active ? list.indexOf(active) : -1
     readonly property bool playing: !!active?.isPlaying
 
-    // seconds; Quickshell only re-reads the position when asked to
-    readonly property real position: active?.position ?? 0
-    readonly property real length: active?.lengthSupported ? active.length : 0
+    // The source's own clock, in seconds. Quickshell only re-reads the
+    // position when asked to (the timer below).
+    readonly property real rawPosition: active?.position ?? 0
+    readonly property real rawLength: active?.lengthSupported ? active.length : 0
+
+    // Where the current track starts on that clock. Normally 0, but some
+    // web players run every track through one media element, so the
+    // position and length Firefox passes on count from the start of the
+    // session (Apple Music's site: a 4 minute song at 33:02 of 35:00). When
+    // the track changes we see where the clock was and count from there.
+    property real trackStart: 0
+    property real trackChangedAt: 0
+
+    readonly property real position: Math.max(0, rawPosition - trackStart)
+    readonly property real length: Math.max(0, rawLength - trackStart)
     // Some sources have no timecode: Firefox, for a site that doesn't tell
     // it, reports position 0 and no length, and Quickshell then counts up
     // from when playback started. Show no time for those, and don't seek.
@@ -34,7 +46,36 @@ Singleton {
 
     function seekTo(fraction: real): void {
         if (seekable)
-            active.position = Math.max(0, Math.min(1, fraction)) * length;
+            active.position = trackStart + Math.max(0, Math.min(1, fraction)) * length;
+    }
+
+    onActiveChanged: trackStart = 0
+
+    Connections {
+        target: root.active
+
+        function onPostTrackChanged(): void {
+            root.trackStart = 0;
+            root.trackChangedAt = Date.now();
+            settle.restart();
+        }
+    }
+
+    // a moment after a track change, once the position has caught up: if
+    // the clock didn't go back to zero, the track starts where it was
+    Timer {
+        id: settle
+
+        interval: 1200
+        onTriggered: {
+            const p = root.active;
+            if (!p)
+                return;
+            const played = p.isPlaying ? (Date.now() - root.trackChangedAt) / 1000 * (p.rate || 1) : 0;
+            const start = p.position - played;
+            // only a clear offset that leaves a plausible track after it
+            root.trackStart = start > 3 && root.rawLength - start >= 20 ? start : 0;
+        }
     }
 
     // the position and length as the counters show them
@@ -53,6 +94,12 @@ Singleton {
         interval: 500
         repeat: true
         running: root.playing
-        onTriggered: root.active?.positionChanged()
+        onTriggered: {
+            root.active?.positionChanged();
+            // the clock went back below the track start (a stale position
+            // was read, or the source reset): it has no offset after all
+            if (root.trackStart > 0 && root.rawPosition < root.trackStart - 1)
+                root.trackStart = 0;
+        }
     }
 }
