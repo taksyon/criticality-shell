@@ -183,6 +183,16 @@ Item {
                 height: parent.height
                 color: Colours.frame
             }
+            // and keeps the frame's own column the frame's colour while the
+            // plate moves: its knock at the end stop would otherwise push
+            // the plate's edge into the frame for an instant (a grey strip)
+            Rectangle {
+                z: 10
+                x: root.frameEdge - clipper.x - drawer.x - kick.x
+                width: 1
+                height: parent.height
+                color: Colours.frame
+            }
 
             MachinedPlate {
                 edge: "right"

@@ -356,7 +356,7 @@ the app and when, the summary and body, the app's picture, and its actions
 as keys. A rod along the bottom runs down until it goes back in
 (`notifications.timeout`, or as long as the app asks); the pointer on it
 holds it. Click it for the app's default action (opening the chat, say); the
-cross or a right-click dismisses it. Critical ones come under hazard
+cross, a right-click or a two-finger swipe to the right dismisses it. Critical ones come under hazard
 striping and stay until dismissed.
 
 Everything goes in the **event log** too, a tall plate out of the right side
@@ -381,16 +381,27 @@ crit-shell ipc call notifs silence      # silence, or unsilence
 
 The glyph register comes up out of the bottom frame where the launcher does,
 with the global shortcut `criticality:emoji` or
-`crit-shell ipc call emoji toggle`. Type to search by name or keyword
-(`lol`, `tada`, `us` for the flag); the arrows pick, Tab jumps a group, and
-Enter puts the emoji in the window you were typing in, with `wtype`, and on
-the clipboard. Shift+Enter (or Shift+click) only copies it. The keys along
-the top jump to a group, the clock key to the ones you used lately, and the
-swatches set the skin tone for emoji that take one; both are remembered.
+`crit-shell ipc call emoji toggle`. It holds two tables, EMOJI and SYMBOLS
+(Ctrl+Tab switches), and opens on the one you used last;
+`criticality:symbols` or `ipc call emoji symbols` opens it on the symbols.
+Type to search by name or keyword (`lol`, `tada`, `us` for the flag,
+`infinity`, `rightwards`); the arrows pick, Tab jumps a group, and Enter
+puts the pick in the window you were typing in, with `wtype`, and on the
+clipboard. Shift+Enter (or Shift+click) only copies it. The keys along the
+top jump to a group; the clock key, first, to the ones you used lately in
+that table, which is where it opens. The swatches set the skin tone for
+emoji that take one. Recent picks, the tone and the table are remembered.
 
-The table, `assets/emoji.tsv`, is every fully-qualified emoji in Unicode 17
-with CLDR's English keywords, built by `tools/gen-emoji.py` (run it to
-update; it says how).
+The tables are built by scripts in `tools/` (run one to update its table;
+it says how):
+
+- `assets/emoji.tsv` (`gen-emoji.py`): every fully-qualified emoji in
+  Unicode 17 with CLDR's English keywords, drawn in Noto Color Emoji.
+- `assets/symbols.tsv` (`gen-symbols.py`): about 1,800 Unicode symbols in
+  13 groups (arrows, maths, Greek, Latin letters with accents, currency,
+  punctuation, letterlike, numbers and fractions, technical, box drawing,
+  shapes, miscellaneous symbols, dingbats), named from Unicode with CLDR's
+  keywords, and only those DejaVu draws, which they're drawn in.
 
 ## Level gauges
 
@@ -539,6 +550,7 @@ crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call emoji toggle        # the emoji picker
+crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 ```
 

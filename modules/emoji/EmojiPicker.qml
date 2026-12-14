@@ -5,13 +5,15 @@ import qs.config
 import qs.services
 import qs.components
 
-// The glyph register: an emoji picker on a plate driven up out of the
-// bottom frame, where the launcher comes out. Type to search (names and
-// CLDR keywords), arrows pick, Enter puts it in the window you were typing
-// in (and on the clipboard), Shift+Enter only copies; Escape or a click
-// elsewhere puts it away. The keys along the top jump to a group; the
-// swatches set the skin tone. Opened with criticality:emoji or
-// `ipc call emoji toggle`.
+// The glyph register: an emoji and Unicode symbol picker on a plate driven
+// up out of the bottom frame, where the launcher comes out. EMOJI / SYMBOLS
+// (or Ctrl+Tab) switch tables; it opens on the one used last. Type to search
+// (names and CLDR keywords), arrows pick, Enter puts it in the window you
+// were typing in (and on the clipboard), Shift+Enter only copies; Escape or
+// a click elsewhere puts it away. The keys along the top jump to a group,
+// the clock key to the recent ones (where it opens); the swatches set the
+// skin tone. Opened with criticality:emoji / criticality:symbols or
+// `ipc call emoji toggle` / `ipc call emoji symbols`.
 Item {
     id: root
 
@@ -19,6 +21,10 @@ Item {
     required property real thickness
 
     property bool isOpen: false
+    // the table on show: "emoji" or "symbols"
+    readonly property string mode: Emoji.mode
+    readonly property bool symbols: mode === "symbols"
+    readonly property var reg: Emoji.register(mode)
     readonly property alias hitbox: clipper
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
@@ -63,7 +69,10 @@ Item {
         return results[i]?.group ?? -2;
     }
 
-    function open(): void {
+    // `m`: the table to open on; "" keeps the last one
+    function open(m: string): void {
+        if (m)
+            Emoji.setMode(m);
         search.text = "";
         refresh();
         isOpen = true;
@@ -75,21 +84,30 @@ Item {
         isOpen = false;
     }
 
-    function toggle(): void {
-        if (isOpen)
+    // `m` as for open; asked for the other table while open, it switches
+    function toggle(m: string): void {
+        if (isOpen && (!m || m === mode))
             close();
+        else if (isOpen)
+            setMode(m);
         else
-            open();
+            open(m);
+    }
+
+    function setMode(m: string): void {
+        Emoji.setMode(m);
+        refresh();
+        search.forceActiveFocus();
     }
 
     function refresh(): void {
         if (searching) {
             recentCount = 0;
-            results = Emoji.query(search.text);
+            results = reg.query(search.text);
         } else {
-            const recent = Emoji.recentEntries();
+            const recent = reg.recentEntries();
             recentCount = recent.length;
-            results = [...recent, ...Emoji.entries];
+            results = [...recent, ...reg.entries];
         }
         grid.currentIndex = results.length > 0 ? 0 : -1;
         grid.positionViewAtBeginning();
@@ -112,13 +130,13 @@ Item {
     function jump(group: int): void {
         if (searching)
             search.text = "";
-        const i = group < 0 ? 0 : recentCount + (Emoji.groupStart[group] ?? 0);
+        const i = group < 0 ? 0 : recentCount + (reg.groupStart[group] ?? 0);
         grid.positionViewAtIndex(i, GridView.Beginning);
         grid.currentIndex = i;
     }
 
     Connections {
-        target: Emoji
+        target: root.reg
 
         function onEntriesChanged(): void {
             if (root.isOpen)
@@ -164,6 +182,16 @@ Item {
                 height: 1.5
                 color: Colours.frame
             }
+            // and keeps the frame's own row the frame's colour while the
+            // plate moves: its knock at the end stop would otherwise push
+            // the plate's edge into the frame for an instant (a grey strip)
+            Rectangle {
+                z: 10
+                y: root.frameEdge - clipper.y - drawer.y - kick.y
+                width: parent.width
+                height: 1
+                color: Colours.frame
+            }
 
             MachinedPlate {
                 edge: "bottom"
@@ -195,11 +223,12 @@ Item {
                     id: header
 
                     width: parent.width
-                    height: 20
+                    height: 26
 
                     Rectangle {
                         width: 3
-                        height: parent.height
+                        height: 20
+                        anchors.verticalCenter: parent.verticalCenter
                         color: Colours.uranium
                     }
                     Txt {
@@ -210,13 +239,39 @@ Item {
                         font.pixelSize: Tokens.font.body
                         font.letterSpacing: Tokens.font.trackingWide
                     }
-                    Txt {
+                    Row {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Emoji.entries.length + " GLYPHS"
-                        label: true
-                        color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        spacing: 6
+
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            rightPadding: 6
+                            text: root.reg.entries.length + " GLYPHS"
+                            label: true
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Key {
+                            width: 84
+                            height: 26
+                            text: "EMOJI"
+                            fontSize: Tokens.font.tiny
+                            latch: true
+                            lit: !root.symbols
+                            lamp: Colours.uranium
+                            onClicked: root.setMode("emoji")
+                        }
+                        Key {
+                            width: 84
+                            height: 26
+                            text: "SYMBOLS"
+                            fontSize: Tokens.font.tiny
+                            latch: true
+                            lit: root.symbols
+                            lamp: Colours.uranium
+                            onClicked: root.setMode("symbols")
+                        }
                     }
                 }
 
@@ -286,6 +341,8 @@ Item {
                             const shift = event.modifiers & Qt.ShiftModifier;
                             if (event.key === Qt.Key_Escape)
                                 root.close();
+                            else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
+                                root.setMode(root.symbols ? "emoji" : "symbols");
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 root.pick(grid.currentIndex, !shift);
                             else if (event.key === Qt.Key_Right || (ctrl && event.key === Qt.Key_L))
@@ -297,7 +354,7 @@ Item {
                             else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
                                 root.move(-root.columns);
                             else if (event.key === Qt.Key_Tab)
-                                root.jump(Math.min(Emoji.groups.length - 1, Math.max(-1, root.groupAtTop) + 1));
+                                root.jump(Math.min(root.reg.groups.length - 1, Math.max(-1, root.groupAtTop) + 1));
                             else if (event.key === Qt.Key_Backtab)
                                 root.jump(Math.max(root.recentCount > 0 ? -1 : 0, root.groupAtTop - 1));
                             else if (event.key === Qt.Key_PageDown)
@@ -343,8 +400,9 @@ Item {
                     Row {
                         spacing: 4
 
+                        // the recent ones: where the register opens
                         Key {
-                            visible: root.recentCount > 0 || Emoji.recent.length > 0
+                            enabled: root.reg.recent.length > 0
                             width: 38
                             height: 34
                             icon: "history"
@@ -355,15 +413,19 @@ Item {
                             onClicked: root.jump(-1)
                         }
                         Repeater {
-                            model: Emoji.groups
+                            model: root.reg.groups
 
+                            // emoji groups by an icon, symbol groups by one
+                            // of their own
                             Key {
                                 required property string modelData
                                 required property int index
 
                                 width: 38
                                 height: 34
-                                icon: root.groupIcons[modelData] ?? "category"
+                                icon: root.symbols ? "" : root.groupIcons[modelData] ?? "category"
+                                text: root.symbols ? root.reg.legends[index] ?? "" : ""
+                                fontSize: Tokens.font.px(16)
                                 iconSize: 17
                                 latch: true
                                 lit: root.groupAtTop === index
@@ -374,6 +436,7 @@ Item {
                     }
 
                     Row {
+                        visible: !root.symbols
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 4
@@ -459,7 +522,7 @@ Item {
                     Txt {
                         anchors.centerIn: parent
                         visible: root.results.length === 0
-                        text: Emoji.loaded ? "NO GLYPH ON FILE" : "REGISTER UNAVAILABLE"
+                        text: root.reg.loaded ? "NO GLYPH ON FILE" : "REGISTER UNAVAILABLE"
                         label: true
                         font.pixelSize: Tokens.font.small
                         color: Colours.engraving
@@ -483,8 +546,9 @@ Item {
                         width: 34
                         horizontalAlignment: Text.AlignHCenter
                         text: footer.current ? Emoji.shown(footer.current) : ""
-                        font.family: Emoji.fontFamily
+                        font.family: root.symbols ? Tokens.font.sans : Emoji.fontFamily
                         font.pixelSize: 26
+                        color: Colours.bright
                     }
                     Column {
                         x: big.width + 10
@@ -564,8 +628,9 @@ Item {
         Text {
             anchors.centerIn: parent
             text: Emoji.shown(cellItem.modelData)
-            font.family: Emoji.fontFamily
-            font.pixelSize: Math.round(root.cell * 0.56)
+            font.family: root.symbols ? Tokens.font.sans : Emoji.fontFamily
+            font.pixelSize: Math.round(root.cell * (root.symbols ? 0.5 : 0.56))
+            color: cellItem.current ? Colours.bright : Colours.text
         }
         MouseArea {
             id: mouse

@@ -10,9 +10,11 @@ import qs.components
 // One notification as an annunciator card: a lamp strip down the left in
 // the urgency's colour (critical: red, under a band of hazard striping),
 // the app and when, the summary and body, the app's picture, and its
-// actions as keys. Click it for the app's default action; the cross or a
-// right-click dismisses it. In a popup (`popup`) a rod along the bottom
-// runs down until it goes, and the pointer on it holds it.
+// actions as keys. Click it for the app's default action; the cross, a
+// right-click or a two-finger swipe to the right dismisses it (the card
+// follows the fingers, and springs back if let go short). In a popup
+// (`popup`) a rod along the bottom runs down until it goes, and the pointer
+// on it holds it.
 Item {
     id: root
 
@@ -26,6 +28,51 @@ Item {
     readonly property string imageSource: Notifs.iconSource(entry.image)
 
     implicitHeight: body.y + body.height + 12
+
+    // how far a two-finger swipe has pushed it right
+    property real travel: 0
+    property bool swiping: false
+    property bool gone: false
+
+    transform: Translate {
+        x: root.travel
+    }
+    opacity: 1 - 0.6 * Math.min(1, root.travel / Math.max(1, root.width))
+
+    Behavior on travel {
+        enabled: !root.swiping
+        Anim {
+            duration: Tokens.anim.normal
+        }
+    }
+
+    // A horizontal two-finger scroll (natural scrolling: fingers right is a
+    // positive delta). A third of the card's width dismisses it.
+    function swipe(w): void {
+        if (gone)
+            return;
+        const d = w.pixelDelta.x !== 0 ? w.pixelDelta.x : w.angleDelta.x / 8;
+        swiping = true;
+        settle.restart();
+        travel = Math.max(0, travel + d);
+        if (travel > width / 3) {
+            gone = true;
+            swiping = false;
+            travel = width;
+            Notifs.dismiss(entry);
+        }
+    }
+
+    Timer {
+        id: settle
+
+        interval: 160
+        onTriggered: {
+            root.swiping = false;
+            if (!root.gone)
+                root.travel = 0;
+        }
+    }
 
     function age(t: real): string {
         const s = Math.max(0, Math.floor((now - t) / 1000));
@@ -83,6 +130,14 @@ Item {
                 root.entry.activate();
             else
                 Notifs.dismiss(root.entry);
+        }
+        // sideways is a swipe; up and down scroll the log under it
+        onWheel: w => {
+            if (Math.abs(w.angleDelta.x) <= Math.abs(w.angleDelta.y)) {
+                w.accepted = false;
+                return;
+            }
+            root.swipe(w);
         }
     }
 

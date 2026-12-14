@@ -16,7 +16,7 @@ import qs.config
 //   qs -c criticality ipc call controls toggle       (or open, close)
 //   qs -c criticality ipc call record toggle         (or start, stop)
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
-//   qs -c criticality ipc call emoji toggle          (or open, close)
+//   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
 //   qs -c criticality ipc call brightness up         (or down, set 40)
 Singleton {
@@ -44,8 +44,9 @@ Singleton {
     // the control panel on the focused monitor
     signal controlsRequested(bool toggle)
     signal controlsCloseRequested
-    // the emoji picker on the focused monitor
-    signal emojiRequested(bool toggle)
+    // the emoji picker on the focused monitor; mode "emoji", "symbols", or
+    // "" for the table used last
+    signal emojiRequested(bool toggle, string mode)
     signal emojiCloseRequested
     // the notification log on the focused monitor
     signal logRequested(bool toggle)
@@ -154,15 +155,19 @@ Singleton {
         onPressed: root.controlsRequested(true)
     }
 
-    // criticality-shell ipc call emoji toggle | open | close
+    // criticality-shell ipc call emoji toggle | open | close | symbols
     IpcHandler {
         target: "emoji"
 
         function toggle(): void {
-            root.emojiRequested(true);
+            root.emojiRequested(true, "");
         }
         function open(): void {
-            root.emojiRequested(false);
+            root.emojiRequested(false, "");
+        }
+        // open (or switch to) the Unicode symbols; again to close
+        function symbols(): void {
+            root.emojiRequested(true, "symbols");
         }
         function close(): void {
             root.emojiCloseRequested();
@@ -174,7 +179,13 @@ Singleton {
         appid: "criticality"
         name: "emoji"
         description: "Toggle the emoji picker"
-        onPressed: root.emojiRequested(true)
+        onPressed: root.emojiRequested(true, "")
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "symbols"
+        description: "Open the picker on the Unicode symbols"
+        onPressed: root.emojiRequested(true, "symbols")
     }
 
     // the notification log (the name Caelestia gives its sidebar), and

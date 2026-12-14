@@ -258,12 +258,13 @@ panel and on the bar lamp, not a setting here; it's kept across restarts.
 
 ## emoji
 
-The emoji picker (`criticality:emoji`, or `crit-shell ipc call emoji toggle`).
+The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
+`crit-shell ipc call emoji toggle`).
 
 | Key | Default | What it does |
 |---|---|---|
-| `type` | `true` | Type the emoji into the window you were typing in, with `wtype`, as well as copying it. `false` only copies it to the clipboard. |
-| `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. |
+| `type` | `true` | Type the pick into the window you were typing in, with `wtype`, as well as copying it. `false` only copies it to the clipboard. |
+| `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. Symbols are drawn in `appearance.sansFont`. |
 
 ## Example
 

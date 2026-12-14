@@ -242,7 +242,7 @@ PanelWindow {
             controls.close();
         }
 
-        function onEmojiRequested(toggle: bool): void {
+        function onEmojiRequested(toggle: bool, mode: string): void {
             if (!win.focused || win.fullscreen) {
                 emoji.close();
                 return;
@@ -250,9 +250,11 @@ PanelWindow {
             popouts.close();
             launcher.close();
             if (toggle)
-                emoji.toggle();
+                emoji.toggle(mode);
             else if (!emoji.isOpen)
-                emoji.open();
+                emoji.open(mode);
+            else if (mode)
+                emoji.setMode(mode);
         }
 
         function onEmojiCloseRequested(): void {
