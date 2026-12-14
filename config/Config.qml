@@ -146,6 +146,8 @@ Singleton {
             // the app launcher out of the bottom of the frame
             property JsonObject launcher: JsonObject {
                 property bool enabled: true
+                // a lit slot in the bottom frame: click it, or drag it up
+                property bool handle: true
                 // rows on show before the list scrolls
                 property int shown: 7
                 // runs apps marked Terminal=true; the app's command is appended

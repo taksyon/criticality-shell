@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import qs.config
@@ -11,7 +12,8 @@ import qs.components
 // search line and the installed applications. Type to search; arrows, Tab
 // or Ctrl+J/K pick; Enter launches; Escape (or a click elsewhere) puts it
 // away. The apps launched most come first. Opened with the global shortcut
-// criticality:launcher or `ipc call launcher toggle`.
+// criticality:launcher, `ipc call launcher toggle`, or from the lit slot in
+// the bottom frame below it: click it, or take hold and drag the plate up.
 Item {
     id: root
 
@@ -20,6 +22,7 @@ Item {
 
     property bool isOpen: false
     readonly property alias hitbox: clipper
+    readonly property alias handle: handle
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
     readonly property real frameEdge: height - thickness
@@ -38,11 +41,59 @@ Item {
     function open(): void {
         if (!Config.launcher.enabled)
             return;
-        search.text = "";
-        refresh();
+        prepare();
         isOpen = true;
         search.forceActiveFocus();
         strike.restart();
+    }
+
+    // a fresh search, ready to come out
+    function prepare(): void {
+        search.text = "";
+        refresh();
+        pointerAt = null;
+    }
+
+    // Where the pointer was last seen over the list, on screen. Qt sends
+    // hover moves when the plate slides under a pointer that's standing
+    // still; only a real move should pick a row.
+    property var pointerAt: null
+
+    function pointerMoved(p: point): bool {
+        const was = pointerAt;
+        pointerAt = p;
+        return was !== null && (Math.abs(p.x - was.x) >= 1 || Math.abs(p.y - was.y) >= 1);
+    }
+
+    // Dragged by hand from the slot: the plate follows the pointer, and on
+    // letting go it drives the rest of the way out, or back in, whichever is
+    // nearer (or wherever it was flung).
+    property bool dragging: false
+
+    function beginDrag(): void {
+        if (!Config.launcher.enabled)
+            return;
+        if (!isOpen && reveal < 0.01)
+            prepare();
+        driver.halt();
+        dragging = true;
+    }
+
+    function dragTo(r: real): void {
+        if (dragging)
+            reveal = Math.max(0, Math.min(1, r));
+    }
+
+    function endDrag(velocity: real): void {
+        if (!dragging)
+            return;
+        dragging = false;
+        // velocity in reveal per second, upwards positive
+        const out = Math.abs(velocity) > 1.2 ? velocity > 0 : reveal > 0.3;
+        isOpen = out;
+        driver.drive();
+        if (out)
+            search.forceActiveFocus();
     }
 
     function close(): void {
@@ -87,12 +138,187 @@ Item {
     }
 
     Drive {
+        id: driver
+
         target: root
         open: root.isOpen
         stroke: Tokens.anim.launcherStroke
         kick: kick
         axis: "y"
         outward: -1
+    }
+
+    // The slot in the bottom frame: a lit strip with a glow above it, slowly
+    // breathing, brighter under the pointer. Click to open or shut; press and
+    // drag up to pull the plate out by hand.
+    Item {
+        id: handle
+
+        readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0
+        readonly property real glow: !on ? 0 : grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : root.isOpen ? 0.55 : breath.level
+
+        x: root.centreX - width / 2
+        y: root.frameEdge
+        // zero-sized when off, so the input mask lets the edge through
+        width: on ? 240 : 0
+        height: on ? root.thickness : 0
+
+        // breathes like a standby lamp
+        SequentialAnimation {
+            id: breath
+
+            property real level: 0.45
+
+            running: handle.on && !root.isOpen
+            loops: Animation.Infinite
+            NumberAnimation { target: breath; property: "level"; to: 0.75; duration: 1600; easing.type: Easing.InOutSine }
+            NumberAnimation { target: breath; property: "level"; to: 0.4; duration: 1900; easing.type: Easing.InOutSine }
+        }
+
+        // the glow, cast up over the screen above the slot: a radial fade
+        // in a half disc, squashed flat along the edge
+        Shape {
+            id: glowShape
+
+            readonly property real reach: 40
+
+            visible: handle.on
+            x: -50
+            y: -height
+            width: handle.width + 100
+            height: width / 2
+            opacity: handle.glow
+            preferredRendererType: Shape.CurveRenderer
+
+            Behavior on opacity {
+                NumberAnimation { duration: 160 }
+            }
+
+            ShapePath {
+                strokeWidth: -1
+                fillGradient: RadialGradient {
+                    centerX: glowShape.width / 2
+                    centerY: glowShape.height
+                    centerRadius: glowShape.width / 2
+                    focalX: centerX
+                    focalY: centerY
+
+                    GradientStop {
+                        position: 0
+                        color: Colours.alpha(Colours.accent, 0.55)
+                    }
+                    GradientStop {
+                        position: 0.4
+                        color: Colours.alpha(Colours.accent, 0.18)
+                    }
+                    GradientStop {
+                        position: 1
+                        color: "transparent"
+                    }
+                }
+
+                PathRectangle {
+                    x: 0
+                    y: 0
+                    width: glowShape.width
+                    height: glowShape.height
+                }
+            }
+            transform: Scale {
+                origin.y: glowShape.height
+                yScale: glowShape.reach / glowShape.height * (0.6 + 0.4 * handle.glow)
+            }
+        }
+
+        // the slot machined into the frame, and the strip lit in it
+        Rectangle {
+            visible: handle.on
+            anchors.centerIn: parent
+            width: parent.width - 40
+            height: Math.min(4, parent.height - 2)
+            color: Colours.surface0
+            border.color: Colours.edge
+            border.width: 1
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                color: Colours.accent
+                opacity: 0.25 + 0.75 * handle.glow
+            }
+        }
+        // end stops either side of the slot
+        Repeater {
+            model: handle.on ? 2 : 0
+
+            Rectangle {
+                required property int index
+
+                x: index === 0 ? 12 : handle.width - 16
+                anchors.verticalCenter: parent.verticalCenter
+                width: 4
+                height: 4
+                rotation: 45
+                color: Colours.surface1
+                border.color: Colours.overlay0
+                border.width: 0.6
+            }
+        }
+
+        MouseArea {
+            id: grip
+
+            property real startY
+            property real startReveal
+            property bool moved: false
+            property real lastY
+            property real lastT
+            property real velocity: 0
+
+            anchors.fill: parent
+            // a bit taller than the frame, up into the glow
+            anchors.topMargin: -4
+            enabled: handle.on
+            hoverEnabled: true
+            cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+            function screenY(m): real {
+                return mapToItem(root, m.x, m.y).y;
+            }
+
+            onPressed: m => {
+                startY = lastY = screenY(m);
+                lastT = Date.now();
+                startReveal = root.reveal;
+                velocity = 0;
+                moved = false;
+            }
+            onPositionChanged: m => {
+                if (!pressed)
+                    return;
+                const y = screenY(m);
+                if (!moved && Math.abs(startY - y) < 5)
+                    return;
+                if (!moved) {
+                    moved = true;
+                    root.beginDrag();
+                }
+                const now = Date.now();
+                const dt = Math.max(1, now - lastT);
+                // smoothed, in reveal per second (up is positive)
+                velocity = velocity * 0.4 + 0.6 * ((lastY - y) / root.bodyHeight) / (dt / 1000);
+                lastY = y;
+                lastT = now;
+                root.dragTo(startReveal + (startY - y) / root.bodyHeight);
+            }
+            onReleased: {
+                if (moved)
+                    root.endDrag(Date.now() - lastT > 120 ? 0 : velocity);
+                else
+                    root.toggle();
+                moved = false;
+            }
+        }
     }
 
     // the visible window of the drawer, just inside the bottom frame edge
@@ -472,7 +698,10 @@ Item {
             cursorShape: Qt.PointingHandCursor
             // only a real move picks the row, so the pointer resting on
             // the list doesn't fight the arrow keys
-            onPositionChanged: list.currentIndex = row.index
+            onPositionChanged: m => {
+                if (root.pointerMoved(mapToItem(root, m.x, m.y)))
+                    list.currentIndex = row.index;
+            }
             onClicked: root.launch(row.index)
         }
     }

@@ -199,6 +199,7 @@ anything you leave out keeps its default. The defaults are:
   },
   "launcher": {
     "enabled": true,
+    "handle": true,             // the lit slot in the bottom frame (click or drag up)
     "shown": 7,                 // rows before the list scrolls
     "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
     "prefix": []                // before every launch, e.g. ["app2unit", "--"]
@@ -289,8 +290,11 @@ typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
 
-Open it with the global shortcut `criticality:launcher` or
-`criticality-shell ipc call launcher toggle`. Apps marked `Terminal=true` run
+Open it with the global shortcut `criticality:launcher`,
+`criticality-shell ipc call launcher toggle`, or from the lit slot in the
+bottom frame beneath it, which glows brighter under the pointer: click it, or
+take hold and drag the plate up. Let go past a third of the way, or with a
+flick, and it drives itself the rest of the way out; otherwise it drops back. Apps marked `Terminal=true` run
 in `launcher.terminal`. Launches are counted in
 `$XDG_STATE_HOME/criticality/launcher.json`. Apps are started by the shell, so
 if it runs as a systemd service, set `launcher.prefix` (for example

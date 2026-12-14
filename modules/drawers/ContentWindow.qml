@@ -65,8 +65,10 @@ PanelWindow {
 
     WlrLayershell.namespace: "criticality-shell"
     WlrLayershell.layer: WlrLayer.Top
-    // the launcher takes the keyboard outright, so typing goes straight in
-    WlrLayershell.keyboardFocus: launcher.isOpen ? WlrKeyboardFocus.Exclusive : popouts.pinned || dash.pinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
+    // grab as soon as a layer takes exclusive focus, which shut the launcher
+    // the moment it opened. The grab below moves the keyboard here anyway.
+    WlrLayershell.keyboardFocus: popouts.pinned || dash.pinned || launcher.isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
         item: barArea
@@ -88,6 +90,9 @@ PanelWindow {
         }
         Region {
             item: launcher.hitbox
+        }
+        Region {
+            item: launcher.handle
         }
     }
 

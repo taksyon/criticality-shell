@@ -45,6 +45,11 @@ Item {
         anim.start();
     }
 
+    // stop where it is, e.g. while a hand drags the drawer
+    function halt(): void {
+        anim.stop();
+    }
+
     function check(): void {
         if (!knocked && knockAt > 0 && root.target.reveal >= knockAt - 0.002) {
             knocked = true;
