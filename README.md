@@ -85,18 +85,20 @@ To launch it from Hyprland instead, set `systemd.enable = false` and add
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 `crit-shell` command.
 
-The package bundles the plugin and JetBrains Mono, and points the shell at
-DejaVu Sans and Material Symbols Rounded from nixpkgs, so you don't need any fonts installed.
+The package bundles the plugin, and points the shell at DejaVu Sans Mono,
+DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
+fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send` and `satty` (the
 screenshot editor) for the shell to run.
 
 ### Other distributions
 
-You need Quickshell 0.3 or newer, Qt 6.5 or newer (with the development
-headers), CMake, Ninja, and the
-[Material Symbols Rounded](https://github.com/google/material-design-icons/tree/master/variablefont)
-font. For the brightness gauge to set the backlight, have `brightnessctl` on
-your `PATH` (the Nix package brings its own); for screenshots on the clipboard,
+You need Quickshell 0.3 or newer, Qt 6.5 or newer and PipeWire (both with
+their development headers), CMake, Ninja, pkg-config, and the
+[Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
+and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
+to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
+brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard); to edit screenshots, `satty` (or set
 `screenshot.editor` to another editor).
 
@@ -148,9 +150,9 @@ explains every option; the defaults are:
 {
   "appearance": {
     "scheme": "",               // a Caelestia scheme.json or "name hex" list; "" uses the bundled one
-    "font": "JetBrains Mono",
+    "font": "DejaVu Sans Mono",
     "sansFont": "DejaVu Sans",  // app names in the launcher
-    "iconFont": "Material Symbols Rounded",
+    "iconFont": "Material Symbols Sharp",
     "fontScale": 1,             // multiplies every text size, e.g. 1.15
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "animateCore": true,        // spin the core and rings
@@ -268,7 +270,7 @@ pages as Caelestia's dashboard, as control-room instruments:
 | Page | What's on it |
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
-| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
+| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
 | **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 
@@ -501,10 +503,7 @@ awkward at:
   [Criticality boot theme](https://github.com/taksyon/criticality-boot-theme).
 - The layout and drawer design are after
   [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.
-- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) is under the SIL
-  Open Font License (`assets/fonts/LICENSE-JetBrainsMono.txt`).
 
 ## License
 
 GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
-The bundled JetBrains Mono keeps its own licence, above.

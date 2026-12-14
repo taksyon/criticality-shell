@@ -8,6 +8,7 @@
 #   LogindSession logind's Lock / Unlock / PrepareForSleep, for the lock screen
 #   Telemetry     network throughput, filesystems and GPUs, for the dashboard
 #   Snapshot      crops and saves a grab of the frozen screen (screenshots)
+#   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -26,11 +27,15 @@ qt_add_qml_module(criticality
         src/logindsession.h src/logindsession.cpp
         src/telemetry.h src/telemetry.cpp
         src/snapshot.h src/snapshot.cpp
+        src/audiometer.h src/audiometer.cpp
 )
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 
 target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus)
+target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus PkgConfig::PIPEWIRE)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
 endif()

@@ -11,7 +11,8 @@ Item {
 
     property real fill: 0.5
     property bool running: false
-    property real speed: 1
+    // tape speed in px a second
+    property real tapeSpeed: 36
     property real angle: 0
     readonly property real hubR: width * 0.16
     readonly property real packR: hubR + (width * 0.47 - hubR) * Math.max(0, Math.min(1, fill))
@@ -21,11 +22,11 @@ Item {
 
     FrameAnimation {
         running: root.running && root.visible
-        onTriggered: {
-            // tape speed v = w * r: degrees per second at this pack radius
-            const v = 60 * root.speed;
-            root.angle = (root.angle + frameTime * v / Math.max(root.hubR, root.packR) * 180 / Math.PI * 0.6) % 360;
-        }
+        // tape speed v = w * r: degrees a second at this pack radius.
+        // Counter-clockwise: the tape runs left to right off the bottom of
+        // the packs, so both reels turn that way, the supply paying out and
+        // the take-up winding on
+        onTriggered: root.angle = (root.angle - frameTime * root.tapeSpeed / Math.max(root.hubR, root.packR) * 180 / Math.PI) % 360
     }
 
     // the wound tape

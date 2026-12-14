@@ -38,13 +38,23 @@ PanelWindow {
         return mode > 0 ? mode : 2;
     }
     readonly property bool fullscreen: fullscreenMode === 2
-    readonly property int thickness: fullscreen ? 0 : Config.border.thickness
+    // Going fullscreen slides the frame and bar off the screen as the window
+    // grows into it, rather than dropping them at once, and coming back
+    // slides them in. Timed like Hyprland's window move (Caelestia's
+    // windowsMove: 600 ms on the standard curve). Hyprland fades this layer
+    // out over fullscreen too, and on the pinch gesture that fade follows the
+    // fingers, so the slide leaves with it.
+    property real frameReveal: fullscreen ? 0 : 1
+    readonly property bool frameShown: frameReveal > 0
+    readonly property real thickness: Config.border.thickness * frameReveal
 
     // the bar is either pinned open, or tucked into the frame until hovered
     readonly property bool persistent: Config.bar.persistent && !ShellState.barHidden
-    readonly property bool barOpen: barEnabled && !fullscreen && (persistent || barHover.hovered || popouts.isOpen)
+    readonly property bool barOpen: barEnabled && (persistent || barHover.hovered || popouts.isOpen)
     property real barReveal: barOpen ? 1 : 0
-    readonly property real barWidth: fullscreen ? 0 : thickness + (Tokens.bar.width - thickness) * barReveal
+    // (fullscreen scales the whole of it, so the bar slides out rather than
+    // folding into the frame first)
+    readonly property real barWidth: frameReveal * (Config.border.thickness + (Tokens.bar.width - Config.border.thickness) * barReveal)
 
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
@@ -98,6 +108,21 @@ PanelWindow {
 
     Behavior on barReveal {
         Anim { duration: Tokens.anim.spatial }
+    }
+    // nothing stays open over a fullscreen window
+    onFullscreenChanged: {
+        if (fullscreen) {
+            popouts.close();
+            launcher.close();
+        }
+    }
+
+    Behavior on frameReveal {
+        NumberAnimation {
+            duration: 600 * Tokens.anim.speed
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.anim.curve
+        }
     }
 
     // a click anywhere else closes a pinned popout (session, tray menu), the
@@ -174,7 +199,7 @@ PanelWindow {
 
     Frame {
         anchors.fill: parent
-        visible: !win.fullscreen
+        visible: win.frameShown
         leftEdge: win.barWidth
         thickness: win.thickness
     }
@@ -200,7 +225,9 @@ PanelWindow {
             monitor: win.monitor
             popouts: popouts
             opacity: win.barReveal
-            visible: win.barReveal > 0
+            // hidden once off the screen: its core would go on redrawing
+            // the window under a fullscreen game
+            visible: win.barReveal > 0 && win.frameShown
         }
     }
 

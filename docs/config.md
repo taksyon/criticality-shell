@@ -32,9 +32,9 @@ The sections:
 | Key | Default | What it does |
 |---|---|---|
 | `scheme` | `""` | The colour scheme. Point it at a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`) and the shell recolours itself whenever you switch schemes. It also takes a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. `""` uses that bundled dark scheme. |
-| `font` | `"JetBrains Mono"` | The main font. Every label, readout and number uses it. A monospace font keeps the readouts from jumping as digits change. |
+| `font` | `"DejaVu Sans Mono"` | The main font. Every label, readout and number uses it. A monospace font keeps the readouts from jumping as digits change. Any installed font works, such as `"JetBrains Mono"`. |
 | `sansFont` | `"DejaVu Sans"` | A proportional font, used for app names in the launcher. |
-| `iconFont` | `"Material Symbols Rounded"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names. |
+| `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
 | `fontScale` | `1` | Multiplies every text size. `1.15` makes text 15% larger. Sizes are in logical pixels, so they already follow your monitor scale. |
 | `animationSpeed` | `1` | Multiplies every animation's duration. `0.5` makes animations twice as fast, `2` twice as slow, and `0` turns animation off. |
 | `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |

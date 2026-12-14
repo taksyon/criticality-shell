@@ -4,6 +4,8 @@
   cmake,
   ninja,
   makeWrapper,
+  pkg-config,
+  pipewire,
   qt6,
   quickshell,
   material-symbols,
@@ -35,10 +37,13 @@ stdenv.mkDerivation {
     cmake
     ninja
     makeWrapper
+    pkg-config
   ];
   buildInputs = [
     qt6.qtbase
     qt6.qtdeclarative
+    # the media page's level meters capture the output's monitor
+    pipewire
   ];
 
   # the plugin is a library loaded by quickshell, not an app to wrap
@@ -64,8 +69,9 @@ stdenv.mkDerivation {
           satty
         ]
       } \
+      --set-default CRITICALITY_MONO_FONT_DIR "${dejavu_fonts}/share/fonts/truetype" \
       --set-default CRITICALITY_SANS_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
-      --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf" \
+      --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
   '';
 

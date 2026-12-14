@@ -22,17 +22,22 @@ ShellRoot {
         ShellState.barHidden;
     }
 
-    FontLoader {
-        source: "file://" + Quickshell.shellDir + "/assets/fonts/JetBrainsMono-Medium.ttf"
-    }
-    FontLoader {
-        source: "file://" + Quickshell.shellDir + "/assets/fonts/JetBrainsMono-Bold.ttf"
-    }
-    FontLoader {
-        source: "file://" + Quickshell.shellDir + "/assets/fonts/JetBrainsMono-ExtraBold.ttf"
-    }
-    FontLoader {
-        source: "file://" + Quickshell.shellDir + "/assets/fonts/JetBrainsMono-MediumItalic.ttf"
+    // No fonts are bundled. The default font, DejaVu Sans Mono, is on
+    // nearly every system already. The Nix package points this at the
+    // directory holding its files; otherwise fontconfig finds it.
+    Repeater {
+        model: {
+            const dir = Quickshell.env("CRITICALITY_MONO_FONT_DIR") ?? "";
+            return dir ? ["", "-Bold", "-Oblique", "-BoldOblique"].map(w => dir + "/DejaVuSansMono" + w + ".ttf") : [];
+        }
+
+        FontLoader {
+            required property string modelData
+
+            source: "file://" + modelData
+            onStatusChanged: if (status === FontLoader.Error)
+                console.warn("Couldn't load mono font from CRITICALITY_MONO_FONT_DIR:", modelData)
+        }
     }
     // Nor is the sans (DejaVu Sans, on nearly every system already). The
     // Nix package points this at its file; otherwise fontconfig finds it.
@@ -44,7 +49,7 @@ ShellRoot {
             console.warn("Couldn't load sans font from CRITICALITY_SANS_FONT:", path)
     }
     // The icon font isn't bundled (it's ~10 MB). Packagers can point this at
-    // MaterialSymbolsRounded*.ttf; otherwise it's found through fontconfig.
+    // MaterialSymbolsSharp*.ttf; otherwise it's found through fontconfig.
     FontLoader {
         readonly property string path: Quickshell.env("CRITICALITY_ICON_FONT") ?? ""
 

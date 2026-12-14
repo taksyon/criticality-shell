@@ -37,13 +37,15 @@ Singleton {
                 // a Caelestia scheme: its scheme.json, or a "name hex" list
                 // like assets/scheme/criticality-dark.txt. Empty: the bundled one
                 property string scheme: ""
-                property string font: "JetBrains Mono"
+                // DejaVu Sans Mono: monospace, so readouts don't shift as digits
+                // change
+                property string font: "DejaVu Sans Mono"
                 // app names in the launcher. DejaVu Sans is the proportional
                 // sibling of DejaVu Sans Mono, which Hack is drawn from
                 property string sansFont: "DejaVu Sans"
                 // multiplies every text size; 1.15 is 15% larger
                 property real fontScale: 1
-                property string iconFont: "Material Symbols Rounded"
+                property string iconFont: "Material Symbols Sharp"
                 // multiplies every animation duration; 0 turns them off
                 property real animationSpeed: 1
                 // spin the core and rings

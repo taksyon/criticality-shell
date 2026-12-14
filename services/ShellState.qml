@@ -145,12 +145,26 @@ Singleton {
         }
     }
 
-    // bind with hl.dsp.global("criticality:launcher")
+    // bind with hl.dsp.global("criticality:launcher"). A release bind (the
+    // Super tap: SUPER + SUPER_L with release) sends only a release, a plain
+    // bind a press (and maybe a release after it), so toggle on whichever
+    // comes first and let a release that follows a press go by.
     GlobalShortcut {
+        property bool held: false
+
         appid: "criticality"
         name: "launcher"
         description: "Toggle the app launcher"
-        onPressed: root.launcherRequested(true)
+        onPressed: {
+            held = true;
+            root.launcherRequested(true);
+        }
+        onReleased: {
+            if (held)
+                held = false;
+            else
+                root.launcherRequested(true);
+        }
     }
 
     // the backlight keys; the level gauges show the change
