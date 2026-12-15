@@ -265,6 +265,8 @@ explains every option; the defaults are:
     "enabled": true,            // false: no lock screen; session.lock runs instead
     "beforeSleep": true,        // lock when logind announces sleep
     "pamService": "",           // "" uses assets/pam.d/criticality; a name uses /etc/pam.d/<name>
+    "fingerprint": true,        // an enrolled finger unlocks too (needs fprintd)
+    "fingerprintPamService": "", // "" uses assets/pam.d/criticality-fingerprint; a name uses /etc/pam.d/<name>
     "avatar": "",               // "" tries ~/.face, then AccountsService's icon
     "consoleScreen": ""         // output for the operator console; "" is the focused one
   },
@@ -686,7 +688,21 @@ restarts.
 
 The password check uses PAM: `assets/pam.d/criticality` is the account
 password alone (`pam_unix`). Set `lock.pamService` to use one of the system's
-services instead, for a fingerprint reader say.
+services instead.
+
+With fprintd running and a finger enrolled (`fprintd-enroll`), a finger on
+the reader unlocks too, while you can still type the passkey: the
+fingerprint check is a PAM conversation of its own, run beside the password
+one (`assets/pam.d/criticality-fingerprint`, `pam_fprintd`). A finger that
+doesn't match lights the passkey fault lamp. Where `pam_fprintd.so` isn't in
+PAM's module directory (NixOS), make a service that names it by path and set
+`lock.fingerprintPamService`; on NixOS:
+
+```nix
+security.pam.services.criticality-fingerprint.text = ''
+  auth required ${pkgs.fprintd}/lib/security/pam_fprintd.so max-tries=-1 timeout=-1
+'';
+```
 
 ### Empty special workspaces
 

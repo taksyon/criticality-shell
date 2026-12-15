@@ -219,6 +219,8 @@ The built-in lock screen.
 | `enabled` | `true` | `false` turns off the built-in lock screen. Locking then runs `session.lock`, so point that at another locker (hyprlock, swaylock and so on). |
 | `beforeSleep` | `true` | Lock when logind announces the machine is about to sleep. The shell doesn't hold sleep back, so pair this with hypridle's `before_sleep_cmd` to make sure the lock is up before the screen turns off. |
 | `pamService` | `""` | The PAM service that checks your password. `""` uses the bundled `assets/pam.d/criticality`. A name such as `"login"` uses `/etc/pam.d/<name>`. |
+| `fingerprint` | `true` | Unlock with a finger on the reader too, alongside the passkey. It only turns on when fprintd lists a finger enrolled for you (`fprintd-enroll`). |
+| `fingerprintPamService` | `""` | The PAM service that checks your finger. `""` uses the bundled `assets/pam.d/criticality-fingerprint`, which needs `pam_fprintd.so` in PAM's module directory. On NixOS it isn't there, so make a service that names it by path and put its name here. |
 | `avatar` | `""` | The operator photo. `""` tries `~/.face`, then your AccountsService icon. |
 | `consoleScreen` | `""` | The output that shows the password console, such as `"DP-3"`. `""` uses the focused monitor. Other screens show the core. |
 

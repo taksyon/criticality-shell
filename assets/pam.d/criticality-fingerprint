@@ -1,0 +1,7 @@
+#%PAM-1.0
+# The lock screen's fingerprint check, run beside the password one (PAM asks
+# one thing at a time, so the two can't share a stack). No limit on tries or
+# time: the lock stops it when it opens. Needs pam_fprintd in PAM's module
+# directory; where it isn't (NixOS), make a service in /etc/pam.d that names
+# it by path and set lock.fingerprintPamService to it.
+auth    required    pam_fprintd.so max-tries=-1 timeout=-1

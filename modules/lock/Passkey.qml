@@ -180,7 +180,7 @@ Item {
                     lockout: "OPERATOR LOCKED OUT",
                     error: "AUTH SYSTEM FAULT",
                     prompt: "AWAITING RESPONSE"
-                })[root.auth.phase] ?? "LOAD PASSKEY"
+                })[root.auth.phase] ?? (root.auth.scanning ? "LOAD PASSKEY OR FINGER" : "LOAD PASSKEY")
             color: root.auth.fault ? Colours.accent : root.auth.phase === "granted" ? Colours.uranium : root.auth.phase === "checking" ? Colours.coolant : Colours.edgeStrong
             font.pixelSize: Tokens.font.px(13) * root.u
             font.letterSpacing: 3.4 * root.u

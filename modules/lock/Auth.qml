@@ -1,10 +1,16 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pam
+import Criticality
 import qs.config
 
 // The passkey and its check against PAM. Every lock surface types into the
 // one buffer here, so it doesn't matter which screen has the keyboard.
+//
+// A fingerprint reader gets a PAM conversation of its own, running the whole
+// time the lock is up (arm() to disarm()): PAM asks one thing at a time, so
+// a stack with both would hold the passkey back until the finger gave up.
 Scope {
     id: root
 
@@ -18,6 +24,16 @@ Scope {
     property int faults: 0
     // whether this attempt's first prompt has had the buffer
     property bool sent: false
+
+    // the lock is up and wants the reader on
+    property bool armed: false
+    // the reader is waiting for a finger
+    readonly property bool scanning: finger.active
+
+    // scans that ended at once (no reader, no service, fprintd down, ...);
+    // a few in a row and the reader stays off until the next lock
+    property int duds: 0
+    property double scanStarted: 0
 
     readonly property bool busy: phase === "checking" || phase === "granted"
     readonly property bool fault: ["rejected", "lockout", "error"].includes(phase)
@@ -64,6 +80,60 @@ Scope {
         }
     }
 
+    function arm(): void {
+        if (armed)
+            return;
+        armed = true;
+        duds = 0;
+        // only with a finger enrolled: no reader, no fprintd, no scanning
+        if (Config.lock.fingerprint)
+            enrolled.running = true;
+    }
+
+    function disarm(): void {
+        armed = false;
+        rescan.stop();
+        enrolled.running = false;
+        if (finger.active)
+            finger.abort();
+    }
+
+    function scan(): void {
+        if (!armed || phase === "granted" || finger.active)
+            return;
+        scanStarted = Date.now();
+        if (!finger.start())
+            scanEnded("would not start");
+    }
+
+    // a scan ended without a match: start the next one
+    function scanEnded(why: string): void {
+        if (!armed)
+            return;
+        if (Date.now() - scanStarted < 3000) {
+            if (++duds >= 3) {
+                Logger.warn("lock", "fingerprint reader off until the next lock: " + why);
+                return;
+            }
+        } else {
+            duds = 0;
+        }
+        rescan.restart();
+    }
+
+    function grant(): void {
+        buffer = "";
+        message = "";
+        cool.stop();
+        phase = "granted";
+        // whichever way in, the other check stops
+        if (pam.active)
+            pam.abort();
+        if (finger.active)
+            finger.abort();
+        succeeded();
+    }
+
     function reset(): void {
         if (pam.active)
             pam.abort();
@@ -103,8 +173,7 @@ Scope {
         onCompleted: result => {
             root.buffer = "";
             if (result === PamResult.Success) {
-                root.phase = "granted";
-                root.succeeded();
+                root.grant();
                 return;
             }
             if (result === PamResult.MaxTries) {
@@ -130,13 +199,79 @@ Scope {
         }
     }
 
+    PamContext {
+        id: finger
+
+        config: Config.lock.fingerprintPamService || "criticality-fingerprint"
+        configDirectory: Config.lock.fingerprintPamService ? "/etc/pam.d" : Quickshell.shellDir + "/assets/pam.d"
+
+        // a service that wants typing isn't a fingerprint service
+        onResponseRequiredChanged: {
+            if (!responseRequired)
+                return;
+            Logger.warn("lock", "fingerprint service asked for a response: " + message);
+            root.duds = 3;
+            abort();
+        }
+
+        // "Place your finger ..." is noise; a miss is a fault like a bad
+        // passkey, a bad touch ("too short", ...) just says so
+        onPamMessage: {
+            if (!messageIsError || !message || !root.armed)
+                return;
+            const miss = /match/i.test(message);
+            if (["idle", "rejected"].includes(root.phase) || (root.phase === "error" && miss)) {
+                root.message = message.toUpperCase();
+                if (miss) {
+                    root.phase = "rejected";
+                    root.faults++;
+                    root.rejected();
+                }
+                cool.restart();
+            }
+        }
+
+        onCompleted: result => {
+            if (result === PamResult.Success)
+                root.grant();
+            else
+                root.scanEnded("result " + PamResult.toString(result));
+        }
+
+        onError: err => root.scanEnded(String(PamError.toString(err)))
+    }
+
+    Process {
+        id: enrolled
+
+        command: ["fprintd-list", Quickshell.env("USER") ?? ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (/#\d+:/.test(text))
+                    root.scan();
+            }
+        }
+    }
+
+    Timer {
+        id: rescan
+
+        interval: root.duds > 0 ? 1500 : 250
+        onTriggered: root.scan()
+    }
+
     // a fault lamp stays lit a while, then the console settles; a lockout
     // clears too, so you can try again once PAM lets you
     Timer {
         id: cool
 
         interval: root.phase === "lockout" ? 30000 : 5000
-        onTriggered: if (root.fault)
-            root.phase = "idle"
+        onTriggered: {
+            if (root.fault)
+                root.phase = "idle";
+            // a prompt keeps its question
+            if (root.phase === "idle")
+                root.message = "";
+        }
     }
 }

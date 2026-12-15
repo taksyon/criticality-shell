@@ -350,6 +350,11 @@ Singleton {
                 // PAM service: "" uses the bundled assets/pam.d/criticality,
                 // a name ("login", "swaylock", ...) one from /etc/pam.d
                 property string pamService: ""
+                // unlock with an enrolled finger too, when fprintd has one
+                property bool fingerprint: true
+                // PAM service for the finger: "" uses the bundled
+                // assets/pam.d/criticality-fingerprint, a name one from /etc/pam.d
+                property string fingerprintPamService: ""
                 // operator photo; "" tries ~/.face, then AccountsService's icon
                 property string avatar: ""
                 // output that gets the operator console, e.g. "DP-3"; ""

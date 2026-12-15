@@ -42,6 +42,7 @@ Scope {
                 grant.stop();
                 unsealing = false;
                 authenticator.reset();
+                authenticator.arm();
             }
             return;
         }
@@ -51,6 +52,7 @@ Scope {
         unsealing = false;
         locked = true;
         lock.locked = true;
+        authenticator.arm();
     }
 
     function unseal(): void {
@@ -58,6 +60,7 @@ Scope {
             return;
         Logger.info("lock", "unsealed");
         grant.stop();
+        authenticator.disarm();
         unsealing = true;
         release.restart();
     }
@@ -116,6 +119,10 @@ Scope {
         onPrepareForSleep: sleeping => {
             if (sleeping && Config.lock.beforeSleep)
                 root.seal();
+            // the reader sleeps too: start a fresh scan on waking
+            authenticator.disarm();
+            if (!sleeping && root.locked && !root.unsealing)
+                authenticator.arm();
         }
     }
 
