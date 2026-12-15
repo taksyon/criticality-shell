@@ -212,6 +212,10 @@ Singleton {
                 property bool enabled: true
                 // a lit slot in the bottom frame: click it, or drag it up
                 property bool handle: true
+                // bring it up when the pointer touches the bottom edge
+                // under it; it goes again when the pointer leaves, unless
+                // you've typed in it
+                property bool showOnHover: false
                 // rows on show before the list scrolls
                 property int shown: 7
                 // runs apps marked Terminal=true; the app's command is appended

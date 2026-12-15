@@ -112,6 +112,9 @@ PanelWindow {
             item: launcher.handle
         }
         Region {
+            item: launcher.trigger
+        }
+        Region {
             item: controls.hitbox
         }
         Region {

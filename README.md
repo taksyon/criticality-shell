@@ -227,6 +227,7 @@ explains every option; the defaults are:
   "launcher": {
     "enabled": true,
     "handle": true,             // the lit slot in the bottom frame (click or drag up)
+    "showOnHover": false,       // touch the bottom edge under it to bring it up
     "shown": 7,                 // rows before the list scrolls
     "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
     "prefix": [],               // before every launch, e.g. ["app2unit", "--"]
@@ -547,7 +548,11 @@ Open it with the global shortcut `criticality:launcher`,
 `crit-shell ipc call launcher toggle`, or from the lit slot in the
 bottom frame beneath it, which glows brighter under the pointer: click it, or
 take hold and drag the plate up. Let go past a third of the way, or with a
-flick, and it drives itself the rest of the way out; otherwise it drops back. Apps marked `Terminal=true` run
+flick, and it drives itself the rest of the way out; otherwise it drops back.
+With `launcher.showOnHover` it also comes up when the pointer touches the
+bottom edge there, and goes again when the pointer leaves, unless you've
+typed in it or clicked the slot. Two-finger scrolling on the touchpad
+coasts on after your fingers lift. Apps marked `Terminal=true` run
 in `launcher.terminal`. Launches are counted in
 `$XDG_STATE_HOME/criticality/launcher.json`. Apps are started by the shell, so
 if it runs as a systemd service, set `launcher.prefix` (for example

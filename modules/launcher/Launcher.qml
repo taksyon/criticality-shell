@@ -14,6 +14,9 @@ import qs.components
 // away. The apps launched most come first. Opened with the global shortcut
 // criticality:launcher, `ipc call launcher toggle`, or from the lit slot in
 // the bottom frame below it: click it, or take hold and drag the plate up.
+// With launcher.showOnHover the pointer on the edge there brings it up too;
+// it goes when the pointer leaves, unless a key or a click on the slot
+// pinned it. Two-finger scrolling on the list coasts on after the lift.
 //
 // With launcher.vimKeys, Escape leaves the line for normal mode instead of
 // closing (Escape again closes). There j goes down into the results, from
@@ -29,8 +32,14 @@ Item {
     required property real thickness
 
     property bool isOpen: false
+    // opened to stay (shortcut, IPC, a click on the slot, a drag, or typed
+    // in), not just brought up by the pointer on the edge
+    property bool pinned: false
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
+    readonly property alias trigger: trigger
+    // the pointer on the bottom edge under it (launcher.showOnHover)
+    readonly property bool edgeHovered: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
     readonly property real frameEdge: height - thickness
@@ -53,6 +62,8 @@ Item {
     function open(): void {
         if (!Config.launcher.enabled)
             return;
+        closeTimer.stop();
+        pinned = true;
         prepare();
         isOpen = true;
         search.forceActiveFocus();
@@ -69,6 +80,7 @@ Item {
 
     // a fresh search, ready to come out
     function prepare(): void {
+        coast.stop();
         vimReset();
         search.text = "";
         refresh();
@@ -112,13 +124,42 @@ Item {
         // velocity in reveal per second, upwards positive
         const out = Math.abs(velocity) > 1.2 ? velocity > 0 : reveal > 0.3;
         isOpen = out;
+        pinned = out;
         driver.drive();
         if (out)
             search.forceActiveFocus();
     }
 
+    // brought up by the pointer on the edge: ready to type in, but it goes
+    // again when the pointer leaves, until something pins it
+    function peek(): void {
+        if (isOpen || dragging)
+            return;
+        open();
+        pinned = false;
+    }
+
     function close(): void {
+        closeTimer.stop();
+        pinned = false;
         isOpen = false;
+    }
+
+    Timer {
+        id: closeTimer
+
+        interval: 300
+        onTriggered: if (!root.pinned && !root.dragging && !root.edgeHovered && !plateHover.hovered)
+            root.isOpen = false
+    }
+
+    onEdgeHoveredChanged: {
+        if (edgeHovered) {
+            closeTimer.stop();
+            peek();
+        } else if (!pinned) {
+            closeTimer.restart();
+        }
     }
 
     function toggle(): void {
@@ -157,6 +198,7 @@ Item {
         }
         if (results.length === 0)
             return;
+        coast.stop();
         list.currentIndex = Math.max(0, Math.min(results.length - 1, list.currentIndex + by));
     }
 
@@ -479,6 +521,23 @@ Item {
         outward: -1
     }
 
+    // the strip of bottom frame that brings it up (launcher.showOnHover);
+    // the slot, when there is one, sits on top of it and counts as well
+    Item {
+        id: trigger
+
+        x: root.centreX - width / 2
+        y: root.frameEdge
+        // zero-sized when off, so the input mask lets the edge through
+        width: visible ? Math.max(240, root.bodyWidth * 0.6) : 0
+        height: visible ? root.thickness : 0
+        visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0
+
+        HoverHandler {
+            id: triggerHover
+        }
+    }
+
     // The slot in the bottom frame: a lit strip with a glow above it, slowly
     // breathing, brighter under the pointer. Click to open or shut; press and
     // drag up to pull the plate out by hand.
@@ -639,6 +698,9 @@ Item {
             onReleased: {
                 if (moved)
                     root.endDrag(Date.now() - lastT > 120 ? 0 : velocity);
+                else if (root.isOpen && !root.pinned)
+                    // up on hover: a click keeps it up rather than shutting it
+                    root.pinned = true;
                 else
                     root.toggle();
                 moved = false;
@@ -656,6 +718,17 @@ Item {
         height: (root.bodyHeight + 2) * root.reveal
         clip: true
         visible: root.reveal > 0
+
+        HoverHandler {
+            id: plateHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    closeTimer.stop();
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
 
         Item {
             id: drawer
@@ -815,6 +888,9 @@ Item {
                         onTextChanged: root.refresh()
 
                         Keys.onPressed: event => {
+                            // a key in it keeps it up after the pointer leaves
+                            root.pinned = true;
+                            coast.stop();
                             const ctrl = event.modifiers & Qt.ControlModifier;
                             if (root.vimNormal) {
                                 root.vimKey(event);
@@ -915,6 +991,82 @@ Item {
                             positionViewAtIndex(currentIndex, ListView.Contain)
 
                         delegate: Row_ {}
+                    }
+
+                    // Two-finger scrolling on the touchpad, which coasts on
+                    // when the fingers lift, as fast as they were going and
+                    // slowing to a stop. The compositor only says the fingers
+                    // lifted (an empty scroll event); the momentum is ours.
+                    // A mouse wheel goes on to the list as before.
+                    MouseArea {
+                        id: coast
+
+                        // recent finger movement: {t, d}, d in px of contentY
+                        property var samples: []
+                        // px/s of contentY while coasting; 0 at rest
+                        property real velocity: 0
+
+                        anchors.fill: list
+                        visible: list.visible
+                        acceptedButtons: Qt.NoButton
+
+                        function stop(): void {
+                            velocity = 0;
+                            samples = [];
+                        }
+
+                        // contentY within the list's ends; false at an end
+                        function scrollBy(d: real): bool {
+                            const top = list.originY;
+                            const bottom = top + Math.max(0, list.contentHeight - list.height);
+                            const y = list.contentY + d;
+                            list.contentY = Math.max(top, Math.min(bottom, y));
+                            return y > top && y < bottom;
+                        }
+
+                        onWheel: w => {
+                            const px = w.pixelDelta.y;
+                            const angle = w.angleDelta.y;
+                            const now = Date.now();
+                            // the fingers lifted: carry on at the speed of
+                            // the last tenth of a second
+                            if (px === 0 && angle === 0 && w.pixelDelta.x === 0 && w.angleDelta.x === 0) {
+                                const recent = samples.filter(s => now - s.t <= 100);
+                                if (recent.length >= 2) {
+                                    const d = recent.reduce((a, s) => a + s.d, 0);
+                                    const v = d / Math.max(0.03, (now - recent[0].t) / 1000);
+                                    velocity = Math.max(-5000, Math.min(5000, v));
+                                }
+                                samples = [];
+                                return;
+                            }
+                            // a touchpad sends angleDelta 12x its pixelDelta;
+                            // a wheel 120 a notch with pixelDelta 15 (or none)
+                            if (px === 0 || Math.abs(angle) < Math.abs(px) * 10) {
+                                stop();
+                                w.accepted = false;
+                                return;
+                            }
+                            velocity = 0;
+                            samples = samples.filter(s => now - s.t <= 100).concat([{
+                                        t: now,
+                                        d: -px
+                                    }]);
+                            scrollBy(-px);
+                        }
+
+                        FrameAnimation {
+                            running: coast.velocity !== 0 && list.visible
+                            onTriggered: {
+                                const dt = Math.min(frameTime, 0.05);
+                                const moving = coast.scrollBy(coast.velocity * dt);
+                                // eases off like a flicked list: about a third
+                                // of the speed gone every tenth of a second
+                                coast.velocity *= Math.exp(-dt * 4);
+                                if (!moving || Math.abs(coast.velocity) < 20)
+                                    coast.velocity = 0;
+                            }
+                        }
                     }
 
                     // a rod at the right edge: how far down the list you are
