@@ -131,7 +131,8 @@ Panel {
 
             Tile {
                 text: "AUTH IN\nPROGRESS"
-                lit: root.auth.phase === "checking"
+                // from the first key until PAM answers, not just the check
+                lit: root.auth.buffer.length > 0 || root.auth.phase === "checking" || root.auth.phase === "prompt"
             }
             Tile {
                 text: root.auth.phase === "lockout" ? "OPERATOR\nLOCKED OUT" : root.auth.phase === "error" ? "AUTH\nSYSTEM FAULT" : root.auth.faults > 1 ? "PASSKEY FAULT\n× " + root.auth.faults : "PASSKEY\nFAULT"
