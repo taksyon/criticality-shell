@@ -36,6 +36,18 @@ in
       '';
     };
 
+    hyprland.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Link the shell's Hyprland module to {file}`$XDG_CONFIG_HOME/hypr/criticality.lua`,
+        for a Hyprland Lua config to load with
+        `require("criticality").setup({ ... })`: the shell's keybinds, its
+        layer rules, and starting it with Hyprland (pass `autostart = false`
+        there when `systemd.enable` starts it instead).
+      '';
+    };
+
     systemd = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -53,6 +65,10 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
+
+    xdg.configFile."hypr/criticality.lua" = lib.mkIf cfg.hyprland.enable {
+      source = "${cfg.package}/share/criticality-shell/hypr/criticality.lua";
+    };
 
     xdg.configFile."criticality/shell.json" = lib.mkIf (cfg.settings != { }) {
       source = json.generate "criticality-shell.json" cfg.settings;

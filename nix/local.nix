@@ -12,6 +12,7 @@
       ../assets
       ../components
       ../config
+      ../hypr
       ../modules
       ../services
     ];

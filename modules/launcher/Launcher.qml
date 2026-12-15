@@ -81,6 +81,7 @@ Item {
     // a fresh search, ready to come out
     function prepare(): void {
         coast.stop();
+        coast.fingers = false;
         vimReset();
         search.text = "";
         refresh();
@@ -995,12 +996,25 @@ Item {
 
                     // Two-finger scrolling on the touchpad, which coasts on
                     // when the fingers lift, as fast as they were going and
-                    // slowing to a stop. The compositor only says the fingers
-                    // lifted (an empty scroll event); the momentum is ours.
-                    // A mouse wheel goes on to the list as before.
+                    // slowing to a stop; fingers back on the pad catch it.
+                    // The momentum is ours: the compositor only marks where
+                    // the fingers' scroll begins and ends. A mouse wheel goes
+                    // on to the list as before.
+                    //
+                    // Qt sends a finger scroll as an empty event (ScrollBegin),
+                    // the moves, then another empty one (ScrollEnd), always in
+                    // turn; a wheel never sends empty ones. So everything
+                    // between the two is the fingers', even a move too small
+                    // to come to a whole pixel (pixelDelta 0, a small
+                    // angleDelta). Handed on to the ListView, one of those
+                    // read as a wheel turned up and flung the list to the top.
                     MouseArea {
                         id: coast
 
+                        // fingers on the pad, between ScrollBegin and ScrollEnd
+                        property bool fingers: false
+                        // when the last of those came (ms)
+                        property real lastMark: 0
                         // recent finger movement: {t, d}, d in px of contentY
                         property var samples: []
                         // px/s of contentY while coasting; 0 at rest
@@ -1028,22 +1042,34 @@ Item {
                             const px = w.pixelDelta.y;
                             const angle = w.angleDelta.y;
                             const now = Date.now();
-                            // the fingers lifted: carry on at the speed of
-                            // the last tenth of a second
                             if (px === 0 && angle === 0 && w.pixelDelta.x === 0 && w.angleDelta.x === 0) {
+                                // each marker reaches us twice, back to back
+                                if (now - lastMark < 4)
+                                    return;
+                                lastMark = now;
+                                if (!fingers) {
+                                    // fingers down and moving: they take over
+                                    velocity = 0;
+                                    samples = [];
+                                    fingers = true;
+                                    return;
+                                }
+                                // fingers lifted: carry on at the speed of
+                                // the last tenth of a second
+                                fingers = false;
                                 const recent = samples.filter(s => now - s.t <= 100);
                                 if (recent.length >= 2) {
                                     const d = recent.reduce((a, s) => a + s.d, 0);
                                     const v = d / Math.max(0.03, (now - recent[0].t) / 1000);
-                                    velocity = Math.max(-5000, Math.min(5000, v));
+                                    velocity = Math.abs(v) < 60 ? 0 : Math.max(-5000, Math.min(5000, v));
                                 }
                                 samples = [];
                                 return;
                             }
-                            // a touchpad sends angleDelta 12x its pixelDelta;
-                            // a wheel 120 a notch with pixelDelta 15 (or none)
-                            if (px === 0 || Math.abs(angle) < Math.abs(px) * 10) {
-                                stop();
+                            if (!fingers) {
+                                // a mouse wheel: the list's own scrolling
+                                velocity = 0;
+                                samples = [];
                                 w.accepted = false;
                                 return;
                             }
@@ -1052,7 +1078,8 @@ Item {
                                         t: now,
                                         d: -px
                                     }]);
-                            scrollBy(-px);
+                            if (px !== 0)
+                                scrollBy(-px);
                         }
 
                         FrameAnimation {

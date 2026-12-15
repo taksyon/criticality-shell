@@ -1,0 +1,149 @@
+-- criticality.lua: what criticality-shell needs from a Hyprland Lua config
+-- (Hyprland 0.57+). Your config stays yours; this only adds the shell's part:
+--
+--   local crit = require("criticality")
+--   crit.setup({
+--       keys = { dashboard = "SUPER + D", controls = false },
+--   })
+--
+-- It binds the shell's global shortcuts (criticality:<name>) to keys, gives
+-- the shell's layers their animations, and starts the shell with Hyprland.
+-- The Home Manager module links this file to ~/.config/hypr/criticality.lua
+-- (programs.criticality-shell.hyprland.enable); elsewhere, copy or link it
+-- from the package's share/criticality-shell/hypr/.
+--
+-- setup() options, all optional:
+--   keys       name -> key ("MODS + Key"), a list of keys, or false for none.
+--              Merged over M.keys below; names are the global shortcuts, plus
+--              kill, restart and restoreLock.
+--   autostart  start the shell when Hyprland starts (default true). Leave it
+--              false when the shell runs as a systemd service.
+--   command    how to start it (default "crit-shell -d").
+
+local M = {}
+
+-- The default keys. Media, brightness and the lock also work on the lock
+-- screen and repeat where that makes sense (see M.flags).
+M.keys = {
+    launcher         = "SUPER + SUPER_L", -- a tap of Super (on release)
+    lock             = "SUPER + L",
+    restoreLock      = "SUPER + ALT + L", -- start the shell if it died, then lock
+    session          = "CTRL + ALT + Delete",
+    sidebar          = "SUPER + N",       -- the notification log
+    clearNotifs      = "CTRL + ALT + C",
+    dashboard        = "SUPER + K",
+    dashboardNext    = false,
+    dashboardPrev    = false,
+    controls         = false,
+    cheatsheet       = "SUPER + Slash",
+    emoji            = "SUPER + Period",
+    symbols          = "SUPER + SHIFT + Period",
+    screenshot       = { "Print", "SUPER + SHIFT + ALT + S" },
+    screenshotScreen = "SUPER + Print",
+    screenshotWindow = "SUPER + SHIFT + S",
+    screenshotClip   = false,
+    record           = "CTRL + ALT + R",
+    recordSound      = "SUPER + ALT + R",
+    recordRegion     = "SUPER + SHIFT + ALT + R",
+    brightnessUp     = "XF86MonBrightnessUp",
+    brightnessDown   = "XF86MonBrightnessDown",
+    mediaToggle      = { "CTRL + SUPER + Space", "XF86AudioPlay", "XF86AudioPause" },
+    mediaNext        = { "CTRL + SUPER + Equal", "XF86AudioNext" },
+    mediaPrev        = { "CTRL + SUPER + Minus", "XF86AudioPrev" },
+    mediaStop        = { "CTRL + SUPER + Backspace", "XF86AudioStop" },
+    kill             = "CTRL + SUPER + SHIFT + R",
+    restart          = "CTRL + SUPER + ALT + R",
+}
+
+M.flags = {
+    lock           = { locked = true },
+    restoreLock    = { locked = true },
+    clearNotifs    = { locked = true },
+    brightnessUp   = { locked = true, repeating = true },
+    brightnessDown = { locked = true, repeating = true },
+    mediaToggle    = { locked = true },
+    mediaNext      = { locked = true },
+    mediaPrev      = { locked = true },
+    mediaStop      = { locked = true },
+    kill           = { release = true },
+    restart        = { release = true },
+}
+
+-- The running shell, found by its process: Quickshell tells instances apart
+-- by their config's path, and on Nix a rebuild moves that, so `crit-shell
+-- kill` misses a shell started from an older build. ([q] keeps the pattern
+-- from matching the shell that runs it.)
+M.running = "pgrep -f '[q]uickshell.*/share/criticality-shell' >/dev/null"
+M.stop = "pkill -f '[q]uickshell.*/share/criticality-shell'; "
+    .. "i=0; while " .. M.running .. " && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done"
+
+-- A dispatcher for one of the shell's global shortcuts
+function M.shortcut(name)
+    return hl.dsp.global("criticality:" .. name)
+end
+
+local function list(keys)
+    if keys == false or keys == nil then return {} end
+    return type(keys) == "table" and keys or { keys }
+end
+
+local function bind(keys, action, flags)
+    for _, key in ipairs(list(keys)) do
+        if type(key) == "string" and key:match("%S") then
+            hl.unbind(key)
+            hl.bind(key, action, flags)
+        end
+    end
+end
+
+function M.setup(opts)
+    opts = opts or {}
+    local keys = {}
+    for name, key in pairs(M.keys) do keys[name] = key end
+    for name, key in pairs(opts.keys or {}) do keys[name] = key end
+    local command = opts.command or "crit-shell -d"
+
+    for name, key in pairs(keys) do
+        local action
+        if name == "kill" then
+            action = hl.dsp.exec_cmd(M.stop)
+        elseif name == "restart" then
+            action = hl.dsp.exec_cmd(M.stop .. "; " .. command)
+        elseif name == "restoreLock" then
+            -- the shortcut reaches a running shell even from an older
+            -- build; a new one is locked over IPC once it's up
+            action = function()
+                hl.dispatch(hl.dsp.exec_cmd("if ! " .. M.running .. "; then " .. command
+                    .. "; sleep 2; crit-shell ipc call lock lock; fi"))
+                hl.dispatch(M.shortcut("lock"))
+            end
+        else
+            action = M.shortcut(name)
+        end
+        local flags = M.flags[name]
+        -- a tap of Super on its own fires on release, so Super + a key
+        -- doesn't open the launcher as well
+        if name == "launcher" then
+            for _, k in ipairs(list(key)) do
+                local tap = k:gsub("%s+", ""):lower() == "super+super_l"
+                bind(k, action, tap and { release = true } or nil)
+            end
+        else
+            bind(key, action, flags)
+        end
+    end
+
+    -- The shell animates its own panels: Hyprland only fades the whole
+    -- layer in. The shutter is a frozen copy of the screen, which has to be
+    -- there at once; the exclusion zones are 1 px and never seen.
+    hl.layer_rule({ match = { namespace = "^criticality-(shell|wallpaper|cheatsheet|preview)$" }, animation = "fade" })
+    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion)$" }, no_anim = true })
+
+    if opts.autostart ~= false then
+        hl.on("hyprland.start", function()
+            hl.exec_cmd(command)
+        end)
+    end
+end
+
+return M

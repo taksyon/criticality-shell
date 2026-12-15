@@ -81,7 +81,30 @@ programs.criticality-shell = {
 
 This starts the bar as a systemd user service with your graphical session.
 To launch it from Hyprland instead, set `systemd.enable = false` and add
-`crit-shell` to your autostart.
+`crit-shell` to your autostart, or let `criticality.lua` do it (below).
+
+### Hyprland
+
+The shell answers Hyprland's global shortcuts (`criticality:<name>`), so
+it needs keys bound to them, and its layers want their own animations.
+With a Lua config (Hyprland 0.57+), `hypr/criticality.lua` does both and
+starts the shell. `programs.criticality-shell.hyprland.enable = true` links
+it to `~/.config/hypr/criticality.lua` (or copy it from the package's
+`share/criticality-shell/hypr/`); then, in your `hyprland.lua`:
+
+```lua
+require("criticality").setup({
+    -- each overrides a default key; a list for several, false for none
+    keys = { dashboard = "SUPER + D", controls = "SUPER + A" },
+    -- false when the systemd service starts the shell
+    autostart = true,
+})
+```
+
+The defaults are the table at the top of the file: Super tapped on its
+own for the launcher, Super+L to lock, Print for the shutter, the media
+and brightness keys, and so on. With a `hyprland.conf`, bind the same
+shortcuts yourself ([Keybinds](#keybinds-ipc)).
 
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 `crit-shell` command.
@@ -635,7 +658,7 @@ name per line in order (anything after the name is ignored), the spare as
 `+name`. While that file exists the bar draws exactly those cells, so a
 remembered workspace Hyprland has dropped still has its cell, and switching
 to it makes it again.
-[The author's gestures.lua](https://github.com/taksyon/dotfiles/blob/main/nix/home/dylan/programs/caelestia/hypr/gestures.lua)
+[The author's gestures.lua](https://github.com/taksyon/dotfiles/blob/main/nix/home/dylan/programs/hyprland/conf/gestures.lua)
 does this for a Hyprland Lua config: it remembers every special workspace
 created, keeps at most one empty one (the open one, else the last open), and
 walks the ring with a 3-finger swipe. It also sets
@@ -755,7 +778,7 @@ The media shortcuts act on the player the dashboard shows. The record
 shortcuts start a recording, or stop the one running: of the screen, the
 screen with sound, or a region.
 
-In a Lua config, run the same commands from your exec binds.
+In a Lua config, `hypr/criticality.lua` binds them for you ([Hyprland](#hyprland)).
 
 ## Previewing without Hyprland
 

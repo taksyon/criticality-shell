@@ -18,6 +18,6 @@ add_subdirectory(plugin)
 
 if(INSTALL_SHELL)
     install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
-    install(DIRECTORY assets components config modules services
+    install(DIRECTORY assets components config hypr modules services
         DESTINATION "${INSTALL_QSCONFDIR}")
 endif()
