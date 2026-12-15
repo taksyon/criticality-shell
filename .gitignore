@@ -4,3 +4,4 @@ result-*
 .qmlls.ini
 __pycache__/
 criticality-shell.tar.gz
+.vscode/
