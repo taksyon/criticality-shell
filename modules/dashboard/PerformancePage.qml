@@ -14,8 +14,8 @@ import qs.components
 //
 // Each system keeps one colour on every instrument that reads it: CPU
 // coolant teal, memory ion violet, GPU hazard amber, network blue/peach,
-// storage uranium green; the battery takes its charge's colour, as on the
-// power supply panel.
+// storage white; the battery takes its charge's colour, as on the power
+// supply panel. Each section's title is in its system's colour.
 Item {
     id: root
 
@@ -28,7 +28,7 @@ Item {
     readonly property color gpuColour: Colours.hazard
     readonly property color rxColour: Colours.blue
     readonly property color txColour: Colours.peach
-    readonly property color diskColour: Colours.uranium
+    readonly property color diskColour: Colours.bright
 
     property list<real> rxHistory: []
     property list<real> txHistory: []
@@ -105,7 +105,7 @@ Item {
                 text: parent.parent.title
                 elide: Text.ElideRight
                 label: true
-                color: Colours.engraving
+                color: parent.parent.colour
                 font.pixelSize: Tokens.font.tiny
             }
             Txt {
@@ -139,6 +139,7 @@ Item {
         property string title
         property string value
         property color valueColour: Colours.coolant
+        property color titleColour: valueColour
 
         spacing: 8
 
@@ -152,6 +153,7 @@ Item {
                 text: parent.parent.title
                 elide: Text.ElideRight
                 label: true
+                color: parent.parent.titleColour
                 font.pixelSize: Tokens.font.tiny
             }
             Txt {
@@ -417,7 +419,7 @@ Item {
 
                     StripChart {
                         width: parent.width
-                        height: 44
+                        height: 40
                         capacity: root.historyLength
                         lo: 0
                         hi: root.netPeak
@@ -436,7 +438,7 @@ Item {
                         Txt {
                             text: "OUTFLOW"
                             label: true
-                            color: Colours.engraving
+                            color: root.txColour
                             font.pixelSize: Tokens.font.tiny
                         }
                         Txt {
@@ -449,7 +451,7 @@ Item {
                     }
                     StripChart {
                         width: parent.width
-                        height: 30
+                        height: 40
                         capacity: root.historyLength
                         lo: 0
                         hi: root.netPeak
@@ -460,6 +462,72 @@ Item {
                         gridColor: Colours.displayGrid
                         backgroundColor: Colours.display
                         borderColor: Colours.displayEdge
+                    }
+
+                    // the link: what it's on, how strong, and how much
+                    // has gone through since boot
+                    Item {
+                        width: parent.width
+                        height: Tokens.font.small + 4
+
+                        Icon {
+                            id: linkIcon
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Network.icon
+                            size: 14
+                            color: Network.connected ? root.rxColour : Colours.engraving
+                        }
+                        Txt {
+                            x: linkIcon.width + 6
+                            width: parent.width - x - linkState.implicitWidth - 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Network.connected ? (Network.name || "Connected") : "No link"
+                            elide: Text.ElideRight
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.small
+                        }
+                        Txt {
+                            id: linkState
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: !Network.connected ? "OFFLINE" : Network.ethernet ? "WIRED" : Math.round(Network.strength * 100) + " % SIGNAL"
+                            label: true
+                            color: Network.connected ? root.rxColour : Colours.hazard
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: 0.5
+                        }
+                    }
+                    RodBar {
+                        width: parent.width
+                        height: 6
+                        cells: 30
+                        value: !Network.connected ? 0 : Network.ethernet ? 1 : Network.strength
+                        colour: root.rxColour
+                    }
+                    Item {
+                        width: parent.width
+                        height: Tokens.font.small + 2
+
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "▼ " + root.bytes(tele.rxTotal) + "  ▲ " + root.bytes(tele.txTotal)
+                            label: true
+                            font.capitalization: Font.MixedCase
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: 0.5
+                        }
+                        Txt {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "PEAK " + root.bytes(Math.max(0, ...root.rxHistory, ...root.txHistory)) + "/s"
+                            label: true
+                            font.capitalization: Font.MixedCase
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: 0.5
+                        }
                     }
                 }
 
@@ -536,7 +604,7 @@ Item {
                                 text: battery.present ? "STATION BATTERY" : "STATION BATTERY · NONE"
                                 elide: Text.ElideRight
                                 label: true
-                                color: Colours.engraving
+                                color: battery.tone
                                 font.pixelSize: Tokens.font.tiny
                             }
                             Txt {
@@ -596,6 +664,7 @@ Item {
                     title: "AUX TURBINES · GPU"
                     value: tele.gpus.length ? "" : "NONE"
                     valueColour: Colours.label
+                    titleColour: root.gpuColour
 
                     Repeater {
                         model: tele.gpus

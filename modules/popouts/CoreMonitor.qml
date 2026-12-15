@@ -6,15 +6,27 @@ import qs.services
 import qs.components
 
 // CORE MONITOR: the machine read as a reactor (see services/Plant.qml).
-Panel {
+Item {
     id: root
 
-    title: "Core Monitor"
-    tag: Config.plant.unitName + " · LOOP A"
-    accent: Plant.regimeColour
-
-    // hand the drawer to another panel (the fuel channels)
+    // hand the drawer to another panel (unused since the fuel channels
+    // fold out of this one; Popouts still listens)
     signal go(string name)
+
+    // the fuel channels fold out to the right, from their key
+    property bool channelsOpen: false
+    // how far the fold-out stands clear of the panel (as AudioPanel's)
+    readonly property real reach: channelsOpen ? fold.width + fold.gap : 0
+    property real shown: reach
+
+    Behavior on shown {
+        Anim {
+            duration: Tokens.anim.normal
+        }
+    }
+
+    implicitWidth: main.implicitWidth + reach
+    implicitHeight: Math.max(main.implicitHeight, fold.y + fold.height)
 
     readonly property real gib: 1024 * 1024 * 1024
     // the radiation monitor's colour: lit on the display, by alarm level
@@ -46,33 +58,182 @@ Panel {
         onTriggered: root.detFlash = false
     }
 
-    ColumnLayout {
-        width: 420
-        spacing: 14
+    // The fold-out: a tray, half the panel's height, that ejects from
+    // behind its right edge like a disc drive's and stands clear of it,
+    // its own border all round. Level with the key that works it.
+    Item {
+        id: fold
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 16
+        // the space between the panel's edge and the tray, once out
+        readonly property real gap: 8
 
-            ColumnLayout {
-                Layout.alignment: Qt.AlignTop
-                spacing: 2
+        x: main.width - width + root.shown
+        y: Math.max(14, main.height - height - 14)
+        width: 440
+        height: Math.max(Math.round(main.height / 2), foldLoader.height + 28)
+        visible: root.shown > 0
 
-                CoreView {
-                    fluid: true
-                    Layout.preferredWidth: 118
-                    Layout.preferredHeight: 118
-                    activity: Plant.activity
-                    scram: Plant.overTemp
+        CutBox {
+            anchors.fill: parent
+            tr: 10
+            bl: 6
+            color: Colours.mantle
+            borderColor: Colours.edgeStrong
+        }
+
+        // only while it's out: the list holds timers and hover state
+        Loader {
+            id: foldLoader
+
+            x: 14
+            y: 14
+            width: fold.width - 28
+            active: root.channelsOpen || root.shown > 0
+
+            sourceComponent: ChannelsList {}
+        }
+    }
+
+    Panel {
+        id: main
+
+        title: "Core Monitor"
+        tag: Config.plant.unitName + " · LOOP A"
+        accent: Plant.regimeColour
+
+        ColumnLayout {
+            width: 420
+            spacing: 14
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 16
+
+                ColumnLayout {
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 2
+
+                    CoreView {
+                        fluid: true
+                        Layout.preferredWidth: 118
+                        Layout.preferredHeight: 118
+                        activity: Plant.activity
+                        scram: Plant.overTemp
+                    }
+                    // the shell's own process, for kill / top / debugging
+                    Txt {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "PID " + Plant.monitor.shellPid
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: 1
+                    }
                 }
-                // the shell's own process, for kill / top / debugging
-                Txt {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "PID " + Plant.monitor.shellPid
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                    font.letterSpacing: 1
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        // k_eff, set like the boot screens' legend
+                        Row {
+                            Layout.alignment: Qt.AlignBottom
+                            Txt {
+                                text: "k"
+                                color: Colours.label
+                                font.pixelSize: Tokens.font.px(26)
+                                font.italic: true
+                            }
+                            Txt {
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: -2
+                                text: "eff"
+                                color: Colours.label
+                                font.pixelSize: Tokens.font.px(13)
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        Txt {
+                            text: Plant.keff.toFixed(3)
+                            color: Plant.regimeColour
+                            font.pixelSize: Tokens.font.px(34)
+                            font.weight: Font.Bold
+                        }
+                    }
+
+                    RodBar {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 6
+                        cells: 24
+                        value: Plant.power
+                        colour: Plant.regimeColour
+                    }
+
+                    Txt {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        text: Plant.regimeName
+                        color: Plant.regimeColour
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        text: Plant.regimeDetail
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                        elide: Text.ElideRight
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        text: Plant.monitor.cpuModel
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: 0.5
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            Divider {
+                Layout.fillWidth: true
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Gauge {
+                    value: Plant.power * 100
+                    to: 100
+                    warn: Config.plant.loadWarn * 100
+                    readout: Math.round(Plant.power * 100)
+                    unit: "%"
+                    label: "THERMAL POWER"
+                }
+                Gauge {
+                    value: Plant.temperature
+                    to: Config.plant.tempMax
+                    warn: Config.plant.tempWarn
+                    readout: Plant.hasTemperature ? Math.round(Plant.temperature) : "—"
+                    unit: "°C"
+                    label: "CORE OUTLET"
+                    colour: Colours.coolant
+                }
+                Gauge {
+                    value: Plant.monitor.memUsed / root.gib
+                    to: Math.max(1, Plant.monitor.memTotal / root.gib)
+                    warn: Plant.monitor.memTotal / root.gib * 0.9
+                    readout: (Plant.monitor.memUsed / root.gib).toFixed(1)
+                    unit: "GiB"
+                    label: "PRIMARY PRESS"
                 }
             }
 
@@ -83,393 +244,293 @@ Panel {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    // k_eff, set like the boot screens' legend
-                    Row {
-                        Layout.alignment: Qt.AlignBottom
-                        Txt {
-                            text: "k"
-                            color: Colours.label
-                            font.pixelSize: Tokens.font.px(26)
-                            font.italic: true
-                        }
-                        Txt {
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: -2
-                            text: "eff"
-                            color: Colours.label
-                            font.pixelSize: Tokens.font.px(13)
-                        }
+                    Txt {
+                        text: "NEUTRON FLUX · CPU · " + Math.round(Config.plant.interval / 1000 * Plant.fluxCapacity / 60) + " MIN"
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
                     }
                     Item {
                         Layout.fillWidth: true
                     }
                     Txt {
-                        text: Plant.keff.toFixed(3)
-                        color: Plant.regimeColour
-                        font.pixelSize: Tokens.font.px(34)
+                        text: (Plant.power * 100).toFixed(1) + "%"
+                        color: Colours.coolant
+                        font.pixelSize: Tokens.font.small
                         font.weight: Font.Bold
                     }
                 }
-
-                RodBar {
+                StripChart {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 6
-                    cells: 24
-                    value: Plant.power
-                    colour: Plant.regimeColour
-                }
-
-                Txt {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    text: Plant.regimeName
-                    color: Plant.regimeColour
-                    font.pixelSize: Tokens.font.small
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    Layout.fillWidth: true
-                    text: Plant.regimeDetail
-                    label: true
-                    font.pixelSize: Tokens.font.tiny
-                    elide: Text.ElideRight
-                }
-                Txt {
-                    Layout.fillWidth: true
-                    text: Plant.monitor.cpuModel
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                    font.letterSpacing: 0.5
-                    elide: Text.ElideRight
+                    Layout.preferredHeight: 70
+                    capacity: Plant.fluxCapacity
+                    lo: 0
+                    hi: 1
+                    samples: Plant.flux
+                    filled: true
+                    color: Colours.lit(Colours.coolant)
+                    penColor: Colours.lit(Colours.hazard)
+                    gridColor: Colours.displayGrid
+                    backgroundColor: Colours.display
+                    borderColor: Colours.displayEdge
+                    nominal: Config.plant.loadWarn
+                    nominalColor: Colours.alpha(Colours.displayAccent, 0.5)
                 }
             }
-        }
 
-        Divider {
-            Layout.fillWidth: true
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            Gauge {
-                value: Plant.power * 100
-                to: 100
-                warn: Config.plant.loadWarn * 100
-                readout: Math.round(Plant.power * 100)
-                unit: "%"
-                label: "THERMAL POWER"
-            }
-            Gauge {
-                value: Plant.temperature
-                to: Config.plant.tempMax
-                warn: Config.plant.tempWarn
-                readout: Plant.hasTemperature ? Math.round(Plant.temperature) : "—"
-                unit: "°C"
-                label: "CORE OUTLET"
-                colour: Colours.coolant
-            }
-            Gauge {
-                value: Plant.monitor.memUsed / root.gib
-                to: Math.max(1, Plant.monitor.memTotal / root.gib)
-                warn: Plant.monitor.memTotal / root.gib * 0.9
-                readout: (Plant.monitor.memUsed / root.gib).toFixed(1)
-                unit: "GiB"
-                label: "PRIMARY PRESS"
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            RowLayout {
+            // ---- area radiation monitor ------------------------------------
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 6
 
-                Txt {
-                    text: "NEUTRON FLUX · CPU · " + Math.round(Config.plant.interval / 1000 * Plant.fluxCapacity / 60) + " MIN"
-                    label: true
-                    font.pixelSize: Tokens.font.tiny
-                }
-                Item {
+                RowLayout {
                     Layout.fillWidth: true
-                }
-                Txt {
-                    text: (Plant.power * 100).toFixed(1) + "%"
-                    color: Colours.coolant
-                    font.pixelSize: Tokens.font.small
-                    font.weight: Font.Bold
-                }
-            }
-            StripChart {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 70
-                capacity: Plant.fluxCapacity
-                lo: 0
-                hi: 1
-                samples: Plant.flux
-                filled: true
-                color: Colours.lit(Colours.coolant)
-                penColor: Colours.lit(Colours.hazard)
-                gridColor: Colours.displayGrid
-                backgroundColor: Colours.display
-                borderColor: Colours.displayEdge
-                nominal: Config.plant.loadWarn
-                nominalColor: Colours.alpha(Colours.displayAccent, 0.5)
-            }
-        }
 
-        // ---- area radiation monitor ------------------------------------
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                Txt {
-                    text: "AREA RADIATION MONITOR · ARM-01 · GM"
-                    label: true
-                    font.pixelSize: Tokens.font.tiny
-                }
-                Item {
-                    Layout.fillWidth: true
-                }
-                Txt {
-                    text: Radiation.levelName
-                    color: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
-                    font.pixelSize: Tokens.font.small
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1.5
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                // the meter face: the reading, its unit and the count rate
-                Display {
-                    padX: 10
-                    padY: 7
-
-                    Row {
-                        spacing: 8
-
-                        SevenSegment {
-                            height: 40
-                            width: implicitWidth
-                            text: Radiation.doseRate < 10 ? Radiation.doseRate.toFixed(2) : Radiation.doseRate < 100 ? Radiation.doseRate.toFixed(1) : Math.round(Radiation.doseRate).toString()
-                            color: root.radColour
-                            glow: 8
-                        }
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 3
-
-                            Txt {
-                                text: "µSv/h"
-                                color: Colours.displayText
-                                font.pixelSize: Tokens.font.small
-                                font.weight: Font.Bold
-                            }
-                            Txt {
-                                text: Math.round(Radiation.cpm) + " CPM"
-                                color: Colours.displayLabel
-                                font.pixelSize: Tokens.font.tiny
-                            }
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 5
-
-                    // detector, alert and high lamps
-                    Row {
-                        spacing: 5
-
-                        RadLamp {
-                            text: "DET"
-                            lit: root.detFlash
-                            colour: Colours.coolant
-                        }
-                        RadLamp {
-                            text: "ALERT"
-                            lit: Radiation.level >= 1
-                            colour: Colours.hazard
-                        }
-                        RadLamp {
-                            text: "HIGH"
-                            lit: Radiation.level >= 2
-                            colour: Colours.accent
-                        }
-                    }
-
-                    // a log scale, 0.01 to 100 µSv/h, as survey meters read
-                    RodBar {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 8
-                        cells: 32
-                        value: (Math.log10(Math.max(0.01, Radiation.doseRate)) + 2) / 4
-                        colour: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
+                    Txt {
+                        text: "AREA RADIATION MONITOR · ARM-01 · GM"
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
                     }
                     Item {
                         Layout.fillWidth: true
-                        implicitHeight: 10
+                    }
+                    Txt {
+                        text: Radiation.levelName
+                        color: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                        font.letterSpacing: 1.5
+                    }
+                }
 
-                        Repeater {
-                            model: ["0.01", "0.1", "1", "10", "100"]
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
 
-                            Txt {
-                                required property string modelData
-                                required property int index
+                    // the meter face: the reading, its unit and the count rate
+                    Display {
+                        padX: 10
+                        padY: 7
 
-                                x: index / 4 * (parent.width - width)
-                                text: modelData
-                                label: true
-                                color: Colours.engraving
-                                font.pixelSize: Tokens.font.tiny - 2
-                                font.letterSpacing: 0
+                        Row {
+                            spacing: 8
+
+                            SevenSegment {
+                                height: 40
+                                width: implicitWidth
+                                text: Radiation.doseRate < 10 ? Radiation.doseRate.toFixed(2) : Radiation.doseRate < 100 ? Radiation.doseRate.toFixed(1) : Math.round(Radiation.doseRate).toString()
+                                color: root.radColour
+                                glow: 8
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 3
+
+                                Txt {
+                                    text: "µSv/h"
+                                    color: Colours.displayText
+                                    font.pixelSize: Tokens.font.small
+                                    font.weight: Font.Bold
+                                }
+                                Txt {
+                                    text: Math.round(Radiation.cpm) + " CPM"
+                                    color: Colours.displayLabel
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+
+                        // detector, alert and high lamps
+                        Row {
+                            spacing: 5
+
+                            RadLamp {
+                                text: "DET"
+                                lit: root.detFlash
+                                colour: Colours.coolant
+                            }
+                            RadLamp {
+                                text: "ALERT"
+                                lit: Radiation.level >= 1
+                                colour: Colours.hazard
+                            }
+                            RadLamp {
+                                text: "HIGH"
+                                lit: Radiation.level >= 2
+                                colour: Colours.accent
+                            }
+                        }
+
+                        // a log scale, 0.01 to 100 µSv/h, as survey meters read
+                        RodBar {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 8
+                            cells: 32
+                            value: (Math.log10(Math.max(0.01, Radiation.doseRate)) + 2) / 4
+                            colour: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            implicitHeight: 10
+
+                            Repeater {
+                                model: ["0.01", "0.1", "1", "10", "100"]
+
+                                Txt {
+                                    required property string modelData
+                                    required property int index
+
+                                    x: index / 4 * (parent.width - width)
+                                    text: modelData
+                                    label: true
+                                    color: Colours.engraving
+                                    font.pixelSize: Tokens.font.tiny - 2
+                                    font.letterSpacing: 0
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // the trend: 3 min, log scale, the ALERT setpoint marked
-            StripChart {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 44
-                capacity: Radiation.traceCapacity
-                lo: -2
-                hi: 2
-                samples: Radiation.trace
-                filled: true
-                color: root.radColour
-                penColor: Colours.displayText
-                gridColor: Colours.displayGrid
-                backgroundColor: Colours.display
-                borderColor: Colours.displayEdge
-                gridRows: 4
-                nominal: Math.log10(Radiation.alertLevel)
-                nominalColor: Colours.alpha(Colours.displayHazard, 0.6)
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                Txt {
-                    text: "SHIFT DOSE  " + Radiation.formatDose(Radiation.shiftDose)
-                    label: true
-                    // the unit keeps its case: µSv, not MSV
-                    font.capitalization: Font.MixedCase
-                    color: Colours.text
-                    font.pixelSize: Tokens.font.tiny
-                }
-                Item {
+                // the trend: 3 min, log scale, the ALERT setpoint marked
+                StripChart {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 44
+                    capacity: Radiation.traceCapacity
+                    lo: -2
+                    hi: 2
+                    samples: Radiation.trace
+                    filled: true
+                    color: root.radColour
+                    penColor: Colours.displayText
+                    gridColor: Colours.displayGrid
+                    backgroundColor: Colours.display
+                    borderColor: Colours.displayEdge
+                    gridRows: 4
+                    nominal: Math.log10(Radiation.alertLevel)
+                    nominalColor: Colours.alpha(Colours.displayHazard, 0.6)
                 }
-                Txt {
-                    text: "SETPOINTS  " + Radiation.alertLevel + " / " + Radiation.highLevel + " µSv/h"
-                    label: true
-                    font.capitalization: Font.MixedCase
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
-        }
 
-        // ---- fuel channels: the hottest, and the way to the rest ---------
-        Item {
-            id: channelKey
-
-            readonly property var hottest: Channels.hottest
-
-            Layout.fillWidth: true
-            implicitHeight: 34
-
-            Rectangle {
-                anchors.fill: parent
-                color: channelMouse.containsMouse ? Colours.plateRaised : Colours.alpha(Colours.crust, 0.6)
-                border.color: channelMouse.containsMouse ? Colours.coolant : Colours.edgeStrong
-                border.width: 1
-            }
-            Rectangle {
-                width: 3
-                height: parent.height
-                color: Colours.coolant
-            }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 6
-                spacing: 8
-
-                Txt {
-                    text: "FUEL CHANNELS"
-                    label: true
-                    color: Colours.text
-                    font.pixelSize: Tokens.font.tiny
-                }
-                Txt {
+                RowLayout {
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignRight
-                    text: channelKey.hottest ? "HOTTEST  " + channelKey.hottest.name : ""
-                    label: true
-                    font.capitalization: Font.MixedCase
-                    color: Colours.label
-                    font.pixelSize: Tokens.font.tiny
-                    font.letterSpacing: 1
-                    elide: Text.ElideRight
+
+                    Txt {
+                        text: "SHIFT DOSE  " + Radiation.formatDose(Radiation.shiftDose)
+                        label: true
+                        // the unit keeps its case: µSv, not MSV
+                        font.capitalization: Font.MixedCase
+                        color: Colours.text
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    Txt {
+                        text: "SETPOINTS  " + Radiation.alertLevel + " / " + Radiation.highLevel + " µSv/h"
+                        label: true
+                        font.capitalization: Font.MixedCase
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
                 }
-                Txt {
-                    text: channelKey.hottest ? Math.round(channelKey.hottest.cpu * 100) + "%" : ""
+            }
+
+            // ---- fuel channels: the hottest; the rest fold out ---------------
+            Item {
+                id: channelKey
+
+                readonly property var hottest: Channels.hottest
+
+                Layout.fillWidth: true
+                implicitHeight: 34
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: channelMouse.containsMouse ? Colours.plateRaised : Colours.alpha(Colours.crust, 0.6)
+                    border.color: channelMouse.containsMouse || root.channelsOpen ? Colours.coolant : Colours.edgeStrong
+                    border.width: 1
+                }
+                Rectangle {
+                    width: 3
+                    height: parent.height
                     color: Colours.coolant
-                    font.pixelSize: Tokens.font.small
-                    font.weight: Font.Bold
                 }
-                Icon {
-                    text: "chevron_right"
-                    size: 18
-                    color: channelMouse.containsMouse ? Colours.coolant : Colours.label
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 6
+                    spacing: 8
+
+                    Txt {
+                        text: "FUEL CHANNELS"
+                        label: true
+                        color: Colours.text
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        text: channelKey.hottest ? "HOTTEST  " + channelKey.hottest.name : ""
+                        label: true
+                        font.capitalization: Font.MixedCase
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: 1
+                        elide: Text.ElideRight
+                    }
+                    Txt {
+                        text: channelKey.hottest ? Math.round(channelKey.hottest.cpu * 100) + "%" : ""
+                        color: Colours.coolant
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                    }
+                    Icon {
+                        text: "chevron_right"
+                        size: 18
+                        color: channelMouse.containsMouse || root.channelsOpen ? Colours.coolant : Colours.label
+                        rotation: root.channelsOpen ? 180 : 0
+
+                        Behavior on rotation {
+                            Anim {}
+                        }
+                    }
+                }
+                MouseArea {
+                    id: channelMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.channelsOpen = !root.channelsOpen
                 }
             }
-            MouseArea {
-                id: channelMouse
 
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.go("channels")
-            }
-        }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 4
+                columnSpacing: 10
+                rowSpacing: 2
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 4
-            columnSpacing: 10
-            rowSpacing: 2
-
-            Stat {
-                label: "LOAD"
-                value: Plant.monitor.load1.toFixed(2) + " " + Plant.monitor.load5.toFixed(2)
-            }
-            Stat {
-                label: "ON LINE"
-                value: Time.duration(Plant.monitor.uptime)
-            }
-            Stat {
-                label: "RODS · CORES"
-                value: Plant.monitor.coreCount + " · " + (Plant.monitor.cpuFrequency > 0 ? (Plant.monitor.cpuFrequency / 1000).toFixed(2) + " GHz" : "— GHz")
-            }
-            Stat {
-                label: "PROCS"
-                value: Plant.monitor.processes
+                Stat {
+                    label: "LOAD"
+                    value: Plant.monitor.load1.toFixed(2) + " " + Plant.monitor.load5.toFixed(2)
+                }
+                Stat {
+                    label: "ON LINE"
+                    value: Time.duration(Plant.monitor.uptime)
+                }
+                Stat {
+                    label: "RODS · CORES"
+                    value: Plant.monitor.coreCount + " · " + (Plant.monitor.cpuFrequency > 0 ? (Plant.monitor.cpuFrequency / 1000).toFixed(2) + " GHz" : "— GHz")
+                }
+                Stat {
+                    label: "PROCS"
+                    value: Plant.monitor.processes
+                }
             }
         }
     }
