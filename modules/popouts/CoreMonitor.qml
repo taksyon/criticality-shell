@@ -16,11 +16,11 @@ Item {
     // the fuel channels fold out to the right, from their key
     property bool channelsOpen: false
     // how far the tray is out past the panel's edge
-    readonly property real reach: channelsOpen ? fold.width + fold.rim + fold.gap : 0
+    readonly property real reach: channelsOpen ? fold.width : 0
     property real shown: reach
     // what of it is past the drawer's plate, for Popouts: the plate stays
     // the panel's size and only the tray sticks out
-    readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
+    readonly property rect overhang: Qt.rect(main.width, tray.y, tray.rim + shown, tray.height)
 
     Behavior on shown {
         Anim {
@@ -61,47 +61,44 @@ Item {
         onTriggered: root.detFlash = false
     }
 
-    // The tray: half the panel's height, ejecting from behind the drawer's
-    // right edge like a disc drive's, level with the key that works it. It
-    // stands clear of the drawer's plate, its own border all round, over
-    // the windows. Clipped at the plate's rim, so it comes out from under
-    // it.
+    // The tray: a plate of its own, half the panel's height, that ejects
+    // from the drawer's right edge like a disc drive's, level with the key
+    // that works it. It is machined like the drawer (MachinedPlate) and
+    // braced into the drawer's edge with gussets the way the drawer is
+    // braced into the bar, so the two read as one machine. Clipped at the
+    // drawer's edge: it comes out from inside.
     Item {
         id: tray
 
-        x: main.width + fold.rim
-        y: Math.max(0, main.height - height)
-        width: fold.width + fold.gap
+        // the drawer's plate past the panel (Popouts' gap)
+        readonly property real rim: Math.max(12, Config.border.thickness + 4)
+
+        x: main.width + rim
+        y: Math.max(0, main.height - height - 6)
+        width: fold.width
         height: fold.height
         clip: true
         visible: root.shown > 0
 
-        Item {
+        MachinedPlate {
             id: fold
 
-            // the plate's rim past the panel, and the space left beyond it
-            readonly property real rim: 14
-            readonly property real gap: 8
-
-            x: root.shown - width - rim
-            width: 440
-            height: Math.max(Math.round(main.height / 2), foldLoader.height + 28)
-
-            CutBox {
-                anchors.fill: parent
-                tr: 10
-                bl: 6
-                color: Colours.mantle
-                borderColor: Colours.edgeStrong
-            }
+            x: root.shown - width
+            edge: "left"
+            gusset: 10
+            cutStart: 14
+            cutEnd: 8
+            along: Math.max(Math.round(main.height / 2) - gusset * 2, foldLoader.height + 28)
+            out: 452
+            accent: Colours.coolant
 
             // only while it's out: the list holds timers and hover state
             Loader {
                 id: foldLoader
 
-                x: 14
-                y: 14
-                width: fold.width - 28
+                x: 18
+                y: fold.gusset + 14
+                width: fold.width - x - 16
                 active: root.channelsOpen || root.shown > 0
 
                 sourceComponent: ChannelsList {}
