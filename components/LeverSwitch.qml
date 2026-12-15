@@ -20,6 +20,9 @@ Item {
     property string onText: "ON"
     property string offText: "OFF"
     property color colour: Colours.coolant
+    // the tile lit while on: plain, so a row of switches doesn't glare
+    // (the icon and the legend's state carry `colour`)
+    property color plateColour: Colours.text
     // a wide, low tile: the icon beside the legend instead of above it
     property bool inline: false
 
@@ -34,8 +37,8 @@ Item {
         anchors.fill: parent
         tl: 8
         br: 8
-        color: root.checked ? Colours.lampFill(root.colour) : mouse.containsMouse ? Colours.plateRaised : Colours.plate
-        borderColor: root.checked ? Colours.alpha(root.colour, 0.6) : mouse.containsMouse ? Colours.overlay0 : Colours.edgeStrong
+        color: root.checked ? Colours.lampFill(root.plateColour) : mouse.containsMouse ? Colours.plateRaised : Colours.plate
+        borderColor: root.checked ? Colours.alpha(root.plateColour, 0.6) : mouse.containsMouse ? Colours.overlay0 : Colours.edgeStrong
     }
 
     Icon {
