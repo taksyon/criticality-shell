@@ -37,7 +37,7 @@ Item {
     // to keys it came from
     property string openedOn: "tools"
     property int current: 0
-    readonly property alias hitbox: plate
+    readonly property alias hitbox: hit
     readonly property bool onClipboard: page === "clipboard"
 
     // 0 away .. 1 up
@@ -269,6 +269,19 @@ Item {
                 return;
             event.accepted = true;
         }
+    }
+
+    // The input mask: the plate while it's up, nothing once it's away. A
+    // Region goes by its item's geometry alone (not visible, not scale), so
+    // masking the hidden plate itself left a dead patch mid-screen that took
+    // every click and hover meant for the windows under it.
+    Item {
+        id: hit
+
+        x: plate.x
+        y: plate.y
+        width: plate.visible ? plate.width : 0
+        height: plate.visible ? plate.height : 0
     }
 
     Panel {
