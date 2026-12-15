@@ -713,7 +713,7 @@ name per line in order (anything after the name is ignored), the spare as
 `+name`. While that file exists the bar draws exactly those cells, so a
 remembered workspace Hyprland has dropped still has its cell, and switching
 to it makes it again.
-[The author's gestures.lua](https://github.com/taksyon/dotfiles/blob/main/nix/home/dylan/programs/hyprland/conf/gestures.lua)
+[The author's gestures.lua](https://github.com/taksyon/dotfiles/blob/main/nix/home/main-user/programs/hyprland/conf/gestures.lua)
 does this for a Hyprland Lua config: it remembers every special workspace
 created, keeps at most one empty one (the open one, else the last open), and
 walks the ring with a 3-finger swipe. It also sets
