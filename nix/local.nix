@@ -1,0 +1,19 @@
+# package.nix, built from this checkout instead of the GitHub release:
+#   pkgs.callPackage ./nix/local.nix { }
+{ callPackage, lib }:
+
+(callPackage ./package.nix { }).overrideAttrs {
+  src = lib.fileset.toSource {
+    root = ./..;
+    fileset = lib.fileset.unions [
+      ../CMakeLists.txt
+      ../plugin
+      ../shell.qml
+      ../assets
+      ../components
+      ../config
+      ../modules
+      ../services
+    ];
+  };
+}

@@ -1,6 +1,11 @@
+# Written as it would sit in nixpkgs (pkgs/by-name/cr/criticality-shell/
+# package.nix): it builds the tagged release from GitHub. nix/local.nix
+# builds this checkout with it instead (the flake, and anyone importing the
+# repo directly).
 {
   lib,
   stdenv,
+  fetchFromGitHub,
   cmake,
   ninja,
   makeWrapper,
@@ -24,22 +29,17 @@
   findutils,
   bash,
 }:
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "criticality-shell";
-  version = "1.0.0";
+  version = "0.9.0";
 
-  src = lib.fileset.toSource {
-    root = ./..;
-    fileset = lib.fileset.unions [
-      ../CMakeLists.txt
-      ../plugin
-      ../shell.qml
-      ../assets
-      ../components
-      ../config
-      ../modules
-      ../services
-    ];
+  src = fetchFromGitHub {
+    owner = "taksyon";
+    repo = "criticality-shell";
+    tag = "v${finalAttrs.version}";
+    # filled in once the tag exists: build it, and take the hash from the
+    # mismatch error
+    hash = lib.fakeHash;
   };
 
   nativeBuildInputs = [
@@ -99,9 +99,13 @@ stdenv.mkDerivation {
   passthru.shellDir = "share/criticality-shell";
 
   meta = {
-    description = "A reactor-control-room status bar for Hyprland, built on Quickshell";
+    description = "Reactor-control-room desktop shell for Hyprland, built on Quickshell";
+    homepage = "https://github.com/taksyon/criticality-shell";
+    changelog = "https://github.com/taksyon/criticality-shell/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.gpl3Only;
+    # yours, once you're in maintainers/maintainer-list.nix
+    maintainers = [ ];
     platforms = lib.platforms.linux;
     mainProgram = "crit-shell";
   };
-}
+})

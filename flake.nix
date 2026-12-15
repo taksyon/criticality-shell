@@ -14,7 +14,7 @@
     in
     {
       packages = forAll (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix { };
+        default = pkgs.callPackage ./nix/local.nix { };
       });
 
       homeManagerModules.default = import ./nix/hm-module.nix self;
