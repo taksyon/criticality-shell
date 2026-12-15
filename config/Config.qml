@@ -32,6 +32,7 @@ Singleton {
     readonly property alias wallpaper: adapter.wallpaper
     readonly property alias logging: adapter.logging
     readonly property alias alarms: adapter.alarms
+    readonly property alias osk: adapter.osk
 
     FileView {
         path: root.path
@@ -208,6 +209,29 @@ Singleton {
                 property string flakeInput: "nixpkgs"
                 // older than this many days trips FUEL BURNUP HI; 0 never
                 property int flakeDays: 30
+            }
+
+            // the on-screen keyboard: it floats over the windows and types
+            // through the Wayland input method. While on it holds the
+            // seat's input method, so leave it off to use fcitx5 or ibus
+            property JsonObject osk: JsonObject {
+                property bool enabled: false
+                // when a text field takes focus: "touch" opens it if the
+                // screen was touched since the last key on a hardware
+                // keyboard (inputFile), "always", or "never" (only by
+                // hand: `ipc call osk toggle`)
+                property string show: "touch"
+                // a file holding "touch" or "keys", whichever was used
+                // last, written by a touchscreen gesture daemon; "" for
+                // $XDG_RUNTIME_DIR/criticality-input
+                property string inputFile: ""
+                // its width, as a share of the screen's
+                property real width: 0.5
+                // the XKB layout of the keys it sends: match the keyboard's
+                property string layout: "us"
+                // a magnified key over the finger while it's down (never
+                // in a password field)
+                property bool preview: true
             }
 
             property JsonObject session: JsonObject {

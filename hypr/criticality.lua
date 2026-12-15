@@ -138,9 +138,10 @@ function M.setup(opts)
 
     -- The shell animates its own panels: Hyprland only fades the whole
     -- layer in. The shutter is a frozen copy of the screen, which has to be
-    -- there at once; the exclusion zones are 1 px and never seen.
+    -- there at once; the exclusion zones are 1 px and never seen; the
+    -- on-screen keyboard rises by itself.
     hl.layer_rule({ match = { namespace = "^criticality-(shell|wallpaper|cheatsheet|preview)$" }, animation = "fade" })
-    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion)$" }, no_anim = true })
+    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk)$" }, no_anim = true })
 
     if opts.autostart ~= false then
         hl.on("hyprland.start", function()

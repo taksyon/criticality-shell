@@ -14,6 +14,7 @@ import qs.modules.background
 import qs.modules.cheatsheet
 import qs.modules.drawers
 import qs.modules.lock
+import qs.modules.osk
 import qs.modules.shutter
 
 ShellRoot {
@@ -33,6 +34,9 @@ ShellRoot {
         // the annunciator checks from here, and the safety record is settled
         Alarms.armed;
         Safety.days;
+        // the on-screen keyboard's input method, bound from the start so it
+        // hears of the first text field
+        Osk.enabled;
     }
 
     // No fonts are bundled. The default font, DejaVu Sans Mono, is on
@@ -94,6 +98,12 @@ ShellRoot {
         active: ShellState.cheatsheetOpen
 
         Cheatsheet {}
+    }
+
+    LazyLoader {
+        active: Config.osk.enabled
+
+        Keyboard {}
     }
 
     LazyLoader {

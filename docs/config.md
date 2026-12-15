@@ -33,6 +33,7 @@ The sections:
 - [battery](#battery): low-battery warnings and what happens at critical
 - [emoji](#emoji): the emoji picker
 - [tools](#tools): the tool rack and its clipboard history
+- [osk](#osk): the on-screen keyboard
 - [wallpaper](#wallpaper): the wallpaper
 - [logging](#logging): the shell's log file
 - [alarms](#alarms): the annunciator board and what trips it
@@ -332,6 +333,21 @@ run `wl-paste --watch cliphist store`.
 |---|---|---|
 | `enabled` | `true` | `false` turns off the tool rack and its clipboard history. |
 | `paste` | `true` | Enter on a clipboard entry puts it back on the clipboard and pastes it into the window you were in: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). Shift+Enter only copies. `false` only copies. |
+
+## osk
+
+The on-screen keyboard: a keyboard for touchscreens that floats over the
+windows. Toggle it with `crit-shell ipc call osk toggle`; drag its header,
+or two fingers on its keys, to move it.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Run it. It becomes the seat's input method, so nothing else may be one: not squeekboard, fcitx5 or ibus. |
+| `show` | `"touch"` | When a text field taking focus brings it up: `"touch"` if the touchscreen was the last thing used (see `inputFile`), `"always"` for every field, `"never"` only by hand. |
+| `inputFile` | `""` | The file a gesture daemon writes `touch` or `keys` to, for `"touch"`: whichever was used last. A hardware key puts the keyboard away. `""` is `$XDG_RUNTIME_DIR/criticality-input`. `crit-shell ipc call osk input touch` does the same. |
+| `width` | `0.5` | How wide it is, as a share of the screen (at least 480 pixels). The keys grow with it, up to a limit. |
+| `layout` | `"us"` | The XKB layout of the keymap it types with. Characters it lacks, like é or €, are sent as text to the field instead. |
+| `preview` | `true` | Show the key under your finger above it, larger. Never shown in a password field. |
 
 ## wallpaper
 

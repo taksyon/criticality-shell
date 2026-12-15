@@ -12,6 +12,7 @@
 #   Logger        the shell's log file: Qt messages, heartbeat, watchdog
 #   ProcessMonitor  the busiest processes, for the fuel channels
 #   PowerMeter    watts drawn, from the battery or RAPL
+#   InputMethod   the on-screen keyboard's input method and virtual keyboard
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -34,15 +35,29 @@ qt_add_qml_module(criticality
         src/logger.h src/logger.cpp
         src/procmonitor.h src/procmonitor.cpp
         src/powermeter.h src/powermeter.cpp
+        src/inputmethod.h src/inputmethod.cpp
 )
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+
+# The on-screen keyboard's protocols (from wlroots; vendored, as no package
+# ships them)
+find_package(Qt6 REQUIRED COMPONENTS WaylandClient)
+qt6_generate_wayland_protocol_client_sources(criticality
+    PRIVATE_CODE
+    FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/protocols/input-method-unstable-v2.xml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml"
+)
 
 target_compile_features(criticality PRIVATE cxx_std_20)
-target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
-target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus PkgConfig::PIPEWIRE)
+target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus Qt6::WaylandClient
+    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
 endif()

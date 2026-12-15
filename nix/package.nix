@@ -12,6 +12,9 @@
   pkg-config,
   pipewire,
   qt6,
+  wayland,
+  wayland-scanner,
+  libxkbcommon,
   quickshell,
   material-symbols,
   dejavu_fonts,
@@ -51,12 +54,17 @@ stdenv.mkDerivation (finalAttrs: {
     ninja
     makeWrapper
     pkg-config
+    # the on-screen keyboard's protocol bindings
+    wayland-scanner
   ];
   buildInputs = [
     qt6.qtbase
     qt6.qtdeclarative
     # the media page's level meters capture the output's monitor
     pipewire
+    # the on-screen keyboard: its keymap, and the Wayland protocols
+    libxkbcommon
+    wayland
   ];
 
   # the plugin is a library loaded by quickshell, not an app to wrap

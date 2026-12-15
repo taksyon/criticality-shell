@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
-project(criticality-shell VERSION 0.10.0 LANGUAGES CXX)
+# C for the wayland-scanner code of the on-screen keyboard's protocols
+project(criticality-shell VERSION 0.10.0 LANGUAGES C CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick DBus)
 qt_standard_project_setup(REQUIRES 6.5)

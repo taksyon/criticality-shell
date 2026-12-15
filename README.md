@@ -124,8 +124,9 @@ clipboard history ([Tool rack](#tool-rack)).
 
 ### Other distributions
 
-You need Quickshell 0.3 or newer, Qt 6.5 or newer and PipeWire (both with
-their development headers), CMake, Ninja, pkg-config, and the
+You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client
+module), PipeWire, libxkbcommon and wayland (all with their development
+headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 [Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
 and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
@@ -317,6 +318,14 @@ explains every option; the defaults are:
   "tools": {
     "enabled": true,            // the tool rack (and its clipboard history)
     "paste": true               // Enter on a clipboard entry pastes it; false: clipboard only
+  },
+  "osk": {
+    "enabled": false,           // the on-screen keyboard (the seat's input method)
+    "show": "touch",            // up for a focused field: "touch" (after touching the screen), "always", "never"
+    "inputFile": "",            // "touch" or "keys", from a gesture daemon; "" is $XDG_RUNTIME_DIR/criticality-input
+    "width": 0.5,               // share of the screen
+    "layout": "us",             // XKB layout it types with
+    "preview": true             // the key under your finger, shown above it
   },
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
@@ -705,6 +714,44 @@ crit-shell ipc call tools toggle        # or open, close
 crit-shell ipc call tools clipboard     # straight to the clipboard history
 ```
 
+## On-screen keyboard
+
+A keyboard for touchscreens (`osk.enabled`) that floats over the windows
+instead of pushing them up: half the screen wide (`osk.width`), wherever you
+leave it. It types through Wayland's input-method and virtual-keyboard
+protocols, so no other program is needed, in apps that use text-input
+(GTK, Qt 6, Firefox, foot, ...). XWayland apps don't ask for it: bring it up by
+hand there.
+
+- **Coming up.** When a text field takes focus, if the touchscreen was the
+  last thing you used, and a hardware key puts it away again. The shell
+  doesn't watch the touchscreen itself: a gesture daemon writes `touch` or
+  `keys` to `$XDG_RUNTIME_DIR/criticality-input` (`osk.inputFile`), or calls
+  `ipc call osk input touch`. `osk.show` set to `"always"` brings it up for
+  every field, and `"never"` only by hand. Opened by hand, it stays until you
+  close it.
+- **Typing.** A key types when your finger lifts; a preview shows it above
+  your finger (`osk.preview`, never in a password field). Backspace, Space,
+  Return and the arrows repeat when held. Shift, Ctrl and Alt hold for the
+  next key; tap one twice to lock it. SYM has the rest of the punctuation and
+  some accented letters, and a field that asks for a number gets a keypad.
+  Characters the layout (`osk.layout`) lacks, like é and €, go to the field
+  as text, so they need a field with focus; the other keys reach whatever
+  has focus.
+- **Moving it.** Drag its header, or put two fingers on the keys and move
+  them: the keyboard goes with them, and those fingers type nothing. It
+  stays where you leave it (`~/.local/state/criticality/osk.json`).
+- **The header.** FIELD lights while a text field has focus and SECURE for
+  a password. SEAT HELD means another input method has the seat (Wayland
+  allows one: stop squeekboard, fcitx5 or ibus), so fields don't bring it
+  up; it keeps trying. × or the keyboard key puts it away.
+
+```bash
+crit-shell ipc call osk toggle          # or open, close
+crit-shell ipc call osk input touch     # the touchscreen was used last; or keys
+crit-shell ipc call osk state           # what it knows, as JSON
+```
+
 ## Cheatsheet
 
 OPERATING PROCEDURES, the card of key controls kept at the desk, comes up
@@ -944,6 +991,7 @@ crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
+crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
@@ -1080,6 +1128,7 @@ awkward at:
 | `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
 | `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
+| `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits
