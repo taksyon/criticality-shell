@@ -98,6 +98,9 @@ PanelWindow {
             item: popouts.hitbox
         }
         Region {
+            item: popouts.overhangHitbox
+        }
+        Region {
             item: dash.hitbox
         }
         Region {

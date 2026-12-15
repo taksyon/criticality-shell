@@ -33,7 +33,12 @@ Item {
     property bool pinned: false
 
     readonly property bool isOpen: current !== ""
-    readonly property alias hitbox: clipper
+    // the plate, for the input mask and the frame's opening, and whatever
+    // a panel ejects past it (the core monitor's tray): `overhang` in the
+    // panel, a rect in its own coordinates
+    readonly property alias hitbox: plateBox
+    readonly property alias overhangHitbox: overhangBox
+    readonly property rect overhang: loader.item?.overhang ?? Qt.rect(0, 0, 0, 0)
     // the gussets bracing the plate into the frame
     readonly property real rounding: Math.max(8, Config.border.rounding)
     // room round the panel for the plate's bevel and bolts
@@ -184,11 +189,30 @@ Item {
     // the visible window of the drawer; everything outside is clipped away,
     // which is what makes it look like it slides out from under the bar
     Item {
+        id: plateBox
+
+        x: clipper.x
+        y: clipper.y
+        width: (root.bodyWidth + 2) * root.shown
+        height: clipper.height
+    }
+    Item {
+        id: overhangBox
+
+        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0
+
+        x: clipper.x + 1 + root.gap + root.overhang.x
+        y: clipper.y + root.rounding + root.gap + root.overhang.y
+        width: out ? root.overhang.width : 0
+        height: out ? root.overhang.height : 0
+    }
+    Item {
         id: clipper
 
         x: root.barWidth - 1
         y: root.animatedY - root.rounding
-        width: (root.bodyWidth + 2) * root.shown
+        // (wider by what the panel ejects past the plate)
+        width: (root.bodyWidth + 2) * root.shown + (overhangBox.out ? Math.max(0, root.overhang.x + root.overhang.width - root.contentWidth - root.gap) : 0)
         height: root.bodyHeight + root.rounding * 2
         clip: true
         visible: root.reveal > 0

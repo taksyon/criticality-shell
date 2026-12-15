@@ -457,9 +457,9 @@ crit-shell ipc call alarms test         # a 2.5 s lamp test
 ## Fuel channels
 
 The processes carrying the load, heaviest first: what `top` shows. The key
-at the foot of the core monitor names the hottest one and folds the list
-out of the panel's side, as the audio panel's input devices do; the key
-again folds it back (`crit-shell ipc call bar open channels` opens it as a
+at the foot of the core monitor names the hottest one and ejects the list
+from the panel's side on a tray of its own, half the panel's height, like a
+disc drive's; the key again takes it back in (`crit-shell ipc call bar open channels` opens it as a
 panel of its own). Each channel has its
 PID, its power (CPU, where 100% is one whole core) on a rod track, and its
 mass (resident memory); POWER and MASS choose the sort.

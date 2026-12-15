@@ -15,9 +15,12 @@ Item {
 
     // the fuel channels fold out to the right, from their key
     property bool channelsOpen: false
-    // how far the fold-out stands clear of the panel (as AudioPanel's)
-    readonly property real reach: channelsOpen ? fold.width + fold.gap : 0
+    // how far the tray is out past the panel's edge
+    readonly property real reach: channelsOpen ? fold.width + fold.rim + fold.gap : 0
     property real shown: reach
+    // what of it is past the drawer's plate, for Popouts: the plate stays
+    // the panel's size and only the tray sticks out
+    readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
 
     Behavior on shown {
         Anim {
@@ -25,8 +28,8 @@ Item {
         }
     }
 
-    implicitWidth: main.implicitWidth + reach
-    implicitHeight: Math.max(main.implicitHeight, fold.y + fold.height)
+    implicitWidth: main.implicitWidth
+    implicitHeight: main.implicitHeight
 
     readonly property real gib: 1024 * 1024 * 1024
     // the radiation monitor's colour: lit on the display, by alarm level
@@ -58,39 +61,51 @@ Item {
         onTriggered: root.detFlash = false
     }
 
-    // The fold-out: a tray, half the panel's height, that ejects from
-    // behind its right edge like a disc drive's and stands clear of it,
-    // its own border all round. Level with the key that works it.
+    // The tray: half the panel's height, ejecting from behind the drawer's
+    // right edge like a disc drive's, level with the key that works it. It
+    // stands clear of the drawer's plate, its own border all round, over
+    // the windows. Clipped at the plate's rim, so it comes out from under
+    // it.
     Item {
-        id: fold
+        id: tray
 
-        // the space between the panel's edge and the tray, once out
-        readonly property real gap: 8
-
-        x: main.width - width + root.shown
-        y: Math.max(14, main.height - height - 14)
-        width: 440
-        height: Math.max(Math.round(main.height / 2), foldLoader.height + 28)
+        x: main.width + fold.rim
+        y: Math.max(0, main.height - height)
+        width: fold.width + fold.gap
+        height: fold.height
+        clip: true
         visible: root.shown > 0
 
-        CutBox {
-            anchors.fill: parent
-            tr: 10
-            bl: 6
-            color: Colours.mantle
-            borderColor: Colours.edgeStrong
-        }
+        Item {
+            id: fold
 
-        // only while it's out: the list holds timers and hover state
-        Loader {
-            id: foldLoader
+            // the plate's rim past the panel, and the space left beyond it
+            readonly property real rim: 14
+            readonly property real gap: 8
 
-            x: 14
-            y: 14
-            width: fold.width - 28
-            active: root.channelsOpen || root.shown > 0
+            x: root.shown - width - rim
+            width: 440
+            height: Math.max(Math.round(main.height / 2), foldLoader.height + 28)
 
-            sourceComponent: ChannelsList {}
+            CutBox {
+                anchors.fill: parent
+                tr: 10
+                bl: 6
+                color: Colours.mantle
+                borderColor: Colours.edgeStrong
+            }
+
+            // only while it's out: the list holds timers and hover state
+            Loader {
+                id: foldLoader
+
+                x: 14
+                y: 14
+                width: fold.width - 28
+                active: root.channelsOpen || root.shown > 0
+
+                sourceComponent: ChannelsList {}
+            }
         }
     }
 
