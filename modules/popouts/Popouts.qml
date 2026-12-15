@@ -290,6 +290,8 @@ Item {
                         return kbComp;
                     case "alarms":
                         return alarmComp;
+                    case "notifs":
+                        return notifComp;
                     case "channels":
                         return channelsComp;
                     }
@@ -349,6 +351,16 @@ Item {
 
         ChannelsPanel {
             onGo: name => root.swap(name)
+        }
+    }
+    Component {
+        id: notifComp
+
+        NotifPanel {
+            onOpenLog: {
+                root.close();
+                ShellState.logRequested(false);
+            }
         }
     }
     Component {

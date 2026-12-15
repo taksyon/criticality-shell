@@ -24,8 +24,9 @@ import qs.components
 //   bluetooth    teal when a device is connected
 //   battery      a vertical rod; flashes red when low and discharging
 //   notifications  lit amber while some wait unread, flashing red for a
-//                critical one; a struck-out bell while silenced. Click for
-//                the event log, right-click to silence
+//                critical one; a struck-out bell while silenced. Hover
+//                for the latest few, click for the event log (the hover
+//                panel goes), right-click to silence
 Item {
     id: root
 
@@ -49,7 +50,7 @@ Item {
     readonly property bool shown: alarmsOn || capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
 
     function anchorFor(name: string): Item {
-        return ({ alarms: alarmLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
+        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
     }
 
     implicitWidth: Tokens.bar.inner
@@ -193,13 +194,15 @@ Item {
             alarm: Notifs.alarm
             lampColour: Notifs.alarm ? Colours.accent : Colours.hazard
             onClicked: m => {
-                if (m.button === Qt.LeftButton)
+                if (m.button === Qt.LeftButton) {
+                    root.popouts.close();
                     ShellState.logRequested(true);
-                else
+                } else {
                     Notifs.setSilenced(!Notifs.silenced);
+                }
             }
-            onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen("", null)
+            onHoveredChanged: if (hovered && !Notifs.logOpen)
+                root.popouts.hoverOpen("notifs", notifLamp)
 
             // how many, in the corner
             Txt {

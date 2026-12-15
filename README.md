@@ -37,7 +37,7 @@ From top to bottom:
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
-| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: click for the event log, right-click to silence |
+| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -953,8 +953,8 @@ crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
 
 The panels are `core`, `channels`, `alarms`, `audio`,
-`network`, `bluetooth`, `battery`, `clock`, `session`, `window` and
-`kblayout`. Bind them like any other command, e.g. in
+`network`, `bluetooth`, `battery`, `notifs`, `clock`, `session`,
+`window` and `kblayout`. Bind them like any other command, e.g. in
 `hyprland.conf`:
 
 ```ini

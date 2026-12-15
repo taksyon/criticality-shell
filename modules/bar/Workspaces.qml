@@ -67,15 +67,48 @@ Item {
 
     // the special cells' drawer: 0 in, 1 out
     readonly property bool drawerWanted: specials.length > 0 && (!Config.bar.workspaces.tuckSpecials || !!special)
-    property real drawer: drawerWanted ? 1 : 0
+    property real drawer: 0
     // the drawer's full height: the hairline, then the cells
-    readonly property real drawerHeight: specialColumn.implicitHeight + 11
+    readonly property real liveDrawerHeight: specialColumn.implicitHeight + 11
+    // ...held while the drawer slides in: leaving a special workspace can
+    // change the cells at the same moment (an empty one is forgotten, the
+    // spare comes back), and the drawer would jump mid-slide
+    property real drawerHeight: liveDrawerHeight
 
-    Behavior on drawer {
-        Actuate {
-            duration: root.drawerWanted ? Tokens.anim.actuate : Tokens.anim.retract
-            easing.bezierCurve: root.drawerWanted ? Tokens.anim.actuator : Tokens.anim.retractCurve
-        }
+    onLiveDrawerHeightChanged: if (drawerWanted || drawer <= 0)
+        drawerHeight = liveDrawerHeight
+    onDrawerWantedChanged: {
+        if (drawerWanted)
+            drawerHeight = liveDrawerHeight;
+        driveDrawer();
+    }
+    onDrawerChanged: if (drawer <= 0)
+        drawerHeight = liveDrawerHeight
+    Component.onCompleted: if (!drawerAnim.running)
+        drawer = drawerWanted ? 1 : 0
+
+    // Out: a drawer's stroke, catching on its detent and hitting the stop.
+    // Back in: a plain slide that eases to rest, with no knock. The stroke
+    // is set here as the drawer starts. As bindings on a Behavior's
+    // animation it was read before it had caught up with drawerWanted, so
+    // each way played the other's stroke: the detent on the way in.
+    function driveDrawer(): void {
+        const to = drawerWanted ? 1 : 0;
+        const stroke = drawerWanted ? Tokens.anim.actuate : Tokens.anim.normal + 60 * Tokens.anim.speed;
+        drawerAnim.stop();
+        drawerAnim.from = drawer;
+        drawerAnim.to = to;
+        drawerAnim.duration = Math.max(60, stroke * Math.abs(to - drawer));
+        drawerAnim.easing.bezierCurve = drawerWanted ? Tokens.anim.actuator : Tokens.anim.slide;
+        drawerAnim.start();
+    }
+
+    NumberAnimation {
+        id: drawerAnim
+
+        target: root
+        property: "drawer"
+        easing.type: Easing.BezierSpline
     }
 
     // the numbered cells, eased when their count changes

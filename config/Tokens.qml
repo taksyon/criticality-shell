@@ -71,6 +71,9 @@ Singleton {
         readonly property var popoutCurve: [0.2, 0.8, 0.35, 1, 1, 1]
         // retract: pulled back in, picking up speed as it goes
         readonly property var retractCurve: [0.45, 0, 0.85, 0.45, 1, 1]
+        // slide: sets off gently and eases to rest, with nothing to hit. For
+        // a drawer that should go back in without the knock.
+        readonly property var slide: [0.4, 0, 0.2, 1, 1, 1]
 
         // Strokes for the drawers that still move like machines (the
         // dashboard, the launcher, the level gauges: see Drive). knockAt is

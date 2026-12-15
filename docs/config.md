@@ -127,7 +127,7 @@ Each key turns one status lamp on or off.
 | `network` | `true` | Network connection. |
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
-| `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
+| `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest few, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
 
 ### bar.clock
 
