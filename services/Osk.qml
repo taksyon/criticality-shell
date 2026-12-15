@@ -32,6 +32,9 @@ Singleton {
     // gap up from the bottom, as shares of the screen
     property real centreX: 0.5
     property real gapY: 0.04
+    // the keyboard's window (modules/osk/Keyboard.qml), for the drawers'
+    // focus grab to let through
+    property var window: null
 
     readonly property string inputPath: Config.osk.inputFile || ((Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-input")
     readonly property bool numeric: ["digits", "number", "phone", "pin"].includes(im.purpose)

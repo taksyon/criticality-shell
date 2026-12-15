@@ -22,8 +22,11 @@ Variants {
         WlrLayershell.namespace: "criticality-wallpaper"
         exclusionMode: ExclusionMode.Ignore
         color: Colours.background
-        // never takes input
-        mask: Region {}
+        // Takes input only to hold it: Hyprland clears the keyboard focus on
+        // a click or touch where nothing is under it (the gaps, the frame),
+        // so a swipe in from an edge for the on-screen keyboard took the
+        // text field it was for away. Landing here, the focus stays put.
+        // It never takes the keyboard (the default).
 
         anchors {
             top: true

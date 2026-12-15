@@ -540,7 +540,7 @@ its own:
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
 | **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
-| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
+| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out, storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 | **Operator** | The personnel record. Credentials: your photo, name and login, a badge number, clearance (supervisor if you're in `wheel`), station, session, shell, kernel and time on shift. Station equipment: the machine's hardware, listed the way fastfetch does (model, CPU, GPUs, memory, swap, disks, displays, battery health, network adapters), signed off with the scheme's colours. Dosimetry: days to the quarterly TLD badge change on a seven-segment display, the badge serial and dates, the shift dose from the area radiation monitor and year-to-date dose against the 20 mSv administrative limit. Zone access: a keycard lamp per area, lit for each Unix group you're in (`wheel` opens containment, `docker` the hot cell, `video` the CCTV...), then a key to lock the console and a hold-to-confirm END SHIFT that logs out. The dose, serials and due dates are a mock, steady for a given user. |
 
@@ -732,15 +732,24 @@ hand there.
   close it.
 - **Typing.** A key types when your finger lifts; a preview shows it above
   your finger (`osk.preview`, never in a password field). Backspace, Space,
-  Return and the arrows repeat when held. Shift, Ctrl and Alt hold for the
-  next key; tap one twice to lock it. SYM has the rest of the punctuation and
-  some accented letters, and a field that asks for a number gets a keypad.
-  Characters the layout (`osk.layout`) lacks, like é and €, go to the field
+  Return and the arrows repeat when held; the arrows run ← ↓ ↑ →, as h j k l
+  do in vim. Shift, Ctrl and Alt hold for the next key (amber); tap one
+  twice to lock it (teal). With a pointer, the key under it lights teal and
+  turns amber while pressed.
+- **Pages.** Letters only on the first. 123 has the digits and the common
+  symbols, and #+= (where Shift is) the rest, laid out roughly as on iOS; a
+  field that asks for a number gets a keypad. The smiley key opens the
+  [emoji picker](#emoji-picker), which pastes into the window you were in.
+  Characters the layout (`osk.layout`) lacks, like € and £, go to the field
   as text, so they need a field with focus; the other keys reach whatever
   has focus.
-- **Moving it.** Drag its header, or put two fingers on the keys and move
-  them: the keyboard goes with them, and those fingers type nothing. It
-  stays where you leave it (`~/.local/state/criticality/osk.json`).
+- **Moving it.** Drag its header, put two fingers on the keys and move
+  them, or swipe two fingers on the touchpad with the pointer over it: it
+  follows the swipe until the fingers lift, even once it has left the
+  pointer behind (it moves the way the swipe scrolls, so with natural
+  scrolling under the fingers). Fingers on the keys type nothing while they
+  move it. It stays where you leave it
+  (`~/.local/state/criticality/osk.json`).
 - **The header.** FIELD lights while a text field has focus and SECURE for
   a password. SEAT HELD means another input method has the seat (Wayland
   allows one: stop squeekboard, fcitx5 or ibus), so fields don't bring it
@@ -851,6 +860,11 @@ in `$XDG_STATE_HOME/criticality/wallpaper.json`; on the first run, the one
 Caelestia had on is carried over. With none set, the background is the
 scheme's background colour. Set `wallpaper.enabled` to `false` to leave the
 background to another program (hyprpaper, swww, ...).
+
+A click or touch on the bare wallpaper lands on it and does nothing, where
+on nothing at all Hyprland would take the keyboard from the focused window.
+So a swipe in from a screen edge (for the on-screen keyboard, say) leaves
+the text field you were in focused.
 
 ## Lock screen
 

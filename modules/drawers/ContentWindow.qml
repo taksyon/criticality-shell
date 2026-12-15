@@ -35,9 +35,12 @@ PanelWindow {
     // Real fullscreen (mode 2) hides the frame and bar; a maximized window
     // (mode 1) keeps them. Hyprland says only that the workspace has a
     // fullscreen window, so read the mode off its windows; if that isn't
-    // known yet, assume real fullscreen.
+    // known yet, assume real fullscreen. An open special workspace is over
+    // the fullscreen window, so it's that workspace that counts (as for
+    // Hyprland, which shows the shell's layer again).
+    readonly property bool specialOpen: !!monitor?.lastIpcObject?.specialWorkspace?.name
     readonly property int fullscreenMode: {
-        const ws = monitor?.activeWorkspace;
+        const ws = specialOpen ? Hypr.specialWorkspaceFor(monitor) : monitor?.activeWorkspace;
         if (!ws?.hasFullscreen)
             return 0;
         const modes = (ws.toplevels?.values ?? []).map(t => t.lastIpcObject?.fullscreen ?? 0);
@@ -169,9 +172,11 @@ PanelWindow {
 
     // a click anywhere else closes a pinned popout (session, tray menu), the
     // launcher, or raises a pinned dashboard (not a locked one)
+    // (the on-screen keyboard is let through: it types into the launcher or
+    // the emoji picker)
     HyprlandFocusGrab {
         active: win.wantsKeyboard
-        windows: [win]
+        windows: Osk.window ? [win, Osk.window] : [win]
         onCleared: {
             popouts.close();
             dash.close();

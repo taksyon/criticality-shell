@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell.Services.UPower
 import Criticality
 import qs.config
 import qs.services
@@ -8,12 +9,13 @@ import qs.components
 
 // PERFORMANCE: the instrumentation board. Dials across the top; per-core
 // fuel-assembly rods and the flux recorder; then the network recorder,
-// storage and memory, and the GPUs. A GPU that's runtime-suspended shows
+// storage and the station battery, and the GPUs. A GPU that's runtime-suspended shows
 // STANDBY and isn't read (reading would wake it).
 //
 // Each system keeps one colour on every instrument that reads it: CPU
 // coolant teal, memory ion violet, GPU hazard amber, network blue/peach,
-// storage uranium green.
+// storage uranium green; the battery takes its charge's colour, as on the
+// power supply panel.
 Item {
     id: root
 
@@ -41,6 +43,14 @@ Item {
     readonly property real netPeak: Math.max(64 * 1024, ...rxHistory, ...txHistory) * 1.15
 
     implicitHeight: panel.implicitHeight
+
+    function hm(seconds: real): string {
+        if (!seconds || seconds <= 0)
+            return "—";
+        const h = Math.floor(seconds / 3600);
+        const m = Math.round((seconds % 3600) / 60);
+        return h > 0 ? `${h} h ${Time.pad(m)} min` : `${m} min`;
+    }
 
     function bytes(n: real): string {
         const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -500,13 +510,84 @@ Item {
                         }
                     }
 
-                    Trace {
-                        title: "PRIMARY PRESS · RAM"
-                        value: root.bytes(Plant.monitor.memUsed) + " / " + root.bytes(Plant.monitor.memTotal)
-                        colour: root.memColour
-                        pen: Colours.lavender
-                        capacity: Plant.fluxCapacity
-                        samples: Plant.pressureTrace
+                    // the station battery: its charge, how long it lasts,
+                    // and what the plant draws (services/Generator.qml)
+                    Column {
+                        id: battery
+
+                        readonly property UPowerDevice dev: UPower.displayDevice
+                        readonly property bool present: !!dev?.isLaptopBattery
+                        readonly property real level: dev?.percentage ?? 0
+                        readonly property bool charging: dev?.state === UPowerDeviceState.Charging
+                        readonly property bool full: dev?.state === UPowerDeviceState.FullyCharged
+                        readonly property color tone: !present ? Colours.uranium : charging || full ? Colours.coolant : level < 0.15 ? Colours.accent : level < 0.3 ? Colours.hazard : Colours.uranium
+
+                        width: parent.width
+                        spacing: 3
+                        topPadding: 4
+
+                        Item {
+                            width: parent.width
+                            height: Tokens.font.small + 4
+
+                            Txt {
+                                width: parent.width - batteryLevel.implicitWidth - 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: battery.present ? "STATION BATTERY" : "STATION BATTERY · NONE"
+                                elide: Text.ElideRight
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Txt {
+                                id: batteryLevel
+
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: battery.present ? Math.round(battery.level * 100) + " %" : UPower.onBattery ? "BATTERY" : "GRID"
+                                color: battery.tone
+                                font.pixelSize: Tokens.font.small
+                                font.weight: Font.Bold
+                            }
+                        }
+                        RodBar {
+                            visible: battery.present
+                            width: parent.width
+                            height: 6
+                            cells: 30
+                            value: battery.level
+                            colour: battery.tone
+                        }
+                        Item {
+                            visible: battery.present
+                            width: parent.width
+                            height: Tokens.font.small + 2
+
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: battery.full ? "FULLY CHARGED" : battery.charging ? "FULL IN " + root.hm(battery.dev?.timeToFull) : root.hm(battery.dev?.timeToEmpty) + " LEFT"
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: 0.5
+                            }
+                            Txt {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: (battery.dev?.energy ?? 0).toFixed(1) + " / " + (battery.dev?.energyCapacity ?? 0).toFixed(0) + " Wh"
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: 0.5
+                            }
+                        }
+                        Trace {
+                            title: "GROSS OUTPUT · DRAW"
+                            value: Generator.reading ? Generator.watts.toFixed(1) + " W" : "—"
+                            colour: Colours.uranium
+                            pen: Colours.hazard
+                            capacity: Generator.traceCapacity
+                            samples: Generator.trace.map(w => w / Math.max(1, Generator.scale))
+                        }
                     }
                 }
 

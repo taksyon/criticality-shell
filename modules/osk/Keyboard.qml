@@ -10,10 +10,12 @@ import qs.components
 
 // MANUAL INPUT: the on-screen keyboard, a key panel floating over the
 // windows (nothing is pushed out of its way). It comes up on the focused
-// screen; drag it by its header, or with two fingers anywhere on it. Keys
-// type on release, so a second finger landing to move it types nothing;
-// Backspace and the arrows repeat while held. Shift, Ctrl and Alt hold for
-// the next key; tapped twice they lock. Services/Osk.qml says when it's up.
+// screen; drag it by its header, with two fingers anywhere on it, or with
+// two fingers on the touchpad while the pointer is over it. Keys type on
+// release, so a second finger landing to move it types nothing; Backspace
+// and the arrows repeat while held. Shift, Ctrl and Alt hold for the next
+// key (amber); tapped twice they lock (teal). Under the pointer a key lights
+// teal, and amber while it's pressed. services/Osk.qml says when it's up.
 Scope {
     id: root
 
@@ -55,15 +57,39 @@ Scope {
             bottom: true
         }
 
+        // the drawers' focus grab lets taps here through (typing into the
+        // launcher or the emoji picker's search would close it otherwise)
+        Component.onCompleted: Osk.window = win
+        Component.onDestruction: if (Osk.window === win)
+            Osk.window = null
+
         WlrLayershell.namespace: "criticality-osk"
         WlrLayershell.layer: WlrLayer.Overlay
         // it never takes the keyboard: the field being typed into keeps it
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         // the board's place, without the rise it comes in on: a Region
-        // takes in an item's transform once and doesn't follow it
+        // takes in an item's transform once and doesn't follow it. While
+        // the touchpad moves it, the whole screen: the board leaves the
+        // pointer behind, and the swipe has to keep reaching it.
         mask: Region {
-            item: hitbox
+            item: board.gliding ? everywhere : hitbox
+        }
+
+        Item {
+            id: everywhere
+
+            anchors.fill: parent
+        }
+
+        // the touchpad's two-finger swipe (wheel events only: presses and
+        // hover go on to the keys). Over the whole window, which while
+        // gliding is the whole screen.
+        MouseArea {
+            anchors.fill: parent
+            z: 100
+            acceptedButtons: Qt.NoButton
+            onWheel: w => board.glide(w)
         }
 
         Item {
@@ -85,19 +111,22 @@ Scope {
             property var lastTap: ({})
             // the key items on show, for finding the one under a finger
             property var keyItems: []
-            // the key the preview shows
+            // the key the preview shows, and the one under the pointer
             property Item bubbleKey: null
+            property Item hoverKey: null
+            // two fingers on the touchpad are moving it
+            property bool gliding: false
 
             readonly property bool numbers: Osk.page === "numbers"
             readonly property var rows: root.pages[Osk.page] ?? root.pages.letters
             readonly property real pad: 8
             readonly property real gap: 4
             readonly property real full: Math.max(480, Math.min(win.width - 16, win.width * Config.osk.width))
-            // a standard key's width; a row is 15 of them
-            readonly property real unit: (full - pad * 2 + gap) / 15
+            // a standard key's width; a row is 13 of them
+            readonly property real unit: (full - pad * 2 + gap) / 13
             readonly property real keyUnit: numbers ? unit * 1.75 : unit
             readonly property real keyHeight: Math.round(Math.max(34, Math.min(64, unit * 0.86)))
-            readonly property int columns: numbers ? 4 : 15
+            readonly property int columns: numbers ? 4 : 13
 
             width: Math.round(keyUnit * columns - gap + pad * 2)
             height: header.height + keys.height + pad * 2
@@ -112,6 +141,22 @@ Scope {
                 const cx = Math.max(0, Math.min(win.width - width, nx)) + width / 2;
                 const by = Math.max(0, Math.min(win.height - height, ny)) + height;
                 Osk.place(cx / win.width, 1 - by / win.height);
+            }
+
+            // Two fingers on the touchpad: it goes as the swipe scrolls
+            // (with natural scrolling, under the fingers). A mouse wheel's
+            // notches don't move it.
+            function glide(w: var): void {
+                const notch = w.phase === Qt.NoScrollPhase && w.angleDelta.x % 120 === 0 && w.angleDelta.y % 120 === 0;
+                if (!gliding && (notch || (w.pixelDelta.x === 0 && w.pixelDelta.y === 0)))
+                    return;
+                gliding = true;
+                glideEnd.restart();
+                if (w.phase === Qt.ScrollEnd) {
+                    glideEnd.stop();
+                    gliding = false;
+                }
+                moveTo(x + w.pixelDelta.x, y + w.pixelDelta.y);
             }
 
             function modifiers(): int {
@@ -141,6 +186,10 @@ Scope {
                     Osk.close();
                     return true;
                 }
+                if (spec.emoji) {
+                    ShellState.emojiRequested(true, "");
+                    return true;
+                }
                 if (spec.m) {
                     tapModifier(spec.m);
                     return true;
@@ -160,6 +209,14 @@ Scope {
                 if (!ok)
                     item.refuse();
                 return ok;
+            }
+
+            // a touchpad swipe that stops without saying so
+            Timer {
+                id: glideEnd
+
+                interval: 250
+                onTriggered: board.gliding = false
             }
 
             Plate {
@@ -212,7 +269,7 @@ Scope {
                     }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: board.numbers ? "Keypad" : Osk.page === "symbols" ? "· Symbols" : "· Qwerty"
+                        text: board.numbers ? "Keypad" : Osk.page === "symbols" ? "· 123" : Osk.page === "more" ? "· #+=" : "· Qwerty"
                         label: true
                         color: Colours.label
                         font.pixelSize: Tokens.font.tiny
@@ -314,6 +371,15 @@ Scope {
                 mouseEnabled: true
                 minimumTouchPoints: 1
                 maximumTouchPoints: 10
+
+                // the key under the pointer (the touchpad or a mouse: fingers
+                // on the screen don't hover)
+                HoverHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onPointChanged: board.hoverKey = hovered ? touch.keyAt(point.position.x, point.position.y) : null
+                    onHoveredChanged: if (!hovered)
+                        board.hoverKey = null
+                }
 
                 function keyAt(px: real, py: real): Item {
                     const slack = board.gap / 2 + 1;
@@ -468,6 +534,11 @@ Scope {
         readonly property bool isChar: spec.t !== undefined
         readonly property bool modifierOn: spec.m ? cap.kb[spec.m] > 0 : false
         readonly property bool modifierLocked: spec.m ? cap.kb[spec.m] === 2 : false
+        readonly property bool hovered: cap.kb.hoverKey === cap
+        // amber for a key pressed or a modifier held for the next key, teal
+        // for a locked one or the key under the pointer
+        readonly property color lamp: cap.refused ? Colours.accent : cap.down || (cap.modifierOn && !cap.modifierLocked) ? Colours.hazard : Colours.coolant
+        readonly property bool lit: cap.refused || cap.down || cap.modifierOn || cap.hovered
         readonly property string caption: isChar ? (spec.t === " " ? "" : cap.kb.charOf(spec)) : (spec.l ?? "")
         readonly property color tone: spec.tone === "go" ? Colours.coolant : spec.tone === "mod" ? Colours.hazard : Colours.label
 
@@ -543,8 +614,8 @@ Scope {
                 anchors.fill: parent
                 tl: 5
                 br: 5
-                color: cap.refused ? Colours.lampFill(Colours.accent) : cap.down ? Colours.surface0 : cap.modifierOn ? Colours.lampFill(Colours.hazard) : cap.isChar ? Colours.surfaceContainerHigh : Colours.plateRaised
-                borderColor: cap.refused ? Colours.accent : cap.modifierOn ? Colours.hazard : cap.down ? Colours.coolant : Colours.edgeStrong
+                color: cap.lit && !(cap.hovered && !cap.down && !cap.modifierOn && !cap.refused) ? Colours.lampFill(cap.lamp) : cap.hovered ? Colours.alpha(Colours.coolant, 0.1) : cap.isChar ? Colours.surfaceContainerHigh : Colours.plateRaised
+                borderColor: cap.lit ? cap.lamp : Colours.edgeStrong
             }
             // a locked modifier's LED
             Rectangle {
@@ -553,7 +624,7 @@ Scope {
                 y: 4
                 width: parent.width - 12
                 height: 2
-                color: Colours.hazard
+                color: Colours.coolant
             }
             // the shifted legend, small in the corner
             Txt {
@@ -570,7 +641,7 @@ Scope {
                 anchors.verticalCenterOffset: cap.isChar && cap.spec.s !== undefined ? 3 : 0
                 text: cap.isChar ? (cap.spec.s !== undefined ? cap.spec.t : cap.caption) : cap.caption
                 label: !cap.isChar
-                color: cap.isChar ? Colours.bright : cap.modifierOn ? Colours.hazard : cap.tone
+                color: cap.isChar ? Colours.bright : cap.modifierOn ? cap.lamp : cap.tone
                 font.pixelSize: cap.isChar ? Math.round(cap.kb.keyHeight * 0.4) : Tokens.font.tiny
                 font.weight: cap.isChar ? Font.Medium : Font.Bold
             }
@@ -580,32 +651,62 @@ Scope {
                 text: cap.spec.icon ?? ""
                 size: Math.round(cap.kb.keyHeight * 0.42)
                 fill: cap.modifierOn ? 1 : 0
-                color: cap.modifierOn ? Colours.hazard : cap.tone
+                color: cap.modifierOn ? cap.lamp : cap.tone
             }
         }
     }
 
     // The pages. A key: t types a character (s: with Shift, else t in
     // capitals); a presses a key by its keysym name; m is a modifier; go
-    // turns to another page; hide puts the keyboard away. w is its width
-    // in standard keys (a row is 15), icon a Material Symbol, l a legend,
-    // repeat: repeats while held.
+    // turns to another page; hide puts the keyboard away; emoji opens the
+    // emoji picker. w is its width in standard keys (a row is 13), icon a
+    // Material Symbol, l a legend, repeat: repeats while held.
+    //
+    // Letters only on the first page; the symbols follow iOS: 123 with the
+    // digits and the common ones, #+= (where Shift is) with the rest.
     readonly property var pages: {
-        const keyed = (pairs, shifted) => pairs.split("").map((t, i) => shifted ? {
+        const keyed = (chars, w) => chars.split("").map(t => w ? {
                     t: t,
-                    s: shifted[i]
+                    w: w
                 } : {
                     t: t
                 });
-        const bottom = page => [
-                {
+        const left = {
+            a: "Left",
+            icon: "keyboard_arrow_left",
+            repeat: true
+        };
+        const right = {
+            a: "Right",
+            icon: "keyboard_arrow_right",
+            repeat: true
+        };
+        // down, then up: h j k l
+        const arrows = [left,
+            {
+                a: "Down",
+                icon: "keyboard_arrow_down",
+                repeat: true
+            },
+            {
+                a: "Up",
+                icon: "keyboard_arrow_up",
+                repeat: true
+            },
+            right];
+        const space = w => ({
+                    t: " ",
+                    icon: "space_bar",
+                    w: w
+                });
+        const hide = w => ({
                     hide: true,
                     icon: "keyboard_hide",
-                    w: 1.25
-                },
-                page === "letters" ? {
+                    w: w
+                });
+        const bottom = page => [hide(1), page === "letters" ? {
                     go: "symbols",
-                    l: "Sym",
+                    l: "123",
                     tone: "go",
                     w: 1.5
                 } : {
@@ -615,123 +716,69 @@ Scope {
                     w: 1.5
                 },
                 {
+                    emoji: true,
+                    icon: "mood"
+                },
+                {
+                    m: "ctrl",
+                    l: "Ctrl",
+                    tone: "mod",
+                    w: 1.25
+                },
+                {
                     m: "alt",
                     l: "Alt",
                     tone: "mod",
                     w: 1.25
                 },
-                {
-                    t: " ",
-                    icon: "space_bar",
-                    w: 7
-                },
-                {
-                    a: "Left",
-                    icon: "keyboard_arrow_left",
-                    repeat: true
-                },
-                {
-                    a: "Up",
-                    icon: "keyboard_arrow_up",
-                    repeat: true
-                },
-                {
-                    a: "Down",
-                    icon: "keyboard_arrow_down",
-                    repeat: true
-                },
-                {
-                    a: "Right",
-                    icon: "keyboard_arrow_right",
-                    repeat: true
-                }
-            ];
+                space(3), ...arrows];
         const esc = {
             a: "Escape",
-            l: "Esc"
-        };
-        const backspace = {
-            a: "BackSpace",
-            icon: "backspace",
-            repeat: true,
-            w: 2
-        };
-        const tab = {
-            a: "Tab",
-            icon: "keyboard_tab",
+            l: "Esc",
             w: 1.5
         };
-        const ctrl = {
-            m: "ctrl",
-            l: "Ctrl",
-            tone: "mod",
-            w: 1.75
-        };
-        const enter = {
-            a: "Return",
-            icon: "keyboard_return",
-            tone: "go",
-            w: 2.25
-        };
-        const shift = w => ({
-                    m: "shift",
-                    icon: "shift",
-                    tone: "mod",
-                    w: w
-                });
-        const digits = [esc, ...keyed("1234567890-=", "!@#$%^&*()_+"), backspace];
-        return {
-            letters: [digits, [tab, ...keyed("qwertyuiop"), ...keyed("[]", "{}"),
-                    {
-                        t: "\\",
-                        s: "|",
-                        w: 1.5
-                    }
-                ], [ctrl, ...keyed("asdfghjkl"), ...keyed(";'", ":\""), enter], [shift(2.25), ...keyed("zxcvbnm"), ...keyed(",./", "<>?"), shift(2.75)], bottom("letters")],
-            symbols: [digits, [tab, ...keyed("!@#$%^&*()"), ...keyed("[]"),
-                    {
-                        t: "\\",
-                        w: 1.5
-                    }
-                ], [ctrl, ...keyed("`~_+{}|:\""), ...keyed("<>"), enter], [shift(2.25), ...keyed("éèàçñüöß€£"), shift(2.75)], bottom("symbols")],
-            numbers: [keyed("123").concat([
-                    {
+        const backspace = (w => ({
                         a: "BackSpace",
                         icon: "backspace",
-                        repeat: true
-                    }
-                ]), keyed("456-"), keyed("789").concat([
-                    {
-                        a: "Return",
-                        icon: "keyboard_return",
-                        tone: "go"
-                    }
-                ]), [
+                        repeat: true,
+                        w: w
+                    }));
+        const tab = w => ({
+                    a: "Tab",
+                    icon: "keyboard_tab",
+                    w: w
+                });
+        const enter = w => ({
+                    a: "Return",
+                    icon: "keyboard_return",
+                    tone: "go",
+                    w: w
+                });
+        const shift = {
+            m: "shift",
+            icon: "shift",
+            tone: "mod",
+            w: 3
+        };
+        // where Shift is on the letters: the other symbols page
+        const turn = (to, l) => ({
+                    go: to,
+                    l: l,
+                    tone: "mod",
+                    w: 2.5
+                });
+        const marks = keyed(".,?!'", 1.6);
+        return {
+            letters: [[esc, ...keyed("qwertyuiop"), backspace(1.5)], [tab(2), ...keyed("asdfghjkl"), enter(2)], [shift, ...keyed("zxcvbnm"), shift], bottom("letters")],
+            symbols: [[esc, ...keyed("1234567890"), backspace(1.5)], [tab(1.5), ...keyed("-/:;()$&@\""), enter(1.5)], [turn("more", "#+="), ...marks, turn("more", "#+=")], bottom("symbols")],
+            more: [[esc, ...keyed("[]{}#%^*+="), backspace(1.5)], [tab(1.5), ...keyed("_\\|~<>`€£•"), enter(1.5)], [turn("symbols", "123"), ...marks, turn("symbols", "123")], bottom("more")],
+            numbers: [[...keyed("123"), backspace(1)], keyed("456-"), [...keyed("789"), enter(1)], [
                     {
                         go: "letters",
                         l: "Abc",
                         tone: "go"
-                    }
-                ].concat(keyed(",0.")), [
-                    {
-                        hide: true,
-                        icon: "keyboard_hide"
                     },
-                    {
-                        a: "Left",
-                        icon: "keyboard_arrow_left",
-                        repeat: true
-                    },
-                    {
-                        t: " ",
-                        icon: "space_bar"
-                    },
-                    {
-                        a: "Right",
-                        icon: "keyboard_arrow_right",
-                        repeat: true
-                    }
-                ]]
+                    ...keyed(",0.")], [hide(1), left, space(1), right]]
         };
     }
 }
