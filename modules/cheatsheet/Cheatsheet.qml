@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Criticality
 import qs.config
 import qs.services
 import qs.components
@@ -94,7 +95,7 @@ PanelWindow {
             try {
                 root.sections = JSON.parse(text()).sections ?? [];
             } catch (e) {
-                console.warn("Cheatsheet: can't parse", root.file, e);
+                Logger.warn("cheatsheet", `can't parse ${root.file}: ${e}`);
             }
         }
         onLoadFailed: root.sections = []

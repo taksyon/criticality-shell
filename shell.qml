@@ -20,6 +20,8 @@ ShellRoot {
     id: root
 
     Component.onCompleted: {
+        // the log first: it opens its file once the settings are in
+        Logging.armed;
         // start sampling now, so the chart has history when first opened
         Plant.power;
         ShellState.barHidden;

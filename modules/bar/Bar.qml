@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Criticality
 import qs.config
 import qs.services
 import qs.components
@@ -81,7 +82,7 @@ Item {
                     case "spacer":
                         return spacer;
                     }
-                    console.warn("Bar: unknown entry", modelData);
+                    Logger.warn("bar", "unknown entry in bar.entries: " + modelData);
                     return null;
                 }
             }

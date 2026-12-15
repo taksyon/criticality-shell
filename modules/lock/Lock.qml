@@ -45,6 +45,7 @@ Scope {
             }
             return;
         }
+        Logger.info("lock", "sealed");
         consoleScreen = pickConsoleScreen();
         authenticator.reset();
         unsealing = false;
@@ -55,6 +56,7 @@ Scope {
     function unseal(): void {
         if (!lock.locked || unsealing)
             return;
+        Logger.info("lock", "unsealed");
         grant.stop();
         unsealing = true;
         release.restart();

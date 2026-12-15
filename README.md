@@ -312,6 +312,14 @@ explains every option; the defaults are:
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
     "directory": ""             // where :wallpaper looks; "" is Wallpapers/ in your pictures
+  },
+  "logging": {
+    "enabled": true,            // ~/.local/state/criticality/shell.log; see Logs
+    "level": "info",            // the shell's own lines: "debug", "info", "warn", "error"
+    "debugCategories": [],      // written down to debug anyway, e.g. ["action", "hypr"]
+    "maxSizeKb": 2048, "keep": 3,   // rotate at this size, keeping this many old files
+    "heartbeat": 60,            // seconds between heartbeat lines; 0 none
+    "stallSeconds": 5           // note a main thread hung this long; 0 off
   }
 }
 ```
@@ -780,6 +788,7 @@ crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
+crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
@@ -831,6 +840,47 @@ screen with sound, or a region.
 
 In a Lua config, `hypr/criticality.lua` binds them for you ([Hyprland](#hyprland)).
 
+## Logs
+
+The shell keeps a log on disk at `~/.local/state/criticality/shell.log`
+(`$XDG_STATE_HOME`; `$CRITICALITY_LOG` names another file, or `off`), so it
+outlives a crash or a hard reboot. Quickshell's and Hyprland's own logs live
+in the runtime directory and are gone after one. It holds:
+
+- Qt's and Quickshell's warnings and errors, QML's included (a `TypeError`,
+  a binding loop), with where they came from;
+- the shell's own lines: screens, sleep and wake, locking, Hyprland
+  reloading or (un)plugging monitors, failures it can name;
+- at debug, `action` (each panel, drawer or tool asked for) and `hypr`
+  (each Hyprland event);
+- a `heartbeat` every minute (load, free memory, the shell's size, how late
+  its main thread ran). A gap in them dates a freeze;
+- `watchdog` lines when the shell's main thread hangs, written while it
+  hangs.
+
+Each start writes a line with the kernel's boot id, the one
+`journalctl --list-boots` shows. If the session before never wrote its stop,
+the new one says so, when it last wrote, and whether the machine went down
+with it (a new boot) or only the shell (killed or crashed).
+
+```text
+2026-12-15 05:03:41.902 I [log] ==== start pid=4451 boot=6f1d0c2a9b7e4c3f8a5d2e1b0c9f8a7d criticality-shell 0.10.0, quickshell, Qt 6.12.0
+2026-12-15 05:03:41.904 W [log] the last session (pid 4310, boot 3b8e5f7a1c2d…) never logged its stop: the machine went down under it (power, a freeze, SysRq). Its last line was at 2026-12-15 05:03:40.117
+```
+
+It stays small: lines below the level are dropped before they're built,
+writes are batched once a second (warnings and errors go at once), a line
+that comes again within the second is written once with a count, and past
+200 lines a second the rest are only counted. See [`logging`](docs/config.md#logging)
+for the settings.
+
+```bash
+crit-shell ipc call log tail 40         # the last lines written
+crit-shell ipc call log mark "it froze here"   # a line of your own, to find later
+crit-shell ipc call log level debug     # until the config changes
+crit-shell ipc call log path
+```
+
 ## Previewing without Hyprland
 
 `tools/fake-hyprland.py` serves enough of Hyprland's IPC socket for the bar to
@@ -867,6 +917,7 @@ awkward at:
 | `StripChart` | A chart recorder with grid, nominal line and fill. |
 | `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
 | `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
+| `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits

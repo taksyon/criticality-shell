@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // The launcher's catalogue: installed applications (desktop entries), how
@@ -132,7 +133,7 @@ Singleton {
                 if (json && typeof json === "object")
                     root.counts = json;
             } catch (err) {
-                console.warn("Apps: couldn't read", path, err);
+                Logger.warn("apps", `can't read ${path}: ${err}`);
             }
         }
     }

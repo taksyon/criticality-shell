@@ -329,6 +329,24 @@ The wallpaper behind every screen, picked in the launcher with `:wallpaper`.
 | `enabled` | `true` | Draw the wallpaper. `false` leaves the background to another program (hyprpaper, swww, ...). |
 | `directory` | `""` | Where `:wallpaper` looks for images (JPEG, PNG, WebP, BMP), down to three folders deep. `~` works. `""` is `Wallpapers/` in your XDG pictures directory. |
 
+## logging
+
+The shell's log, `$XDG_STATE_HOME/criticality/shell.log`
+(`~/.local/state/criticality/shell.log`; `$CRITICALITY_LOG` names another
+file, or `off`). It's on disk, so unlike Quickshell's and Hyprland's logs
+(in the runtime directory) it survives a crash or a hard reboot. See
+[Logs](../README.md#logs).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` writes nothing. |
+| `level` | `"info"` | The least the shell's own lines are written at: `"debug"`, `"info"`, `"warn"` or `"error"`. Qt's and Quickshell's messages are written from warnings up whatever this says. |
+| `debugCategories` | `[]` | Categories written down to debug whatever `level` says. One takes in those under it: `"qs.dbus"` covers `"qs.dbus.properties"`. The shell's are `action` (every panel, drawer and tool asked for) and `hypr` (every Hyprland event); Qt's and Quickshell's work too (`"qml"` for `console.log`). |
+| `maxSizeKb` | `2048` | The file is rotated at this size (at least 64): `shell.log.1` is the newest old one. |
+| `keep` | `3` | Old files kept. |
+| `heartbeat` | `60` | Seconds between heartbeat lines: load, free memory, the shell's size and how late its main thread ran. A gap in them dates a freeze. `0` for none. |
+| `stallSeconds` | `5` | A watchdog writes it down when the shell's main thread hangs this long, while it hangs. `0` turns it off. |
+
 ## Example
 
 A file that changes a few things and leaves everything else at its default:

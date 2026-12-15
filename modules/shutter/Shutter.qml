@@ -111,7 +111,7 @@ Scope {
             }
         }
         onFailed: error => {
-            console.warn("Screenshot not taken:", error);
+            Logger.warn("screenshot", "not taken: " + error);
             root.disarm();
         }
     }

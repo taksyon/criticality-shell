@@ -9,6 +9,7 @@
 #   Telemetry     network throughput, filesystems and GPUs, for the dashboard
 #   Snapshot      crops and saves a grab of the frozen screen (screenshots)
 #   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
+#   Logger        the shell's log file: Qt messages, heartbeat, watchdog
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -28,6 +29,7 @@ qt_add_qml_module(criticality
         src/telemetry.h src/telemetry.cpp
         src/snapshot.h src/snapshot.cpp
         src/audiometer.h src/audiometer.cpp
+        src/logger.h src/logger.cpp
 )
 
 find_package(PkgConfig REQUIRED)
@@ -35,6 +37,7 @@ pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 
 target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus PkgConfig::PIPEWIRE)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)

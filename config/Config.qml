@@ -30,6 +30,7 @@ Singleton {
     readonly property alias emoji: adapter.emoji
     readonly property alias tools: adapter.tools
     readonly property alias wallpaper: adapter.wallpaper
+    readonly property alias logging: adapter.logging
 
     FileView {
         path: root.path
@@ -37,6 +38,10 @@ Singleton {
         blockLoading: true
         printErrors: false
         onFileChanged: reload()
+        onLoadFailed: err => {
+            if (err !== FileViewError.FileNotFound)
+                console.warn("Config: couldn't read", root.path, "-", FileViewError.toString(err));
+        }
 
         JsonAdapter {
             id: adapter
@@ -306,6 +311,29 @@ Singleton {
                 // window that had the keyboard (Hyprland presses Ctrl+V);
                 // off, it only goes back on the clipboard
                 property bool paste: true
+            }
+
+            property JsonObject logging: JsonObject {
+                // false: no log file. The log is
+                // $XDG_STATE_HOME/criticality/shell.log (~/.local/state),
+                // or $CRITICALITY_LOG; it outlives a crash or a hard reboot
+                property bool enabled: true
+                // the least the shell's own lines are written at: "debug",
+                // "info", "warn", "error" (Qt's and Quickshell's messages:
+                // warnings up, whatever this says)
+                property string level: "info"
+                // categories written down to debug whatever `level` says,
+                // e.g. ["action", "hypr", "clipboard"]
+                property list<string> debugCategories: []
+                // the file rotates at this size, keeping `keep` old ones
+                property int maxSizeKb: 2048
+                property int keep: 3
+                // seconds between heartbeat lines (load, free memory, the
+                // shell's size, how late it ran); 0 none
+                property int heartbeat: 60
+                // seconds the shell's main thread may hang before the
+                // watchdog writes it down (while it hangs); 0 off
+                property int stallSeconds: 5
             }
 
             property JsonObject lock: JsonObject {

@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // The clipboard history, as cliphist keeps it. The shell only reads it:
@@ -93,7 +94,15 @@ Singleton {
         stdout: StdioCollector {
             id: listed
         }
+        stderr: StdioCollector {
+            id: listErr
+        }
         onExited: code => {
+            // (an empty history is exit 1, "please store something first")
+            if (code === 127 && root.available)
+                Logger.info("clipboard", "cliphist isn't installed: no clipboard history");
+            else if (code !== 0 && code !== 127 && !listErr.text.includes("store something first"))
+                Logger.warn("clipboard", `cliphist list failed, exit ${code}: ${listErr.text.trim()}`);
             root.available = code !== 127;
             root.entries = code === 0 ? root.parse(listed.text) : [];
             root.loaded = true;
@@ -112,6 +121,8 @@ Singleton {
         onExited: code => {
             if (code === 0)
                 root.copied(paste);
+            else
+                Logger.warn("clipboard", "couldn't put the entry back on the clipboard, exit " + code);
         }
     }
 }

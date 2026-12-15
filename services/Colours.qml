@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // The Criticality palette. Defaults are built in; a Caelestia scheme file
@@ -221,7 +222,7 @@ Singleton {
                         out[k] = h;
                 }
             } catch (e) {
-                console.warn("Colours: could not parse", root.schemePath, e);
+                Logger.warn("colours", `can't parse ${root.schemePath}: ${e}`);
             }
         } else {
             for (const line of trimmed.split("\n")) {
@@ -276,6 +277,6 @@ Singleton {
         watchChanges: true
         blockLoading: true
         onFileChanged: reload()
-        onLoadFailed: err => console.warn("Colours: no scheme at", root.schemePath, "- using the built-in palette")
+        onLoadFailed: err => Logger.warn("colours", `no scheme at ${root.schemePath}: using the built-in palette`)
     }
 }

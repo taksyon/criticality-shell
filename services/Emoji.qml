@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // The glyph register's two tables: emoji (assets/emoji.tsv, built by
@@ -111,7 +112,7 @@ Singleton {
                 if (json?.mode === "symbols")
                     root.mode = "symbols";
             } catch (err) {
-                console.warn("Emoji: couldn't read", path, err);
+                Logger.warn("emoji", `can't read ${path}: ${err}`);
             }
         }
     }
@@ -236,7 +237,7 @@ Singleton {
                 reg.groupStart = starts;
                 reg.entries = list;
             }
-            onLoadFailed: err => console.warn("Emoji: couldn't read", path, err)
+            onLoadFailed: err => Logger.warn("emoji", `can't read ${path}: ${FileViewError.toString(err)}`)
         }
     }
 }
