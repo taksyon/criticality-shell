@@ -509,18 +509,17 @@ Item {
         width: on ? 240 : 0
         height: on ? root.thickness : 0
 
-        // the glow, cast up over the screen above the slot: a radial fade
-        // in a half disc, squashed flat along the edge
+        // the glow, spread along the frame either side of the slot: a
+        // radial fade kept inside the frame, so it never lies over the
+        // windows above (a see-through, blurred frame made it a halo there)
         Shape {
             id: glowShape
 
-            readonly property real reach: 40
-
             visible: handle.on
             x: -50
-            y: -height
+            y: 0
             width: handle.width + 100
-            height: width / 2
+            height: handle.height
             opacity: handle.glow
             preferredRendererType: Shape.CurveRenderer
 
@@ -528,7 +527,7 @@ Item {
                 strokeWidth: -1
                 fillGradient: RadialGradient {
                     centerX: glowShape.width / 2
-                    centerY: glowShape.height
+                    centerY: glowShape.height / 2
                     centerRadius: glowShape.width / 2
                     focalX: centerX
                     focalY: centerY
@@ -553,10 +552,6 @@ Item {
                     width: glowShape.width
                     height: glowShape.height
                 }
-            }
-            transform: Scale {
-                origin.y: glowShape.height
-                yScale: glowShape.reach / glowShape.height * (0.6 + 0.4 * handle.glow)
             }
         }
 
@@ -606,7 +601,7 @@ Item {
             property real velocity: 0
 
             anchors.fill: parent
-            // a bit taller than the frame, up into the glow
+            // a bit taller than the frame
             anchors.topMargin: -4
             enabled: handle.on
             hoverEnabled: true

@@ -288,17 +288,16 @@ Item {
         width: on ? root.thickness : 0
         height: on ? 56 : 0
 
-        // the light it casts out over the screen: a radial fade in a half
-        // disc, squashed flat against the frame; none while it's dim
+        // its light, spread along the frame above and below the slot: a
+        // radial fade kept inside the frame, so it never lies over the
+        // windows beside it; none while it's dim
         Shape {
             id: glowShape
 
-            readonly property real reach: 22
-
             visible: handle.on
-            x: -width
+            x: 0
             y: handle.height / 2 - height / 2
-            width: height / 2
+            width: handle.width
             height: handle.height + 40
             opacity: Math.max(0, handle.glow - 0.3) / 0.7
             preferredRendererType: Shape.CurveRenderer
@@ -306,7 +305,7 @@ Item {
             ShapePath {
                 strokeWidth: -1
                 fillGradient: RadialGradient {
-                    centerX: glowShape.width
+                    centerX: glowShape.width / 2
                     centerY: glowShape.height / 2
                     centerRadius: glowShape.height / 2
                     focalX: centerX
@@ -332,10 +331,6 @@ Item {
                     width: glowShape.width
                     height: glowShape.height
                 }
-            }
-            transform: Scale {
-                origin.x: glowShape.width
-                xScale: glowShape.reach / glowShape.width
             }
 
             Behavior on opacity {
