@@ -155,7 +155,7 @@ all read from it.
 |---|---|---|
 | `interval` | `2000` | Time between samples, in ms. A shorter interval updates the gauges more often, at the cost of a little more CPU. |
 | `sensor` | `""` | The CPU temperature sensor. `""` picks one: a known CPU chip (`coretemp`, `k10temp` and the like) if there is one, otherwise a CPU thermal zone. To choose one yourself, give a hwmon chip and label such as `"coretemp/Package id 0"` or `"k10temp/Tctl"`, or the full path of a `temp*_input` file. |
-| `tempWarn` | `85` | CPU temperature, in °C, at which the temperature gauges go red and the core SCRAMs (dims, with a red trefoil). |
+| `tempWarn` | `0` | CPU temperature, in °C, at which the temperature gauges go red, the core SCRAMs (dims, with a red trefoil) and CORE OUTLET TEMP HI trips. `0` takes it from the sensor: 5 °C under its critical limit (hwmon `temp*_crit`, the point where the CPU throttles; 100 °C on most Intel laptop chips, so 95), or 85 if the sensor reports none. |
 | `tempMax` | `105` | The top of the temperature gauges' scale, in °C. |
 | `loadWarn` | `0.85` | CPU load, from 0 to 1, at which the load gauges and per-core rods turn to the warning colour. |
 | `unitName` | `"UNIT 01"` | The name stencilled on the dashboard, core monitor and lock screen. |

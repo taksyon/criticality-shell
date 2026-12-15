@@ -228,7 +228,7 @@ explains every option; the defaults are:
   "plant": {
     "interval": 2000,           // ms between samples
     "sensor": "",               // e.g. "coretemp/Package id 0", "k10temp/Tctl", or a temp*_input path
-    "tempWarn": 85,             // °C: core outlet goes red and the core SCRAMs
+    "tempWarn": 0,              // °C: core outlet goes red and the core SCRAMs; 0 = 5 under the sensor's critical limit
     "tempMax": 105,
     "loadWarn": 0.85,
     "unitName": "UNIT 01",
@@ -430,7 +430,7 @@ trips afresh. What you've acknowledged is remembered across restarts.
 
 | Window | Trips when |
 |---|---|
-| CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn` |
+| CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn` (by default, within 5 °C of the sensor's critical limit) |
 | PRIMARY PRESS HI | Memory is over `alarms.memoryPercent` |
 | NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count |
 | STATION BATTERY LO | On battery, at or under the first of `battery.warnLevels` |

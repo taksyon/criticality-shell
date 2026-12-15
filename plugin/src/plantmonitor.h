@@ -45,6 +45,10 @@ class PlantMonitor : public QObject
     Q_PROPERTY(bool hasTemperature READ hasTemperature NOTIFY updated)
     Q_PROPERTY(qreal temperature READ temperature NOTIFY updated) // °C
     Q_PROPERTY(QString sensor READ sensor NOTIFY updated)        // what was picked
+    // The sensor's own critical limit in °C (hwmon temp*_crit: the CPU's
+    // Tjmax on coretemp, where it starts to throttle). 0 when the sensor
+    // doesn't report one.
+    Q_PROPERTY(qreal temperatureLimit READ temperatureLimit NOTIFY updated)
 
     Q_PROPERTY(qreal load1 READ load1 NOTIFY updated)
     Q_PROPERTY(qreal load5 READ load5 NOTIFY updated)
@@ -79,6 +83,7 @@ public:
     bool hasTemperature() const { return !m_tempPath.isEmpty(); }
     qreal temperature() const { return m_temp; }
     QString sensor() const { return m_sensorName; }
+    qreal temperatureLimit() const { return m_tempLimit; }
 
     qreal load1() const { return m_load[0]; }
     qreal load5() const { return m_load[1]; }
@@ -108,6 +113,7 @@ private:
     void readLoad();
     void readUptime();
     void pickSensor();
+    void readLimit();
 
     QTimer m_timer;
     QString m_sensorHint;
@@ -123,6 +129,7 @@ private:
     QString m_tempPath;
     QString m_sensorName;
     qreal m_temp = 0;
+    qreal m_tempLimit = 0;
 
     qreal m_load[3] = {0, 0, 0};
     int m_procs = 0;

@@ -35,7 +35,10 @@ Singleton {
     property var coreFlux: []
     readonly property int fluxCapacity: 90
 
-    readonly property bool overTemp: hasTemperature && temperature >= Config.plant.tempWarn
+    // plant.tempWarn, or with it at 0 a little under the sensor's own
+    // critical limit (where the CPU throttles); 85 if it reports none
+    readonly property real tempWarn: Config.plant.tempWarn > 0 ? Config.plant.tempWarn : pm.temperatureLimit > 0 ? pm.temperatureLimit - 5 : 85
+    readonly property bool overTemp: hasTemperature && temperature >= tempWarn
     readonly property bool highLoad: power >= Config.plant.loadWarn
 
     // 0 scram advisory, 1 supercritical, 2 critical, 3 subcritical

@@ -55,6 +55,7 @@ PlantMonitor::PlantMonitor(QObject *parent)
         m_model = m.captured(1).simplified();
 
     pickSensor();
+    readLimit();
 
     m_timer.setInterval(2000);
     connect(&m_timer, &QTimer::timeout, this, &PlantMonitor::refresh);
@@ -91,6 +92,7 @@ void PlantMonitor::setSensorHint(const QString &hint)
     m_sensorHint = hint;
     Q_EMIT sensorHintChanged();
     pickSensor();
+    readLimit();
     readTemperature();
     Q_EMIT updated();
 }
@@ -251,6 +253,21 @@ void PlantMonitor::pickSensor()
             return;
         }
     }
+}
+
+// Only temp*_crit: temp*_max is not a limit everywhere (k10temp reports a
+// fixed 70 °C there).
+void PlantMonitor::readLimit()
+{
+    m_tempLimit = 0;
+    const QLatin1String suffix("_input");
+    if (!m_tempPath.endsWith(suffix))
+        return;
+    bool ok = false;
+    const auto milli = readLine(m_tempPath.chopped(suffix.size()) + QStringLiteral("_crit")).toDouble(&ok);
+    // ignore the nonsense some chips report
+    if (ok && milli >= 60000 && milli <= 125000)
+        m_tempLimit = milli / 1000.0;
 }
 
 void PlantMonitor::readTemperature()

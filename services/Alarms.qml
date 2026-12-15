@@ -28,7 +28,7 @@ import qs.config
 // standing alarms again.
 //
 // The windows (`key`, for alarms.disabled):
-//   outlet     CPU over plant.tempWarn
+//   outlet     CPU over Plant.tempWarn (plant.tempWarn, or set by the sensor)
 //   pressure   memory over alarms.memoryPercent
 //   load       the 5 minute load average over the core count
 //   battery    on battery, at or under the first of battery.warnLevels

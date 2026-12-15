@@ -169,7 +169,8 @@ Singleton {
                 property int interval: 2000
                 // hwmon sensor, e.g. "coretemp/Package id 0" or a temp*_input path
                 property string sensor: ""
-                property real tempWarn: 85
+                // 0: 5 °C under the sensor's critical limit (85 without one)
+                property real tempWarn: 0
                 property real tempMax: 105
                 property real loadWarn: 0.85
                 property string unitName: "UNIT 01"

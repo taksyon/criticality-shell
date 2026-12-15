@@ -236,7 +236,7 @@ Item {
                 Gauge {
                     value: Plant.temperature
                     to: Config.plant.tempMax
-                    warn: Config.plant.tempWarn
+                    warn: Plant.tempWarn
                     readout: Plant.hasTemperature ? Math.round(Plant.temperature) : "—"
                     unit: "°C"
                     label: "CORE OUTLET"
