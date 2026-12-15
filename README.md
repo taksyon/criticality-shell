@@ -113,7 +113,10 @@ The package bundles the plugin, and points the shell at DejaVu Sans Mono,
 DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send` and `satty` (the
-screenshot editor) for the shell to run.
+screenshot editor) for the shell to run, and for the tool rack `cliphist`,
+`hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
+`PATH` wins, for other languages). Something still has to record the
+clipboard history ([Tool rack](#tool-rack)).
 
 ### Other distributions
 
@@ -129,7 +132,9 @@ brings its own); for screenshots on the clipboard,
 `xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
 server) to record sound and microphone together, and `notify-send` to say
 where a recording went. The emoji picker needs the Noto Color Emoji font (or set
-`emoji.font`).
+`emoji.font`). The tool rack uses `cliphist` for the clipboard history,
+`hyprpicker` for the colour pick and `tesseract` (with the language data for
+`screenshot.textLanguages`) for the text grab.
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -270,6 +275,7 @@ explains every option; the defaults are:
                "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
                                 // the preview's EDIT key: {file} is the shot, {dir} the
                                 // directory above; no {file}: the path is appended. [] hides it
+    "textLanguages": "eng"      // the text grab's tesseract languages: "eng+deu", ...
   },
   "controls": {
     "enabled": true,            // the control panel at the bottom right
@@ -298,6 +304,10 @@ explains every option; the defaults are:
   "emoji": {
     "type": true,               // paste the pick into your window; false: clipboard only
     "font": ""                  // "" is Noto Color Emoji
+  },
+  "tools": {
+    "enabled": true,            // the tool rack (and its clipboard history)
+    "paste": true               // Enter on a clipboard entry pastes it; false: clipboard only
   },
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
@@ -402,9 +412,9 @@ you touch the bottom edge there (`controls.showOnHover`), or with
 `crit-shell ipc call controls toggle` or the global shortcut
 `criticality:controls`. On it:
 
-- **Lever switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
-  airplane mode (every radio, through rfkill). The lamp lights when the circuit
-  is live. ALERTS, under them, silences notification popups (see
+- **Toggle switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
+  airplane mode (every radio, through rfkill): a chrome bat-handle lever through
+  a hex nut, thrown up to the red ON plate (which lights) or down to OFF. ALERTS, under them, silences notification popups (see
   [Notifications](#notifications)).
 - **Recording.** The red key records the focused screen with `wf-recorder`,
   and stops it again; REGION records an area you pick with `slurp` instead, and
@@ -505,6 +515,43 @@ it says how):
   punctuation, letterlike, numbers and fractions, technical, box drawing,
   shapes, miscellaneous symbols, dingbats), named from Unicode with CLDR's
   keywords, and only those DejaVu draws, which they're drawn in.
+
+## Tool rack
+
+The desk's small instruments on one plate, floating up in the middle of the
+screen with the global shortcut `criticality:tools` (Super+G in
+`criticality.lua`) or `crit-shell ipc call tools toggle`. Click a key,
+press its number, or pick one with the arrows and Enter; Escape or a click
+elsewhere puts it away.
+
+1. **Screenshot**: the shutter ([Screenshots](#screenshots)).
+2. **Text grab**: the shutter again, but the region you pick is read by
+   `tesseract` and its text goes on the clipboard; a toast shows what was
+   read. The shot itself is thrown away. `screenshot.textLanguages` sets the
+   languages (`"eng+deu"`), each needing tesseract's data for it.
+3. **Colour pick**: `hyprpicker`; click a pixel and its hex code goes on the
+   clipboard.
+4. **Emoji**: the [emoji picker](#emoji-picker).
+5. **Clipboard**: the clipboard history, on the rack's own plate.
+6. **Cheatsheet**: the [cheatsheet](#cheatsheet).
+
+The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
+clipboard`) lists what `cliphist` has kept, newest first, with the one under
+the cursor in full on the right (an image is shown). Type to search; the
+arrows pick, Enter pastes it into the window you were in (`tools.paste`;
+Shift+Enter only copies), Shift+Delete or its × erases it, and holding WIPE
+LOG empties the history. The shell only reads the history: run cliphist's
+watchers with your session, as most setups already do:
+
+```bash
+wl-paste --type text --watch cliphist store
+wl-paste --type image --watch cliphist store
+```
+
+```bash
+crit-shell ipc call tools toggle        # or open, close
+crit-shell ipc call tools clipboard     # straight to the clipboard history
+```
 
 ## Cheatsheet
 
@@ -687,6 +734,7 @@ closes; set `screenshot.autoSave` to save every shot as it's taken.
 | `criticality:screenshotScreen` | `screenshot screen` | the focused screen, at once | preview |
 | `criticality:screenshotWindow` | `screenshot window` | the active window, at once | preview |
 | `criticality:screenshotClip` | `screenshot clip` | what you pick | clipboard only |
+| `criticality:screenshotText` | `screenshot text` | what you pick | its text (OCR) on the clipboard |
 
 ## Keybinds (IPC)
 
@@ -722,7 +770,8 @@ crit-shell ipc call launcher command wallpaper   # open it on :wallpaper (or sch
 crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
-crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, close
+crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, text, close
+crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboard
 crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
@@ -759,6 +808,8 @@ bind = CTRL ALT, R, global, criticality:record
 bind = SUPER ALT, R, global, criticality:recordSound
 bind = SUPER SHIFT ALT, R, global, criticality:recordRegion
 bind = SUPER, period, global, criticality:emoji
+bind = SUPER, G, global, criticality:tools
+bind = SUPER, V, global, criticality:clipboard
 bind = SUPER, N, global, criticality:sidebar
 bindl = CTRL ALT, C, global, criticality:clearNotifs
 ```

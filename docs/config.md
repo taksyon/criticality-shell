@@ -32,6 +32,7 @@ The sections:
 - [toasts](#toasts): short status messages from the bottom edge
 - [battery](#battery): low-battery warnings and what happens at critical
 - [emoji](#emoji): the emoji picker
+- [tools](#tools): the tool rack and its clipboard history
 - [wallpaper](#wallpaper): the wallpaper
 
 ## appearance
@@ -230,6 +231,7 @@ The screenshot tool and its preview window.
 | `directory` | `""` | Where shots are saved. `""` is `Screenshots/` in your XDG pictures directory. A leading `~` works. |
 | `autoSave` | `false` | Save every shot to `directory` as soon as it's taken. With `false`, shots stay in a temporary folder until you save one from the preview. |
 | `editor` | `["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]` | What the preview's EDIT key runs. `{file}` becomes the shot's path and `{dir}` becomes `directory` (created if need be). Without a `{file}`, the shot's path is appended to the end. `[]` hides the EDIT key. The Nix package includes satty. |
+| `textLanguages` | `"eng"` | The languages the text grab (OCR, on the tool rack or `criticality:screenshotText`) reads, in tesseract's `-l` form: `"eng+deu"` for English and German. Each needs tesseract's language data; the Nix package brings English only, and a `tesseract` earlier on your `PATH` is used instead of its own. |
 
 ## controls
 
@@ -304,6 +306,19 @@ The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 |---|---|---|
 | `type` | `true` | Paste the pick into the window you were typing in, as well as copying it: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). `false` only copies it to the clipboard. |
 | `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. Symbols are drawn in `appearance.sansFont`. |
+
+## tools
+
+The tool rack (`criticality:tools`, or `crit-shell ipc call tools toggle`):
+screenshot, text grab, colour pick, emoji, clipboard history and
+cheatsheet on one plate in the middle of the screen. The clipboard history
+(`criticality:clipboard`) reads what cliphist keeps, so something has to
+run `wl-paste --watch cliphist store`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` turns off the tool rack and its clipboard history. |
+| `paste` | `true` | Enter on a clipboard entry puts it back on the clipboard and pastes it into the window you were in: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). Shift+Enter only copies. `false` only copies. |
 
 ## wallpaper
 

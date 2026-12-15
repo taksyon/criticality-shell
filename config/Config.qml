@@ -28,6 +28,7 @@ Singleton {
     readonly property alias toasts: adapter.toasts
     readonly property alias battery: adapter.battery
     readonly property alias emoji: adapter.emoji
+    readonly property alias tools: adapter.tools
     readonly property alias wallpaper: adapter.wallpaper
 
     FileView {
@@ -297,6 +298,16 @@ Singleton {
                 property string font: ""
             }
 
+            // the tool rack (criticality:tools) and its clipboard history
+            // (criticality:clipboard)
+            property JsonObject tools: JsonObject {
+                property bool enabled: true
+                // a clipboard entry picked with Enter is pasted into the
+                // window that had the keyboard (Hyprland presses Ctrl+V);
+                // off, it only goes back on the clipboard
+                property bool paste: true
+            }
+
             property JsonObject lock: JsonObject {
                 // false: no lock screen (leave locking to hyprlock, swaylock, ...)
                 property bool enabled: true
@@ -326,6 +337,9 @@ Singleton {
                 // {file} the shot's path is appended. [] hides the key.
                 // satty comes with the Nix package
                 property list<string> editor: ["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
+                // the text grab's languages, for tesseract's -l: "eng",
+                // "eng+deu", ... (each needs its tesseract language data)
+                property string textLanguages: "eng"
             }
         }
     }

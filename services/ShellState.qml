@@ -18,6 +18,7 @@ import qs.config
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
+//   qs -c criticality ipc call tools toggle          (or open, close, clipboard)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
 //   qs -c criticality ipc call brightness up         (or down, set 40)
 Singleton {
@@ -56,6 +57,11 @@ Singleton {
     // the notification log on the focused monitor
     signal logRequested(bool toggle)
     signal logCloseRequested
+    // the tool rack on the focused monitor; page "tools" or "clipboard"
+    signal toolsRequested(bool toggle, string page)
+    signal toolsCloseRequested
+    // the shutter (modules/shutter): purpose and auto as for its arm()
+    signal screenshotRequested(string purpose, string auto)
 
     IpcHandler {
         target: "bar"
@@ -220,6 +226,39 @@ Singleton {
         name: "cheatsheet"
         description: "Toggle the keybind cheatsheet"
         onPressed: root.cheatsheetOpen = !root.cheatsheetOpen
+    }
+
+    // criticality-shell ipc call tools toggle | open | close | clipboard
+    IpcHandler {
+        target: "tools"
+
+        function toggle(): void {
+            root.toolsRequested(true, "tools");
+        }
+        function open(): void {
+            root.toolsRequested(false, "tools");
+        }
+        // straight to the clipboard history; again to close
+        function clipboard(): void {
+            root.toolsRequested(true, "clipboard");
+        }
+        function close(): void {
+            root.toolsCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:tools") / ("criticality:clipboard")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "tools"
+        description: "Toggle the tool rack"
+        onPressed: root.toolsRequested(true, "tools")
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "clipboard"
+        description: "Toggle the clipboard history"
+        onPressed: root.toolsRequested(true, "clipboard")
     }
 
     // the notification log (the name Caelestia gives its sidebar), and

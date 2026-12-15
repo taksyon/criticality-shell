@@ -1,11 +1,15 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.config
 import qs.services
 
 // A console toggle on its own tile: what it controls engraved on the left,
-// and a bat-handle lever in a slot on the right that throws up for ON (a
-// lamp over the slot lights) and down for OFF. The whole tile is the hit
-// area. `busy` dims it while a change is under way.
+// and on the right a panel toggle switch as it sits on an old control desk:
+// a chrome bat-handle lever through a threaded bushing and hex nut on a dark
+// mounting block, a red ON plate above it and a black OFF plate below. The
+// lever throws up for ON (the red plate lights) and down for OFF, and is
+// foreshortened on the way through, as it points at you. The whole tile is
+// the hit area. `busy` dims it while a change is under way.
 Item {
     id: root
 
@@ -23,7 +27,7 @@ Item {
 
     implicitWidth: 170
     // the icon on a line of its own, the legend under it: they never meet
-    implicitHeight: inline ? Math.max(60, legend.height + 24) : Math.max(84, glyph.y + glyph.height + 8 + legend.height + 12)
+    implicitHeight: inline ? Math.max(lever.height + 14, legend.height + 24) : Math.max(lever.height + 18, glyph.y + glyph.height + 8 + legend.height + 12)
     opacity: enabled ? (busy ? 0.7 : 1) : 0.4
 
     CutBox {
@@ -70,71 +74,161 @@ Item {
         }
     }
 
-    // the lever: a slot, the bat handle thrown up or down, a lamp above
+    // ---- the switch: ON plate, mounting block with nut and lever, OFF plate ----
     Item {
         id: lever
 
+        // -1 thrown down (OFF) .. 1 thrown up (ON); in between it points
+        // out of the panel at you
+        property real throwPos: root.checked ? 1 : -1
+        readonly property real pivotY: block.y + block.height / 2
+
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        width: 16
-        height: 52
+        width: 40
+        height: offPlate.y + offPlate.height
 
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
+        Behavior on throwPos {
+            // a toggle snaps over centre
+            NumberAnimation {
+                duration: 110 * Tokens.anim.speed
+                easing.type: Easing.InOutQuad
+            }
+        }
+
+        LegendPlate {
+            id: onPlate
+
             y: 0
-            width: 6
-            height: 6
-            rotation: 45
-            color: root.checked ? root.colour : Colours.surface1
-            border.color: root.checked ? root.colour : Colours.overlay0
-            border.width: 1
+            text: "ON"
+            base: Qt.darker(Colours.accent, root.checked ? 1 : 1.9)
+            ink: root.checked ? "#ffffff" : Qt.rgba(1, 1, 1, 0.55)
+            glow: root.checked
         }
-        // the slot
-        Rectangle {
-            id: slot
 
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 12
-            width: 8
+        // the mounting block
+        Rectangle {
+            id: block
+
+            y: onPlate.height + 6
+            width: parent.width
             height: 40
-            radius: 1
-            color: Colours.crust
-            border.color: Colours.edgeStrong
-            border.width: 1
-        }
-        // the handle, from the pivot at the middle of the slot
-        Rectangle {
-            id: handle
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: root.checked ? slot.y - 2 : slot.y + slot.height - height + 2
-            width: 14
-            height: 13
             radius: 2
-            color: root.checked ? Colours.bright : Colours.overlay1
-            border.color: Colours.crust
+            border.color: "#0a0605"
             border.width: 1
-
-            Behavior on y {
-                Anim { duration: Tokens.anim.fast }
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#33241b" }
+                GradientStop { position: 0.5; color: "#211710" }
+                GradientStop { position: 1; color: "#120c08" }
             }
 
-            // grip lines
-            Column {
-                anchors.centerIn: parent
-                spacing: 2
+            // a highlight along the top edge
+            Rectangle {
+                x: 2
+                y: 1
+                width: parent.width - 4
+                height: 1
+                color: Qt.rgba(1, 0.85, 0.7, 0.12)
+            }
+        }
 
-                Repeater {
-                    model: 3
+        // the hex nut, and the threaded bushing through it
+        Shape {
+            id: nut
 
-                    Rectangle {
-                        width: 8
-                        height: 1
-                        color: Colours.alpha(Colours.crust, 0.6)
+            readonly property real r: 13
+            readonly property real cx: lever.width / 2
+            readonly property real cy: lever.pivotY
+
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeColor: "#24272b"
+                strokeWidth: 1
+                fillGradient: LinearGradient {
+                    x1: nut.cx - nut.r
+                    y1: nut.cy - nut.r
+                    x2: nut.cx + nut.r
+                    y2: nut.cy + nut.r
+                    GradientStop { position: 0; color: "#f4f6f8" }
+                    GradientStop { position: 0.35; color: "#a9aeb5" }
+                    GradientStop { position: 0.55; color: "#e1e4e8" }
+                    GradientStop { position: 1; color: "#5b6068" }
+                }
+
+                PathPolyline {
+                    path: {
+                        const pts = [];
+                        for (let i = 0; i <= 6; i++) {
+                            const a = Math.PI / 6 + i * Math.PI / 3;
+                            pts.push(Qt.point(nut.cx + nut.r * Math.cos(a), nut.cy + nut.r * Math.sin(a)));
+                        }
+                        return pts;
                     }
                 }
             }
+        }
+        // the bushing: a threaded barrel end-on, two rings of thread
+        Rectangle {
+            x: nut.cx - width / 2
+            y: nut.cy - height / 2
+            width: 16
+            height: 16
+            radius: 8
+            border.color: "#3b3f45"
+            border.width: 1
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#cfd3d8" }
+                GradientStop { position: 0.5; color: "#80868e" }
+                GradientStop { position: 1; color: "#d6dade" }
+            }
+
+            Repeater {
+                model: [12, 8]
+
+                Rectangle {
+                    required property int modelData
+
+                    anchors.centerIn: parent
+                    width: modelData
+                    height: modelData
+                    radius: modelData / 2
+                    color: "transparent"
+                    border.color: Qt.rgba(0.15, 0.16, 0.18, 0.55)
+                    border.width: 1
+                }
+            }
+            // the bore the lever comes out of
+            Rectangle {
+                anchors.centerIn: parent
+                width: 5
+                height: 5
+                radius: 2.5
+                color: "#16181b"
+            }
+        }
+
+        // the lever's shadow on the block, then the lever: foreshortened by
+        // how far it's thrown (Scale), with its rounded end seen face on as
+        // it passes over centre
+        Arm {
+            x: 2
+            y: 3
+            shade: true
+            opacity: 0.4
+        }
+        Arm {}
+
+        LegendPlate {
+            id: offPlate
+
+            y: block.y + block.height + 6
+            text: "OFF"
+            base: "#0c0c0d"
+            ink: root.checked ? Qt.rgba(1, 1, 1, 0.45) : "#f2f2f2"
+            glow: false
         }
     }
 
@@ -145,5 +239,155 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.toggled(!root.checked)
+    }
+
+    // a small label plate with a rivet at each end
+    component LegendPlate: Rectangle {
+        id: plate
+
+        property alias text: legendText.text
+        property color base
+        property color ink
+        property bool glow
+
+        x: (lever.width - width) / 2
+        width: 34
+        height: 13
+        radius: 1.5
+        color: base
+        border.color: glow ? Qt.lighter(base, 1.4) : Qt.darker(base, 1.6)
+        border.width: 1
+
+        Behavior on color {
+            CAnim {}
+        }
+
+        // a sheen across the top half
+        Rectangle {
+            x: 1
+            y: 1
+            width: parent.width - 2
+            height: parent.height / 2 - 1
+            color: Qt.rgba(1, 1, 1, plate.glow ? 0.16 : 0.07)
+        }
+        Repeater {
+            model: [3, plate.width - 5]
+
+            Rectangle {
+                required property real modelData
+
+                x: modelData
+                y: (plate.height - height) / 2
+                width: 2
+                height: 2
+                radius: 1
+                color: Qt.rgba(0, 0, 0, 0.55)
+            }
+        }
+        Text {
+            id: legendText
+
+            anchors.centerIn: parent
+            color: plate.ink
+            font.family: Tokens.font.sans
+            font.pixelSize: 8
+            font.weight: Font.Black
+            font.letterSpacing: 0.6
+            renderType: Text.NativeRendering
+        }
+    }
+
+    // the bat handle, drawn thrown fully up from the pivot and scaled to
+    // the throw (negative turns it down)
+    component Arm: Item {
+        id: arm
+
+        property bool shade: false
+        readonly property real length: 20
+        readonly property real bat: 9
+        readonly property real t: lever.throwPos
+        readonly property real cx: lever.width / 2
+        readonly property real cy: lever.pivotY
+        readonly property real fore: Math.abs(t)
+
+        width: lever.width
+        height: lever.height
+
+        Item {
+            id: rod
+
+            width: parent.width
+            height: parent.height
+            transform: Scale {
+                origin.x: arm.cx
+                origin.y: arm.cy
+                yScale: arm.t
+            }
+
+            // the shaft: tapers from the bushing to the neck of the bat
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeColor: arm.shade ? "transparent" : "#33373c"
+                    strokeWidth: arm.shade ? 0 : 0.8
+                    fillGradient: arm.shade ? null : shaftChrome
+                    fillColor: arm.shade ? "#000000" : "transparent"
+
+                    PathPolyline {
+                        path: [Qt.point(arm.cx - 3.5, arm.cy), Qt.point(arm.cx - 2.2, arm.cy - arm.length + arm.bat / 2), Qt.point(arm.cx + 2.2, arm.cy - arm.length + arm.bat / 2), Qt.point(arm.cx + 3.5, arm.cy), Qt.point(arm.cx - 3.5, arm.cy)]
+                    }
+                }
+            }
+            // the bat: a swollen, rounded end
+            Rectangle {
+                x: arm.cx - width / 2
+                y: arm.cy - arm.length - arm.bat / 2 + 2
+                width: 9
+                height: arm.bat + 2
+                radius: width / 2
+                color: arm.shade ? "#000000" : "transparent"
+                border.color: arm.shade ? "transparent" : "#33373c"
+                border.width: arm.shade ? 0 : 0.8
+                gradient: arm.shade ? null : batChrome
+            }
+        }
+
+        // the end of the bat, face on, while it points at you
+        Rectangle {
+            x: arm.cx - width / 2
+            y: arm.cy - arm.length * arm.t - height / 2
+            width: 9
+            height: width
+            radius: width / 2
+            opacity: (1 - arm.fore) * (arm.shade ? 1 : 1)
+            visible: arm.fore < 1
+            color: arm.shade ? "#000000" : "#e9ecef"
+            border.color: arm.shade ? "transparent" : "#4a4f56"
+            border.width: 0.8
+        }
+
+        LinearGradient {
+            id: shaftChrome
+
+            x1: arm.cx - 3.5
+            y1: 0
+            x2: arm.cx + 3.5
+            y2: 0
+            GradientStop { position: 0; color: "#4f545b" }
+            GradientStop { position: 0.3; color: "#f7f8fa" }
+            GradientStop { position: 0.55; color: "#b4b9bf" }
+            GradientStop { position: 1; color: "#43474d" }
+        }
+        Gradient {
+            id: batChrome
+
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#565b62" }
+            GradientStop { position: 0.32; color: "#ffffff" }
+            GradientStop { position: 0.6; color: "#b9bec4" }
+            GradientStop { position: 1; color: "#3f4349" }
+        }
     }
 }

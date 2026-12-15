@@ -20,6 +20,9 @@
   wl-clipboard,
   libnotify,
   satty,
+  cliphist,
+  hyprpicker,
+  tesseract,
   wf-recorder,
   slurp,
   xdg-user-dirs,
@@ -77,6 +80,11 @@ stdenv.mkDerivation (finalAttrs: {
           wl-clipboard
           libnotify
           satty
+          # the tool rack: the clipboard history, the colour pick, and the
+          # text grab (English; a tesseract earlier on PATH wins, for more)
+          cliphist
+          hyprpicker
+          (tesseract.override { enableLanguages = [ "eng" ]; })
           # screen recording: the recorder, the region picker, the videos
           # directory, pactl to mix sound and mic; rfkill for airplane mode
           wf-recorder

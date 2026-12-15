@@ -368,7 +368,7 @@ PanelWindow {
                     font.letterSpacing: Tokens.font.trackingWide
                 }
                 Txt {
-                    text: win.shutter.purpose === "clip" ? "→ CLIPBOARD" : "→ PREVIEW"
+                    text: ({ clip: "→ CLIPBOARD", text: "→ TEXT (OCR)" })[win.shutter.purpose] ?? "→ PREVIEW"
                     label: true
                     color: Colours.coolant
                     font.pixelSize: Tokens.font.tiny

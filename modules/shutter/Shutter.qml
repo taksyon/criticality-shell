@@ -20,15 +20,17 @@ import qs.services
 //   screen   the focused screen at once, then the preview
 //   window   the active window at once, then the preview
 //   clip     pick, and straight to the clipboard; no preview
+//   text     pick, read the text in it (tesseract), and put that on the
+//            clipboard; the shot itself is never kept
 //
-//   crit-shell ipc call screenshot <freeze|screen|window|clip|close>
+//   crit-shell ipc call screenshot <freeze|screen|window|clip|text|close>
 //   hl.dsp.global("criticality:screenshot")  (and screenshotScreen,
-//   screenshotWindow, screenshotClip)
+//   screenshotWindow, screenshotClip, screenshotText)
 Scope {
     id: root
 
     property bool armed: false
-    // where the shot goes: "preview" or "clip"
+    // where the shot goes: "preview", "clip" or "text"
     property string purpose: "preview"
     // "" to pick by hand, or "screen" / "window" to take one at once
     property string auto: ""
@@ -74,7 +76,7 @@ Scope {
     function shoot(item: Item, size: size, rect: rect, screen: var): bool {
         if (shooting)
             return false;
-        keptNow = Config.screenshot.autoSave;
+        keptNow = Config.screenshot.autoSave && purpose !== "text";
         fromScreen = screen;
         const path = keptNow ? saver.newPath(Config.screenshot.directory) : saver.scratchPath();
         return saver.save(item, size, rect, path);
@@ -98,7 +100,9 @@ Scope {
 
         onGrabbed: root.grabbed = true
         onSaved: path => {
-            if (root.purpose === "clip") {
+            if (root.purpose === "text") {
+                reader.read(path);
+            } else if (root.purpose === "clip") {
                 root.copy(path, !root.keptNow);
                 // no-op without a notification daemon
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", ...(root.keptNow ? ["-i", path] : []), "Exposure on the clipboard", root.keptNow ? path : "Not saved to disk"]);
@@ -109,6 +113,47 @@ Scope {
         onFailed: error => {
             console.warn("Screenshot not taken:", error);
             root.disarm();
+        }
+    }
+
+    // the text grab: tesseract reads the shot, which is then thrown away
+    Process {
+        id: reader
+
+        property string file
+
+        function read(path: string): void {
+            file = path;
+            const langs = Config.screenshot.textLanguages || "eng";
+            command = ["sh", "-c", 'command -v tesseract >/dev/null || exit 127; tesseract "$1" stdout -l "$2" 2>/dev/null; s=$?; rm -f -- "$1"; exit $s', "sh", path, langs];
+            running = true;
+        }
+
+        stdout: StdioCollector {
+            id: readText
+        }
+        onExited: code => {
+            const text = readText.text.replace(/\f/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+            if (code === 127) {
+                Toasts.show("TEXT GRAB", "tesseract isn't installed", "document_scanner", "error", -1);
+            } else if (code !== 0) {
+                Toasts.show("TEXT GRAB", "tesseract failed (exit " + code + "); check screenshot.textLanguages", "document_scanner", "error", -1);
+            } else if (!text) {
+                Toasts.show("TEXT GRAB", "No text found in that region", "document_scanner", "warn", -1);
+            } else {
+                Quickshell.execDetached(["wl-copy", "--", text]);
+                const flat = text.replace(/\s+/g, " ");
+                Toasts.show("TEXT ON THE CLIPBOARD", flat.length > 90 ? flat.slice(0, 89) + "…" : flat, "document_scanner", "ok", -1);
+            }
+        }
+    }
+
+    // the tool rack (modules/tools) asks for shots this way
+    Connections {
+        target: ShellState
+
+        function onScreenshotRequested(purpose: string, auto: string): void {
+            root.arm(purpose, auto);
         }
     }
 
@@ -135,6 +180,10 @@ Scope {
 
         function clip(): void {
             root.arm("clip", "");
+        }
+
+        function text(): void {
+            root.arm("text", "");
         }
 
         function close(): void {
@@ -169,6 +218,13 @@ Scope {
         name: "screenshotClip"
         description: "Freeze the screen and copy a screenshot to the clipboard"
         onPressed: root.toggle("clip", "")
+    }
+
+    GlobalShortcut {
+        appid: "criticality"
+        name: "screenshotText"
+        description: "Freeze the screen and copy the text in a region (OCR)"
+        onPressed: root.toggle("text", "")
     }
 
     LazyLoader {

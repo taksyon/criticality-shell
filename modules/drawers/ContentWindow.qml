@@ -16,11 +16,12 @@ import qs.modules.controls
 import qs.modules.emoji
 import qs.modules.notifications
 import qs.modules.toasts
+import qs.modules.tools
 
 // One full-screen, click-through layer per screen. It draws the frame, the
 // bar, the popouts, the dashboard, the level gauges, the launcher, the
-// control panel, the emoji picker, the notification log and the
-// notification popups; the input mask covers only the bar, whatever is out,
+// control panel, the emoji picker, the notification log, the tool rack and
+// the notification popups; the input mask covers only the bar, whatever is out,
 // and the strips of frame (top, right, bottom right) that bring the
 // dashboard, the gauges and the control panel out.
 PanelWindow {
@@ -84,7 +85,7 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: popouts.pinned || (dash.pinned && !dash.locked) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen
+    readonly property bool wantsKeyboard: popouts.pinned || (dash.pinned && !dash.locked) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -130,6 +131,9 @@ PanelWindow {
             item: log.handle
         }
         Region {
+            item: tools.hitbox
+        }
+        Region {
             item: specialSign.hitbox
         }
         Region {
@@ -151,6 +155,7 @@ PanelWindow {
             controls.close();
             emoji.close();
             log.close();
+            tools.close();
         }
     }
 
@@ -174,6 +179,7 @@ PanelWindow {
             controls.close();
             emoji.close();
             log.close();
+            tools.close();
         }
     }
 
@@ -228,6 +234,7 @@ PanelWindow {
             popouts.close();
             dash.close();
             emoji.close();
+            tools.close();
             if (toggle)
                 launcher.toggle();
             else if (!launcher.isOpen)
@@ -271,6 +278,7 @@ PanelWindow {
             }
             popouts.close();
             launcher.close();
+            tools.close();
             if (toggle)
                 emoji.toggle(mode);
             else if (!emoji.isOpen)
@@ -298,6 +306,28 @@ PanelWindow {
 
         function onLogCloseRequested(): void {
             log.close();
+        }
+
+        function onToolsRequested(toggle: bool, page: string): void {
+            if (!win.focused || win.fullscreen) {
+                tools.close();
+                return;
+            }
+            popouts.close();
+            dash.close();
+            launcher.close();
+            emoji.close();
+            controls.close();
+            if (toggle)
+                tools.toggle(page);
+            else if (!tools.isOpen)
+                tools.open(page);
+            else
+                tools.showPage(page);
+        }
+
+        function onToolsCloseRequested(): void {
+            tools.close();
         }
 
         function onOsdRequested(): void {
@@ -411,6 +441,14 @@ PanelWindow {
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
         handleY: osd.centreY + Math.max(80, osd.bodyHeight / 2 + osd.gusset) + 24
+    }
+
+    // floats over the drawers, under the toasts
+    Toolbox {
+        id: tools
+
+        anchors.fill: parent
+        leftEdge: win.barWidth
     }
 
     ToastStack {
