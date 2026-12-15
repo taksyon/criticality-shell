@@ -21,6 +21,9 @@ import qs.components
 // Special workspaces get cells of their own under the rest, yellow, blue
 // and green by turns, with one spare (+) to open a new one. While one is
 // open the rail runs down to it, and its glitches take the cell's colour.
+// With bar.workspaces.tuckSpecials they stay in a drawer under the numbered
+// cells, which slides out while a special workspace is open and back in
+// when you leave it.
 Item {
     id: root
 
@@ -62,12 +65,28 @@ Item {
     readonly property int cellSize: 34
     readonly property int activeIndex: ids.indexOf(activeId)
 
-    implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + 10 + (specials.length > 0 ? specialColumn.implicitHeight + 11 : 0)
+    // the special cells' drawer: 0 in, 1 out
+    readonly property bool drawerWanted: specials.length > 0 && (!Config.bar.workspaces.tuckSpecials || !!special)
+    property real drawer: drawerWanted ? 1 : 0
+    // the drawer's full height: the hairline, then the cells
+    readonly property real drawerHeight: specialColumn.implicitHeight + 11
 
-    Behavior on implicitHeight {
+    Behavior on drawer {
+        Actuate {
+            duration: root.drawerWanted ? Tokens.anim.actuate : Tokens.anim.retract
+            easing.bezierCurve: root.drawerWanted ? Tokens.anim.actuator : Tokens.anim.retractCurve
+        }
+    }
+
+    // the numbered cells, eased when their count changes
+    property real baseHeight: column.implicitHeight + 10
+
+    Behavior on baseHeight {
         Anim {}
     }
+
+    implicitWidth: Tokens.bar.inner
+    implicitHeight: baseHeight + drawerHeight * drawer
 
     Plate {
         anchors.fill: parent
@@ -80,7 +99,9 @@ Item {
 
         property real railTop: 0
         property real railBottom: 0
-        readonly property real targetTop: root.inSpecial ? specialColumn.y + root.specialIndex * (root.cellSize + specialColumn.spacing) + 4 : column.y + root.activeIndex * (root.cellSize + column.spacing) + 4
+        // where the special cell sits with the drawer out, so the rail
+        // heads there while the drawer is still opening
+        readonly property real targetTop: root.inSpecial ? drawerBox.y + 11 + root.specialIndex * (root.cellSize + specialColumn.spacing) + 4 : column.y + root.activeIndex * (root.cellSize + column.spacing) + 4
 
         // the rail is drawn on a coarse grid, so it jumps rather than glides
         readonly property real step: 5
@@ -197,51 +218,69 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 1
 
-        Repeater {
-            model: root.ids
+                Repeater {
+                    model: root.ids
 
-            Cell {
-                required property int modelData
+                    Cell {
+                        required property int modelData
 
-                wsId: modelData
-                ws: Hypr.workspaceById(modelData)
-                active: modelData === root.activeId && !root.special
+                        wsId: modelData
+                        ws: Hypr.workspaceById(modelData)
+                        active: modelData === root.activeId && !root.special
+                    }
+                }
             }
-        }
-    }
 
-    // a hairline between the numbered cells and the special ones
-    Rectangle {
-        visible: root.specials.length > 0
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: column.y + column.height + 5
-        width: root.cellSize - 10
-        height: 1
-        color: Colours.edgeStrong
-    }
+            // the drawer: what's out of it shows, the rest is still inside the
+            // plate above
+            Item {
+                id: drawerBox
 
-    Column {
-        id: specialColumn
+                y: column.y + column.height
+                width: parent.width
+                height: root.drawerHeight * root.drawer
+                clip: true
+                visible: root.drawer > 0
 
-        y: column.y + column.height + 11
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 1
+                Item {
+                    // the drawer's contents, pulled out from under the numbered cells
+                    y: -root.drawerHeight * (1 - root.drawer)
+                    width: parent.width
+                    height: root.drawerHeight
 
-        Repeater {
-            model: root.specials
+                    // a hairline between the numbered cells and the special ones
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 5
+                        width: root.cellSize - 10
+                        height: 1
+                        color: Colours.edgeStrong
+                    }
 
-            Cell {
-                required property var modelData
-                required property int index
+                    Column {
+                        id: specialColumn
 
-                ws: modelData.ws
-                wsId: -99
-                isSpecial: true
-                spare: modelData.spare
-                specialName: modelData.name
-                // the spare is grey until it's opened and becomes a workspace
-                specialTone: modelData.spare ? Colours.overlay1 : root.specialTones[index % root.specialTones.length]
-                active: modelData.name === root.specialName
+                        y: 11
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 1
+
+                Repeater {
+                    model: root.specials
+
+                    Cell {
+                        required property var modelData
+                        required property int index
+
+                        ws: modelData.ws
+                        wsId: -99
+                        isSpecial: true
+                        spare: modelData.spare
+                        specialName: modelData.name
+                        // the spare is grey until it's opened and becomes a workspace
+                        specialTone: modelData.spare ? Colours.overlay1 : root.specialTones[index % root.specialTones.length]
+                        active: modelData.name === root.specialName
+                    }
+                }
             }
         }
     }

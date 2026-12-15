@@ -23,6 +23,9 @@ ShellRoot {
         // start sampling now, so the chart has history when first opened
         Plant.power;
         ShellState.barHidden;
+        // the battery warnings and the shell's own toasts watch from here
+        BatteryAlarm.critical;
+        Toasts.armed;
     }
 
     // No fonts are bundled. The default font, DejaVu Sans Mono, is on

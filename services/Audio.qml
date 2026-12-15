@@ -18,6 +18,31 @@ Singleton {
 
     readonly property list<PwNode> sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
     readonly property list<PwNode> sources: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio)
+    // every playback stream; tracked, which fills in their properties
+    readonly property list<PwNode> allStreams: Pipewire.nodes.values.filter(n => n.isStream && n.audio && n.type === PwNodeType.AudioOutStream)
+    // apps playing sound, for the mixer. Not a filter chain's or a
+    // loopback's own stream (an EQ, say): those are plumbing, not apps.
+    // (Kept apart from allStreams: the tracker binding these would load
+    // the properties this reads, round and round.)
+    readonly property var streams: allStreams.filter(n => !n.properties["node.virtual"] && !n.properties["node.link-group"])
+    // the streams by app and what it's playing: a browser tab can open
+    // more than one, and they're set together. [{ key, nodes }]
+    readonly property var streamGroups: {
+        const groups = [];
+        const byKey = {};
+        for (const n of streams) {
+            const key = (n.properties["application.process.id"] ?? n.id) + "|" + mediaOf(n);
+            if (!byKey[key]) {
+                byKey[key] = {
+                    key: key,
+                    nodes: []
+                };
+                groups.push(byKey[key]);
+            }
+            byKey[key].nodes.push(n);
+        }
+        return groups;
+    }
 
     readonly property real step: 0.05
 
@@ -106,6 +131,31 @@ Singleton {
         return node?.description || node?.nickname || node?.name || "—";
     }
 
+    // an app's stream: the app, and what it's playing
+    function appOf(node: PwNode): string {
+        const p = node?.properties ?? {};
+        return p["application.name"] || node?.description || node?.name || "—";
+    }
+    function mediaOf(node: PwNode): string {
+        const p = node?.properties ?? {};
+        // (Firefox puts a left-to-right mark in front)
+        const media = (p["media.name"] ?? "").replace(/^[\u200e\u200f]+/, "");
+        return media === appOf(node) ? "" : media;
+    }
+    // the app's icon from its theme, or "" for a stock glyph
+    function appIcon(node: PwNode): string {
+        const p = node?.properties ?? {};
+        const name = p["application.icon-name"] || DesktopEntries.heuristicLookup(p["application.process.binary"] || p["application.name"] || "")?.icon || "";
+        return name ? Quickshell.iconPath(name, true) : "";
+    }
+
+    function setStreamVolume(node: PwNode, v: real): void {
+        if (node?.ready && node.audio) {
+            node.audio.muted = false;
+            node.audio.volume = Math.max(0, Math.min(1.5, v));
+        }
+    }
+
     function volumeIcon(v: real, m: bool): string {
         if (m)
             return "volume_off";
@@ -118,6 +168,6 @@ Singleton {
 
     // binds the default devices so their audio properties are live
     PwObjectTracker {
-        objects: [root.sink, root.source]
+        objects: [root.sink, root.source, ...root.allStreams].filter(n => n)
     }
 }

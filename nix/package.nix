@@ -24,6 +24,7 @@
   slurp,
   xdg-user-dirs,
   util-linux,
+  pciutils,
   pulseaudio,
   coreutils,
   findutils,
@@ -31,7 +32,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "criticality-shell";
-  version = "0.9.0";
+  version = "0.10.0";
 
   src = fetchFromGitHub {
     owner = "taksyon";
@@ -83,6 +84,8 @@ stdenv.mkDerivation (finalAttrs: {
           xdg-user-dirs
           pulseaudio
           util-linux
+          # the operator page's hardware list (lspci; lscpu is util-linux)
+          pciutils
           # the wallpaper bank (find) and scheme swatches (cat)
           coreutils
           findutils

@@ -29,6 +29,8 @@ The sections:
 - [controls](#controls): the control panel from the bottom right
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
+- [toasts](#toasts): short status messages from the bottom edge
+- [battery](#battery): low-battery warnings and what happens at critical
 - [emoji](#emoji): the emoji picker
 - [wallpaper](#wallpaper): the wallpaper
 
@@ -92,6 +94,7 @@ Bar entries:
 | `specials` | `true` | Give special workspaces (scratchpads) cells of their own under the normal ones. They are coloured yellow, blue and green in turn. |
 | `spareSpecial` | `true` | Add one empty **+** cell after the special workspaces. Clicking it opens a new special workspace, named `s1`, `s2` and so on. |
 | `specialOrder` | `["special"]` | The order of special workspace cells. Names in this list come first, in this order. Then other names follow alphabetically, then `s1`, `s2` and so on. If a gesture or keybind cycles through special workspaces, give it the same order. |
+| `tuckSpecials` | `true` | Keep the special cells (and the **+**) in a drawer under the numbered cells, out of the way. It slides out while a special workspace is open and back in when you leave it. `false` shows them all the time. |
 | `specialSign` | `true` | While an empty special workspace is open, hang a sign in its colour in the middle of the screen and run a line in that colour round the inside of the frame, so the workspace showing through doesn't pass for the one you're on. Click the sign to close the special workspace. |
 
 ### bar.activeWindow
@@ -261,6 +264,35 @@ panel and on the bar lamp, not a setting here; it's kept across restarts.
 | `maxPopups` | `4` | Popups shown at once. The rest are in the event log. |
 | `history` | `100` | Notifications the event log keeps. Past that the oldest go. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes the event log. Amber while some wait unread, flashing red for a critical one, dim otherwise. |
+
+## toasts
+
+Short status messages that come up out of the bottom frame edge beside the
+bar, on the focused screen, and go back down a few seconds later. Hovering
+one holds it; a click puts it away. Under a fullscreen window only alarms
+show. The battery warnings and Wi-Fi connections use them whatever the keys
+below say, as long as `enabled` is on. Scripts can raise their own with
+`crit-shell ipc call toast post <title> <message> <icon> <level>`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Show toasts. `false` turns them all off, the battery warnings' included. |
+| `timeout` | `5000` | How long a toast stays, in ms. Alarms (the `error` level) stay twice as long. |
+| `charger` | `true` | A toast when the charger is plugged in or pulled, with the charge. Only on machines with a battery. |
+| `audioDevice` | `true` | A toast when the default output or input device changes, naming the new one. |
+| `silence` | `true` | A toast when notification popups are silenced or turned back on. |
+| `keepAwake` | `true` | A toast when keep-awake is turned on or off. |
+
+## battery
+
+Low-battery warnings, as toasts. Nothing happens on machines without a
+battery, or while charging; plugging in re-arms every warning.
+
+| Key | Default | What it does |
+|---|---|---|
+| `warnLevels` | `[20, 10, 5]` | Charge levels, in %, to warn at on the way down, once each. The lowest two are alarms (red, with hazard striping); the lowest is "station blackout imminent". After a resume below several levels, only the lowest is shown. `[]` turns the warnings off. |
+| `criticalLevel` | `3` | At or under this charge, a toast stays up and counts down a minute to `criticalAction`. Plugging in calls it off. `0` turns this off. |
+| `criticalAction` | `"hibernate"` | What happens when the minute runs out: `"hibernate"`, `"suspend"` or `"shutdown"`, using the commands in [session](#session). `""` only warns. Hibernating needs swap at least the size of your memory, set up as the resume device; if it isn't, choose `"suspend"`. |
 
 ## emoji
 

@@ -10,14 +10,16 @@ import qs.services
 import qs.components
 
 // OPERATOR: the person on shift, as a plant's personnel record would have
-// them. Their credentials (photo, name, badge, clearance, session), the
-// zones their keycard opens (one per Unix group), their dosimetry (the TLD
-// badge's change date, shift and year-to-date dose against the annual
-// limit), the qualifications that keep them on the roster, and the console
-// keys to lock up or end the shift.
+// them, and the station they're at. Their credentials (photo, name, badge,
+// clearance, session), the station's equipment register (its hardware, the
+// way fastfetch lists it), their dosimetry (the TLD badge's change date,
+// shift and year-to-date dose against the annual limit), the zones their
+// keycard opens (one per Unix group), and the console keys to lock up or
+// end the shift.
 //
-// The account details are real; the dose, the badge serials and the due
-// dates are a mock, steady for a given user (see services/Radiation.qml).
+// The account details and the hardware are real; the dose, the badge
+// serials and the due dates are a mock, steady for a given user (see
+// services/Radiation.qml).
 Item {
     id: root
 
@@ -42,20 +44,20 @@ Item {
     function dueColour(days: int): color {
         return days <= 14 ? Colours.accent : days <= 45 ? Colours.hazard : Colours.uranium;
     }
-    function dueDate(days: int): string {
-        return Qt.formatDate(new Date(now.getTime() + days * 86400000), "dd MMM yyyy").toUpperCase();
+    // a status colour for a fraction in use
+    function useColour(f: real): color {
+        return f >= 0.9 ? Colours.accent : f >= 0.7 ? Colours.hazard : Colours.uranium;
     }
-    // a recurring requirement every `period` days, at a phase fixed per
-    // operator: days until it's next due
-    function cycle(period: int, salt: int): int {
-        const phase = (seed * salt) % period;
-        return period - ((dayNum + phase) % period);
+    function gib(bytes: real): string {
+        return (bytes / 1073741824).toFixed(bytes >= 107374182400 ? 0 : 1) + " GiB";
     }
 
     implicitHeight: column.implicitHeight
 
-    onLiveChanged: if (live && uid === "")
-        info.running = true
+    onLiveChanged: if (live && uid === "") {
+        info.running = true;
+        hardware.running = true;
+    }
 
     Process {
         id: info
@@ -69,6 +71,135 @@ Item {
                 root.kernel = lines[2] ?? "";
             }
         }
+    }
+
+    // the hardware, read once: what fastfetch would ask, minus what the
+    // credentials already show. One key=value per line; pci= lines are
+    // lspci -mm's, sorted out below.
+    property var hw: ({})
+
+    Process {
+        id: hardware
+
+        command: ["sh", "-c", [
+            "d=/sys/devices/virtual/dmi/id",
+            "for f in sys_vendor product_name product_version; do echo \"$f=$(cat $d/$f 2>/dev/null)\"; done",
+            "echo \"cpu=$(lscpu 2>/dev/null | sed -n 's/^Model name: *//p' | head -n1)\"",
+            "echo \"threads=$(nproc 2>/dev/null)\"",
+            "echo \"khz=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null)\"",
+            "lspci -mm 2>/dev/null | sed 's/^/pci=/'",
+            "df -B1 --output=source,size,used / /home 2>/dev/null | tail -n +2 | sed 's/^/disk=/'",
+            "for b in /sys/class/power_supply/BAT*; do [ -d \"$b\" ] || continue",
+            "  r() { cat \"$b/$1\" 2>/dev/null; }",
+            "  echo \"bat=$(r manufacturer)|$(r model_name)|$(r energy_full)$(r charge_full)|$(r energy_full_design)$(r charge_full_design)|$(r cycle_count)\"",
+            "done"
+        ].join("\n")]
+        stdout: StdioCollector {
+            onStreamFinished: root.hw = root.parseHardware(text)
+        }
+    }
+
+    // vendor names as fastfetch shortens them
+    function shortVendor(v: string): string {
+        if (/AMD|ATI|Advanced Micro/i.test(v))
+            return "AMD";
+        if (/NVIDIA/i.test(v))
+            return "NVIDIA";
+        if (/Intel/i.test(v))
+            return "Intel";
+        return v.replace(/,?\s*(Semiconductor|Corporation|Corp\.?|Co\.?|Ltd\.?|Inc\.?|Technology|Technologies)\b.*$/i, "").trim();
+    }
+
+    function parseHardware(text: string): var {
+        const h = {
+            gpus: [],
+            nets: [],
+            disks: []
+        };
+        const seen = {};
+        for (const line of text.split("\n")) {
+            const eq = line.indexOf("=");
+            if (eq < 0)
+                continue;
+            const key = line.slice(0, eq);
+            const val = line.slice(eq + 1).trim();
+            if (key === "pci") {
+                // slot "class" "vendor" "device" ...
+                const f = [];
+                const quoted = /"([^"]*)"/g;
+                for (let m = quoted.exec(val); m; m = quoted.exec(val))
+                    f.push(m[1]);
+                if (f.length < 3)
+                    continue;
+                const vendor = root.shortVendor(f[1]);
+                if (/VGA|3D|Display/.test(f[0])) {
+                    // "GA104M [GeForce RTX 3070 Mobile]": the bracketed name
+                    const b = f[2].match(/\[([^\]]+)\]/);
+                    const name = b ? b[1] : f[2];
+                    h.gpus.push(name.startsWith(vendor) ? name : vendor + " " + name);
+                } else if (/Network|Ethernet/.test(f[0])) {
+                    const name = f[2].replace(/\s*\[[^\]]*\]/g, "").replace(/\s*(PCIe?|PCI Express)?\s*(Wireless|Wi-Fi)?\s*(Network)?\s*(Adapter|Controller|Connection)\b.*$/i, "");
+                    h.nets.push(vendor + " " + name.trim());
+                }
+            } else if (key === "disk") {
+                const [src, size, used] = val.split(/\s+/);
+                if (!seen[src] && Number(size) > 0) {
+                    seen[src] = true;
+                    h.disks.push({
+                        size: Number(size),
+                        used: Number(used)
+                    });
+                }
+            } else if (key === "bat") {
+                const [maker, model, full, design, cycles] = val.split("|");
+                h.battery = {
+                    name: [maker, model].filter(x => x).join(" "),
+                    health: Number(design) > 0 ? Number(full) / Number(design) : -1,
+                    cycles: cycles
+                };
+            } else {
+                h[key] = val;
+            }
+        }
+        return h;
+    }
+
+    // a placeholder name from firmware that was never filled in
+    function junk(s: string): bool {
+        return !s || /^(none|default string|to be filled.*|system product name|not applicable|0+|\s*)$/i.test(s);
+    }
+
+    // the list: [label, value, extra, extra's colour]
+    readonly property var specs: {
+        const h = hw;
+        const out = [];
+        // a model name in product_version (Lenovo), the code in product_name
+        const model = !junk(h.product_version) && /[a-z]/i.test(h.product_version) && h.product_version !== h.product_name ? h.product_version + (junk(h.product_name) ? "" : " (" + h.product_name + ")") : h.product_name ?? "";
+        if (!junk(model))
+            out.push(["HOST", (junk(h.sys_vendor) || model.toLowerCase().startsWith(h.sys_vendor.toLowerCase()) ? "" : h.sys_vendor.charAt(0) + h.sys_vendor.slice(1).toLowerCase() + " ") + model]);
+        if (h.cpu) {
+            const cpu = h.cpu.replace(/\((R|TM)\)/gi, "").replace(/\s+(w\/|with)\s.*$/i, "").replace(/\b(CPU|Processor|\d+-Core)\b/gi, "").replace(/\s+@.*$/, "").replace(/\s+/g, " ").trim();
+            // (no-break spaces: a wrap puts the clock on the next line whole)
+            const ghz = Number(h.khz) > 0 ? " @\u00a0" + (Number(h.khz) / 1e6).toFixed(2) + "\u00a0GHz" : "";
+            out.push(["CPU", cpu + (h.threads ? " (" + h.threads + ")" : "") + ghz]);
+        }
+        (h.gpus ?? []).forEach(g => out.push(["GPU", g]));
+        const mon = Plant.monitor;
+        if (mon.memTotal > 0)
+            out.push(["MEMORY", root.gib(mon.memUsed) + " / " + root.gib(mon.memTotal), Math.round(mon.memUsed / mon.memTotal * 100) + "%", root.useColour(mon.memUsed / mon.memTotal)]);
+        if (mon.swapTotal > 0)
+            out.push(["SWAP", root.gib(mon.swapUsed) + " / " + root.gib(mon.swapTotal), Math.round(mon.swapUsed / mon.swapTotal * 100) + "%", root.useColour(mon.swapUsed / mon.swapTotal)]);
+        (h.disks ?? []).forEach((d, i) => out.push([i === 0 ? "DISK" : "HOME", root.gib(d.used) + " / " + root.gib(d.size), Math.round(d.used / d.size * 100) + "%", root.useColour(d.used / d.size)]));
+        for (const m of Hypr.monitors.values) {
+            const o = m.lastIpcObject ?? {};
+            const w = o.width ?? m.width, ht = o.height ?? m.height;
+            if (w > 0)
+                out.push(["DISPLAY", w + "×" + ht + (o.refreshRate ? " @ " + Math.round(o.refreshRate) + " Hz" : "") + " · " + m.name]);
+        }
+        if (h.battery)
+            out.push(["BATTERY", h.battery.name, h.battery.health > 0 ? Math.round(h.battery.health * 100) + "% HEALTH" : "", h.battery.health > 0 ? root.useColour(1 - h.battery.health) : Colours.text]);
+        (h.nets ?? []).forEach(n => out.push(["NETWORK", n]));
+        return out;
     }
 
     FileView {
@@ -90,14 +221,6 @@ Item {
         { group: "lpadmin", name: "RECORDS", icon: "folder" }
     ]
     readonly property bool supervisor: groups.includes("wheel")
-
-    readonly property var quals: [
-        { name: "RAD WORKER II", days: cycle(730, 3) },
-        { name: "RESPIRATOR FIT TEST", days: cycle(365, 7) },
-        { name: "WHOLE BODY COUNT", days: cycle(365, 11) },
-        { name: "SIMULATOR REQUAL", days: cycle(182, 13) },
-        { name: "MEDICAL EXAM", days: cycle(730, 17) }
-    ]
 
     component Field: Column {
         property string name
@@ -126,7 +249,7 @@ Item {
         width: parent.width
         spacing: root.gap
 
-        // ---- row 1: credentials, zone access --------------------------
+        // ---- row 1: credentials, station equipment ---------------------
         Row {
             spacing: root.gap
 
@@ -134,7 +257,7 @@ Item {
                 id: creds
 
                 width: 560
-                height: Math.max(implicitHeight, access.implicitHeight)
+                height: Math.max(implicitHeight, station.implicitHeight)
                 title: "Operator Credentials"
                 tag: root.supervisor ? "SHIFT SUPERVISOR" : "REACTOR OPERATOR"
                 accent: Colours.coolant
@@ -209,90 +332,86 @@ Item {
             }
 
             Panel {
-                id: access
+                id: station
 
                 width: 900 - 560 - root.gap
                 height: creds.height
-                title: "Zone Access"
-                tag: "KEYCARD " + (root.uid || "----")
-                accent: Colours.hazard
+                title: "Station Equipment"
+                tag: "INVENTORY"
+                accent: Colours.ion
 
                 Column {
-                    width: access.width - 28
-                    spacing: 10
+                    width: station.width - 28
+                    spacing: 5
 
-                    Grid {
-                        columns: 2
-                        columnSpacing: 6
-                        rowSpacing: 6
+                    Repeater {
+                        model: root.specs
 
-                        Repeater {
-                            model: root.zones
+                        Item {
+                            id: spec
 
-                            Rectangle {
-                                id: zone
+                            required property var modelData
 
-                                required property var modelData
-                                readonly property bool granted: root.groups.includes(modelData.group)
+                            width: parent.width
+                            height: Math.max(name.implicitHeight, value.implicitHeight)
 
-                                width: (access.width - 28 - 6) / 2
-                                height: 30
-                                color: granted ? Colours.lampFill(Colours.coolant) : "transparent"
-                                border.color: granted ? Colours.alpha(Colours.coolant, 0.7) : Colours.edge
-                                border.width: 1
+                            Txt {
+                                id: name
 
-                                Icon {
-                                    x: 8
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: zone.modelData.icon
-                                    size: 15
-                                    color: zone.granted ? Colours.coolant : Colours.engraving
-                                }
-                                Txt {
-                                    x: 30
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 36
-                                    elide: Text.ElideRight
-                                    text: zone.modelData.name
-                                    label: true
-                                    color: zone.granted ? Colours.bright : Colours.engraving
-                                    font.pixelSize: Tokens.font.tiny
-                                    font.letterSpacing: 1.2
-                                }
+                                text: spec.modelData[0]
+                                label: true
+                                color: Colours.ion
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                            }
+                            Txt {
+                                id: value
+
+                                x: 74
+                                width: parent.width - x - (extra.text ? extra.implicitWidth + 8 : 0)
+                                text: spec.modelData[1]
+                                color: Colours.text
+                                font.pixelSize: Tokens.font.tiny
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                            }
+                            Txt {
+                                id: extra
+
+                                anchors.right: parent.right
+                                text: spec.modelData[2] ?? ""
+                                color: spec.modelData[3] ?? Colours.text
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
                             }
                         }
                     }
 
-                    Divider {
-                        width: parent.width
-                    }
+                    // fastfetch signs off with the terminal's colours; this
+                    // is the scheme's
+                    Grid {
+                        topPadding: 4
+                        columns: 8
+                        spacing: 0
 
-                    // the console keys
-                    Row {
-                        spacing: 6
+                        Repeater {
+                            model: [Colours.surface1, Colours.red, Colours.green, Colours.yellow, Colours.blue, Colours.mauve, Colours.teal, Colours.subtext1, Colours.surface2, Colours.pink, Colours.lavender, Colours.peach, Colours.sapphire, Colours.flamingo, Colours.sky, Colours.text]
 
-                        Key {
-                            width: 46
-                            height: 40
-                            icon: "lock"
-                            iconSize: 18
-                            onClicked: Session.lock()
-                        }
-                        HoldButton {
-                            width: access.width - 28 - 6 - 46
-                            height: 40
-                            label: "END SHIFT"
-                            detail: "LOG OUT · HOLD"
-                            icon: "logout"
-                            accent: Colours.accent
-                            onActivated: Session.logout()
+                            Rectangle {
+                                required property color modelData
+
+                                width: 22
+                                height: 10
+                                color: modelData
+                            }
                         }
                     }
                 }
             }
         }
 
-        // ---- row 2: dosimetry, qualifications --------------------------
+        // ---- row 2: dosimetry, zone access ---------------------------
         Row {
             spacing: root.gap
 
@@ -300,7 +419,7 @@ Item {
                 id: dosimetry
 
                 width: 560
-                height: Math.max(implicitHeight, qualPanel.implicitHeight)
+                height: Math.max(implicitHeight, access.implicitHeight)
                 title: "Dosimetry"
                 tag: "TLD · EPD"
                 accent: Colours.uranium
@@ -436,60 +555,83 @@ Item {
             }
 
             Panel {
-                id: qualPanel
+                id: access
 
                 width: 900 - 560 - root.gap
                 height: dosimetry.height
-                title: "Qualifications"
-                tag: "ROSTER"
-                accent: Colours.ion
+                title: "Zone Access"
+                tag: "KEYCARD " + (root.uid || "----")
+                accent: Colours.hazard
 
                 Column {
-                    width: qualPanel.width - 28
-                    spacing: 7
+                    width: access.width - 28
+                    spacing: 10
 
-                    Repeater {
-                        model: root.quals
+                    Grid {
+                        columns: 2
+                        columnSpacing: 6
+                        rowSpacing: 6
 
-                        Item {
-                            id: qual
-
-                            required property var modelData
-                            readonly property color tone: root.dueColour(modelData.days)
-
-                            width: parent.width
-                            height: 30
+                        Repeater {
+                            model: root.zones
 
                             Rectangle {
-                                width: 3
-                                height: parent.height
-                                color: qual.tone
-                            }
-                            Column {
-                                x: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 1
+                                id: zone
 
+                                required property var modelData
+                                readonly property bool granted: root.groups.includes(modelData.group)
+
+                                width: (access.width - 28 - 6) / 2
+                                height: 30
+                                color: granted ? Colours.lampFill(Colours.coolant) : "transparent"
+                                border.color: granted ? Colours.alpha(Colours.coolant, 0.7) : Colours.edge
+                                border.width: 1
+
+                                Icon {
+                                    x: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: zone.modelData.icon
+                                    size: 15
+                                    color: zone.granted ? Colours.coolant : Colours.engraving
+                                }
                                 Txt {
-                                    text: qual.modelData.name
+                                    x: 30
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 36
+                                    elide: Text.ElideRight
+                                    text: zone.modelData.name
                                     label: true
-                                    color: Colours.text
+                                    color: zone.granted ? Colours.bright : Colours.engraving
                                     font.pixelSize: Tokens.font.tiny
-                                }
-                                Txt {
-                                    text: "DUE " + root.dueDate(qual.modelData.days)
-                                    color: Colours.engraving
-                                    font.pixelSize: Tokens.font.tiny
+                                    font.letterSpacing: 1.2
                                 }
                             }
-                            Txt {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: qual.modelData.days + " D"
-                                color: qual.tone
-                                font.pixelSize: Tokens.font.body
-                                font.weight: Font.Bold
-                            }
+                        }
+                    }
+
+                    Divider {
+                        width: parent.width
+                    }
+
+                    // the console keys
+                    Row {
+                        spacing: 6
+
+                        Key {
+                            width: 46
+                            height: 40
+                            icon: "lock"
+                            iconSize: 18
+                            onClicked: Session.lock()
+                        }
+                        HoldButton {
+                            width: access.width - 28 - 6 - 46
+                            height: 40
+                            label: "END SHIFT"
+                            detail: "LOG OUT · HOLD"
+                            icon: "logout"
+                            accent: Colours.accent
+                            onActivated: Session.logout()
                         }
                     }
                 }

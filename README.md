@@ -33,11 +33,11 @@ From top to bottom:
 | Entry | What it shows | Hover / click |
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
-| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**; while one is open the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
+| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
-| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. | Panels for each; the audio panel picks the output device, and its chevron folds out the input devices. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: click for the event log, right-click to silence |
+| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. | Panels for each; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: click for the event log, right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -176,6 +176,7 @@ explains every option; the defaults are:
       "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true,
       "specials": true,         // special workspaces as cells of their own
       "spareSpecial": true,     // plus an empty one (+) that opens s1, s2, ...
+      "tuckSpecials": true,     // in a drawer, out only while one is open
       "specialOrder": ["special"], // these first; then other names, then s1, s2, ...
       "specialSign": true       // a sign while an empty special workspace is open
     },
@@ -261,6 +262,15 @@ explains every option; the defaults are:
     "history": 100,             // notifications the event log keeps
     "handle": true              // the lit slot in the right frame that opens it
   },
+  "toasts": {
+    "enabled": true, "timeout": 5000,   // short messages from the bottom edge
+    "charger": true, "audioDevice": true, "silence": true, "keepAwake": true
+  },
+  "battery": {
+    "warnLevels": [20, 10, 5],  // % to warn at on the way down
+    "criticalLevel": 3,         // then count down a minute to...
+    "criticalAction": "hibernate" // "suspend", "shutdown", or "" to only warn
+  },
   "emoji": {
     "type": true,               // paste the pick into your window; false: clipboard only
     "font": ""                  // "" is Noto Color Emoji
@@ -337,7 +347,7 @@ its own:
 | **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
 | **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out, storage per volume with a RAM recorder, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage green. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
-| **Operator** | The personnel record. Credentials: your photo, name and login, a badge number, clearance (supervisor if you're in `wheel`), station, session, shell, kernel and time on shift. Zone access: a keycard lamp per area, lit for each Unix group you're in (`wheel` opens containment, `docker` the hot cell, `video` the CCTV...). Dosimetry: days to the quarterly TLD badge change on a seven-segment display, the badge serial and dates, the shift dose from the area radiation monitor and year-to-date dose against the 20 mSv administrative limit. Qualifications: rad worker, respirator fit test, whole body count, simulator requalification and medical, each with its due date. Then a key to lock the console and a hold-to-confirm END SHIFT that logs out. The dose, serials and due dates are a mock, steady for a given user. |
+| **Operator** | The personnel record. Credentials: your photo, name and login, a badge number, clearance (supervisor if you're in `wheel`), station, session, shell, kernel and time on shift. Station equipment: the machine's hardware, listed the way fastfetch does (model, CPU, GPUs, memory, swap, disks, displays, battery health, network adapters), signed off with the scheme's colours. Dosimetry: days to the quarterly TLD badge change on a seven-segment display, the badge serial and dates, the shift dose from the area radiation monitor and year-to-date dose against the 20 mSv administrative limit. Zone access: a keycard lamp per area, lit for each Unix group you're in (`wheel` opens containment, `docker` the hot cell, `video` the CCTV...), then a key to lock the console and a hold-to-confirm END SHIFT that logs out. The dose, serials and due dates are a mock, steady for a given user. |
 
 Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
 with `crit-shell ipc call dashboard toggle` or the Hyprland global
@@ -421,6 +431,30 @@ crit-shell ipc call notifs toggle       # or open, close
 crit-shell ipc call notifs clear
 crit-shell ipc call notifs silence      # silence, or unsilence
 ```
+
+### Toasts
+
+Smaller news comes as a **toast**: a plate that rises out of the bottom
+frame edge beside the bar and drops back a few seconds later, its lamp strip
+in the level's colour (blue for news, green for done, amber for a warning,
+red under hazard striping for an alarm). The shell raises them when the
+charger goes in or out, the audio device changes, popups are silenced,
+keep-awake is switched, or a Wi-Fi network connects or fails. Hover one to
+hold it, click to put it away. Turn kinds off under `toasts`; raise your own
+from a script:
+
+```bash
+crit-shell ipc call toast post "Backup" "Finished in 4 min" backup ok   # level: info, ok, warn, error
+crit-shell ipc call toast clear
+```
+
+### Battery warnings
+
+On battery, a toast comes up as the charge falls past each of
+`battery.warnLevels` (20, 10 and 5% unless you say otherwise), with the time
+left; the lowest two are alarms. At `battery.criticalLevel` (3%) an alarm
+stays up and counts down a minute to hibernating (`battery.criticalAction`:
+or suspend, shut down, or nothing); plugging in calls it off.
 
 ## Emoji picker
 
@@ -668,6 +702,7 @@ crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
+crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.

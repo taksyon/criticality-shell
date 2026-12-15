@@ -25,6 +25,8 @@ Singleton {
     readonly property alias controls: adapter.controls
     readonly property alias recording: adapter.recording
     readonly property alias notifications: adapter.notifications
+    readonly property alias toasts: adapter.toasts
+    readonly property alias battery: adapter.battery
     readonly property alias emoji: adapter.emoji
     readonly property alias wallpaper: adapter.wallpaper
 
@@ -103,6 +105,9 @@ Singleton {
                     // and one empty cell for a new special workspace,
                     // named s1, s2, ... (click it to open it)
                     property bool spareSpecial: true
+                    // keep the special cells in a drawer under the numbered
+                    // ones, out only while a special workspace is open
+                    property bool tuckSpecials: true
                     // these names first, in this order; then other names
                     // alphabetically, then s1, s2, ... Keep it in step with
                     // any swipe that cycles special workspaces
@@ -251,6 +256,32 @@ Singleton {
                 property int history: 100
                 // the lit slot in the right frame that brings out the log
                 property bool handle: true
+            }
+
+            // short status messages up out of the bottom frame edge, beside
+            // the bar (`crit-shell ipc call toast show ...` for your own)
+            property JsonObject toasts: JsonObject {
+                property bool enabled: true
+                // ms one stays; alarms stay twice as long
+                property int timeout: 5000
+                // what the shell raises them for
+                property bool charger: true
+                property bool audioDevice: true
+                property bool silence: true
+                property bool keepAwake: true
+            }
+
+            // battery warnings, as toasts
+            property JsonObject battery: JsonObject {
+                // charge levels (%) to warn at on the way down; the
+                // lowest two are alarms
+                property list<int> warnLevels: [20, 10, 5]
+                // at or under this, count down a minute to criticalAction;
+                // plugging in calls it off. 0: never
+                property int criticalLevel: 3
+                // "hibernate", "suspend", "shutdown" (session.* commands),
+                // or "" to only warn
+                property string criticalAction: "hibernate"
             }
 
             // the emoji picker (criticality:emoji)

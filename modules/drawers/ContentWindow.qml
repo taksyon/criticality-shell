@@ -15,6 +15,7 @@ import qs.modules.launcher
 import qs.modules.controls
 import qs.modules.emoji
 import qs.modules.notifications
+import qs.modules.toasts
 
 // One full-screen, click-through layer per screen. It draws the frame, the
 // bar, the popouts, the dashboard, the level gauges, the launcher, the
@@ -127,6 +128,9 @@ PanelWindow {
         }
         Region {
             item: specialSign.hitbox
+        }
+        Region {
+            item: toastStack.hitbox
         }
         Region {
             item: notifPopups.hitbox
@@ -403,6 +407,16 @@ PanelWindow {
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
         handleY: osd.centreY + Math.max(80, osd.bodyHeight / 2 + osd.gusset) + 24
+    }
+
+    ToastStack {
+        id: toastStack
+
+        anchors.fill: parent
+        leftEdge: win.barWidth
+        thickness: win.thickness
+        active: win.focused
+        fullscreen: win.fullscreen
     }
 
     Popups {

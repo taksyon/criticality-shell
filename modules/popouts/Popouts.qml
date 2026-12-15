@@ -335,7 +335,10 @@ Item {
     Component {
         id: networkComp
 
-        NetworkPanel {}
+        NetworkPanel {
+            // typing a key: keep the popout, and give it the keyboard
+            onPin: root.pinned = true
+        }
     }
     Component {
         id: bluetoothComp

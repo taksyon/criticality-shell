@@ -9,9 +9,9 @@ import qs.services
 import qs.components
 
 // AUDIO: output and input levels as rod tracks (drag, click or scroll),
-// live peak meters, mute switches, the output devices, and the input
-// devices on a plate that folds out from behind it (the chevron, bottom
-// right).
+// live peak meters, mute switches, a mixer with a rod for each app playing
+// sound, the output devices, and the input devices on a plate that folds
+// out from behind it (the chevron, bottom right).
 Item {
     id: root
 
@@ -128,6 +128,25 @@ Item {
                 onToggleMute: Audio.toggleSourceMute()
             }
 
+            // the mixer: an app's own level, under the output's
+            Divider {
+                Layout.fillWidth: true
+                visible: Audio.streamGroups.length > 0
+            }
+
+            Txt {
+                visible: Audio.streamGroups.length > 0
+                text: "MIXER"
+                label: true
+                font.pixelSize: Tokens.font.tiny
+            }
+
+            Repeater {
+                model: Audio.streamGroups
+
+                AppStream {}
+            }
+
             Divider {
                 Layout.fillWidth: true
                 visible: Audio.sinks.length > 1
@@ -216,6 +235,109 @@ Item {
         trailing: modelData === Audio.refused ? "NOT CONNECTED" : ""
         trailingColour: modelData === Audio.refused ? Colours.hazard : active ? Colours.coolant : Colours.engraving
         onClicked: Audio.choose(modelData)
+    }
+
+    // one app's stream (or a few, set together): its icon (click to
+    // mute), name and what it's playing, its level, and a rod to set it
+    component AppStream: ColumnLayout {
+        id: app
+
+        required property var modelData
+        readonly property PwNode node: modelData.nodes[0]
+        readonly property bool muted: !!node?.audio?.muted
+        readonly property real volume: node?.audio?.volume ?? 0
+        readonly property string iconPath: Audio.appIcon(node)
+
+        function setVolume(v: real): void {
+            for (const n of modelData.nodes)
+                Audio.setStreamVolume(n, v);
+        }
+        function toggleMute(): void {
+            const m = !muted;
+            for (const n of modelData.nodes)
+                if (n.audio)
+                    n.audio.muted = m;
+        }
+
+        Layout.fillWidth: true
+        spacing: 4
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Item {
+                implicitWidth: 22
+                implicitHeight: 22
+
+                Image {
+                    id: appImage
+
+                    anchors.fill: parent
+                    visible: app.iconPath !== "" && status === Image.Ready
+                    source: app.iconPath
+                    sourceSize: Qt.size(44, 44)
+                    opacity: app.muted ? 0.35 : 1
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: !appImage.visible
+                    text: "graphic_eq"
+                    size: 18
+                    color: app.muted ? Colours.accent : Colours.coolant
+                }
+                // struck through while muted
+                Rectangle {
+                    visible: app.muted
+                    anchors.centerIn: parent
+                    width: 26
+                    height: 2
+                    rotation: -45
+                    color: Colours.accent
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: app.toggleMute()
+                }
+            }
+            Column {
+                Layout.fillWidth: true
+
+                Txt {
+                    width: parent.width
+                    text: Audio.appOf(app.node)
+                    elide: Text.ElideRight
+                    color: app.muted ? Colours.engraving : Colours.text
+                    font.pixelSize: Tokens.font.small
+                }
+                Txt {
+                    visible: text.length > 0
+                    width: parent.width
+                    text: Audio.mediaOf(app.node)
+                    elide: Text.ElideRight
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+            Txt {
+                text: app.muted ? "MUTED" : Math.round(app.volume * 100) + "%"
+                color: app.muted ? Colours.accent : Colours.bright
+                font.pixelSize: Tokens.font.small
+                font.weight: Font.Bold
+            }
+        }
+
+        RodBar {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 8
+            cells: 30
+            interactive: true
+            value: app.volume / 1.5
+            overFrom: 1 / 1.5
+            colour: app.muted ? Colours.surface2 : Colours.coolant
+            onMoved: v => app.setVolume(v * 1.5)
+        }
     }
 
     component Channel: ColumnLayout {

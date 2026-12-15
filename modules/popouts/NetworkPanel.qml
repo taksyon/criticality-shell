@@ -10,8 +10,11 @@ import qs.services
 import qs.components
 
 // NETWORK ("grid tie"): wired link, the Wi-Fi switch, and nearby networks by
-// signal. Known and open networks connect on click; for a new secured one
-// the row opens a terminal on nmtui.
+// signal. Known and open networks connect on click. A new one with a
+// password (WPA/WPA2/WPA3 personal) opens a key field under its row: type
+// it and press Enter. A wrong key is forgotten again, so it isn't left
+// saved. Enterprise and WEP networks open a terminal on nmtui instead.
+// How each attempt went comes up as a toast.
 Panel {
     id: root
 
@@ -19,8 +22,78 @@ Panel {
     tag: "GRID TIE"
     accent: Network.connected ? Colours.coolant : Colours.accent
 
+    // the popout should stay, and take the keyboard, while a key is typed
+    signal pin
+
+    // the network the key field is open for
+    property var asking: null
+    // the network being connected from here, to report on
+    property var pending: null
+    // a new network given a key here: forgotten again if the key fails
+    property bool pendingNew: false
+    property string failure: ""
+
     Component.onCompleted: Network.setScanning(true)
     Component.onDestruction: Network.setScanning(false)
+
+    // the kinds a key field can connect to; the rest go to nmtui
+    function takesKey(net: var): bool {
+        const t = net.security;
+        return t === QsNet.WifiSecurityType.WpaPsk || t === QsNet.WifiSecurityType.Wpa2Psk || t === QsNet.WifiSecurityType.Sae;
+    }
+
+    function ask(net: var): void {
+        failure = "";
+        asking = net;
+        pin();
+    }
+
+    function connectWith(net: var, key: string): void {
+        if (key.length === 0)
+            return;
+        failure = "";
+        pending = net;
+        pendingNew = !net.known;
+        net.connectWithPsk(key);
+    }
+
+    function reason(r: int): string {
+        switch (r) {
+        case QsNet.ConnectionFailReason.NoSecrets:
+        case QsNet.ConnectionFailReason.WifiClientFailed:
+            return "Key refused";
+        case QsNet.ConnectionFailReason.WifiAuthTimeout:
+            return "No answer from the access point";
+        case QsNet.ConnectionFailReason.WifiNetworkLost:
+            return "Signal lost";
+        case QsNet.ConnectionFailReason.WifiClientDisconnected:
+            return "Disconnected";
+        }
+        return "Couldn't connect";
+    }
+
+    Connections {
+        target: root.pending
+        ignoreUnknownSignals: true
+
+        function onConnectedChanged(): void {
+            if (!root.pending?.connected)
+                return;
+            Toasts.show("Wi-Fi connected", root.pending.name, "wifi", "ok", -1);
+            if (root.asking === root.pending)
+                root.asking = null;
+            root.pending = null;
+        }
+        function onConnectionFailed(r: int): void {
+            const net = root.pending;
+            root.failure = root.reason(r);
+            Toasts.show("Wi-Fi: " + net.name, root.failure, "wifi_off", "warn", -1);
+            // a key that didn't take isn't worth keeping
+            if (root.pendingNew && net.known)
+                net.forget();
+            root.pending = null;
+        }
+    }
 
     ColumnLayout {
         width: 340
@@ -89,24 +162,140 @@ Panel {
 
             model: Network.wifiEnabled ? Network.wifiNetworks.slice().sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength)).slice(0, 8) : []
 
-            ListRow {
+            ColumnLayout {
+                id: entry
+
                 required property var modelData
                 readonly property bool secured: modelData.security !== QsNet.WifiSecurityType.Open && modelData.security !== QsNet.WifiSecurityType.Owe
+                readonly property bool asked: root.asking === modelData
 
                 Layout.fillWidth: true
-                icon: Network.strengthIcon(modelData.signalStrength)
-                text: modelData.name
-                detail: modelData.connected ? "CONNECTED" : modelData.known ? "KNOWN" : secured ? "SECURED" : "OPEN"
-                trailing: Math.round(modelData.signalStrength * 100) + "%"
-                active: modelData.connected
-                busy: modelData.stateChanging
-                onClicked: {
-                    if (modelData.connected)
-                        modelData.disconnect();
-                    else if (modelData.known || !secured)
-                        modelData.connect();
-                    else
-                        Quickshell.execDetached(["sh", "-c", "${TERMINAL:-foot} -e nmtui-connect " + JSON.stringify(modelData.name)]);
+                spacing: 4
+
+                ListRow {
+                    Layout.fillWidth: true
+                    icon: Network.strengthIcon(entry.modelData.signalStrength)
+                    text: entry.modelData.name
+                    detail: entry.modelData.connected ? "CONNECTED" : entry.modelData.known ? "KNOWN" : entry.secured ? "SECURED" : "OPEN"
+                    trailing: Math.round(entry.modelData.signalStrength * 100) + "%"
+                    active: entry.modelData.connected || entry.asked
+                    busy: entry.modelData.stateChanging
+                    onClicked: {
+                        const net = entry.modelData;
+                        if (net.connected)
+                            net.disconnect();
+                        else if (net.known || !entry.secured) {
+                            root.pending = net;
+                            root.pendingNew = false;
+                            net.connect();
+                        } else if (entry.asked)
+                            root.asking = null;
+                        else if (root.takesKey(net))
+                            root.ask(net);
+                        else
+                            Quickshell.execDetached(["sh", "-c", "${TERMINAL:-foot} -e nmtui-connect " + JSON.stringify(net.name)]);
+                    }
+                }
+
+                // the key field
+                Item {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 10
+                    implicitHeight: keyColumn.implicitHeight
+                    visible: entry.asked
+
+                    Column {
+                        id: keyColumn
+
+                        width: parent.width
+                        spacing: 4
+
+                        Row {
+                            spacing: 6
+
+                            Display {
+                                id: field
+
+                                width: keyColumn.width - 6 - 34 - 6 - 34
+                                height: 34
+                                padY: 0
+
+                                Item {
+                                    width: field.width - field.padX * 2
+                                    height: 34
+
+                                    Icon {
+                                        id: keyIcon
+
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "key"
+                                        size: 16
+                                        color: root.failure ? Colours.lit(Colours.accent) : Colours.displayLabel
+                                    }
+                                    TextInput {
+                                        id: keyInput
+
+                                        anchors.left: keyIcon.right
+                                        anchors.leftMargin: 8
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        echoMode: reveal.lit ? TextInput.Normal : TextInput.Password
+                                        passwordCharacter: "•"
+                                        color: Colours.displayText
+                                        selectionColor: Colours.alpha(Colours.coolant, 0.4)
+                                        font.family: Tokens.font.mono
+                                        font.pixelSize: Tokens.font.body
+                                        clip: true
+                                        readOnly: !!root.pending
+                                        onAccepted: root.connectWith(entry.modelData, text)
+                                        onTextEdited: root.failure = ""
+
+                                        Txt {
+                                            visible: keyInput.text.length === 0
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "NETWORK KEY"
+                                            color: Colours.displayLabel
+                                            font.pixelSize: Tokens.font.tiny
+                                            font.letterSpacing: Tokens.font.tracking
+                                        }
+                                    }
+                                }
+                            }
+                            Key {
+                                id: reveal
+
+                                width: 34
+                                height: 34
+                                latch: true
+                                icon: lit ? "visibility_off" : "visibility"
+                                iconSize: 16
+                                onClicked: lit = !lit
+                            }
+                            Key {
+                                width: 34
+                                height: 34
+                                icon: "arrow_forward"
+                                iconSize: 16
+                                lit: keyInput.text.length >= 8
+                                lamp: Colours.coolant
+                                enabled: !root.pending
+                                onClicked: root.connectWith(entry.modelData, keyInput.text)
+                            }
+                        }
+                        Txt {
+                            text: root.pending === entry.modelData ? "CONNECTING…" : root.failure ? root.failure.toUpperCase() + " · TRY AGAIN" : "ENTER TO CONNECT"
+                            color: root.failure ? Colours.accent : root.pending === entry.modelData ? Colours.coolant : Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: Tokens.font.tracking
+                        }
+                    }
+
+                    onVisibleChanged: {
+                        keyInput.text = "";
+                        reveal.lit = false;
+                        if (visible)
+                            keyInput.forceActiveFocus();
+                    }
                 }
             }
         }
