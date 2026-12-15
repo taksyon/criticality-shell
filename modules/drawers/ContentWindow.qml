@@ -308,6 +308,7 @@ PanelWindow {
         visible: win.frameShown
         leftEdge: win.barWidth
         thickness: win.thickness
+        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox]
     }
 
     // under the drawers: they come out over it

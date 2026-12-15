@@ -178,8 +178,11 @@ Item {
             width: root.bodyWidth + root.gusset * 2
             height: root.bodyHeight
 
-            // hides the frame's hairline where the plate joins it
+            // hides the frame's hairline where the plate joins it (an
+            // opaque frame; a see-through one leaves a gap in the line
+            // instead, where this strip would only darken the frame)
             Rectangle {
+                visible: Colours.panelOpacity >= 1
                 y: -1
                 width: parent.width
                 height: 1.5
@@ -187,7 +190,10 @@ Item {
             }
             // and keeps the frame's own row the frame's colour while the
             // plate moves, so its edge never shows in the frame as a strip
+            // (only over an opaque frame: on a see-through one it would
+            // darken that row for good)
             Rectangle {
+                visible: Colours.panelOpacity >= 1
                 z: 10
                 y: -drawer.y
                 width: parent.width

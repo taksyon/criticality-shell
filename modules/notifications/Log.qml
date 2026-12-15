@@ -94,8 +94,11 @@ Item {
                 id: kick
             }
 
-            // hides the frame's hairline where the plate joins it
+            // hides the frame's hairline where the plate joins it (an
+            // opaque frame; a see-through one leaves a gap in the line
+            // instead, where this strip would only darken the frame)
             Rectangle {
+                visible: Colours.panelOpacity >= 1
                 x: root.bodyWidth - 0.25
                 width: 1.5
                 height: parent.height
@@ -104,7 +107,10 @@ Item {
             // and keeps the frame's own column the frame's colour while the
             // plate moves: its knock at the end stop would otherwise push
             // the plate's edge into the frame for an instant (a grey strip)
+            // (only over an opaque frame: on a see-through one it would
+            // darken that column for good)
             Rectangle {
+                visible: Colours.panelOpacity >= 1
                 z: 10
                 x: root.frameEdge - clipper.x - drawer.x - kick.x
                 width: 1

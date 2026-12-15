@@ -207,8 +207,11 @@ Item {
                 id: kick
             }
 
-            // hides the frame's hairline where the drawer joins it
+            // hides the frame's hairline where the drawer joins it (an
+            // opaque frame; a see-through one leaves a gap in the line
+            // instead, where this strip would only darken the frame)
             Rectangle {
+                visible: Colours.panelOpacity >= 1
                 x: -1
                 y: 0
                 width: 1.5
