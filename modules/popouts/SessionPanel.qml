@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
+import Criticality
 import qs.config
 import qs.services
 import qs.components
 
 // PLANT POWER CONTROL: every action is hold-to-confirm, as on the SDDM
-// board, so a stray click can't shut the plant down.
+// board, so a stray click can't shut the plant down. Over them hangs the
+// safety sign: days since the machine last went down without being shut
+// down (services/Safety.qml).
 Panel {
     id: root
 
@@ -18,6 +21,90 @@ Panel {
     ColumnLayout {
         width: 300
         spacing: 6
+
+        // the safety sign, in safety green
+        Item {
+            id: sign
+
+            readonly property color ink: Colours.uranium
+
+            Layout.fillWidth: true
+            Layout.bottomMargin: 4
+            implicitHeight: signBody.implicitHeight + 18
+
+            Rectangle {
+                anchors.fill: parent
+                color: Colours.alpha(sign.ink, 0.07)
+                border.color: sign.ink
+                border.width: 1
+            }
+            // a sign's inner keyline
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 3
+                color: "transparent"
+                border.color: Colours.alpha(sign.ink, 0.35)
+                border.width: 1
+            }
+
+            Column {
+                id: signBody
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 9
+                spacing: 5
+
+                Txt {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "THIS PLANT HAS OPERATED"
+                    label: true
+                    color: sign.ink
+                    font.pixelSize: Tokens.font.tiny
+                    font.weight: Font.Bold
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+
+                    Display {
+                        padX: 8
+                        padY: 5
+
+                        SevenSegment {
+                            height: 34
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "888" : String(Math.min(999, Safety.days)).padStart(3, "0")
+                            color: Colours.displayUranium
+                            glow: 8
+                        }
+                    }
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Safety.days === 1 ? "DAY" : "DAYS"
+                        color: sign.ink
+                        font.pixelSize: Tokens.font.huge
+                        font.weight: Font.Bold
+                        font.letterSpacing: 2
+                    }
+                }
+                Txt {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "WITHOUT AN UNPLANNED SHUTDOWN"
+                    label: true
+                    color: sign.ink
+                    font.pixelSize: Tokens.font.tiny
+                    font.weight: Font.Bold
+                }
+                Txt {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: (Safety.lastTrip > 0 ? "LAST " + Qt.formatDateTime(new Date(Safety.lastTrip), "d MMM yyyy").toUpperCase() : "NONE ON RECORD") + "  ·  BEST " + Safety.record + " D"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny - 1
+                    font.letterSpacing: 1
+                }
+            }
+        }
 
         HoldButton {
             Layout.fillWidth: true

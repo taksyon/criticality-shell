@@ -34,6 +34,8 @@ The sections:
 - [emoji](#emoji): the emoji picker
 - [tools](#tools): the tool rack and its clipboard history
 - [wallpaper](#wallpaper): the wallpaper
+- [logging](#logging): the shell's log file
+- [alarms](#alarms): the annunciator board and what trips it
 
 ## appearance
 
@@ -80,9 +82,10 @@ Bar entries:
 | `activeWindow` | The focused app's name, reading up the bar. |
 | `spacer` | Pushes everything after it to the bottom. If `activeWindow` is in the list, that entry takes the free space instead. |
 | `tray` | System tray icons. |
-| `status` | Status lamps (lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
+| `status` | Status lamps (alarms, lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
 | `clock` | The time and date. |
 | `power` | The SCRAM button, which opens the power and session panel. |
+| `output` | Not in the default list. A small wattmeter: the power the machine draws, shown as the plant's output in MWe (1 W reads as 1 MWe). The battery's panel has the same reading, so this is for a machine with no battery lamp. Hover for that panel. Hidden where there is nothing to read. |
 
 ### bar.workspaces
 
@@ -98,6 +101,12 @@ Bar entries:
 | `tuckSpecials` | `true` | Keep the special cells (and the **+**) in a drawer under the numbered cells, out of the way. It slides out while a special workspace is open and back in when you leave it. `false` shows them all the time. |
 | `specialSign` | `true` | While an empty special workspace is open, hang a sign in its colour in the middle of the screen and run a line in that colour round the inside of the frame, so the workspace showing through doesn't pass for the one you're on. Click the sign to close the special workspace. |
 
+### bar.tray
+
+| Key | Default | What it does |
+|---|---|---|
+| `hidden` | `[]` | Tray items to leave out. Each string is matched, in any case, against part of an item's id or title. `["blueman"]` hides Blueman's applet, whose menu the Bluetooth panel covers, while the applet keeps running. |
+
 ### bar.activeWindow
 
 | Key | Default | What it does |
@@ -110,6 +119,7 @@ Each key turns one status lamp on or off.
 
 | Key | Default | What it shows |
 |---|---|---|
+| `alarms` | `true` | The master alarm lamp for the [annunciator board](#alarms). It flashes while an alarm waits to be acknowledged, and stays lit amber while acknowledged alarms stand. Hover for the board, click to pin it, right-click to acknowledge. Hidden when `alarms.enabled` is `false`. |
 | `lockKeys` | `true` | Caps Lock and Num Lock. |
 | `audio` | `true` | Output volume and mute. Click mutes the output. Right- or middle-click mutes the mic. Scroll sets the volume. |
 | `microphone` | `true` | A mic-off mark on the audio lamp while the microphone is muted. |
@@ -148,6 +158,7 @@ all read from it.
 | `tempMax` | `105` | The top of the temperature gauges' scale, in °C. |
 | `loadWarn` | `0.85` | CPU load, from 0 to 1, at which the load gauges and per-core rods turn to the warning colour. |
 | `unitName` | `"UNIT 01"` | The name stencilled on the dashboard, core monitor and lock screen. |
+| `channels` | `8` | How many processes the fuel channel panel lists, from 3 to 16. |
 
 ## session
 
@@ -348,6 +359,47 @@ file, or `off`). It's on disk, so unlike Quickshell's and Hyprland's logs
 | `keep` | `3` | Old files kept. |
 | `heartbeat` | `60` | Seconds between heartbeat lines: load, free memory, the shell's size and how late its main thread ran. A gap in them dates a freeze. `0` for none. |
 | `stallSeconds` | `5` | A watchdog writes it down when the shell's main thread hangs this long, while it hangs. `0` turns it off. |
+
+## alarms
+
+The annunciator board: alarm windows for things nothing else on the bar
+watches. See [Annunciator](../README.md#annunciator) for how the board
+behaves.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` checks nothing, leaves the board dark and hides the bar's alarm lamp. |
+| `interval` | `60` | Seconds between checks of the slow alarms (failed units, the journal, filesystems, the restart check). At least 10. Drive health is read every thirtieth check. |
+| `toast` | `true` | Raise a toast when an alarm trips. |
+| `disabled` | `[]` | Windows to leave out of service, by key. See the table after this one. |
+| `diskPercent` | `90` | A filesystem at or over this percentage full trips `volume`. |
+| `memoryPercent` | `92` | Memory at or over this percentage in use trips `pressure`. |
+| `journalPriority` | `2` | Journal messages at this priority or worse trip `journal`. `2` is critical. `3` takes in errors, which some kernels and services write constantly, so pair it with `journalIgnore`. |
+| `journalMinutes` | `15` | How far back the journal check looks, in minutes. The alarm clears once the messages are older than this. |
+| `journalIgnore` | `[]` | Journal messages containing any of these strings are passed over. |
+| `flakeLock` | `""` | A `flake.lock` to watch for age. `""` tries `/etc/nixos/flake.lock`. `~` works. With no such file the `burnup` window is out of service. |
+| `flakeInput` | `"nixpkgs"` | The input in that lock file whose age counts. |
+| `flakeDays` | `30` | The input pinned this many days ago or more trips `burnup`. `0` turns the alarm off. |
+
+The windows:
+
+| Key | On the board | Trips when |
+|---|---|---|
+| `outlet` | CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn`. |
+| `pressure` | PRIMARY PRESS HI | Memory in use is over `memoryPercent`. |
+| `load` | NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the number of cores. |
+| `battery` | STATION BATTERY LO | On battery, at or under the highest of `battery.warnLevels`. |
+| `units` | SAFETY SYSTEM FAULT | A system unit has failed (`systemctl --failed`). |
+| `userUnits` | AUX SYSTEM FAULT | One of your user units has failed. |
+| `journal` | PLANT COMPUTER CRITICAL | The journal holds recent messages at `journalPriority` or worse. |
+| `trip` | UNPLANNED SHUTDOWN | The machine last went down without shutting down. Needs `logging.enabled`. |
+| `volume` | STORAGE POOL LEVEL HI | A filesystem is over `diskPercent`. |
+| `drive` | STORAGE POOL INTEGRITY | A drive reports SMART trouble, read through UDisks. |
+| `burnup` | FUEL BURNUP HI | The `flakeLock` pin is older than `flakeDays`. |
+| `restart` | RESTART REQUIRED | On NixOS, the running kernel isn't the one the current system has installed. |
+
+Red windows are alarms and amber ones (`load`, `battery`, `userUnits`,
+`volume`, `burnup`, `restart`) are warnings.
 
 ## Example
 

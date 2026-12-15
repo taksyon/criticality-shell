@@ -45,7 +45,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: 27
                     width: implicitWidth
-                    text: Time.hours
+                    text: Alarms.lampTest ? "88" : Time.hours
                     color: Colours.displayAccent
                     glow: 7
                 }
@@ -53,7 +53,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: 27
                     width: implicitWidth
-                    text: Time.minutes
+                    text: Alarms.lampTest ? "88" : Time.minutes
                     color: Colours.displayAccent
                     glow: 7
                 }
@@ -62,7 +62,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: 16
                     width: implicitWidth
-                    text: Time.seconds
+                    text: Alarms.lampTest ? "88" : Time.seconds
                     color: Colours.displayHazard
                     glow: 5
                 }

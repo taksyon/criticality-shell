@@ -291,7 +291,7 @@ Item {
                         label: "BLUETOOTH"
                         checked: !!adapter?.enabled
                         onText: linked > 0 ? linked + " LINKED" : "ON"
-                        onToggled: c => adapter.enabled = c
+                        onToggled: c => Radios.setBluetooth(c)
                     }
                     LeverSwitch {
                         icon: checked ? "mic" : "mic_off"

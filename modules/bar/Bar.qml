@@ -73,6 +73,8 @@ Item {
                         return activeWindow;
                     case "tray":
                         return tray;
+                    case "output":
+                        return output;
                     case "status":
                         return status;
                     case "clock":
@@ -127,6 +129,13 @@ Item {
         id: tray
 
         Tray {
+            popouts: root.popouts
+        }
+    }
+    Component {
+        id: output
+
+        OutputMeter {
             popouts: root.popouts
         }
     }

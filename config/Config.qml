@@ -31,6 +31,7 @@ Singleton {
     readonly property alias tools: adapter.tools
     readonly property alias wallpaper: adapter.wallpaper
     readonly property alias logging: adapter.logging
+    readonly property alias alarms: adapter.alarms
 
     FileView {
         path: root.path
@@ -128,7 +129,17 @@ Singleton {
                     property int maxLength: 180
                 }
 
+                property JsonObject tray: JsonObject {
+                    // tray items left out, by a part of their id or title
+                    // (any case), e.g. ["blueman"] where the Bluetooth
+                    // panel stands in for Blueman's applet
+                    property list<string> hidden: []
+                }
+
                 property JsonObject status: JsonObject {
+                    // the master alarm lamp: flashes while an alarm on the
+                    // annunciator board waits to be acknowledged
+                    property bool alarms: true
                     property bool lockKeys: true
                     property bool audio: true
                     // a mic-off mark on the audio lamp while the mic is muted
@@ -161,6 +172,42 @@ Singleton {
                 property real tempMax: 105
                 property real loadWarn: 0.85
                 property string unitName: "UNIT 01"
+                // processes listed on the fuel channel panel
+                property int channels: 8
+            }
+
+            // the annunciator board: alarms for what nothing else watches
+            property JsonObject alarms: JsonObject {
+                // false: nothing is checked and the board stays dark
+                property bool enabled: true
+                // seconds between checks of the slow ones (units, journal,
+                // volumes, the restart check)
+                property int interval: 60
+                // a toast when an alarm trips
+                property bool toast: true
+                // windows left unfitted, by key: "outlet", "pressure",
+                // "load", "battery", "units", "userUnits", "journal",
+                // "trip", "volume", "drive", "burnup", "restart"
+                property list<string> disabled: []
+                // a volume this full (%) trips VOLUME LEVEL HI
+                property int diskPercent: 90
+                // memory this full (%) trips PRIMARY PRESS HI
+                property int memoryPercent: 92
+                // journal messages at this priority or worse trip the
+                // journal alarm: 2 is critical, 3 takes in errors (which
+                // some kernels and services write all day)
+                property int journalPriority: 2
+                // looking this many minutes back
+                property int journalMinutes: 15
+                // messages holding any of these are passed over
+                property list<string> journalIgnore: []
+                // a flake.lock whose pin is watched for age; "" tries
+                // /etc/nixos/flake.lock. Takes a leading ~
+                property string flakeLock: ""
+                // the input in it to go by
+                property string flakeInput: "nixpkgs"
+                // older than this many days trips FUEL BURNUP HI; 0 never
+                property int flakeDays: 30
             }
 
             property JsonObject session: JsonObject {

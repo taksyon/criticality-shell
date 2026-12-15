@@ -102,6 +102,14 @@ Item {
         current = "";
     }
 
+    // one panel hands over to another (the core monitor to its fuel
+    // channels): same place, pinned or not as it was
+    function swap(name: string): void {
+        closeTimer.stop();
+        payload = null;
+        current = name;
+    }
+
     function requestClose(): void {
         if (!pinned)
             closeTimer.restart();
@@ -280,6 +288,10 @@ Item {
                         return windowComp;
                     case "kblayout":
                         return kbComp;
+                    case "alarms":
+                        return alarmComp;
+                    case "channels":
+                        return channelsComp;
                     }
                     return null;
                 }
@@ -328,8 +340,23 @@ Item {
     Component {
         id: coreComp
 
-        CoreMonitor {}
+        CoreMonitor {
+            onGo: name => root.swap(name)
+        }
     }
+    Component {
+        id: channelsComp
+
+        ChannelsPanel {
+            onGo: name => root.swap(name)
+        }
+    }
+    Component {
+        id: alarmComp
+
+        AlarmPanel {}
+    }
+
     Component {
         id: audioComp
 

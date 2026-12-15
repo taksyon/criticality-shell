@@ -13,6 +13,11 @@ Item {
     readonly property string popoutName: "core"
     readonly property bool shown: true
 
+    // the fuel channels open where the core monitor does
+    function anchorFor(name: string): Item {
+        return name === "channels" ? root : null;
+    }
+
     implicitWidth: Tokens.bar.width - 4
     implicitHeight: implicitWidth
 

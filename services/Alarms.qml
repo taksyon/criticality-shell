@@ -1,0 +1,545 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+import Criticality
+import qs.config
+
+// The annunciator: alarm windows for what nothing else on the bar watches,
+// run as a control room's are (ISA 18.1, manual reset with first-out).
+//
+//   a window trips      it flashes, fast if it was the first to go since
+//                       the board was last quiet, slowly if others were
+//                       already flashing; a toast says what
+//   ACK                 every flashing window goes steady
+//   the cause clears    an acknowledged window dims, and waits
+//   RESET               dimmed windows go dark
+//   TEST                every window lights while held, and every lamp on
+//                       the bar with them (`lampTest`)
+//
+// A window that comes back within five minutes of clearing only goes steady
+// again (a temperature hovering at its limit would otherwise ring all
+// day); one that gets worse after ACK (another unit fails) trips afresh.
+// What has been acknowledged is kept in
+// $XDG_STATE_HOME/criticality/alarms.json, so a restart doesn't ring
+// standing alarms again.
+//
+// The windows (`key`, for alarms.disabled):
+//   outlet     CPU over plant.tempWarn
+//   pressure   memory over alarms.memoryPercent
+//   load       the 5 minute load average over the core count
+//   battery    on battery, at or under the first of battery.warnLevels
+//   units      failed systemd units
+//   userUnits  failed units of the user's own manager
+//   journal    journal messages at alarms.journalPriority or worse
+//   trip       this session came up after an unplanned shutdown
+//   volume     a filesystem over alarms.diskPercent
+//   drive      a drive reporting SMART trouble (through UDisks)
+//   burnup     the flake.lock pin older than alarms.flakeDays
+//   restart    NixOS: the running kernel isn't the installed system's
+//
+//   crit-shell ipc call alarms ack | reset | test | list
+Singleton {
+    id: root
+
+    readonly property bool armed: true
+    // every lamp lights: the board's TEST key, held
+    property bool lampTest: false
+
+    readonly property var tiles: [outlet, pressure, load, battery, units, userUnits, journal, trip, volume, drive, burnup, restart]
+
+    readonly property int unacked: tiles.filter(t => t.latched && !t.acked).length
+    readonly property int standing: tiles.filter(t => t.latched && t.on).length
+    readonly property int cleared: tiles.filter(t => t.latched && t.acked && !t.on).length
+    // something flashing is a full alarm, not only a warning
+    readonly property bool severe: tiles.some(t => t.latched && !t.acked && !t.warn)
+
+    // the acknowledged alarms as last saved: { key: { level, since } }
+    property var known: ({})
+    property bool ready: false
+    // every check has reported once: `known` has nothing more to say
+    property bool settled: false
+
+    component Tile: QtObject {
+        id: tile
+
+        required property string key
+        // two lines, as engraved on the window
+        property string legend
+        // what it means, in plain words
+        property string what
+        // amber: wants a look. Otherwise red: wants doing
+        property bool warn: false
+        // there is something to read it from
+        property bool fitted: true
+
+        // the condition, and how bad (a count, where there is one)
+        property bool active: false
+        property int level: active ? 1 : 0
+        property string detail
+
+        property bool latched: false
+        property bool acked: false
+        property bool firstOut: false
+        property int ackedLevel: 0
+        property real since: 0
+        property real clearedAt: 0
+
+        readonly property bool inService: fitted && Config.alarms.enabled && !Config.alarms.disabled.includes(key)
+        readonly property bool on: inService && active
+        // 0 dark · 1 flashing fast (first out) · 2 flashing · 3 steady · 4 cleared, waiting for RESET
+        readonly property int stage: !latched ? 0 : !acked ? (firstOut ? 1 : 2) : on ? 3 : 4
+
+        onOnChanged: root.evaluate(tile, true)
+        onLevelChanged: root.evaluate(tile, false)
+    }
+
+    function evaluate(t: var, edge: bool): void {
+        if (!ready)
+            return;
+        if (!t.on) {
+            if (edge && t.latched)
+                t.clearedAt = Date.now();
+            return;
+        }
+        if (!t.latched) {
+            const k = known[t.key];
+            if (k && t.level <= (k.level ?? 1)) {
+                // standing, and acknowledged before the shell restarted
+                t.latched = true;
+                t.acked = true;
+                t.ackedLevel = k.level ?? 1;
+                t.since = k.since ?? Date.now();
+            } else {
+                raise(t);
+            }
+        } else if (t.acked && edge && Date.now() - t.clearedAt > 300000) {
+            raise(t);
+        } else if (t.acked && t.level > t.ackedLevel) {
+            raise(t);
+        }
+    }
+
+    function raise(t: var): void {
+        t.firstOut = !tiles.some(x => x !== t && x.latched && !x.acked);
+        t.latched = true;
+        t.acked = false;
+        t.since = Date.now();
+        // once the bindings have settled: the detail may trail the condition
+        Qt.callLater(announce, t);
+        save();
+    }
+
+    function announce(t: var): void {
+        const name = t.legend.replace("\n", " ");
+        Logger.info("alarm", `${name}: ${t.what}${t.detail ? " (" + t.detail + ")" : ""}`);
+        if (Config.alarms.toast)
+            Toasts.show(name, t.detail ? `${t.what} · ${t.detail}` : t.what, "warning", t.warn ? "warn" : "error", -1);
+    }
+
+    function ack(): int {
+        let n = 0;
+        for (const t of tiles) {
+            if (!t.latched || t.acked)
+                continue;
+            t.acked = true;
+            t.firstOut = false;
+            t.ackedLevel = t.level;
+            if (!t.on && t.clearedAt <= 0)
+                t.clearedAt = Date.now();
+            n++;
+        }
+        if (n > 0)
+            save();
+        return n;
+    }
+
+    function reset(): int {
+        let n = 0;
+        const k = Object.assign({}, known);
+        for (const t of tiles) {
+            if (!t.latched || !t.acked || t.on)
+                continue;
+            t.latched = false;
+            t.acked = false;
+            delete k[t.key];
+            n++;
+        }
+        known = k;
+        if (n > 0)
+            save();
+        return n;
+    }
+
+    function save(): void {
+        const out = settled ? {} : Object.assign({}, known);
+        for (const t of tiles) {
+            if (t.latched && t.acked && t.on)
+                out[t.key] = {
+                    level: t.ackedLevel,
+                    since: t.since
+                };
+            else if (t.latched)
+                delete out[t.key];
+        }
+        known = out;
+        // not from inside the file's own load handler
+        Qt.callLater(() => store.setText(JSON.stringify(root.known)));
+    }
+
+    function start(): void {
+        ready = true;
+        for (const t of tiles)
+            evaluate(t, true);
+    }
+
+    function pulseTest(): void {
+        lampTest = true;
+        testOff.restart();
+    }
+
+    Timer {
+        id: testOff
+
+        interval: 2500
+        onTriggered: root.lampTest = false
+    }
+
+    // ---- the windows ------------------------------------------------------
+
+    Tile {
+        id: outlet
+
+        key: "outlet"
+        legend: "CORE OUTLET\nTEMP HI"
+        what: "CPU temperature over the limit"
+        fitted: Plant.hasTemperature
+        active: Plant.overTemp
+        detail: active ? Math.round(Plant.temperature) + " °C" : ""
+    }
+    Tile {
+        id: pressure
+
+        key: "pressure"
+        legend: "PRIMARY\nPRESS HI"
+        what: "Memory nearly full"
+        active: Plant.pressure * 100 >= Config.alarms.memoryPercent
+        detail: active ? Math.round(Plant.pressure * 100) + "% in use" : ""
+    }
+    Tile {
+        id: load
+
+        key: "load"
+        legend: "NEUTRON FLUX\nSUSTAINED HI"
+        what: "Load average over the core count"
+        warn: true
+        active: Plant.monitor.coreCount > 0 && Plant.monitor.load5 >= Plant.monitor.coreCount
+        detail: active ? `load ${Plant.monitor.load5.toFixed(1)} on ${Plant.monitor.coreCount} cores` : ""
+    }
+    Tile {
+        id: battery
+
+        readonly property UPowerDevice dev: UPower.displayDevice
+        readonly property int percent: Math.round((dev?.percentage ?? 0) * 100)
+
+        key: "battery"
+        legend: "STATION\nBATTERY LO"
+        what: "Running on a low battery"
+        warn: true
+        fitted: !!dev?.isLaptopBattery
+        active: fitted && UPower.onBattery && percent <= Math.max(0, ...Array.from(Config.battery.warnLevels))
+        detail: active ? percent + "%" : ""
+    }
+    Tile {
+        id: units
+
+        key: "units"
+        legend: "SAFETY SYSTEM\nFAULT"
+        what: "Failed system units"
+    }
+    Tile {
+        id: userUnits
+
+        key: "userUnits"
+        legend: "AUX SYSTEM\nFAULT"
+        what: "Failed user units"
+        warn: true
+    }
+    Tile {
+        id: journal
+
+        key: "journal"
+        legend: "PLANT COMPUTER\nCRITICAL"
+        what: "Critical messages in the journal"
+    }
+    Tile {
+        id: trip
+
+        key: "trip"
+        legend: "UNPLANNED\nSHUTDOWN"
+        what: "The machine went down without shutting down"
+        active: Safety.tripped
+        detail: active && Safety.lastTrip > 0 ? "last seen " + Qt.formatDateTime(new Date(Safety.lastTrip), "d MMM hh:mm") : ""
+    }
+    Tile {
+        id: volume
+
+        key: "volume"
+        legend: "STORAGE POOL\nLEVEL HI"
+        what: "A filesystem is nearly full"
+        warn: true
+    }
+    Tile {
+        id: drive
+
+        key: "drive"
+        legend: "STORAGE POOL\nINTEGRITY"
+        what: "A drive reports SMART trouble"
+    }
+    Tile {
+        id: burnup
+
+        key: "burnup"
+        legend: "FUEL BURNUP\nHI"
+        what: "The flake's pin is getting old"
+        warn: true
+        fitted: false
+    }
+    Tile {
+        id: restart
+
+        key: "restart"
+        legend: "RESTART\nREQUIRED"
+        what: "The running kernel isn't the installed one"
+        warn: true
+    }
+
+    // ---- the checks that have to ask ---------------------------------------
+
+    component Probe: Process {
+        id: probe
+
+        signal done(string text, int code)
+
+        function go(): void {
+            if (!running)
+                running = true;
+        }
+
+        stdout: StdioCollector {
+            id: collected
+        }
+        onExited: code => probe.done(collected.text, code)
+    }
+
+    function failedUnits(t: var, text: string, code: int): void {
+        const names = text.split("\n").map(l => l.trim().split(/\s+/)[0]).filter(n => n.length > 0);
+        t.fitted = code === 0;
+        t.detail = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
+        t.level = names.length;
+        t.active = code === 0 && names.length > 0;
+    }
+
+    Probe {
+        id: unitsProbe
+
+        command: ["systemctl", "--failed", "--no-legend", "--plain", "--no-pager"]
+        onDone: (text, code) => root.failedUnits(units, text, code)
+    }
+    Probe {
+        id: userUnitsProbe
+
+        command: ["systemctl", "--user", "--failed", "--no-legend", "--plain", "--no-pager"]
+        onDone: (text, code) => root.failedUnits(userUnits, text, code)
+    }
+    Probe {
+        id: journalProbe
+
+        command: ["journalctl", "-b", "-q", "--no-pager", "-o", "cat", "-n", "200", "-p", String(Math.max(0, Math.min(7, Config.alarms.journalPriority))), "--since=-" + Math.max(1, Config.alarms.journalMinutes) + "min"]
+        onDone: (text, code) => {
+            const ignore = Array.from(Config.alarms.journalIgnore).filter(s => s.length > 0);
+            const seen = new Set(text.split("\n").map(l => l.trim()).filter(l => l.length > 0 && !ignore.some(s => l.includes(s))));
+            const first = seen.values().next().value ?? "";
+            journal.fitted = code === 0;
+            journal.detail = seen.size > 0 ? (first.length > 64 ? first.slice(0, 63) + "…" : first) + (seen.size > 1 ? ` +${seen.size - 1}` : "") : "";
+            journal.level = seen.size;
+            journal.active = code === 0 && seen.size > 0;
+        }
+    }
+    Probe {
+        id: volumeProbe
+
+        // GNU df; one line per device, so a btrfs or bind mount counts once
+        command: ["df", "--output=source,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs", "-x", "iso9660", "-x", "ramfs"]
+        onDone: (text, code) => {
+            const seen = new Set();
+            const full = [];
+            for (const line of text.split("\n").slice(1)) {
+                const m = line.trim().match(/^(\S+)\s+(\d+)%\s+(.+)$/);
+                if (!m || seen.has(m[1]))
+                    continue;
+                seen.add(m[1]);
+                if (Number(m[2]) >= Config.alarms.diskPercent)
+                    full.push(`${m[3]} ${m[2]}%`);
+            }
+            volume.fitted = code === 0 || seen.size > 0;
+            volume.detail = full.slice(0, 3).join(", ");
+            volume.level = full.length;
+            volume.active = full.length > 0;
+        }
+    }
+    Probe {
+        id: driveProbe
+
+        // UDisks keeps each drive's SMART state; reading it wakes nothing
+        command: ["busctl", "--system", "--json=short", "call", "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"]
+        onDone: (text, code) => {
+            const bad = [];
+            let drives = 0;
+            try {
+                const objects = JSON.parse(text).data[0];
+                for (const path in objects) {
+                    const o = objects[path];
+                    const name = o["org.freedesktop.UDisks2.Drive"]?.Model?.data || path.split("/").pop();
+                    const ata = o["org.freedesktop.UDisks2.Drive.Ata"];
+                    const nvme = o["org.freedesktop.UDisks2.NVMe.Controller"];
+                    if (ata?.SmartSupported?.data && ata?.SmartEnabled?.data) {
+                        drives++;
+                        if (ata.SmartFailing?.data)
+                            bad.push(name + " failing");
+                    }
+                    if (nvme) {
+                        drives++;
+                        const warnings = nvme.SmartCriticalWarning?.data ?? [];
+                        const worn = nvme.SmartPercentageUsed?.data ?? 0;
+                        if (warnings.length > 0)
+                            bad.push(`${name} ${warnings.join(" ")}`);
+                        else if (worn >= 95)
+                            bad.push(`${name} ${worn}% worn`);
+                    }
+                }
+            } catch (err) {}
+            drive.fitted = drives > 0;
+            drive.detail = bad.slice(0, 2).join(", ");
+            drive.level = bad.length;
+            drive.active = bad.length > 0;
+        }
+    }
+    Probe {
+        id: restartProbe
+
+        // NixOS: the system booted against the one switched to since
+        command: ["sh", "-c", "for s in booted current; do for l in kernel initrd kernel-modules; do readlink /run/$s-system/$l || exit 3; done; echo --; done"]
+        onDone: (text, code) => {
+            const halves = text.split("--\n");
+            restart.fitted = code === 0 && halves.length >= 2;
+            const stale = restart.fitted && halves[0] !== halves[1];
+            restart.detail = stale ? "reboot to run the new kernel" : "";
+            restart.active = stale;
+        }
+    }
+
+    // the flake's pin: how long ago the watched input was last updated
+    readonly property string flakePath: {
+        const p = Config.alarms.flakeLock;
+        if (!p)
+            return "/etc/nixos/flake.lock";
+        return p.startsWith("~") ? Quickshell.env("HOME") + p.slice(1) : p;
+    }
+    // when the pin was made, seconds since the epoch; 0 unknown
+    property real pinned: 0
+
+    function checkPin(): void {
+        const days = pinned > 0 ? Math.floor((Date.now() / 1000 - pinned) / 86400) : 0;
+        burnup.fitted = pinned > 0 && Config.alarms.flakeDays > 0;
+        const old = burnup.fitted && days >= Config.alarms.flakeDays;
+        burnup.detail = old ? `${Config.alarms.flakeInput} pinned ${days} days ago` : "";
+        burnup.active = old;
+    }
+
+    FileView {
+        path: root.flakePath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            let when = 0;
+            try {
+                const lock = JSON.parse(text());
+                let node = lock.nodes?.[lock.root ?? "root"]?.inputs?.[Config.alarms.flakeInput];
+                if (Array.isArray(node))
+                    node = node[0];
+                when = Number(lock.nodes?.[node]?.locked?.lastModified) || 0;
+            } catch (err) {}
+            root.pinned = when;
+            root.checkPin();
+        }
+        onLoadFailed: {
+            root.pinned = 0;
+            root.checkPin();
+        }
+    }
+
+    property int rounds: 0
+
+    Timer {
+        running: Config.alarms.enabled && root.ready
+        interval: Math.max(10, Config.alarms.interval) * 1000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            unitsProbe.go();
+            userUnitsProbe.go();
+            journalProbe.go();
+            volumeProbe.go();
+            restartProbe.go();
+            // SMART moves slowly: every thirtieth round
+            if (root.rounds % 30 === 0)
+                driveProbe.go();
+            root.checkPin();
+            root.rounds++;
+            if (root.rounds === 2) {
+                root.settled = true;
+                root.save();
+            }
+        }
+    }
+
+    FileView {
+        id: store
+
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/alarms.json"
+        printErrors: false
+        onLoaded: {
+            if (root.ready)
+                return;
+            try {
+                root.known = JSON.parse(text()) ?? {};
+            } catch (err) {}
+            root.start();
+        }
+        onLoadFailed: if (!root.ready)
+            root.start()
+    }
+
+    IpcHandler {
+        target: "alarms"
+
+        function ack(): string {
+            return root.ack() + " acknowledged";
+        }
+        function reset(): string {
+            return root.reset() + " reset";
+        }
+        function test(): void {
+            root.pulseTest();
+        }
+        function list(): string {
+            const stages = ["clear", "ALARM (first out)", "ALARM", "standing", "cleared"];
+            return root.tiles.map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.detail}`).join("\n");
+        }
+    }
+}

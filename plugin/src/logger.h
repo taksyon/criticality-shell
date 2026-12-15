@@ -50,6 +50,14 @@ class Logger : public QObject
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY settingsChanged)
     Q_PROPERTY(bool started READ started NOTIFY startedChanged)
     Q_PROPERTY(QString path READ path CONSTANT)
+    // How the session before this one ended, known once `started`: "" (it
+    // logged its stop, or the log holds none), "crashed" (it never did, and
+    // the machine hasn't booted since: the shell was killed or crashed) or
+    // "machine" (it never did, and this is a new boot: the power went, the
+    // machine froze). `previousLast` is the last line it wrote, as
+    // "yyyy-MM-dd hh:mm:ss.zzz".
+    Q_PROPERTY(QString previousEnd READ previousEnd NOTIFY startedChanged)
+    Q_PROPERTY(QString previousLast READ previousLast NOTIFY startedChanged)
 
 public:
     explicit Logger(QObject *parent = nullptr);
@@ -70,6 +78,8 @@ public:
     void setEnabled(bool enabled);
     bool started() const;
     QString path() const;
+    QString previousEnd() const;
+    QString previousLast() const;
 
     // Open the file and write what came before (call once the settings are
     // in). A second call, after Quickshell reloads the config, only notes it.

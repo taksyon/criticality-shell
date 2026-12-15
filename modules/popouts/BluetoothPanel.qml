@@ -10,6 +10,9 @@ import qs.components
 
 // BLUETOOTH: adapter power, a scan switch, and devices (connected first,
 // then paired, then the rest). Click a device to connect or disconnect.
+// Where Blueman is installed, its tools follow: what its tray applet's menu
+// offers, so the applet's own icon can be left out of the tray
+// (bar.tray.hidden).
 Panel {
     id: root
 
@@ -36,7 +39,7 @@ Panel {
             }
             Txt {
                 Layout.fillWidth: true
-                text: root.adapter?.enabled ? (root.adapter.discovering ? "SCANNING…" : root.devices.filter(d => d.connected).length + " CONNECTED") : "POWERED DOWN"
+                text: root.adapter?.enabled ? (root.adapter.discovering ? "SCANNING…" : root.devices.filter(d => d.connected).length + " CONNECTED") : Radios.busy ? "POWERING UP…" : "POWERED DOWN"
                 label: true
                 color: root.adapter?.enabled ? Colours.text : Colours.engraving
             }
@@ -51,10 +54,7 @@ Panel {
             KeySwitch {
                 checked: !!root.adapter?.enabled
                 colour: Colours.blue
-                onToggled: c => {
-                    if (root.adapter)
-                        root.adapter.enabled = c;
-                }
+                onToggled: c => Radios.setBluetooth(c)
             }
         }
 
@@ -87,5 +87,51 @@ Panel {
                 }
             }
         }
+
+        // ---- Blueman's tools ---------------------------------------------
+        Divider {
+            Layout.fillWidth: true
+            visible: Radios.blueman
+        }
+        GridLayout {
+            visible: Radios.blueman
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 4
+            rowSpacing: 2
+
+            Tool {
+                icon: "send"
+                text: "Send files…"
+                enabled: !!root.adapter?.enabled
+                onClicked: Radios.open("sendto")
+            }
+            Tool {
+                icon: "devices"
+                text: "Devices…"
+                onClicked: Radios.open("manager")
+            }
+            Tool {
+                icon: "settings_input_antenna"
+                text: "Adapters…"
+                onClicked: Radios.open("adapters")
+            }
+            Tool {
+                icon: "lan"
+                text: "Services…"
+                onClicked: Radios.open("services")
+            }
+            Tool {
+                icon: "extension"
+                text: "Plugins…"
+                onClicked: Radios.openPlugins()
+            }
+        }
+    }
+
+    component Tool: ListRow {
+        Layout.fillWidth: true
+        Layout.preferredWidth: 158
+        accent: Colours.blue
     }
 }

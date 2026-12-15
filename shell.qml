@@ -24,10 +24,15 @@ ShellRoot {
         Logging.armed;
         // start sampling now, so the chart has history when first opened
         Plant.power;
+        // and the wattmeter, so the power supply panel has a trace too
+        Generator.watts;
         ShellState.barHidden;
         // the battery warnings and the shell's own toasts watch from here
         BatteryAlarm.critical;
         Toasts.armed;
+        // the annunciator checks from here, and the safety record is settled
+        Alarms.armed;
+        Safety.days;
     }
 
     // No fonts are bundled. The default font, DejaVu Sans Mono, is on

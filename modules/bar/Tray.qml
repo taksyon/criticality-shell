@@ -10,13 +10,17 @@ import qs.components
 
 // System tray. Left click activates, right click (or left on menu-only
 // items) opens the item's menu as a pinned popout, middle click is the
-// secondary action, and the wheel scrolls.
+// secondary action, and the wheel scrolls. Items named in bar.tray.hidden
+// (by a part of their id or title) are left out: an applet whose job a
+// panel on the bar already does can keep running without its icon.
 Item {
     id: root
 
     required property Item popouts
     readonly property string popoutName: ""
-    readonly property bool shown: SystemTray.items.values.length > 0
+    readonly property var hidden: Array.from(Config.bar.tray.hidden).map(s => s.toLowerCase()).filter(s => s.length > 0)
+    readonly property var items: SystemTray.items.values.filter(i => !hidden.some(h => (i.id ?? "").toLowerCase().includes(h) || (i.title ?? "").toLowerCase().includes(h)))
+    readonly property bool shown: items.length > 0
 
     implicitWidth: Tokens.bar.inner
     implicitHeight: column.implicitHeight + 14
@@ -36,7 +40,7 @@ Item {
         spacing: 6
 
         Repeater {
-            model: SystemTray.items
+            model: root.items
 
             Item {
                 id: entry

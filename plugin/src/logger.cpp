@@ -130,6 +130,12 @@ public:
     std::atomic<int> keep{3};
 
     QString path;
+    // how the session before this one ended, worked out in start(): "" (it
+    // logged its stop, or there was none), "crashed" (no stop, this boot) or
+    // "machine" (no stop, and the machine has booted since)
+    QString previousEnd;
+    // the last line that session wrote: "2026-12-15 05:03:40.117"
+    QString previousLast;
     const QByteArray bornAt = stamp();
 
     // The least a line is written at: the shell's own go by `level`; Qt's
@@ -455,7 +461,7 @@ private:
 
     // Did the last session in the file log its stop? If not, say when it
     // went quiet, and whether the machine went down with it.
-    QString previousSessionLocked() const
+    QString previousSessionLocked()
     {
         const QByteArray tailText = readFile(path, 64 * 1024);
         if (tailText.isEmpty())
@@ -488,7 +494,10 @@ private:
         };
         const QByteArray pid = field(" pid=");
         const QByteArray boot = field(" boot=");
-        if (!boot.isEmpty() && boot != bootId().toLatin1())
+        previousLast = QString::fromLatin1(last);
+        previousEnd = !boot.isEmpty() && boot != bootId().toLatin1() ? QStringLiteral("machine")
+                                                                     : QStringLiteral("crashed");
+        if (previousEnd == QLatin1String("machine"))
             return QStringLiteral("the last session (pid %1, boot %2) never logged its stop: the machine went down "
                                   "under it (power, a freeze, SysRq). Its last line was at %3")
                 .arg(QString::fromLatin1(pid), QString::fromLatin1(boot), QString::fromLatin1(last));
@@ -763,6 +772,16 @@ bool Logger::started() const
 QString Logger::path() const
 {
     return Sink::get().path;
+}
+
+QString Logger::previousEnd() const
+{
+    return Sink::get().previousEnd;
+}
+
+QString Logger::previousLast() const
+{
+    return Sink::get().previousLast;
 }
 
 void Logger::start()

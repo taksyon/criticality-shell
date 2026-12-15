@@ -10,6 +10,8 @@
 #   Snapshot      crops and saves a grab of the frozen screen (screenshots)
 #   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
 #   Logger        the shell's log file: Qt messages, heartbeat, watchdog
+#   ProcessMonitor  the busiest processes, for the fuel channels
+#   PowerMeter    watts drawn, from the battery or RAPL
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -30,6 +32,8 @@ qt_add_qml_module(criticality
         src/snapshot.h src/snapshot.cpp
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp
+        src/procmonitor.h src/procmonitor.cpp
+        src/powermeter.h src/powermeter.cpp
 )
 
 find_package(PkgConfig REQUIRED)

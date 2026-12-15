@@ -11,6 +11,10 @@ import qs.components
 
 // The annunciator: one window per status, dark when normal and lit when
 // something needs a look. Hover a lamp for its panel.
+//   alarms       the master alarm: flashes while an alarm on the annunciator
+//                board waits to be acknowledged (red, or amber for a
+//                warning), steady amber while acknowledged ones stand.
+//                Click pins the board, right-click acknowledges
 //   CAPS / NUM   lit amber / teal while on (from the keyboard LEDs)
 //   audio        one lamp for output and mic: lit red when the output is
 //                muted, amber with a mic-off mark when only the mic is.
@@ -31,6 +35,7 @@ Item {
     // lamps' `visible`: an item inside a hidden one reads as not visible, so
     // once the whole block was hidden (every lamp off while services were
     // still starting) it could never show again.
+    readonly property bool alarmsOn: Config.bar.status.alarms && Config.alarms.enabled
     readonly property bool capsOn: Config.bar.status.lockKeys && locks.capsLock
     readonly property bool numOn: Config.bar.status.lockKeys && locks.numLock
     readonly property bool kbOn: Config.bar.status.kbLayout && Hypr.kbLayout.length > 0
@@ -41,10 +46,10 @@ Item {
     readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
     readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
-    readonly property bool shown: capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
+    readonly property bool shown: alarmsOn || capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
 
     function anchorFor(name: string): Item {
-        return ({ audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
+        return ({ alarms: alarmLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
     }
 
     implicitWidth: Tokens.bar.inner
@@ -69,6 +74,25 @@ Item {
         y: 5
         spacing: 3
 
+        Lamp {
+            id: alarmLamp
+
+            visible: root.alarmsOn
+            icon: "warning"
+            iconFill: Alarms.unacked > 0 || Alarms.standing > 0 ? 1 : 0
+            colour: Colours.label
+            lit: Alarms.unacked > 0 || Alarms.standing > 0
+            alarm: Alarms.unacked > 0
+            lampColour: Alarms.unacked > 0 && Alarms.severe ? Colours.accent : Colours.hazard
+            onClicked: m => {
+                if (m.button === Qt.LeftButton)
+                    root.popouts.openPinned("alarms", alarmLamp);
+                else
+                    Alarms.ack();
+            }
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen("alarms", alarmLamp)
+        }
         Lamp {
             visible: root.capsOn
             text: "CAPS"
@@ -154,7 +178,7 @@ Item {
             icon: !adapter?.enabled ? "bluetooth_disabled" : anyConnected ? "bluetooth_connected" : "bluetooth"
             colour: !adapter?.enabled ? Colours.engraving : anyConnected ? Colours.coolant : Colours.label
             onClicked: if (adapter)
-                adapter.enabled = !adapter.enabled
+                Radios.setBluetooth(!adapter.enabled)
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen("bluetooth", btLamp)
         }

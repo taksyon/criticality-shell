@@ -13,14 +13,23 @@ Panel {
     tag: Config.plant.unitName + " · LOOP A"
     accent: Plant.regimeColour
 
+    // hand the drawer to another panel (the fuel channels)
+    signal go(string name)
+
     readonly property real gib: 1024 * 1024 * 1024
     // the radiation monitor's colour: lit on the display, by alarm level
     readonly property color radColour: [Colours.displayUranium, Colours.displayHazard, Colours.displayAccent][Radiation.level]
     property bool detFlash: false
 
     // the tube counts fast while this is open
-    Component.onCompleted: Radiation.listeners++
-    Component.onDestruction: Radiation.listeners--
+    Component.onCompleted: {
+        Radiation.listeners++;
+        Channels.listeners++;
+    }
+    Component.onDestruction: {
+        Radiation.listeners--;
+        Channels.listeners--;
+    }
 
     Connections {
         target: Radiation
@@ -375,8 +384,69 @@ Panel {
             }
         }
 
-        Divider {
+        // ---- fuel channels: the hottest, and the way to the rest ---------
+        Item {
+            id: channelKey
+
+            readonly property var hottest: Channels.hottest
+
             Layout.fillWidth: true
+            implicitHeight: 34
+
+            Rectangle {
+                anchors.fill: parent
+                color: channelMouse.containsMouse ? Colours.plateRaised : Colours.alpha(Colours.crust, 0.6)
+                border.color: channelMouse.containsMouse ? Colours.coolant : Colours.edgeStrong
+                border.width: 1
+            }
+            Rectangle {
+                width: 3
+                height: parent.height
+                color: Colours.coolant
+            }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 6
+                spacing: 8
+
+                Txt {
+                    text: "FUEL CHANNELS"
+                    label: true
+                    color: Colours.text
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    text: channelKey.hottest ? "HOTTEST  " + channelKey.hottest.name : ""
+                    label: true
+                    font.capitalization: Font.MixedCase
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: 1
+                    elide: Text.ElideRight
+                }
+                Txt {
+                    text: channelKey.hottest ? Math.round(channelKey.hottest.cpu * 100) + "%" : ""
+                    color: Colours.coolant
+                    font.pixelSize: Tokens.font.small
+                    font.weight: Font.Bold
+                }
+                Icon {
+                    text: "chevron_right"
+                    size: 18
+                    color: channelMouse.containsMouse ? Colours.coolant : Colours.label
+                }
+            }
+            MouseArea {
+                id: channelMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.go("channels")
+            }
         }
 
         GridLayout {

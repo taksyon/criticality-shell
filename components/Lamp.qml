@@ -5,7 +5,8 @@ import qs.services
 // An annunciator window in the bar. The panel runs "dark": in the normal
 // state the lamp is unlit and only the legend shows, so anything abnormal
 // (muted, disconnected, Caps Lock on) stands out by lighting up. `alarm`
-// flashes until the state clears, as unacknowledged alarms do.
+// flashes until the state clears, as unacknowledged alarms do. The
+// annunciator's TEST key (Alarms.lampTest) lights every lamp while held.
 Item {
     id: root
 
@@ -19,7 +20,8 @@ Item {
     property real iconFill: 1
     property int iconSize: 17
 
-    readonly property bool showLit: lit && (!alarm || flash.phase)
+    readonly property bool glowing: lit || Alarms.lampTest
+    readonly property bool showLit: Alarms.lampTest || (lit && (!alarm || flash.phase))
 
     signal clicked(var mouse)
     signal wheel(var event)
@@ -50,14 +52,14 @@ Item {
         text: root.icon
         size: root.iconSize
         fill: root.iconFill
-        color: root.lit ? Qt.lighter(root.lampColour, 1.15) : root.colour
+        color: root.glowing ? Qt.lighter(root.lampColour, 1.15) : root.colour
     }
 
     Txt {
         anchors.centerIn: parent
         visible: root.text.length > 0
         text: root.text
-        color: root.lit ? Qt.lighter(root.lampColour, 1.2) : root.colour
+        color: root.glowing ? Qt.lighter(root.lampColour, 1.2) : root.colour
         font.pixelSize: Tokens.font.tiny
         font.weight: Font.Bold
         font.letterSpacing: 1

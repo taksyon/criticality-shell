@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <QElapsedTimer>
+#include <QHash>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+#include <QVariantList>
+#include <QtQml/qqmlregistration.h>
+
+// The busiest processes, for the fuel channel panel: what `top` shows,
+// read from /proc on a timer, only while `running`.
+//
+//   channels  [{ pid, name, command, cpu, mem, own, state }], the `limit`
+//             heaviest by `sortBy` ("cpu" or "mem"). `cpu` is in cores (1.0 is
+//             one core flat out, as top's 100%), `mem` resident bytes, `own`
+//             whether the process is this user's (so it can be signalled).
+//   total     how many processes there are
+//
+// A process's CPU is the change in its utime + stime between two samples,
+// so the first sample after `running` goes true reads 0 for everything; a
+// second one follows shortly after to fill the rates in.
+class ProcessMonitor : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(bool running READ running WRITE setRunning NOTIFY runningChanged)
+    Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY intervalChanged)
+    Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY limitChanged)
+    Q_PROPERTY(QString sortBy READ sortBy WRITE setSortBy NOTIFY sortByChanged)
+    Q_PROPERTY(QVariantList channels READ channels NOTIFY updated)
+    Q_PROPERTY(int total READ total NOTIFY updated)
+
+public:
+    explicit ProcessMonitor(QObject *parent = nullptr);
+
+    bool running() const { return m_timer.isActive(); }
+    void setRunning(bool running);
+    int interval() const { return m_timer.interval(); }
+    void setInterval(int ms);
+    int limit() const { return m_limit; }
+    void setLimit(int limit);
+    QString sortBy() const { return m_sortBy; }
+    void setSortBy(const QString &key);
+
+    QVariantList channels() const { return m_channels; }
+    int total() const { return m_total; }
+
+    // sample now, without waiting for the timer
+    Q_INVOKABLE void refresh();
+    // SIGTERM (or SIGKILL with `force`) to one of the user's own processes.
+    // False when it's gone, isn't the one last sampled under that pid, or
+    // the signal was refused.
+    Q_INVOKABLE bool signalProcess(qint64 pid, bool force);
+
+Q_SIGNALS:
+    void runningChanged();
+    void intervalChanged();
+    void limitChanged();
+    void sortByChanged();
+    void updated();
+
+private:
+    struct Seen {
+        quint64 ticks = 0;
+        quint64 start = 0;
+    };
+
+    QTimer m_timer;
+    QElapsedTimer m_clock;
+    qint64 m_lastMs = -1;
+    int m_limit = 8;
+    QString m_sortBy = QStringLiteral("cpu");
+    QHash<qint64, Seen> m_seen;
+    QVariantList m_channels;
+    int m_total = 0;
+};

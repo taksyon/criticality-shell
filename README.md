@@ -36,8 +36,8 @@ From top to bottom:
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
-| `tray` | System tray icons. | Left: activate. Middle: secondary. Right: menu |
-| `status` | Annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. | Panels for each; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: click for the event log, right-click to silence |
+| `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
+| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: click for the event log, right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -52,6 +52,10 @@ From top to bottom:
 | k<sub>eff</sub> | Whether load is rising (> 1, *supercritical*), steady (1, *critical*) or falling (< 1, *subcritical*). It's the ratio of this sample's smoothed CPU to the last one's, which is how the effective multiplication factor of a real core works. |
 | Rods · cores | CPU cores and clock speed |
 | Area radiation monitor | Nothing real: a mock Geiger tube in the core monitor. It reads ordinary background (~0.1 µSv/h) at idle, a little more under load, and alarms (ALERT 2.5, HIGH 25 µSv/h) when the core outlet runs hot. Its counts are random, so the reading wanders like a real survey meter's, and its dose adds up on the operator page. |
+| Fuel channels | The busiest processes. Putting a channel's rod in sends it SIGTERM; scramming it, SIGKILL. |
+| Gross output (MWe) | The power the machine draws, a megawatt to the watt: a laptop idles at about 6 MWe. On the power supply panel. |
+| Load dispatch: base load / load follow / peaking | The power profile: saver / balanced / performance |
+| Annunciator | Alarms for failed units, full or failing disks, critical journal messages, a stale flake pin and the like |
 | SCRAM | Shut down. Every session action needs a 0.9 s hold, so you can't trip the reactor by accident. |
 | Trip & restart / hot standby / cold standby / seal containment / end shift | Reboot / suspend / hibernate / lock / log out |
 
@@ -200,6 +204,7 @@ explains every option; the defaults are:
     "width": 52,
     "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
+    "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]
     "workspaces": {
       "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true,
       "specials": true,         // special workspaces as cells of their own
@@ -210,6 +215,7 @@ explains every option; the defaults are:
     },
     "activeWindow": { "maxLength": 180 },  // the app name, at most this long (px)
     "status": {
+      "alarms": true,           // the master alarm lamp (see Annunciator)
       "lockKeys": true, "audio": true, "kbLayout": false,
       "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true,
@@ -224,7 +230,8 @@ explains every option; the defaults are:
     "tempWarn": 85,             // °C: core outlet goes red and the core SCRAMs
     "tempMax": 105,
     "loadWarn": 0.85,
-    "unitName": "UNIT 01"
+    "unitName": "UNIT 01",
+    "channels": 8               // processes on the fuel channel panel
   },
   "session": {
     "lock": ["loginctl", "lock-session"],
@@ -322,6 +329,20 @@ explains every option; the defaults are:
     "maxSizeKb": 2048, "keep": 3,   // rotate at this size, keeping this many old files
     "heartbeat": 60,            // seconds between heartbeat lines; 0 none
     "stallSeconds": 5           // note a main thread hung this long; 0 off
+  },
+  "alarms": {
+    "enabled": true,            // the annunciator board
+    "interval": 60,             // seconds between the slow checks
+    "toast": true,              // a toast when an alarm trips
+    "disabled": [],             // windows left out, by key: "load", "burnup", ...
+    "diskPercent": 90,          // a filesystem this full trips
+    "memoryPercent": 92,        // memory this full trips
+    "journalPriority": 2,       // journal messages this bad trip: 2 critical, 3 errors
+    "journalMinutes": 15,       // looking this far back
+    "journalIgnore": [],        // except messages holding any of these
+    "flakeLock": "",            // a flake.lock to watch; "" tries /etc/nixos/flake.lock
+    "flakeInput": "nixpkgs",    // the input whose age counts
+    "flakeDays": 30             // pinned this long ago trips; 0 never
   }
 }
 ```
@@ -372,6 +393,127 @@ A file set there is offered in `:scheme` alongside dark and light.
 The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
+
+## Annunciator
+
+The alarm board, for things nothing else on the bar watches. It comes out
+of the alarm lamp at the top of the status lamps (hover, or click to pin
+it), or with `crit-shell ipc call bar open alarms`. Each alarm has a
+window, dark with an engraved legend while all is well, and the board runs
+the way a control room's does:
+
+- A window that **trips** flashes, and a toast says what tripped. The first
+  to go since the board was last quiet flashes fast and any that follow it
+  flash slowly, so you can tell what started it.
+- **ACK** (or a right-click on the bar's lamp) acknowledges: every flashing
+  window goes steady.
+- When its cause **clears**, an acknowledged window drops to an outline and
+  waits.
+- **RESET** puts cleared windows out.
+- **TEST**, while held, lights every window, every lamp on the bar and
+  every segment of the clock.
+
+Point at a window to read what it means, and what tripped it, on the
+display under the board. A window that comes back within five minutes of
+clearing only goes steady again, so a temperature hovering at its limit
+doesn't ring all day; one that gets worse after ACK (another unit fails)
+trips afresh. What you've acknowledged is remembered across restarts.
+
+| Window | Trips when |
+|---|---|
+| CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn` |
+| PRIMARY PRESS HI | Memory is over `alarms.memoryPercent` |
+| NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count |
+| STATION BATTERY LO | On battery, at or under the first of `battery.warnLevels` |
+| SAFETY SYSTEM FAULT | A system unit has failed |
+| AUX SYSTEM FAULT | One of your user units has failed |
+| PLANT COMPUTER CRITICAL | The journal holds recent critical messages |
+| UNPLANNED SHUTDOWN | The machine last went down without shutting down |
+| STORAGE POOL LEVEL HI | A filesystem is over `alarms.diskPercent` |
+| STORAGE POOL INTEGRITY | A drive reports SMART trouble (through UDisks) |
+| FUEL BURNUP HI | The pin in `alarms.flakeLock` is older than `alarms.flakeDays` |
+| RESTART REQUIRED | NixOS: the running kernel isn't the installed system's |
+
+A window with nothing to read it from (no battery, no UDisks, no flake.lock,
+not NixOS) is out of service and shown faint. Take others out with
+`alarms.disabled`; the thresholds are under [`alarms`](docs/config.md#alarms).
+The checks use `systemctl`, `journalctl`, `busctl` and GNU `df`.
+
+```bash
+crit-shell ipc call alarms list         # every window and its state
+crit-shell ipc call alarms ack          # or reset
+crit-shell ipc call alarms test         # a 2.5 s lamp test
+```
+
+## Fuel channels
+
+The processes carrying the load, heaviest first: what `top` shows. The key
+at the foot of the core monitor names the hottest one and opens the panel
+(`crit-shell ipc call bar open channels` does too). Each channel has its
+PID, its power (CPU, where 100% is one whole core) on a rod track, and its
+mass (resident memory); POWER and MASS choose the sort.
+
+Hold one of your own processes for `session.holdMs` to put its rod in: it's
+sent SIGTERM. If it stays up, hold it again to scram it with SIGKILL. Other
+users' processes carry a padlock and can't be signalled. While the pointer
+is on the list its order holds still, so a row can't move out from under
+it. `plant.channels` sets how many are listed. The list is only sampled
+while the core monitor or the panel is open.
+
+## Power supply
+
+The battery rod's panel is the battery and the generator together. At the
+top, the charge on a seven-segment readout, a fuel track, the time left (or
+to full), the energy held and the battery's health. Under it, GROSS OUTPUT:
+the power the machine draws, read as the plant's electrical output, a
+megawatt to the watt, with what the reading covers, a dial, three minutes
+of trace, and the peak, mean and energy since the shell started. Then LOAD
+DISPATCH, which sets the power profile (base load, load follow and peaking
+for saver, balanced and performance).
+
+Where the output reading comes from, best first:
+
+1. **A discharging battery**: the whole machine.
+2. **RAPL's platform zone** (`psys`): the whole machine.
+3. **RAPL's CPU package zones**, plus a GPU's own power sensor: the
+   processor (and GPU) only, so less than the wall draw. The panel says
+   which it is, and lists each part.
+
+RAPL's counters (`/sys/class/powercap/*/energy_uj`) are readable only by
+root on most systems, since reading them fine-grained is a side channel. So
+a laptop reads on battery and has no output reading on mains, and a desktop
+has none unless you make the counters readable (a udev or tmpfiles rule
+setting them `0444`) or it has an AMD or Intel GPU with a power sensor.
+
+A machine with no battery has no battery rod to open the panel from: put
+`output` in `bar.entries` for a small wattmeter on the bar that does (it
+shows the same MWe figure, and hides where nothing can be read), or call
+`crit-shell ipc call bar open battery`.
+
+## Bluetooth
+
+The Bluetooth lamp's panel has the adapter's power switch, a scan switch
+and the devices: connected first, then paired, then the rest; click one to
+connect or disconnect it. Switching the adapter on lifts an rfkill soft
+block first (`rfkill unblock bluetooth`), which BlueZ alone won't.
+
+Where [Blueman](https://github.com/blueman-project/blueman) is installed,
+the panel also has what its tray applet's menu offers: send files, the
+device manager, adapters, local services and the applet's plugins. So the
+applet can go on running (it does the pairing prompts and file transfers)
+without its icon: `"bar": { "tray": { "hidden": ["blueman"] } }`.
+
+## Safety record
+
+The sign at the top of the plant power panel counts the days since the
+last unplanned shutdown: the machine going down with the shell still up,
+because the power went, it froze or the battery ran flat. The shell's
+[log](#logs) is how it knows (the session before never wrote its stop, and
+the machine has booted since), so it needs `logging.enabled`. A shell that
+crashed or was killed doesn't count. The sign also gives the date of the
+last one and the longest run on record, and the next start after one trips
+UNPLANNED SHUTDOWN on the annunciator. The record is kept in
+`$XDG_STATE_HOME/criticality/safety.json`.
 
 ## Dashboard
 
@@ -803,14 +945,16 @@ crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
+crit-shell ipc call alarms ack          # the annunciator; or reset, test, list
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
 crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path
 ```
 
 If you installed with CMake, use `qs -c criticality ipc …` instead.
 
-The panels are `core`, `audio`, `network`, `bluetooth`, `battery`, `clock`,
-`session`, `window` and `kblayout`. Bind them like any other command, e.g. in
+The panels are `core`, `channels`, `alarms`, `audio`,
+`network`, `bluetooth`, `battery`, `clock`, `session`, `window` and
+`kblayout`. Bind them like any other command, e.g. in
 `hyprland.conf`:
 
 ```ini
@@ -934,6 +1078,8 @@ awkward at:
 | `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
 | `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
 | `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
+| `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
+| `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits

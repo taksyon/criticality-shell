@@ -8,16 +8,25 @@ import qs.config
 import qs.services
 import qs.components
 
-// POWER SUPPLY: charge on a 7-segment readout, a fuel track, time to
-// empty/full, draw, health, and the power-profile selector.
+// POWER SUPPLY: the battery and the generator on one panel.
+//   the charge on a 7-segment readout, a fuel track, time to empty or
+//   full, the energy held and the battery's health (where there is one);
+//   GROSS OUTPUT: the power the machine draws, read as the plant's
+//   electrical output, a megawatt to the watt (services/Generator.qml):
+//   the reading and what it covers, a dial, three minutes of trace, the
+//   peak, mean and energy since the shell started, and each part that
+//   meters itself;
+//   LOAD DISPATCH: the power profile.
 Panel {
     id: root
 
     readonly property UPowerDevice dev: UPower.displayDevice
+    readonly property bool hasBattery: !!dev?.isLaptopBattery
     readonly property real level: dev?.percentage ?? 0
     readonly property bool charging: dev?.state === UPowerDeviceState.Charging
     readonly property bool full: dev?.state === UPowerDeviceState.FullyCharged
-    readonly property color tone: charging || full ? Colours.coolant : level < 0.15 ? Colours.accent : level < 0.3 ? Colours.hazard : Colours.uranium
+    readonly property color tone: !hasBattery ? Colours.uranium : charging || full ? Colours.coolant : level < 0.15 ? Colours.accent : level < 0.3 ? Colours.hazard : Colours.uranium
+    readonly property color outputTone: Generator.reading ? Colours.uranium : Colours.engraving
 
     title: "Power Supply"
     tag: UPower.onBattery ? "ISLAND MODE" : "GRID"
@@ -32,10 +41,12 @@ Panel {
     }
 
     ColumnLayout {
-        width: 320
+        width: 340
         spacing: 12
 
+        // ---- the battery ---------------------------------------------------
         RowLayout {
+            visible: root.hasBattery
             Layout.fillWidth: true
             spacing: 14
 
@@ -49,7 +60,7 @@ Panel {
                     SevenSegment {
                         height: 46
                         width: implicitWidth
-                        text: String(Math.round(root.level * 100)).padStart(3, " ")
+                        text: Alarms.lampTest ? "888" : String(Math.round(root.level * 100)).padStart(3, " ")
                         color: Colours.lit(root.tone)
                         glow: 9
                     }
@@ -87,6 +98,7 @@ Panel {
         }
 
         RodBar {
+            visible: root.hasBattery
             Layout.fillWidth: true
             Layout.preferredHeight: 10
             cells: 24
@@ -95,14 +107,11 @@ Panel {
         }
 
         GridLayout {
+            visible: root.hasBattery
             Layout.fillWidth: true
             columns: 3
             columnSpacing: 10
 
-            Stat {
-                label: "DRAW"
-                value: Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W"
-            }
             Stat {
                 label: "ENERGY"
                 value: (root.dev?.energy ?? 0).toFixed(1) + " / " + (root.dev?.energyCapacity ?? 0).toFixed(0) + " Wh"
@@ -111,6 +120,196 @@ Panel {
                 label: "HEALTH"
                 value: root.dev?.healthSupported ? Math.round(root.dev.healthPercentage) + "%" : "—"
             }
+            Stat {
+                label: root.charging ? "CHARGING AT" : "BUS"
+                value: root.charging ? Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W" : UPower.onBattery ? "BATTERY" : "GRID"
+            }
+        }
+
+        Divider {
+            visible: root.hasBattery
+            Layout.fillWidth: true
+        }
+
+        // ---- the generator: what the machine draws -------------------------
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Txt {
+                    text: "GROSS OUTPUT"
+                    label: true
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Display {
+                    padX: 10
+                    padY: 7
+
+                    Row {
+                        spacing: 6
+
+                        // a fixed field, so the figures don't shift as
+                        // they change: "  8.4", " 23.1", "117.0"
+                        SevenSegment {
+                            height: 40
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "888.8" : Generator.reading ? Generator.watts.toFixed(1).padStart(5, " ") : "  -.-"
+                            color: Colours.lit(root.outputTone)
+                            glow: 8
+                        }
+                        Txt {
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 2
+                            text: "MWe"
+                            color: Colours.displayText
+                            font.pixelSize: Tokens.font.small
+                            font.weight: Font.Bold
+                        }
+                    }
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    text: Generator.sourceName
+                    label: true
+                    color: Generator.reading ? Colours.label : Colours.hazard
+                    font.pixelSize: Tokens.font.tiny - 1
+                    font.letterSpacing: 1
+                    elide: Text.ElideRight
+                }
+            }
+
+            Item {
+                implicitWidth: 112
+                implicitHeight: 110
+
+                ArcGauge {
+                    id: dial
+
+                    property real shown: Generator.watts
+
+                    width: 112
+                    height: 96
+                    value: shown
+                    to: Generator.scale
+                    // no limit to mark: the scale follows the peak
+                    warn: Generator.scale * 2
+                    color: Colours.uranium
+                    warnColor: Colours.hazard
+                    trackColor: Colours.surface1
+                    tickColor: Colours.overlay0
+                    needleColor: Colours.bright
+                    hubColor: Colours.accent
+                    lineWidth: 4
+
+                    Behavior on shown {
+                        Anim {
+                            duration: 900
+                        }
+                    }
+                }
+                Txt {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: dial.height - 2
+                    text: "0 – " + Generator.scale + " W"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny - 1
+                    font.letterSpacing: 0.5
+                }
+            }
+        }
+
+        // nothing to read on mains: say so
+        Txt {
+            visible: !Generator.reading
+            Layout.fillWidth: true
+            text: root.hasBattery ? "On the grid the wattmeter has nothing to read: the battery meters the plant only while it discharges." : "No wattmeter this machine will let the shell read."
+            color: Colours.label
+            font.pixelSize: Tokens.font.tiny
+            wrapMode: Text.WordWrap
+        }
+
+        StripChart {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 56
+            capacity: Generator.traceCapacity
+            lo: 0
+            hi: Generator.scale
+            samples: Generator.trace
+            filled: true
+            color: Colours.lit(Colours.uranium)
+            penColor: Colours.lit(Colours.hazard)
+            gridColor: Colours.displayGrid
+            backgroundColor: Colours.display
+            borderColor: Colours.displayEdge
+            gridRows: 3
+            nominal: Generator.mean
+            nominalColor: Colours.alpha(Colours.displayText, 0.35)
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 3
+            columnSpacing: 10
+
+            Stat {
+                label: "PEAK"
+                value: Generator.metered > 0 ? Generator.peak.toFixed(1) + " W" : "—"
+            }
+            Stat {
+                label: "MEAN"
+                value: Generator.metered > 0 ? Generator.mean.toFixed(1) + " W" : "—"
+            }
+            Stat {
+                label: "GENERATED"
+                value: Generator.metered > 0 ? (Generator.energy < 10 ? Generator.energy.toFixed(2) : Generator.energy.toFixed(1)) + " Wh" : "—"
+            }
+        }
+
+        // the parts that meter themselves (RAPL zones, a GPU)
+        ColumnLayout {
+            visible: Generator.meter.parts.length > 0
+            Layout.fillWidth: true
+            spacing: 4
+
+            Repeater {
+                model: Generator.meter.parts
+
+                RowLayout {
+                    id: partRow
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Txt {
+                        Layout.preferredWidth: 86
+                        text: partRow.modelData.name
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: 1
+                        elide: Text.ElideRight
+                    }
+                    RodBar {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 6
+                        cells: 24
+                        value: partRow.modelData.watts / Generator.scale
+                        colour: Colours.uranium
+                    }
+                    Txt {
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        text: partRow.modelData.watts.toFixed(1) + " W"
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+            }
         }
 
         Divider {
@@ -118,7 +317,7 @@ Panel {
         }
 
         Txt {
-            text: "OPERATING MODE"
+            text: "LOAD DISPATCH"
             label: true
             font.pixelSize: Tokens.font.tiny
         }
@@ -129,21 +328,21 @@ Panel {
 
             Mode {
                 profile: PowerProfile.PowerSaver
-                text: "SAVER"
-                icon: "energy_savings_leaf"
+                text: "BASE LOAD"
+                detail: "SAVER"
                 colour: Colours.uranium
             }
             Mode {
                 profile: PowerProfile.Balanced
-                text: "BALANCED"
-                icon: "balance"
+                text: "LOAD FOLLOW"
+                detail: "BALANCED"
                 colour: Colours.coolant
             }
             Mode {
                 visible: PowerProfiles.hasPerformanceProfile
                 profile: PowerProfile.Performance
-                text: "BOOST"
-                icon: "bolt"
+                text: "PEAKING"
+                detail: "BOOST"
                 colour: Colours.hazard
             }
         }
@@ -173,12 +372,12 @@ Panel {
 
         property int profile
         property string text
-        property string icon
+        property string detail
         property color colour
         readonly property bool active: PowerProfiles.profile === profile
 
         Layout.fillWidth: true
-        implicitHeight: 46
+        implicitHeight: 42
 
         Rectangle {
             anchors.fill: parent
@@ -188,20 +387,24 @@ Panel {
         }
         Column {
             anchors.centerIn: parent
-            spacing: 2
+            spacing: 3
 
-            Icon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: mode.icon
-                fill: mode.active ? 1 : 0
-                color: mode.active ? mode.colour : Colours.label
-            }
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: mode.text
                 label: true
-                color: mode.active ? mode.colour : Colours.engraving
+                color: mode.active ? mode.colour : Colours.label
                 font.pixelSize: Tokens.font.tiny
+                font.weight: Font.Bold
+                font.letterSpacing: 1
+            }
+            Txt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: mode.detail
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny - 2
+                font.letterSpacing: 1
             }
         }
         MouseArea {
