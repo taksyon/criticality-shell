@@ -157,7 +157,7 @@ opens.
 | Key | Default | What it does |
 |---|---|---|
 | `lock` | `["loginctl", "lock-session"]` | Locks the session when the built-in lock screen is off (`lock.enabled: false`). While it's on, the shell locks with its own screen and this command isn't used. |
-| `logout` | `["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\""]` | Logs out. |
+| `logout` | `["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"]` | Logs out, back to the login screen: `uwsm stop` under uwsm, else Hyprland's exit dispatcher (Lua config, then the legacy one). Not `loginctl terminate-session`: that kills the display manager's helper too, and SDDM reads the kill as a failed login and leaves the screen black. |
 | `suspend` | `["systemctl", "suspend"]` | Suspends. |
 | `hibernate` | `["systemctl", "hibernate"]` | Hibernates. |
 | `reboot` | `["systemctl", "reboot"]` | Reboots. |

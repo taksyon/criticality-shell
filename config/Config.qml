@@ -165,7 +165,11 @@ Singleton {
 
             property JsonObject session: JsonObject {
                 property list<string> lock: ["loginctl", "lock-session"]
-                property list<string> logout: ["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\""]
+                // Stop the compositor so the display manager's session ends
+                // cleanly. Not `loginctl terminate-session`: that SIGTERMs
+                // sddm-helper too, SDDM takes its exit as a failed login and
+                // never restarts the greeter (black screen).
+                property list<string> logout: ["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"]
                 property list<string> suspend: ["systemctl", "suspend"]
                 property list<string> hibernate: ["systemctl", "hibernate"]
                 property list<string> reboot: ["systemctl", "reboot"]

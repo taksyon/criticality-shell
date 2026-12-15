@@ -228,7 +228,7 @@ explains every option; the defaults are:
   },
   "session": {
     "lock": ["loginctl", "lock-session"],
-    "logout": ["sh", "-c", "loginctl terminate-session \"$XDG_SESSION_ID\""],
+    "logout": ["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"],
     "suspend": ["systemctl", "suspend"],
     "hibernate": ["systemctl", "hibernate"],
     "reboot": ["systemctl", "reboot"],
