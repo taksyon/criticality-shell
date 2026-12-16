@@ -11,6 +11,8 @@ import qs.components
 // POWER SUPPLY: the battery and the generator on one panel.
 //   the charge on a 7-segment readout, a fuel track, time to empty or
 //   full, the energy held and the battery's health (where there is one);
+//   GRID INPUT while a USB-C charger feeds it: whether it speaks Power
+//   Delivery, and the watts, volts and amps of its contract;
 //   GROSS OUTPUT: the power the machine draws, read as the plant's
 //   electrical output, a megawatt to the watt (services/Generator.qml):
 //   the reading and what it covers, a dial, three minutes of trace, the
@@ -123,6 +125,29 @@ Panel {
             Stat {
                 label: root.charging ? "CHARGING AT" : "BUS"
                 value: root.charging ? Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W" : UPower.onBattery ? "BATTERY" : "GRID"
+            }
+        }
+
+        // the grid connection: the charger's contract with the port, where
+        // the port says (services/Charger.qml). What it offers, not what
+        // flows.
+        GridLayout {
+            visible: Charger.known
+            Layout.fillWidth: true
+            columns: 3
+            columnSpacing: 10
+
+            Stat {
+                label: "GRID INPUT"
+                value: Charger.kind
+            }
+            Stat {
+                label: "RATED"
+                value: Charger.watts > 0 ? Charger.watts.toFixed(Charger.watts < 100 ? 1 : 0).replace(/\.0$/, "") + " W" : "—"
+            }
+            Stat {
+                label: "CONTRACT"
+                value: Charger.watts > 0 ? `${Charger.volts.toFixed(1).replace(/\.0$/, "")} V · ${Charger.amps.toFixed(2).replace(/0$/, "")} A` : "—"
             }
         }
 

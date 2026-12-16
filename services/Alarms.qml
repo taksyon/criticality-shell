@@ -316,7 +316,7 @@ Singleton {
         // ... for long enough that it isn't the moment of plugging in
         property bool sustained: false
         // what the charger offers, where the port says (USB-C); 0 unknown
-        property real watts: 0
+        readonly property real watts: Charger.watts
         readonly property bool small: !UPower.onBattery && watts > 0 && watts < Config.alarms.chargerWatts
 
         key: "charger"
@@ -345,22 +345,6 @@ Singleton {
         running: charger.draining && !charger.sustained
         interval: 90000
         onTriggered: charger.sustained = true
-    }
-    Connections {
-        target: UPower
-
-        function onOnBatteryChanged(): void {
-            if (UPower.onBattery)
-                charger.watts = 0;
-            // the port takes a moment to settle on a contract
-            chargerSettle.restart();
-        }
-    }
-    Timer {
-        id: chargerSettle
-
-        interval: 5000
-        onTriggered: chargerProbe.go()
     }
     Tile {
         id: units
@@ -527,23 +511,6 @@ Singleton {
         }
     }
     Probe {
-        id: chargerProbe
-
-        // each USB supply that is feeding the machine: volts (now, else the
-        // most it offers) and the most amps, in µV and µA
-        command: ["sh", "-c", "for d in /sys/class/power_supply/*; do [ \"$(cat $d/type 2>/dev/null)\" = USB ] && [ \"$(cat $d/online 2>/dev/null)\" = 1 ] || continue; echo \"$(cat $d/voltage_now 2>/dev/null || echo 0) $(cat $d/voltage_max 2>/dev/null || echo 0) $(cat $d/current_max 2>/dev/null || echo 0)\"; done"]
-        onDone: (text, code) => {
-            let watts = 0;
-            for (const line of text.split("\n")) {
-                const [now, max, amps] = line.trim().split(/\s+/).map(Number);
-                const w = ((now || max || 0) * (amps || 0)) / 1e12;
-                if (w > watts)
-                    watts = w;
-            }
-            charger.watts = watts;
-        }
-    }
-    Probe {
         id: volumeProbe
 
         // GNU df; one line per device, so a btrfs or bind mount counts once
@@ -671,8 +638,6 @@ Singleton {
             userUnitsProbe.go();
             journalProbe.go();
             volumeProbe.go();
-            if (Config.alarms.chargerWatts > 0 && !UPower.onBattery)
-                chargerProbe.go();
             restartProbe.go();
             // SMART moves slowly: every thirtieth round
             if (root.rounds % 30 === 0)

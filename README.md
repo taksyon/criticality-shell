@@ -511,7 +511,13 @@ while the core monitor or the panel is open.
 
 The battery rod's panel is the battery and the generator together. At the
 top, the charge on a seven-segment readout, a fuel track, the time left (or
-to full), the energy held and the battery's health. Under it, GROSS OUTPUT:
+to full), the energy held and the battery's health. While a USB-C charger
+feeds the machine, GRID INPUT says what kind it is (USB-C PD, PD PPS, or
+plain USB-C without Power Delivery) and the contract it agreed with the
+port: the watts it is rated to give, at how many volts and amps. That is
+what the charger offers, not a measurement: laptops don't meter their own
+input, so what actually flows shows only as the battery's charging rate.
+Under it, GROSS OUTPUT:
 the power the machine draws, read as the plant's electrical output, a
 megawatt to the watt, with what the reading covers, a dial, three minutes
 of trace, and the peak, mean and energy since the shell started. Then LOAD
