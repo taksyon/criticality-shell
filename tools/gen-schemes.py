@@ -53,7 +53,8 @@ so every gauge still reads the same way.
 
 Every scheme also has a display: the smoked glass in front of a clock's
 digits, a counter or a chart. It stays dark in every scheme, as it does in
-a real control room, and carries its own lit colours (`display*`); on the
+a real control room (on the light ones dark for the plate around it, not
+black: see glass()), and carries its own lit colours (`display*`); on the
 light scheme those are the same hues as the printed legends, lit.
 
 Every role the dark scheme has is written, in its order; the Material
@@ -94,6 +95,18 @@ def luminance(h):
 def contrast(a, b):
     la, lb = sorted((luminance(a), luminance(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
+
+
+# A light scheme's display glass is dark relative to its plates: near-black
+# glass on a pale plate is a hole in it. The glass, its bezel and its grid
+# start near black and are lifted this far towards the frame's colour, so a
+# paler scheme gets paler glass. (services/Colours.qml does the same for a
+# scheme of your own that names no display colours.)
+GLASS_LIFT = 0.15
+
+
+def glass(dark, frame):
+    return mix(dark, frame, GLASS_LIFT)
 
 
 LAMPS = ["red", "maroon", "pink", "peach", "yellow", "green", "teal", "sky",
@@ -175,13 +188,14 @@ PALETTES = {
         "lavender": "5f45b5",
         "rosewater": "5f4a12",  # Caesium
         "flamingo": "5f4b2e",   # Zircaloy
-        # the display: near-black glass in a graphite bezel, and the
-        # legends' hues lit behind it
-        "display": "15191b",
-        "displayEdge": "2b3033",
-        "displayGrid": "262b2e",
+        # the display: smoked glass in a graphite bezel, and the legends'
+        # hues lit behind it. Dark for this plate, not black: each is
+        # lifted GLASS_LIFT of the way to the frame (see glass())
+        "display": glass("15191b", "b9bdba"),
+        "displayEdge": glass("2b3033", "b9bdba"),
+        "displayGrid": glass("262b2e", "b9bdba"),
         "displayText": "d6dcd8",
-        "displayLabel": "8d9692",
+        "displayLabel": mix("8d9692", "ffffff", 0.12),
         "lit": {
             "red": "ff3d8f",    # Trefoil, lit
             "peach": "e8cf3a",  # Yellowcake

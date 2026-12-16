@@ -539,35 +539,13 @@ Item {
         }
     }
 
-    // The slot in the bottom frame: a lit strip with a glow above it, slowly
-    // breathing, brighter under the pointer. Click to open or shut; press and
-    // drag up to pull the plate out by hand.
-    Item {
-        id: handle
+    // The slot's face: the glow along the frame, the slot machined into it,
+    // the strip lit in it and its end stops. Drawn in the frame window, or
+    // (the same thing, see `afloat`) in a small window of its own over it.
+    component SlotFace: Item {
+        id: face
 
-        readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0
-        // breathes like a standby lamp, on the shared ambient tick (Pulse);
-        // a touch, a hover or the open plate holds it at a fixed level. Only
-        // the hand-over between the two eases: an animation fed by the
-        // breath itself would never settle, and redraw every frame.
-        readonly property real breath: on && !root.isOpen && Pulse.running ? Pulse.wave(3.5, 0.4, 0.75) : 0.55
-        readonly property bool holding: grip.pressed || root.dragging || grip.containsMouse || root.isOpen
-        property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : 0.55
-        property real hold: holding ? 1 : 0
-        readonly property real glow: !on ? 0 : hold * level + (1 - hold) * breath
-
-        Behavior on level {
-            NumberAnimation { duration: 160 }
-        }
-        Behavior on hold {
-            NumberAnimation { duration: 160 }
-        }
-
-        x: root.centreX - width / 2
-        y: root.frameEdge
-        // zero-sized when off, so the input mask lets the edge through
-        width: on ? 240 : 0
-        height: on ? root.thickness : 0
+        property real glow: 0
 
         // the glow, spread along the frame either side of the slot: a
         // radial fade kept inside the frame, so it never lies over the
@@ -575,12 +553,11 @@ Item {
         Shape {
             id: glowShape
 
-            visible: handle.on
             x: -50
             y: 0
-            width: handle.width + 100
-            height: handle.height
-            opacity: handle.glow
+            width: face.width + 100
+            height: face.height
+            opacity: face.glow
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
@@ -617,8 +594,7 @@ Item {
 
         // the slot machined into the frame, and the strip lit in it
         Rectangle {
-            visible: handle.on
-            anchors.centerIn: parent
+                        anchors.centerIn: parent
             width: parent.width - 40
             height: Math.min(4, parent.height - 2)
             color: Colours.surface0
@@ -629,17 +605,17 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 1
                 color: Colours.accent
-                opacity: 0.25 + 0.75 * handle.glow
+                opacity: 0.25 + 0.75 * face.glow
             }
         }
         // end stops either side of the slot
         Repeater {
-            model: handle.on ? 2 : 0
+            model: 2
 
             Rectangle {
                 required property int index
 
-                x: index === 0 ? 12 : handle.width - 16
+                x: index === 0 ? 12 : face.width - 16
                 anchors.verticalCenter: parent.verticalCenter
                 width: 4
                 height: 4
@@ -648,6 +624,65 @@ Item {
                 border.color: Colours.overlay0
                 border.width: 0.6
             }
+        }
+    }
+
+    // The slot breathes all the time, and anything that moves in the frame
+    // window has all of it redrawn (see Pulse). So while the frame is at
+    // rest the face is drawn by a window of its own, just big enough, laid
+    // over the same spot: the breathing redraws that and nothing else. It
+    // takes no input, so the grip below still gets the pointer. While the
+    // frame slides (fullscreen) the frame window draws the face itself.
+    readonly property var win: QsWindow.window
+    readonly property bool afloat: handle.on && !!win && win.frameReveal === 1 && Pulse.running
+
+    AmbientWindow {
+        over: root.win
+        rect: Qt.rect(handle.x - 50, handle.y, handle.width + 100, handle.height)
+
+        SlotFace {
+            x: 50
+            width: handle.width
+            height: handle.height
+            visible: root.afloat
+            glow: handle.glow
+        }
+    }
+
+    // The slot in the bottom frame: a lit strip with a glow above it, slowly
+    // breathing, brighter under the pointer. Click to open or shut; press and
+    // drag up to pull the plate out by hand.
+    Item {
+        id: handle
+
+        readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0
+        // breathes like a standby lamp, on the shared ambient tick (Pulse);
+        // a touch, a hover or the open plate holds it at a fixed level. Only
+        // the hand-over between the two eases: an animation fed by the
+        // breath itself would never settle, and redraw every frame.
+        readonly property real breath: on && !root.isOpen && Pulse.running ? Pulse.wave(3.5, 0.4, 0.75) : 0.55
+        readonly property bool holding: grip.pressed || root.dragging || grip.containsMouse || root.isOpen
+        property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : 0.55
+        property real hold: holding ? 1 : 0
+        readonly property real glow: !on ? 0 : hold * level + (1 - hold) * breath
+
+        Behavior on level {
+            NumberAnimation { duration: 160 }
+        }
+        Behavior on hold {
+            NumberAnimation { duration: 160 }
+        }
+
+        x: root.centreX - width / 2
+        y: root.frameEdge
+        // zero-sized when off, so the input mask lets the edge through
+        width: on ? 240 : 0
+        height: on ? root.thickness : 0
+
+        SlotFace {
+            anchors.fill: parent
+            visible: handle.on && !root.afloat
+            glow: handle.glow
         }
 
         MouseArea {

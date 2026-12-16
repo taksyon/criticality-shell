@@ -50,6 +50,20 @@ Item {
         breath = 0.85 + 0.15 * Math.sin(clock * 2 * Math.PI / 5.2);
     }
 
+    // carry on from where another view of the core had got to (the bar's
+    // core changes hands between two of them, see CoreLogo)
+    property alias dialAngle: dial.rotation
+    property alias bandAngle: band.rotation
+
+    function adopt(other: var): void {
+        clock = other.clock;
+        frames = other.frames;
+        frame = other.frame;
+        breath = other.breath;
+        dialAngle = other.dialAngle;
+        bandAngle = other.bandAngle;
+    }
+
     FrameAnimation {
         running: root.moving && root.fluid
         onTriggered: root.advance(frameTime)

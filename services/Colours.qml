@@ -170,11 +170,18 @@ Singleton {
     // display, displayEdge, ... displayRed (see the bundled ones); a scheme
     // without them gets the dark scheme's glass and lamps when it's light,
     // and its own plate and lamps when it's dark.
-    readonly property color display: pick("display", isLight ? "#121514" : crust)
-    readonly property color displayEdge: pick("displayEdge", isLight ? "#383e37" : edge)
-    readonly property color displayGrid: pick("displayGrid", isLight ? "#232825" : surface0)
+    //
+    // On a light scheme the glass is dark for the plate around it, not
+    // black (black glass on a pale plate is a hole in it): near-black,
+    // lifted glassLift of the way to the frame's colour, so the paler the
+    // scheme the paler its glass. The bundled schemes are made the same
+    // way (tools/gen-schemes.py).
+    readonly property real glassLift: 0.15
+    readonly property color display: pick("display", isLight ? mix("#121514", crust, glassLift) : crust)
+    readonly property color displayEdge: pick("displayEdge", isLight ? mix("#383e37", crust, glassLift) : edge)
+    readonly property color displayGrid: pick("displayGrid", isLight ? mix("#232825", crust, glassLift) : surface0)
     readonly property color displayText: pick("displayText", isLight ? "#d4dad2" : text)
-    readonly property color displayLabel: pick("displayLabel", isLight ? "#8a9388" : subtext0)
+    readonly property color displayLabel: pick("displayLabel", isLight ? "#98a096" : subtext0)
     readonly property color displayAccent: pick("displayRed", isLight ? "#ff474c" : accent)
     readonly property color displayHazard: pick("displayYellow", isLight ? "#ffb547" : hazard)
     readonly property color displayCoolant: pick("displayTeal", isLight ? "#4fd8c4" : coolant)
@@ -193,6 +200,11 @@ Singleton {
                 return to;
         // anything else keeps its hue, lifted to read on the glass
         return c.hslLightness < 0.62 ? Qt.hsla(c.hslHue, c.hslSaturation, 0.68, c.a) : c;
+    }
+
+    // `a` taken `t` of the way to `b`
+    function mix(a: color, b: color, t: real): color {
+        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
     }
 
     function alpha(c: color, a: real): color {

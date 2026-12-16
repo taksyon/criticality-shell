@@ -108,11 +108,11 @@ success 355f14
 onSuccess ffffff
 successContainer 97a391
 onSuccessContainer 213515
-display 15191b
-displayEdge 2b3033
-displayGrid 262b2e
+display 2e3233
+displayEdge 404547
+displayGrid 3c4143
 displayText d6dcd8
-displayLabel 8d9692
+displayLabel 9ba39f
 displayRed ff3d8f
 displayPeach e8cf3a
 displayYellow ff8a2a

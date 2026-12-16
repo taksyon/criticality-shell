@@ -108,11 +108,11 @@ success 4d8a00
 onSuccess f6ffe8
 successContainer d6e8bd
 onSuccessContainer 1f3a00
-display 121514
-displayEdge 383e37
-displayGrid 232825
+display 323533
+displayEdge 525851
+displayGrid 404542
 displayText d4dad2
-displayLabel 8a9388
+displayLabel 98a096
 displayRed ff474c
 displayPeach ff8f4a
 displayYellow ffb547
