@@ -59,6 +59,7 @@ Item {
             gone = true;
             swiping = false;
             travel = width;
+            Sounds.play("dismiss");
             Notifs.dismiss(entry);
         }
     }
@@ -132,8 +133,10 @@ Item {
         onClicked: m => {
             if (m.button === Qt.LeftButton)
                 root.entry.activate();
-            else
+            else {
+                Sounds.play("dismiss");
                 Notifs.dismiss(root.entry);
+            }
         }
         // sideways is a swipe; up and down scroll the log under it
         onWheel: w => {
@@ -215,7 +218,10 @@ Item {
                 anchors.margins: -4
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Notifs.dismiss(root.entry)
+                onClicked: {
+                    Sounds.play("dismiss");
+                    Notifs.dismiss(root.entry);
+                }
             }
         }
     }

@@ -56,6 +56,7 @@ Singleton {
         warned = passed;
         const rank = levels.indexOf(lowest);
         const alarm = rank >= levels.length - 2 && levels.length > 1;
+        Sounds.over("battery-low");
         Toasts.show(rank === levels.length - 1 && levels.length > 1 ? "Station blackout imminent" : alarm ? "Battery very low" : "Battery low", percent + "%" + timeLeft() + ". Connect the charger.", alarm ? "battery_alert" : "battery_low", alarm ? "error" : "warn", -1);
     }
 
@@ -70,6 +71,7 @@ Singleton {
     function trip(): void {
         critical = true;
         if (!actionName) {
+            Sounds.over("battery-critical");
             criticalToast = Toasts.show("Battery critical", percent + "%. Connect the charger now.", "battery_alert", "error", 0);
             return;
         }
@@ -80,6 +82,9 @@ Singleton {
 
     // the toast stays up; only its count changes
     function showCountdown(): void {
+        // at the trip, then every ten seconds of the count
+        if (countdown % 10 === 0)
+            Sounds.over("battery-critical");
         const message = actionName + " in " + countdown + " s. Connect the charger to stop it.";
         if (criticalToast && Toasts.toasts.includes(criticalToast))
             criticalToast.message = message;

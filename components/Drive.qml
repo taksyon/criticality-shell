@@ -1,5 +1,6 @@
 import QtQuick
 import qs.config
+import qs.services
 
 // Drives a drawer out and back: `target.reveal` runs 0 (shut) .. 1 (out) on
 // one of Tokens.anim.strokes when `open` changes, and is pulled back on the
@@ -13,6 +14,15 @@ Item {
     required property QtObject target
     property bool open: false
     property string stroke: "slide"
+    // what it sounds like going out and coming in: the stroke's own sound
+    // (assets/sounds) unless named; "" for none
+    property string soundOut: ({
+            slide: "slide",
+            servo: "servo",
+            stage: "drawer-out",
+            ram: "ram"
+        })[stroke] ?? "slide"
+    property string soundIn: "drawer-in"
     property QtObject kick: null
     property string axis: "x"
     property real outward: 1
@@ -42,6 +52,11 @@ Item {
             knockAt = -1;
         }
         knocked = false;
+        // the sounds are cut to a whole stroke: a short correction is silent
+        if (distance > 0.5) {
+            Sounds.stop(open ? soundIn : soundOut);
+            Sounds.move(open ? soundOut : soundIn);
+        }
         anim.start();
     }
 

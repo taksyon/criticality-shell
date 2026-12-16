@@ -58,6 +58,7 @@ Singleton {
         reg.recent = [e.emoji, ...reg.recent.filter(x => x !== e.emoji)].slice(0, recentMax);
         save();
         Quickshell.execDetached(["wl-copy", "--", text]);
+        Sounds.play("copy");
         if (insert && Config.emoji.type) {
             paste.terminal = terminalPattern.test(Hypr.activeClass());
             paste.restart();

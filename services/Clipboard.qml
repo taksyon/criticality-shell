@@ -68,6 +68,7 @@ Singleton {
         if (!e || copier.running)
             return;
         copier.paste = paste;
+        Sounds.play("copy");
         copier.command = ["sh", "-c", 'printf "%s" "$1" | cliphist decode | wl-copy', "sh", e.line];
         copier.running = true;
     }

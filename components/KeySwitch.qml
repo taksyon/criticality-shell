@@ -52,6 +52,9 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.toggled(!root.checked)
+        onClicked: {
+            Sounds.play(root.checked ? "lever-off" : "lever-on", 0.6);
+            root.toggled(!root.checked);
+        }
     }
 }

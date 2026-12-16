@@ -84,6 +84,9 @@ Item {
         hoverEnabled: true
         enabled: root.enabled
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        onClicked: {
+            Sounds.play("key-down", 0.7);
+            root.clicked();
+        }
     }
 }

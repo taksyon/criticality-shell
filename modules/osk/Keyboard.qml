@@ -22,6 +22,8 @@ Scope {
     // the screen it comes up on: the focused one when it opens
     property ShellScreen target: Quickshell.screens[0] ?? null
     property real reveal: Osk.shown ? 1 : 0
+    readonly property bool up: Osk.shown
+    onUpChanged: Sounds.move(up ? "slide" : "drawer-in", 0.8)
 
     function focusedScreen(): ShellScreen {
         const name = Hypr.focusedMonitor?.name;
@@ -543,6 +545,7 @@ Scope {
         readonly property color tone: spec.tone === "go" ? Colours.coolant : spec.tone === "mod" ? Colours.hazard : Colours.label
 
         function press(): void {
+            Sounds.play("key-down", 0.8);
             down = true;
             repeated = false;
             if (spec.repeat)

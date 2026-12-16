@@ -54,6 +54,7 @@ Scope {
         root.purpose = purpose;
         root.auto = auto;
         grabbed = flashed = false;
+        Sounds.play("freeze");
         // window rectangles for snapping come from lastIpcObject
         if (Hypr.available)
             Hyprland.refreshToplevels();
@@ -79,6 +80,7 @@ Scope {
         keptNow = Config.screenshot.autoSave && purpose !== "text";
         fromScreen = screen;
         const path = keptNow ? saver.newPath(Config.screenshot.directory) : saver.scratchPath();
+        Sounds.play("shutter");
         return saver.save(item, size, rect, path);
     }
 

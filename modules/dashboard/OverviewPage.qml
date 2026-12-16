@@ -364,7 +364,10 @@ Item {
                                 height: 34
                                 icon: "skip_previous"
                                 enabled: !!media.player?.canGoPrevious
-                                onClicked: media.player.previous()
+                                onClicked: {
+                                    Sounds.play("tape-seek");
+                                    media.player.previous();
+                                }
                             }
                             Key {
                                 width: 56
@@ -373,14 +376,20 @@ Item {
                                 lit: Players.playing
                                 lamp: Colours.coolant
                                 enabled: !!media.player?.canTogglePlaying
-                                onClicked: media.player.togglePlaying()
+                                onClicked: {
+                                    Sounds.play(media.player.isPlaying ? "tape-stop" : "tape-play");
+                                    media.player.togglePlaying();
+                                }
                             }
                             Key {
                                 width: 40
                                 height: 34
                                 icon: "skip_next"
                                 enabled: !!media.player?.canGoNext
-                                onClicked: media.player.next()
+                                onClicked: {
+                                    Sounds.play("tape-seek");
+                                    media.player.next();
+                                }
                             }
                         }
                     }

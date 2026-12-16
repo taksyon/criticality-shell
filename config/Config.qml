@@ -33,6 +33,7 @@ Singleton {
     readonly property alias logging: adapter.logging
     readonly property alias alarms: adapter.alarms
     readonly property alias osk: adapter.osk
+    readonly property alias sounds: adapter.sounds
 
     FileView {
         path: root.path
@@ -233,6 +234,28 @@ Singleton {
                 // a magnified key over the finger while it's down (never
                 // in a password field)
                 property bool preview: true
+            }
+
+            // panel sounds: switches, drawers, the annunciator's horn. They
+            // play on the default output as their own stream ("Criticality
+            // Shell sounds" in a mixer)
+            property JsonObject sounds: JsonObject {
+                property bool enabled: true
+                // 0..1, on top of the output's own volume
+                property real volume: 0.5
+                // sounds left out, by name or the start of one: "geiger"
+                // silences geiger-1..3, "toast" every toast. The names are
+                // the files in assets/sounds
+                property list<string> muted: []
+                // seconds the horn sounds for an alarm nobody acknowledges;
+                // 0 for no horn, -1 until it is acknowledged
+                property int horn: 6
+                // the radiation monitor clicks at each count while the core
+                // monitor is open
+                property bool geiger: true
+                // a directory of .wav files to play instead: one with the
+                // same name stands in for a bundled sound
+                property string directory: ""
             }
 
             property JsonObject session: JsonObject {

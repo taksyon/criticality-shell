@@ -327,6 +327,14 @@ explains every option; the defaults are:
     "layout": "us",             // XKB layout it types with
     "preview": true             // the key under your finger, shown above it
   },
+  "sounds": {
+    "enabled": true,            // panel sounds: switches, drawers, the horn
+    "volume": 0.5,              // 0..1, on top of the output's volume
+    "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
+    "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
+    "geiger": true,             // the radiation monitor clicks while the core monitor is open
+    "directory": ""             // your own .wav files; same name replaces a bundled sound
+  },
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
     "directory": ""             // where :wallpaper looks; "" is Wallpapers/ in your pictures
@@ -763,6 +771,25 @@ crit-shell ipc call osk input touch     # the touchscreen was used last; or keys
 crit-shell ipc call osk state           # what it knows, as JSON
 ```
 
+## Sounds
+
+The panels make the noises they look like they would (`sounds.enabled`,
+`sounds.volume`): keys and lever switches click, drawers run out to their
+stops, the dashboard drops on its rack onto a chock, popouts crackle in,
+and the lock's doors roll shut and seal. A step of volume or brightness and
+a change of workspace are a detent each. An alarm on the annunciator sounds
+the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
+chimes once; LAMP TEST buzzes. Toasts and notifications have a note each
+(none for held popups, unless critical), and the radiation monitor clicks
+at each count while the core monitor is open (`sounds.geiger`).
+
+Every sound is synthesised by `tools/gen-sounds.py` into `assets/sounds`,
+cut to the length of the motion it goes with; `--list` names them all.
+Leave any out with `sounds.muted` (`["geiger", "tick"]`), or put a `.wav`
+of the same name in `sounds.directory` to replace one. They are mixed into
+one PipeWire stream, opened at the first sound and paused when it's quiet,
+so they wake the output no more than a notification would.
+
 ## Cheatsheet
 
 OPERATING PROCEDURES, the card of key controls kept at the desk, comes up
@@ -1147,6 +1174,7 @@ awkward at:
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
 | `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
+| `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits

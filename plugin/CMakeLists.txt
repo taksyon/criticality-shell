@@ -13,6 +13,7 @@
 #   ProcessMonitor  the busiest processes, for the fuel channels
 #   PowerMeter    watts drawn, from the battery or RAPL
 #   InputMethod   the on-screen keyboard's input method and virtual keyboard
+#   SoundBoard    the panel sounds: WAV files mixed into one PipeWire stream
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -37,6 +38,7 @@ qt_add_qml_module(criticality
         src/procmonitor.h src/procmonitor.cpp
         src/powermeter.h src/powermeter.cpp
         src/inputmethod.h src/inputmethod.cpp
+        src/soundboard.h src/soundboard.cpp
 )
 
 find_package(PkgConfig REQUIRED)

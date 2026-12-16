@@ -368,7 +368,10 @@ Item {
                         width: 52
                         icon: "skip_previous"
                         enabled: !!root.player?.canGoPrevious
-                        onClicked: root.player.previous()
+                        onClicked: {
+                            Sounds.play("tape-seek");
+                            root.player.previous();
+                        }
                     }
                     Key {
                         width: 76
@@ -377,7 +380,10 @@ Item {
                         lit: Players.playing
                         lamp: Colours.coolant
                         enabled: !!root.player?.canTogglePlaying
-                        onClicked: root.player.togglePlaying()
+                        onClicked: {
+                            Sounds.play(root.player.isPlaying ? "tape-stop" : "tape-play");
+                            root.player.togglePlaying();
+                        }
                     }
                     Key {
                         width: 52
@@ -389,7 +395,10 @@ Item {
                         width: 52
                         icon: "skip_next"
                         enabled: !!root.player?.canGoNext
-                        onClicked: root.player.next()
+                        onClicked: {
+                            Sounds.play("tape-seek");
+                            root.player.next();
+                        }
                     }
 
                     Item {

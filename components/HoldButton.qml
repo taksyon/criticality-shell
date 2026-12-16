@@ -14,6 +14,9 @@ Item {
     property int holdMs: Config.session.holdMs
     property real progress: 0
 
+    // what it sounds like when the hold completes
+    property string sound: "hold-fire"
+
     signal activated
 
     implicitWidth: 250
@@ -27,6 +30,8 @@ Item {
         to: 1
         duration: root.holdMs * (1 - root.progress)
         onFinished: if (root.progress >= 1) {
+            Sounds.stop("hold-charge");
+            Sounds.play(root.sound);
             root.activated();
             drain.start();
         }
@@ -100,14 +105,17 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPressed: {
+            Sounds.play("hold-charge");
             drain.stop();
             fill.restart();
         }
         onReleased: if (root.progress < 1) {
+            Sounds.stop("hold-charge");
             fill.stop();
             drain.start();
         }
         onCanceled: {
+            Sounds.stop("hold-charge");
             fill.stop();
             drain.start();
         }

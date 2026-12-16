@@ -109,6 +109,7 @@ Panel {
         HoldButton {
             Layout.fillWidth: true
             label: "SCRAM"
+            sound: "scram"
             detail: "SHUT DOWN · HOLD"
             icon: "power_settings_new"
             accent: Colours.accent
@@ -120,6 +121,7 @@ Panel {
         HoldButton {
             Layout.fillWidth: true
             label: "TRIP & RESTART"
+            sound: "scram"
             detail: "REBOOT · HOLD"
             icon: "restart_alt"
             accent: Colours.accent
@@ -172,6 +174,7 @@ Panel {
         HoldButton {
             Layout.fillWidth: true
             label: "END SHIFT"
+            sound: "scram"
             detail: "LOG OUT · HOLD"
             icon: "logout"
             accent: Colours.hazard

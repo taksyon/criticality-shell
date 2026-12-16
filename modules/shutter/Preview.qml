@@ -53,6 +53,7 @@ Scope {
 
     function copy(): void {
         shutter.copy(path, false);
+        Sounds.play("copy");
         copied = true;
         copiedLamp.restart();
     }

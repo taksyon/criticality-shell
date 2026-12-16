@@ -28,6 +28,8 @@ Item {
     // shown a moment after it's wanted, so passing through an empty special
     // (or one whose window is still opening) doesn't flash it
     property bool shown: false
+    onShownChanged: if (shown)
+        Sounds.play("flap")
     onWantedChanged: {
         if (wanted)
             delay.restart();

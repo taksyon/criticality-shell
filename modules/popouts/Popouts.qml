@@ -67,6 +67,8 @@ Item {
         stroke.to = isOpen ? 1 : 0;
         const distance = Math.abs(stroke.to - stroke.from);
         if (isOpen) {
+            if (distance > 0.5)
+                Sounds.move("glitch", 0.7);
             stroke.duration = Math.max(60, Tokens.anim.popout * distance);
             stroke.easing.bezierCurve = Tokens.anim.popoutCurve;
         } else {

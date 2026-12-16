@@ -41,6 +41,7 @@ Singleton {
         const r = Object.assign({}, rodded);
         r[channel.pid] = true;
         rodded = r;
+        Sounds.over(force ? "rod-scram" : "rod-in");
         Logger.info("channels", `${force ? "SIGKILL" : "SIGTERM"} to ${channel.name} (${channel.pid})`);
         Toasts.show(force ? "Channel scrammed" : "Rod inserted", `${channel.name} (${channel.pid}) · ${force ? "SIGKILL" : "SIGTERM"}`, "vertical_align_bottom", force ? "warn" : "ok", -1);
         monitor.refresh();

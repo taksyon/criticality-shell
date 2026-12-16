@@ -81,6 +81,9 @@ Item {
             open(page, true);
     }
 
+    onTabChanged: if (isOpen)
+        Sounds.play("tab")
+
     onAvailableChanged: if (!available)
         close(true)
 
@@ -97,6 +100,12 @@ Item {
         stroke.to = isOpen ? 1 : 0;
         stroke.duration = Math.max(60, m.duration * Math.abs(stroke.to - stroke.from));
         stroke.easing.bezierCurve = m.curve;
+        // the rack, and the chock it lands on (or the latch it's pushed
+        // back into): cut to a whole stroke, so a reversal is silent
+        if (Math.abs(stroke.to - stroke.from) > 0.5) {
+            Sounds.stop(isOpen ? "lift" : "drop");
+            Sounds.move(isOpen ? "drop" : "lift");
+        }
         stroke.start();
     }
 

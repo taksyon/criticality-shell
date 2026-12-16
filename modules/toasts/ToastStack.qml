@@ -150,7 +150,10 @@ Item {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Toasts.dismiss(toast.modelData)
+                    onClicked: {
+                        Sounds.play("dismiss");
+                        Toasts.dismiss(toast.modelData);
+                    }
                 }
             }
 

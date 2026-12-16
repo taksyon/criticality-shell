@@ -15,6 +15,7 @@ Item {
 
     // the fuel channels fold out to the right, from their key
     property bool channelsOpen: false
+    onChannelsOpenChanged: Sounds.move(channelsOpen ? "tray-out" : "tray-in")
     // how far the tray is out past the panel's edge
     readonly property real reach: channelsOpen ? fold.width : 0
     property real shown: reach

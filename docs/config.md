@@ -34,6 +34,7 @@ The sections:
 - [emoji](#emoji): the emoji picker
 - [tools](#tools): the tool rack and its clipboard history
 - [osk](#osk): the on-screen keyboard
+- [sounds](#sounds): panel sounds and their volume
 - [wallpaper](#wallpaper): the wallpaper
 - [logging](#logging): the shell's log file
 - [alarms](#alarms): the annunciator board and what trips it
@@ -348,6 +349,24 @@ or two fingers on its keys, to move it.
 | `width` | `0.5` | How wide it is, as a share of the screen (at least 480 pixels). The keys grow with it, up to a limit. |
 | `layout` | `"us"` | The XKB layout of the keymap it types with. Characters it lacks, like é or €, are sent as text to the field instead. |
 | `preview` | `true` | Show the key under your finger above it, larger. Never shown in a password field. |
+
+## sounds
+
+Panel sounds: switches and keys, drawers and the dashboard dropping onto its
+chock, the annunciator's horn, the lock's doors. They play on the default
+output as a stream of their own ("Criticality Shell sounds" in a mixer),
+which exists only while something sounds. The files are in `assets/sounds`,
+written by `tools/gen-sounds.py`; `python3 tools/gen-sounds.py --list` says
+what each is for.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Play them. |
+| `volume` | `0.5` | How loud, 0 to 1, on top of the output's own volume. |
+| `muted` | `[]` | Sounds left out, by name or the start of one: `"geiger"` silences `geiger-1` to `geiger-3`, `"toast"` every toast, `"key"` the keys. |
+| `horn` | `6` | Seconds the horn sounds for an alarm nobody acknowledges. `0` is no horn, `-1` until it is acknowledged. Warnings only chime, once. |
+| `geiger` | `true` | The radiation monitor clicks at each count while the core monitor is open. |
+| `directory` | `""` | A directory of your own `.wav` files (16-bit or float, any rate). One named like a bundled sound, e.g. `drop.wav`, plays instead of it. `~` works. Read when the shell starts. |
 
 ## wallpaper
 

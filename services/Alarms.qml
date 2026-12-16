@@ -128,6 +128,13 @@ Singleton {
         t.latched = true;
         t.acked = false;
         t.since = Date.now();
+        // the horn for an alarm, a chime for a warning; either stands in
+        // for the toast's note
+        if (t.warn) {
+            Sounds.over("advisory");
+        } else {
+            Sounds.horn();
+        }
         // once the bindings have settled: the detail may trail the condition
         Qt.callLater(announce, t);
         save();
@@ -152,8 +159,11 @@ Singleton {
                 t.clearedAt = Date.now();
             n++;
         }
-        if (n > 0)
+        if (n > 0) {
+            Sounds.silence();
+            Sounds.play("ack");
             save();
+        }
         return n;
     }
 
@@ -169,8 +179,10 @@ Singleton {
             n++;
         }
         known = k;
-        if (n > 0)
+        if (n > 0) {
+            Sounds.play("reset");
             save();
+        }
         return n;
     }
 
@@ -198,6 +210,8 @@ Singleton {
 
     function pulseTest(): void {
         lampTest = true;
+        Sounds.stop("lamp-test");
+        Sounds.play("lamp-test");
         testOff.restart();
     }
 

@@ -59,6 +59,7 @@ Singleton {
         while (list.length > maxShown)
             list.shift();
         toasts = list;
+        Sounds.toast(t.level);
         return t;
     }
 

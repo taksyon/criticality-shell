@@ -47,6 +47,8 @@ Scope {
             return;
         }
         Logger.info("lock", "sealed");
+        Sounds.stop("door-open");
+        Sounds.move("door-close");
         consoleScreen = pickConsoleScreen();
         authenticator.reset();
         unsealing = false;
@@ -59,6 +61,8 @@ Scope {
         if (!lock.locked || unsealing)
             return;
         Logger.info("lock", "unsealed");
+        Sounds.stop("door-close");
+        Sounds.move("door-open");
         grant.stop();
         authenticator.disarm();
         unsealing = true;

@@ -1,0 +1,189 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Services.UPower
+import Criticality
+import qs.config
+
+// The panel sounds (assets/sounds, made by tools/gen-sounds.py): everything
+// that makes a noise calls play() here with a sound's name. Config.sounds
+// turns them off, down, or leaves some out.
+//
+// Nothing sounds for the first moments after the shell starts, while every
+// service reports its state as if it had just changed.
+Singleton {
+    id: root
+
+    readonly property bool on: Config.sounds.enabled && Config.sounds.volume > 0
+    property bool armed: false
+    // motion sounds are cut to the strokes' lengths; with animations off
+    // there is no stroke to go with
+    readonly property bool moving: Tokens.anim.speed > 0
+
+    function allowed(name: string): bool {
+        if (!on || !armed)
+            return false;
+        for (const m of Config.sounds.muted)
+            if (m && name.startsWith(m))
+                return false;
+        return true;
+    }
+
+    // the user's own file of that name, if they keep any
+    function board(name: string): SoundBoard {
+        return own.directory && own.has(name) ? own : bundled;
+    }
+
+    function play(name, gain, delayMs) {
+        if (allowed(name))
+            board(name).play(name, gain ?? 1, delayMs ?? 0);
+    }
+
+    function loop(name, gain) {
+        if (allowed(name))
+            board(name).loop(name, gain ?? 1);
+    }
+
+    function stop(name: string): void {
+        bundled.stop(name);
+        own.stop(name);
+    }
+
+    // a stroke's sound: only with animations on
+    function move(name, gain) {
+        if (moving)
+            play(name, gain);
+    }
+
+    // a sound that says what a toast is about to: the toast's own note
+    // (which follows, see toast()) stands down for it
+    property real toastQuietUntil: 0
+
+    function over(name, gain) {
+        toastQuietUntil = Date.now() + 200;
+        play(name, gain);
+    }
+
+    function toast(level: string): void {
+        Qt.callLater(() => {
+            if (Date.now() >= root.toastQuietUntil)
+                root.play("toast-" + level);
+        });
+    }
+
+    // the annunciator's horn: for Config.sounds.horn seconds, or until
+    // silenced (acknowledged)
+    function horn(): void {
+        const s = Config.sounds.horn;
+        if (s === 0)
+            return;
+        toastQuietUntil = Date.now() + 200;
+        loop("alarm");
+        if (s > 0) {
+            hornOff.interval = s * 1000;
+            hornOff.restart();
+        } else {
+            hornOff.stop();
+        }
+    }
+
+    function silence(): void {
+        hornOff.stop();
+        stop("alarm");
+    }
+
+    // one count on the radiation monitor's speaker (several in one reading
+    // are spread over it)
+    function count(n: int, overMs: int): void {
+        if (!Config.sounds.geiger)
+            return;
+        for (let i = 0; i < Math.min(n, 4); i++)
+            play("geiger-" + (1 + Math.floor(Math.random() * 3)), 0.7 + 0.3 * Math.random(), i === 0 ? 0 : 1 + Math.floor(Math.random() * overMs));
+    }
+
+    onOnChanged: if (!on) {
+        hornOff.stop();
+        bundled.stopAll();
+        own.stopAll();
+    }
+
+    SoundBoard {
+        id: bundled
+
+        directory: Assets.dir + "/sounds"
+        volume: root.on ? Config.sounds.volume : 0
+    }
+
+    SoundBoard {
+        id: own
+
+        directory: Config.sounds.directory.replace(/^~(?=\/|$)/, Quickshell.env("HOME"))
+        volume: root.on ? Config.sounds.volume : 0
+    }
+
+    Timer {
+        id: hornOff
+
+        onTriggered: root.stop("alarm")
+    }
+
+    Timer {
+        running: true
+        interval: 2500
+        onTriggered: {
+            root.volumeStep = Math.round(Audio.volume * 20);
+            root.lightStep = Math.round(Brightness.value * 20);
+            root.armed = true;
+        }
+    }
+
+    // the shell coming up (PowerOn), before the rest is let through
+    Component.onCompleted: if (on && !Config.sounds.muted.some(m => m && "power-on".startsWith(m)))
+        board("power-on").play("power-on")
+
+    // a detent for each step of the volume and the backlight (5% a step,
+    // however it was moved), and for each workspace along the rail
+    property int volumeStep: -1
+    property int lightStep: -1
+
+    Connections {
+        target: Audio
+
+        function onVolumeChanged(): void {
+            const step = Math.round(Audio.volume * 20);
+            if (step !== root.volumeStep && root.volumeStep >= 0)
+                root.play("tick");
+            root.volumeStep = step;
+        }
+    }
+
+    Connections {
+        target: Brightness
+
+        function onValueChanged(): void {
+            const step = Math.round(Brightness.value * 20);
+            if (step !== root.lightStep && root.lightStep >= 0)
+                root.play("tick");
+            root.lightStep = step;
+        }
+    }
+
+    Connections {
+        target: Hypr
+
+        function onFocusedWorkspaceChanged(): void {
+            root.play("tick", 0.8);
+        }
+    }
+
+    // the charger: a contactor either way
+    Connections {
+        target: UPower
+
+        function onOnBatteryChanged(): void {
+            if (UPower.displayDevice?.isLaptopBattery)
+                root.over(UPower.onBattery ? "charger-out" : "charger-in");
+        }
+    }
+}

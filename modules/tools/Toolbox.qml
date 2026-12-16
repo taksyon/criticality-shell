@@ -31,6 +31,8 @@ Item {
     required property real leftEdge
 
     property bool isOpen: false
+    onIsOpenChanged: if (!snap)
+        Sounds.move(isOpen ? "slide" : "drawer-in", 0.8)
     // "tools" or "clipboard"
     property string page: "tools"
     // the page it was opened on: Escape on the clipboard goes back only
@@ -201,8 +203,10 @@ Item {
             const hex = picked.text.trim().split("\n").pop() ?? "";
             if (code === 127)
                 Toasts.show("COLOUR PICK", "hyprpicker isn't installed", "colorize", "error", -1);
-            else if (/^#?[0-9a-f]{6,8}$/i.test(hex))
+            else if (/^#?[0-9a-f]{6,8}$/i.test(hex)) {
+                Sounds.over("copy");
                 Toasts.show("COLOUR " + hex.toUpperCase(), "On the clipboard", "colorize", "ok", -1);
+            }
         }
     }
 

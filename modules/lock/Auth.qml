@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import Criticality
 import qs.config
+import qs.services
 
 // The passkey and its check against PAM. Every lock surface types into the
 // one buffer here, so it doesn't matter which screen has the keyboard.
@@ -41,11 +42,14 @@ Scope {
     signal succeeded
     signal rejected
 
+    onRejected: Sounds.play(phase === "lockout" ? "lockout" : "auth-fail")
+
     function type(text: string): void {
         if (busy || phase === "lockout")
             return;
         if (phase === "rejected" || phase === "error")
             phase = "idle";
+        Sounds.play("passkey");
         buffer += text;
     }
 
@@ -126,6 +130,7 @@ Scope {
         message = "";
         cool.stop();
         phase = "granted";
+        Sounds.play("auth-ok");
         // whichever way in, the other check stops
         if (pam.active)
             pam.abort();

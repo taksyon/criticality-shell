@@ -30,6 +30,13 @@ Singleton {
 
     property int listeners: 0
 
+    property int lastLevel: 0
+    onLevelChanged: {
+        if (level > lastLevel)
+            Sounds.play("rad-alert");
+        lastLevel = level;
+    }
+
     // what the tube is exposed to, µSv/h
     readonly property real trueRate: background + 0.55 * Plant.activity * Plant.activity + (Plant.overTemp ? 8 : 0)
 
@@ -103,8 +110,13 @@ Singleton {
                 return;
 
             const n = root.poisson(root.trueRate * root.sensitivity * dt);
-            if (n > 0)
+            if (n > 0) {
                 root.counted(n);
+                // the speaker is on the monitor: heard while the core
+                // monitor is open
+                if (root.listeners > 0)
+                    Sounds.count(n, dt * 1000);
+            }
             // a survey meter's time constant: slow near background, where
             // the counts are sparse, quicker once the rate climbs
             const tau = root.cps < 5 ? 18 : root.cps < 50 ? 6 : 2;

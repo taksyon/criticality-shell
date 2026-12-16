@@ -241,7 +241,10 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.toggled(!root.checked)
+        onClicked: {
+            Sounds.play(root.checked ? "lever-off" : "lever-on");
+            root.toggled(!root.checked);
+        }
     }
 
     // a small label plate with a rivet at each end

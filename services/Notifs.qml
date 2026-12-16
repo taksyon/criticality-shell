@@ -88,6 +88,9 @@ Singleton {
             old.destroy(1000);
         }
         list = next;
+        // held popups are quiet too, but for a critical one
+        if (!silenced || e.critical)
+            Sounds.play("notify");
     }
 
     onLogOpenChanged: if (logOpen) {
