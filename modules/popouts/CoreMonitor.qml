@@ -18,9 +18,9 @@ Item {
     // how far the tray is out past the panel's edge
     readonly property real reach: channelsOpen ? fold.width : 0
     property real shown: reach
-    // what of it is past the drawer's plate, for Popouts: the plate stays
+    // what of it is past the panel, for Popouts: the drawer's plate stays
     // the panel's size and only the tray sticks out
-    readonly property rect overhang: Qt.rect(main.width, tray.y, tray.rim + shown, tray.height)
+    readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
 
     Behavior on shown {
         Anim {
@@ -64,16 +64,18 @@ Item {
     // The tray: a plate of its own, half the panel's height, that ejects
     // from the drawer's right edge like a disc drive's, level with the key
     // that works it. It is machined like the drawer (MachinedPlate) and
-    // braced into the drawer's edge with gussets the way the drawer is
+    // braced into the panel's edge with gussets the way the drawer is
     // braced into the bar, so the two read as one machine. Clipped at the
-    // drawer's edge: it comes out from inside.
+    // panel's edge: it comes out from inside, over the drawer's rim, so the
+    // two plates overlap there (starting at the rim's outer edge left the
+    // rim's keyed notch as a hole between them).
     Item {
         id: tray
 
         // the drawer's plate past the panel (Popouts' gap)
         readonly property real rim: Math.max(12, Config.border.thickness + 4)
 
-        x: main.width + rim
+        x: main.width
         y: Math.max(0, main.height - height - 6)
         width: fold.width
         height: fold.height
@@ -83,20 +85,22 @@ Item {
         MachinedPlate {
             id: fold
 
-            x: root.shown - width
+            // (never past the stop: the servo's rebound would pull it off
+            // the panel and show a gap)
+            x: Math.min(0, root.shown - width)
             edge: "left"
             gusset: 10
             cutStart: 14
             cutEnd: 8
             along: Math.max(Math.round(main.height / 2) - gusset * 2, foldLoader.height + 28)
-            out: 452
+            out: 452 + tray.rim
             accent: Colours.coolant
 
             // only while it's out: the list holds timers and hover state
             Loader {
                 id: foldLoader
 
-                x: 18
+                x: 18 + tray.rim
                 y: fold.gusset + 14
                 width: fold.width - x - 16
                 active: root.channelsOpen || root.shown > 0

@@ -446,6 +446,16 @@ Item {
             }
             return;
         }
+        // down in a command's results: h and l go sideways through the
+        // wallpapers, which are laid out in a grid; in the lists there is
+        // no sideways, so l chooses the row, as Return does
+        if (vimInList && commanding && (t === "h" || t === "l")) {
+            if (deck.view === "wallpaper")
+                deck.move(t === "l" ? count : -count, 0);
+            else if (k === Qt.Key_L)
+                launch(list.currentIndex);
+            return;
+        }
         // the rest edit or move on the line
         if (vimInList)
             return;
@@ -1178,7 +1188,7 @@ Item {
                             font.weight: Font.Bold
                         }
                         Txt {
-                            text: root.vimNormal ? "J K SELECT   I A EDIT   ↵ " + (root.commanding ? "RUN" : "LAUNCH") + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : root.vimKeys ? "↑↓ SELECT   ↵ LAUNCH   ESC NORMAL" : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
+                            text: root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   ↵ LAUNCH") + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : root.vimKeys ? "↑↓ SELECT   ↵ LAUNCH   ESC NORMAL" : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny

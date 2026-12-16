@@ -822,7 +822,9 @@ search line onto the first result and on down the list; `k` comes back up,
 and past the first result onto the line. On the line, the usual motions and
 edits work (`h l w b e 0 $`, `x D C dd cw`, `u`, counts). `i`, `a`, `I` or
 `A` puts the cursor back on the line to type, from anywhere; `/` starts a
-fresh search and `:` a command. Enter launches in either mode.
+fresh search and `:` a command. Enter launches in either mode. Down in a
+command's results, `h` and `l` step left and right through the wallpapers,
+and in the lists of commands and schemes `l` chooses the row, as Enter does.
 
 Open it with the global shortcut `criticality:launcher`,
 `crit-shell ipc call launcher toggle`, or from the lit slot in the

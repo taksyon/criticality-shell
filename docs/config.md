@@ -220,7 +220,7 @@ The app launcher, which rises from the bottom edge.
 | `shown` | `7` | How many rows of apps show before the list scrolls. |
 | `terminal` | `["xdg-terminal-exec"]` | The terminal that runs apps marked `Terminal=true`. The app's command is appended. |
 | `prefix` | `[]` | A command put in front of every launch. `["app2unit", "--"]` or `["uwsm", "app", "--"]` give each app its own systemd unit instead of running it under the shell's process. |
-| `vimKeys` | `false` | Vim keys. Escape goes to normal mode instead of closing (Escape again closes): `j` goes down into the results and `k` back up, past the first onto the search line; `gg`/`G` the first and last; `h l w b e 0 ^ $` move and `x X D C s S dd cc dw cw` edit the line, `u` undoes, and counts work (`3j`). `i a I A` type again, `/` starts a new search, `:` a command. Enter launches in either mode; the mode shows in the corner, as in Vim. |
+| `vimKeys` | `false` | Vim keys. Escape goes to normal mode instead of closing (Escape again closes): `j` goes down into the results and `k` back up, past the first onto the search line; `gg`/`G` the first and last; `h l w b e 0 ^ $` move and `x X D C s S dd cc dw cw` edit the line, `u` undoes, and counts work (`3j`). `i a I A` type again, `/` starts a new search, `:` a command. Enter launches in either mode; the mode shows in the corner, as in Vim. Down in a command's results, `h` and `l` step left and right through the wallpapers, and in the lists of commands and schemes `l` chooses the row, as Enter does. |
 
 ## lock
 
