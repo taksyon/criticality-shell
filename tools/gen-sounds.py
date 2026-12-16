@@ -280,9 +280,25 @@ def _(rng):
     return x
 
 
-@sound("slide", "a plate on good bearings, slowing into place with nothing to hit (strokes.slide): the level gauges", 0.34)
+@sound("slide", "a drawer run out on its runners, slowing to its stop (strokes.slide): the level gauges, the control panel", 0.36)
 def _(rng):
-    return fade(rub(rng, profile(STROKES["slide"], "decel"), lo=(250, 1100), hi=(1100, 6000)), 0.004, 0.03)
+    T = STROKES["slide"]
+    x = canvas(T + 0.07)
+    # away at once, then slowing the whole way, as the stroke does
+    u = np.linspace(0, 1, n_of(T))
+    v = np.minimum(1, u / 0.07) * (1 - u) ** 1.3
+    # the runners: a low rumble, and the box of the drawer sounding with it
+    put(x, (noise(rng, T, 140, 650) + 0.35 * noise(rng, T, 650, 2600)) * v)
+    put(x, 0.25 * ring(rng, T, [(185, 0.05, 1.0), (310, 0.04, 0.6)]))
+    # the rollers ticking over, further apart as it slows
+    pos = np.cumsum(v)
+    pos = pos / pos[-1] * 7
+    for k in range(1, 7):
+        i = int(np.searchsorted(pos, k))
+        put(x, click(rng, 260, 1500, 0.014, 0.9), i / SR, 0.22 * (0.3 + v[min(i, len(v) - 1)]))
+    # and the soft stop
+    put(x, knock(rng, 0.5, 0.07), T - 0.004, 0.3)
+    return x
 
 
 @sound("servo", "servo-positioned (strokes.servo): the launcher's plate driven out, settling a hair back", 0.36)
@@ -296,13 +312,13 @@ def _(rng):
     return x
 
 
-@sound("drop", "the dashboard dropped from overhead (strokes.drop): off the latch, falling, onto the chock", 0.55)
+@sound("drop", "the dashboard dropped from overhead (strokes.drop): off the latch, falling, onto the chock", 0.5)
 def _(rng):
     T = STROKES["drop"]
-    x = canvas(T + 0.14)
-    put(x, click(rng, 600, 3600), 0.0, 0.5)
-    put(x, rub(rng, profile(T, "accel"), lo=(200, 900), hi=(900, 4600)), 0.0, 0.5)
-    put(x, 0.3 * static(rng, T, 16, 1600, 7000) * profile(T, "accel"), 0.0)
+    x = canvas(T + 0.28)
+    put(x, click(rng, 600, 3600), 0.0, 0.4)
+    put(x, rub(rng, profile(T, "accel"), lo=(200, 900), hi=(900, 4600)), 0.0, 0.3)
+    put(x, 0.2 * static(rng, T, 16, 1600, 7000) * profile(T, "accel"), 0.0)
     put(x, chock(rng), T)
     return x
 
@@ -320,18 +336,14 @@ def clack(rng, weight=1.0, dur=0.12):
 
 
 def chock(rng):
-    """A plate landing on its chock: "ch", the scrape of it seating, and
-    "ock", the block taking it: hard and hollow, over in a moment. Then the
-    latch."""
-    x = canvas(0.14)
-    ch = noise(rng, 0.016, 2200, 7500) * np.linspace(0.3, 1, n_of(0.016)) ** 2
-    put(x, fade(ch, 0.001, 0.002), 0.0, 0.45)
-    put(x, clack(rng, 1.25), 0.014)
-    put(x, click(rng, 760, 3800, 0.014, 0.4), 0.062, 0.3)
-    return fade(x, 0.0004, 0.02)
+    """The dashboard seating on its chock: a hard rush cut off into nothing.
+    (It was the level gauges' slide before they got a drawer's; made from
+    that sound's own noise, so it is the same one.)"""
+    own = np.random.default_rng(zlib.crc32(b"slide"))
+    return fade(rub(own, profile(0.28, "decel"), lo=(250, 1100), hi=(1100, 6000)), 0.004, 0.03)
 
 
-@sound("chock", "the chock alone: the dashboard's bottom stop, for a drop that was dragged by hand", 0.55)
+@sound("chock", "the chock alone: the dashboard's bottom stop, for a drop that was dragged by hand", 0.4)
 def _(rng):
     return chock(rng)
 
@@ -539,41 +551,50 @@ def _(rng):
 
 # ---- toasts and notifications -----------------------------------------------
 
-@sound("toast-info", "a toast, for information: one soft note", 0.3)
-def _(rng):
-    return blip(0.24, 880)
+def burst(rng, dur, lo, hi, steps=6, floor=0.25):
+    """One word of static: what the toasts and notifications say."""
+    x = static(rng, dur, steps, lo, hi, floor)
+    return fade(x * np.exp(-tt(dur) / (dur * 0.6)), 0.001, dur * 0.25)
 
 
-@sound("toast-ok", "a toast, good news (charging, a rod inserted): two notes up", 0.32)
+@sound("toast-info", "a toast, for information: one short word of static", 0.24)
 def _(rng):
-    x = canvas(0.34)
-    put(x, blip(0.14, 660), 0.0)
-    put(x, blip(0.22, 880), 0.1)
+    return burst(rng, 0.07, 2000, 6000)
+
+
+@sound("toast-ok", "a toast, good news (charging, a rod inserted): two words, the second lighter", 0.26)
+def _(rng):
+    x = canvas(0.16)
+    put(x, burst(rng, 0.05, 1500, 4500), 0.0, 0.8)
+    put(x, burst(rng, 0.07, 3000, 9000), 0.08)
     return x
 
 
-@sound("toast-warn", "a toast, a warning: two notes down, firmer", 0.38)
+@sound("toast-warn", "a toast, a warning: two words, lower and harder", 0.32)
 def _(rng):
-    x = canvas(0.4)
-    put(x, blip(0.16, 740, soft=False), 0.0, 0.7)
-    put(x, blip(0.26, 554, soft=False), 0.13, 0.7)
+    x = canvas(0.24)
+    for at in (0.0, 0.12):
+        put(x, burst(rng, 0.09, 700, 2800, 5, 0.1), at)
+        put(x, click(rng, 300, 2400, 0.02, 0.8), at, 0.5)
     return x
 
 
-@sound("toast-error", "a toast, an error: the sounder, twice", 0.44)
+@sound("toast-error", "a toast, an error: three, harsh and close together", 0.38)
 def _(rng):
-    x = canvas(0.36)
-    for at in (0.0, 0.17):
-        put(x, fade(sounder(0.11, 880), 0.004, 0.025), at)
+    x = canvas(0.3)
+    for at in (0.0, 0.09, 0.18):
+        b = static(rng, 0.065, 9, 450, 2400, 0.0) + 0.5 * static(rng, 0.065, 9, 2400, 7000, 0.0)
+        put(x, fade(b, 0.001, 0.006), at)
+        put(x, clack(rng, 0.8, 0.04), at, 0.35)
     return x
 
 
-@sound("notify", "a notification arriving: a line printed, then a note", 0.34)
+@sound("notify", "a notification arriving: a line printed, and a word of static", 0.28)
 def _(rng):
-    x = canvas(0.42)
+    x = canvas(0.24)
     for i in range(5):
-        put(x, snap(rng, 3400, 1500, 0.012), 0.022 * i + rng.uniform(0, 0.004), 0.45)
-    put(x, blip(0.28, 784), 0.12)
+        put(x, click(rng, 600, 4000, 0.012, 0.3), 0.02 * i + rng.uniform(0, 0.004), 0.5)
+    put(x, burst(rng, 0.1, 1800, 7000, 8), 0.12)
     return x
 
 
