@@ -531,7 +531,8 @@ because the power went, it froze or the battery ran flat. The shell's
 the machine has booted since), so it needs `logging.enabled`. A shell that
 crashed or was killed doesn't count. The sign also gives the date of the
 last one and the longest run on record, and the next start after one trips
-UNPLANNED SHUTDOWN on the annunciator. The record is kept in
+UNPLANNED SHUTDOWN on the annunciator (ACK it and it can be RESET at
+once: it reports something over). The record is kept in
 `$XDG_STATE_HOME/criticality/safety.json`.
 
 ## Dashboard
@@ -1112,7 +1113,9 @@ in the runtime directory and are gone after one. It holds:
   hangs.
 
 Each start writes a line with the kernel's boot id, the one
-`journalctl --list-boots` shows. If the session before never wrote its stop,
+`journalctl --list-boots` shows, and each end a stop line: on quitting, and
+on SIGTERM, SIGINT or SIGHUP (how a logout or shutdown ends the shell). If
+the session before never wrote its stop,
 the new one says so, when it last wrote, and whether the machine went down
 with it (a new boot) or only the shell (killed or crashed).
 

@@ -29,7 +29,8 @@ Singleton {
     property int trips: 0
     // the longest run so far, in days
     property int best: 0
-    // this session came up after one: true for a minute, for the annunciator
+    // this session came up after one: true for a minute, or until the
+    // annunciator's window is acknowledged
     property bool tripped: false
 
     property bool loaded: false

@@ -88,6 +88,9 @@ Singleton {
         property real since: 0
         property real clearedAt: 0
 
+        // for a window that reports something that happened, not something
+        // that is: seen is over, so RESET can follow ACK at once
+        signal acknowledged
         readonly property bool inService: fitted && Config.alarms.enabled && !Config.alarms.disabled.includes(key)
         readonly property bool on: inService && active
         // 0 dark · 1 flashing fast (first out) · 2 flashing · 3 steady · 4 cleared, waiting for RESET
@@ -155,6 +158,7 @@ Singleton {
             t.acked = true;
             t.firstOut = false;
             t.ackedLevel = t.level;
+            t.acknowledged();
             if (!t.on && t.clearedAt <= 0)
                 t.clearedAt = Date.now();
             n++;
@@ -296,6 +300,7 @@ Singleton {
         legend: "UNPLANNED\nSHUTDOWN"
         what: "The machine went down without shutting down"
         active: Safety.tripped
+        onAcknowledged: Safety.tripped = false
         detail: active && Safety.lastTrip > 0 ? "last seen " + Qt.formatDateTime(new Date(Safety.lastTrip), "d MMM hh:mm") : ""
     }
     Tile {

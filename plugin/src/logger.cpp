@@ -22,6 +22,7 @@
 #include <vector>
 
 #include <cerrno>
+#include <csignal>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -258,6 +259,76 @@ public:
         m_beat = m_lastTick;
         QObject::connect(app, &QCoreApplication::aboutToQuit, app, [this] { stop(); });
         m_watchdog = std::thread([this] { watch(); });
+        watchSignals();
+    }
+
+    // ---- being told to go: SIGTERM is how a shell usually ends (the
+    // session stopping at logout or shutdown, a restart's pkill), and by
+    // default it kills the process where it stands, with no aboutToQuit.
+    // Without the stop line every shutdown would read as the machine
+    // going down under the shell. So: the handler passes the signal to a
+    // thread, which logs the stop and lets the signal do what it would have.
+
+    static inline int signalPipe[2] = {-1, -1};
+
+    static void onSignal(int sig)
+    {
+        const int saved = errno;
+        const unsigned char byte = static_cast<unsigned char>(sig);
+        if (::write(signalPipe[1], &byte, 1) < 0) {
+            // nobody to tell: go at once
+            ::signal(sig, SIG_DFL);
+            ::raise(sig);
+        }
+        errno = saved;
+    }
+
+    void watchSignals()
+    {
+        if (::pipe2(signalPipe, O_CLOEXEC) != 0)
+            return;
+        bool any = false;
+        for (const int sig : {SIGTERM, SIGINT, SIGHUP}) {
+            // only where nothing else has taken the signal over
+            struct sigaction old {};
+            if (::sigaction(sig, nullptr, &old) != 0 || (old.sa_flags & SA_SIGINFO) || old.sa_handler != SIG_DFL)
+                continue;
+            struct sigaction act {};
+            act.sa_handler = &Sink::onSignal;
+            sigemptyset(&act.sa_mask);
+            act.sa_flags = SA_RESTART;
+            any = ::sigaction(sig, &act, nullptr) == 0 || any;
+        }
+        if (!any)
+            return;
+        std::thread([this] {
+            unsigned char byte = 0;
+            ssize_t n;
+            while ((n = ::read(signalPipe[0], &byte, 1)) < 0 && errno == EINTR) {
+            }
+            if (n != 1)
+                return;
+            const int sig = byte;
+            // never wait long for the lock: going is what matters
+            std::unique_lock lock(m_mutex, std::defer_lock);
+            for (int i = 0; i < 100 && !lock.try_lock(); ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            if (lock.owns_lock()) {
+                if (m_fd >= 0) {
+                    flushRepeatsLocked();
+                    noteDroppedLocked();
+                    writeLineLocked(Info, QStringLiteral("log"),
+                                    QStringLiteral("==== stop pid=%1 signal=%2")
+                                        .arg(QCoreApplication::applicationPid())
+                                        .arg(sig));
+                    writeOutLocked();
+                    closeLocked();
+                }
+                lock.unlock();
+            }
+            ::signal(sig, SIG_DFL);
+            ::kill(::getpid(), sig);
+        }).detach();
     }
 
     void flush()
