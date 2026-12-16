@@ -124,7 +124,7 @@ The package bundles the plugin, and points the shell at DejaVu Sans Mono,
 DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
-calculator's sums) and `satty` (the screenshot editor) for the shell to run, and for the tool rack `cliphist`,
+calculator's sums), libvterm (the terminal tray's screen) and `satty` (the screenshot editor) for the shell to run, and for the tool rack `cliphist`,
 `hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
@@ -132,8 +132,8 @@ clipboard history ([Tool rack](#tool-rack)).
 ### Other distributions
 
 You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client
-module), PipeWire, libxkbcommon and wayland (all with their development
-headers), wayland-scanner, CMake, Ninja, pkg-config, and the
+module), PipeWire, libxkbcommon, wayland and libvterm 0.3 (all with their
+development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 [Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
 and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
@@ -312,6 +312,13 @@ explains every option; the defaults are:
   "calculator": {
     "enabled": true,            // the keypad out of the right frame; sums by bc
     "handle": true              // the lit slot in the right frame, below the gauges
+  },
+  "terminal": {
+    "enabled": true,            // the tray under the dashboard
+    "columns": 80, "rows": 18,  // its grid; the rows give way on a short screen
+    "fontSize": 13,             // px, before appearance.fontScale
+    "shell": "",                // what it runs; "" is $SHELL
+    "scrollback": 2000          // lines kept above the screen
   },
   "toasts": {
     "enabled": true, "timeout": 5000,   // short messages from the bottom edge
@@ -586,6 +593,36 @@ On a touchpad, swipe two fingers left or right over it to turn the page
 (fingers left for the next one), one page per swipe, once the swipe has gone
 `dashboard.swipeDistance` px. This assumes natural scrolling, the touchpad
 default, since Hyprland doesn't tell the shell.
+
+### Terminal tray
+
+The key at the right of the selector (`terminal`) ejects a tray from under
+the plate, the way the fuel channels fold out of the core monitor: a
+terminal, 80 by 18 unless `terminal.columns` / `terminal.rows` say otherwise,
+running your `$SHELL` (or `terminal.shell`). `crit-shell ipc call terminal
+toggle`, the global shortcut `criticality:terminal` and the launcher's
+`:term` bring the dashboard down with the tray already out.
+
+While it's out the keyboard is the terminal's, Esc included (so vim works):
+raise the dashboard with its shortcut or a click elsewhere, or push the tray
+back with its key. It goes back in with the dashboard, and the session is
+kept: the shell, its history and whatever was running are there the next
+time, until you `exit` (which puts the tray away; the next time starts a new
+one) or the shell restarts. With the plate locked, a click elsewhere hands
+the keyboard back to your windows and leaves the tray out; a click in the
+terminal takes it again. Each screen's dashboard has its own session.
+
+It is a terminal of the shell's own (the plugin's `Terminal`: a pty, and
+libvterm for the screen), so it speaks xterm's language (`TERM` is
+`xterm-256color`): colours to 24 bits, the alternate screen, mouse reporting,
+bracketed paste, and scrollback (`terminal.scrollback` lines; the wheel or
+Shift+PageUp/PageDown). Drag to select, or double click a word: that is the
+primary selection, for a middle click or Shift+Insert. Ctrl+Shift+C copies it
+to the clipboard and Ctrl+Shift+V pastes (through `wl-copy` / `wl-paste`).
+Hold Shift to select in a program that takes the mouse. It draws in the
+scheme's display colours and `appearance.font`; it has no ligatures, images
+or input method, so it's for the quick command, not a replacement for your
+terminal.
 
 Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
 `dashboard.weather.location` empty, the shell finds you from your public IP
@@ -947,6 +984,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON. The arrows move a row, Tab a plate; Enter or a click puts it on. |
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
 | `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
+| `:term` | The dashboard's [terminal tray](#terminal-tray). |
 
 The launcher stays out after applying one, so you can try another; Esc puts
 it away. `crit-shell ipc call launcher command wallpaper` opens it on a
@@ -1106,6 +1144,7 @@ crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
+crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
@@ -1250,6 +1289,8 @@ awkward at:
 | `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
+| `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
+| `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD) or `nvidia-smi`, without waking a suspended GPU. |
 
 ## Credits

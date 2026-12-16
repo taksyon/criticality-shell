@@ -40,6 +40,7 @@ M.keys = {
     clipboard        = "SUPER + V",       -- the clipboard history (cliphist)
     emoji            = "SUPER + Period",
     calculator       = "XF86Calculator",
+    terminal         = false,             -- the dashboard's terminal tray
     symbols          = "SUPER + SHIFT + Period",
     screenshot       = { "Print", "SUPER + SHIFT + ALT + S" },
     screenshotScreen = "SUPER + Print",

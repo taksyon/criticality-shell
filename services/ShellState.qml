@@ -18,6 +18,7 @@ import qs.config
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
+//   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
 //   qs -c criticality ipc call tools toggle          (or open, close, clipboard, run keys)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
@@ -41,6 +42,9 @@ Singleton {
     signal dashboardCloseRequested
     // step an open dashboard's page (+1 next, -1 previous)
     signal dashboardStepRequested(int step)
+    // the dashboard's terminal tray, on the focused monitor
+    signal terminalRequested(bool toggle)
+    signal terminalCloseRequested
     // the launcher on the focused monitor listens for these
     signal launcherRequested(bool toggle)
     signal launcherCloseRequested
@@ -227,6 +231,29 @@ Singleton {
         }
     }
 
+    // criticality-shell ipc call terminal toggle | open | close
+    IpcHandler {
+        target: "terminal"
+
+        function toggle(): void {
+            root.terminalRequested(true);
+        }
+        function open(): void {
+            root.terminalRequested(false);
+        }
+        function close(): void {
+            root.terminalCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:terminal")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "terminal"
+        description: "Toggle the dashboard's terminal tray"
+        onPressed: root.terminalRequested(true)
+    }
+
     // bind with hl.dsp.global("criticality:calculator")
     GlobalShortcut {
         appid: "criticality"
@@ -273,7 +300,7 @@ Singleton {
             root.toolsRequested(true, "clipboard");
         }
         // one tool by itself: shot, text, colour, emoji, clipboard,
-        // cheatsheet, calc, keys
+        // cheatsheet, calc, keys; and term, the dashboard's terminal
         function run(key: string): void {
             root.toolRunRequested(key, 0);
         }

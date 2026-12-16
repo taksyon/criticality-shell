@@ -15,6 +15,7 @@
   wayland,
   wayland-scanner,
   libxkbcommon,
+  libvterm-neovim,
   quickshell,
   material-symbols,
   dejavu_fonts,
@@ -66,6 +67,8 @@ stdenv.mkDerivation (finalAttrs: {
     # the on-screen keyboard: its keymap, and the Wayland protocols
     libxkbcommon
     wayland
+    # the terminal tray's screen (the pty and the drawing are the plugin's)
+    libvterm-neovim
   ];
 
   # the plugin is a library loaded by quickshell, not an app to wrap

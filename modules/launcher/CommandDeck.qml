@@ -12,6 +12,7 @@ import qs.components
 //   :scheme [filter]      the colour schemes, with swatches
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :keys
 //                         the tool rack's instruments, each by itself
+//   :term                 the dashboard's terminal tray
 // Enter on a command fills it in, or runs it if it is a tool (`tool`: its
 // key on the rack); on a wallpaper or a scheme, applies it (the launcher
 // stays out, so you can see it and pick again).
@@ -85,6 +86,12 @@ Item {
             icon: "keyboard_keys",
             detail: "Key trace: identify the key you press",
             tool: "keys"
+        },
+        {
+            name: "term",
+            icon: "terminal",
+            detail: "Terminal: the tray under the dashboard",
+            tool: "term"
         }
     ]
 

@@ -14,6 +14,8 @@
 #   PowerMeter    watts drawn, from the battery or RAPL
 #   InputMethod   the on-screen keyboard's input method and virtual keyboard
 #   SoundBoard    the panel sounds: WAV files mixed into one PipeWire stream
+#   KeyInfo       names for keysyms and Qt keys, for the key trace
+#   Terminal      a shell on a pty, drawn from libvterm's screen (the dashboard's tray)
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -40,12 +42,14 @@ qt_add_qml_module(criticality
         src/inputmethod.h src/inputmethod.cpp
         src/soundboard.h src/soundboard.cpp
         src/keyinfo.h src/keyinfo.cpp
+        src/terminal.h src/terminal.cpp
 )
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
 
 # The on-screen keyboard's protocols (from wlroots; vendored, as no package
 # ships them)
@@ -61,7 +65,7 @@ target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus Qt6::WaylandClient
-    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT)
+    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
 endif()

@@ -89,7 +89,7 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (dash.pinned && !dash.locked) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -106,6 +106,9 @@ PanelWindow {
         }
         Region {
             item: dash.trigger
+        }
+        Region {
+            item: dash.trayHitbox
         }
         Region {
             item: osd.hitbox
@@ -236,6 +239,25 @@ PanelWindow {
 
         function onDashboardCloseRequested(): void {
             dash.close(true);
+        }
+
+        function onTerminalRequested(toggle: bool): void {
+            if (!win.focused) {
+                dash.close();
+                return;
+            }
+            if (win.fullscreen)
+                return;
+            popouts.close();
+            launcher.close();
+            if (toggle)
+                dash.toggleTerm();
+            else
+                dash.openTerm();
+        }
+
+        function onTerminalCloseRequested(): void {
+            dash.closeTerm();
         }
 
         function onDashboardStepRequested(step: int): void {
@@ -372,9 +394,14 @@ PanelWindow {
             if (!win.focused || win.fullscreen)
                 return;
             popouts.close();
-            dash.close();
             launcher.close();
             controls.close();
+            // not the rack's: the dashboard's terminal tray
+            if (key === "term") {
+                dash.openTerm();
+                return;
+            }
+            dash.close();
             tools.run(key, delay);
         }
 

@@ -29,6 +29,7 @@ The sections:
 - [controls](#controls): the control panel from the bottom right
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
+- [terminal](#terminal): the terminal tray under the dashboard
 - [toasts](#toasts): short status messages from the bottom edge
 - [battery](#battery): low-battery warnings and what happens at critical
 - [emoji](#emoji): the emoji picker
@@ -292,6 +293,22 @@ A keypad out of the right frame that works sums out with `bc -l`
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
+
+## terminal
+
+A terminal on a tray that ejects from under the dashboard, from the key at
+the right of its selector (`criticality:terminal`, `crit-shell ipc call
+terminal toggle`, or `:term` in the launcher). See the README's Dashboard
+section for its keys.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves it out: no key on the dashboard, and the shortcut and IPC do nothing. |
+| `columns` | `80` | The grid's width in characters (20 to 300). The tray is as wide as this makes it. |
+| `rows` | `18` | Its height in lines. On a screen too short for them under the dashboard's current page, it takes as many as fit (at least 4). |
+| `fontSize` | `13` | The text's size in px, before `appearance.fontScale`. The font is `appearance.font`. |
+| `shell` | `""` | The program it runs, as a path. Empty is `$SHELL`. |
+| `scrollback` | `2000` | Lines kept above the screen, for the wheel and Shift+PageUp. `0` keeps none. |
 
 ## toasts
 

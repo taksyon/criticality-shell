@@ -18,6 +18,9 @@ Item {
     property bool locked: false
     // the plate is out: pages may poll
     property bool active: false
+    // the terminal tray's key, and whether the tray is out
+    property bool terminal: false
+    property bool termOpen: false
     readonly property var pages: [
         { name: "Dashboard", icon: "dashboard" },
         { name: "Media", icon: "queue_music" },
@@ -34,6 +37,7 @@ Item {
 
     signal tabRequested(int tab)
     signal lockRequested(bool on)
+    signal termRequested
 
     implicitWidth: pageWidth
     implicitHeight: header.height + 14 + viewport.height
@@ -209,8 +213,28 @@ Item {
             }
         }
 
-        Column {
+        // the terminal tray: a latching key that ejects it from under
+        // the plate
+        Key {
+            id: termKey
+
             anchors.right: parent.right
+            anchors.verticalCenter: keyRow.verticalCenter
+            visible: root.terminal
+            width: 34
+            height: 44
+            latch: true
+            led: true
+            lamp: Colours.coolant
+            lit: root.termOpen
+            icon: "terminal"
+            iconSize: 18
+            onClicked: root.termRequested()
+        }
+
+        Column {
+            anchors.right: termKey.visible ? termKey.left : parent.right
+            anchors.rightMargin: termKey.visible ? 12 : 0
             anchors.verticalCenter: keyRow.verticalCenter
             spacing: 3
 
@@ -223,7 +247,8 @@ Item {
             }
             Txt {
                 anchors.right: parent.right
-                text: Config.plant.unitName + "  //  " + (root.tab + 1) + " OF " + root.pages.length
+                // (the unit's name gives way to the terminal's key)
+                text: (termKey.visible ? "" : Config.plant.unitName + "  //  ") + (root.tab + 1) + " OF " + root.pages.length
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny

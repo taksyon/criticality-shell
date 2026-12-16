@@ -15,6 +15,12 @@ import qs.components
 // away, clicking elsewhere and Escape leave it be, and it lets go of the
 // keyboard so the windows below can be used. Its toggle shortcut still
 // raises it (and unlocks it).
+//
+// A terminal tray ejects from under the plate (TerminalTray), from the key
+// at the right of the selector: a plate of its own, as the fuel channels'
+// tray is to the core monitor. Out, it has the keyboard, Escape included,
+// so the dashboard is raised by its shortcut or a click elsewhere; the tray
+// goes back in with it. Its session is kept for the next time.
 Item {
     id: root
 
@@ -27,7 +33,20 @@ Item {
     property bool locked: false
     property int tab: 0
 
+    // the terminal tray: out, and holding the keyboard (a locked plate
+    // lets go of it on a click elsewhere, and takes it back on a click in
+    // the terminal)
+    property bool termOpen: false
+    property bool termFocus: false
+    // loaded since it was first out, with its session
+    property bool termLoaded: false
+    readonly property bool termAvailable: Config.terminal.enabled && available
+    readonly property bool wantsKeyboard: (pinned && !locked) || (termOpen && termFocus)
+    // how far the tray is out from under the plate
+    property real trayShown: termOpen && reveal > 0.99 ? trayPlate.height : 0
+
     readonly property alias hitbox: clipper
+    readonly property alias trayHitbox: trayClip
     readonly property alias trigger: trigger
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
@@ -45,15 +64,61 @@ Item {
         isOpen = true;
         if (pin) {
             pinned = true;
-            keys.forceActiveFocus();
+            if (termOpen && termFocus)
+                tray.item?.grabKeys();
+            else
+                keys.forceActiveFocus();
         }
         Weather.touch();
     }
 
+    // The tray out, with the keyboard. It pins the plate (the pointer can
+    // leave), unless the lock already holds it.
+    function openTerm(): void {
+        if (!termAvailable)
+            return;
+        closeTimer.stop();
+        termLoaded = true;
+        isOpen = true;
+        termOpen = true;
+        focusTerm();
+        tray.item?.start();
+    }
+
+    function closeTerm(): void {
+        termOpen = false;
+        termFocus = false;
+    }
+
+    function toggleTerm(): void {
+        if (termOpen)
+            closeTerm();
+        else
+            openTerm();
+    }
+
+    function focusTerm(): void {
+        if (!termOpen)
+            return;
+        if (!locked)
+            pinned = true;
+        termFocus = true;
+        tray.item?.grabKeys();
+    }
+
+    onTermOpenChanged: if (isOpen)
+        Sounds.move(termOpen ? "tray-out" : "tray-in")
+    onTermFocusChanged: if (!termFocus)
+        keys.forceActiveFocus()
+    onTermAvailableChanged: if (!termAvailable)
+        closeTerm()
+
     // `force`: close even when locked (its own shortcut, IPC, fullscreen)
     function close(force) {
-        if (locked && !force)
+        if (locked && !force) {
+            termFocus = false;
             return;
+        }
         closeTimer.stop();
         locked = false;
         pinned = false;
@@ -64,7 +129,7 @@ Item {
         locked = on;
         if (on)
             open(-1, false);
-        else if (!pinned && !plateHover.hovered)
+        else if (!pinned && !plateHover.hovered && !trayHover.hovered)
             closeTimer.restart();
     }
 
@@ -91,7 +156,11 @@ Item {
     // the way to the bottom stop, and is pushed back up into it, gathering
     // speed as it goes
     // (Tokens.anim.strokes.drop and .lift). No knock at either end.
-    onIsOpenChanged: drive()
+    onIsOpenChanged: {
+        if (!isOpen)
+            closeTerm();
+        drive();
+    }
 
     function drive(): void {
         const m = isOpen ? Tokens.anim.strokes.drop : Tokens.anim.strokes.lift;
@@ -124,12 +193,17 @@ Item {
         enabled: root.reveal > 0.99
         Anim {}
     }
+    Behavior on trayShown {
+        Anim {
+            duration: Tokens.anim.normal
+        }
+    }
 
     Timer {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered)
             root.isOpen = false
     }
 
@@ -229,8 +303,11 @@ Item {
                 tab: root.tab
                 locked: root.locked
                 active: root.reveal > 0
+                terminal: root.termAvailable
+                termOpen: root.termOpen
                 onTabRequested: t => root.tab = t
                 onLockRequested: on => root.setLocked(on)
+                onTermRequested: root.toggleTerm()
             }
 
             // A two-finger horizontal swipe on the touchpad (or a tilt wheel)
@@ -278,6 +355,65 @@ Item {
                         swipe.travel = 0;
                         swipe.spent = false;
                     }
+                }
+            }
+        }
+    }
+
+    // The terminal tray: a plate of its own that ejects from under the
+    // dashboard's, braced into its lower edge the way the dashboard is
+    // braced into the frame. Clipped from just inside that edge: it comes
+    // out over the rim, so the two plates overlap there.
+    Item {
+        id: trayClip
+
+        readonly property real rim: 8
+
+        x: root.centreX - width / 2
+        y: clipper.y + clipper.height - 1 - rim
+        width: trayPlate.width
+        height: root.trayShown
+        clip: true
+        visible: root.trayShown > 0
+
+        HoverHandler {
+            id: trayHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    closeTimer.stop();
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
+
+        MachinedPlate {
+            id: trayPlate
+
+            // (never past the stop: a rebound would pull it off the plate)
+            y: Math.min(0, root.trayShown - height)
+            edge: "top"
+            gusset: 10
+            cutStart: 14
+            cutEnd: 8
+            notchAt: 0.8
+            along: (tray.item?.implicitWidth ?? 600) + 36
+            out: (tray.item?.implicitHeight ?? 280) + trayClip.rim + 14 + 18
+            accent: Colours.coolant
+
+            Loader {
+                id: tray
+
+                x: trayPlate.gusset + 18
+                y: trayClip.rim + 14
+                active: root.termLoaded && Config.terminal.enabled
+
+                sourceComponent: TerminalTray {
+                    focused: root.termOpen && root.termFocus
+                    // what's left of the screen under the dashboard
+                    maxHeight: root.height - root.thickness - root.bodyHeight - 14 - 18 - 28
+                    onPressed: root.focusTerm()
+                    onEnded: root.closeTerm()
                 }
             }
         }

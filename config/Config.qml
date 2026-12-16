@@ -27,6 +27,7 @@ Singleton {
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
     readonly property alias calculator: adapter.calculator
+    readonly property alias terminal: adapter.terminal
     readonly property alias battery: adapter.battery
     readonly property alias emoji: adapter.emoji
     readonly property alias tools: adapter.tools
@@ -386,6 +387,21 @@ Singleton {
                 // the lit slot in the right frame, below the gauges, that
                 // brings it out
                 property bool handle: true
+            }
+
+            // the terminal: a tray out from under the dashboard, from the
+            // key at the right of its selector
+            property JsonObject terminal: JsonObject {
+                property bool enabled: true
+                // the grid; the rows give way on a screen too short for them
+                property int columns: 80
+                property int rows: 18
+                // px, before appearance.fontScale
+                property int fontSize: 13
+                // what it runs: "" is $SHELL
+                property string shell: ""
+                // lines kept above the screen
+                property int scrollback: 2000
             }
 
             // short status messages up out of the bottom frame edge, beside
