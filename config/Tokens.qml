@@ -103,13 +103,15 @@ Singleton {
                 },
                 // dropped from an overhead drawer: heavy, so it falls the
                 // way a weight does, slow off the latch and still gathering
-                // speed when it hits the bottom stop, where it stops dead
-                // (no rebound). The dashboard opening.
+                // speed when it hits the bottom stop. `rebound` is how many
+                // pixels it comes back up off the stop before it sits (0
+                // for none). The dashboard opening.
                 drop: {
                     curve: [0.45, 0, 0.8, 0.4, 1, 1],
                     duration: 340 * speed,
                     knockAt: -1,
-                    amount: 0
+                    amount: 0,
+                    rebound: 5
                 },
                 // pushed back up into its drawer: starts slow against its
                 // weight and picks up speed until it's gone. The dashboard

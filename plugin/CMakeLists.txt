@@ -8,6 +8,7 @@
 #   LogindSession logind's Lock / Unlock / PrepareForSleep, for the lock screen
 #   Telemetry     network throughput, filesystems and GPUs, for the dashboard
 #   Snapshot      crops and saves a grab of the frozen screen (screenshots)
+#   Retouch       marks drawn on a screenshot: pen, arrows, shapes, text, blur, crop
 #   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
 #   Logger        the shell's log file: Qt messages, heartbeat, watchdog
 #   ProcessMonitor  the busiest processes, for the fuel channels
@@ -35,6 +36,7 @@ qt_add_qml_module(criticality
         src/logindsession.h src/logindsession.cpp
         src/telemetry.h src/telemetry.cpp
         src/snapshot.h src/snapshot.cpp
+        src/retouch.h src/retouch.cpp
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp
         src/procmonitor.h src/procmonitor.cpp

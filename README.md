@@ -124,7 +124,7 @@ The package bundles the plugin, and points the shell at DejaVu Sans Mono,
 DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
-calculator's sums), libvterm (the terminal tray's screen) and `satty` (the screenshot editor) for the shell to run, and for the tool rack `cliphist`,
+calculator's sums), libvterm (the terminal tray's screen) and `satty` (an outside screenshot editor, on Shift+E) for the shell to run, and for the tool rack `cliphist`,
 `hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
@@ -138,8 +138,9 @@ development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
 brings its own); for screenshots on the clipboard,
-`wl-copy` (wl-clipboard); to edit screenshots, `satty` (or set
-`screenshot.editor` to another editor). The control panel uses `rfkill`
+`wl-copy` (wl-clipboard); for an outside screenshot editor (Shift+E in the
+preview; the tools on E are built in), `satty` (or set `screenshot.editor` to
+another). The control panel uses `rfkill`
 (util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
 `xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
 server) to record sound and microphone together, and `notify-send` to say
@@ -291,8 +292,9 @@ explains every option; the defaults are:
     "autoSave": false,          // save every shot there at once; off: only from the preview
     "editor": ["satty", "--filename", "{file}", "--output-filename",
                "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
-                                // the preview's EDIT key: {file} is the shot, {dir} the
-                                // directory above; no {file}: the path is appended. [] hides it
+                                // an outside editor, on Shift+E in the preview: {file} is the
+                                // shot, {dir} the directory above; no {file}: the path is
+                                // appended. [] for none
     "textLanguages": "eng"      // the text grab's tesseract languages: "eng+deu", ...
   },
   "controls": {
@@ -1118,10 +1120,37 @@ sighted. Esc, a right click or the shortcut again puts the shutter away.
 
 The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
-as `Screenshot_<date>_<time>.png`, **E** opens it in `screenshot.editor` (satty by default),
+as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
 Enter copies and closes, Esc or a click outside closes. Until you save it the
 shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.
+
+**The retouching desk.** With **E** (or the EDIT key) two trays slide out of
+the preview's sides: tools on the left, colours, line weight, FILL, undo, redo
+and CLEAR on the right. Draw on the shot with the pointer; copy and save then
+take the shot with its marks, at full size. E or Esc puts the trays away (the
+marks stay), Esc again closes.
+
+| Key | Tool | |
+| --- | --- | --- |
+| `P` | pen | freehand |
+| `L` | line | straight; Shift turns it in 15° steps |
+| `A` | arrow | the head at the end you drag to |
+| `R` | rectangle | Shift: a square; `F` fills it |
+| `O` | ellipse | Shift: a circle; `F` fills it |
+| `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it) |
+| `N` | number | a numbered disc at each click: 1, 2, 3, ... |
+| `H` | highlight | a see-through block of the colour |
+| `B` | blur | what's under the rectangle, beyond reading |
+| `X` | crop | drag out what to keep |
+
+`1`–`9` and `0` pick the colour, `[` and `]` the weight (the text's size too),
+Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes; a crop undoes like any other
+mark. **Shift+E** hands the shot, marks and all, to `screenshot.editor`
+instead (satty by default; `[]` for none).
+`crit-shell ipc call screenshot open <file>` holds up any picture that is
+already a file, to mark it up the same way; that file is left as it is and a
+save writes a new one.
 
 | Shortcut (global) | IPC | Takes | Then |
 | --- | --- | --- | --- |
@@ -1166,6 +1195,7 @@ crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
 crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, text, close
+crit-shell ipc call screenshot open ~/Pictures/x.png   # any picture, in the preview, to mark up
 crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboard
 crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, keys
 crit-shell ipc call controls toggle     # the control panel

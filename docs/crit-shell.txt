@@ -80,6 +80,7 @@ COMMANDS
     screenshot clip             pick, straight to the clipboard
     screenshot text             pick, and read the text in it (OCR)
     screenshot close            put the picker away
+    screenshot open FILE        hold a picture up in the preview, to mark up
     record toggle|start|stop    a screen recording
     brightness up|down          a step of backlight
     brightness set <percent>    0-100

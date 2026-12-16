@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <QColor>
+#include <QImage>
+#include <QList>
+#include <QPointF>
+#include <QQuickPaintedItem>
+#include <QRect>
+#include <QSize>
+#include <QString>
+#include <QtQml/qqmlregistration.h>
+
+// The darkroom's retouching desk: a picture (a screenshot) with marks drawn
+// over it. The item shows the picture, fitted to its own size, and takes
+// the pointer while a tool is in hand:
+//
+//   pen        a freehand line
+//   line       a straight one (Shift: in 15 degree steps)
+//   arrow      a line with a head at the end you drag to
+//   rect       a rectangle (Shift: a square); filled with `fill`
+//   ellipse    an ellipse (Shift: a circle); filled with `fill`
+//   highlight  a see-through block of the colour
+//   blur       what is under the rectangle, blurred beyond reading
+//   text       click, type, Enter (Shift+Enter: a new line; Esc: drop it)
+//   marker     a numbered disc at each click: 1, 2, 3, ...
+//   crop       drag out what to keep
+//
+// Marks are kept as a list, in the picture's own pixels, so undo and redo
+// are exact and save() writes the picture at full size whatever size it is
+// shown at. A crop is a mark like any other: it can be undone.
+class Retouch : public QQuickPaintedItem
+{
+    Q_OBJECT
+    QML_ELEMENT
+    // the picture: a file's path ("" for none)
+    Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
+    // the tool in hand, by the names above; "" for none (the pointer is
+    // then left alone)
+    Q_PROPERTY(QString tool READ tool WRITE setTool NOTIFY toolChanged)
+    Q_PROPERTY(QColor colour READ colour WRITE setColour NOTIFY colourChanged)
+    // the line's weight, 1 (fine) to 3 (heavy); the text's size too
+    Q_PROPERTY(int weight READ weight WRITE setWeight NOTIFY weightChanged)
+    // rectangles and ellipses filled, not outlined
+    Q_PROPERTY(bool fill READ fill WRITE setFill NOTIFY fillChanged)
+    // picture pixels to one logical pixel of the screen it was taken from,
+    // so a line is as heavy on a 2x screen's shot as on a 1x one's
+    Q_PROPERTY(qreal density READ density WRITE setDensity NOTIFY densityChanged)
+    Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY fontFamilyChanged)
+    // the picture's size as it stands (after any crop); empty with none
+    Q_PROPERTY(QSize imageSize READ imageSize NOTIFY imageSizeChanged)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
+    // marks on it (a picture with none is the file as it was)
+    Q_PROPERTY(bool edited READ canUndo NOTIFY changed)
+    // goes up with every change: to tell whether what was saved is still
+    // what is shown
+    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    // a text is being typed: keys belong to type()
+    Q_PROPERTY(bool typing READ typing NOTIFY typingChanged)
+
+public:
+    explicit Retouch(QQuickItem *parent = nullptr);
+
+    QString source() const { return m_source; }
+    void setSource(const QString &source);
+    QString tool() const { return m_tool; }
+    void setTool(const QString &tool);
+    QColor colour() const { return m_colour; }
+    void setColour(const QColor &colour);
+    int weight() const { return m_weight; }
+    void setWeight(int weight);
+    bool fill() const { return m_fill; }
+    void setFill(bool fill);
+    qreal density() const { return m_density; }
+    void setDensity(qreal density);
+    QString fontFamily() const { return m_fontFamily; }
+    void setFontFamily(const QString &family);
+    QSize imageSize() const { return m_crop.size(); }
+    bool canUndo() const { return !m_marks.isEmpty(); }
+    bool canRedo() const { return !m_undone.isEmpty(); }
+    int revision() const { return m_revision; }
+    bool typing() const { return m_typing; }
+
+    void paint(QPainter *painter) override;
+
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
+    // every mark off
+    Q_INVOKABLE void reset();
+    // a key for the text being typed; false if it isn't one
+    Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
+    // the text being typed, kept (a mark) or dropped
+    Q_INVOKABLE void commit();
+    Q_INVOKABLE void cancel();
+    // the picture with its marks, as a PNG, at full size
+    Q_INVOKABLE bool save(const QString &path);
+
+    // the pointer, in item coordinates. The mouse handlers come through
+    // these; they are also how a script draws.
+    Q_INVOKABLE void press(qreal x, qreal y, bool constrain = false);
+    Q_INVOKABLE void drag(qreal x, qreal y, bool constrain = false);
+    Q_INVOKABLE void release(qreal x, qreal y, bool constrain = false);
+
+Q_SIGNALS:
+    void sourceChanged();
+    void toolChanged();
+    void colourChanged();
+    void weightChanged();
+    void fillChanged();
+    void densityChanged();
+    void fontFamilyChanged();
+    void imageSizeChanged();
+    void changed();
+    void typingChanged();
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+
+private:
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, None };
+
+    struct Mark {
+        Kind kind = None;
+        QList<QPointF> points; // picture pixels
+        QColor colour;
+        qreal width = 1; // picture pixels: a line's, or a text's height
+        bool fill = false;
+        QString text;
+        int number = 0;
+    };
+
+    static Kind kindOf(const QString &tool);
+    QPointF toImage(qreal x, qreal y) const;
+    qreal lineWidth() const;
+    qreal textHeight() const;
+    int nextNumber() const;
+    void draw(QPainter &p, const Mark &m, const QImage &under, bool live) const;
+    void apply(const Mark &m);
+    void rebuild();
+    void add(const Mark &m);
+    void bump();
+    void setTyping(bool typing);
+
+    QString m_source;
+    QString m_tool;
+    QColor m_colour = QColor(0xff, 0x47, 0x4c);
+    int m_weight = 2;
+    bool m_fill = false;
+    qreal m_density = 1;
+    QString m_fontFamily;
+
+    QImage m_base;  // the file
+    QImage m_flat;  // the file with every mark but a crop drawn on it
+    QRect m_crop;   // what of it is kept
+    QList<Mark> m_marks;
+    QList<Mark> m_undone;
+    Mark m_live;    // the one being drawn or typed
+    bool m_drawing = false;
+    bool m_typing = false;
+    int m_revision = 0;
+};

@@ -54,6 +54,8 @@ Item {
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
     property real reveal: 0
+    // pixels the plate has come back up off its bottom stop (see `settle`)
+    property real rebound: 0
     property real bodyWidth: board.implicitWidth + gap * 2
     property real bodyHeight: board.implicitHeight + gap * 2
 
@@ -154,8 +156,9 @@ Item {
 
     // It drops out of an overhead drawer like a weight, gathering speed all
     // the way to the bottom stop, and is pushed back up into it, gathering
-    // speed as it goes
-    // (Tokens.anim.strokes.drop and .lift). No knock at either end.
+    // speed as it goes (Tokens.anim.strokes.drop and .lift). At the bottom
+    // it comes a few pixels back up off the stop and sits down again: it is
+    // heavy, so once, and barely (strokes.drop.rebound).
     onIsOpenChanged: {
         if (!isOpen)
             closeTerm();
@@ -165,12 +168,16 @@ Item {
     function drive(): void {
         const m = isOpen ? Tokens.anim.strokes.drop : Tokens.anim.strokes.lift;
         stroke.stop();
+        settle.stop();
+        rebound = 0;
         stroke.from = reveal;
         stroke.to = isOpen ? 1 : 0;
         stroke.duration = Math.max(60, m.duration * Math.abs(stroke.to - stroke.from));
         stroke.easing.bezierCurve = m.curve;
         // the rack, and the chock it lands on (or the latch it's pushed
         // back into): cut to a whole stroke, so a reversal is silent
+        // only a whole drop has the speed to come back off the stop
+        stroke.hard = isOpen && stroke.from < 0.5;
         if (Math.abs(stroke.to - stroke.from) > 0.5) {
             Sounds.stop(isOpen ? "lift" : "drop");
             Sounds.move(isOpen ? "drop" : "lift");
@@ -181,9 +188,47 @@ Item {
     NumberAnimation {
         id: stroke
 
+        property bool hard: false
+
         target: root
         property: "reveal"
         easing.type: Easing.BezierSpline
+        onFinished: if (hard && root.isOpen && Tokens.anim.speed > 0 && Tokens.anim.strokes.drop.rebound > 0)
+            settle.start()
+    }
+    // off the stop and back onto it, the way a thrown thing goes: fastest
+    // as it leaves and as it lands. Then a last, much smaller one
+    SequentialAnimation {
+        id: settle
+
+        NumberAnimation {
+            target: root
+            property: "rebound"
+            to: Tokens.anim.strokes.drop.rebound
+            duration: 70 * Tokens.anim.speed
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "rebound"
+            to: 0
+            duration: 70 * Tokens.anim.speed
+            easing.type: Easing.InQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "rebound"
+            to: Tokens.anim.strokes.drop.rebound * 0.22
+            duration: 34 * Tokens.anim.speed
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "rebound"
+            to: 0
+            duration: 34 * Tokens.anim.speed
+            easing.type: Easing.InQuad
+        }
     }
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99
@@ -238,7 +283,7 @@ Item {
         x: root.centreX - root.bodyWidth / 2 - root.gusset - 1
         y: root.thickness - 1
         width: root.bodyWidth + root.gusset * 2 + 2
-        height: (root.bodyHeight + 2) * Math.min(1, root.reveal)
+        height: (root.bodyHeight + 2) * Math.min(1, root.reveal) - root.rebound
         clip: true
         visible: root.reveal > 0
 
@@ -257,7 +302,7 @@ Item {
             id: drawer
 
             x: 1
-            y: 1 - root.bodyHeight * (1 - Math.min(1, root.reveal))
+            y: 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) - root.rebound
             width: root.bodyWidth + root.gusset * 2
             height: root.bodyHeight
 

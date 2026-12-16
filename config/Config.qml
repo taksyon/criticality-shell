@@ -516,9 +516,10 @@ Singleton {
                 // save every shot there as soon as it's taken. Off: shots
                 // are kept in memory until you save one from the preview
                 property bool autoSave: false
-                // the preview's EDIT key runs this. {file} is the shot,
-                // {dir} the directory above (made if need be); without a
-                // {file} the shot's path is appended. [] hides the key.
+                // an outside editor, run by Shift+E in the preview (EDIT
+                // itself brings out the built-in tools). {file} is the
+                // shot, {dir} the directory above (made if need be);
+                // without a {file} the shot's path is appended. [] for none.
                 // satty comes with the Nix package
                 property list<string> editor: ["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
                 // the text grab's languages, for tesseract's -l: "eng",

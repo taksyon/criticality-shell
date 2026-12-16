@@ -24,6 +24,7 @@ import qs.services
 //            clipboard; the shot itself is never kept
 //
 //   crit-shell ipc call screenshot <freeze|screen|window|clip|text|close>
+//   crit-shell ipc call screenshot open <file>   any picture, in the preview
 //   hl.dsp.global("criticality:screenshot")  (and screenshotScreen,
 //   screenshotWindow, screenshotClip, screenshotText)
 Scope {
@@ -194,6 +195,13 @@ Scope {
         function close(): void {
             root.disarm();
             preview.close();
+        }
+
+        // a picture that is already a file, held up in the preview (to
+        // mark it up there); it is left where it is
+        function open(file: string): void {
+            root.disarm();
+            preview.open(file, true, null);
         }
     }
 
