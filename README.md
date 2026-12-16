@@ -467,7 +467,7 @@ trips afresh. What you've acknowledged is remembered across restarts. Click a wi
 | OFFSITE POWER DEGRADED | Plugged in with the battery still running down (a weak charger), or a USB-C charger offering under `alarms.chargerWatts` |
 | SAFETY SYSTEM FAULT | A system unit has failed |
 | AUX SYSTEM FAULT | One of your user units has failed |
-| PLANT COMPUTER CRITICAL | The journal holds recent critical messages |
+| PLANT COMPUTER CRITICAL | The journal holds recent critical messages. ACK clears it at once (seen messages are done with), so RESET can follow |
 | UNPLANNED SHUTDOWN | The machine last went down without shutting down |
 | STORAGE POOL LEVEL HI | A filesystem is over `alarms.diskPercent` |
 | STORAGE POOL INTEGRITY | A drive reports SMART trouble (through UDisks) |
@@ -1017,9 +1017,9 @@ It locks on:
 
 - logind's Lock signal: `loginctl lock-session`, hypridle, anything that asks
   logind. The shell also sets the session's `LockedHint`.
-- sleep, if `lock.beforeSleep` is on. The shell takes no sleep delay, so to be
-  sure the lock is up before the machine sleeps, let hypridle lock first
-  (`before_sleep_cmd = loginctl lock-session`, `inhibit_sleep = 3`).
+- sleep and hibernation, if `lock.beforeSleep` is on. The doors slam shut in about 150 ms and
+  the console stays off them until the machine wakes; the shell holds sleep back (a logind
+  delay inhibitor) until the doors have met, so the last thing drawn is the sealed door.
 - **Seal containment** in the plant power panel.
 - `crit-shell ipc call lock lock`, or the Hyprland global shortcut
   `criticality:lock`.

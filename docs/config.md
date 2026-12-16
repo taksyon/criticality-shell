@@ -231,7 +231,7 @@ The built-in lock screen.
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns off the built-in lock screen. Locking then runs `session.lock`, so point that at another locker (hyprlock, swaylock and so on). |
-| `beforeSleep` | `true` | Lock when logind announces the machine is about to sleep. The shell doesn't hold sleep back, so pair this with hypridle's `before_sleep_cmd` to make sure the lock is up before the screen turns off. |
+| `beforeSleep` | `true` | Lock when logind announces the machine is about to sleep or hibernate. The doors slam shut (about 150 ms, without the console, which comes up on waking), and the shell holds sleep back with a logind delay inhibitor until they have met, for at most 2 s. |
 | `pamService` | `""` | The PAM service that checks your password. `""` uses the bundled `assets/pam.d/criticality`. A name such as `"login"` uses `/etc/pam.d/<name>`. |
 | `fingerprint` | `true` | Unlock with a finger on the reader too, alongside the passkey. It only turns on when fprintd lists a finger enrolled for you (`fprintd-enroll`). |
 | `fingerprintPamService` | `""` | The PAM service that checks your finger. `""` uses the bundled `assets/pam.d/criticality-fingerprint`, which needs `pam_fprintd.so` in PAM's module directory. On NixOS it isn't there, so make a service that names it by path and put its name here. |
@@ -439,7 +439,7 @@ behaves.
 | `diskPercent` | `90` | A filesystem at or over this percentage full trips `volume`. |
 | `memoryPercent` | `92` | Memory at or over this percentage in use trips `pressure`. |
 | `journalPriority` | `2` | Journal messages at this priority or worse trip `journal`. `2` is critical. `3` takes in errors, which some kernels and services write constantly, so pair it with `journalIgnore`. |
-| `journalMinutes` | `15` | How far back the journal check looks, in minutes. The alarm clears once the messages are older than this. |
+| `journalMinutes` | `15` | How far back the journal check looks, in minutes. The alarm clears once the messages are older than this, or as soon as you ACK it: messages you have seen are done with, and only new ones raise it again. |
 | `journalIgnore` | `[]` | Journal messages containing any of these strings are passed over. |
 | `chargerWatts` | `0` | A USB-C charger offering fewer watts than this trips `charger`, on machines whose port reports what it negotiated. `0` leaves that out: the window then goes only by the battery draining while plugged in. |
 | `flakeLock` | `""` | A `flake.lock` to watch for age. `""` tries `/etc/nixos/flake.lock`. `~` works. With no such file the `burnup` window is out of service. |

@@ -33,6 +33,13 @@ Scope {
 
     // how long the doors take to open or shut
     readonly property int doorMs: Tokens.anim.slow * 1.5
+    // The machine is going to sleep (or hibernating): the doors slam, in
+    // sleepDoorMs, and the board stays off them until it wakes. The screen
+    // stops drawing within moments of logind's word, so the usual stroke
+    // was cut off half way; logind is held (a delay inhibitor) just until
+    // the doors have met.
+    property bool sleeping: false
+    readonly property int sleepDoorMs: 150
 
     function seal(): void {
         if (lock.locked) {
@@ -114,6 +121,49 @@ Scope {
         }
     }
 
+    function holdSleep(): void {
+        if (Config.lock.enabled && Config.lock.beforeSleep)
+            logind.holdSleep();
+        else
+            logind.releaseSleep();
+    }
+
+    Component.onCompleted: holdSleep()
+
+    Connections {
+        target: Config.lock
+
+        function onBeforeSleepChanged(): void {
+            root.holdSleep();
+        }
+        function onEnabledChanged(): void {
+            root.holdSleep();
+        }
+    }
+
+    // a lock surface's doors have met (LockSurface)
+    function doorsMet(): void {
+        if (sleeping)
+            shown.restart();
+    }
+
+    Timer {
+        id: letSleep
+
+        interval: 2000
+        onTriggered: logind.releaseSleep()
+    }
+    // a few frames, for the shut doors to reach the screen
+    Timer {
+        id: shown
+
+        interval: 90
+        onTriggered: {
+            letSleep.stop();
+            logind.releaseSleep();
+        }
+    }
+
     LogindSession {
         id: logind
 
@@ -121,8 +171,18 @@ Scope {
         onLockRequested: root.seal()
         onUnlockRequested: root.unseal()
         onPrepareForSleep: sleeping => {
-            if (sleeping && Config.lock.beforeSleep)
+            root.sleeping = sleeping && Config.lock.beforeSleep;
+            if (sleeping && Config.lock.beforeSleep) {
                 root.seal();
+                // released once the doors have met (doorsMet); this is
+                // only the backstop, should no surface ever say so
+                letSleep.restart();
+            } else if (!sleeping) {
+                letSleep.stop();
+                root.holdSleep();
+            } else {
+                logind.releaseSleep();
+            }
             // the reader sleeps too: start a fresh scan on waking
             authenticator.disarm();
             if (!sleeping && root.locked && !root.unsealing)

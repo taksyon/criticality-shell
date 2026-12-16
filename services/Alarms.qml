@@ -227,6 +227,13 @@ Singleton {
             else if (t.latched)
                 delete out[t.key];
         }
+        // (kept with them: the journal messages already acknowledged, so a
+        // restart of the shell doesn't ring them again)
+        const seen = Object.keys(journalSeen);
+        if (seen.length > 0)
+            out.journalSeen = seen;
+        else
+            delete out.journalSeen;
         known = out;
         // not from inside the file's own load handler
         Qt.callLater(() => store.setText(JSON.stringify(root.known)));
@@ -236,6 +243,7 @@ Singleton {
         ready = true;
         for (const t of tiles)
             evaluate(t, true);
+        journalProbe.go();
     }
 
     function pulseTest(): void {
@@ -361,6 +369,21 @@ Singleton {
         key: "journal"
         legend: "PLANT COMPUTER\nCRITICAL"
         what: "Critical messages in the journal"
+        // Messages are things that happened, not a state that stands: once
+        // seen (ACK) they are done with, so the window clears and RESET
+        // can follow at once, instead of standing until they are
+        // alarms.journalMinutes old. The same message logged again later
+        // is a new one.
+        onAcknowledged: {
+            const seen = Object.assign({}, root.journalSeen);
+            for (const k of root.journalKeys)
+                seen[k] = true;
+            root.journalSeen = seen;
+            // (any new one is news, however soon after)
+            journal.ackedLevel = 0;
+            root.save();
+            journalProbe.go();
+        }
     }
     Tile {
         id: trip
@@ -423,6 +446,11 @@ Singleton {
         onExited: code => probe.done(collected.text, code)
     }
 
+    // the journal messages on the board now, and the ones acknowledged
+    // (each as "time message")
+    property var journalKeys: []
+    property var journalSeen: ({})
+
     function failedUnits(t: var, text: string, code: int): void {
         const names = text.split("\n").map(l => l.trim().split(/\s+/)[0]).filter(n => n.length > 0);
         t.fitted = code === 0;
@@ -447,10 +475,35 @@ Singleton {
     Probe {
         id: journalProbe
 
-        command: ["journalctl", "-b", "-q", "--no-pager", "-o", "cat", "-n", "200", "-p", String(Math.max(0, Math.min(7, Config.alarms.journalPriority))), "--since=-" + Math.max(1, Config.alarms.journalMinutes) + "min"]
+        // (short-unix: each line's time is what tells one occurrence of a
+        // message from the next)
+        command: ["journalctl", "-b", "-q", "--no-pager", "-o", "short-unix", "-n", "200", "-p", String(Math.max(0, Math.min(7, Config.alarms.journalPriority))), "--since=-" + Math.max(1, Config.alarms.journalMinutes) + "min"]
         onDone: (text, code) => {
             const ignore = Array.from(Config.alarms.journalIgnore).filter(s => s.length > 0);
-            const seen = new Set(text.split("\n").map(l => l.trim()).filter(l => l.length > 0 && !ignore.some(s => l.includes(s))));
+            // not before the acknowledged ones are read back (start() asks
+            // again)
+            if (!root.ready)
+                return;
+            const seen = new Set();
+            const keys = [];
+            const still = {};
+            for (const line of text.split("\n")) {
+                // "1797428012.136000 host ident[pid]: message"
+                const m = line.match(/^(\d+\.\d+) \S+ (?:[^:]*?: )?(.*)$/);
+                const message = (m ? m[2] : line).trim();
+                if (message.length === 0 || ignore.some(s => line.includes(s)))
+                    continue;
+                const key = (m ? m[1] : "") + " " + message;
+                if (root.journalSeen[key]) {
+                    still[key] = true;
+                    continue;
+                }
+                keys.push(key);
+                seen.add(message);
+            }
+            // (what has aged out of the window needn't be remembered)
+            root.journalSeen = still;
+            root.journalKeys = keys;
             const first = seen.values().next().value ?? "";
             journal.fitted = code === 0;
             journal.detail = seen.size > 0 ? (first.length > 64 ? first.slice(0, 63) + "…" : first) + (seen.size > 1 ? ` +${seen.size - 1}` : "") : "";
@@ -629,6 +682,10 @@ Singleton {
                 return;
             try {
                 root.known = JSON.parse(text()) ?? {};
+                const seen = {};
+                for (const k of root.known.journalSeen ?? [])
+                    seen[k] = true;
+                root.journalSeen = seen;
             } catch (err) {}
             root.start();
         }

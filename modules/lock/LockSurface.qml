@@ -23,22 +23,58 @@ WlSessionLockSurface {
 
     color: "transparent"
 
-    Behavior on shut {
-        enabled: surface.ready
+    // where the doors are going
+    readonly property real want: lockScreen.unsealing ? 0 : 1
 
-        NumberAnimation {
-            duration: surface.lockScreen.doorMs
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Tokens.anim.actuator
+    // The doors' stroke. Going to sleep they slam instead (Lock.sleeping):
+    // straight shut in sleepDoorMs, gathering speed, even from part way
+    // through the usual stroke (logind's Lock and its PrepareForSleep come
+    // within moments of each other, in either order).
+    function drive(): void {
+        const slam = lockScreen.sleeping && want === 1;
+        stroke.stop();
+        if (shut === want)
+            return;
+        stroke.from = shut;
+        stroke.to = want;
+        stroke.duration = slam ? lockScreen.sleepDoorMs : lockScreen.doorMs;
+        stroke.easing.type = slam ? Easing.InQuad : Easing.BezierSpline;
+        if (!slam)
+            stroke.easing.bezierCurve = Tokens.anim.actuator;
+        stroke.start();
+    }
+
+    onWantChanged: if (ready)
+        drive()
+
+    NumberAnimation {
+        id: stroke
+
+        target: surface
+        property: "shut"
+        onFinished: if (surface.shut === 1)
+            surface.lockScreen.doorsMet()
+    }
+
+    Connections {
+        target: surface.lockScreen
+
+        function onSleepingChanged(): void {
+            if (!surface.lockScreen.sleeping || !surface.ready)
+                return;
+            if (surface.shut < 1)
+                surface.drive();
+            else
+                surface.lockScreen.doorsMet();
         }
     }
 
     Component.onCompleted: {
         // a screen plugged in while locked shuts at once, with no gap
         if (lockScreen.secure)
-            shut = 1;
+            shut = want;
         ready = true;
-        shut = Qt.binding(() => surface.lockScreen.unsealing ? 0 : 1);
+        drive();
     }
 
     Item {
@@ -82,11 +118,13 @@ WlSessionLockSurface {
         id: board
 
         anchors.fill: parent
-        opacity: surface.lockScreen.unsealing ? 0 : Math.max(0, (surface.shut - 0.8) / 0.2)
+        // (not while the machine goes to sleep: only the doors, and the
+        // board comes up on them when it wakes)
+        opacity: surface.lockScreen.unsealing || surface.lockScreen.sleeping ? 0 : Math.max(0, (surface.shut - 0.8) / 0.2)
         visible: opacity > 0
 
         Behavior on opacity {
-            enabled: surface.lockScreen.unsealing
+            enabled: surface.lockScreen.unsealing || surface.shut >= 1
             Anim { duration: Tokens.anim.fast }
         }
 
