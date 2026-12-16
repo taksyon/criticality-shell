@@ -15,6 +15,7 @@
       ../hypr
       ../modules
       ../services
+      ../docs/crit-shell.txt
     ];
   };
 }

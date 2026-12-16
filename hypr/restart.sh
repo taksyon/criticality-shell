@@ -8,8 +8,9 @@
 # have to go before the new ones are drawn. Hyprland fades a closing layer
 # out from a picture of it: this makes that fade a long hold, so the picture
 # stays up while the new shell starts, then drops it once the new shell is
-# on screen. A stand-in (hold.qml) keeps the screen edges reserved
-# meanwhile, so the windows stay put. Then a toast says it is back.
+# on screen. The screen edges are Hyprland's own reservation there (the
+# shell's services/Reserved.qml), so they stay and no window is resized. Then
+# a toast says it is back.
 #
 # Anywhere that can't be done (another compositor, a hyprland.conf config,
 # animations off, no shell running), it is a plain stop and start.
@@ -65,21 +66,13 @@ setting() {
         }'
 }
 fade=$(setting fadeLayersOut fadeLayers layers global)
-move=$(setting windowsMove windows global)
 case $fade in *"enabled = true"*) ;; *) plain "$@" ;; esac
-restore="$fade${move:+; $move}"
+restore=$fade
 
-# Hold: nothing of a closing layer's picture goes until the very end of
-# 10 s (the longest there is). The windows' moves are held the same way: the
-# stand-in and the shell's own reservations change hands a frame or two
-# apart, and without this the windows start for the frame's space and turn
-# back.
+# hold: nothing of a closing layer's picture goes until the very end of
+# 10 s (the longest there is)
 lua 'hl.curve("criticalityHold", { type = "bezier", points = { { 1, 0 }, { 1, 0 } } }); hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 100, bezier = "criticalityHold" })' || plain "$@"
-[ -z "$move" ] || lua 'hl.animation({ leaf = "windowsMove", enabled = true, speed = 100, bezier = "criticalityHold" })'
-
-hold=
 release() {
-    [ -z "$hold" ] || kill "$hold" 2>/dev/null
     # animations off and on again ends the fades under way: the pictures go
     lua 'hl.config({ animations = { enabled = false } })'
     sleep 0.1
@@ -87,22 +80,6 @@ release() {
 }
 trap release EXIT
 trap 'exit 1' INT TERM HUP
-
-# the stand-in, run by the same quickshell from a copy of its file (so the
-# shell's own process pattern doesn't match it)
-first=${old%% *}
-qs=$(tr '\0' '\n' < "/proc/$first/cmdline" 2>/dev/null | head -n 1)
-dir=${XDG_RUNTIME_DIR:-/tmp}/criticality-hold
-if [ -x "$qs" ] && [ -r "$here/hold.qml" ] && mkdir -p "$dir" && cp -f "$here/hold.qml" "$dir/shell.qml"; then
-    "$qs" -p "$dir" > /dev/null 2>&1 &
-    hold=$!
-    i=0
-    while ! hyprctl layers 2>/dev/null | grep -q 'namespace: criticality-hold' && [ $i -lt 25 ]; do
-        sleep 0.1
-        i=$((i + 1))
-    done
-    sleep 0.3
-fi
 
 stop
 "$@" > /dev/null 2>&1

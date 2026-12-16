@@ -101,8 +101,42 @@ local function bind(keys, action, flags)
     end
 end
 
+-- The screen edges the shell has Hyprland keep clear of windows (its
+-- services/Reserved.qml): reserved by the compositor so they outlast a restart
+-- of the shell. A reload of this config would drop them, so the shell keeps
+-- a note of them and they are put back here, as the config loads, while
+-- that shell still runs.
+M.edges = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/criticality-edges"
+
+local function edges()
+    local file = io.open(M.edges)
+    if not file then return {} end
+    local pid, all = file:read("*l"), {}
+    local alive = pid and pid:match("^%d+$") and io.open("/proc/" .. pid .. "/comm")
+    if alive then
+        alive:close()
+        for line in file:lines() do
+            local name, l, t, r, b = line:match("^(%S+) (%d+) (%d+) (%d+) (%d+)$")
+            if name then
+                all[#all + 1] = { output = name, reserved = { left = tonumber(l), top = tonumber(t), right = tonumber(r), bottom = tonumber(b) } }
+            end
+        end
+    end
+    file:close()
+    return all
+end
+
+-- give the edges back (the shell stopped for good)
+function M.release_edges()
+    for _, mon in ipairs(hl.get_monitors() or {}) do
+        hl.monitor({ output = mon.name, reserved = 0 })
+    end
+    os.remove(M.edges)
+end
+
 function M.setup(opts)
     opts = opts or {}
+    for _, rule in ipairs(edges()) do hl.monitor(rule) end
     local keys = {}
     for name, key in pairs(M.keys) do keys[name] = key end
     for name, key in pairs(opts.keys or {}) do keys[name] = key end
@@ -111,7 +145,10 @@ function M.setup(opts)
     for name, key in pairs(keys) do
         local action
         if name == "kill" then
-            action = hl.dsp.exec_cmd(M.stop)
+            action = function()
+                hl.dispatch(hl.dsp.exec_cmd(M.stop))
+                M.release_edges()
+            end
         elseif name == "restart" then
             -- with the package's crit-shell-restart, the old shell's
             -- picture stays up until the new one is drawn (hypr/restart.sh)

@@ -124,6 +124,25 @@ stdenv.mkDerivation (finalAttrs: {
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
 
+    # `crit-shell help` (and --help, -h) prints the shell's own page, which
+    # is also crit-shell(1); anything else goes to Quickshell as before
+    install -Dm644 ../docs/crit-shell.txt $out/share/doc/criticality-shell/crit-shell.txt
+    mkdir -p $out/libexec $out/share/man/man1
+    mv $out/bin/crit-shell $out/libexec/crit-shell
+    cat > $out/bin/crit-shell <<EOF
+    #!${runtimeShell}
+    case \$1 in
+      help | --help | -h) exec cat $out/share/doc/criticality-shell/crit-shell.txt ;;
+      --quickshell-help) shift; exec $out/libexec/crit-shell --help "\$@" ;;
+    esac
+    exec $out/libexec/crit-shell "\$@"
+    EOF
+    chmod +x $out/bin/crit-shell
+    {
+      echo '.TH CRIT-SHELL 1 "" "criticality-shell ${finalAttrs.version}" "User Commands"'
+      sed -e 's/\\/\\e/g' -e "s/^\\([.']\\)/\\\\\\&\\1/" -e 's/^[A-Z][A-Z '"'"']*$/.fi\n.SH "&"\n.nf/' $out/share/doc/criticality-shell/crit-shell.txt
+    } > $out/share/man/man1/crit-shell.1
+
     # a restart that keeps the old shell's picture up until the new one is
     # drawn (hypr/restart.sh); hyprctl comes from the session
     makeWrapper ${runtimeShell} $out/bin/crit-shell-restart \

@@ -3,19 +3,41 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.services
 
 // The frame is drawn by a window that ignores exclusive zones (so it can sit
 // over everything), so tiny invisible windows on each edge reserve the space
-// that tiled windows must keep clear of. Same trick as Caelestia.
+// that tiled windows must keep clear of. Same trick as Caelestia. Where
+// Hyprland can reserve the edges itself it does (services/Reserved.qml), and
+// these windows aren't made.
 Scope {
     id: root
 
     required property ShellScreen screen
     property int leftZone
     property int zone
+    readonly property var edges: [leftZone, zone, zone, zone]
+
+    function report(): void {
+        if (Reserved.compositor && screen)
+            Reserved.set(screen.name, edges);
+    }
+
+    onEdgesChanged: report()
+    Component.onCompleted: report()
+    Component.onDestruction: Reserved.forget(screen?.name ?? "")
+
+    Connections {
+        target: Reserved
+
+        function onCompositorChanged(): void {
+            root.report();
+        }
+    }
 
     component Zone: PanelWindow {
         screen: root.screen
+        visible: Reserved.decided && !Reserved.compositor
         color: "transparent"
         mask: Region {}
         implicitWidth: 1

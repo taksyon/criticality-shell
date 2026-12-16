@@ -123,8 +123,12 @@ Panel {
                 value: root.dev?.healthSupported ? Math.round(root.dev.healthPercentage) + "%" : "—"
             }
             Stat {
-                label: root.charging ? "CHARGING AT" : "BUS"
-                value: root.charging ? Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W" : UPower.onBattery ? "BATTERY" : "GRID"
+                // on the grid with power going into the battery, whatever
+                // the battery calls its state
+                readonly property bool filling: root.charging || (!UPower.onBattery && !root.full && Math.abs(root.dev?.changeRate ?? 0) >= 0.1)
+
+                label: filling ? "CHARGING AT" : "BUS"
+                value: filling ? Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W" : UPower.onBattery ? "BATTERY" : "GRID"
             }
         }
 

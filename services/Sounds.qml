@@ -164,15 +164,45 @@ Singleton {
         });
         if (heard.length > 80)
             heard.shift();
+        keep.restart();
+    }
+
+    // kept through a restart of the shell (not a logout), so the list
+    // doesn't begin again at each power-on
+    readonly property string heardPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-sounds-heard"
+
+    FileView {
+        id: heardFile
+
+        path: root.heardPath
+        printErrors: false
+        onLoaded: {
+            try {
+                const before = JSON.parse(text());
+                if (Array.isArray(before))
+                    root.heard = before.concat(root.heard).slice(-80);
+            } catch (e) {}
+        }
+    }
+
+    Timer {
+        id: keep
+
+        interval: 1000
+        onTriggered: heardFile.setText(JSON.stringify(root.heard))
     }
 
     IpcHandler {
         target: "sounds"
 
         function recent(): string {
+            return last(30);
+        }
+
+        function last(count: int): string {
             if (root.heard.length === 0)
                 return "nothing yet";
-            return root.heard.map(h => `${Qt.formatDateTime(new Date(h.at), "HH:mm:ss")}  ${h.name}${h.times > 1 ? " ×" + h.times : ""}${h.own ? "  (your file)" : ""}`).join("\n");
+            return root.heard.slice(-Math.max(1, count)).map(h => `${Qt.formatDateTime(new Date(h.at), "HH:mm:ss")}  ${h.name}${h.times > 1 ? " ×" + h.times : ""}${h.own ? "  (your file)" : ""}`).join("\n");
         }
     }
 

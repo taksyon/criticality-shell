@@ -1177,7 +1177,7 @@ crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
-crit-shell ipc call sounds recent      # what has sounded lately, and when (keys and strokes left out)
+crit-shell ipc call sounds recent      # the last 30 sounds and when (keys and strokes left out); `sounds last 80` for more
 crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path
 ```
 
@@ -1230,9 +1230,12 @@ is `hypr/restart.sh`, which takes the command that starts the shell) does
 the restart without the screen going bare. Hyprland fades a closing layer
 out from a picture of it: the script turns that fade into a hold, so the
 old bar, frame and wallpaper stay up while the new shell starts, and drops
-the picture once the new one is drawn. A stand-in keeps the screen edges
-reserved meanwhile and the windows' own moves are held, so they stay
-where they are. A toast says when the shell
+the picture once the new one is drawn. The windows aren't touched: with a
+Lua config the screen edges are reserved by Hyprland itself (the shell
+asks it to, as part of each monitor's rule, in place of the invisible
+layer surfaces it uses elsewhere), so the reservation outlasts the shell
+and no window is resized. `criticality.lua` puts it back when the config
+reloads, and its kill key gives the edges back. A toast says when the shell
 is back. `criticality.lua`'s restart key uses it when it is on `PATH`;
 anywhere it can't work (animations off, another compositor), it is the
 plain stop and start above.

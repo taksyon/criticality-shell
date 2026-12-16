@@ -1,0 +1,145 @@
+NAME
+    crit-shell - run and drive criticality-shell
+
+SYNOPSIS
+    crit-shell [-d]
+    crit-shell ipc call <target> <function> [arguments...]
+    crit-shell ipc show
+    crit-shell-restart [command...]
+    crit-shell help | --help | -h
+
+DESCRIPTION
+    crit-shell starts the shell: Quickshell, run with the shell's files.
+    With -d it goes to the background, which is how a compositor should
+    start it. Everything else on this page talks to a shell that is
+    already running.
+
+    Settings are in ~/.config/criticality/shell.json; the shell rereads
+    the file when it is saved. The README and docs/config.md list every
+    key.
+
+STARTING AND STOPPING
+    crit-shell -d
+        Start the shell in the background.
+
+    crit-shell-restart [command...]
+        Restart it. On Hyprland with a Lua config the old bar, frame and
+        wallpaper stay on screen until the new shell has drawn its own,
+        the windows stay where they are, and a toast says when it is
+        back. The command is what starts the shell (default:
+        crit-shell -d).
+
+    pkill -f '[q]uickshell.*/share/criticality-shell'
+        Stop it. (Quickshell's own "crit-shell kill" finds a shell by
+        its files' path, which a new build moves.)
+
+COMMANDS
+    Each is "crit-shell ipc call" and then one of these lines.
+    "crit-shell ipc show" prints the list from the running shell itself.
+
+  Panels
+    bar toggle                  hide or show the bar
+    bar open <panel>            open one of the bar's panels: core,
+                                channels, alarms, audio, network,
+                                bluetooth, battery, notifs, clock,
+                                session, window, kblayout
+    bar close                   close the open panel
+    dashboard toggle|close      the dashboard
+    dashboard open <tab>        dashboard, media, performance, weather,
+                                operator (or 0-4)
+    dashboard next|prev         the next or previous tab
+    terminal toggle|open|close  the dashboard's terminal tray
+    controls toggle|open|close  the control panel
+    notifs toggle|open|close    the event log
+    notifs clear                dismiss every notification
+    notifs silence              hold popups, or let them through again
+    osd open                    the level gauges (volume, backlight)
+
+  Launcher and tools
+    launcher toggle|open|close  the launcher
+    launcher command <text>     open it with that text typed, such as
+                                ":term" or ":scheme"
+    tools toggle|open|close     the tool rack
+    tools clipboard             the clipboard history
+    tools run <tool>            one tool by itself: shot, text, colour,
+                                emoji, clipboard, cheatsheet, calc, keys
+    emoji toggle|open|close     the emoji picker
+    emoji symbols               the picker, on the Unicode symbols
+    calc toggle|open|close      the calculator
+    cheatsheet toggle|open|close  the keybind cheatsheet
+    osk toggle|open|close       the on-screen keyboard
+    osk input touch|keys        say what is typing, so it shows itself
+                                for touch and stays away for keys
+    osk state                   whether it is up
+
+  Screen
+    screenshot freeze           freeze the screen and pick a region or
+                                a window; then the preview
+    screenshot screen           the focused screen
+    screenshot window           the active window
+    screenshot clip             pick, straight to the clipboard
+    screenshot text             pick, and read the text in it (OCR)
+    screenshot close            put the picker away
+    record toggle|start|stop    a screen recording
+    brightness up|down          a step of backlight
+    brightness set <percent>    0-100
+    wallpaper get               the wallpaper's path
+    wallpaper set <path>        change it
+
+  Session
+    lock lock                   lock the screen
+    lock isLocked               true or false
+    keepAwake set <minutes>     hold off the idle timeouts; -1 until
+                                turned off, 0 off
+    keepAwake off
+
+  Alarms, messages and sounds
+    alarms list                 every annunciator window and its state
+    alarms ack                  acknowledge what is flashing
+    alarms reset                clear what has been acknowledged and is
+                                over
+    alarms test                 the lamp test
+    toast post <title> <message> <icon> <level>
+                                raise a toast; icon is a Material
+                                Symbols name, level one of info, ok,
+                                warn, error
+    toast clear                 put every toast away
+    sounds recent               the last 30 sounds and when each was (keys
+                                and panel strokes left out); kept through
+                                a restart of the shell
+    sounds last <count>         the same, as many as you ask for (up to 80)
+
+  The log
+    log path                    where the log file is
+    log tail <lines>            its last lines
+    log mark <text>             write a line of your own into it
+    log level <name>            how much is logged, such as debug or info
+
+KEYS
+    On Hyprland the shell also answers global shortcuts, named
+    criticality:<name> (launcher, lock, dashboard, tools, screenshot and
+    the rest). hypr/criticality.lua binds them, and lists the names and
+    their default keys.
+
+EXAMPLES
+    crit-shell ipc call bar open battery
+    crit-shell ipc call dashboard open media
+    crit-shell ipc call toast post "Backup" "Finished in 4 min" backup ok
+    crit-shell ipc call keepAwake set 60
+    crit-shell ipc call log tail 40
+
+QUICKSHELL'S OWN OPTIONS
+    crit-shell passes anything else to Quickshell. For Quickshell's own
+    help page: crit-shell --quickshell-help
+
+FILES
+    ~/.config/criticality/shell.json
+        Settings.
+    ~/.local/state/criticality/shell.log
+        The log.
+    ~/.local/state/criticality/
+        What the shell remembers: acknowledged alarms, the safety
+        record, the wallpaper and the like.
+
+SEE ALSO
+    The README and docs/config.md in the shell's source.
