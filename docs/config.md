@@ -395,7 +395,6 @@ what each is for.
 | `enabled` | `true` | Play them. |
 | `source` | `"shell"` | Whose sounds are heard. `"shell"`: the panel sounds, and the desktop's event sounds stand down while the shell runs (GTK's `org.gnome.desktop.sound event-sounds` is turned off, and `$XDG_RUNTIME_DIR/criticality-sounds` reads `shell <pid>` for scripts to check). `"system"`: the shell is silent and the desktop's are back on. |
 | `volume` | `0.5` | How loud, 0 to 1, on top of the output's own volume. |
-| `hoverDwell` | `180` | How long the pointer has to rest on a bar item, in ms, before the panel it brought out is heard. Each item sounds in turn as the pointer stops on it; a sweep along the bar is silent. Panels opened by a click or a shortcut sound at once. |
 | `muted` | `[]` | Sounds left out, by name or the start of one: `"geiger"` silences `geiger-1` to `geiger-3`, `"toast"` every toast, `"key"` the keys. |
 | `horn` | `6` | Seconds the horn sounds for an alarm nobody acknowledges. `0` is no horn, `-1` until it is acknowledged. Warnings only chime, once. |
 | `geiger` | `true` | The radiation monitor clicks at each count while the core monitor is open. |

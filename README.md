@@ -354,7 +354,6 @@ explains every option; the defaults are:
     "source": "shell",          // "shell": these, and the desktop's event sounds stand down; "system": the reverse
     "volume": 0.5,              // 0..1, on top of the output's volume
     "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
-    "hoverDwell": 180,          // ms the pointer rests on a bar item before its panel is heard
     "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
     "geiger": true,             // the radiation monitor clicks while the core monitor is open
     "directory": ""             // your own .wav files; same name replaces a bundled sound
@@ -885,9 +884,7 @@ crit-shell ipc call osk state           # what it knows, as JSON
 
 The panels make the noises they look like they would (`sounds.enabled`,
 `sounds.volume`): keys and lever switches click, drawers run out to their
-stops, the dashboard drops on its rack onto a chock, popouts crackle in
-(one brought out by the pointer only once it has rested on the bar item
-for `sounds.hoverDwell` ms, and then for each item it stops on),
+stops, the dashboard drops on its rack onto a chock, popouts crackle in,
 and the lock's doors roll shut and seal. A step of volume or brightness and
 a change of workspace are a detent each. An alarm on the annunciator sounds
 the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
