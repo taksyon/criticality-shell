@@ -130,8 +130,16 @@ Singleton {
     function play(name, gain, delayMs) {
         if (allowed(name)) {
             note(name);
-            board(name).play(name, gain ?? 1, delayMs ?? 0);
+            // an announcement is heard even if the output took a while
+            // to wake; a click that late is let go (see SoundBoard)
+            board(name).play(name, gain ?? 1, delayMs ?? 0, !unremarkable.some(u => name.startsWith(u)));
         }
+    }
+
+    // a click is likely soon: have the output awake for it
+    function prime(): void {
+        if (on)
+            bundled.prime();
     }
 
     function loop(name, gain) {
@@ -308,7 +316,7 @@ Singleton {
 
     function powerOn(): void {
         if (on && !Config.sounds.muted.some(m => m && "power-on".startsWith(m)))
-            note("power-on"), board("power-on").play("power-on");
+            note("power-on"), board("power-on").play("power-on", 1, 0, true);
     }
 
     // a detent for each step of the volume and the backlight (5% a step,

@@ -21,9 +21,18 @@ struct pw_stream;
 // stream to open). The stream is made at the first sound and paused once
 // nothing has sounded for a moment, so an idle shell holds no output awake.
 //
-//   play(name, gain, delayMs)  once, `delayMs` from now
+//   play(name, gain, delayMs, patient)
+//                              once, `delayMs` from now
 //   loop(name, gain)           round and round until stopped (one per name)
 //   stop(name)                 fades out whatever is sounding of that name
+//
+//   prime()                    wakes the output ahead of a sound
+//
+// An output that has gone to sleep can take most of a second to wake. A
+// sound that waited that long is let go, a click that late answers nothing,
+// unless it is `patient`: an announcement (a toast, the charger), which is
+// worth hearing late. prime() is for when a click is likely soon (the
+// pointer has come onto the bar), so the output is awake by then.
 //
 // `name` is the file's name without ".wav". 16-bit PCM or 32-bit float, mono
 // or stereo, any rate (resampled to 48 kHz as it's read).
@@ -46,7 +55,8 @@ public:
     qreal volume() const { return m_volume.load(); }
     void setVolume(qreal volume);
 
-    Q_INVOKABLE bool play(const QString &name, qreal gain = 1, int delayMs = 0);
+    Q_INVOKABLE bool play(const QString &name, qreal gain = 1, int delayMs = 0, bool patient = false);
+    Q_INVOKABLE void prime();
     Q_INVOKABLE bool loop(const QString &name, qreal gain = 1);
     Q_INVOKABLE void stop(const QString &name);
     Q_INVOKABLE void stopAll();
@@ -73,10 +83,11 @@ private:
         int fade = -1; // frames of fade-out left, -1 when not fading
         qint64 queuedAt = 0; // ms, steady clock
         bool started = false;
+        bool patient = false; // plays however long the output took to wake
     };
 
     Clip clip(const QString &name, bool expected = true);
-    bool add(const QString &name, qreal gain, int delayMs, bool looping);
+    bool add(const QString &name, qreal gain, int delayMs, bool looping, bool patient = false);
     bool wake();
     void sleep();
     void teardown();

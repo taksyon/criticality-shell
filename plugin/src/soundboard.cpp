@@ -206,9 +206,15 @@ qreal SoundBoard::duration(const QString &name)
     return c ? qreal(c->size()) / Rate : 0;
 }
 
-bool SoundBoard::play(const QString &name, qreal gain, int delayMs)
+bool SoundBoard::play(const QString &name, qreal gain, int delayMs, bool patient)
 {
-    return add(name, gain, delayMs, false);
+    return add(name, gain, delayMs, false, patient);
+}
+
+void SoundBoard::prime()
+{
+    if (m_volume.load() > 0)
+        wake();
 }
 
 bool SoundBoard::loop(const QString &name, qreal gain)
@@ -216,7 +222,7 @@ bool SoundBoard::loop(const QString &name, qreal gain)
     return add(name, gain, 0, true);
 }
 
-bool SoundBoard::add(const QString &name, qreal gain, int delayMs, bool looping)
+bool SoundBoard::add(const QString &name, qreal gain, int delayMs, bool looping, bool patient)
 {
     if (m_volume.load() <= 0 || gain <= 0)
         return false;
@@ -243,6 +249,7 @@ bool SoundBoard::add(const QString &name, qreal gain, int delayMs, bool looping)
     v.pos = -qint64(std::clamp(delayMs, 0, 10000)) * Rate / 1000;
     v.gain = float(std::min(gain, 4.0));
     v.looping = looping;
+    v.patient = patient;
     v.queuedAt = now;
     {
         std::lock_guard g(m_lock);
@@ -291,7 +298,7 @@ void SoundBoard::mix(float *out, int frames)
         if (!v.started) {
             v.started = true;
             // waited too long for the output to wake: let it go
-            if (!v.looping && now - v.queuedAt > StaleMs - v.pos * 1000 / Rate) {
+            if (!v.looping && !v.patient && now - v.queuedAt > StaleMs - v.pos * 1000 / Rate) {
                 v.pos = len;
                 continue;
             }

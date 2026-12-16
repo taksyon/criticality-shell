@@ -897,6 +897,12 @@ has two notes up or down, the terminal bell is a ping (Hyprland reports
 the bell and its own is turned off meanwhile), and the radiation monitor clicks
 at each count while the core monitor is open (`sounds.geiger`).
 
+Nothing is kept awake for them: the stream is paused when the panels are
+quiet, and the speakers then sleep. Waking them can take most of a second,
+so the shell starts as the pointer comes onto the bar. An announcement (a
+toast, the charger, an alarm) that had to wait for them is played late; a
+click that late is dropped.
+
 Every sound is synthesised by `tools/gen-sounds.py` into `assets/sounds`,
 cut to the length of the motion it goes with; `--list` names them all.
 Leave any out with `sounds.muted` (`["geiger", "tick"]`), or put a `.wav`

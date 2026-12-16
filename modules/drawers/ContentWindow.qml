@@ -439,6 +439,11 @@ PanelWindow {
 
         HoverHandler {
             id: barHover
+
+            // the speakers sleep when nothing sounds and take a moment to
+            // wake: start them as the pointer arrives, ahead of a click
+            onHoveredChanged: if (hovered)
+                Sounds.prime()
         }
 
         Bar {
