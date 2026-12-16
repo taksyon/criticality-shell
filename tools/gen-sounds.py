@@ -351,11 +351,6 @@ def chock(rng):
     return fade(rub(own, profile(0.28, "decel"), lo=(250, 1100), hi=(1100, 6000)), 0.004, 0.03)
 
 
-@sound("chock", "the chock alone: the dashboard's bottom stop, for a drop that was dragged by hand", 0.4)
-def _(rng):
-    return chock(rng)
-
-
 @sound("lift", "the dashboard pushed back up (strokes.lift): quicker as it goes, latched", 0.42)
 def _(rng):
     T = STROKES["lift"]
@@ -428,11 +423,6 @@ def _(rng):
     put(x, 0.8 * snap(rng, 2600, 700), dur)
     put(x, knock(rng, 0.4, 0.09), dur + 0.004, 0.6)
     return x
-
-
-@sound("buzz-loop", "the same buzz with no relays, one second, seamless: loop it for as long as lamps are on test", 0.28)
-def _(rng):
-    return hum(rng, 1.0)
 
 
 @sound("alarm", "an alarm window coming in (first out): two-tone horn, one flash cycle, seamless; loop until acknowledged", 0.5)
@@ -549,12 +539,6 @@ def _(rng):
         b = tone(0.17, 138, harmonics=(1.0, 0.0, 0.6, 0.0, 0.45, 0.0, 0.3))
         put(x, fade(b, 0.004, 0.02), at)
     return x
-
-
-@sound("scan", "a finger on the reader: a short pass of static (not played yet)", 0.22)
-def _(rng):
-    dur = 0.2
-    return fade(static(rng, dur, 10, 2500, 9000, 0.2) * profile(dur, "bell"), 0.01, 0.03)
 
 
 # ---- toasts and notifications -----------------------------------------------
