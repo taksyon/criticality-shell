@@ -120,18 +120,34 @@ Item {
 
     }
 
-    Image {
+    // The core's frames, all forty held loaded and one shown. A single
+    // Image stepping its source had each frame's PNG decoded again as it
+    // came round (Qt's cache of images nobody shows is smaller than the
+    // set), on the main thread, a few times a second for good.
+    Item {
         anchors.centerIn: parent
         width: parent.width * (root.showRings ? 0.7 : 1)
         height: width
-        source: Assets.core(root.frame)
-        sourceSize: Qt.size(192, 192)
-        smooth: true
-        mipmap: true
         opacity: root.scram ? 0.25 : 1
 
         Behavior on opacity {
             Anim { duration: Tokens.anim.slow }
+        }
+
+        Repeater {
+            model: 40
+
+            Image {
+                required property int index
+
+                anchors.fill: parent
+                visible: index === root.frame
+                source: Assets.core(index)
+                sourceSize: Qt.size(192, 192)
+                asynchronous: true
+                smooth: true
+                mipmap: true
+            }
         }
     }
 

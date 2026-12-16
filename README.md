@@ -197,7 +197,7 @@ explains every option; the defaults are:
     "transparency": 0,          // 0 solid .. 0.9: see-through frame, drawers and panels
     "blur": true,               // Hyprland blurs what shows through (Lua config)
     "animateCore": true,        // spin the core and rings
-    "ambientFps": 20            // frame rate of the always-on motion (bar core, launcher slot, charge sweep); 0 holds it still
+    "ambientFps": 20            // top frame rate of the always-on motion (bar core, launcher slot, charge sweep), slower at idle; 0 holds it still
   },
   "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
   "bar": {
