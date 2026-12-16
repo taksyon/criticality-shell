@@ -34,7 +34,7 @@ From top to bottom:
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
-| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. | Window details (title, class, workspace) |
+| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
@@ -343,6 +343,7 @@ explains every option; the defaults are:
     "source": "shell",          // "shell": these, and the desktop's event sounds stand down; "system": the reverse
     "volume": 0.5,              // 0..1, on top of the output's volume
     "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
+    "hoverDwell": 180,          // ms the pointer rests on a bar item before its panel is heard
     "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
     "geiger": true,             // the radiation monitor clicks while the core monitor is open
     "directory": ""             // your own .wav files; same name replaces a bundled sound
@@ -692,6 +693,11 @@ degrees. Those names can be typed too (`sin(30)`, `log(1000)`,
 doesn't take. Answers are rounded to ten places. Enter or `=` works it out, and an operator after that carries on
 from the answer. Backspace rubs out, Delete or C clears, Escape clears and
 then puts it away. Ctrl+C, or a click on the display, copies the answer.
+The lock key in its header keeps it out: a click elsewhere then only takes
+the keyboard from it, and a click on it gives the keyboard back.
+
+Its slot, like the event log's, puts out a tiny plate with its symbol while
+the pointer is on it, to say which is which.
 
 ## Emoji picker
 
@@ -816,7 +822,9 @@ crit-shell ipc call osk state           # what it knows, as JSON
 
 The panels make the noises they look like they would (`sounds.enabled`,
 `sounds.volume`): keys and lever switches click, drawers run out to their
-stops, the dashboard drops on its rack onto a chock, popouts crackle in,
+stops, the dashboard drops on its rack onto a chock, popouts crackle in
+(one brought out by the pointer only once it has rested on the bar item
+for `sounds.hoverDwell` ms, and then for each item it stops on),
 and the lock's doors roll shut and seal. A step of volume or brightness and
 a change of workspace are a detent each. An alarm on the annunciator sounds
 the horn until it's acknowledged or `sounds.horn` seconds pass; a warning

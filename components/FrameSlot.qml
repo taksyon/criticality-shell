@@ -18,6 +18,8 @@ Item {
     property bool flashing: false
     readonly property real glow: !on ? 0 : flashing && !flash.phase ? 0.15 : lit ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.7 : 0.3
 
+    readonly property bool hovered: grip.containsMouse
+
     signal clicked
 
     // zero-sized when off, so the input mask lets the edge through

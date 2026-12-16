@@ -89,7 +89,7 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (dash.pinned && !dash.locked) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (dash.pinned && !dash.locked) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -169,7 +169,7 @@ PanelWindow {
             emoji.close();
             log.close();
             tools.close();
-            calc.close();
+            calc.close(true);
         }
     }
 
@@ -328,7 +328,7 @@ PanelWindow {
 
         function onCalcRequested(toggle: bool): void {
             if (!win.focused || win.fullscreen) {
-                calc.close();
+                calc.close(true);
                 return;
             }
             popouts.close();
@@ -343,7 +343,7 @@ PanelWindow {
         }
 
         function onCalcCloseRequested(): void {
-            calc.close();
+            calc.close(true);
         }
 
         function onToolsRequested(toggle: bool, page: string): void {
@@ -389,7 +389,7 @@ PanelWindow {
         visible: win.frameShown
         leftEdge: win.barWidth
         thickness: win.thickness
-        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox, calc.hitbox]
+        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, log.tag, calc.tag]
     }
 
     // under the drawers: they come out over it

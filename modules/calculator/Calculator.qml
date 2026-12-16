@@ -15,7 +15,9 @@ import qs.components
 // (sin, ln, √, xʸ: defined for bc in `prelude`), with DEG to work the
 // angles in degrees. Opened with criticality:calculator, `ipc
 // call calc toggle` or the lit slot in the frame; Escape clears it, then
-// puts it away, and so does a click elsewhere. Enter or = works it out,
+// puts it away, and so does a click elsewhere. The lock key in the header
+// keeps it out through both; a click elsewhere then only takes the keyboard
+// away, and a click on the plate brings it back. Enter or = works it out,
 // Ctrl+C or a click on the display copies the answer.
 Item {
     id: root
@@ -25,6 +27,13 @@ Item {
     property bool isOpen: false
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
+    readonly property alias tag: tag
+    // held out by the lock key
+    property bool locked: false
+    // it has the keyboard: always while unlocked, and while locked until
+    // a click elsewhere
+    property bool engaged: true
+    readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
     // where the slot in the frame starts (the window puts it below the
     // gauges' drawer)
     property real handleY: height / 2
@@ -140,18 +149,30 @@ Item {
         if (!Config.calculator.enabled)
             return;
         isOpen = true;
-        keys.forceActiveFocus();
+        engage();
     }
 
-    function close(): void {
+    // `force`: close even when locked (its own shortcut, slot or IPC,
+    // fullscreen)
+    function close(force = false): void {
+        if (locked && !force) {
+            engaged = false;
+            return;
+        }
+        locked = false;
         isOpen = false;
     }
 
     function toggle(): void {
         if (isOpen)
-            close();
+            close(true);
         else
             open();
+    }
+
+    function engage(): void {
+        engaged = true;
+        keys.forceActiveFocus();
     }
 
     function clear(): void {
@@ -293,6 +314,12 @@ Item {
                 accent: Colours.coolant
             }
 
+            // a click on the plate gives a locked calculator the keyboard back
+            MouseArea {
+                anchors.fill: parent
+                onPressed: root.engage()
+            }
+
             Column {
                 id: content
 
@@ -318,9 +345,29 @@ Item {
                         font.pixelSize: Tokens.font.body
                         font.letterSpacing: Tokens.font.trackingWide
                     }
+                    // the lock: a latching key that keeps the plate out
+                    Key {
+                        id: lockKey
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -1
+                        width: 22
+                        height: 22
+                        cut: 4
+                        latch: true
+                        lit: root.locked
+                        icon: root.locked ? "lock" : "lock_open"
+                        iconSize: 12
+                        onClicked: {
+                            root.locked = !root.locked;
+                            root.engage();
+                        }
+                    }
                     // folds the function bank out and in
                     Key {
-                        anchors.right: parent.right
+                        anchors.right: lockKey.left
+                        anchors.rightMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: -1
                         width: 40
@@ -334,7 +381,7 @@ Item {
                         lamp: Colours.coolant
                         onClicked: {
                             root.extended = !root.extended;
-                            keys.forceActiveFocus();
+                            root.engage();
                         }
                     }
                 }
@@ -366,7 +413,10 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: root.answer ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.copy()
+                        onClicked: {
+                            root.copy();
+                            root.engage();
+                        }
                     }
                 }
 
@@ -404,7 +454,7 @@ Item {
                                             root.degrees = !root.degrees;
                                         else
                                             root.press(modelData.put);
-                                        keys.forceActiveFocus();
+                                        root.engage();
                                     }
                                 }
                             }
@@ -429,7 +479,7 @@ Item {
                                 lamp: Colours.coolant
                                 onClicked: {
                                     root.press(modelData);
-                                    keys.forceActiveFocus();
+                                    root.engage();
                                 }
                             }
                         }
@@ -451,6 +501,15 @@ Item {
         lit: root.isOpen
         onClicked: ShellState.calcRequested(true)
     }
+    // what the slot is, while the pointer is on it
+    SlotTag {
+        id: tag
+
+        slot: handle
+        icon: "calculate"
+        accent: Colours.coolant
+        suppressed: root.reveal > 0
+    }
 
     Item {
         id: keys
@@ -459,6 +518,7 @@ Item {
         Keys.onPressed: event => {
             const ctrl = event.modifiers & Qt.ControlModifier;
             if (event.key === Qt.Key_Escape) {
+                // (locked, the last Escape only lets go of the keyboard)
                 if (root.entry || root.note)
                     root.clear();
                 else

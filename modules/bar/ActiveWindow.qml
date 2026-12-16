@@ -10,6 +10,10 @@ import qs.components
 // The entry takes the bar's free length (Bar.qml) and the legend sits centred
 // in it, so a longer name never moves anything else. Hover the legend for
 // the title and details.
+//
+// With the bar too short for even a stub of the name (a small screen, or
+// one scaled well up), the legend gives way to a mark across the bar, an
+// ellipsis and a chevron towards the panel that has the name in full.
 Item {
     id: root
 
@@ -30,6 +34,10 @@ Item {
     }
     readonly property bool empty: !window
     readonly property int maxLength: Config.bar.activeWindow.maxLength
+    // the room the name has, and the least worth writing a cut name in
+    readonly property real room: height - 24
+    readonly property real minLength: 56
+    readonly property bool compact: !empty && name.implicitWidth > room && room < minLength
 
     // as long as the text, but never more than maxLength or the room there is
     readonly property real textLength: Math.max(0, Math.min(maxLength, height - 24, empty ? idle.implicitWidth : name.implicitWidth))
@@ -47,8 +55,8 @@ Item {
         id: legend
 
         anchors.centerIn: parent
-        width: Math.max(name.height, 10)
-        height: root.textLength + 10
+        width: root.compact ? mark.width : Math.max(name.height, 10)
+        height: root.compact ? mark.height + 4 : root.textLength + 10
 
         Behavior on height {
             Anim {}
@@ -64,7 +72,7 @@ Item {
         Txt {
             id: name
 
-            visible: !root.empty
+            visible: !root.empty && !root.compact
             // a horizontal legend turned a quarter left, reading upwards
             transform: [
                 Rotation {
@@ -102,11 +110,35 @@ Item {
             font.pixelSize: Tokens.font.tiny
         }
 
+        // no room for the name: "… ›", across the bar
+        Row {
+            id: mark
+
+            visible: root.compact
+            anchors.centerIn: parent
+            spacing: -2
+
+            Txt {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "…"
+                color: Colours.coolant
+                font.pixelSize: Tokens.font.body
+                font.weight: Font.Bold
+            }
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "chevron_right"
+                size: 16
+                color: Colours.coolant
+            }
+        }
+
         // a coolant rule marks where the legend starts, at its foot; wider
         // than the letters are tall, so it can't be read as an I
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
+            visible: !root.compact
             width: 22
             height: 2
             color: root.empty ? Colours.surface2 : Colours.coolant

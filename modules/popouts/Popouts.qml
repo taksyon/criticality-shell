@@ -23,6 +23,11 @@ import qs.components
 // (so the windows under it stay usable), until the key is pressed again,
 // its bar item is clicked, another panel is opened by a click, or it is
 // closed over IPC.
+//
+// A panel opened by a click sounds as it comes out. One brought out by the
+// pointer sounds only once the pointer has rested on its bar item for
+// sounds.hoverDwell ms, and each item along the bar does so in turn: a
+// sweep down the status lamps is silent, a stop on any of them is heard.
 Item {
     id: root
 
@@ -75,7 +80,8 @@ Item {
         stroke.to = isOpen ? 1 : 0;
         const distance = Math.abs(stroke.to - stroke.from);
         if (isOpen) {
-            if (distance > 0.5)
+            // (a hover's sound waits for the pointer to rest: `dwell`)
+            if (distance > 0.5 && pinned)
                 Sounds.move("glitch", 0.7);
             stroke.duration = Math.max(60, Tokens.anim.popout * distance);
             stroke.easing.bezierCurve = Tokens.anim.popoutCurve;
@@ -95,8 +101,19 @@ Item {
             return;
         }
         payload = null;
+        if (current !== name || anchorItem !== item)
+            dwell.restart();
         anchorItem = item;
         current = name;
+    }
+
+    // the pointer has rested on a bar item: its panel is heard
+    Timer {
+        id: dwell
+
+        interval: Math.max(0, Config.sounds.hoverDwell)
+        onTriggered: if (root.isOpen && !root.pinned && !root.locked)
+            Sounds.move("glitch", 0.7)
     }
 
     function openPinned(name: string, item: Item, data: var): void {

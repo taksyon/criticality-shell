@@ -256,6 +256,9 @@ Singleton {
                 // silences geiger-1..3, "toast" every toast. The names are
                 // the files in assets/sounds
                 property list<string> muted: []
+                // ms the pointer rests on a bar item before the panel it
+                // brought out is heard; a sweep along the bar stays silent
+                property int hoverDwell: 180
                 // seconds the horn sounds for an alarm nobody acknowledges;
                 // 0 for no horn, -1 until it is acknowledged
                 property int horn: 6

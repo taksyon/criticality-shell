@@ -21,6 +21,7 @@ Item {
     property bool isOpen: false
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
+    readonly property alias tag: tag
     // where the slot in the frame starts: just under the top corner
     property real handleY: thickness + gusset + 10
     readonly property real gusset: Math.max(8, Config.border.rounding)
@@ -299,6 +300,15 @@ Item {
         lit: root.isOpen || Notifs.unread > 0
         flashing: Notifs.alarm
         onClicked: ShellState.logRequested(true)
+    }
+    // what the slot is, while the pointer is on it
+    SlotTag {
+        id: tag
+
+        slot: handle
+        icon: "receipt_long"
+        accent: handle.lamp
+        suppressed: root.reveal > 0
     }
 
     Item {
