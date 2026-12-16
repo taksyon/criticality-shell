@@ -49,6 +49,10 @@ Item {
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0
+    // the servo carries it a hair past its stop: the plate is that much
+    // taller for the moment, so it stays joined to the frame while its top
+    // (and what's on it) overshoots and settles
+    readonly property real past: Math.max(0, reveal - 1) * bodyHeight
     readonly property real bodyWidth: console_.width + gap * 2
     readonly property real bodyHeight: console_.height + gap * 2
 
@@ -783,7 +787,7 @@ Item {
             // its frame side stays on the frame edge; the rest rises out
             y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
             width: root.bodyWidth + root.gusset * 2
-            height: root.bodyHeight
+            height: root.bodyHeight + root.past
 
             transform: Translate {
                 id: kick
@@ -794,7 +798,7 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                y: root.bodyHeight - 0.25
+                y: root.bodyHeight + root.past - 0.25
                 width: parent.width
                 height: 1.5
                 color: Colours.frame
@@ -816,7 +820,7 @@ Item {
             MachinedPlate {
                 edge: "bottom"
                 along: root.bodyWidth
-                out: root.bodyHeight
+                out: root.bodyHeight + root.past
                 gusset: root.gusset
                 cutStart: 26
                 cutEnd: 12

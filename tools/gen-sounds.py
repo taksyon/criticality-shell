@@ -126,20 +126,47 @@ def knock(rng, weight=1.0, dur=0.22):
     return fade(x, 0.0004, 0.02)
 
 
-def rub(rng, vel, teeth=0.0, lo=(180, 900), hi=(900, 5200)):
-    """Something sliding, as loud and as bright as it is fast. `vel` is its
-    speed over time, 0..1. With `teeth`, a rack ticks by under it: that
-    many ticks over the whole stroke, closer together as it speeds up."""
+def rub(rng, vel, lo=(180, 900), hi=(900, 5200)):
+    """Something sliding, as loud as it is fast. `vel` is its speed over
+    time, 0..1. Its colour stays put: a slide that brightened as it sped up
+    read as a rising tone."""
     dur = len(vel) / SR
-    x = 0.8 * noise(rng, dur, *lo) * vel ** 0.6 + noise(rng, dur, *hi) * vel ** 1.6
-    if teeth:
-        pos = np.cumsum(vel)
-        pos = pos / pos[-1] * teeth
-        for k in range(1, int(teeth)):
-            i = int(np.searchsorted(pos, k))
-            tick = 0.5 * snap(rng, 3200, 1500, 0.012) * (0.4 + 0.6 * vel[min(i, len(vel) - 1)])
-            put(x, tick, i / SR)
-    return x
+    return (0.8 * noise(rng, dur, *lo) + 0.7 * noise(rng, dur, *hi)) * vel
+
+
+def static(rng, dur, steps=12, lo=1500, hi=9000, floor=0.0):
+    """Interference: noise held in steps, as a signal dropping in and out
+    is. What the bar's popouts crackle with."""
+    n = n_of(dur)
+    gate = np.repeat(floor + (1 - floor) * rng.uniform(0, 1, steps) ** 2, n // steps + 1)[:n]
+    return noise(rng, dur, lo, hi) * gate
+
+
+def click(rng, body=420, bright=3200, dur=0.022, thock=0.6):
+    """A keyboard key: a tick of the switch and the small thock of the cap
+    bottoming out. Short and dry, nothing rings."""
+    t = tt(dur)
+    x = noise(rng, dur, bright * 0.5, bright * 2.4) * np.exp(-t / 0.0016)
+    x += thock * np.exp(-t / 0.0045) * np.sin(2 * np.pi * body * t)
+    x += 0.25 * thock * np.exp(-t / 0.003) * np.sin(2 * np.pi * body * 2.7 * t + 1.0)
+    return fade(x, 0.0002, 0.004)
+
+
+def toggle(rng, pitch=1.0, dur=0.11):
+    """A switchboard toggle: the bat snaps over centre and lands on its
+    stop, and the frame and spring ring for a moment. All metal."""
+    x = canvas(dur)
+    modes = [(2150, 0.012, 1.0), (3380, 0.016, 0.8), (5230, 0.011, 0.6), (7150, 0.007, 0.4), (9400, 0.004, 0.25)]
+    # over centre: the contact's crack
+    put(x, noise(rng, 0.012, 2500, 11000) * np.exp(-tt(0.012) / 0.0011))
+    put(x, 0.5 * ring(rng, 0.05, [(f * pitch, tau * 0.6, a) for f, tau, a in modes]))
+    # the bat on its stop, 14 ms on: the louder half, and what rings
+    put(x, 0.9 * noise(rng, 0.012, 1800, 9000) * np.exp(-tt(0.012) / 0.0014), 0.014)
+    put(x, 0.9 * ring(rng, 0.09, [(f * pitch * 0.94, tau, a) for f, tau, a in modes]), 0.014)
+    put(x, 0.3 * np.exp(-tt(0.03) / 0.006) * np.sin(2 * np.pi * 640 * pitch * tt(0.03)), 0.014)
+    # the spring
+    put(x, 0.12 * ring(rng, 0.09, [(4120 * pitch, 0.03, 1.0), (6230 * pitch, 0.022, 0.6)]), 0.016)
+    return fade(x, 0.0002, 0.01)
 
 
 def profile(dur, shape):
@@ -182,65 +209,51 @@ def blip(dur, f, soft=True):
 
 # ---- controls ---------------------------------------------------------------
 
-@sound("key-down", "a key switch going down: KeySwitch, HoldButton, the on-screen keyboard", 0.42)
+@sound("key-down", "a key going down: Key, list rows, the on-screen keyboard. A keyboard's click", 0.26)
 def _(rng):
-    x = canvas(0.06)
-    put(x, snap(rng, 4200, 1100))
-    put(x, 0.7 * np.exp(-tt(0.05) / 0.012) * np.sin(2 * np.pi * 150 * tt(0.05)))
-    return x
+    return click(rng, 380, 3000, 0.024, 0.7)
 
 
-@sound("key-up", "the same key coming back up: lighter, a little higher", 0.3)
+@sound("key-up", "the same key coming back up: lighter, a little higher", 0.16)
 def _(rng):
-    x = canvas(0.05)
-    put(x, snap(rng, 5200, 1500, 0.025))
-    put(x, 0.35 * np.exp(-tt(0.04) / 0.008) * np.sin(2 * np.pi * 210 * tt(0.04)))
-    return x
+    return click(rng, 560, 4200, 0.016, 0.35)
 
 
-@sound("lever-on", "a lever switch thrown on (LeverSwitch): over centre, then home", 0.5)
+@sound("lever-on", "a toggle thrown on (LeverSwitch, KeySwitch): a switchboard's metal snap", 0.42)
 def _(rng):
-    x = canvas(0.14)
-    put(x, 0.5 * snap(rng, 2600, 700))
-    put(x, knock(rng, 0.45, 0.11), 0.028)
-    return x
+    return toggle(rng, 1.0)
 
 
-@sound("lever-off", "a lever switch thrown off: the same, duller", 0.45)
+@sound("lever-off", "a toggle thrown off: the same, a shade lower", 0.38)
 def _(rng):
-    x = canvas(0.14)
-    put(x, 0.45 * snap(rng, 2200, 600))
-    put(x, knock(rng, 0.55, 0.11), 0.024, 0.85)
-    return x
+    return toggle(rng, 0.9)
 
 
-@sound("tick", "one detent: a step of volume or brightness, a row in a list, a workspace on the rail", 0.3)
+@sound("tick", "one detent: a step of volume or brightness, a workspace on the rail", 0.18)
 def _(rng):
-    return snap(rng, 3600, 1900, 0.018)
+    return click(rng, 700, 4600, 0.012, 0.3)
 
 
-@sound("tab", "a page or tab selected: a small relay", 0.36)
+@sound("tab", "a page or tab selected: one key, a little deeper", 0.24)
 def _(rng):
-    x = canvas(0.07)
-    put(x, 0.7 * snap(rng, 3000, 800))
-    put(x, 0.8 * snap(rng, 2400, 620), 0.011)
-    return x
+    return click(rng, 300, 2600, 0.028, 0.8)
 
 
-@sound("hold-charge", "held down on a HoldButton: winds up for as long as the hold takes (1 s; cut it when let go)", 0.36)
+@sound("hold-charge", "held down on a HoldButton: a circuit arming for as long as the hold takes (1 s; cut it when let go)", 0.3)
 def _(rng):
     dur = 1.0
     u = np.linspace(0, 1, n_of(dur))
-    x = tone(dur, 140, 520, (1.0, 0.5, 0.3, 0.2, 0.1)) * (0.25 + 0.75 * u)
-    x += 0.5 * noise(rng, dur, 800, 4200) * u ** 2
+    # no rising tone: the same crackle throughout, only fuller
+    x = static(rng, dur, 40, 1200, 7000, 0.15) * (0.3 + 0.7 * u)
+    x += 0.5 * noise(rng, dur, 200, 900) * (0.4 + 0.6 * u)
     return fade(x, 0.02, 0.01)
 
 
-@sound("hold-fire", "the hold completed: the action goes", 0.55)
+@sound("hold-fire", "the hold completed: the contactor closes", 0.5)
 def _(rng):
-    x = canvas(0.3)
-    put(x, snap(rng, 3000, 900))
-    put(x, knock(rng, 1.1, 0.26), 0.012)
+    x = canvas(0.2)
+    put(x, clack(rng, 0.9))
+    put(x, 0.35 * static(rng, 0.09, 8) * np.exp(-tt(0.09) / 0.04), 0.01)
     return x
 
 
@@ -272,54 +285,64 @@ def _(rng):
     return fade(rub(rng, profile(STROKES["slide"], "decel"), lo=(250, 1100), hi=(1100, 6000)), 0.004, 0.03)
 
 
-@sound("servo", "servo-positioned (strokes.servo): the launcher's plate driven out, settling a hair back", 0.4)
+@sound("servo", "servo-positioned (strokes.servo): the launcher's plate driven out, settling a hair back", 0.36)
 def _(rng):
     T = STROKES["servo"]
-    x = canvas(T + 0.08)
+    x = canvas(T + 0.06)
     v = profile(T * 0.8, "bell")
-    motor = tone(T * 0.8, 170, 560, (1.0, 0.6, 0.35, 0.3, 0.12)) * v ** 0.5
-    put(x, 0.55 * motor + 0.6 * rub(rng, v))
-    put(x, 0.45 * tone(T * 0.2, 430, 380, (1.0, 0.4)) * np.exp(-tt(T * 0.2) / 0.02), T * 0.8)
-    put(x, snap(rng, 3400, 1200, 0.02), T, 0.5)
+    put(x, 0.7 * rub(rng, v, lo=(300, 1200), hi=(1200, 6000)) + 0.5 * static(rng, T * 0.8, 14, 1800, 8000) * v)
+    put(x, 0.35 * static(rng, T * 0.2, 4) * np.exp(-tt(T * 0.2) / 0.03), T * 0.8)
+    put(x, click(rng, 520, 3400), T, 0.6)
     return x
 
 
-@sound("drop", "the dashboard dropped from overhead (strokes.drop): off the latch, falling on its rack, onto the chock", 0.6)
+@sound("drop", "the dashboard dropped from overhead (strokes.drop): off the latch, falling, onto the chock", 0.55)
 def _(rng):
     T = STROKES["drop"]
-    x = canvas(T + 0.3)
-    put(x, snap(rng, 2800, 760), 0.0, 0.7)
-    put(x, rub(rng, profile(T, "accel"), teeth=9, lo=(120, 700), hi=(700, 4200)), 0.0, 0.85)
+    x = canvas(T + 0.14)
+    put(x, click(rng, 600, 3600), 0.0, 0.5)
+    put(x, rub(rng, profile(T, "accel"), lo=(200, 900), hi=(900, 4600)), 0.0, 0.5)
+    put(x, 0.3 * static(rng, T, 16, 1600, 7000) * profile(T, "accel"), 0.0)
     put(x, chock(rng), T)
     return x
 
 
-def chock(rng):
-    """A heavy plate stopped dead on a chock: a thud with almost no ring
-    (nothing rebounds), the crack of the contact, and the latch dropping in
-    a moment after."""
-    dur = 0.28
+def clack(rng, weight=1.0, dur=0.12):
+    """Two hard things meeting: a crack and a short, dry knock in the
+    middle of the range. No boom under it and almost no ring."""
     t = tt(dur)
-    x = 1.3 * np.exp(-t / 0.045) * np.sin(2 * np.pi * (62 + 40 * np.exp(-t / 0.012)) * t)
-    x += ring(rng, dur, [(148, 0.03, 0.8), (236, 0.024, 0.55), (395, 0.017, 0.4), (910, 0.008, 0.2)])
-    x += 0.9 * noise(rng, dur, 700, 3600) * np.exp(-t / 0.005)
-    x += 0.35 * noise(rng, dur, 90, 600) * np.exp(-t / 0.03)
-    put(x, snap(rng, 2600, 880, 0.02), 0.034, 0.3)
-    return fade(x, 0.0004, 0.03)
+    w = weight
+    x = 1.1 * noise(rng, dur, 1800, 8000) * np.exp(-t / 0.0022)
+    x += ring(rng, dur, [(430 / w ** 0.4, 0.014 * w, 1.0), (690 / w ** 0.4, 0.011 * w, 0.8),
+                         (1180 / w ** 0.3, 0.008 * w, 0.55), (1900, 0.005, 0.35), (2900, 0.003, 0.2)])
+    x += 0.5 * noise(rng, dur, 500, 1800) * np.exp(-t / 0.006)
+    return fade(x, 0.0002, 0.01)
 
 
-@sound("chock", "the chock alone: the dashboard's bottom stop, for a drop that was dragged by hand", 0.6)
+def chock(rng):
+    """A plate landing on its chock: "ch", the scrape of it seating, and
+    "ock", the block taking it: hard and hollow, over in a moment. Then the
+    latch."""
+    x = canvas(0.14)
+    ch = noise(rng, 0.016, 2200, 7500) * np.linspace(0.3, 1, n_of(0.016)) ** 2
+    put(x, fade(ch, 0.001, 0.002), 0.0, 0.45)
+    put(x, clack(rng, 1.25), 0.014)
+    put(x, click(rng, 760, 3800, 0.014, 0.4), 0.062, 0.3)
+    return fade(x, 0.0004, 0.02)
+
+
+@sound("chock", "the chock alone: the dashboard's bottom stop, for a drop that was dragged by hand", 0.55)
 def _(rng):
     return chock(rng)
 
 
-@sound("lift", "the dashboard pushed back up (strokes.lift): against its weight, quicker as it goes, latched", 0.46)
+@sound("lift", "the dashboard pushed back up (strokes.lift): quicker as it goes, latched", 0.42)
 def _(rng):
     T = STROKES["lift"]
-    x = canvas(T + 0.12)
-    put(x, rub(rng, profile(T, "accel"), teeth=7, lo=(150, 800), hi=(800, 4600)), 0.0, 0.75)
-    put(x, snap(rng, 2500, 720), T, 0.9)
-    put(x, knock(rng, 0.4, 0.1), T + 0.006, 0.6)
+    x = canvas(T + 0.08)
+    put(x, rub(rng, profile(T, "accel"), lo=(220, 1000), hi=(1000, 5000)), 0.0, 0.5)
+    put(x, 0.3 * static(rng, T, 14, 1600, 7000) * profile(T, "accel"), 0.0)
+    put(x, clack(rng, 0.7, 0.07), T, 0.8)
     return x
 
 
@@ -332,23 +355,23 @@ def _(rng):
     return x
 
 
-@sound("tray-out", "the fuel channels tray ejected from the core monitor: a small drive motor and its click", 0.36)
+@sound("tray-out", "the fuel channels tray ejected from the core monitor: driven out, and its click", 0.32)
 def _(rng):
     T = STROKES["tray"]
-    x = canvas(T + 0.06)
+    x = canvas(T + 0.05)
     v = profile(T, "bell")
-    put(x, 0.5 * tone(T, 310, 420, (1.0, 0.5, 0.4, 0.15)) * v ** 0.5 + 0.5 * rub(rng, v, lo=(400, 1500), hi=(1500, 6000)))
-    put(x, snap(rng, 3600, 1300, 0.02), T, 0.7)
+    put(x, 0.6 * rub(rng, v, lo=(400, 1500), hi=(1500, 6000)) + 0.6 * static(rng, T, 12, 2000, 9000) * v)
+    put(x, click(rng, 520, 3600), T, 0.7)
     return x
 
 
-@sound("tray-in", "the tray drawn back in", 0.32)
+@sound("tray-in", "the tray drawn back in", 0.28)
 def _(rng):
     T = STROKES["tray"]
-    x = canvas(T + 0.06)
+    x = canvas(T + 0.05)
     v = profile(T, "bell")
-    put(x, 0.5 * tone(T, 420, 300, (1.0, 0.5, 0.4, 0.15)) * v ** 0.5 + 0.5 * rub(rng, v, lo=(400, 1500), hi=(1500, 6000)))
-    put(x, snap(rng, 3000, 1000, 0.02), T, 0.6)
+    put(x, 0.6 * rub(rng, v, lo=(400, 1500), hi=(1500, 6000)) + 0.5 * static(rng, T, 10, 1600, 7500) * v)
+    put(x, click(rng, 420, 3000), T, 0.6)
     return x
 
 
@@ -456,7 +479,7 @@ def _(rng):
 def _(rng):
     T = STROKES["door"]
     x = canvas(T + 0.75)
-    put(x, rub(rng, profile(T, "accel"), teeth=6, lo=(60, 420), hi=(420, 2600)), 0.0, 0.85)
+    put(x, rub(rng, profile(T, "accel"), lo=(60, 420), hi=(420, 2600)), 0.0, 0.85)
     put(x, 0.45 * noise(rng, T, 40, 160) * profile(T, "accel") ** 0.5, 0.0)
     put(x, knock(rng, 2.0, 0.4), T)
     # the seal pressurising
@@ -472,17 +495,14 @@ def _(rng):
     hiss = noise(rng, 0.32, 2500, 11000) * np.exp(-tt(0.32) / 0.09)
     put(x, fade(hiss, 0.004, 0.05), 0.0, 0.4)
     put(x, knock(rng, 0.8, 0.16), 0.07, 0.7)
-    put(x, rub(rng, profile(T, "decel"), teeth=5, lo=(60, 420), hi=(420, 2600)), 0.14, 0.8)
+    put(x, rub(rng, profile(T, "decel"), lo=(60, 420), hi=(420, 2600)), 0.14, 0.8)
     put(x, 0.4 * noise(rng, T, 40, 160) * profile(T, "decel") ** 0.5, 0.14)
     return x
 
 
-@sound("passkey", "a character entered at the passkey", 0.26)
+@sound("passkey", "a character entered at the passkey: a key", 0.22)
 def _(rng):
-    x = canvas(0.05)
-    put(x, 0.6 * snap(rng, 3800, 1200, 0.02))
-    put(x, 0.6 * blip(0.04, 1180))
-    return x
+    return click(rng, 450, 3400, 0.02, 0.6)
 
 
 @sound("auth-ok", "the passkey or fingerprint accepted: two notes up, and the bolt", 0.46)
@@ -511,11 +531,10 @@ def _(rng):
     return x
 
 
-@sound("scan", "a finger on the reader: a short sweep", 0.24)
+@sound("scan", "a finger on the reader: a short pass of static (not played yet)", 0.22)
 def _(rng):
-    dur = 0.22
-    x = tone(dur, 900, 1900, (1.0, 0.2)) * profile(dur, "bell")
-    return fade(x + 0.15 * noise(rng, dur, 3000, 9000) * profile(dur, "bell"), 0.01, 0.03)
+    dur = 0.2
+    return fade(static(rng, dur, 10, 2500, 9000, 0.2) * profile(dur, "bell"), 0.01, 0.03)
 
 
 # ---- toasts and notifications -----------------------------------------------
@@ -566,28 +585,27 @@ def _(rng):
 
 # ---- power ------------------------------------------------------------------
 
-@sound("power-on", "the shell coming up (PowerOn): relays in a row, the bus humming up", 0.42)
+@sound("power-on", "the shell coming up (PowerOn): relays in a row, the bus coming alive", 0.36)
 def _(rng):
-    dur = 1.3
+    dur = 1.0
     x = canvas(dur)
     for i in range(5):
-        put(x, knock(rng, 0.35, 0.08), 0.05 + 0.085 * i, 0.5 + 0.08 * i)
-    up = hum(rng, 0.95, 0.25) * np.linspace(0, 1, n_of(0.95)) ** 1.5
-    put(x, fade(up, 0.02, 0.3), 0.3, 0.6)
-    put(x, fade(tone(0.9, 240, 720, (1.0, 0.3, 0.15)) * np.linspace(0, 1, n_of(0.9)) ** 2, 0.02, 0.35), 0.35, 0.25)
+        put(x, clack(rng, 0.6, 0.06), 0.04 + 0.075 * i, 0.5 + 0.1 * i)
+    put(x, fade(static(rng, 0.5, 22, 1400, 8000, 0.1) * np.linspace(1, 0, n_of(0.5)) ** 1.5, 0.01, 0.1), 0.38, 0.5)
+    put(x, fade(hum(rng, 0.55, 0.2) * np.exp(-tt(0.55) / 0.2), 0.03, 0.2), 0.4, 0.3)
     return x
 
 
-@sound("scram", "SCRAM, and the session's other ways out (shutdown, reboot, logout): rods in, the turbine running down", 0.55)
+@sound("scram", "SCRAM, and the session's other ways out (shutdown, reboot, logout): the rods go in and everything drops out", 0.55)
 def _(rng):
-    dur = 1.7
+    dur = 1.1
     x = canvas(dur)
     put(x, knock(rng, 1.6, 0.3), 0.0)
     for i in range(4):
-        put(x, knock(rng, 0.7, 0.14), 0.07 + 0.05 * i + rng.uniform(0, 0.01), 0.5)
-    down = tone(1.5, 620, 70, (1.0, 0.5, 0.3, 0.18, 0.1)) * np.linspace(1, 0, n_of(1.5)) ** 1.3
-    put(x, fade(down, 0.03, 0.2), 0.12, 0.5)
-    put(x, fade(noise(rng, 1.5, 300, 3000) * np.linspace(1, 0, n_of(1.5)) ** 2, 0.03, 0.2), 0.12, 0.3)
+        put(x, clack(rng, 1.0), 0.07 + 0.05 * i + rng.uniform(0, 0.01), 0.6)
+    # no run-down whine: what was running just dies away
+    tail = (0.7 * noise(rng, 0.9, 120, 700) + 0.4 * static(rng, 0.9, 30, 900, 6000, 0.2)) * np.exp(-tt(0.9) / 0.22)
+    put(x, fade(tail, 0.02, 0.2), 0.12, 0.6)
     return x
 
 
@@ -643,11 +661,11 @@ def _(rng):
     return x
 
 
-@sound("copy", "something taken to the clipboard (text grabbed, a colour picked, an emoji pasted)", 0.26)
+@sound("copy", "something taken to the clipboard (text grabbed, a colour picked, an emoji pasted): two keys", 0.22)
 def _(rng):
-    x = canvas(0.1)
-    put(x, 0.6 * snap(rng, 3600, 1400, 0.015))
-    put(x, blip(0.08, 1320), 0.012, 0.7)
+    x = canvas(0.075)
+    put(x, click(rng, 520, 3800, 0.016, 0.5), 0.0, 0.8)
+    put(x, click(rng, 700, 4400, 0.016, 0.4), 0.05)
     return x
 
 
@@ -670,32 +688,30 @@ def _(rng):
     return x
 
 
-@sound("tape-play", "the tape deck's transport engaging: the head carriage, and the capstan taking up", 0.42)
+@sound("tape-play", "the tape deck's transport engaging: the key, and the head carriage going in", 0.36)
 def _(rng):
-    x = canvas(0.46)
-    put(x, knock(rng, 0.6, 0.14), 0.0)
-    put(x, snap(rng, 2800, 900), 0.06, 0.6)
-    up = tone(0.34, 60, 190, (1.0, 0.5, 0.3)) * np.linspace(0, 1, n_of(0.34)) * np.exp(-tt(0.34) / 0.25)
-    put(x, fade(up, 0.01, 0.12), 0.08, 0.5)
+    x = canvas(0.2)
+    put(x, click(rng, 340, 2800, 0.026, 0.8))
+    put(x, clack(rng, 1.0), 0.05, 0.9)
+    put(x, 0.25 * noise(rng, 0.1, 300, 1600) * np.exp(-tt(0.1) / 0.04), 0.06)
     return x
 
 
-@sound("tape-stop", "the transport dropping out", 0.4)
+@sound("tape-stop", "the transport dropping out", 0.34)
 def _(rng):
-    x = canvas(0.3)
-    put(x, 0.8 * snap(rng, 2600, 800))
-    put(x, knock(rng, 0.65, 0.16), 0.02)
-    down = tone(0.2, 180, 60, (1.0, 0.5, 0.3)) * np.linspace(1, 0, n_of(0.2))
-    put(x, fade(down, 0.005, 0.05), 0.03, 0.3)
+    x = canvas(0.16)
+    put(x, click(rng, 340, 2800, 0.026, 0.8))
+    put(x, clack(rng, 1.15), 0.03, 0.9)
     return x
 
 
-@sound("tape-seek", "a track skipped: tape run past the head", 0.3)
+@sound("tape-seek", "a track skipped: the key, and tape run past the head", 0.28)
 def _(rng):
-    dur = 0.24
-    v = profile(dur, "bell")
-    x = 0.6 * tone(dur, 500, 2400, (1.0, 0.3)) * v + 0.6 * noise(rng, dur, 2000, 9000) * v
-    return fade(x, 0.008, 0.03)
+    dur = 0.2
+    x = canvas(dur + 0.03)
+    put(x, click(rng, 340, 2800, 0.026, 0.8))
+    put(x, 0.7 * static(rng, dur, 18, 2200, 9000, 0.25) * profile(dur, "bell"), 0.02)
+    return x
 
 
 # ---- writing them out -------------------------------------------------------
