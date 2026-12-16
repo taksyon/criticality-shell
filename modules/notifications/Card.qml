@@ -49,7 +49,8 @@ Item {
     // A horizontal two-finger scroll (natural scrolling: fingers right is a
     // positive delta). A third of the card's width dismisses it.
     function swipe(w): void {
-        if (gone)
+        // (one swipe dismisses one: Notifs.swipeSpent)
+        if (Notifs.swipeIsSpent() || gone)
             return;
         const d = w.pixelDelta.x !== 0 ? w.pixelDelta.x : w.angleDelta.x / 8;
         swiping = true;
@@ -57,6 +58,7 @@ Item {
         travel = Math.max(0, travel + d);
         if (travel > width / 3) {
             gone = true;
+            Notifs.swipeDone();
             swiping = false;
             travel = width;
             Sounds.play("dismiss");

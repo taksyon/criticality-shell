@@ -31,6 +31,33 @@ Singleton {
     property bool logOpen: false
     readonly property bool serving: Config.notifications.enabled
 
+    // One swipe, one notification: once a swipe has sent one away, the rest
+    // of it (the fingers still moving, the touchpad's coasting) is spent,
+    // so the one that moves up under the pointer doesn't follow. A new
+    // swipe counts once the scrolling has rested. Shared by the bar's
+    // popout, the log and the popups.
+    property bool swipeSpent: false
+
+    // a swipe sent one away
+    function swipeDone(): void {
+        swipeSpent = true;
+        swipeRest.restart();
+    }
+
+    // more scrolling arrived: true if it belongs to a spent swipe
+    function swipeIsSpent(): bool {
+        if (swipeSpent)
+            swipeRest.restart();
+        return swipeSpent;
+    }
+
+    Timer {
+        id: swipeRest
+
+        interval: 260
+        onTriggered: root.swipeSpent = false
+    }
+
     function dismiss(e: QtObject): void {
         if (!e)
             return;

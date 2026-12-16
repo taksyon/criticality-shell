@@ -93,8 +93,15 @@ Item {
         }
     }
 
+    // the popout drawer's lock: the key is on the panel inside
+    property alias lockable: main.lockable
+    property alias locked: main.locked
+    signal lockRequested(bool on)
+
     Panel {
         id: main
+
+        onLockRequested: on => root.lockRequested(on)
 
         title: "Audio"
         tag: "PIPEWIRE"
