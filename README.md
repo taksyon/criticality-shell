@@ -1222,6 +1222,17 @@ pkill -f '[q]uickshell.*/share/criticality-shell'                       # kill
 pkill -f '[q]uickshell.*/share/criticality-shell'; sleep 1; crit-shell -d   # restart
 ```
 
+On Hyprland with a Lua config, `crit-shell-restart` (the Nix package's; it
+is `hypr/restart.sh`, which takes the command that starts the shell) does
+the restart without the screen going bare. Hyprland fades a closing layer
+out from a picture of it: the script turns that fade into a hold, so the
+old bar, frame and wallpaper stay up while the new shell starts, and drops
+the picture once the new one is drawn. A stand-in keeps the screen edges
+reserved meanwhile, so the windows don't move. A toast says when the shell
+is back. `criticality.lua`'s restart key uses it when it is on `PATH`;
+anywhere it can't work (animations off, another compositor), it is the
+plain stop and start above.
+
 `criticality:controls` opens the control panel; it has no default key here.
 The media shortcuts act on the player the dashboard shows. The record
 shortcuts start a recording, or stop the one running: of the screen, the

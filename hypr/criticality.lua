@@ -113,7 +113,10 @@ function M.setup(opts)
         if name == "kill" then
             action = hl.dsp.exec_cmd(M.stop)
         elseif name == "restart" then
-            action = hl.dsp.exec_cmd(M.stop .. "; " .. command)
+            -- with the package's crit-shell-restart, the old shell's
+            -- picture stays up until the new one is drawn (hypr/restart.sh)
+            action = hl.dsp.exec_cmd("if command -v crit-shell-restart >/dev/null 2>&1; then "
+                .. "crit-shell-restart " .. command .. "; else " .. M.stop .. "; " .. command .. "; fi")
         elseif name == "restoreLock" then
             -- the shortcut reaches a running shell even from an older
             -- build; a new one is locked over IPC once it's up

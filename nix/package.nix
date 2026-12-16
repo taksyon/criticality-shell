@@ -37,6 +37,10 @@
   coreutils,
   findutils,
   bash,
+  procps,
+  gawk,
+  gnugrep,
+  runtimeShell,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "criticality-shell";
@@ -119,6 +123,20 @@ stdenv.mkDerivation (finalAttrs: {
       --set-default CRITICALITY_EMOJI_FONT "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf" \
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
+
+    # a restart that keeps the old shell's picture up until the new one is
+    # drawn (hypr/restart.sh); hyprctl comes from the session
+    makeWrapper ${runtimeShell} $out/bin/crit-shell-restart \
+      --add-flags $out/share/criticality-shell/hypr/restart.sh \
+      --prefix PATH : $out/bin \
+      --suffix PATH : ${
+        lib.makeBinPath [
+          coreutils
+          procps
+          gawk
+          gnugrep
+        ]
+      }
   '';
 
   passthru.shellDir = "share/criticality-shell";
