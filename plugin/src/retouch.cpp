@@ -59,7 +59,7 @@ Retouch::Retouch(QQuickItem *parent)
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
-    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop"};
+    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
@@ -72,8 +72,10 @@ void Retouch::setSource(const QString &source)
         return;
     m_source = source;
     cancel();
+    select(-1);
     m_marks.clear();
-    m_undone.clear();
+    m_past.clear();
+    m_future.clear();
     m_base = {};
     if (!source.isEmpty()) {
         QImageReader reader(source);
@@ -93,14 +95,15 @@ void Retouch::setTool(const QString &tool)
     if (tool == m_tool)
         return;
     commit();
-    m_drawing = false;
+    m_drawing = m_moving = false;
+    select(-1);
     m_tool = tool;
     const Kind kind = kindOf(tool);
     setAcceptedMouseButtons(kind == None ? Qt::NoButton : Qt::LeftButton);
     if (kind == None)
         unsetCursor();
     else
-        setCursor(QCursor(kind == Text ? Qt::IBeamCursor : Qt::CrossCursor));
+        setCursor(QCursor(kind == Text ? Qt::IBeamCursor : kind == Select ? Qt::ArrowCursor : Qt::CrossCursor));
     Q_EMIT toolChanged();
     update();
 }
@@ -114,6 +117,13 @@ void Retouch::setColour(const QColor &colour)
         m_live.colour = colour;
         update();
     }
+    // the mark picked up takes it
+    if (m_selected >= 0 && m_marks[m_selected].colour != colour) {
+        checkpoint();
+        m_marks[m_selected].colour = colour;
+        rebuild();
+        bump();
+    }
     Q_EMIT colourChanged();
 }
 
@@ -126,6 +136,13 @@ void Retouch::setWeight(int weight)
     if (m_typing) {
         m_live.width = textHeight();
         update();
+    }
+    if (m_selected >= 0) {
+        checkpoint();
+        Mark &m = m_marks[m_selected];
+        m.width = m.kind == Text ? textHeight() : m.kind == Marker ? textHeight() * 0.72 : lineWidth();
+        rebuild();
+        bump();
     }
     Q_EMIT weightChanged();
 }
@@ -317,9 +334,63 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         break;
     }
     case Crop:
+    case Select:
     case None:
         break;
     }
+}
+
+// the box round a mark, in picture pixels: what a click has to land in
+QRectF Retouch::boundsOf(const Mark &m) const
+{
+    if (m.points.isEmpty() || m.kind == Crop)
+        return {};
+    const QPointF a = m.points.first();
+    if (m.kind == Text) {
+        QFont font(m_fontFamily);
+        font.setPixelSize(std::max(6, qRound(m.width)));
+        font.setWeight(QFont::DemiBold);
+        const QFontMetricsF fm(font);
+        const QStringList lines = m.text.split(QLatin1Char('\n'));
+        qreal wide = 0;
+        for (const QString &line : lines)
+            wide = std::max(wide, fm.horizontalAdvance(line));
+        return QRectF(a.x(), a.y() - fm.height() / 2, wide, fm.height() + fm.lineSpacing() * (lines.size() - 1));
+    }
+    if (m.kind == Marker)
+        return QRectF(a.x() - m.width, a.y() - m.width, m.width * 2, m.width * 2);
+    QRectF box(a, a);
+    for (const QPointF &p : m.points)
+        box |= QRectF(p, p).adjusted(-0.5, -0.5, 0.5, 0.5);
+    // a line's own thickness (and an arrow's head) round its points
+    const qreal half = m.kind == Highlight || m.kind == Blur || m.fill ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.width / 2;
+    return box.adjusted(-half, -half, half, half);
+}
+
+void Retouch::select(int index)
+{
+    if (index == m_selected)
+        return;
+    m_selected = index;
+    Q_EMIT selectedChanged();
+    update();
+}
+
+void Retouch::checkpoint()
+{
+    m_past.append(m_marks);
+    m_future.clear();
+}
+
+void Retouch::remove()
+{
+    if (m_selected < 0)
+        return;
+    checkpoint();
+    m_marks.removeAt(m_selected);
+    select(-1);
+    rebuild();
+    bump();
 }
 
 // a finished mark onto the flat picture (a crop only narrows what is kept)
@@ -352,8 +423,8 @@ void Retouch::rebuild()
 void Retouch::add(const Mark &m)
 {
     const QSize before = m_crop.size();
+    checkpoint();
     m_marks.append(m);
-    m_undone.clear();
     apply(m);
     if (m_crop.size() != before)
         Q_EMIT imageSizeChanged();
@@ -381,25 +452,29 @@ void Retouch::undo()
         cancel();
         return;
     }
-    if (m_marks.isEmpty())
+    if (m_past.isEmpty())
         return;
-    m_drawing = false;
-    m_undone.append(m_marks.takeLast());
+    m_drawing = m_moving = false;
+    select(-1);
+    m_future.append(m_marks);
+    m_marks = m_past.takeLast();
     rebuild();
     bump();
 }
 
 void Retouch::redo()
 {
-    commit();
-    if (m_undone.isEmpty())
+    if (m_typing) {
+        // (keeping the text is a change of its own: nothing left to redo)
+        commit();
         return;
-    const QSize before = m_crop.size();
-    const Mark m = m_undone.takeLast();
-    m_marks.append(m);
-    apply(m);
-    if (m_crop.size() != before)
-        Q_EMIT imageSizeChanged();
+    }
+    if (m_future.isEmpty())
+        return;
+    select(-1);
+    m_past.append(m_marks);
+    m_marks = m_future.takeLast();
+    rebuild();
     bump();
 }
 
@@ -408,9 +483,10 @@ void Retouch::reset()
     cancel();
     if (m_marks.isEmpty())
         return;
-    // undone one at a time, so redo brings them back in order
-    while (!m_marks.isEmpty())
-        m_undone.append(m_marks.takeLast());
+    // one change: undo brings them all back
+    checkpoint();
+    select(-1);
+    m_marks.clear();
     rebuild();
     bump();
 }
@@ -477,6 +553,19 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         return;
     commit();
     const QPointF at = toImage(x, y);
+    if (kind == Select) {
+        // the topmost mark under the pointer, with a little room round it
+        const qreal room = 4 * m_density;
+        int hit = -1;
+        for (int i = int(m_marks.size()) - 1; i >= 0 && hit < 0; --i)
+            if (boundsOf(m_marks[i]).adjusted(-room, -room, room, room).contains(at))
+                hit = i;
+        select(hit);
+        m_moving = hit >= 0;
+        m_moved = false;
+        m_grip = at;
+        return;
+    }
     m_live = {};
     m_live.kind = kind;
     m_live.colour = m_colour;
@@ -499,6 +588,20 @@ void Retouch::press(qreal x, qreal y, bool constrain)
 
 void Retouch::drag(qreal x, qreal y, bool constrain)
 {
+    if (m_moving && m_selected >= 0) {
+        const QPointF at = toImage(x, y);
+        const QPointF by = at - m_grip;
+        if (!m_moved && std::max(std::abs(by.x()), std::abs(by.y())) < 1.5 * m_density)
+            return;
+        if (!m_moved)
+            checkpoint();
+        m_moved = true;
+        m_grip = at;
+        for (QPointF &p : m_marks[m_selected].points)
+            p += by;
+        rebuild();
+        return;
+    }
     if (!m_drawing)
         return;
     const QPointF at = toImage(x, y);
@@ -532,6 +635,13 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
 
 void Retouch::release(qreal x, qreal y, bool constrain)
 {
+    if (m_moving) {
+        drag(x, y, constrain);
+        m_moving = false;
+        if (m_moved)
+            bump();
+        return;
+    }
     if (!m_drawing)
         return;
     drag(x, y, constrain);
@@ -572,6 +682,17 @@ void Retouch::paint(QPainter *painter)
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setRenderHint(QPainter::SmoothPixmapTransform);
     painter->drawImage(QRectF(0, 0, width(), height()), m_flat, QRectF(m_crop));
+    if (m_selected >= 0 && m_selected < m_marks.size()) {
+        // the mark picked up: boxed, in dashes that show on anything
+        const QRectF b = boundsOf(m_marks[m_selected]);
+        const qreal sx = width() / m_crop.width(), sy = height() / m_crop.height();
+        const QRectF box = QRectF((b.x() - m_crop.x()) * sx, (b.y() - m_crop.y()) * sy, b.width() * sx, b.height() * sy).adjusted(-4, -4, 4, 4);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(QColor(0, 0, 0, 200), 1.5));
+        painter->drawRect(box);
+        painter->setPen(QPen(Qt::white, 1.5, Qt::DashLine));
+        painter->drawRect(box);
+    }
     if (m_live.kind == None)
         return;
 

@@ -338,6 +338,7 @@ Item {
                 cutEnd: 12
                 notchAt: 0.22
                 accent: Colours.hazard
+                relief: 6
             }
 
             Board {

@@ -22,6 +22,10 @@ Item {
     property real cutEnd: 10
     property real notchAt: 0.66
     property color accent: Colours.accent
+    // a chamfered edge this wide, each facet shaded by how it faces a light
+    // up and to the left, so the plate stands proud of what is behind it;
+    // 0 for the flat plate with a bevel line
+    property real relief: 0
     // in the frame's corner: joined to the adjoining frame edge at its
     // start (the top, for a side plate) as well. See Geom.plate().
     property bool corner: false
@@ -32,7 +36,9 @@ Item {
         cutStart: cutStart,
         cutEnd: cutEnd,
         notchAt: notchAt,
-        corner: corner
+        corner: corner,
+        relief: relief > 0,
+        bevel: relief > 0 ? relief : 5
     })
 
     readonly property real length: along + gusset * (corner ? 1 : 2)
@@ -98,6 +104,32 @@ Item {
 
             PathPolyline {
                 path: root.corner ? root.geo.outline : []
+            }
+        }
+
+        // the chamfer's facets: lit, level, shaded
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.relief > 0 ? Colours.overlay0 : "transparent"
+
+            PathMultiline {
+                paths: root.geo.facets[0]
+            }
+        }
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.relief > 0 ? Colours.surface2 : "transparent"
+
+            PathMultiline {
+                paths: root.geo.facets[1]
+            }
+        }
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.relief > 0 ? Colours.surface1 : "transparent"
+
+            PathMultiline {
+                paths: root.geo.facets[2]
             }
         }
 

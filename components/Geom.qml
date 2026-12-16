@@ -94,7 +94,9 @@ Singleton {
     //   `along + gusset` long)
     //
     // Returns polylines in item coordinates: outline (closed, for the fill),
-    // hairline (round the outside, not along the frame), bevel, stripe (an
+    // hairline (round the outside, not along the frame), bevel, facets (with
+    // opts.relief: the chamfer between the two, by how each faces the light),
+    // stripe (an
     // accent mark on the outer edge), key (a mark under the notch) and bolts
     // (hexagon outlines).
     function plate(edge: string, along: real, out: real, opts: var): var {
@@ -150,6 +152,32 @@ Singleton {
         // the body without its gussets, for the bevel line
         const body = (corner ? [[0, 0], [0, out]].concat(P.slice(3, P.length - 2)) : [[g, 0]].concat(P.slice(2, P.length - 2))).concat([[s + along, 0]]).map(map);
         const inner = inset(body, bevel);
+
+        // relief: the band between the body's edge and that line as a
+        // chamfer, one facet to an edge, sorted by how it faces a light up
+        // and to the left: [lit, level, shaded] lists of closed quads. (Not
+        // the edge along the frame.)
+        const facets = [[], [], []];
+        if (opts.relief) {
+            let area = 0;
+            for (let i = 0; i < body.length; i++) {
+                const p = body[i], q = body[(i + 1) % body.length];
+                area += p.x * q.y - q.x * p.y;
+            }
+            const sign = area > 0 ? 1 : -1;
+            for (let i = 0; i < body.length; i++) {
+                const j = (i + 1) % body.length;
+                const p = body[i], q = body[j];
+                const onFrame = edge === "left" ? (p.x === 0 && q.x === 0) : (p.y === 0 && q.y === 0);
+                if (onFrame)
+                    continue;
+                const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+                // the edge's outward normal, against the light's direction
+                const ox = (q.y - p.y) / len * sign, oy = -(q.x - p.x) / len * sign;
+                const facing = ox * -0.55 + oy * -0.83;
+                facets[facing > 0.25 ? 0 : facing > -0.6 ? 1 : 2].push([p, q, inner[j], inner[i], p]);
+            }
+        }
         // drop the closing edge, which would run along the frame (and in a
         // corner the first one, along the other frame)
         const bevelLine = corner ? inner.slice(1) : inner.slice(0);
@@ -177,6 +205,7 @@ Singleton {
             outline: outline.concat([outline[0]]),
             hairline: corner ? outline.slice(1) : outline,
             bevel: bevelLine,
+            facets: facets,
             stripe: stripe,
             key: key,
             bolts: bolts

@@ -124,7 +124,7 @@ The package bundles the plugin, and points the shell at DejaVu Sans Mono,
 DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
-calculator's sums), libvterm (the terminal tray's screen) and `satty` (an outside screenshot editor, on Shift+E) for the shell to run, and for the tool rack `cliphist`,
+calculator's sums) and libvterm (the terminal tray's screen) for the shell to run, and for the tool rack `cliphist`,
 `hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
@@ -138,9 +138,8 @@ development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
 brings its own); for screenshots on the clipboard,
-`wl-copy` (wl-clipboard); for an outside screenshot editor (Shift+E in the
-preview; the tools on E are built in), `satty` (or set `screenshot.editor` to
-another). The control panel uses `rfkill`
+`wl-copy` (wl-clipboard). The screenshot editor is built in; an outside one
+(Shift+E in the preview) is whatever `screenshot.editor` names. The control panel uses `rfkill`
 (util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
 `xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
 server) to record sound and microphone together, and `notify-send` to say
@@ -290,8 +289,8 @@ explains every option; the defaults are:
   "screenshot": {
     "directory": "",            // "" is Screenshots/ in your XDG pictures directory
     "autoSave": false,          // save every shot there at once; off: only from the preview
-    "editor": ["satty", "--filename", "{file}", "--output-filename",
-               "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
+    "editor": [],               // e.g. ["satty", "--filename", "{file}", "--output-filename",
+                                //   "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
                                 // an outside editor, on Shift+E in the preview: {file} is the
                                 // shot, {dir} the directory above; no {file}: the path is
                                 // appended. [] for none
@@ -1143,11 +1142,12 @@ marks stay), Esc again closes.
 | `H` | highlight | a see-through block of the colour |
 | `B` | blur | what's under the rectangle, beyond reading |
 | `X` | crop | drag out what to keep |
+| `V` | select | click a mark to pick it up: drag moves it, Delete removes it, a colour or weight key changes it |
 
 `1`–`9` and `0` pick the colour, `[` and `]` the weight (the text's size too),
 Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes; a crop undoes like any other
 mark. **Shift+E** hands the shot, marks and all, to `screenshot.editor`
-instead (satty by default; `[]` for none).
+instead, if you have set one (satty, say).
 `crit-shell ipc call screenshot open <file>` holds up any picture that is
 already a file, to mark it up the same way; that file is left as it is and a
 save writes a new one.

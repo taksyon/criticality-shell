@@ -24,7 +24,6 @@
   bc,
   wl-clipboard,
   libnotify,
-  satty,
   cliphist,
   hyprpicker,
   tesseract,
@@ -97,7 +96,6 @@ stdenv.mkDerivation (finalAttrs: {
           # the calculator's sums
           bc
           libnotify
-          satty
           # the tool rack: the clipboard history, the colour pick, and the
           # text grab (English; a tesseract earlier on PATH wins, for more)
           cliphist

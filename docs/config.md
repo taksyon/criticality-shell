@@ -247,7 +247,7 @@ The screenshot tool and its preview window.
 |---|---|---|
 | `directory` | `""` | Where shots are saved. `""` is `Screenshots/` in your XDG pictures directory. A leading `~` works. |
 | `autoSave` | `false` | Save every shot to `directory` as soon as it's taken. With `false`, shots stay in a temporary folder until you save one from the preview. |
-| `editor` | `["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]` | An outside editor, run by Shift+E in the preview (the EDIT key itself brings out the built-in tools). It gets the shot with whatever marks are on it. `{file}` becomes the shot's path and `{dir}` becomes `directory` (created if need be). Without a `{file}`, the shot's path is appended to the end. `[]` for none. The Nix package includes satty. |
+| `editor` | `[]` | An outside editor, run by Shift+E in the preview (the EDIT key itself brings out the built-in tools). It gets the shot with whatever marks are on it. `{file}` becomes the shot's path and `{dir}` becomes `directory` (created if need be). Without a `{file}`, the shot's path is appended to the end. `[]` for none. For satty: `["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]` (satty is no longer part of the Nix package: install it yourself). |
 | `textLanguages` | `"eng"` | The languages the text grab (OCR, on the tool rack or `criticality:screenshotText`) reads, in tesseract's `-l` form: `"eng+deu"` for English and German. Each needs tesseract's language data; the Nix package brings English only, and a `tesseract` earlier on your `PATH` is used instead of its own. |
 
 ## controls

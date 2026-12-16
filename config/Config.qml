@@ -520,8 +520,10 @@ Singleton {
                 // itself brings out the built-in tools). {file} is the
                 // shot, {dir} the directory above (made if need be);
                 // without a {file} the shot's path is appended. [] for none.
-                // satty comes with the Nix package
-                property list<string> editor: ["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
+                // For satty: ["satty", "--filename", "{file}",
+                // "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png",
+                // "--copy-command", "wl-copy"]
+                property list<string> editor: []
                 // the text grab's languages, for tesseract's -l: "eng",
                 // "eng+deu", ... (each needs its tesseract language data)
                 property string textLanguages: "eng"

@@ -19,7 +19,8 @@ import qs.components
 // plate's left side and one of colours and weights out of its right, the
 // way the terminal's does from under the dashboard, and the shot can be
 // drawn on (Retouch, in the plugin). Copy and save then take the shot with
-// its marks. Shift+E hands it to screenshot.editor instead, if one is set.
+// its marks. Shift+E hands it to screenshot.editor instead, if one is set
+// (none is by default).
 Scope {
     id: root
 
@@ -60,7 +61,8 @@ Scope {
         { name: "marker", label: "number", icon: "counter_1", key: "N" },
         { name: "highlight", icon: "format_ink_highlighter", key: "H" },
         { name: "blur", icon: "blur_on", key: "B" },
-        { name: "crop", icon: "crop", key: "X" }
+        { name: "crop", icon: "crop", key: "X" },
+        { name: "select", icon: "arrow_selector_tool", key: "V" }
     ]
     // the scheme's colours, then paper and ink; keys 1 to 9 and 0
     readonly property var palette: [Colours.red, Colours.peach, Colours.yellow, Colours.green, Colours.teal, Colours.blue, Colours.mauve, Colours.pink, "#ffffff", "#000000"]
@@ -482,6 +484,8 @@ Scope {
                         const t = root.tools.find(t => t.key === event.text.toUpperCase());
                         if (t)
                             root.pick(t.name);
+                        else if ((k === Qt.Key_Delete || k === Qt.Key_Backspace) && root.desk && root.desk.selected)
+                            root.desk.remove();
                         else if (k === Qt.Key_F)
                             root.fill = !root.fill;
                         else if (k === Qt.Key_BracketLeft)
@@ -693,7 +697,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? root.tools.map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\nF FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? root.tools.slice(0, 6).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\n" + root.tools.slice(6).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + " (DEL REMOVES)\nF FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

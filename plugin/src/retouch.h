@@ -25,6 +25,8 @@
 //   text       click, type, Enter (Shift+Enter: a new line; Esc: drop it)
 //   marker     a numbered disc at each click: 1, 2, 3, ...
 //   crop       drag out what to keep
+//   select     click a mark to pick it up: drag moves it, remove() takes
+//              it off, and a new colour or weight is given to it
 //
 // Marks are kept as a list, in the picture's own pixels, so undo and redo
 // are exact and save() writes the picture at full size whatever size it is
@@ -52,12 +54,14 @@ class Retouch : public QQuickPaintedItem
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
     // marks on it (a picture with none is the file as it was)
-    Q_PROPERTY(bool edited READ canUndo NOTIFY changed)
+    Q_PROPERTY(bool edited READ edited NOTIFY changed)
     // goes up with every change: to tell whether what was saved is still
     // what is shown
     Q_PROPERTY(int revision READ revision NOTIFY changed)
     // a text is being typed: keys belong to type()
     Q_PROPERTY(bool typing READ typing NOTIFY typingChanged)
+    // a mark is picked up (the select tool)
+    Q_PROPERTY(bool selected READ selected NOTIFY selectedChanged)
 
 public:
     explicit Retouch(QQuickItem *parent = nullptr);
@@ -77,8 +81,10 @@ public:
     QString fontFamily() const { return m_fontFamily; }
     void setFontFamily(const QString &family);
     QSize imageSize() const { return m_crop.size(); }
-    bool canUndo() const { return !m_marks.isEmpty(); }
-    bool canRedo() const { return !m_undone.isEmpty(); }
+    bool canUndo() const { return !m_past.isEmpty(); }
+    bool canRedo() const { return !m_future.isEmpty(); }
+    bool edited() const { return !m_marks.isEmpty(); }
+    bool selected() const { return m_selected >= 0; }
     int revision() const { return m_revision; }
     bool typing() const { return m_typing; }
 
@@ -88,6 +94,8 @@ public:
     Q_INVOKABLE void redo();
     // every mark off
     Q_INVOKABLE void reset();
+    // the picked-up mark off
+    Q_INVOKABLE void remove();
     // a key for the text being typed; false if it isn't one
     Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
     // the text being typed, kept (a mark) or dropped
@@ -113,6 +121,7 @@ Q_SIGNALS:
     void imageSizeChanged();
     void changed();
     void typingChanged();
+    void selectedChanged();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
@@ -120,7 +129,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
-    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, None };
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, None };
 
     struct Mark {
         Kind kind = None;
@@ -141,6 +150,10 @@ private:
     void apply(const Mark &m);
     void rebuild();
     void add(const Mark &m);
+    // the marks as they stand, kept for undo (before a change to them)
+    void checkpoint();
+    QRectF boundsOf(const Mark &m) const;
+    void select(int index);
     void bump();
     void setTyping(bool typing);
 
@@ -156,7 +169,12 @@ private:
     QImage m_flat;  // the file with every mark but a crop drawn on it
     QRect m_crop;   // what of it is kept
     QList<Mark> m_marks;
-    QList<Mark> m_undone;
+    QList<QList<Mark>> m_past;   // the list before each change, for undo
+    QList<QList<Mark>> m_future; // and what undo took back, for redo
+    int m_selected = -1;
+    bool m_moving = false;
+    bool m_moved = false;
+    QPointF m_grip;
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;
     bool m_typing = false;
