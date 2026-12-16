@@ -22,11 +22,18 @@
 //   ellipse    an ellipse (Shift: a circle); filled with `fill`
 //   highlight  a see-through block of the colour
 //   blur       what is under the rectangle, blurred beyond reading
+//   pixelate   the same, in coarse blocks
+//   spotlight  everything outside the rectangle dimmed (with more than
+//              one, everything outside them all)
 //   text       click, type, Enter (Shift+Enter: a new line; Esc: drop it)
 //   marker     a numbered disc at each click: 1, 2, 3, ...
 //   crop       drag out what to keep
-//   select     click a mark to pick it up: drag moves it, remove() takes
-//              it off, and a new colour or weight is given to it
+//   select     click a mark to pick it up: drag moves it, the handles
+//              round it resize it (Shift: in proportion; a line's ends
+//              in 15 degree steps), remove() takes it off, and a new
+//              colour or weight is given to it
+//   picker     the colour under the pointer, sent out as picked(); it
+//              draws nothing
 //
 // Marks are kept as a list, in the picture's own pixels, so undo and redo
 // are exact and save() writes the picture at full size whatever size it is
@@ -122,14 +129,27 @@ Q_SIGNALS:
     void changed();
     void typingChanged();
     void selectedChanged();
+    // the picker: the colour under the pointer while it is down, and when
+    // it is let go
+    void picked(const QColor &colour);
+    void pickEnded();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void hoverMoveEvent(QHoverEvent *event) override;
 
 private:
-    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, None };
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, None };
+    // a handle of the mark picked up: the sides of its box it moves, or
+    // an end of a line
+    enum Handle { NoHandle = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, First = 16, Last = 32 };
+
+    struct Grip {
+        QPointF at; // item coordinates
+        int handle = NoHandle;
+    };
 
     struct Mark {
         Kind kind = None;
@@ -153,6 +173,15 @@ private:
     // the marks as they stand, kept for undo (before a change to them)
     void checkpoint();
     QRectF boundsOf(const Mark &m) const;
+    // the box its points span (a text's or a number's own box): what the
+    // handles stretch
+    QRectF coreOf(const Mark &m) const;
+    bool hits(const Mark &m, const QPointF &at, qreal room) const;
+    QPointF toItem(const QPointF &p) const;
+    QList<Grip> gripsOf(const Mark &m) const;
+    int handleAt(qreal x, qreal y) const;
+    Mark resized(const Mark &from, const QRectF &box, int handle, const QPointF &by, const QPointF &at, bool constrain) const;
+    void pickAt(const QPointF &at);
     void select(int index);
     void bump();
     void setTyping(bool typing);
@@ -167,14 +196,21 @@ private:
 
     QImage m_base;  // the file
     QImage m_flat;  // the file with every mark but a crop drawn on it
+    QImage m_lit;   // the same without the spotlights' dimming, once there is one
     QRect m_crop;   // what of it is kept
     QList<Mark> m_marks;
     QList<QList<Mark>> m_past;   // the list before each change, for undo
     QList<QList<Mark>> m_future; // and what undo took back, for redo
     int m_selected = -1;
+    int m_tinted = -1; // the mark whose colour the last change was to
     bool m_moving = false;
     bool m_moved = false;
     QPointF m_grip;
+    int m_resizing = NoHandle; // the handle in hand
+    Mark m_origin;             // the mark as it was when it was taken
+    QRectF m_originBox;
+    bool m_picking = false;
+    int m_cursor = -1;
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;
     bool m_typing = false;

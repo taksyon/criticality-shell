@@ -6,12 +6,14 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QHoverEvent>
 #include <QImageReader>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
+#include <QtMath>
 
 #include <algorithm>
 #include <cmath>
@@ -41,6 +43,15 @@ QPointF snapped(const QPointF &a, const QPointF &b)
     return turned.p2();
 }
 
+// how far `p` is from the stretch of line between `a` and `b`
+qreal distanceTo(const QPointF &p, const QPointF &a, const QPointF &b)
+{
+    const QPointF ab = b - a;
+    const qreal len2 = QPointF::dotProduct(ab, ab);
+    const qreal t = len2 > 0 ? std::clamp(QPointF::dotProduct(p - a, ab) / len2, 0.0, 1.0) : 0;
+    return QLineF(p, a + ab * t).length();
+}
+
 // black or white, whichever reads on `c`
 QColor inkOn(const QColor &c)
 {
@@ -59,7 +70,7 @@ Retouch::Retouch(QQuickItem *parent)
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
-    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select"};
+    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
@@ -95,11 +106,16 @@ void Retouch::setTool(const QString &tool)
     if (tool == m_tool)
         return;
     commit();
-    m_drawing = m_moving = false;
+    m_drawing = m_moving = m_picking = false;
+    m_resizing = NoHandle;
     select(-1);
     m_tool = tool;
     const Kind kind = kindOf(tool);
     setAcceptedMouseButtons(kind == None ? Qt::NoButton : Qt::LeftButton);
+    // (the select tool's pointer says what a press would do: see
+    // hoverMoveEvent)
+    setAcceptHoverEvents(kind == Select);
+    m_cursor = -1;
     if (kind == None)
         unsetCursor();
     else
@@ -118,11 +134,21 @@ void Retouch::setColour(const QColor &colour)
         update();
     }
     // the mark picked up takes it
+    // (not one with no colour to it: that would be a change to undo
+    // with nothing to see)
     if (m_selected >= 0 && m_marks[m_selected].colour != colour) {
-        checkpoint();
-        m_marks[m_selected].colour = colour;
-        rebuild();
-        bump();
+        const Kind kind = m_marks[m_selected].kind;
+        if (kind != Blur && kind != Pixelate && kind != Spotlight) {
+            // (a turn of the colour wheel is many colours, one after the
+            // other: one change to undo, not hundreds)
+            if (m_tinted != m_selected) {
+                checkpoint();
+                m_tinted = m_selected;
+            }
+            m_marks[m_selected].colour = colour;
+            rebuild();
+            bump();
+        }
     }
     Q_EMIT colourChanged();
 }
@@ -272,17 +298,20 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         p.fillRect(QRectF(a, b).normalized(), wash);
         break;
     }
-    case Blur: {
+    case Blur:
+    case Pixelate: {
         const QRect box = QRectF(a, b).normalized().toAlignedRect() & under.rect();
         if (box.width() < 2 || box.height() < 2)
             break;
-        // down to a few pixels and back up, smoothed both ways: nothing
-        // the size of a letter survives it
-        const qreal cell = std::max<qreal>(8, 11 * m_density);
-        const QSize small(std::max(1, qRound(box.width() / cell)), std::max(1, qRound(box.height() / cell)));
+        // down to a few pixels and back up: nothing the size of a letter
+        // survives it. Smoothed on the way back up it is a blur; left as
+        // it is, the few pixels are blocks.
+        const bool blocks = m.kind == Pixelate;
+        const qreal cell = blocks ? std::max<qreal>(8, 12 * m_density) : std::max<qreal>(8, 11 * m_density);
+        const QSize small(std::max(1, qCeil(box.width() / cell)), std::max(1, qCeil(box.height() / cell)));
         const QImage soft = under.copy(box)
                                 .scaled(small, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                                .scaled(box.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                                .scaled(box.size(), Qt::IgnoreAspectRatio, blocks ? Qt::FastTransformation : Qt::SmoothTransformation);
         p.save();
         p.setCompositionMode(QPainter::CompositionMode_Source);
         p.drawImage(box.topLeft(), soft);
@@ -333,8 +362,11 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         p.drawText(QRectF(a.x() - r, a.y() - r, r * 2, r * 2), Qt::AlignCenter, label);
         break;
     }
+    // (a spotlight is not drawn over the picture: see apply())
+    case Spotlight:
     case Crop:
     case Select:
+    case Picker:
     case None:
         break;
     }
@@ -359,18 +391,184 @@ QRectF Retouch::boundsOf(const Mark &m) const
     }
     if (m.kind == Marker)
         return QRectF(a.x() - m.width, a.y() - m.width, m.width * 2, m.width * 2);
-    QRectF box(a, a);
-    for (const QPointF &p : m.points)
-        box |= QRectF(p, p).adjusted(-0.5, -0.5, 0.5, 0.5);
     // a line's own thickness (and an arrow's head) round its points
-    const qreal half = m.kind == Highlight || m.kind == Blur || m.fill ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.width / 2;
-    return box.adjusted(-half, -half, half, half);
+    const bool flat = m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || ((m.kind == Rect || m.kind == Ellipse) && m.fill);
+    const qreal half = flat ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.width / 2;
+    return coreOf(m).adjusted(-half, -half, half, half);
+}
+
+QRectF Retouch::coreOf(const Mark &m) const
+{
+    if (m.points.isEmpty())
+        return {};
+    if (m.kind == Text || m.kind == Marker)
+        return boundsOf(m);
+    qreal left = m.points.first().x(), right = left, top = m.points.first().y(), bottom = top;
+    for (const QPointF &p : m.points) {
+        left = std::min(left, p.x());
+        right = std::max(right, p.x());
+        top = std::min(top, p.y());
+        bottom = std::max(bottom, p.y());
+    }
+    return QRectF(QPointF(left, top), QPointF(right, bottom));
+}
+
+// whether a press at `at` is on the mark: on the line itself for a line,
+// and on the edge of an outline, so that what lies inside one (or across a
+// line's box) can still be reached
+bool Retouch::hits(const Mark &m, const QPointF &at, qreal room) const
+{
+    if (m.points.isEmpty() || m.kind == Crop)
+        return false;
+    if (!boundsOf(m).adjusted(-room, -room, room, room).contains(at))
+        return false;
+    const qreal reach = room + m.width / 2;
+    switch (m.kind) {
+    case Pen:
+    case Line:
+    case Arrow: {
+        const qreal near = reach + (m.kind == Arrow ? m.width : 0);
+        for (qsizetype i = 1; i < m.points.size(); ++i)
+            if (distanceTo(at, m.points[i - 1], m.points[i]) <= near)
+                return true;
+        return m.points.size() == 1;
+    }
+    case Rect:
+    case Spotlight: {
+        if (m.kind == Rect && m.fill)
+            return true;
+        const qreal in = reach + 3 * m_density;
+        const QRectF inside = coreOf(m).adjusted(in, in, -in, -in);
+        return !inside.isValid() || !inside.contains(at);
+    }
+    case Ellipse: {
+        if (m.fill)
+            return true;
+        const QRectF core = coreOf(m);
+        const qreal rx = core.width() / 2, ry = core.height() / 2;
+        if (rx < 1 || ry < 1)
+            return true;
+        const QPointF d = at - core.center();
+        const qreal r = std::hypot(d.x() / rx, d.y() / ry);
+        return std::abs(r - 1) * std::min(rx, ry) <= reach + 3 * m_density;
+    }
+    default:
+        return true;
+    }
+}
+
+QPointF Retouch::toItem(const QPointF &p) const
+{
+    if (m_crop.isEmpty())
+        return {};
+    return QPointF((p.x() - m_crop.x()) * width() / m_crop.width(), (p.y() - m_crop.y()) * height() / m_crop.height());
+}
+
+// the handles round a mark, where they are shown: a line has one at each
+// end; anything else has its box's corners and, where there is room and it
+// has sides of its own to stretch, the middles of its sides
+QList<Retouch::Grip> Retouch::gripsOf(const Mark &m) const
+{
+    if (m.points.isEmpty())
+        return {};
+    if (m.kind == Line || m.kind == Arrow)
+        return {{toItem(m.points.first()), First}, {toItem(m.points.last()), Last}};
+    const QRectF b = boundsOf(m);
+    const QRectF box = QRectF(toItem(b.topLeft()), toItem(b.bottomRight())).adjusted(-4, -4, 4, 4);
+    QList<Grip> grips = {
+        {box.topLeft(), Left | Top},
+        {box.topRight(), Right | Top},
+        {box.bottomRight(), Right | Bottom},
+        {box.bottomLeft(), Left | Bottom},
+    };
+    if (m.kind == Text || m.kind == Marker)
+        return grips;
+    if (box.width() >= 36) {
+        grips.append({QPointF(box.center().x(), box.top()), Top});
+        grips.append({QPointF(box.center().x(), box.bottom()), Bottom});
+    }
+    if (box.height() >= 36) {
+        grips.append({QPointF(box.left(), box.center().y()), Left});
+        grips.append({QPointF(box.right(), box.center().y()), Right});
+    }
+    return grips;
+}
+
+int Retouch::handleAt(qreal x, qreal y) const
+{
+    if (m_selected < 0 || m_selected >= m_marks.size())
+        return NoHandle;
+    const QList<Grip> grips = gripsOf(m_marks[m_selected]);
+    for (const Grip &g : grips)
+        if (std::abs(g.at.x() - x) <= 9 && std::abs(g.at.y() - y) <= 9)
+            return g.handle;
+    return NoHandle;
+}
+
+// `from` (whose points span `box`) with one handle pulled `by` this much,
+// the pointer now at `at`. A line's end goes where the pointer is. A text
+// or a number has a size, not sides: it grows in proportion, away from the
+// corner opposite. So does anything else with `constrain`.
+Retouch::Mark Retouch::resized(const Mark &from, const QRectF &box, int handle, const QPointF &by, const QPointF &at, bool constrain) const
+{
+    Mark m = from;
+    if (handle & (First | Last)) {
+        const bool first = handle & First;
+        const QPointF other = first ? from.points.last() : from.points.first();
+        (first ? m.points.first() : m.points.last()) = constrain ? snapped(other, at) : at;
+        return m;
+    }
+    const bool corner = (handle & (Left | Right)) && (handle & (Top | Bottom));
+    const bool sized = from.kind == Text || from.kind == Marker;
+    const qreal least = 2 * m_density;
+    qreal sx = 1, sy = 1;
+    QRectF to = box;
+    if (sized || (constrain && corner)) {
+        const QPointF anchor(handle & Left ? box.right() : box.left(), handle & Top ? box.bottom() : box.top());
+        const QPointF was(handle & Left ? box.left() : box.right(), handle & Top ? box.top() : box.bottom());
+        const QPointF span = was - anchor;
+        const qreal len2 = QPointF::dotProduct(span, span);
+        // along the box's own diagonal
+        qreal s = len2 > 0 ? QPointF::dotProduct(was + by - anchor, span) / len2 : 1;
+        s = std::max({s, 0.05, least / std::max<qreal>(1, std::max(box.width(), box.height()))});
+        if (sized && from.width > 0)
+            s = std::clamp(s, 6 * m_density / from.width, 400 * m_density / from.width);
+        sx = sy = s;
+        to = QRectF(anchor, anchor + span * s).normalized();
+    } else {
+        if (handle & Left)
+            to.setLeft(std::min(box.left() + by.x(), box.right() - least));
+        if (handle & Right)
+            to.setRight(std::max(box.right() + by.x(), box.left() + least));
+        if (handle & Top)
+            to.setTop(std::min(box.top() + by.y(), box.bottom() - least));
+        if (handle & Bottom)
+            to.setBottom(std::max(box.bottom() + by.y(), box.top() + least));
+        sx = box.width() > 0.5 ? to.width() / box.width() : 1;
+        sy = box.height() > 0.5 ? to.height() / box.height() : 1;
+    }
+    for (QPointF &p : m.points)
+        p = QPointF(to.left() + (p.x() - box.left()) * sx, to.top() + (p.y() - box.top()) * sy);
+    if (sized)
+        m.width = from.width * sx;
+    return m;
+}
+
+void Retouch::pickAt(const QPointF &at)
+{
+    const QPoint px(qFloor(at.x()), qFloor(at.y()));
+    if (!m_crop.contains(px) || !m_flat.rect().contains(px))
+        return;
+    QColor c = m_flat.pixelColor(px);
+    c.setAlpha(255);
+    Q_EMIT picked(c);
 }
 
 void Retouch::select(int index)
 {
     if (index == m_selected)
         return;
+    m_tinted = -1;
     m_selected = index;
     Q_EMIT selectedChanged();
     update();
@@ -380,6 +578,7 @@ void Retouch::checkpoint()
 {
     m_past.append(m_marks);
     m_future.clear();
+    m_tinted = -1;
 }
 
 void Retouch::remove()
@@ -402,16 +601,49 @@ void Retouch::apply(const Mark &m)
             m_crop = box;
         return;
     }
-    QPainter p(&m_flat);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setRenderHint(QPainter::SmoothPixmapTransform);
-    draw(p, m, m_flat, false);
+    if (m.kind == Spotlight) {
+        const QRect box = QRectF(m.points.first(), m.points.last()).normalized().toAlignedRect() & m_flat.rect();
+        if (box.isEmpty())
+            return;
+        // the first: the picture as it was is kept (a copy of its own,
+        // taken before anything paints on this one), and all of it outside
+        // the box dimmed
+        const bool first = m_lit.isNull();
+        if (first)
+            m_lit = m_flat.copy();
+        QPainter p(&m_flat);
+        if (first) {
+            QPainterPath rest;
+            rest.addRect(QRectF(m_flat.rect()));
+            rest.addRect(QRectF(box));
+            p.fillPath(rest, QColor(0, 0, 0, 150));
+        } else {
+            // another: its box is lit again
+            p.setCompositionMode(QPainter::CompositionMode_Source);
+            p.drawImage(box.topLeft(), m_lit, box);
+        }
+        return;
+    }
+    {
+        QPainter p(&m_flat);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        draw(p, m, m_flat, false);
+    }
+    // (and on the undimmed one, for a later spotlight to show)
+    if (!m_lit.isNull()) {
+        QPainter p(&m_lit);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        draw(p, m, m_lit, false);
+    }
 }
 
 void Retouch::rebuild()
 {
     const QSize before = m_crop.size();
     m_flat = m_base;
+    m_lit = {};
     m_crop = m_base.rect();
     for (const Mark &m : std::as_const(m_marks))
         apply(m);
@@ -455,6 +687,7 @@ void Retouch::undo()
     if (m_past.isEmpty())
         return;
     m_drawing = m_moving = false;
+    m_resizing = NoHandle;
     select(-1);
     m_future.append(m_marks);
     m_marks = m_past.takeLast();
@@ -553,17 +786,33 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         return;
     commit();
     const QPointF at = toImage(x, y);
+    if (kind == Picker) {
+        m_picking = true;
+        pickAt(at);
+        return;
+    }
     if (kind == Select) {
-        // the topmost mark under the pointer, with a little room round it
-        const qreal room = 4 * m_density;
+        m_resizing = NoHandle;
+        m_moving = m_moved = false;
+        m_grip = at;
+        // a handle of the mark picked up, first
+        if (const int handle = handleAt(x, y)) {
+            m_resizing = handle;
+            m_origin = m_marks[m_selected];
+            m_originBox = coreOf(m_origin);
+            return;
+        }
+        // then the topmost mark under the pointer, with a little room
+        // round it; failing that, the one picked up by anywhere in its box
+        const qreal room = 5 * m_density;
         int hit = -1;
         for (int i = int(m_marks.size()) - 1; i >= 0 && hit < 0; --i)
-            if (boundsOf(m_marks[i]).adjusted(-room, -room, room, room).contains(at))
+            if (hits(m_marks[i], at, room))
                 hit = i;
+        if (hit < 0 && m_selected >= 0 && boundsOf(m_marks[m_selected]).adjusted(-room, -room, room, room).contains(at))
+            hit = m_selected;
         select(hit);
         m_moving = hit >= 0;
-        m_moved = false;
-        m_grip = at;
         return;
     }
     m_live = {};
@@ -588,6 +837,22 @@ void Retouch::press(qreal x, qreal y, bool constrain)
 
 void Retouch::drag(qreal x, qreal y, bool constrain)
 {
+    if (m_picking) {
+        pickAt(toImage(x, y));
+        return;
+    }
+    if (m_resizing != NoHandle && m_selected >= 0) {
+        const QPointF at = toImage(x, y);
+        const QPointF by = at - m_grip;
+        if (!m_moved && std::max(std::abs(by.x()), std::abs(by.y())) < 1.5 * m_density)
+            return;
+        if (!m_moved)
+            checkpoint();
+        m_moved = true;
+        m_marks[m_selected] = resized(m_origin, m_originBox, m_resizing, by, at, constrain);
+        rebuild();
+        return;
+    }
     if (m_moving && m_selected >= 0) {
         const QPointF at = toImage(x, y);
         const QPointF by = at - m_grip;
@@ -635,6 +900,18 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
 
 void Retouch::release(qreal x, qreal y, bool constrain)
 {
+    if (m_picking) {
+        m_picking = false;
+        Q_EMIT pickEnded();
+        return;
+    }
+    if (m_resizing != NoHandle) {
+        drag(x, y, constrain);
+        m_resizing = NoHandle;
+        if (m_moved)
+            bump();
+        return;
+    }
     if (m_moving) {
         drag(x, y, constrain);
         m_moving = false;
@@ -675,6 +952,36 @@ void Retouch::mouseReleaseEvent(QMouseEvent *event)
     event->accept();
 }
 
+// the select tool's pointer: what a press here would do
+void Retouch::hoverMoveEvent(QHoverEvent *event)
+{
+    if (kindOf(m_tool) != Select || m_flat.isNull())
+        return;
+    const QPointF pos = event->position();
+    int shape = Qt::ArrowCursor;
+    if (const int handle = handleAt(pos.x(), pos.y())) {
+        const bool across = handle & (Left | Right), up = handle & (Top | Bottom);
+        if (handle & (First | Last))
+            shape = Qt::CrossCursor;
+        else if (across && up)
+            shape = ((handle & Left) != 0) == ((handle & Top) != 0) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
+        else
+            shape = across ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+    } else {
+        const QPointF at = toImage(pos.x(), pos.y());
+        const qreal room = 5 * m_density;
+        bool over = m_selected >= 0 && boundsOf(m_marks[m_selected]).adjusted(-room, -room, room, room).contains(at);
+        for (qsizetype i = 0; i < m_marks.size() && !over; ++i)
+            over = hits(m_marks[i], at, room);
+        if (over)
+            shape = Qt::SizeAllCursor;
+    }
+    if (shape != m_cursor) {
+        m_cursor = shape;
+        setCursor(QCursor(Qt::CursorShape(shape)));
+    }
+}
+
 void Retouch::paint(QPainter *painter)
 {
     if (m_flat.isNull() || m_crop.isEmpty() || width() <= 0 || height() <= 0)
@@ -683,15 +990,23 @@ void Retouch::paint(QPainter *painter)
     painter->setRenderHint(QPainter::SmoothPixmapTransform);
     painter->drawImage(QRectF(0, 0, width(), height()), m_flat, QRectF(m_crop));
     if (m_selected >= 0 && m_selected < m_marks.size()) {
-        // the mark picked up: boxed, in dashes that show on anything
-        const QRectF b = boundsOf(m_marks[m_selected]);
-        const qreal sx = width() / m_crop.width(), sy = height() / m_crop.height();
-        const QRectF box = QRectF((b.x() - m_crop.x()) * sx, (b.y() - m_crop.y()) * sy, b.width() * sx, b.height() * sy).adjusted(-4, -4, 4, 4);
-        painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(QColor(0, 0, 0, 200), 1.5));
-        painter->drawRect(box);
-        painter->setPen(QPen(Qt::white, 1.5, Qt::DashLine));
-        painter->drawRect(box);
+        // the mark picked up: boxed, in dashes that show on anything (a
+        // line is its own box), with its handles
+        const Mark &m = m_marks[m_selected];
+        if (m.kind != Line && m.kind != Arrow) {
+            const QRectF b = boundsOf(m);
+            const QRectF box = QRectF(toItem(b.topLeft()), toItem(b.bottomRight())).adjusted(-4, -4, 4, 4);
+            painter->setBrush(Qt::NoBrush);
+            painter->setPen(QPen(QColor(0, 0, 0, 200), 1.5));
+            painter->drawRect(box);
+            painter->setPen(QPen(Qt::white, 1.5, Qt::DashLine));
+            painter->drawRect(box);
+        }
+        painter->setPen(QPen(QColor(0, 0, 0, 220), 1.5));
+        painter->setBrush(Qt::white);
+        const QList<Grip> grips = gripsOf(m);
+        for (const Grip &g : grips)
+            painter->drawRect(QRectF(g.at.x() - 4, g.at.y() - 4, 8, 8));
     }
     if (m_live.kind == None)
         return;
@@ -711,6 +1026,18 @@ void Retouch::paint(QPainter *painter)
         painter->setPen(QPen(m_colour, 1.5 * px, Qt::DashLine));
         painter->setBrush(Qt::NoBrush);
         painter->drawRect(keep);
+    } else if (m_live.kind == Spotlight) {
+        // as it will be: the rest dimmed, or (with one there already) this
+        // much more lit
+        const QRectF keep = QRectF(m_live.points.first(), m_live.points.last()).normalized() & QRectF(m_crop);
+        if (m_lit.isNull()) {
+            QPainterPath rest;
+            rest.addRect(QRectF(m_crop));
+            rest.addRect(keep);
+            painter->fillPath(rest, QColor(0, 0, 0, 150));
+        } else {
+            painter->drawImage(keep, m_lit, keep);
+        }
     } else {
         draw(*painter, m_live, m_flat, true);
     }

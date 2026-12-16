@@ -1,7 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Criticality
 import qs.config
@@ -21,6 +23,10 @@ import qs.components
 // drawn on (Retouch, in the plugin). Copy and save then take the shot with
 // its marks. Shift+E hands it to screenshot.editor instead, if one is set
 // (none is by default).
+//
+// The ink is one of the scheme's ten colours, one mixed on the wheel, or
+// one picked off the shot; six of your own are kept between sessions in
+// $XDG_STATE_HOME/criticality/inks.json.
 Scope {
     id: root
 
@@ -47,22 +53,34 @@ Scope {
     // the Retouch item, while the window is up
     property var desk: null
     property string tool: "pen"
-    property int colourIndex: 0
+    // the one to go back to after the picker
+    property string lastTool: "pen"
     property int weight: 2
     property bool fill: false
+    // the colour in hand, and where the wheel stands (which a grey's hue
+    // and black's saturation can't be read back from)
+    property color ink: "#ff474c"
+    property real hue: 0
+    property real sat: 1
+    property real val: 1
+    // the six kept colours, "#rrggbb" each; "" for a place not yet filled
+    property var inks: ["", "", "", "", "", ""]
 
     readonly property var tools: [
-        { name: "pen", icon: "draw", key: "P" },
-        { name: "line", icon: "horizontal_rule", key: "L" },
-        { name: "arrow", icon: "north_east", key: "A" },
-        { name: "rect", icon: "crop_square", key: "R" },
-        { name: "ellipse", icon: "circle", key: "O" },
-        { name: "text", icon: "title", key: "T" },
-        { name: "marker", label: "number", icon: "counter_1", key: "N" },
-        { name: "highlight", icon: "format_ink_highlighter", key: "H" },
-        { name: "blur", icon: "blur_on", key: "B" },
-        { name: "crop", icon: "crop", key: "X" },
-        { name: "select", icon: "arrow_selector_tool", key: "V" }
+        { name: "pen", icon: "draw", key: "P", tip: "Pen" },
+        { name: "line", icon: "horizontal_rule", key: "L", tip: "Line" },
+        { name: "arrow", icon: "north_east", key: "A", tip: "Arrow" },
+        { name: "rect", icon: "crop_square", key: "R", tip: "Rectangle" },
+        { name: "ellipse", icon: "circle", key: "O", tip: "Ellipse" },
+        { name: "text", icon: "title", key: "T", tip: "Text" },
+        { name: "marker", label: "number", icon: "counter_1", key: "N", tip: "Number" },
+        { name: "highlight", icon: "format_ink_highlighter", key: "H", tip: "Highlighter" },
+        { name: "blur", icon: "blur_on", key: "B", tip: "Blur" },
+        { name: "pixelate", icon: "grid_on", key: "M", tip: "Pixelate" },
+        { name: "spotlight", icon: "flashlight_on", key: "D", tip: "Spotlight" },
+        { name: "crop", icon: "crop", key: "X", tip: "Crop" },
+        { name: "select", icon: "arrow_selector_tool", key: "V", tip: "Select" },
+        { name: "picker", label: "pick colour", icon: "colorize", key: "I", tip: "Colour picker" }
     ]
     // the scheme's colours, then paper and ink; keys 1 to 9 and 0
     readonly property var palette: [Colours.red, Colours.peach, Colours.yellow, Colours.green, Colours.teal, Colours.blue, Colours.mauve, Colours.pink, "#ffffff", "#000000"]
@@ -145,8 +163,38 @@ Scope {
     }
 
     function pick(name: string): void {
+        if (name === "picker" && tool !== "picker")
+            lastTool = tool;
         tool = name;
         Sounds.play("tab");
+    }
+
+    // a colour into hand, the wheel turned to it
+    function setInk(c: color): void {
+        ink = c;
+        if (ink.hsvSaturation > 0 && ink.hsvValue > 0 && ink.hsvHue >= 0)
+            hue = ink.hsvHue;
+        if (ink.hsvValue > 0)
+            sat = ink.hsvSaturation;
+        val = ink.hsvValue;
+    }
+
+    // the wheel turned: the colour it now stands at into hand
+    function turn(h: real, s: real, v: real): void {
+        hue = h;
+        sat = s;
+        val = v;
+        ink = Qt.hsva(h, s, v, 1);
+    }
+
+    // the colour in hand kept in place `i` of the six
+    function keepInk(i: int): void {
+        const kept = inks.slice();
+        kept[i] = ink.toString().toLowerCase();
+        inks = kept;
+        inkStore.setText(JSON.stringify({
+            inks: kept
+        }));
     }
 
     // to screenshot.editor, with whatever marks it has
@@ -177,6 +225,24 @@ Scope {
     Snapshot {
         id: files
     }
+
+    FileView {
+        id: inkStore
+
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/inks.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const kept = JSON.parse(text())?.inks;
+                if (Array.isArray(kept))
+                    root.inks = root.inks.map((none, i) => typeof kept[i] === "string" && /^#[0-9a-f]{6}$/i.test(kept[i]) ? kept[i].toLowerCase() : "");
+            } catch (err) {
+                Logger.warn("shutter", `can't read ${path}: ${err}`);
+            }
+        }
+    }
+
+    Component.onCompleted: setInk(palette[0])
 
     Timer {
         id: copiedLamp
@@ -233,6 +299,55 @@ Scope {
                 }
             }
 
+            // both the same height: that of whichever holds more
+            readonly property real trayAlong: Math.max(toolGrid.height + 14 + toolActions.height, inkColumn.height) + 28
+
+            // ---- what the key under the pointer is ------------------
+            // (shown by `tip`, below, a moment after the pointer stops on
+            // one; at once when it comes from another). `side` is the
+            // tray the key is on: -1 the tools', 1 the inks'.
+            property Item tipItem: null
+            property string tipText: ""
+            property string tipKey: ""
+            property int tipSide: 0
+            property bool tipShown: false
+            property real tipX: 0
+            property real tipY: 0
+            property real tipMidY: 0
+
+            function hint(item: Item, text: string, key: string, side: int, on: bool): void {
+                if (on) {
+                    const at = item.mapToItem(tip.parent, item.width / 2, item.height);
+                    tipX = at.x;
+                    tipY = at.y + 5;
+                    tipMidY = at.y - item.height / 2;
+                    tipText = text;
+                    tipKey = key;
+                    tipSide = side;
+                    tipItem = item;
+                    tipOff.stop();
+                    if (!tipShown)
+                        tipOn.restart();
+                } else if (tipItem === item) {
+                    tipItem = null;
+                    tipOn.stop();
+                    tipOff.restart();
+                }
+            }
+
+            Timer {
+                id: tipOn
+
+                interval: 450
+                onTriggered: win.tipShown = true
+            }
+            Timer {
+                id: tipOff
+
+                interval: 250
+                onTriggered: win.tipShown = false
+            }
+
             Item {
                 id: toolClip
 
@@ -251,7 +366,7 @@ Scope {
                     cutStart: 14
                     cutEnd: 8
                     notchAt: 0.8
-                    along: toolGrid.height + 28
+                    along: win.trayAlong
                     out: toolGrid.width + 28 + win.rim
                     accent: Colours.accent
 
@@ -272,6 +387,8 @@ Scope {
                             model: root.tools
 
                             Key {
+                                id: toolKey
+
                                 required property var modelData
 
                                 icon: modelData.icon
@@ -279,7 +396,49 @@ Scope {
                                 lit: root.tool === modelData.name
                                 lamp: Colours.accent
                                 onClicked: root.pick(modelData.name)
+                                onHoveredChanged: win.hint(toolKey, modelData.tip, modelData.key, -1, hovered)
                             }
+                        }
+                    }
+
+                    // what was done, taken back: at the tray's foot
+                    Column {
+                        id: toolActions
+
+                        x: 14
+                        y: toolTray.gusset + 14 + win.trayAlong - 28 - height
+                        width: toolGrid.width
+                        spacing: 6
+
+                        Row {
+                            spacing: 6
+
+                            Key {
+                                id: undoKey
+
+                                icon: "undo"
+                                enabled: !!root.desk && (root.desk.canUndo || root.desk.typing)
+                                onClicked: root.desk.undo()
+                                onHoveredChanged: win.hint(undoKey, "Undo", "Ctrl+Z", -1, hovered)
+                            }
+                            Key {
+                                id: redoKey
+
+                                icon: "redo"
+                                enabled: !!root.desk && root.desk.canRedo
+                                onClicked: root.desk.redo()
+                                onHoveredChanged: win.hint(redoKey, "Redo", "Ctrl+Y", -1, hovered)
+                            }
+                        }
+
+                        Key {
+                            id: clearKey
+
+                            width: parent.width
+                            text: "CLEAR"
+                            enabled: root.edited
+                            onClicked: root.desk.reset()
+                            onHoveredChanged: win.hint(clearKey, "Every mark off", "", -1, hovered)
                         }
                     }
                 }
@@ -304,9 +463,9 @@ Scope {
                     cutStart: 14
                     cutEnd: 8
                     notchAt: 0.8
-                    along: inkColumn.height + 28
+                    along: win.trayAlong
                     out: inkColumn.width + 28 + win.rim
-                    accent: root.palette[root.colourIndex]
+                    accent: root.ink
 
                     MouseArea {
                         anchors.fill: parent
@@ -321,7 +480,7 @@ Scope {
                         width: 102
                         spacing: 10
 
-                        // the colours
+                        // the scheme's colours
                         Grid {
                             columns: 2
                             spacing: 6
@@ -334,7 +493,7 @@ Scope {
 
                                     required property var modelData
                                     required property int index
-                                    readonly property bool chosen: root.colourIndex === index
+                                    readonly property bool chosen: Qt.colorEqual(root.ink, modelData)
 
                                     width: 48
                                     height: 24
@@ -349,11 +508,227 @@ Scope {
                                     }
                                     MouseArea {
                                         anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            root.colourIndex = swatch.index;
+                                            root.setInk(swatch.modelData);
                                             Sounds.play("tab");
                                         }
+                                        onContainsMouseChanged: win.hint(swatch, "Colour", String((swatch.index + 1) % 10), 1, containsMouse)
+                                    }
+                                }
+                            }
+                        }
+
+                        // one of your own: hue round the wheel, paler
+                        // towards its middle
+                        Item {
+                            id: wheel
+
+                            readonly property real r: width / 2
+
+                            width: parent.width
+                            height: width
+
+                            Shape {
+                                anchors.fill: parent
+
+                                ShapePath {
+                                    strokeWidth: -1
+                                    fillGradient: ConicalGradient {
+                                        centerX: wheel.r
+                                        centerY: wheel.r
+                                        angle: 0
+
+                                        GradientStop { position: 0; color: "#ff0000" }
+                                        GradientStop { position: 1 / 6; color: "#ffff00" }
+                                        GradientStop { position: 2 / 6; color: "#00ff00" }
+                                        GradientStop { position: 3 / 6; color: "#00ffff" }
+                                        GradientStop { position: 4 / 6; color: "#0000ff" }
+                                        GradientStop { position: 5 / 6; color: "#ff00ff" }
+                                        GradientStop { position: 1; color: "#ff0000" }
+                                    }
+
+                                    PathAngleArc {
+                                        centerX: wheel.r
+                                        centerY: wheel.r
+                                        radiusX: wheel.r
+                                        radiusY: wheel.r
+                                        startAngle: 0
+                                        sweepAngle: 360
+                                    }
+                                }
+                                ShapePath {
+                                    strokeWidth: -1
+                                    fillGradient: RadialGradient {
+                                        centerX: wheel.r
+                                        centerY: wheel.r
+                                        focalX: wheel.r
+                                        focalY: wheel.r
+                                        centerRadius: wheel.r
+                                        focalRadius: 0
+
+                                        GradientStop { position: 0; color: "#ffffffff" }
+                                        GradientStop { position: 1; color: "#00ffffff" }
+                                    }
+
+                                    PathAngleArc {
+                                        centerX: wheel.r
+                                        centerY: wheel.r
+                                        radiusX: wheel.r
+                                        radiusY: wheel.r
+                                        startAngle: 0
+                                        sweepAngle: 360
+                                    }
+                                }
+                            }
+                            // as dark as the bar below it stands
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: wheel.r
+                                color: "black"
+                                opacity: 1 - root.val
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -1
+                                radius: width / 2
+                                color: "transparent"
+                                border.width: 2
+                                border.color: Colours.edgeStrong
+                            }
+                            // where it stands
+                            Rectangle {
+                                x: wheel.r + Math.cos(root.hue * 2 * Math.PI) * root.sat * wheel.r - width / 2
+                                y: wheel.r - Math.sin(root.hue * 2 * Math.PI) * root.sat * wheel.r - height / 2
+                                width: 12
+                                height: 12
+                                radius: 6
+                                color: root.ink
+                                border.width: 2
+                                border.color: "white"
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: -1
+                                    radius: width / 2
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: "black"
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                preventStealing: true
+                                cursorShape: Qt.CrossCursor
+
+                                function turnTo(mx: real, my: real): void {
+                                    const dx = mx - wheel.r, dy = wheel.r - my;
+                                    const turns = Math.atan2(dy, dx) / (2 * Math.PI);
+                                    root.turn((turns + 1) % 1, Math.min(1, Math.hypot(dx, dy) / wheel.r), root.val);
+                                }
+
+                                onPressed: mouse => turnTo(mouse.x, mouse.y)
+                                onPositionChanged: mouse => turnTo(mouse.x, mouse.y)
+                            }
+                        }
+
+                        // and how bright
+                        Item {
+                            id: valueBar
+
+                            width: parent.width
+                            height: 14
+
+                            Rectangle {
+                                anchors.fill: parent
+                                border.width: 1
+                                border.color: Colours.edgeStrong
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+
+                                    GradientStop { position: 0; color: "black" }
+                                    GradientStop { position: 1; color: Qt.hsva(root.hue, root.sat, 1, 1) }
+                                }
+                            }
+                            Rectangle {
+                                x: Math.round(root.val * (parent.width - width))
+                                y: -2
+                                width: 5
+                                height: parent.height + 4
+                                color: "white"
+                                border.width: 1
+                                border.color: "black"
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -3
+                                preventStealing: true
+                                cursorShape: Qt.SizeHorCursor
+
+                                function setTo(mx: real): void {
+                                    root.turn(root.hue, root.sat, Math.max(0, Math.min(1, (mx - 5) / (valueBar.width - 5))));
+                                }
+
+                                onPressed: mouse => setTo(mouse.x)
+                                onPositionChanged: mouse => setTo(mouse.x)
+                            }
+                        }
+
+                        // six kept: a click takes one into hand (or fills
+                        // an empty place); a right click, or a held press,
+                        // keeps the colour in hand there
+                        Grid {
+                            columns: 3
+                            spacing: 6
+
+                            Repeater {
+                                model: 6
+
+                                Item {
+                                    id: slot
+
+                                    required property int index
+                                    readonly property string held: root.inks[index]
+                                    readonly property bool chosen: held !== "" && Qt.colorEqual(root.ink, held)
+
+                                    width: 30
+                                    height: 22
+
+                                    CutBox {
+                                        anchors.fill: parent
+                                        tl: 5
+                                        br: 5
+                                        color: slot.held !== "" ? slot.held : Colours.crust
+                                        borderColor: slot.chosen ? Colours.bright : Colours.edgeStrong
+                                        borderWidth: slot.chosen ? 2 : 1
+                                    }
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        visible: slot.held === ""
+                                        text: "add"
+                                        size: 14
+                                        color: Colours.engraving
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: mouse => {
+                                            if (mouse.wasHeld)
+                                                return;
+                                            if (mouse.button === Qt.RightButton || slot.held === "")
+                                                root.keepInk(slot.index);
+                                            else
+                                                root.setInk(slot.held);
+                                            Sounds.play("tab");
+                                        }
+                                        onPressAndHold: {
+                                            root.keepInk(slot.index);
+                                            Sounds.play("tab");
+                                        }
+                                        onContainsMouseChanged: win.hint(slot, slot.held === "" ? "Keep this colour" : "Kept colour", slot.held === "" ? "" : "Hold: replace", 1, containsMouse)
                                     }
                                 }
                             }
@@ -376,6 +751,7 @@ Scope {
                                     lit: root.weight === index + 1
                                     lamp: Colours.coolant
                                     onClicked: root.weight = index + 1
+                                    onHoveredChanged: win.hint(weightKey, ["Fine", "Medium", "Heavy"][index], "[ ]", 1, hovered)
 
                                     Rectangle {
                                         anchors.centerIn: parent
@@ -390,6 +766,8 @@ Scope {
                         }
 
                         Key {
+                            id: fillKey
+
                             width: parent.width
                             text: "FILL"
                             led: true
@@ -397,28 +775,7 @@ Scope {
                             lit: root.fill
                             lamp: Colours.coolant
                             onClicked: root.fill = !root.fill
-                        }
-
-                        Row {
-                            spacing: 6
-
-                            Key {
-                                icon: "undo"
-                                enabled: !!root.desk && (root.desk.canUndo || root.desk.typing)
-                                onClicked: root.desk.undo()
-                            }
-                            Key {
-                                icon: "redo"
-                                enabled: !!root.desk && root.desk.canRedo
-                                onClicked: root.desk.redo()
-                            }
-                        }
-
-                        Key {
-                            width: parent.width
-                            text: "CLEAR"
-                            enabled: root.edited
-                            onClicked: root.desk.reset()
+                            onHoveredChanged: win.hint(fillKey, "Shapes filled", "F", 1, hovered)
                         }
                     }
                 }
@@ -438,8 +795,11 @@ Scope {
                 readonly property real shotH: Math.max(1, Math.round(natH * fit))
 
                 anchors.centerIn: parent
+                // everything on it but the shot
+                readonly property real chrome: header.height + keyRow.height + hints.height + pad * 2 + 40
+
                 width: Math.max(stage.width, keyRow.implicitWidth, root.editing ? 880 : 460) + pad * 2
-                height: header.height + stage.height + keyRow.height + hints.height + pad * 2 + 40
+                height: chrome + stage.height
                 focus: true
 
                 Keys.onPressed: event => {
@@ -493,7 +853,7 @@ Scope {
                         else if (k === Qt.Key_BracketRight)
                             root.weight = Math.min(3, root.weight + 1);
                         else if (k >= Qt.Key_0 && k <= Qt.Key_9)
-                            root.colourIndex = (k - Qt.Key_0 + 9) % 10;
+                            root.setInk(root.palette[(k - Qt.Key_0 + 9) % 10]);
                         else
                             return;
                     } else {
@@ -564,14 +924,15 @@ Scope {
 
                 // ---- the shot ----------------------------------------
                 // (the stage is the room it has: more than a small shot
-                // needs, so the trays have a plate to come out of)
+                // needs, so the plate is tall enough for the trays to come
+                // out of)
                 Item {
                     id: stage
 
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: header.y + header.height + 12
                     width: Math.max(plate.shotW, 160)
-                    height: Math.max(plate.shotH, root.editing ? 340 : 90)
+                    height: Math.max(plate.shotH, root.editing ? toolTray.height + 34 + 14 - plate.chrome : 90)
                 }
                 Item {
                     id: frame
@@ -599,11 +960,15 @@ Scope {
                         visible: root.touched
                         source: root.touched ? root.path : ""
                         tool: root.editing ? root.tool : ""
-                        colour: root.palette[root.colourIndex]
+                        colour: root.ink
                         weight: root.weight
                         fill: root.fill
                         density: win.dpr
                         fontFamily: Tokens.font.mono
+                        // the picker: the colour into hand, then back to
+                        // the tool it was taken up from
+                        onPicked: colour => root.setInk(colour)
+                        onPickEnded: root.tool = root.lastTool
 
                         Component.onCompleted: root.desk = retouch
                         Component.onDestruction: root.desk = null
@@ -697,7 +1062,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? root.tools.slice(0, 6).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\n" + root.tools.slice(6).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + " (DEL REMOVES)\nF FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? root.tools.slice(0, 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\n" + root.tools.slice(7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\nF FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
@@ -711,6 +1076,51 @@ Scope {
                 }
 
                 Component.onCompleted: arrive.hit()
+            }
+
+            // the name of the key under the pointer: beside its tray,
+            // where it covers no other key, or just below the key where
+            // the screen has no room for that
+            Item {
+                id: tip
+
+                readonly property real beside: win.tipSide < 0 ? toolClip.x - width - 6 : inkClip.x + inkClip.width + 6
+                readonly property bool fits: win.tipSide !== 0 && beside >= 8 && beside + width <= win.width - 8
+
+                visible: win.tipShown && win.tipItem !== null && root.editing
+                x: Math.round(fits ? beside : Math.max(8, Math.min(win.width - width - 8, win.tipX - width / 2)))
+                y: Math.round(fits ? win.tipMidY - height / 2 : win.tipY)
+                width: tipRow.width + 20
+                height: 26
+
+                CutBox {
+                    anchors.fill: parent
+                    tl: 5
+                    br: 5
+                    color: Colours.crust
+                    borderColor: Colours.edgeStrong
+                }
+                Row {
+                    id: tipRow
+
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Txt {
+                        text: win.tipText
+                        label: true
+                        color: Colours.bright
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Txt {
+                        visible: win.tipKey !== ""
+                        text: win.tipKey
+                        label: true
+                        color: Colours.accent
+                        font.pixelSize: Tokens.font.tiny
+                        font.weight: Font.Bold
+                    }
+                }
             }
         }
     }

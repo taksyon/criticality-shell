@@ -1125,10 +1125,11 @@ shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.
 
 **The retouching desk.** With **E** (or the EDIT key) two trays slide out of
-the preview's sides: tools on the left, colours, line weight, FILL, undo, redo
-and CLEAR on the right. Draw on the shot with the pointer; copy and save then
-take the shot with its marks, at full size. E or Esc puts the trays away (the
-marks stay), Esc again closes.
+the preview's sides: tools, undo, redo and CLEAR on the left; colours, line
+weight and FILL on the right. Draw on the shot with the pointer; copy and save
+then take the shot with its marks, at full size. E or Esc puts the trays away
+(the marks stay), Esc again closes. Rest the pointer on a key and its name and
+shortcut come up beside the tray.
 
 | Key | Tool | |
 | --- | --- | --- |
@@ -1141,13 +1142,25 @@ marks stay), Esc again closes.
 | `N` | number | a numbered disc at each click: 1, 2, 3, ... |
 | `H` | highlight | a see-through block of the colour |
 | `B` | blur | what's under the rectangle, beyond reading |
+| `M` | pixelate | the same, in coarse blocks |
+| `D` | spotlight | everything outside the rectangle dimmed; with more than one, everything outside them all |
 | `X` | crop | drag out what to keep |
-| `V` | select | click a mark to pick it up: drag moves it, Delete removes it, a colour or weight key changes it |
+| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour or weight key changes it |
+| `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
 
-`1`–`9` and `0` pick the colour, `[` and `]` the weight (the text's size too),
-Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes; a crop undoes like any other
-mark. **Shift+E** hands the shot, marks and all, to `screenshot.editor`
-instead, if you have set one (satty, say).
+A picked-up mark has a handle at each corner and side of its box, or at each
+end of a line or arrow. Shift keeps a box's proportions and turns a line's end
+in 15° steps; a text or a number has only corners, and grows or shrinks whole.
+
+`1`–`9` and `0` pick one of the scheme's colours. Under them is a wheel for one
+of your own (hue round it, paler towards the middle, with the bar below for how
+bright) and six places to keep colours in: a click on an empty place keeps the
+colour in hand there, a click on a filled one takes it up, and a right click or
+a held press replaces it. They are kept in
+`$XDG_STATE_HOME/criticality/inks.json`. `[` and `]` set the weight (the text's
+size too), Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes; a crop undoes like
+any other mark. **Shift+E** hands the shot, marks and all, to
+`screenshot.editor` instead, if you have set one (satty, say).
 `crit-shell ipc call screenshot open <file>` holds up any picture that is
 already a file, to mark it up the same way; that file is left as it is and a
 save writes a new one.
