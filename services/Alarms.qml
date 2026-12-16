@@ -103,6 +103,9 @@ Singleton {
         property bool active: false
         property int level: active ? 1 : 0
         property string detail
+        // the whole of it, a line apiece (every journal message, every
+        // failed unit): the annunciator's report tray. Empty: the detail.
+        property var report: []
 
         property bool latched: false
         property bool acked: false
@@ -424,6 +427,7 @@ Singleton {
         const names = text.split("\n").map(l => l.trim().split(/\s+/)[0]).filter(n => n.length > 0);
         t.fitted = code === 0;
         t.detail = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
+        t.report = names;
         t.level = names.length;
         t.active = code === 0 && names.length > 0;
     }
@@ -450,6 +454,7 @@ Singleton {
             const first = seen.values().next().value ?? "";
             journal.fitted = code === 0;
             journal.detail = seen.size > 0 ? (first.length > 64 ? first.slice(0, 63) + "…" : first) + (seen.size > 1 ? ` +${seen.size - 1}` : "") : "";
+            journal.report = Array.from(seen);
             journal.level = seen.size;
             journal.active = code === 0 && seen.size > 0;
         }
@@ -489,6 +494,7 @@ Singleton {
             }
             volume.fitted = code === 0 || seen.size > 0;
             volume.detail = full.slice(0, 3).join(", ");
+            volume.report = full;
             volume.level = full.length;
             volume.active = full.length > 0;
         }
@@ -526,6 +532,7 @@ Singleton {
             } catch (err) {}
             drive.fitted = drives > 0;
             drive.detail = bad.slice(0, 2).join(", ");
+            drive.report = bad;
             drive.level = bad.length;
             drive.active = bad.length > 0;
         }

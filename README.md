@@ -456,7 +456,7 @@ STORAGE), with a few blank spares. Point at a window to read what it means, and 
 display under the board. A window that comes back within five minutes of
 clearing only goes steady again, so a temperature hovering at its limit
 doesn't ring all day; one that gets worse after ACK (another unit fails)
-trips afresh. What you've acknowledged is remembered across restarts.
+trips afresh. What you've acknowledged is remembered across restarts. Click a window that is lit (flashing, steady, or cleared and waiting for RESET) and a report tray slides out to the right with all of it: every journal message, every failed unit, each volume or drive, and since when. Click it again to push the tray back.
 
 | Window | Trips when |
 |---|---|
