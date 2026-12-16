@@ -7,6 +7,10 @@ import qs.services
 // the coloured tab sits), a wide-tracked title, a dim tag on the right, a
 // pair of bolts, and a body that takes the children. Sizes itself to its
 // content.
+//
+// `lockable` fits a small latching lock key in the header, as on the
+// dashboard: whatever holds the panel (the popout drawer) sets `locked` and
+// answers lockRequested.
 Item {
     id: root
 
@@ -16,6 +20,10 @@ Item {
     property int padding: 14
     default property alias content: body.data
     readonly property int headerHeight: 34
+    property bool lockable: false
+    property bool locked: false
+
+    signal lockRequested(bool on)
 
     implicitWidth: Math.max(body.childrenRect.width + padding * 2, header.implicitWidth)
     implicitHeight: headerHeight + body.childrenRect.height + padding * 2
@@ -36,7 +44,7 @@ Item {
 
         width: parent.width
         height: root.headerHeight
-        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + 64
+        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + 64 + (root.lockable ? lockKey.width + 8 : 0)
 
         Rectangle {
             width: 3
@@ -57,13 +65,31 @@ Item {
         Txt {
             id: tagText
 
-            anchors.right: parent.right
-            anchors.rightMargin: root.cut + 6
+            anchors.right: lockKey.visible ? lockKey.left : parent.right
+            anchors.rightMargin: lockKey.visible ? 8 : root.cut + 6
             anchors.verticalCenter: parent.verticalCenter
             text: root.tag
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
+        }
+        // the lock: a latching key that keeps the panel out
+        Key {
+            id: lockKey
+
+            visible: root.lockable
+            anchors.right: parent.right
+            anchors.rightMargin: root.cut + 4
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -1
+            width: 22
+            height: root.headerHeight - 10
+            cut: 4
+            latch: true
+            lit: root.locked
+            icon: root.locked ? "lock" : "lock_open"
+            iconSize: 12
+            onClicked: root.lockRequested(!root.locked)
         }
         Rectangle {
             anchors.bottom: parent.bottom

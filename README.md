@@ -41,6 +41,13 @@ From top to bottom:
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
+A panel that comes out of the bar goes back in when the pointer leaves, or,
+if you clicked for it, on Escape or a click elsewhere. The lock key in its
+header keeps it out through all of that and gives the keyboard back, so you
+can work with it standing there. Press the key again, click the panel's bar
+item or open another panel with a click to let it go (`crit-shell ipc call
+bar close` does too).
+
 ### The reactor metaphor
 
 | On the panel | Is really |
@@ -432,7 +439,8 @@ the way a control room's does:
 - **TEST**, while held, lights every window, every lamp on the bar and
   every segment of the clock.
 
-Point at a window to read what it means, and what tripped it, on the
+The windows stand in a column to a system (PRIMARY, ELECTRICAL, SYSTEMS,
+STORAGE), with a few blank spares. Point at a window to read what it means, and what tripped it, on the
 display under the board. A window that comes back within five minutes of
 clearing only goes steady again, so a temperature hovering at its limit
 doesn't ring all day; one that gets worse after ACK (another unit fails)

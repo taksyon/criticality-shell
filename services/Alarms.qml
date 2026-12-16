@@ -53,6 +53,27 @@ Singleton {
 
     readonly property var tiles: [outlet, pressure, load, battery, charger, units, userUnits, journal, trip, volume, drive, burnup, restart]
 
+    // The board as it is laid out: a column to a system, four windows
+    // down. `null` is a spare window, blank until something wants it.
+    readonly property var board: [
+        {
+            title: "PRIMARY",
+            tiles: [outlet, pressure, load, null]
+        },
+        {
+            title: "ELECTRICAL",
+            tiles: [battery, charger, null, trip]
+        },
+        {
+            title: "SYSTEMS",
+            tiles: [units, userUnits, journal, restart]
+        },
+        {
+            title: "STORAGE",
+            tiles: [null, volume, drive, burnup]
+        }
+    ]
+
     readonly property int unacked: tiles.filter(t => t.latched && !t.acked).length
     readonly property int standing: tiles.filter(t => t.latched && t.on).length
     readonly property int cleared: tiles.filter(t => t.latched && t.acked && !t.on).length

@@ -18,7 +18,11 @@ import qs.components
 //
 // Hover-opened popouts close shortly after the pointer leaves both the bar
 // and the popout. Click-opened ("pinned") ones stay until dismissed: Escape,
-// a click outside, or clicking their bar item again.
+// a click outside, or clicking their bar item again. The lock key in a
+// panel's header keeps it out through all of that, without the keyboard
+// (so the windows under it stay usable), until the key is pressed again,
+// its bar item is clicked, another panel is opened by a click, or it is
+// closed over IPC.
 Item {
     id: root
 
@@ -31,6 +35,10 @@ Item {
     property Item anchorItem: null
     property var payload: null // e.g. the tray item for a tray menu
     property bool pinned: false
+    // held out by the panel's lock key
+    property bool locked: false
+    // panels that come and go with one action have no use for a lock
+    readonly property bool lockable: current !== "session" && current !== "traymenu"
 
     readonly property bool isOpen: current !== ""
     // the plate, for the input mask and the frame's opening, and whatever
@@ -79,7 +87,7 @@ Item {
     }
 
     function hoverOpen(name: string, item: Item): void {
-        if (pinned)
+        if (pinned || locked)
             return;
         closeTimer.stop();
         if (!name) {
@@ -93,20 +101,36 @@ Item {
 
     function openPinned(name: string, item: Item, data: var): void {
         closeTimer.stop();
-        if (pinned && current === name && payload === (data ?? null)) {
-            close();
+        if ((pinned || locked) && current === name && payload === (data ?? null)) {
+            close(true);
             return;
         }
+        locked = false;
         anchorItem = item;
         payload = data ?? null;
         current = name;
         pinned = true;
     }
 
-    function close(): void {
+    // `force`: close even when locked (its own bar item, IPC, fullscreen)
+    function close(force = false): void {
+        if (locked && !force) {
+            // only the keyboard is given up
+            pinned = false;
+            return;
+        }
         closeTimer.stop();
+        locked = false;
         pinned = false;
         current = "";
+    }
+
+    function setLocked(on: bool): void {
+        locked = on;
+        if (on)
+            closeTimer.stop();
+        else if (!pinned && !popHover.hovered && !barHovered)
+            requestClose();
     }
 
     // one panel hands over to another (the core monitor to its fuel
@@ -118,7 +142,7 @@ Item {
     }
 
     function requestClose(): void {
-        if (!pinned)
+        if (!pinned && !locked)
             closeTimer.restart();
     }
 
@@ -134,7 +158,7 @@ Item {
 
         interval: 260
         onTriggered: {
-            if (!root.barHovered && !popHover.hovered && !root.pinned)
+            if (!root.barHovered && !popHover.hovered && !root.pinned && !root.locked)
                 root.current = "";
         }
     }
@@ -330,6 +354,27 @@ Item {
                 }
             }
 
+            Binding {
+                target: loader.item
+                property: "lockable"
+                value: root.lockable
+                when: !!loader.item
+            }
+            Binding {
+                target: loader.item
+                property: "locked"
+                value: root.locked
+                when: !!loader.item
+            }
+            Connections {
+                target: loader.item
+                ignoreUnknownSignals: true
+
+                function onLockRequested(on: bool): void {
+                    root.setLocked(on);
+                }
+            }
+
             PowerOn {
                 id: strike
 
@@ -405,7 +450,10 @@ Item {
 
         NetworkPanel {
             // typing a key: keep the popout, and give it the keyboard
-            onPin: root.pinned = true
+            onPin: {
+                root.locked = false;
+                root.pinned = true;
+            }
         }
     }
     Component {

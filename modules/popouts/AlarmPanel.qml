@@ -43,6 +43,76 @@ Panel {
         }
     }
 
+    component Window: Item {
+        id: window
+
+        // null: a spare, blank
+        required property var modelData
+        readonly property QtObject tile: modelData
+        readonly property color tone: tile?.warn ? Colours.hazard : Colours.accent
+        readonly property int stage: tile?.stage ?? 0
+        readonly property bool lit: !!tile && (Alarms.lampTest || stage === 3 || (stage === 1 && root.fast) || (stage === 2 && root.slow))
+
+        width: 112
+        height: 50
+        opacity: tile?.inService ? 1 : 0.38
+
+        CutBox {
+            anchors.fill: parent
+            tl: 4
+            br: 4
+            color: window.lit ? window.tone : Colours.crust
+            borderColor: window.lit || window.stage === 4 ? window.tone : hover.containsMouse ? Colours.edgeStrong : Colours.edge
+        }
+        // the lamp behind the window: brighter in the middle
+        Rectangle {
+            visible: window.lit
+            anchors.fill: parent
+            anchors.margins: 1
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Qt.rgba(1, 1, 1, 0.16)
+                }
+                GradientStop {
+                    position: 0.5
+                    color: "transparent"
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.rgba(0, 0, 0, 0.22)
+                }
+            }
+        }
+        Text {
+            anchors.fill: parent
+            anchors.margins: 3
+            text: window.tile?.legend ?? ""
+            color: window.lit ? Colours.crust : window.stage === 4 ? window.tone : Colours.engraving
+            font.family: Tokens.font.mono
+            font.pixelSize: Tokens.font.tiny
+            font.weight: Font.Bold
+            font.letterSpacing: 0.4
+            lineHeight: 1.1
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            renderType: Text.NativeRendering
+        }
+        MouseArea {
+            id: hover
+
+            anchors.fill: parent
+            enabled: !!window.tile
+            hoverEnabled: true
+            onContainsMouseChanged: {
+                if (containsMouse)
+                    root.pointed = window.tile;
+                else if (root.pointed === window.tile)
+                    root.pointed = null;
+            }
+        }
+    }
+
     Binding {
         target: Alarms
         property: "lampTest"
@@ -53,93 +123,33 @@ Panel {
     ColumnLayout {
         spacing: 10
 
-        Grid {
-            columns: 4
+        // a column to a system (Alarms.board), its name engraved over it
+        Row {
             spacing: 5
 
             Repeater {
-                model: Alarms.tiles
+                model: Alarms.board
 
-                Item {
-                    id: window
+                Column {
+                    id: bank
 
-                    required property QtObject modelData
-                    readonly property QtObject tile: modelData
-                    readonly property color tone: tile.warn ? Colours.hazard : Colours.accent
-                    readonly property int stage: tile.stage
-                    readonly property bool lit: Alarms.lampTest || stage === 3 || (stage === 1 && root.fast) || (stage === 2 && root.slow)
+                    required property var modelData
 
-                    width: 112
-                    height: 50
-                    opacity: tile.inService ? 1 : 0.38
+                    spacing: 5
 
-                    CutBox {
-                        anchors.fill: parent
-                        tl: 4
-                        br: 4
-                        color: window.lit ? window.tone : Colours.crust
-                        borderColor: window.lit || window.stage === 4 ? window.tone : hover.containsMouse ? Colours.edgeStrong : Colours.edge
-                    }
-                    // the lamp behind the window: brighter in the middle
-                    Rectangle {
-                        visible: window.lit
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        gradient: Gradient {
-                            GradientStop {
-                                position: 0
-                                color: Qt.rgba(1, 1, 1, 0.16)
-                            }
-                            GradientStop {
-                                position: 0.5
-                                color: "transparent"
-                            }
-                            GradientStop {
-                                position: 1
-                                color: Qt.rgba(0, 0, 0, 0.22)
-                            }
-                        }
-                    }
-                    Text {
-                        anchors.fill: parent
-                        anchors.margins: 3
-                        text: window.tile.legend
-                        color: window.lit ? Colours.crust : window.stage === 4 ? window.tone : Colours.engraving
-                        font.family: Tokens.font.mono
+                    Txt {
+                        width: 112
+                        text: bank.modelData.title
+                        label: true
+                        color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
-                        font.weight: Font.Bold
-                        font.letterSpacing: 0.4
-                        lineHeight: 1.1
                         horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        renderType: Text.NativeRendering
                     }
-                    MouseArea {
-                        id: hover
+                    Repeater {
+                        model: bank.modelData.tiles
 
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onContainsMouseChanged: {
-                            if (containsMouse)
-                                root.pointed = window.tile;
-                            else if (root.pointed === window.tile)
-                                root.pointed = null;
-                        }
+                        Window {}
                     }
-                }
-            }
-            // blank windows fill out the last row, as on a real board
-            Repeater {
-                model: (4 - Alarms.tiles.length % 4) % 4
-
-                CutBox {
-                    width: 112
-                    height: 50
-                    tl: 4
-                    br: 4
-                    opacity: 0.38
-                    color: Colours.crust
-                    borderColor: Colours.edge
                 }
             }
         }
