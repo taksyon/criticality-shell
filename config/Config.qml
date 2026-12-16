@@ -43,6 +43,11 @@ Singleton {
         blockLoading: true
         printErrors: false
         onFileChanged: reload()
+        // read before anything asks: a load is otherwise finished a moment
+        // after the shell starts, and whatever looks at a setting as it
+        // comes up (the power-on sound's own file, what is muted) would
+        // see the defaults. blockLoading alone waits only for a read
+        Component.onCompleted: text()
         onLoadFailed: err => {
             if (err !== FileViewError.FileNotFound)
                 console.warn("Config: couldn't read", root.path, "-", FileViewError.toString(err));
