@@ -195,7 +195,8 @@ Singleton {
                 property bool toast: true
                 // windows left unfitted, by key: "outlet", "pressure",
                 // "load", "battery", "units", "userUnits", "journal",
-                // "trip", "volume", "drive", "burnup", "restart", "charger"
+                // "trip", "volume", "drive", "burnup", "restart", "charger",
+                // "dispatch"
                 property list<string> disabled: []
                 // a volume this full (%) trips VOLUME LEVEL HI
                 property int diskPercent: 90

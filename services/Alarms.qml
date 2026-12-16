@@ -34,6 +34,8 @@ import qs.config
 //   battery    on battery, at or under the first of battery.warnLevels
 //   charger    plugged in, and the battery still running down (or the
 //              charger offering under alarms.chargerWatts)
+//   dispatch   the laptop's power-mode key changed the firmware's power
+//              profile and the power-profiles daemon wouldn't follow
 //   units      failed systemd units
 //   userUnits  failed units of the user's own manager
 //   journal    journal messages at alarms.journalPriority or worse
@@ -51,7 +53,7 @@ Singleton {
     // every lamp lights: the board's TEST key, held
     property bool lampTest: false
 
-    readonly property var tiles: [outlet, pressure, load, battery, charger, units, userUnits, journal, trip, volume, drive, burnup, restart]
+    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart]
 
     // The board as it is laid out: a column to a system, four windows
     // down. `null` is a spare window, blank until something wants it.
@@ -62,7 +64,7 @@ Singleton {
         },
         {
             title: "ELECTRICAL",
-            tiles: [battery, charger, null, trip]
+            tiles: [battery, charger, dispatch, trip]
         },
         {
             title: "SYSTEMS",
@@ -326,6 +328,18 @@ Singleton {
         detail: !active ? "" : sustained ? `battery draining at ${Math.abs(dev?.changeRate ?? 0).toFixed(0)} W while plugged in` : `${Math.round(watts)} W charger, under ${Config.alarms.chargerWatts} W`
         onDrainingChanged: if (!draining)
             sustained = false
+    }
+    Tile {
+        id: dispatch
+
+        key: "dispatch"
+        legend: "LOAD DISPATCH\nMISMATCH"
+        what: "The power mode didn't follow the power-mode key"
+        warn: true
+        fitted: PowerMode.platform.length > 0
+        active: PowerMode.refused && PowerMode.apart
+        detail: active ? `firmware at ${PowerMode.platform}, the rest still ${PowerMode.name(PowerProfiles.profile)}` : ""
+        report: active ? [`The firmware's power profile is ${PowerMode.platform}.`, `The power-profiles daemon was asked ${PowerMode.attempts} times to follow and still has ${PowerMode.name(PowerProfiles.profile)}.`, "Pick a mode on the power supply panel, or check the daemon (TLP's tlp-pd, or power-profiles-daemon)."] : []
     }
     Timer {
         running: charger.draining && !charger.sustained

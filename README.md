@@ -469,6 +469,7 @@ trips afresh. What you've acknowledged is remembered across restarts. Click a wi
 | NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count |
 | STATION BATTERY LO | On battery, at or under the first of `battery.warnLevels` |
 | OFFSITE POWER DEGRADED | Plugged in with the battery still running down (a weak charger), or a USB-C charger offering under `alarms.chargerWatts` |
+| LOAD DISPATCH MISMATCH | The laptop's power-mode key changed the firmware's power profile and the power-profiles daemon wouldn't follow, after three tries |
 | SAFETY SYSTEM FAULT | A system unit has failed |
 | AUX SYSTEM FAULT | One of your user units has failed |
 | PLANT COMPUTER CRITICAL | The journal holds recent critical messages. ACK clears it at once (seen messages are done with), so RESET can follow |
@@ -522,7 +523,11 @@ A laptop's own power-mode key often changes only the firmware's profile
 move half of the power mode and the panel would not show it. The shell
 passes such a change on to the daemon (`battery.followPlatformProfile`), so
 the key and the panel set the same thing, and a toast names the mode
-whenever it changes (`toasts.powerProfile`).
+whenever it changes (`toasts.powerProfile`). The panel lights the mode as
+soon as it is asked for. The daemon gets three tries to take it: after
+that the panel goes back to the mode the daemon has, a toast says so, and
+if it was the key's change the annunciator lights LOAD DISPATCH MISMATCH
+until the two agree again.
 
 Where the output reading comes from, best first:
 

@@ -340,7 +340,7 @@ battery, or while charging; plugging in re-arms every warning.
 | `warnLevels` | `[20, 10, 5]` | Charge levels, in %, to warn at on the way down, once each. The lowest two are alarms (red, with hazard striping); the lowest is "station blackout imminent". After a resume below several levels, only the lowest is shown. `[]` turns the warnings off. |
 | `criticalLevel` | `3` | At or under this charge, a toast stays up and counts down a minute to `criticalAction`. Plugging in calls it off. `0` turns this off. |
 | `criticalAction` | `"hibernate"` | What happens when the minute runs out: `"hibernate"`, `"suspend"` or `"shutdown"`, using the commands in [session](#session). `""` only warns. Hibernating needs swap at least the size of your memory, set up as the resume device; if it isn't, choose `"suspend"`. |
-| `followPlatformProfile` | `true` | Some laptops have a power-mode key that changes only the firmware's profile (`/sys/firmware/acpi/platform_profile`), not the power-profiles daemon the power supply panel uses, so the key moves half of the power mode. With this on, the shell sets the daemon's profile to match when the firmware's changes by itself. |
+| `followPlatformProfile` | `true` | Some laptops have a power-mode key that changes only the firmware's profile (`/sys/firmware/acpi/platform_profile`), not the power-profiles daemon the power supply panel uses, so the key moves half of the power mode. With this on, the shell sets the daemon's profile to match when the firmware's changes by itself. It asks up to three times; if the daemon still hasn't followed, the panel goes back to the mode the daemon has, a toast says so, and the annunciator's LOAD DISPATCH MISMATCH window lights. |
 
 ## emoji
 
@@ -459,6 +459,7 @@ The windows:
 | `load` | NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the number of cores. |
 | `battery` | STATION BATTERY LO | On battery, at or under the highest of `battery.warnLevels`. |
 | `charger` | OFFSITE POWER DEGRADED | Plugged in, and the battery has still been running down for a minute and a half: the charger can't keep up. Or it offers under `chargerWatts`. |
+| `dispatch` | LOAD DISPATCH MISMATCH | The laptop's power-mode key changed the firmware's power profile, and the power-profiles daemon still hadn't followed after three tries (see `battery.followPlatformProfile`). Clears when the two agree again. |
 | `units` | SAFETY SYSTEM FAULT | A system unit has failed (`systemctl --failed`). |
 | `userUnits` | AUX SYSTEM FAULT | One of your user units has failed. |
 | `journal` | PLANT COMPUTER CRITICAL | The journal holds recent messages at `journalPriority` or worse. |
@@ -468,7 +469,7 @@ The windows:
 | `burnup` | FUEL BURNUP HI | The `flakeLock` pin is older than `flakeDays`. |
 | `restart` | RESTART REQUIRED | On NixOS, the running kernel isn't the one the current system has installed. |
 
-Red windows are alarms and amber ones (`load`, `battery`, `charger`, `userUnits`,
+Red windows are alarms and amber ones (`load`, `battery`, `charger`, `dispatch`, `userUnits`,
 `volume`, `burnup`, `restart`) are warnings.
 
 ## Example

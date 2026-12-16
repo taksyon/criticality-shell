@@ -29,12 +29,34 @@ Singleton {
     // what to show as the mode: without the wait
     readonly property int shown: pending >= 0 ? pending : PowerProfiles.profile
 
+    // The daemon is asked up to three times, a second and a half apart; if
+    // it still hasn't taken the profile, the mode shown goes back to the
+    // one it has. `refused`: that happened for the key's change, so the
+    // firmware and the daemon now stand apart (the annunciator's LOAD
+    // DISPATCH window, until they agree again).
+    readonly property int attempts: 3
+    property int tries: 0
+    property bool refused: false
+    readonly property bool apart: {
+        const want = root.fromPlatform[root.platform];
+        return root.armed && want !== undefined && root.allowed(want) && want !== PowerProfiles.profile;
+    }
+    function name(profile: int): string {
+        return profile === PowerProfile.PowerSaver ? "saver" : profile === PowerProfile.Performance ? "boost" : "balanced";
+    }
+
+    function send(profile: int): void {
+        root.pending = profile;
+        root.tries = 1;
+        root.refused = false;
+        PowerProfiles.profile = profile;
+        answer.restart();
+    }
+
     // a pick from the panel
     function choose(profile: int): void {
-        root.pending = profile;
         settle.stop();
-        PowerProfiles.profile = profile;
-        forget.restart();
+        root.send(profile);
     }
 
     readonly property var fromPlatform: ({
@@ -52,6 +74,7 @@ Singleton {
         root.platform = now;
         if (!root.armed || !was || now === was)
             return;
+        root.refused = false;
         // The daemon sets the firmware's too, and says so a moment after:
         // wait to see whether the two agree before taking this for the
         // key. Shown at once all the same; fast presses of the key land
@@ -72,9 +95,7 @@ Singleton {
             root.pending = -1;
             return;
         }
-        root.pending = want;
-        PowerProfiles.profile = want;
-        forget.restart();
+        root.send(want);
     }
 
     Timer {
@@ -83,12 +104,28 @@ Singleton {
         interval: 350
         onTriggered: root.follow()
     }
-    // the daemon never answered
+    // has the daemon taken it?
     Timer {
-        id: forget
+        id: answer
 
-        interval: 3000
-        onTriggered: root.pending = -1
+        interval: 1500
+        onTriggered: {
+            const want = root.pending;
+            if (want < 0 || PowerProfiles.profile === want) {
+                root.pending = -1;
+                return;
+            }
+            if (root.tries < root.attempts) {
+                root.tries++;
+                PowerProfiles.profile = want;
+                restart();
+                return;
+            }
+            // back to what it has
+            root.pending = -1;
+            root.refused = root.apart;
+            Toasts.show("Power mode", `Still ${root.name(PowerProfiles.profile)}: the power profiles daemon didn't take ${root.name(want)}`, "power_off", "warn", -1);
+        }
     }
 
     Timer {
@@ -111,15 +148,16 @@ Singleton {
         target: PowerProfiles
 
         function onProfileChanged(): void {
+            root.refused = false;
             if (!settle.running && (root.pending < 0 || root.pending === PowerProfiles.profile)) {
                 root.pending = -1;
-                forget.stop();
+                answer.stop();
             }
             if (!root.armed || !Config.toasts.powerProfile)
                 return;
             const p = PowerProfiles.profile;
             if (p === PowerProfile.PowerSaver)
-                Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "info", -1);
+                Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1);
             else if (p === PowerProfile.Performance)
                 Toasts.show("Power mode", "Peaking · boost", "bolt", "warn", -1);
             else
