@@ -34,6 +34,8 @@ ShellRoot {
         // the annunciator checks from here, and the safety record is settled
         Alarms.armed;
         Safety.days;
+        // whose sounds are heard is settled at the start (sounds.source)
+        Sounds.on;
         // the on-screen keyboard's input method, bound from the start so it
         // hears of the first text field
         Osk.enabled;

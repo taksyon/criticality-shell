@@ -190,7 +190,7 @@ Singleton {
                 property bool toast: true
                 // windows left unfitted, by key: "outlet", "pressure",
                 // "load", "battery", "units", "userUnits", "journal",
-                // "trip", "volume", "drive", "burnup", "restart"
+                // "trip", "volume", "drive", "burnup", "restart", "charger"
                 property list<string> disabled: []
                 // a volume this full (%) trips VOLUME LEVEL HI
                 property int diskPercent: 90
@@ -204,6 +204,10 @@ Singleton {
                 property int journalMinutes: 15
                 // messages holding any of these are passed over
                 property list<string> journalIgnore: []
+                // a charger offering fewer watts than this trips OFFSITE
+                // POWER DEGRADED, where the port reports it (USB-C); 0
+                // leaves it to the battery draining while plugged in
+                property int chargerWatts: 0
                 // a flake.lock whose pin is watched for age; "" tries
                 // /etc/nixos/flake.lock. Takes a leading ~
                 property string flakeLock: ""
@@ -241,6 +245,10 @@ Singleton {
             // Shell sounds" in a mixer)
             property JsonObject sounds: JsonObject {
                 property bool enabled: true
+                // whose sounds are heard: "shell" for the panel sounds,
+                // with the desktop's event sounds stood down, or "system"
+                // for the other way round
+                property string source: "shell"
                 // 0..1, on top of the output's own volume
                 property real volume: 0.5
                 // sounds left out, by name or the start of one: "geiger"

@@ -128,6 +128,20 @@ Panel {
                     }
                 }
             }
+            // blank windows fill out the last row, as on a real board
+            Repeater {
+                model: (4 - Alarms.tiles.length % 4) % 4
+
+                CutBox {
+                    width: 112
+                    height: 50
+                    tl: 4
+                    br: 4
+                    opacity: 0.38
+                    color: Colours.crust
+                    borderColor: Colours.edge
+                }
+            }
         }
 
         // what the window pointed at (or the first out) is saying

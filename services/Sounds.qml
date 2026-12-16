@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import Criticality
 import qs.config
@@ -10,12 +11,35 @@ import qs.config
 // that makes a noise calls play() here with a sound's name. Config.sounds
 // turns them off, down, or leaves some out.
 //
+// Config.sounds.source says whose sounds are heard, the shell's or the
+// desktop's ("system": the sound theme's event sounds). The shell's stand
+// the desktop's down: GTK's are turned off (org.gnome.desktop.sound
+// event-sounds), and $XDG_RUNTIME_DIR/criticality-sounds says who has the
+// floor and this shell's pid ("shell 1234"), for scripts that play event
+// sounds to check. With "system" the shell is silent.
+//
 // Nothing sounds for the first moments after the shell starts, while every
 // service reports its state as if it had just changed.
 Singleton {
     id: root
 
-    readonly property bool on: Config.sounds.enabled && Config.sounds.volume > 0
+    readonly property bool system: Config.sounds.source === "system"
+    readonly property bool on: Config.sounds.enabled && Config.sounds.volume > 0 && !system
+
+    function claim(): void {
+        floor.setText(`${system ? "system" : "shell"} ${Quickshell.processId}\n`);
+        Quickshell.execDetached(["sh", "-c", "command -v gsettings >/dev/null && gsettings set org.gnome.desktop.sound event-sounds \"$1\" 2>/dev/null", "sh", system ? "true" : "false"]);
+    }
+
+    onSystemChanged: claim()
+
+    FileView {
+        id: floor
+
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-sounds"
+        printErrors: false
+        blockLoading: true
+    }
     property bool armed: false
     // motion sounds are cut to the strokes' lengths; with animations off
     // there is no stroke to go with
@@ -139,8 +163,15 @@ Singleton {
     }
 
     // the shell coming up (PowerOn), before the rest is let through
-    Component.onCompleted: if (on && !Config.sounds.muted.some(m => m && "power-on".startsWith(m)))
-        board("power-on").play("power-on")
+    Component.onCompleted: {
+        claim();
+        powerOn();
+    }
+
+    function powerOn(): void {
+        if (on && !Config.sounds.muted.some(m => m && "power-on".startsWith(m)))
+            board("power-on").play("power-on");
+    }
 
     // a detent for each step of the volume and the backlight (5% a step,
     // however it was moved), and for each workspace along the rail

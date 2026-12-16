@@ -362,6 +362,7 @@ what each is for.
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Play them. |
+| `source` | `"shell"` | Whose sounds are heard. `"shell"`: the panel sounds, and the desktop's event sounds stand down while the shell runs (GTK's `org.gnome.desktop.sound event-sounds` is turned off, and `$XDG_RUNTIME_DIR/criticality-sounds` reads `shell <pid>` for scripts to check). `"system"`: the shell is silent and the desktop's are back on. |
 | `volume` | `0.5` | How loud, 0 to 1, on top of the output's own volume. |
 | `muted` | `[]` | Sounds left out, by name or the start of one: `"geiger"` silences `geiger-1` to `geiger-3`, `"toast"` every toast, `"key"` the keys. |
 | `horn` | `6` | Seconds the horn sounds for an alarm nobody acknowledges. `0` is no horn, `-1` until it is acknowledged. Warnings only chime, once. |
@@ -412,6 +413,7 @@ behaves.
 | `journalPriority` | `2` | Journal messages at this priority or worse trip `journal`. `2` is critical. `3` takes in errors, which some kernels and services write constantly, so pair it with `journalIgnore`. |
 | `journalMinutes` | `15` | How far back the journal check looks, in minutes. The alarm clears once the messages are older than this. |
 | `journalIgnore` | `[]` | Journal messages containing any of these strings are passed over. |
+| `chargerWatts` | `0` | A USB-C charger offering fewer watts than this trips `charger`, on machines whose port reports what it negotiated. `0` leaves that out: the window then goes only by the battery draining while plugged in. |
 | `flakeLock` | `""` | A `flake.lock` to watch for age. `""` tries `/etc/nixos/flake.lock`. `~` works. With no such file the `burnup` window is out of service. |
 | `flakeInput` | `"nixpkgs"` | The input in that lock file whose age counts. |
 | `flakeDays` | `30` | The input pinned this many days ago or more trips `burnup`. `0` turns the alarm off. |
@@ -424,6 +426,7 @@ The windows:
 | `pressure` | PRIMARY PRESS HI | Memory in use is over `memoryPercent`. |
 | `load` | NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the number of cores. |
 | `battery` | STATION BATTERY LO | On battery, at or under the highest of `battery.warnLevels`. |
+| `charger` | OFFSITE POWER DEGRADED | Plugged in, and the battery has still been running down for a minute and a half: the charger can't keep up. Or it offers under `chargerWatts`. |
 | `units` | SAFETY SYSTEM FAULT | A system unit has failed (`systemctl --failed`). |
 | `userUnits` | AUX SYSTEM FAULT | One of your user units has failed. |
 | `journal` | PLANT COMPUTER CRITICAL | The journal holds recent messages at `journalPriority` or worse. |
@@ -433,7 +436,7 @@ The windows:
 | `burnup` | FUEL BURNUP HI | The `flakeLock` pin is older than `flakeDays`. |
 | `restart` | RESTART REQUIRED | On NixOS, the running kernel isn't the one the current system has installed. |
 
-Red windows are alarms and amber ones (`load`, `battery`, `userUnits`,
+Red windows are alarms and amber ones (`load`, `battery`, `charger`, `userUnits`,
 `volume`, `burnup`, `restart`) are warnings.
 
 ## Example

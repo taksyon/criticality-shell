@@ -32,6 +32,8 @@ import qs.config
 //   pressure   memory over alarms.memoryPercent
 //   load       the 5 minute load average over the core count
 //   battery    on battery, at or under the first of battery.warnLevels
+//   charger    plugged in, and the battery still running down (or the
+//              charger offering under alarms.chargerWatts)
 //   units      failed systemd units
 //   userUnits  failed units of the user's own manager
 //   journal    journal messages at alarms.journalPriority or worse
@@ -49,7 +51,7 @@ Singleton {
     // every lamp lights: the board's TEST key, held
     property bool lampTest: false
 
-    readonly property var tiles: [outlet, pressure, load, battery, units, userUnits, journal, trip, volume, drive, burnup, restart]
+    readonly property var tiles: [outlet, pressure, load, battery, charger, units, userUnits, journal, trip, volume, drive, burnup, restart]
 
     readonly property int unacked: tiles.filter(t => t.latched && !t.acked).length
     readonly property int standing: tiles.filter(t => t.latched && t.on).length
@@ -272,6 +274,49 @@ Singleton {
         detail: active ? percent + "%" : ""
     }
     Tile {
+        id: charger
+
+        readonly property UPowerDevice dev: UPower.displayDevice
+        // plugged in, and the battery running down all the same
+        readonly property bool draining: !UPower.onBattery && dev?.state === UPowerDeviceState.Discharging && Math.abs(dev.changeRate) >= 1
+        // ... for long enough that it isn't the moment of plugging in
+        property bool sustained: false
+        // what the charger offers, where the port says (USB-C); 0 unknown
+        property real watts: 0
+        readonly property bool small: !UPower.onBattery && watts > 0 && watts < Config.alarms.chargerWatts
+
+        key: "charger"
+        legend: "OFFSITE POWER\nDEGRADED"
+        what: "The charger can't keep up"
+        warn: true
+        fitted: !!dev?.isLaptopBattery
+        active: fitted && (sustained || small)
+        detail: !active ? "" : sustained ? `battery draining at ${Math.abs(dev?.changeRate ?? 0).toFixed(0)} W while plugged in` : `${Math.round(watts)} W charger, under ${Config.alarms.chargerWatts} W`
+        onDrainingChanged: if (!draining)
+            sustained = false
+    }
+    Timer {
+        running: charger.draining && !charger.sustained
+        interval: 90000
+        onTriggered: charger.sustained = true
+    }
+    Connections {
+        target: UPower
+
+        function onOnBatteryChanged(): void {
+            if (UPower.onBattery)
+                charger.watts = 0;
+            // the port takes a moment to settle on a contract
+            chargerSettle.restart();
+        }
+    }
+    Timer {
+        id: chargerSettle
+
+        interval: 5000
+        onTriggered: chargerProbe.go()
+    }
+    Tile {
         id: units
 
         key: "units"
@@ -386,6 +431,23 @@ Singleton {
             journal.detail = seen.size > 0 ? (first.length > 64 ? first.slice(0, 63) + "…" : first) + (seen.size > 1 ? ` +${seen.size - 1}` : "") : "";
             journal.level = seen.size;
             journal.active = code === 0 && seen.size > 0;
+        }
+    }
+    Probe {
+        id: chargerProbe
+
+        // each USB supply that is feeding the machine: volts (now, else the
+        // most it offers) and the most amps, in µV and µA
+        command: ["sh", "-c", "for d in /sys/class/power_supply/*; do [ \"$(cat $d/type 2>/dev/null)\" = USB ] && [ \"$(cat $d/online 2>/dev/null)\" = 1 ] || continue; echo \"$(cat $d/voltage_now 2>/dev/null || echo 0) $(cat $d/voltage_max 2>/dev/null || echo 0) $(cat $d/current_max 2>/dev/null || echo 0)\"; done"]
+        onDone: (text, code) => {
+            let watts = 0;
+            for (const line of text.split("\n")) {
+                const [now, max, amps] = line.trim().split(/\s+/).map(Number);
+                const w = ((now || max || 0) * (amps || 0)) / 1e12;
+                if (w > watts)
+                    watts = w;
+            }
+            charger.watts = watts;
         }
     }
     Probe {
@@ -514,6 +576,8 @@ Singleton {
             userUnitsProbe.go();
             journalProbe.go();
             volumeProbe.go();
+            if (Config.alarms.chargerWatts > 0 && !UPower.onBattery)
+                chargerProbe.go();
             restartProbe.go();
             // SMART moves slowly: every thirtieth round
             if (root.rounds % 30 === 0)

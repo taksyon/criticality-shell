@@ -329,6 +329,7 @@ explains every option; the defaults are:
   },
   "sounds": {
     "enabled": true,            // panel sounds: switches, drawers, the horn
+    "source": "shell",          // "shell": these, and the desktop's event sounds stand down; "system": the reverse
     "volume": 0.5,              // 0..1, on top of the output's volume
     "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
     "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
@@ -357,6 +358,7 @@ explains every option; the defaults are:
     "journalPriority": 2,       // journal messages this bad trip: 2 critical, 3 errors
     "journalMinutes": 15,       // looking this far back
     "journalIgnore": [],        // except messages holding any of these
+    "chargerWatts": 0,          // a USB-C charger offering less trips; 0 goes by the battery draining alone
     "flakeLock": "",            // a flake.lock to watch; "" tries /etc/nixos/flake.lock
     "flakeInput": "nixpkgs",    // the input whose age counts
     "flakeDays": 30             // pinned this long ago trips; 0 never
@@ -442,6 +444,7 @@ trips afresh. What you've acknowledged is remembered across restarts.
 | PRIMARY PRESS HI | Memory is over `alarms.memoryPercent` |
 | NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count |
 | STATION BATTERY LO | On battery, at or under the first of `battery.warnLevels` |
+| OFFSITE POWER DEGRADED | Plugged in with the battery still running down (a weak charger), or a USB-C charger offering under `alarms.chargerWatts` |
 | SAFETY SYSTEM FAULT | A system unit has failed |
 | AUX SYSTEM FAULT | One of your user units has failed |
 | PLANT COMPUTER CRITICAL | The journal holds recent critical messages |
@@ -790,6 +793,23 @@ Leave any out with `sounds.muted` (`["geiger", "tick"]`), or put a `.wav`
 of the same name in `sounds.directory` to replace one. They are mixed into
 one PipeWire stream, opened at the first sound and paused when it's quiet,
 so they wake the output no more than a notification would.
+
+`sounds.source` says whose sounds you hear. `"shell"` (the default) is the
+panel sounds, and the desktop's own event sounds stand down while the
+shell runs, so a charger or a volume step doesn't sound twice: GTK's are
+turned off (`gsettings set org.gnome.desktop.sound event-sounds false`),
+and `$XDG_RUNTIME_DIR/criticality-sounds` holds `shell <pid>` for anything
+else that plays event sounds to check. `"system"` is the reverse: the shell
+is silent, the setting goes back on and the file reads `system <pid>`. A
+script of yours that plays theme sounds can stand down with:
+
+```sh
+f=$XDG_RUNTIME_DIR/criticality-sounds
+[ -r "$f" ] && read -r who pid < "$f" && [ "$who" = shell ] && kill -0 "$pid" 2>/dev/null && exit 0
+```
+
+The GTK setting stays as the shell last left it; turn it back on yourself
+if you stop using the shell.
 
 ## Cheatsheet
 
