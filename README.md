@@ -554,7 +554,7 @@ its own:
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
 | **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
-| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out with the link (its name, signal, the traffic since boot and the peak), storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and each GPU with VRAM and a load recorder. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage white, and each section's title is in its colour. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
+| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out with the link (its name, signal, the traffic since boot and the peak), storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and the GPUs in two bays, PRIMARY and SECONDARY, with VRAM and a load recorder: a dedicated card takes the first bay and the integrated one the second, and with a single GPU the second bay is marked OFFLINE. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage white, and each section's title is in its colour. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 | **Operator** | The personnel record. Credentials: your photo, name and login, a badge number, clearance (supervisor if you're in `wheel`), station, session, shell, kernel and time on shift. Station equipment: the machine's hardware, listed the way fastfetch does (model, CPU, GPUs, memory, swap, disks, displays, battery health, network adapters), signed off with the scheme's colours. Dosimetry: days to the quarterly TLD badge change on a seven-segment display, the badge serial and dates, the shift dose from the area radiation monitor and year-to-date dose against the 20 mSv administrative limit. Zone access: a keycard lamp per area, lit for each Unix group you're in (`wheel` opens containment, `docker` the hot cell, `video` the CCTV...), then a key to lock the console and a hold-to-confirm END SHIFT that logs out. The dose, serials and due dates are a mock, steady for a given user. |
 
@@ -784,7 +784,9 @@ and the lock's doors roll shut and seal. A step of volume or brightness and
 a change of workspace are a detent each. An alarm on the annunciator sounds
 the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
 chimes once; LAMP TEST buzzes. Toasts and notifications have a note each
-(none for held popups, unless critical), and the radiation monitor clicks
+(none for held popups, unless critical), a USB device plugged in or pulled
+has two notes up or down, the terminal bell is a ping (Hyprland reports
+the bell and its own is turned off meanwhile), and the radiation monitor clicks
 at each count while the core monitor is open (`sounds.geiger`).
 
 Every sound is synthesised by `tools/gen-sounds.py` into `assets/sounds`,
@@ -798,6 +800,7 @@ so they wake the output no more than a notification would.
 panel sounds, and the desktop's own event sounds stand down while the
 shell runs, so a charger or a volume step doesn't sound twice: GTK's are
 turned off (`gsettings set org.gnome.desktop.sound event-sounds false`),
+Hyprland's bell is set to `none` (the shell rings its own),
 and `$XDG_RUNTIME_DIR/criticality-sounds` holds `shell <pid>` for anything
 else that plays event sounds to check. `"system"` is the reverse: the shell
 is silent, the setting goes back on and the file reads `system <pid>`. A

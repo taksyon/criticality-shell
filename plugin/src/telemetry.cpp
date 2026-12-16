@@ -206,6 +206,7 @@ void Telemetry::sampleGpus()
 
         QVariantMap gpu{
             {QStringLiteral("id"), id},
+            {QStringLiteral("boot"), readFile(dir + QStringLiteral("/boot_vga")).trimmed() == "1"},
             {QStringLiteral("state"), asleep ? QStringLiteral("standby") : QStringLiteral("active")},
             {QStringLiteral("busy"), -1.0},
             {QStringLiteral("temp"), -1.0},

@@ -638,6 +638,40 @@ def _(rng):
     return x
 
 
+def chirp(dur, f0, f1):
+    """A data chirp: a thin glide, gone almost as it starts."""
+    return fade(tone(dur, f0, f1, (1.0, 0.3)) * np.exp(-tt(dur) / (dur * 0.4)), 0.002, dur * 0.3)
+
+
+@sound("usb-in", "a USB device connected: two notes up and a data chirp", 0.34)
+def _(rng):
+    x = canvas(0.36)
+    put(x, blip(0.09, 740))
+    put(x, blip(0.2, 1110), 0.075)
+    put(x, chirp(0.06, 2200, 3520), 0.15, 0.22)
+    return x
+
+
+@sound("usb-out", "a USB device gone: the two notes back down", 0.32)
+def _(rng):
+    x = canvas(0.36)
+    put(x, blip(0.09, 1110))
+    put(x, blip(0.22, 740), 0.075)
+    put(x, chirp(0.06, 2600, 1500), 0.0, 0.18)
+    return x
+
+
+@sound("bell", "the terminal bell: one glassy ping", 0.3)
+def _(rng):
+    dur = 0.26
+    x = canvas(dur)
+    env = np.exp(-tt(dur) / 0.07)
+    # two partials a hair apart beat once as it dies
+    put(x, fade((tone(dur, 1568) + 0.6 * tone(dur, 1579) + 0.25 * tone(dur, 3136)) * env, 0.002, 0.08))
+    put(x, chirp(0.02, 4200, 3136), 0.0, 0.3)
+    return x
+
+
 @sound("battery-low", "the battery passing a warning level: two slow notes", 0.4)
 def _(rng):
     x = canvas(0.7)

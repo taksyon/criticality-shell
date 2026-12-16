@@ -17,8 +17,9 @@
 //                    same traffic twice)
 //   disks            [{ mount, device, fs, size, used }] for real filesystems,
 //                    one entry per device
-//   gpus             [{ id, vendor, name, state, busy, temp, vramUsed,
-//                    vramTotal }]; busy / temp are -1 when unknown. `state`
+//   gpus             [{ id, boot, vendor, name, state, busy, temp, vramUsed,
+//                    vramTotal }]; busy / temp are -1 when unknown. `boot`
+//                    is the one the firmware brought the screen up on. `state`
 //                    is "active" or "standby": a runtime-suspended GPU isn't
 //                    read at all, since reading would wake it (and a laptop's
 //                    dGPU would stay up, draining the battery). NVIDIA cards

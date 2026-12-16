@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import Criticality
@@ -18,6 +19,12 @@ import qs.config
 // floor and this shell's pid ("shell 1234"), for scripts that play event
 // sounds to check. With "system" the shell is silent.
 //
+// With the floor, the shell also rings the terminal bell: Hyprland says
+// when an app rings (its `bell` event) and is told not to play its own
+// (misc.bell_sound, over `hyprctl eval`; what it was set to is kept in a
+// Lua global and put back with "system"). And it watches udev for USB
+// devices coming and going (`udevadm monitor`).
+//
 // Nothing sounds for the first moments after the shell starts, while every
 // service reports its state as if it had just changed.
 Singleton {
@@ -31,7 +38,68 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", "command -v gsettings >/dev/null && gsettings set org.gnome.desktop.sound event-sounds \"$1\" 2>/dev/null", "sh", system ? "true" : "false"]);
     }
 
-    onSystemChanged: claim()
+    onSystemChanged: {
+        claim();
+        applyBell();
+    }
+
+    // Hyprland's own bell stands down while the shell rings it
+    function applyBell(): void {
+        if (!Hypr.available || !Hyprland.usingLua)
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", system ? "if _G.criticalityBell ~= nil then hl.config({ misc = { bell_sound = _G.criticalityBell } }); _G.criticalityBell = nil end" : "if _G.criticalityBell == nil then _G.criticalityBell = hl.get_config(\"misc.bell_sound\") end; hl.config({ misc = { bell_sound = \"none\" } })"]);
+    }
+
+    Connections {
+        target: Hypr.available ? Hyprland : null
+
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "bell")
+                root.play("bell");
+            else if (event.name === "configreloaded" && !root.system)
+                root.applyBell();
+        }
+    }
+
+    // USB devices: the external ones only (not the root hubs, nor what the
+    // firmware marks as built in: webcam, fingerprint reader, Bluetooth).
+    // A device that has gone has no attributes left to tell by, so the
+    // script names the external ones as they come and this keeps the list.
+    property var usbExternal: ({})
+    property real usbQuietUntil: 0
+    property real usbLast: 0
+
+    function usbEvent(line: string): void {
+        const [what, path] = line.split(" ");
+        if (!path)
+            return;
+        const known = usbExternal[path] === true;
+        if (what === "remove")
+            delete usbExternal[path];
+        else
+            usbExternal[path] = true;
+        if (what === "have" || (what === "remove" && !known))
+            return;
+        // a hub brings several at once, and waking re-enumerates them all
+        const now = Date.now();
+        if (now < usbQuietUntil || now - usbLast < 1500)
+            return;
+        usbLast = now;
+        play(what === "add" ? "usb-in" : "usb-out");
+    }
+
+    Process {
+        running: root.on
+        // (the trap: stopping this must take udevadm with it)
+        command: ["sh", "-c", "command -v udevadm >/dev/null || exit 0; " + "ext() { case ${1##*/} in usb*) return 1;; esac; [ \"$(cat \"/sys$1/removable\" 2>/dev/null)\" != fixed ]; }; " + "for d in /sys/bus/usb/devices/*; do case ${d##*/} in *:*) continue;; esac; p=$(readlink -f \"$d\"); p=${p#/sys}; ext \"$p\" && echo \"have $p\"; done; " + "udevadm monitor --udev --subsystem-match=usb/usb_device | while read -r _ _ action path _; do case $action in add) ext \"$path\" && echo \"add $path\";; remove) echo \"remove $path\";; esac; done & " + "trap 'pkill -P $$' TERM; wait"]
+        stdout: SplitParser {
+            onRead: line => root.usbEvent(line)
+        }
+    }
+
+    LogindSession {
+        onPrepareForSleep: sleeping => root.usbQuietUntil = sleeping ? Infinity : Date.now() + 6000
+    }
 
     FileView {
         id: floor
@@ -165,6 +233,7 @@ Singleton {
     // the shell coming up (PowerOn), before the rest is let through
     Component.onCompleted: {
         claim();
+        applyBell();
         powerOn();
     }
 

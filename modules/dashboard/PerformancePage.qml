@@ -21,6 +21,24 @@ Item {
 
     property bool live: false
     readonly property real gib: 1024 * 1024 * 1024
+    // The GPU bays: PRIMARY and SECONDARY, always both; a machine with one
+    // GPU has an empty second bay (null). The dedicated card goes first:
+    // an NVIDIA or an Intel off the chipset's own slot (Arc), then AMD
+    // (of two, the one the firmware didn't boot the screen on: a laptop's
+    // panel hangs off the integrated one), then Intel's integrated.
+    function gpuRank(g: var): int {
+        if (g.vendor === "nvidia")
+            return 4;
+        if (g.vendor === "intel")
+            return g.id.endsWith(":00:02.0") ? 0 : 4;
+        return g.boot ? 2 : 3;
+    }
+    readonly property var gpuBays: {
+        const bays = Array.from(tele.gpus).sort((a, b) => gpuRank(b) - gpuRank(a));
+        while (bays.length < 2)
+            bays.push(null);
+        return bays;
+    }
     readonly property var gpu: tele.gpus.find(g => g.state === "active" && g.busy >= 0) ?? tele.gpus[0] ?? null
 
     readonly property color cpuColour: Colours.coolant
@@ -667,14 +685,19 @@ Item {
                     titleColour: root.gpuColour
 
                     Repeater {
-                        model: tele.gpus
+                        model: root.gpuBays
 
                         Column {
                             id: gpuRow
 
                             required property var modelData
-                            readonly property bool on: modelData.state === "active"
-                            readonly property real vram: modelData.vramTotal > 0 ? modelData.vramUsed / modelData.vramTotal : 0
+                            required property int index
+                            // null: nothing in this bay
+                            readonly property var unit: modelData
+                            readonly property string bay: ["PRIMARY", "SECONDARY"][index] ?? "AUX " + (index + 1)
+                            readonly property bool on: unit?.state === "active"
+                            readonly property bool hasVram: (unit?.vramTotal ?? 0) > 0
+                            readonly property real vram: hasVram ? unit.vramUsed / unit.vramTotal : 0
 
                             width: parent.width
                             spacing: 3
@@ -691,31 +714,57 @@ Item {
                                     color: gpuRow.on ? Colours.uranium : Colours.surface2
                                 }
                                 Txt {
+                                    id: bayName
+
                                     x: 14
-                                    text: gpuRow.modelData.name
+                                    text: gpuRow.bay
+                                    label: true
+                                    color: gpuRow.unit ? root.gpuColour : Colours.engraving
+                                    font.pixelSize: Tokens.font.tiny
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Txt {
+                                    x: bayName.x + bayName.implicitWidth + 8
+                                    width: parent.width - x - bayState.implicitWidth - 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: !!gpuRow.unit
+                                    text: gpuRow.unit?.name ?? ""
+                                    elide: Text.ElideRight
                                     color: Colours.text
                                     font.pixelSize: Tokens.font.small
                                     font.weight: Font.Bold
                                 }
                                 Txt {
+                                    id: bayState
+
                                     anchors.right: parent.right
-                                    text: !gpuRow.on ? "STANDBY" : gpuRow.modelData.busy >= 0 ? Math.round(gpuRow.modelData.busy) + " %" : "NO TELEMETRY"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: !gpuRow.unit ? "OFFLINE" : !gpuRow.on ? "STANDBY" : gpuRow.unit.busy >= 0 ? Math.round(gpuRow.unit.busy) + " %" : "NO TELEMETRY"
                                     label: true
                                     color: gpuRow.on ? Colours.hazard : Colours.engraving
                                     font.pixelSize: Tokens.font.tiny
                                 }
                             }
                             RodBar {
-                                visible: gpuRow.modelData.vramTotal > 0
+                                visible: !!gpuRow.unit
                                 width: parent.width
                                 height: 6
                                 cells: 24
                                 value: gpuRow.vram
                                 colour: root.gpuColour
+                                opacity: gpuRow.hasVram ? 1 : 0.5
+                            }
+                            // an empty bay: taped off
+                            HazardStripes {
+                                visible: !gpuRow.unit
+                                width: parent.width
+                                height: 6
+                                stripe: 5
+                                colour: Colours.surface2
+                                opacity: 0.8
                             }
                             Txt {
-                                visible: gpuRow.modelData.vramTotal > 0
-                                text: "VRAM  " + root.bytes(gpuRow.modelData.vramUsed) + " / " + root.bytes(gpuRow.modelData.vramTotal)
+                                text: !gpuRow.unit ? "NO UNIT FITTED" : gpuRow.hasVram ? "VRAM  " + root.bytes(gpuRow.unit.vramUsed) + " / " + root.bytes(gpuRow.unit.vramTotal) : gpuRow.on ? "VRAM  SHARED WITH THE PLANT" : "VRAM  —"
                                 label: true
                                 color: Colours.engraving
                                 font.pixelSize: Tokens.font.tiny
