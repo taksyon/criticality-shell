@@ -374,7 +374,7 @@ Panel {
         property string text
         property string detail
         property color colour
-        readonly property bool active: PowerProfiles.profile === profile
+        readonly property bool active: PowerMode.shown === profile
 
         Layout.fillWidth: true
         implicitHeight: 42
@@ -413,7 +413,7 @@ Panel {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: PowerProfiles.profile = mode.profile
+            onClicked: PowerMode.choose(mode.profile)
         }
     }
 }

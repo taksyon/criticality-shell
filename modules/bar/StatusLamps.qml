@@ -74,8 +74,12 @@ Item {
     Column {
         id: column
 
+        // held by its foot: when a lamp is fitted the block grows upward
+        // (the bar's slack is above it), so the lamps under the new one
+        // stay where they are and the ones over it ride up
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 5
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
         spacing: 3
 
         Lamp {

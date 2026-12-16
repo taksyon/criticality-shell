@@ -14,7 +14,8 @@ import qs.config
 // the firmware's half and leave the rest (the processor's energy policy,
 // the GPU's limits) where it was. This passes the key's change on to the
 // daemon (battery.followPlatformProfile), and raises a toast when the mode
-// changes, whoever changed it (toasts.powerProfile).
+// changes, whoever changed it (toasts.powerProfile). `shown` is the mode to
+// show: the change as soon as it is asked for.
 Singleton {
     id: root
 
@@ -22,9 +23,19 @@ Singleton {
     property string platform: ""
     // everything reports its state as it comes up; only changes after that
     property bool armed: false
-    // when the daemon's profile last changed: the firmware's follows it
-    // within a moment, which is not the key
-    property real daemonChanged: 0
+    // the profile on its way to the daemon (the key's, or a pick made
+    // here), -1 for none: the daemon takes a moment to say it has it
+    property int pending: -1
+    // what to show as the mode: without the wait
+    readonly property int shown: pending >= 0 ? pending : PowerProfiles.profile
+
+    // a pick from the panel
+    function choose(profile: int): void {
+        root.pending = profile;
+        settle.stop();
+        PowerProfiles.profile = profile;
+        forget.restart();
+    }
 
     readonly property var fromPlatform: ({
             "low-power": PowerProfile.PowerSaver,
@@ -39,28 +50,45 @@ Singleton {
         const now = text.trim();
         const was = root.platform;
         root.platform = now;
-        // (the daemon writes the firmware's first and says so after: wait
-        // to hear whether this was its doing)
-        if (root.armed && was && now !== was)
-            settle.restart();
+        if (!root.armed || !was || now === was)
+            return;
+        // The daemon sets the firmware's too, and says so a moment after:
+        // wait to see whether the two agree before taking this for the
+        // key. Shown at once all the same; fast presses of the key land
+        // here again and only the last is passed on.
+        const want = root.fromPlatform[now];
+        if (Config.battery.followPlatformProfile && want !== undefined && root.allowed(want))
+            root.pending = want;
+        settle.restart();
+    }
+
+    function allowed(profile: int): bool {
+        return profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile;
     }
 
     function follow(): void {
-        if (!Config.battery.followPlatformProfile || Date.now() - root.daemonChanged < 3000)
-            return;
         const want = root.fromPlatform[root.platform];
-        if (want === undefined || PowerProfiles.profile === want)
+        if (!Config.battery.followPlatformProfile || want === undefined || !root.allowed(want) || PowerProfiles.profile === want) {
+            root.pending = -1;
             return;
-        if (want === PowerProfile.Performance && !PowerProfiles.hasPerformanceProfile)
-            return;
+        }
+        root.pending = want;
         PowerProfiles.profile = want;
+        forget.restart();
     }
 
     Timer {
         id: settle
 
-        interval: 500
+        interval: 350
         onTriggered: root.follow()
+    }
+    // the daemon never answered
+    Timer {
+        id: forget
+
+        interval: 3000
+        onTriggered: root.pending = -1
     }
 
     Timer {
@@ -83,7 +111,10 @@ Singleton {
         target: PowerProfiles
 
         function onProfileChanged(): void {
-            root.daemonChanged = Date.now();
+            if (!settle.running && (root.pending < 0 || root.pending === PowerProfiles.profile)) {
+                root.pending = -1;
+                forget.stop();
+            }
             if (!root.armed || !Config.toasts.powerProfile)
                 return;
             const p = PowerProfiles.profile;
