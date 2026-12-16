@@ -3,12 +3,12 @@
 
 #include <QColor>
 #include <QList>
-#include <QQuickPaintedItem>
+#include "lazypainted.h"
 #include <QtQml/qqmlregistration.h>
 
 // Chart recorder: push() samples and the trace scrolls left, on graph paper
 // with a nominal line and an amber pen at the newest sample.
-class StripChart : public QQuickPaintedItem
+class StripChart : public LazyPaintedItem
 {
     Q_OBJECT
     QML_ELEMENT

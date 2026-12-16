@@ -2,12 +2,12 @@
 #pragma once
 
 #include <QColor>
-#include <QQuickPaintedItem>
+#include "lazypainted.h"
 #include <QtQml/qqmlregistration.h>
 
 // 270° analogue gauge, as on the SDDM core monitor: a track, an amber warn
 // band, a glowing value arc, ticks and a needle. Readouts are left to QML.
-class ArcGauge : public QQuickPaintedItem
+class ArcGauge : public LazyPaintedItem
 {
     Q_OBJECT
     QML_ELEMENT

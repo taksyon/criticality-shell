@@ -8,11 +8,11 @@
 #include <QQuickWindow>
 
 StripChart::StripChart(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+    : LazyPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &StripChart::styleChanged, this, [this] { update(); });
-    connect(this, &StripChart::samplesChanged, this, [this] { update(); });
+    connect(this, &StripChart::styleChanged, this, [this] { refresh(); });
+    connect(this, &StripChart::samplesChanged, this, [this] { refresh(); });
     setImplicitWidth(240);
     setImplicitHeight(80);
 }

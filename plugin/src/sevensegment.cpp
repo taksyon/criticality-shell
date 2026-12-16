@@ -37,13 +37,13 @@ bool isNarrow(QChar c)
 } // namespace
 
 SevenSegment::SevenSegment(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+    : LazyPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &SevenSegment::styleChanged, this, [this] { update(); });
+    connect(this, &SevenSegment::styleChanged, this, [this] { refresh(); });
     connect(this, &SevenSegment::geometryStyleChanged, this, [this] {
         updateImplicitWidth();
-        update();
+        refresh();
     });
     setImplicitHeight(32);
     updateImplicitWidth();
@@ -76,7 +76,7 @@ void SevenSegment::setText(const QString &text)
     if (resized)
         updateImplicitWidth();
     Q_EMIT textChanged();
-    update();
+    refresh();
 }
 
 void SevenSegment::setColor(const QColor &c)
@@ -97,7 +97,7 @@ void SevenSegment::setUnlitColor(const QColor &c)
 
 void SevenSegment::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
 {
-    QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
+    LazyPaintedItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.height() != oldGeometry.height())
         updateImplicitWidth();
 }

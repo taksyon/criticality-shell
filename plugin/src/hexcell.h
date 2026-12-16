@@ -2,13 +2,13 @@
 #pragma once
 
 #include <QColor>
-#include <QQuickPaintedItem>
+#include "lazypainted.h"
 #include <QtQml/qqmlregistration.h>
 
 // One hexagonal fuel assembly, as drawn in the reactor core: a filled hex,
 // an optional border ring and an optional inner hex, with a bloom. The bar
 // uses it for workspace cells.
-class HexCell : public QQuickPaintedItem
+class HexCell : public LazyPaintedItem
 {
     Q_OBJECT
     QML_ELEMENT

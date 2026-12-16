@@ -22,6 +22,7 @@ qt_add_qml_module(criticality
     OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Criticality"
     SOURCES
         src/glow.h src/glow.cpp
+        src/lazypainted.h
         src/plantmonitor.h src/plantmonitor.cpp
         src/lockkeys.h src/lockkeys.cpp
         src/sevensegment.h src/sevensegment.cpp

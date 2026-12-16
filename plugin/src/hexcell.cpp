@@ -28,10 +28,10 @@ QPainterPath hexagon(QPointF c, qreal r, bool pointy)
 } // namespace
 
 HexCell::HexCell(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+    : LazyPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &HexCell::changed, this, [this] { update(); });
+    connect(this, &HexCell::changed, this, [this] { refresh(); });
     setImplicitWidth(24);
     setImplicitHeight(24);
 }

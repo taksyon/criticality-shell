@@ -9,10 +9,10 @@
 #include <QtMath>
 
 ArcGauge::ArcGauge(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+    : LazyPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &ArcGauge::changed, this, [this] { update(); });
+    connect(this, &ArcGauge::changed, this, [this] { refresh(); });
     setImplicitWidth(120);
     setImplicitHeight(104);
 }

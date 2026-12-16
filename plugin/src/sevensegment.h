@@ -3,7 +3,7 @@
 
 #include <QColor>
 #include <QPainterPath>
-#include <QQuickPaintedItem>
+#include "lazypainted.h"
 #include <QtQml/qqmlregistration.h>
 
 // A row of slanted 7-segment LED digits, like the SDDM shift clock, with the
@@ -12,7 +12,7 @@
 //
 // Understands 0-9, space, '-', '_', ':', '.', '°' and the letters that a
 // 7-segment display can show (A b C c d E F H h J L n o P r S t U u y).
-class SevenSegment : public QQuickPaintedItem
+class SevenSegment : public LazyPaintedItem
 {
     Q_OBJECT
     QML_ELEMENT

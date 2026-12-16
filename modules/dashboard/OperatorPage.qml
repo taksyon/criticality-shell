@@ -30,6 +30,23 @@ Item {
     property string kernel: ""
     readonly property int seed: Radiation.hash(user)
     readonly property date now: Time.now
+
+    // The dosimeter's readings, taken only while the page is up and held
+    // as they were otherwise: the tube counts every second, and a figure
+    // changing on a closed page still has the whole frame window redrawn.
+    property real shiftDose: 0
+    property real doseRate: 0
+    property int doseLevel: 0
+    property real ytdDose: 0
+
+    Binding {
+        root.shiftDose: Radiation.shiftDose
+        root.doseRate: Radiation.doseRate
+        root.doseLevel: Radiation.level
+        root.ytdDose: Radiation.ytdDose
+        when: root.live
+        restoreMode: Binding.RestoreNone
+    }
     readonly property int dayNum: Math.floor(now.getTime() / 86400000)
     readonly property real gap: 8
 
@@ -344,13 +361,16 @@ Item {
                     width: station.width - 28
                     spacing: 5
 
+                    // (by count: a new list as the model would build every
+                    // row again each time the memory figures move)
                     Repeater {
-                        model: root.specs
+                        model: root.specs.length
 
                         Item {
                             id: spec
 
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: root.specs[index] ?? []
 
                             width: parent.width
                             height: Math.max(name.implicitHeight, value.implicitHeight)
@@ -493,13 +513,13 @@ Item {
 
                             Field {
                                 name: "SHIFT DOSE · EPD"
-                                value: Radiation.formatDose(Radiation.shiftDose)
+                                value: Radiation.formatDose(root.shiftDose)
                                 colour: Colours.uranium
                             }
                             Field {
                                 name: "AREA RATE"
-                                value: Radiation.doseRate.toFixed(2) + " µSv/h"
-                                colour: [Colours.text, Colours.hazard, Colours.accent][Radiation.level]
+                                value: root.doseRate.toFixed(2) + " µSv/h"
+                                colour: [Colours.text, Colours.hazard, Colours.accent][root.doseLevel]
                             }
                         }
 
@@ -520,7 +540,7 @@ Item {
                                 Txt {
                                     width: parent.width / 2
                                     horizontalAlignment: Text.AlignRight
-                                    text: Radiation.formatDose(Radiation.ytdDose) + " / " + Radiation.formatDose(Radiation.annualLimit)
+                                    text: Radiation.formatDose(root.ytdDose) + " / " + Radiation.formatDose(Radiation.annualLimit)
                                     color: Colours.text
                                     font.pixelSize: Tokens.font.small
                                     font.weight: Font.Bold
@@ -530,11 +550,11 @@ Item {
                                 width: parent.width
                                 height: 10
                                 cells: 40
-                                value: Radiation.ytdDose / Radiation.annualLimit
-                                colour: Radiation.ytdDose > Radiation.annualLimit * 0.8 ? Colours.accent : Radiation.ytdDose > Radiation.annualLimit * 0.5 ? Colours.hazard : Colours.uranium
+                                value: root.ytdDose / Radiation.annualLimit
+                                colour: root.ytdDose > Radiation.annualLimit * 0.8 ? Colours.accent : root.ytdDose > Radiation.annualLimit * 0.5 ? Colours.hazard : Colours.uranium
                             }
                             Txt {
-                                text: (Radiation.ytdDose / Radiation.annualLimit * 100).toFixed(1) + " % OF LIMIT  ·  " + Radiation.formatDose(Radiation.dailyDose) + " / DAY"
+                                text: (root.ytdDose / Radiation.annualLimit * 100).toFixed(1) + " % OF LIMIT  ·  " + Radiation.formatDose(Radiation.dailyDose) + " / DAY"
                                 label: true
                                 // the unit keeps its case: µSv, not MSV
                                 font.capitalization: Font.MixedCase
