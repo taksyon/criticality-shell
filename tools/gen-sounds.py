@@ -301,6 +301,14 @@ def _(rng):
     return x
 
 
+
+# The control panel and the level gauges: panels more than drawers, so they
+# have a pair of their own to retune or replace apart from the rest. Until
+# then they sound as the drawers do.
+sound("panel-out", "the control panel or the level gauges coming out", 0.36)(SOUNDS["slide"][0])
+sound("panel-in", "and going back in", 0.42)(SOUNDS["drawer-in"][0])
+
+
 @sound("servo", "servo-positioned (strokes.servo): the launcher's plate driven out, settling a hair back", 0.36)
 def _(rng):
     T = STROKES["servo"]

@@ -70,6 +70,9 @@ Item {
         target: root
         open: root.isOpen
         stroke: Tokens.anim.osdStroke
+        // a panel's own pair of sounds, not the drawers'
+        soundOut: "panel-out"
+        soundIn: "panel-in"
         kick: kick
         axis: "y"
         outward: -1
