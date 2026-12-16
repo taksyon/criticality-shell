@@ -128,13 +128,52 @@ Singleton {
     }
 
     function play(name, gain, delayMs) {
-        if (allowed(name))
+        if (allowed(name)) {
+            note(name);
             board(name).play(name, gain ?? 1, delayMs ?? 0);
+        }
     }
 
     function loop(name, gain) {
-        if (allowed(name))
+        if (allowed(name)) {
+            note(name);
             board(name).loop(name, gain ?? 1);
+        }
+    }
+
+    // What has sounded lately, for telling what a noise was:
+    //   crit-shell ipc call sounds recent
+    // The keys, detents and strokes under the pointer are left out: they
+    // come by the hundred and you know what made them.
+    property var heard: []
+    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "drop", "lift", "ram", "glitch", "geiger-"]
+
+    function note(name: string): void {
+        if (unremarkable.some(u => name.startsWith(u)))
+            return;
+        const last = heard.length > 0 ? heard[heard.length - 1] : null;
+        if (last && last.name === name && Date.now() - last.at < 2000) {
+            last.times++;
+            return;
+        }
+        heard.push({
+            name: name,
+            at: Date.now(),
+            times: 1,
+            own: board(name) === own
+        });
+        if (heard.length > 80)
+            heard.shift();
+    }
+
+    IpcHandler {
+        target: "sounds"
+
+        function recent(): string {
+            if (root.heard.length === 0)
+                return "nothing yet";
+            return root.heard.map(h => `${Qt.formatDateTime(new Date(h.at), "HH:mm:ss")}  ${h.name}${h.times > 1 ? " ×" + h.times : ""}${h.own ? "  (your file)" : ""}`).join("\n");
+        }
     }
 
     function stop(name: string): void {
@@ -239,7 +278,7 @@ Singleton {
 
     function powerOn(): void {
         if (on && !Config.sounds.muted.some(m => m && "power-on".startsWith(m)))
-            board("power-on").play("power-on");
+            note("power-on"), board("power-on").play("power-on");
     }
 
     // a detent for each step of the volume and the backlight (5% a step,

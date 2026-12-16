@@ -41,27 +41,41 @@ case $(hyprctl getoption animations:enabled 2>/dev/null | head -n 1) in
     *) plain "$@" ;;
 esac
 
-# what the layers' fade-out is set to now, to put back: its own setting, or
-# the nearest one above it in the animation tree
-restore=$(hyprctl animations 2>/dev/null | awk '
-    $1 == "name:" { n = $2 }
-    $1 == "overridden:" { o[n] = $2 }
-    $1 == "bezier:" { b[n] = $2 }
-    $1 == "enabled:" { e[n] = $2 }
-    $1 == "speed:" { s[n] = $2 }
-    END {
-        split("fadeLayersOut fadeLayers layers global", c, " ")
-        for (i = 1; i <= 4; i++)
-            if (o[c[i]] == 1) {
-                if (e[c[i]] == 1)
-                    printf "hl.animation({ leaf = \"fadeLayersOut\", enabled = true, speed = %s, bezier = \"%s\" })", s[c[i]], b[c[i]]
-                exit
-            }
-    }')
-[ -n "$restore" ] || plain "$@"
+# What an animation is set to now, as the Lua that puts it back: its own
+# setting, or the nearest one above it in the animation tree ($2...)
+setting() {
+    leaf=$1
+    hyprctl animations 2>/dev/null | awk -v leaf="$leaf" -v chain="$*" '
+        $1 == "name:" { n = $2 }
+        $1 == "overridden:" { o[n] = $2 }
+        $1 == "bezier:" { b[n] = $2 }
+        $1 == "enabled:" { e[n] = $2 }
+        $1 == "speed:" { s[n] = $2 }
+        $1 == "style:" { st[n] = $2 }
+        END {
+            k = split(chain, c, " ")
+            for (i = 1; i <= k; i++)
+                if (o[c[i]] == 1) {
+                    if (e[c[i]] == 1)
+                        printf "hl.animation({ leaf = \"%s\", enabled = true, speed = %s, bezier = \"%s\"%s })", leaf, s[c[i]], b[c[i]], (st[leaf] != "" ? ", style = \"" st[leaf] "\"" : "")
+                    else
+                        printf "hl.animation({ leaf = \"%s\", enabled = false })", leaf
+                    exit
+                }
+        }'
+}
+fade=$(setting fadeLayersOut fadeLayers layers global)
+move=$(setting windowsMove windows global)
+case $fade in *"enabled = true"*) ;; *) plain "$@" ;; esac
+restore="$fade${move:+; $move}"
 
-# hold: nothing of a closing layer's picture goes until the very end of 10 s (the longest there is)
+# Hold: nothing of a closing layer's picture goes until the very end of
+# 10 s (the longest there is). The windows' moves are held the same way: the
+# stand-in and the shell's own reservations change hands a frame or two
+# apart, and without this the windows start for the frame's space and turn
+# back.
 lua 'hl.curve("criticalityHold", { type = "bezier", points = { { 1, 0 }, { 1, 0 } } }); hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 100, bezier = "criticalityHold" })' || plain "$@"
+[ -z "$move" ] || lua 'hl.animation({ leaf = "windowsMove", enabled = true, speed = 100, bezier = "criticalityHold" })'
 
 hold=
 release() {

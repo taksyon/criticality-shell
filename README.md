@@ -517,6 +517,8 @@ plain USB-C without Power Delivery) and the contract it agreed with the
 port: the watts it is rated to give, at how many volts and amps. That is
 what the charger offers, not a measurement: laptops don't meter their own
 input, so what actually flows shows only as the battery's charging rate.
+Some ports' firmware gives only part of it (the kind and the amps, say,
+and no volts): then the rating reads NOT GIVEN.
 Under it, GROSS OUTPUT:
 the power the machine draws, read as the plant's electrical output, a
 megawatt to the watt, with what the reading covers, a dial, three minutes
@@ -1175,6 +1177,7 @@ crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
+crit-shell ipc call sounds recent      # what has sounded lately, and when (keys and strokes left out)
 crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path
 ```
 
@@ -1228,7 +1231,8 @@ the restart without the screen going bare. Hyprland fades a closing layer
 out from a picture of it: the script turns that fade into a hold, so the
 old bar, frame and wallpaper stay up while the new shell starts, and drops
 the picture once the new one is drawn. A stand-in keeps the screen edges
-reserved meanwhile, so the windows don't move. A toast says when the shell
+reserved meanwhile and the windows' own moves are held, so they stay
+where they are. A toast says when the shell
 is back. `criticality.lua`'s restart key uses it when it is on `PATH`;
 anywhere it can't work (animations off, another compositor), it is the
 plain stop and start above.

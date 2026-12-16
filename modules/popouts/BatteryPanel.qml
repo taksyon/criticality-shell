@@ -143,11 +143,11 @@ Panel {
             }
             Stat {
                 label: "RATED"
-                value: Charger.watts > 0 ? Charger.watts.toFixed(Charger.watts < 100 ? 1 : 0).replace(/\.0$/, "") + " W" : "—"
+                value: Charger.watts > 0 ? Charger.watts.toFixed(Charger.watts < 100 ? 1 : 0).replace(/\.0$/, "") + " W" : "NOT GIVEN"
             }
             Stat {
                 label: "CONTRACT"
-                value: Charger.watts > 0 ? `${Charger.volts.toFixed(1).replace(/\.0$/, "")} V · ${Charger.amps.toFixed(2).replace(/0$/, "")} A` : "—"
+                value: [Charger.volts > 0 ? Charger.volts.toFixed(1).replace(/\.0$/, "") + " V" : "", Charger.amps > 0 ? Charger.amps.toFixed(2).replace(/\.?0+$/, "") + " A" : ""].filter(s => s).join(" · ") || "—"
             }
         }
 

@@ -10,7 +10,8 @@ import Quickshell.Services.UPower
 // the contract it has agreed with the machine, volts and the most amps.
 // That is what the charger offers, not what flows: no laptop meters its
 // own input, so the nearest thing to a reading is the battery's charge
-// rate. A barrel charger, or a port that says nothing, leaves `known`
+// rate. Not every port's firmware gives all of it: some name the kind and
+// the amps and leave the volts at 0, and then there are no watts to give. A barrel charger, or a port that says nothing, leaves `known`
 // false. Read when the power source changes and now and then while plugged
 // in (a contract can be renegotiated).
 Singleton {
@@ -35,7 +36,8 @@ Singleton {
             if (f.length < 4)
                 continue;
             const volts = (Number(f[1]) || Number(f[2]) || 0) / 1e6;
-            const amps = (Number(f[3]) || 0) / 1e6;
+            // (some firmware gives only the current in use, and no volts)
+            const amps = (Number(f[3]) || Number(f[4]) || 0) / 1e6;
             if (!best || volts * amps > best.volts * best.amps)
                 best = {
                     type: (/\[([^\]]+)\]/.exec(f[0]) ?? [])[1] ?? "",
@@ -54,8 +56,9 @@ Singleton {
         id: probe
 
         // each USB supply that is feeding the machine: its type, volts
-        // (now, and the most it offers) and the most amps, in µV and µA
-        command: ["sh", "-c", `for d in ${root.dir}/*; do [ "$(cat $d/type 2>/dev/null)" = USB ] && [ "$(cat $d/online 2>/dev/null)" = 1 ] || continue; echo "$(cat $d/usb_type 2>/dev/null || echo -)|$(cat $d/voltage_now 2>/dev/null || echo 0)|$(cat $d/voltage_max 2>/dev/null || echo 0)|$(cat $d/current_max 2>/dev/null || echo 0)"; done`]
+        // (now, and the most it offers) and amps (the most, and now), in
+        // µV and µA
+        command: ["sh", "-c", `for d in ${root.dir}/*; do [ "$(cat $d/type 2>/dev/null)" = USB ] && [ "$(cat $d/online 2>/dev/null)" = 1 ] || continue; echo "$(cat $d/usb_type 2>/dev/null || echo -)|$(cat $d/voltage_now 2>/dev/null || echo 0)|$(cat $d/voltage_max 2>/dev/null || echo 0)|$(cat $d/current_max 2>/dev/null || echo 0)|$(cat $d/current_now 2>/dev/null || echo 0)"; done`]
         stdout: StdioCollector {
             onStreamFinished: root.parse(text)
         }
