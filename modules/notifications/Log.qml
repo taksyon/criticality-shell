@@ -61,6 +61,9 @@ Item {
         target: root
         open: root.isOpen
         stroke: Tokens.anim.osdStroke
+        // it opens as the bar's popouts do
+        soundOut: "glitch"
+        soundOutGain: 0.7
         kick: kick
         axis: "x"
         outward: -1

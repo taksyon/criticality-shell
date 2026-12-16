@@ -32,7 +32,7 @@ Item {
 
     property bool isOpen: false
     onIsOpenChanged: if (!snap)
-        Sounds.move(isOpen ? "slide" : "drawer-in", 0.8)
+        Sounds.move(isOpen ? "glitch" : "drawer-in", isOpen ? 0.7 : 0.8)
     // "tools" or "clipboard"
     property string page: "tools"
     // the page it was opened on: Escape on the clipboard goes back only

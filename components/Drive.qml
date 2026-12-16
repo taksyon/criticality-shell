@@ -23,6 +23,8 @@ Item {
             ram: "ram"
         })[stroke] ?? "slide"
     property string soundIn: "drawer-in"
+    // how loud the way out is, against the sound as made
+    property real soundOutGain: 1
     property QtObject kick: null
     property string axis: "x"
     property real outward: 1
@@ -55,7 +57,7 @@ Item {
         // the sounds are cut to a whole stroke: a short correction is silent
         if (distance > 0.5) {
             Sounds.stop(open ? soundIn : soundOut);
-            Sounds.move(open ? soundOut : soundIn);
+            Sounds.move(open ? soundOut : soundIn, open ? soundOutGain : 1);
         }
         anim.start();
     }

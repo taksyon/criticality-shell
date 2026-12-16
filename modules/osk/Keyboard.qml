@@ -23,7 +23,7 @@ Scope {
     property ShellScreen target: Quickshell.screens[0] ?? null
     property real reveal: Osk.shown ? 1 : 0
     readonly property bool up: Osk.shown
-    onUpChanged: Sounds.move(up ? "slide" : "drawer-in", 0.8)
+    onUpChanged: Sounds.move(up ? "glitch" : "drawer-in", up ? 0.7 : 0.8)
 
     function focusedScreen(): ShellScreen {
         const name = Hypr.focusedMonitor?.name;
