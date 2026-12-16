@@ -127,6 +127,7 @@ Each key turns one status lamp on or off.
 | `audio` | `true` | Output volume and mute. Click mutes the output. Right- or middle-click mutes the mic. Scroll sets the volume. |
 | `microphone` | `true` | A mic-off mark on the audio lamp while the microphone is muted. |
 | `kbLayout` | `false` | The keyboard layout. |
+| `submap` | `true` | Lit with the name of Hyprland's submap (its first four letters) while one is in force: a key layer you have locked on in your Hyprland config. Dark and out of the way otherwise. Click lets go of the submap. |
 | `network` | `true` | Network connection. |
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
@@ -327,6 +328,7 @@ below say, as long as `enabled` is on. Scripts can raise their own with
 | `audioDevice` | `true` | A toast when the default output or input device changes, naming the new one. |
 | `silence` | `true` | A toast when notification popups are silenced or turned back on. |
 | `keepAwake` | `true` | A toast when keep-awake is turned on or off. |
+| `powerProfile` | `true` | A toast when the power mode changes: from the power supply panel, another program, or the laptop's own power-mode key. |
 
 ## battery
 
@@ -338,6 +340,7 @@ battery, or while charging; plugging in re-arms every warning.
 | `warnLevels` | `[20, 10, 5]` | Charge levels, in %, to warn at on the way down, once each. The lowest two are alarms (red, with hazard striping); the lowest is "station blackout imminent". After a resume below several levels, only the lowest is shown. `[]` turns the warnings off. |
 | `criticalLevel` | `3` | At or under this charge, a toast stays up and counts down a minute to `criticalAction`. Plugging in calls it off. `0` turns this off. |
 | `criticalAction` | `"hibernate"` | What happens when the minute runs out: `"hibernate"`, `"suspend"` or `"shutdown"`, using the commands in [session](#session). `""` only warns. Hibernating needs swap at least the size of your memory, set up as the resume device; if it isn't, choose `"suspend"`. |
+| `followPlatformProfile` | `true` | Some laptops have a power-mode key that changes only the firmware's profile (`/sys/firmware/acpi/platform_profile`), not the power-profiles daemon the power supply panel uses, so the key moves half of the power mode. With this on, the shell sets the daemon's profile to match when the firmware's changes by itself. |
 
 ## emoji
 
@@ -361,6 +364,7 @@ run `wl-paste --watch cliphist store`.
 |---|---|---|
 | `enabled` | `true` | `false` turns off the tool rack and its clipboard history. |
 | `paste` | `true` | Enter on a clipboard entry puts it back on the clipboard and pastes it into the window you were in: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). Shift+Enter only copies. `false` only copies. |
+| `keyNames` | `{}` | Names the key trace shows for keys, by XKB key code (the code the trace reads out), for keys that have no name of their own: `{ "248": "MODE" }`. A key the kernel doesn't know arrives as key code 248 and reads UNKNOWN. |
 
 ## osk
 

@@ -16,6 +16,8 @@ import qs.components
 //                warning), steady amber while acknowledged ones stand.
 //                Click pins the board, right-click acknowledges
 //   CAPS / NUM   lit amber / teal while on (from the keyboard LEDs)
+//   layer        lit teal with the name of Hyprland's submap while one is
+//                in force (a key layer locked on); click lets go of it
 //   audio        one lamp for output and mic: lit red when the output is
 //                muted, amber with a mic-off mark when only the mic is.
 //                Click mutes the output, right- or middle-click the mic,
@@ -39,6 +41,7 @@ Item {
     readonly property bool alarmsOn: Config.bar.status.alarms && Config.alarms.enabled
     readonly property bool capsOn: Config.bar.status.lockKeys && locks.capsLock
     readonly property bool numOn: Config.bar.status.lockKeys && locks.numLock
+    readonly property bool layerOn: Config.bar.status.submap && Hypr.submap.length > 0
     readonly property bool kbOn: Config.bar.status.kbLayout && Hypr.kbLayout.length > 0
     readonly property bool audioOn: Config.bar.status.audio && Audio.ready
     readonly property bool micOn: Config.bar.status.microphone && !!Audio.source?.ready
@@ -47,7 +50,7 @@ Item {
     readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
     readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
-    readonly property bool shown: alarmsOn || capsOn || numOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
+    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
 
     function anchorFor(name: string): Item {
         return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
@@ -107,6 +110,16 @@ Item {
             text: "NUM"
             lit: true
             lampColour: Colours.coolant
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen("", null)
+        }
+        Lamp {
+            visible: root.layerOn
+            // as much of the name as the window holds
+            text: Hypr.submap.toUpperCase().slice(0, 4)
+            lit: true
+            lampColour: Colours.coolant
+            onClicked: Hypr.leaveSubmap()
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen("", null)
         }

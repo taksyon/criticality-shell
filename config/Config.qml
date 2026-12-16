@@ -149,6 +149,9 @@ Singleton {
                     // a mic-off mark on the audio lamp while the mic is muted
                     property bool microphone: true
                     property bool kbLayout: false
+                    // lit with the name of Hyprland's submap (a key layer
+                    // that is locked on) while one is
+                    property bool submap: true
                     property bool network: true
                     property bool bluetooth: true
                     property bool battery: true
@@ -415,6 +418,9 @@ Singleton {
                 property bool audioDevice: true
                 property bool silence: true
                 property bool keepAwake: true
+                // the power mode changing (the panel's keys, or the
+                // laptop's own power-mode key)
+                property bool powerProfile: true
             }
 
             // battery warnings, as toasts
@@ -428,6 +434,9 @@ Singleton {
                 // "hibernate", "suspend", "shutdown" (session.* commands),
                 // or "" to only warn
                 property string criticalAction: "hibernate"
+                // a power-mode key that only changes the firmware's
+                // profile sets the power-profiles daemon's to match
+                property bool followPlatformProfile: true
             }
 
             // the emoji picker (criticality:emoji)
@@ -447,6 +456,9 @@ Singleton {
                 // window that had the keyboard (Hyprland presses Ctrl+V);
                 // off, it only goes back on the clipboard
                 property bool paste: true
+                // the key trace's names for keys that have none, by XKB
+                // key code: { "248": "MODE" }
+                property var keyNames: ({})
             }
 
             property JsonObject logging: JsonObject {

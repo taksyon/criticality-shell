@@ -18,6 +18,7 @@ Drive it from another shell:
     ./fake-hyprland.py ctl urgent 4
     ./fake-hyprland.py ctl title "new title"
     ./fake-hyprland.py ctl fullscreen 1
+    ./fake-hyprland.py ctl submap MODE     (reset: no submap)
 
 It also answers `hyprctl`-style requests: symlink this file as `hyprctl` and
 `hyprctl devices -j` prints the fake keyboard.
@@ -213,6 +214,12 @@ def dispatch(arg):
         m = re.search(r'\("([^"]*)"\)', arg)
         toggle_special(m.group(1) if m else "special")
         return
+    if arg.startswith("hl.dsp.submap"):
+        import re
+        m = re.search(r'\("([^"]*)"\)', arg)
+        D.submap = "" if not m or m.group(1) == "reset" else m.group(1)
+        emit(f"submap>>{D.submap}")
+        return
     cmd, _, rest = arg.partition(" ")
     if cmd == "workspace":
         go_workspace(rest)
@@ -233,6 +240,8 @@ def answer(req):
             "devices": D.devices,
             "activeworkspace": lambda: next(w for w in D.workspaces() if w["id"] == D.active),
         }
+        if cmd == "submap":
+            return (getattr(D, "submap", "") or "default") + "\n"
         if cmd in table:
             return json.dumps(table[cmd]())
         return "unknown request"
@@ -303,6 +312,9 @@ def serve_control():
             elif what == "fullscreen":
                 D.fullscreen = args[1] == "1"
                 emit(f"fullscreen>>{args[1]}")
+            elif what == "submap":
+                D.submap = "" if args[1] in ("reset", "default") else args[1]
+                emit(f"submap>>{D.submap}")
             elif what == "layout":
                 emit(f"activelayout>>at-translated-set-2-keyboard,{args[1]}")
         c.sendall(b"ok")

@@ -29,6 +29,10 @@ Singleton {
     property string kbLayout: ""
     property string kbLayoutFull: ""
 
+    // the submap in force (a key layer locked on in the compositor); ""
+    // for none
+    property string submap: ""
+
     // appearance.blur: Hyprland blurs what shows through the shell's
     // see-through panels (only while appearance.transparency is above 0).
     // The layer rule is made over `hyprctl eval` and kept in a Lua global,
@@ -70,6 +74,14 @@ Singleton {
     // the active window's class ("" with none)
     function activeClass(): string {
         return activeToplevel?.lastIpcObject?.class ?? "";
+    }
+
+    // let go of the submap in force
+    function leaveSubmap(): void {
+        if (Hyprland.usingLua)
+            dispatch(`hl.dsp.submap("reset")`);
+        else
+            dispatch("submap reset");
     }
 
     function focusWorkspace(ws: var): void {
@@ -243,6 +255,13 @@ Singleton {
                 root.kbLayout = root.shortLayout(layout);
                 return;
             }
+            if (n === "submap") {
+                root.submap = event.data === "default" ? "" : event.data;
+                return;
+            }
+            // a reload leaves any submap
+            if (n === "configreloaded")
+                submapQuery.running = true;
             if (n.endsWith("v2"))
                 return;
             // Quickshell tracks most state itself, but special workspaces and
@@ -277,6 +296,20 @@ Singleton {
                         root.kbLayout = root.shortLayout(kb.active_keymap);
                     }
                 } catch (e) {}
+            }
+        }
+    }
+
+    // the submap at the start (it may be on already)
+    Process {
+        id: submapQuery
+
+        running: root.available
+        command: ["hyprctl", "submap"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const name = text.trim();
+                root.submap = name === "default" || name.includes(" ") ? "" : name;
             }
         }
     }

@@ -37,7 +37,7 @@ From top to bottom:
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
-| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
+| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -225,6 +225,7 @@ explains every option; the defaults are:
     "status": {
       "alarms": true,           // the master alarm lamp (see Annunciator)
       "lockKeys": true, "audio": true, "kbLayout": false,
+      "submap": true,           // lit with the name of a Hyprland submap while one is on
       "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true,
       "notifications": true     // lit while notifications wait unread
@@ -322,12 +323,14 @@ explains every option; the defaults are:
   },
   "toasts": {
     "enabled": true, "timeout": 5000,   // short messages from the bottom edge
-    "charger": true, "audioDevice": true, "silence": true, "keepAwake": true
+    "charger": true, "audioDevice": true, "silence": true, "keepAwake": true,
+    "powerProfile": true        // the power mode changing
   },
   "battery": {
     "warnLevels": [20, 10, 5],  // % to warn at on the way down
     "criticalLevel": 3,         // then count down a minute to...
-    "criticalAction": "hibernate" // "suspend", "shutdown", or "" to only warn
+    "criticalAction": "hibernate", // "suspend", "shutdown", or "" to only warn
+    "followPlatformProfile": true // the laptop's own power-mode key sets the power mode too
   },
   "emoji": {
     "type": true,               // paste the pick into your window; false: clipboard only
@@ -335,7 +338,8 @@ explains every option; the defaults are:
   },
   "tools": {
     "enabled": true,            // the tool rack (and its clipboard history)
-    "paste": true               // Enter on a clipboard entry pastes it; false: clipboard only
+    "paste": true,              // Enter on a clipboard entry pastes it; false: clipboard only
+    "keyNames": {}              // the key trace's names for unnamed keys: { "248": "MODE" }
   },
   "osk": {
     "enabled": false,           // the on-screen keyboard (the seat's input method)
@@ -512,6 +516,13 @@ megawatt to the watt, with what the reading covers, a dial, three minutes
 of trace, and the peak, mean and energy since the shell started. Then LOAD
 DISPATCH, which sets the power profile (base load, load follow and peaking
 for saver, balanced and performance).
+
+A laptop's own power-mode key often changes only the firmware's profile
+(the ACPI platform profile), not the power-profiles daemon's, so it would
+move half of the power mode and the panel would not show it. The shell
+passes such a change on to the daemon (`battery.followPlatformProfile`), so
+the key and the panel set the same thing, and a toast names the mode
+whenever it changes (`toasts.powerProfile`).
 
 Where the output reading comes from, best first:
 
@@ -784,7 +795,9 @@ elsewhere puts it away.
 8. **Key trace**: press a key and read what it is: its keysym and name, the
    XKB and evdev key codes, Qt's name for it, the modifiers held and the text
    it types, with the last few keys along the bottom. Keys the compositor
-   has bound never reach it. Escape twice goes back.
+   has bound never reach it. Escape twice goes back. A key the kernel has no
+   name for reads UNKNOWN (key code 248); `tools.keyNames` gives a key code
+   a name of your own.
 
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `keys`), or as

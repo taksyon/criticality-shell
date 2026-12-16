@@ -31,6 +31,8 @@ ShellRoot {
         // the battery warnings and the shell's own toasts watch from here
         BatteryAlarm.critical;
         Toasts.armed;
+        // the laptop's own power-mode key is followed from here
+        PowerMode.armed;
         // the annunciator checks from here, and the safety record is settled
         Alarms.armed;
         Safety.days;

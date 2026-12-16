@@ -74,7 +74,7 @@ Item {
             mods.push("KEYPAD");
         const qtName = KeyInfo.qtKeyName(event.key);
         const key = {
-            name: KeyInfo.keysymName(sym) || qtName || "UNKNOWN",
+            name: String((Config.tools.keyNames ?? {})[String(event.nativeScanCode)] ?? "") || KeyInfo.keysymName(sym) || qtName || "UNKNOWN",
             sym: sym,
             code: event.nativeScanCode,
             qt: event.key,
