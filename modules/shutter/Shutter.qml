@@ -85,8 +85,11 @@ Scope {
     }
 
     function copy(path: string, thenDiscard: bool): void {
-        // wl-copy reads the whole file before it forks, so it can go after
-        Quickshell.execDetached(["sh", "-c", "wl-copy --type image/png < \"$1\" && [ \"$2\" = 1 ] && rm -f -- \"$1\"", "sh", path, thenDiscard ? "1" : "0"]);
+        // Also to the primary selection, which is what a middle click (a
+        // three-finger tap) pastes; that one may fail (Hyprland's
+        // misc:middle_click_paste off). wl-copy reads the whole file before
+        // it forks, so the rm can go after
+        Quickshell.execDetached(["sh", "-c", "wl-copy --type image/png < \"$1\" || exit; wl-copy --primary --type image/png < \"$1\"; [ \"$2\" = 1 ] && rm -f -- \"$1\"", "sh", path, thenDiscard ? "1" : "0"]);
     }
 
     function settle(): void {
