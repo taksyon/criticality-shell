@@ -1026,6 +1026,12 @@ Item {
                             search.text = t;
                             search.cursorPosition = t.length;
                         }
+                        // once the launcher is back in the frame: the
+                        // shutter and the colour pick look at the screen
+                        onTool: key => {
+                            root.close();
+                            ShellState.toolRunRequested(key, Tokens.anim.retract + 120);
+                        }
                     }
 
                     ListView {

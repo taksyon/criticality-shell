@@ -10,7 +10,10 @@ import qs.components
 // The calculator: a small plate driven out of the right side of the frame
 // below the gauges, with a display and a keypad. The sums are done by `bc
 // -l`, so what the keys can't say can be typed: sqrt(2), 2^64, s(1), a
-// whole expression with brackets. Opened with criticality:calculator, `ipc
+// whole expression with brackets. The f(x) key in the header folds out a
+// second bank of keys for bc's functions, named as a calculator names them
+// (sin, ln, √, xʸ: defined for bc in `prelude`), with DEG to work the
+// angles in degrees. Opened with criticality:calculator, `ipc
 // call calc toggle` or the lit slot in the frame; Escape clears it, then
 // puts it away, and so does a click elsewhere. Enter or = works it out,
 // Ctrl+C or a click on the display copies the answer.
@@ -35,7 +38,18 @@ Item {
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
-    readonly property real bodyWidth: keyWidth * 4 + keyGap * 3 + gap * 2
+    readonly property real bankWidth: keyWidth * 3 + keyGap * 3
+    // the function bank: folded out by the f(x) key
+    property bool extended: false
+    property real bankOut: extended ? 1 : 0
+    readonly property real bodyWidth: keyWidth * 4 + keyGap * 3 + gap * 2 + bankWidth * bankOut
+
+    Behavior on bankOut {
+        Anim { duration: Tokens.anim.normal }
+    }
+
+    // angles in degrees (sin, cos, tan take them, atan gives them)
+    property bool degrees: false
     readonly property real bodyHeight: content.implicitHeight + gap * 2
     // level with its slot, as far as the frame allows
     readonly property real plateY: Math.max(thickness + 8, Math.min(height - thickness - 8 - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
@@ -48,6 +62,77 @@ Item {
     // the answer is on the display: a digit starts afresh, an operator
     // carries on from it
     property bool fresh: false
+
+    // the function bank: what the key says, and what it keys in
+    readonly property var bank: [
+        {
+            cap: "DEG",
+            put: ""
+        },
+        {
+            cap: "π",
+            put: "π"
+        },
+        {
+            cap: ",",
+            put: ","
+        },
+        {
+            cap: "sin",
+            put: "sin("
+        },
+        {
+            cap: "cos",
+            put: "cos("
+        },
+        {
+            cap: "tan",
+            put: "tan("
+        },
+        {
+            cap: "tan⁻¹",
+            put: "atan("
+        },
+        {
+            cap: "ln",
+            put: "ln("
+        },
+        {
+            cap: "log",
+            put: "log("
+        },
+        {
+            cap: "√",
+            put: "√("
+        },
+        {
+            cap: "x²",
+            put: "^2"
+        },
+        {
+            cap: "xʸ",
+            put: "^"
+        },
+        {
+            cap: "eˣ",
+            put: "exp("
+        },
+        {
+            cap: "Jₙ",
+            put: "j("
+        },
+        {
+            cap: "mod",
+            put: "%"
+        }
+    ]
+
+    // The calculator's names, for bc (GNU bc: names longer than a letter),
+    // a line each. k turns the angles: 1 for radians. Sums are done to 20
+    // places and rnd() rounds the answer to 10, so sin(30) in degrees is
+    // 0.5 and not 0.49999999999999999999. mod() is the remainder bc's own
+    // % only gives at scale 0; pow() takes powers that aren't whole.
+    readonly property string prelude: ["scale=20", "pi=4*a(1)", "k=" + (degrees ? "pi/180" : "1"), "define sin(x) { return (s(x*k)); }", "define cos(x) { return (c(x*k)); }", "define tan(x) { return (s(x*k)/c(x*k)); }", "define atan(x) { return (a(x)/k); }", "define ln(x) { return (l(x)); }", "define log(x) { return (l(x)/l(10)); }", "define exp(x) { return (e(x)); }", "define pow(x,y) { return (e(y*l(x))); }", "define mod(x,y) { auto s,r; s=scale; scale=0; r=x%y; scale=s; return (r); }", "define rnd(x) { auto s; s=scale; scale=10; if (x<0) x=(x-0.00000000005)/1 else x=(x+0.00000000005)/1; scale=s; return (x); }", ""].join("\n")
 
     readonly property var keypad: ["C", "(", ")", "⌫", "7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "=", "+"]
 
@@ -89,7 +174,7 @@ Item {
         } else {
             if (fresh) {
                 // an operator goes on from the answer; anything else starts over
-                entry = "+×÷−^%".includes(k) ? answer : "";
+                entry = "+×÷−^%".includes(k[0]) ? answer : "";
                 fresh = false;
             }
             entry += k;
@@ -99,15 +184,22 @@ Item {
     function work(): void {
         if (!entry || bc.running)
             return;
-        const sum = entry.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+        const sum = entry.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/π/g, "pi").replace(/√/g, "sqrt");
         // numbers, operators, brackets and bc's own function names: nothing
         // that could be more than a sum
-        if (!/^[0-9a-z.+\-*\/^%() ]+$/.test(sum)) {
+        if (!/^[0-9a-z.,+\-*\/^%() ]+$/.test(sum)) {
             note = "ERROR";
             return;
         }
+        // between two plain numbers % is the remainder; bc's own % isn't
+        // (not with decimal places to work to)
+        const modded = sum.replace(/(\d+(?:\.\d+)?) *% *(\d+(?:\.\d+)?)/g, "mod($1,$2)");
+        if (modded.includes("%")) {
+            note = "KEY IT AS mod(a,b)";
+            return;
+        }
         bc.sum = entry;
-        bc.command = ["sh", "-c", "printf 'scale=12; %s\\n' \"$1\" | BC_LINE_LENGTH=0 timeout 2 bc -l 2>&1", "sh", sum];
+        bc.command = ["sh", "-c", "printf '%srnd(%s)\\n' \"$1\" \"$2\" | BC_LINE_LENGTH=0 timeout 2 bc -l 2>&1", "sh", prelude, modded];
         bc.running = true;
     }
 
@@ -142,7 +234,7 @@ Item {
                 root.entry = root.answer;
                 root.fresh = true;
             } else {
-                root.note = code === 127 ? "bc IS NOT INSTALLED" : code === 124 ? "TOOK TOO LONG" : /divide by zero/i.test(out) ? "DIVIDE BY ZERO" : "ERROR";
+                root.note = code === 127 ? "bc IS NOT INSTALLED" : code === 124 ? "TOOK TOO LONG" : /divide by zero/i.test(out) ? "DIVIDE BY ZERO" : /scale in exponent/i.test(out) ? "WHOLE POWERS: pow(x,y)" : /negative/i.test(out) ? "NO REAL ANSWER" : "ERROR";
             }
         }
     }
@@ -226,13 +318,24 @@ Item {
                         font.pixelSize: Tokens.font.body
                         font.letterSpacing: Tokens.font.trackingWide
                     }
-                    Txt {
+                    // folds the function bank out and in
+                    Key {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "BC"
-                        label: true
-                        color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        anchors.verticalCenterOffset: -1
+                        width: 40
+                        height: 22
+                        cut: 4
+                        text: "f(x)"
+                        asWritten: true
+                        fontSize: Tokens.font.tiny
+                        latch: true
+                        lit: root.extended
+                        lamp: Colours.coolant
+                        onClicked: {
+                            root.extended = !root.extended;
+                            keys.forceActiveFocus();
+                        }
                     }
                 }
 
@@ -267,28 +370,70 @@ Item {
                     }
                 }
 
-                Grid {
-                    columns: 4
-                    spacing: root.keyGap
+                Row {
+                    // the function bank, sliding out from under the keypad
+                    Item {
+                        width: root.bankWidth * root.bankOut
+                        height: bankGrid.height
+                        clip: true
+                        visible: root.bankOut > 0
 
-                    Repeater {
-                        model: root.keypad
+                        Grid {
+                            id: bankGrid
 
-                        Key {
-                            required property string modelData
+                            columns: 3
+                            spacing: root.keyGap
 
-                            width: root.keyWidth
-                            height: root.keyHeight
-                            text: modelData
-                            fontSize: Tokens.font.body
-                            lit: modelData === "="
-                            lamp: Colours.coolant
-                            onClicked: {
-                                root.press(modelData);
-                                keys.forceActiveFocus();
+                            Repeater {
+                                model: root.bank
+
+                                Key {
+                                    required property var modelData
+                                    readonly property bool isDeg: modelData.cap === "DEG"
+
+                                    width: root.keyWidth
+                                    height: root.keyHeight
+                                    text: isDeg && !root.degrees ? "RAD" : modelData.cap
+                                    asWritten: true
+                                    fontSize: Tokens.font.small
+                                    latch: isDeg
+                                    lit: isDeg && root.degrees
+                                    lamp: Colours.hazard
+                                    onClicked: {
+                                        if (isDeg)
+                                            root.degrees = !root.degrees;
+                                        else
+                                            root.press(modelData.put);
+                                        keys.forceActiveFocus();
+                                    }
+                                }
                             }
                         }
                     }
+
+                    Grid {
+                        columns: 4
+                        spacing: root.keyGap
+
+                        Repeater {
+                            model: root.keypad
+
+                            Key {
+                                required property string modelData
+
+                                width: root.keyWidth
+                                height: root.keyHeight
+                                text: modelData
+                                fontSize: Tokens.font.body
+                                lit: modelData === "="
+                                lamp: Colours.coolant
+                                onClicked: {
+                                    root.press(modelData);
+                                    keys.forceActiveFocus();
+                                }
+                            }
+                        }
+                }
                 }
             }
         }
@@ -326,7 +471,7 @@ Item {
                 root.clear();
             } else if (ctrl && event.key === Qt.Key_C) {
                 root.copy();
-            } else if (!ctrl && /^[0-9a-z.+\-*\/^%() ]$/.test(event.text)) {
+            } else if (!ctrl && /^[0-9a-z.,+\-*\/^%() ]$/.test(event.text)) {
                 root.press(({
                         "*": "×",
                         "/": "÷",

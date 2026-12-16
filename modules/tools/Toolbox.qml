@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 import qs.services
 import qs.components
@@ -16,14 +17,20 @@ import qs.components
 //   4 EMOJI        the glyph register (emoji and symbols)
 //   5 CLIPBOARD    the clipboard history (cliphist), on this plate
 //   6 CHEATSHEET   the keybind and gesture card
+//   7 CALCULATOR   the keypad in the right frame
+//   8 KEY TRACE    the key interrogator: what a key you press is called
+//                  (keysym, key code, modifiers, the text it types), on
+//                  this plate. Keys bound in the compositor never get
+//                  here. Escape twice goes back.
 //
 // Click a key, press its number, or pick one with the arrows and Enter;
-// Escape or a click elsewhere puts it away. The clipboard page: type to
+// Escape or a click elsewhere puts it away. Any of them can be run by
+// itself: run(key), `ipc call tools run <key>`, the launcher's commands. The clipboard page: type to
 // search, arrows pick, Enter pastes the entry into the window you were in
 // (tools.paste; Shift+Enter only copies), Shift+Delete erases it; Escape
 // goes back to the keys, or away when the page was opened by itself.
 //
-//   crit-shell ipc call tools <toggle|open|close|clipboard>
+//   crit-shell ipc call tools <toggle|open|close|clipboard|run KEY>
 //   hl.dsp.global("criticality:tools") / ("criticality:clipboard")
 Item {
     id: root
@@ -33,7 +40,7 @@ Item {
     property bool isOpen: false
     onIsOpenChanged: if (!snap)
         Sounds.move(isOpen ? "glitch" : "drawer-in", isOpen ? 0.7 : 0.8)
-    // "tools" or "clipboard"
+    // "tools", "clipboard" or "keys"
     property string page: "tools"
     // the page it was opened on: Escape on the clipboard goes back only
     // to keys it came from
@@ -41,6 +48,50 @@ Item {
     property int current: 0
     readonly property alias hitbox: hit
     readonly property bool onClipboard: page === "clipboard"
+    readonly property bool onKeys: page === "keys"
+    readonly property int columns: 4
+
+    // the key interrogator: the last key event, and the keys before it
+    property var lastKey: null
+    property var keyTrail: []
+    property bool escapeArmed: false
+
+    function interrogate(event: var, down: bool): void {
+        const sym = event.nativeVirtualKey;
+        const mods = [];
+        const m = event.modifiers;
+        if (m & Qt.ControlModifier)
+            mods.push("CTRL");
+        if (m & Qt.ShiftModifier)
+            mods.push("SHIFT");
+        if (m & Qt.AltModifier)
+            mods.push("ALT");
+        if (m & Qt.MetaModifier)
+            mods.push("SUPER");
+        if (m & Qt.GroupSwitchModifier)
+            mods.push("ALTGR");
+        if (m & Qt.KeypadModifier)
+            mods.push("KEYPAD");
+        const qtName = KeyInfo.qtKeyName(event.key);
+        const key = {
+            name: KeyInfo.keysymName(sym) || qtName || "UNKNOWN",
+            sym: sym,
+            code: event.nativeScanCode,
+            qt: event.key,
+            qtName: qtName,
+            text: event.text,
+            mods: mods,
+            repeat: event.isAutoRepeat,
+            down: down
+        };
+        lastKey = key;
+        if (down && !event.isAutoRepeat)
+            keyTrail = [key.name].concat(keyTrail).slice(0, 7);
+    }
+
+    function hex(n: int, width: int): string {
+        return "0x" + (n >>> 0).toString(16).toUpperCase().padStart(width, "0");
+    }
 
     // 0 away .. 1 up
     property real reveal: isOpen ? 1 : 0
@@ -88,6 +139,20 @@ Item {
             name: "CHEATSHEET",
             detail: "KEYS · GESTURES",
             lamp: Colours.blue
+        },
+        {
+            key: "calc",
+            icon: "calculate",
+            name: "CALCULATOR",
+            detail: "SUMS BY BC",
+            lamp: Colours.coolant
+        },
+        {
+            key: "keys",
+            icon: "keyboard_keys",
+            name: "KEY TRACE",
+            detail: "IDENTIFY A KEY",
+            lamp: Colours.peach
         }
     ]
 
@@ -125,6 +190,11 @@ Item {
             Clipboard.refresh();
             list.currentIndex = 0;
             search.forceActiveFocus();
+        } else if (p === "keys") {
+            lastKey = null;
+            keyTrail = [];
+            escapeArmed = false;
+            keyTrap.forceActiveFocus();
         } else {
             keys.forceActiveFocus();
         }
@@ -140,11 +210,27 @@ Item {
 
     function launch(i: int): void {
         const t = tools[i];
-        if (!t)
+        if (t)
+            run(t.key, 140);
+    }
+
+    // one tool by its key, whether the rack is out or not. `delay`: ms
+    // before a tool that looks at the screen starts, for whatever asked to
+    // get off it first
+    function run(key: string, delay: int): void {
+        if (!Config.tools.enabled || !tools.some(t => t.key === key))
             return;
-        switch (t.key) {
+        switch (key) {
         case "clipboard":
-            showPage("clipboard");
+        case "keys":
+            if (isOpen)
+                showPage(key);
+            else
+                open(key);
+            return;
+        case "calc":
+            close();
+            ShellState.calcRequested(false);
             return;
         case "emoji":
             close();
@@ -156,14 +242,16 @@ Item {
             return;
         default:
             closeNow();
-            after.tool = t.key;
+            after.tool = key;
+            after.interval = Math.max(140, delay);
             after.restart();
         }
     }
 
     function move(dx: int, dy: int): void {
-        const col = current % 3, row = Math.floor(current / 3);
-        current = ((row + dy + 2) % 2) * 3 + (col + dx + 3) % 3;
+        const cols = columns, rows = Math.ceil(tools.length / cols);
+        const col = current % cols, row = Math.floor(current / cols);
+        current = Math.min(tools.length - 1, ((row + dy + rows) % rows) * cols + (col + dx + cols) % cols);
     }
 
     Behavior on reveal {
@@ -254,12 +342,12 @@ Item {
     Item {
         id: keys
 
-        focus: root.isOpen && !root.onClipboard
+        focus: root.isOpen && root.page === "tools"
         Keys.onPressed: event => {
             const k = event.key;
             if (k === Qt.Key_Escape)
                 root.close();
-            else if (k >= Qt.Key_1 && k <= Qt.Key_6)
+            else if (k >= Qt.Key_1 && k < Qt.Key_1 + root.tools.length)
                 root.launch(k - Qt.Key_1);
             else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
                 root.launch(root.current);
@@ -272,6 +360,34 @@ Item {
             else
                 return;
             event.accepted = true;
+        }
+    }
+
+    // the key interrogator's ear: every key is taken, and Escape twice
+    // running goes back
+    Item {
+        id: keyTrap
+
+        focus: root.isOpen && root.onKeys
+        Keys.onPressed: event => {
+            event.accepted = true;
+            if (event.key === Qt.Key_Escape && !event.isAutoRepeat) {
+                if (root.escapeArmed) {
+                    if (root.openedOn === "tools")
+                        root.showPage("tools");
+                    else
+                        root.close();
+                    return;
+                }
+                root.escapeArmed = true;
+            } else if (!event.isAutoRepeat) {
+                root.escapeArmed = false;
+            }
+            root.interrogate(event, true);
+        }
+        Keys.onReleased: event => {
+            event.accepted = true;
+            root.interrogate(event, false);
         }
     }
 
@@ -296,9 +412,9 @@ Item {
         visible: root.reveal > 0 || root.isOpen
         opacity: root.reveal
         scale: 0.94 + 0.06 * root.reveal
-        title: root.onClipboard ? "CLIPBOARD LOG" : "TOOL RACK"
-        tag: root.onClipboard ? (Clipboard.available ? root.clipResults.length + " / " + Clipboard.entries.length + " ENTRIES" : "CLIPHIST MISSING") : "AUX INSTRUMENTS"
-        accent: root.onClipboard ? Colours.ion : Colours.hazard
+        title: root.onClipboard ? "CLIPBOARD LOG" : root.onKeys ? "KEY TRACE" : "TOOL RACK"
+        tag: root.onClipboard ? (Clipboard.available ? root.clipResults.length + " / " + Clipboard.entries.length + " ENTRIES" : "CLIPHIST MISSING") : root.onKeys ? "INPUT INTERROGATOR" : "AUX INSTRUMENTS"
+        accent: root.onClipboard ? Colours.ion : root.onKeys ? Colours.peach : Colours.hazard
 
         // swallow clicks between the keys, so they don't reach a window
         MouseArea {
@@ -309,8 +425,8 @@ Item {
         Item {
             id: body
 
-            width: root.onClipboard ? clipPage.width : rack.width
-            height: root.onClipboard ? clipPage.height : rack.height
+            width: root.onClipboard ? clipPage.width : root.onKeys ? keyPage.width : rack.width
+            height: root.onClipboard ? clipPage.height : root.onKeys ? keyPage.height : rack.height
 
             PowerOn {
                 id: strike
@@ -322,14 +438,159 @@ Item {
             Grid {
                 id: rack
 
-                visible: !root.onClipboard
-                columns: 3
+                visible: root.page === "tools"
+                columns: root.columns
                 spacing: 8
 
                 Repeater {
                     model: root.tools
 
                     ToolKey {}
+                }
+            }
+
+            // ---- the key interrogator ----
+            Column {
+                id: keyPage
+
+                readonly property var k: root.lastKey
+
+                visible: root.onKeys
+                width: 560
+                spacing: 10
+
+                Display {
+                    width: parent.width
+                    implicitHeight: 84
+                    padX: 14
+                    padY: 10
+
+                    Txt {
+                        text: !keyPage.k ? "AWAITING INPUT" : keyPage.k.repeat ? "HELD · REPEATING" : keyPage.k.down ? "KEY DOWN" : "KEY UP"
+                        label: true
+                        color: !keyPage.k ? Colours.displayLabel : keyPage.k.down ? Colours.displayHazard : Colours.displayLabel
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Txt {
+                        anchors.right: parent.right
+                        text: keyPage.k?.mods.join(" + ") ?? ""
+                        label: true
+                        color: Colours.displayCoolant
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Txt {
+                        y: 22
+                        width: parent.width
+                        text: keyPage.k?.name ?? "PRESS ANY KEY"
+                        elide: Text.ElideRight
+                        color: keyPage.k ? Colours.displayUranium : Colours.displayLabel
+                        font.pixelSize: Tokens.font.px(30)
+                        font.weight: Font.Bold
+                    }
+                }
+
+                Grid {
+                    columns: 2
+                    columnSpacing: 10
+                    rowSpacing: 6
+
+                    Repeater {
+                        model: {
+                            const k = keyPage.k;
+                            return [["KEYSYM", k ? `${k.name}  ${root.hex(k.sym, 4)}` : "—"], ["TYPES", !k ? "—" : k.text === "" ? "NOTHING" : k.text.charCodeAt(0) < 32 || k.text.charCodeAt(0) === 127 ? "CONTROL " + root.hex(k.text.charCodeAt(0), 2) : `“${k.text}”  U+${k.text.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`], ["XKB KEYCODE", k ? String(k.code) : "—"], ["EVDEV CODE", k ? `${k.code - 8}  ${root.hex(k.code - 8, 2)}` : "—"], ["QT KEY", k ? `${k.qtName || "?"}  ${root.hex(k.qt, 2)}` : "—"], ["MODIFIERS", !k ? "—" : k.mods.length ? k.mods.join(" + ") : "NONE"]];
+                        }
+
+                        Item {
+                            id: fact
+
+                            required property var modelData
+
+                            width: (keyPage.width - 10) / 2
+                            height: 40
+
+                            CutBox {
+                                anchors.fill: parent
+                                tl: 6
+                                br: 6
+                                color: Colours.crust
+                                borderColor: Colours.edge
+                            }
+                            Txt {
+                                x: 10
+                                y: 5
+                                text: fact.modelData[0]
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Txt {
+                                x: 10
+                                y: 20
+                                width: parent.width - 20
+                                text: fact.modelData[1]
+                                elide: Text.ElideRight
+                                color: Colours.text
+                                font.pixelSize: Tokens.font.small
+                                font.weight: Font.Bold
+                            }
+                        }
+                    }
+                }
+
+                // the keys before it, newest first
+                Item {
+                    width: parent.width
+                    height: 24
+
+                    Row {
+                        spacing: 6
+
+                        Repeater {
+                            model: root.keyTrail
+
+                            Rectangle {
+                                id: chip
+
+                                required property string modelData
+                                required property int index
+
+                                width: Math.min(110, chipText.implicitWidth + 14)
+                                height: 24
+                                color: "transparent"
+                                border.color: index === 0 ? Colours.peach : Colours.edge
+                                border.width: 1
+                                opacity: 1 - index * 0.11
+
+                                Txt {
+                                    id: chipText
+
+                                    anchors.centerIn: parent
+                                    width: Math.min(implicitWidth, 96)
+                                    text: chip.modelData
+                                    elide: Text.ElideRight
+                                    color: chip.index === 0 ? Colours.bright : Colours.label
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                            }
+                        }
+                    }
+                    Txt {
+                        visible: root.keyTrail.length === 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "NO KEYS ON THE TRACE"
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+
+                Txt {
+                    width: parent.width
+                    text: (root.escapeArmed ? "ESC AGAIN TO " : "ESC TWICE TO ") + (root.openedOn === "tools" ? "GO BACK" : "CLOSE") + "  ·  COMPOSITOR BINDS DON'T ARRIVE"
+                    label: true
+                    elide: Text.ElideRight
+                    color: root.escapeArmed ? Colours.hazard : Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
                 }
             }
 

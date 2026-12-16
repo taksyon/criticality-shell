@@ -368,6 +368,16 @@ PanelWindow {
             tools.close();
         }
 
+        function onToolRunRequested(key: string, delay: int): void {
+            if (!win.focused || win.fullscreen)
+                return;
+            popouts.close();
+            dash.close();
+            launcher.close();
+            controls.close();
+            tools.run(key, delay);
+        }
+
         function onOsdRequested(): void {
             if (win.focused)
                 osd.show();

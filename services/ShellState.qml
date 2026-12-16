@@ -19,7 +19,7 @@ import qs.config
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
-//   qs -c criticality ipc call tools toggle          (or open, close, clipboard)
+//   qs -c criticality ipc call tools toggle          (or open, close, clipboard, run keys)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
 //   qs -c criticality ipc call brightness up         (or down, set 40)
 Singleton {
@@ -64,6 +64,9 @@ Singleton {
     // the tool rack on the focused monitor; page "tools" or "clipboard"
     signal toolsRequested(bool toggle, string page)
     signal toolsCloseRequested
+    // one tool of the rack by its key (Toolbox.tools), after `delay` ms
+    // for those that look at the screen
+    signal toolRunRequested(string key, int delay)
     // the shutter (modules/shutter): purpose and auto as for its arm()
     signal screenshotRequested(string purpose, string auto)
 
@@ -268,6 +271,11 @@ Singleton {
         // straight to the clipboard history; again to close
         function clipboard(): void {
             root.toolsRequested(true, "clipboard");
+        }
+        // one tool by itself: shot, text, colour, emoji, clipboard,
+        // cheatsheet, calc, keys
+        function run(key: string): void {
+            root.toolRunRequested(key, 0);
         }
         function close(): void {
             root.toolsCloseRequested();

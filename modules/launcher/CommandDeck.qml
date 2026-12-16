@@ -10,8 +10,11 @@ import qs.components
 // command's name opens its own view.
 //   :wallpaper [filter]   the images in wallpaper.directory, as plates
 //   :scheme [filter]      the colour schemes, with swatches
-// Enter on a command fills it in; on a wallpaper or a scheme, applies it
-// (the launcher stays out, so you can see it and pick again).
+//   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :keys
+//                         the tool rack's instruments, each by itself
+// Enter on a command fills it in, or runs it if it is a tool (`tool`: its
+// key on the rack); on a wallpaper or a scheme, applies it (the launcher
+// stays out, so you can see it and pick again).
 Item {
     id: root
 
@@ -21,6 +24,8 @@ Item {
 
     // fill in the command line
     signal complete(string text)
+    // run one of the tool rack's tools, by its key there
+    signal tool(string key)
 
     readonly property var commands: [
         {
@@ -32,6 +37,54 @@ Item {
             name: "scheme",
             icon: "palette",
             detail: "Change the colour scheme"
+        },
+        {
+            name: "screenshot",
+            icon: "screenshot_region",
+            detail: "Screenshot a region, window or screen",
+            tool: "shot"
+        },
+        {
+            name: "text",
+            icon: "document_scanner",
+            detail: "Text grab: read the text in a region (OCR)",
+            tool: "text"
+        },
+        {
+            name: "colour",
+            icon: "colorize",
+            detail: "Colour pick: sample a pixel",
+            tool: "colour"
+        },
+        {
+            name: "emoji",
+            icon: "add_reaction",
+            detail: "Emoji and symbols",
+            tool: "emoji"
+        },
+        {
+            name: "clipboard",
+            icon: "content_paste",
+            detail: "Clipboard history",
+            tool: "clipboard"
+        },
+        {
+            name: "cheatsheet",
+            icon: "keyboard",
+            detail: "Keybinds and gestures",
+            tool: "cheatsheet"
+        },
+        {
+            name: "calc",
+            icon: "calculate",
+            detail: "Calculator",
+            tool: "calc"
+        },
+        {
+            name: "keys",
+            icon: "keyboard_keys",
+            detail: "Key trace: identify the key you press",
+            tool: "keys"
         }
     ]
 
@@ -48,7 +101,7 @@ Item {
     readonly property string body: query.replace(/^:/, "")
     readonly property string word: body.split(/\s+/)[0].toLowerCase()
     readonly property string arg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim().toLowerCase() : ""
-    readonly property string view: commands.some(c => c.name === word) ? word : "commands"
+    readonly property string view: commands.some(c => c.name === word && !c.tool) ? word : "commands"
 
     readonly property var results: {
         if (view === "wallpaper")
@@ -110,6 +163,8 @@ Item {
             Wallpapers.set(r);
         else if (view === "scheme")
             Colours.setScheme(r);
+        else if (r.tool)
+            tool(r.tool);
         else
             complete(":" + r.name + " ");
     }

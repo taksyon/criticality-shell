@@ -335,8 +335,8 @@ The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 ## tools
 
 The tool rack (`criticality:tools`, or `crit-shell ipc call tools toggle`):
-screenshot, text grab, colour pick, emoji, clipboard history and
-cheatsheet on one plate in the middle of the screen. The clipboard history
+screenshot, text grab, colour pick, emoji, clipboard history, cheatsheet,
+calculator and key trace on one plate in the middle of the screen. The clipboard history
 (`criticality:clipboard`) reads what cliphist keeps, so something has to
 run `wl-paste --watch cliphist store`.
 

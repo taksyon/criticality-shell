@@ -39,6 +39,7 @@ qt_add_qml_module(criticality
         src/powermeter.h src/powermeter.cpp
         src/inputmethod.h src/inputmethod.cpp
         src/soundboard.h src/soundboard.cpp
+        src/keyinfo.h src/keyinfo.cpp
 )
 
 find_package(PkgConfig REQUIRED)

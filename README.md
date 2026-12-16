@@ -684,7 +684,12 @@ volume and brightness gauges: click the lit slot there, press the
 calculator key (the global shortcut `criticality:calculator`) or run
 `crit-shell ipc call calc toggle`. `bc -l` does the sums, so anything it
 understands can be typed as well as keyed: brackets, `2^64`, `sqrt(2)`,
-`s(1)`. Enter or `=` works it out, and an operator after that carries on
+`s(1)`. The f(x) key in its header folds out a second bank of keys for
+bc's functions, named the way a calculator names them: sin, cos, tan, tan⁻¹,
+ln, log, √, x², xʸ, eˣ, Jₙ (Bessel), mod, π, and DEG to work the angles in
+degrees. Those names can be typed too (`sin(30)`, `log(1000)`,
+`mod(7,3)`), as can `pow(x,y)` for powers that aren't whole, which bc's `^`
+doesn't take. Answers are rounded to ten places. Enter or `=` works it out, and an operator after that carries on
 from the answer. Backspace rubs out, Delete or C clears, Escape clears and
 then puts it away. Ctrl+C, or a click on the display, copies the answer.
 
@@ -732,6 +737,15 @@ elsewhere puts it away.
 4. **Emoji**: the [emoji picker](#emoji-picker).
 5. **Clipboard**: the clipboard history, on the rack's own plate.
 6. **Cheatsheet**: the [cheatsheet](#cheatsheet).
+7. **Calculator**: the [calculator](#calculator).
+8. **Key trace**: press a key and read what it is: its keysym and name, the
+   XKB and evdev key codes, Qt's name for it, the modifiers held and the text
+   it types, with the last few keys along the bottom. Keys the compositor
+   has bound never reach it. Escape twice goes back.
+
+Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
+`text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `keys`), or as
+a [launcher command](#launcher).
 
 The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
 clipboard`) lists what `cliphist` has kept, newest first, with the one under
@@ -924,6 +938,7 @@ A line that starts with `:` is a command (the empty command line says so).
 |---|---|
 | `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON. The arrows move a row, Tab a plate; Enter or a click puts it on. |
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
+| `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
 
 The launcher stays out after applying one, so you can try another; Esc puts
 it away. `crit-shell ipc call launcher command wallpaper` opens it on a
@@ -1077,6 +1092,7 @@ crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
 crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, text, close
 crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboard
+crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, keys
 crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off

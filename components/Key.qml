@@ -18,6 +18,8 @@ Item {
     property real cut: 6
     property int iconSize: 20
     property real fontSize: Tokens.font.small
+    // the legend as written, not in capitals (π, xʸ, sin)
+    property bool asWritten: false
     readonly property bool pressed: mouse.pressed
     readonly property bool hovered: mouse.containsMouse
     readonly property real travel: !enabled ? 0 : pressed ? 3 : (latch && lit) ? 2 : 0
@@ -87,6 +89,7 @@ Item {
             visible: root.text.length > 0
             text: root.text
             label: true
+            font.capitalization: root.asWritten ? Font.MixedCase : Font.AllUppercase
             color: root.lit ? Qt.lighter(root.lamp, 1.2) : root.hovered ? Colours.bright : Colours.label
             font.pixelSize: root.fontSize
             font.weight: Font.Bold
