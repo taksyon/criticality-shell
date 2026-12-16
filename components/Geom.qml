@@ -87,7 +87,11 @@ Singleton {
     //   opts: gusset, cutStart (stepped double chamfer on the far corner at
     //   the start), cutEnd (plain chamfer at the end), notchAt (0..1, where
     //   a keyed notch sits along the outer edge), bevel (inset of the inner
-    //   line)
+    //   line), corner (the plate sits in the frame's corner: its start
+    //   side lies along the adjoining frame edge, with no gusset there and
+    //   no far-corner cut; a gusset braces the outer edge into that frame
+    //   instead, so the plate reaches `out + gusset` along it and is
+    //   `along + gusset` long)
     //
     // Returns polylines in item coordinates: outline (closed, for the fill),
     // hairline (round the outside, not along the frame), bevel, stripe (an
@@ -95,28 +99,37 @@ Singleton {
     // (hexagon outlines).
     function plate(edge: string, along: real, out: real, opts: var): var {
         const g = opts.gusset ?? 12;
-        const total = along + 2 * g;
         const fit = Math.max(0, Math.min(along, out) - g - 4);
         const cA = Math.min(opts.cutStart ?? 22, fit);
         const cB = Math.min(opts.cutEnd ?? 10, fit);
         const land = cA > 8 ? 4 : 0;
         const bevel = opts.bevel ?? 5;
 
+        const corner = !!opts.corner;
+        // where the body starts along the edge
+        const s = corner ? 0 : g;
+
         const P = [];
         const add = (a, o) => P.push([a, o]);
 
         add(0, 0);
-        add(g, g);
-        // start side, then the stepped double chamfer
-        add(g, out - cA);
-        if (land > 0) {
-            add(g + cA / 2, out - cA / 2);
-            add(g + cA / 2 + land, out - cA / 2);
+        if (corner) {
+            // along the adjoining frame, then its gusset back to the outer edge
+            add(0, out + g);
+            add(g, out);
+        } else {
+            add(g, g);
+            // start side, then the stepped double chamfer
+            add(g, out - cA);
+            if (land > 0) {
+                add(g + cA / 2, out - cA / 2);
+                add(g + cA / 2 + land, out - cA / 2);
+            }
+            add(g + cA + land, out);
         }
-        add(g + cA + land, out);
 
         // outer edge, with a keyed notch if there's room
-        const outerFrom = g + cA + land, outerTo = g + along - cB;
+        const outerFrom = corner ? g : g + cA + land, outerTo = s + along - cB;
         const nl = 44, nd = 5;
         const nAt = outerFrom + (outerTo - outerFrom) * (opts.notchAt ?? 0.66) - nl / 2;
         const hasNotch = nAt - outerFrom > 28 && outerTo - (nAt + nl) > 28;
@@ -127,18 +140,19 @@ Singleton {
             add(nAt + nl, out);
         }
         add(outerTo, out);
-        add(g + along, out - cB);
+        add(s + along, out - cB);
         // end side, then its gusset back into the frame
-        add(g + along, g);
-        add(total, 0);
+        add(s + along, g);
+        add(s + along + g, 0);
 
         const map = p => edge === "left" ? Qt.point(p[1], p[0]) : Qt.point(p[0], p[1]);
 
         // the body without its gussets, for the bevel line
-        const body = [[g, 0]].concat(P.slice(2, P.length - 2), [[g + along, 0]]).map(map);
+        const body = (corner ? [[0, 0], [0, out]].concat(P.slice(3, P.length - 2)) : [[g, 0]].concat(P.slice(2, P.length - 2))).concat([[s + along, 0]]).map(map);
         const inner = inset(body, bevel);
-        // drop the closing edge, which would run along the frame
-        const bevelLine = inner.slice(0);
+        // drop the closing edge, which would run along the frame (and in a
+        // corner the first one, along the other frame)
+        const bevelLine = corner ? inner.slice(1) : inner.slice(0);
 
         const stripeFrom = outerFrom + 6;
         const stripe = [[stripeFrom, out - 1.5], [stripeFrom + Math.min(34, (outerTo - outerFrom) * 0.25), out - 1.5]].map(map);
@@ -150,8 +164,8 @@ Singleton {
             bolts.push(hex(c.x, c.y, 2.6));
         };
         if (out - cA > g + 30) {
-            bolt(g + bevel + 4, g + 14);
-            bolt(g + along - bevel - 4, g + 14);
+            bolt(s + bevel + 4, g + 14);
+            bolt(s + along - bevel - 4, g + 14);
         }
         if (outerTo - outerFrom > 60) {
             bolt(outerFrom + 10, out - bevel - 4);
@@ -161,7 +175,7 @@ Singleton {
         const outline = P.map(map);
         return {
             outline: outline.concat([outline[0]]),
-            hairline: outline,
+            hairline: corner ? outline.slice(1) : outline,
             bevel: bevelLine,
             stripe: stripe,
             key: key,

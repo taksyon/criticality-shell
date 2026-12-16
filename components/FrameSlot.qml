@@ -1,0 +1,137 @@
+import QtQuick
+import QtQuick.Shapes
+import qs.services
+
+// A lit slot machined into the right frame, which brings a drawer out when
+// clicked: dim at rest, brighter under the pointer, fully lit while `lit`,
+// flashing while `flashing`. Its light spreads a little along the frame.
+Item {
+    id: handle
+
+    // the frame's thickness there
+    required property real thickness
+    property bool on: true
+    property color lamp: Colours.hazard
+    // fully lit (what it opens is out, or wants looking at)
+    property bool lit: false
+    // flashing, for something urgent
+    property bool flashing: false
+    readonly property real glow: !on ? 0 : flashing && !flash.phase ? 0.15 : lit ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.7 : 0.3
+
+    signal clicked
+
+    // zero-sized when off, so the input mask lets the edge through
+    width: on ? thickness : 0
+    height: on ? 56 : 0
+
+    // its light, spread along the frame above and below the slot: a
+    // radial fade kept inside the frame, so it never lies over the
+    // windows beside it; none while it's dim
+    Shape {
+        id: glowShape
+
+        visible: handle.on
+        x: 0
+        y: handle.height / 2 - height / 2
+        width: handle.width
+        height: handle.height + 40
+        opacity: Math.max(0, handle.glow - 0.3) / 0.7
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: glowShape.width / 2
+                centerY: glowShape.height / 2
+                centerRadius: glowShape.height / 2
+                focalX: centerX
+                focalY: centerY
+
+                GradientStop {
+                    position: 0
+                    color: Colours.alpha(handle.lamp, 0.5)
+                }
+                GradientStop {
+                    position: 0.4
+                    color: Colours.alpha(handle.lamp, 0.16)
+                }
+                GradientStop {
+                    position: 1
+                    color: "transparent"
+                }
+            }
+
+            PathRectangle {
+                x: 0
+                y: 0
+                width: glowShape.width
+                height: glowShape.height
+            }
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: 160 }
+        }
+    }
+
+    // the slot machined into the frame, and the strip lit in it
+    Rectangle {
+        visible: handle.on
+        anchors.centerIn: parent
+        width: Math.min(4, parent.width - 2)
+        height: parent.height - 20
+        color: Colours.surface0
+        border.color: Colours.edge
+        border.width: 1
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            color: handle.lamp
+            opacity: 0.2 + 0.8 * handle.glow
+
+            Behavior on opacity {
+                NumberAnimation { duration: 160 }
+            }
+        }
+    }
+    // end stops above and below it
+    Repeater {
+        model: handle.on ? 2 : 0
+
+        Rectangle {
+            required property int index
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: index === 0 ? 3 : handle.height - 7
+            width: 4
+            height: 4
+            rotation: 45
+            color: Colours.surface1
+            border.color: Colours.overlay0
+            border.width: 0.6
+        }
+    }
+
+    Timer {
+        id: flash
+
+        property bool phase: true
+
+        running: handle.on && handle.flashing
+        interval: 520
+        repeat: true
+        onRunningChanged: phase = true
+        onTriggered: phase = !phase
+    }
+
+    MouseArea {
+        id: grip
+
+        anchors.fill: parent
+        enabled: handle.on
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: handle.clicked()
+    }
+}

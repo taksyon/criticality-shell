@@ -26,6 +26,7 @@ Singleton {
     readonly property alias recording: adapter.recording
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
+    readonly property alias calculator: adapter.calculator
     readonly property alias battery: adapter.battery
     readonly property alias emoji: adapter.emoji
     readonly property alias tools: adapter.tools
@@ -371,7 +372,16 @@ Singleton {
                 property int maxPopups: 4
                 // notifications the log keeps; the oldest go first
                 property int history: 100
-                // the lit slot in the right frame that brings out the log
+                // the lit slot at the top of the right frame that brings out
+                // the log
+                property bool handle: true
+            }
+
+            // the calculator: a keypad out of the right frame, sums by bc
+            property JsonObject calculator: JsonObject {
+                property bool enabled: true
+                // the lit slot in the right frame, below the gauges, that
+                // brings it out
                 property bool handle: true
             }
 

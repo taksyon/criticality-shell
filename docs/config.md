@@ -281,7 +281,17 @@ panel and on the bar lamp, not a setting here; it's kept across restarts.
 | `timeout` | `6000` | How long a popup stays, in ms, when the app doesn't say. Critical notifications stay until dismissed. |
 | `maxPopups` | `4` | Popups shown at once. The rest are in the event log. |
 | `history` | `100` | Notifications the event log keeps. Past that the oldest go. |
-| `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes the event log. Amber while some wait unread, flashing red for a critical one, dim otherwise. |
+| `handle` | `true` | A lit slot at the top of the right frame that opens and closes the event log. Amber while some wait unread, flashing red for a critical one, dim otherwise. |
+
+## calculator
+
+A keypad out of the right frame that works sums out with `bc -l`
+(`criticality:calculator`, or `crit-shell ipc call calc toggle`).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
+| `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
 
 ## toasts
 

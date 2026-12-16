@@ -22,17 +22,24 @@ Item {
     property real cutEnd: 10
     property real notchAt: 0.66
     property color accent: Colours.accent
+    // in the frame's corner: joined to the adjoining frame edge at its
+    // start (the top, for a side plate) as well. See Geom.plate().
+    property bool corner: false
 
     readonly property bool horizontal: edge === "top" || edge === "bottom"
     readonly property var geo: Geom.plate(horizontal ? "top" : "left", along, out, {
         gusset: gusset,
         cutStart: cutStart,
         cutEnd: cutEnd,
-        notchAt: notchAt
+        notchAt: notchAt,
+        corner: corner
     })
 
-    width: horizontal ? along + gusset * 2 : out
-    height: horizontal ? out : along + gusset * 2
+    readonly property real length: along + gusset * (corner ? 1 : 2)
+    readonly property real depth: out + (corner ? gusset : 0)
+
+    width: horizontal ? length : depth
+    height: horizontal ? depth : length
 
     Shape {
         anchors.fill: parent
@@ -66,6 +73,31 @@ Item {
 
             PathPolyline {
                 path: root.geo.outline
+            }
+        }
+
+        // in a corner: black at the other frame edge too
+        ShapePath {
+            strokeWidth: -1
+            fillColor: "transparent"
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: 0
+                x2: root.horizontal ? Math.min(root.out, root.along) * 0.6 : 0
+                y2: root.horizontal ? 0 : Math.min(root.out, root.along) * 0.6
+
+                GradientStop {
+                    position: 0
+                    color: root.corner ? Colours.frame : "transparent"
+                }
+                GradientStop {
+                    position: 1
+                    color: Colours.alpha(Colours.frame, 0)
+                }
+            }
+
+            PathPolyline {
+                path: root.corner ? root.geo.outline : []
             }
         }
 

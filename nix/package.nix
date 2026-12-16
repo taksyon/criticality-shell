@@ -20,6 +20,7 @@
   dejavu_fonts,
   noto-fonts-color-emoji,
   brightnessctl,
+  bc,
   wl-clipboard,
   libnotify,
   satty,
@@ -86,6 +87,8 @@ stdenv.mkDerivation (finalAttrs: {
         lib.makeBinPath [
           brightnessctl
           wl-clipboard
+          # the calculator's sums
+          bc
           libnotify
           satty
           # the tool rack: the clipboard history, the colour pick, and the

@@ -17,6 +17,7 @@ import qs.config
 //   qs -c criticality ipc call record toggle         (or start, stop)
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
+//   qs -c criticality ipc call calc toggle           (or open, close)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
 //   qs -c criticality ipc call tools toggle          (or open, close, clipboard)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
@@ -57,6 +58,9 @@ Singleton {
     // the notification log on the focused monitor
     signal logRequested(bool toggle)
     signal logCloseRequested
+    // the calculator on the focused monitor
+    signal calcRequested(bool toggle)
+    signal calcCloseRequested
     // the tool rack on the focused monitor; page "tools" or "clipboard"
     signal toolsRequested(bool toggle, string page)
     signal toolsCloseRequested
@@ -203,6 +207,29 @@ Singleton {
         name: "symbols"
         description: "Open the picker on the Unicode symbols"
         onPressed: root.emojiRequested(true, "symbols")
+    }
+
+    // criticality-shell ipc call calc toggle | open | close
+    IpcHandler {
+        target: "calc"
+
+        function toggle(): void {
+            root.calcRequested(true);
+        }
+        function open(): void {
+            root.calcRequested(false);
+        }
+        function close(): void {
+            root.calcCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:calculator")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "calculator"
+        description: "Toggle the calculator"
+        onPressed: root.calcRequested(true)
     }
 
     // criticality-shell ipc call cheatsheet toggle | open | close

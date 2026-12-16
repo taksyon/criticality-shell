@@ -123,8 +123,8 @@ Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 The package bundles the plugin, and points the shell at DejaVu Sans Mono,
 DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
-It also brings `brightnessctl`, `wl-copy`, `notify-send` and `satty` (the
-screenshot editor) for the shell to run, and for the tool rack `cliphist`,
+It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
+calculator's sums) and `satty` (the screenshot editor) for the shell to run, and for the tool rack `cliphist`,
 `hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
@@ -144,7 +144,7 @@ brings its own); for screenshots on the clipboard,
 `xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
 server) to record sound and microphone together, and `notify-send` to say
 where a recording went. The emoji picker needs the Noto Color Emoji font (or set
-`emoji.font`). The tool rack uses `cliphist` for the clipboard history,
+`emoji.font`), the calculator `bc`. The tool rack uses `cliphist` for the clipboard history,
 `hyprpicker` for the colour pick and `tesseract` (with the language data for
 `screenshot.textLanguages`) for the text grab.
 
@@ -307,7 +307,11 @@ explains every option; the defaults are:
     "timeout": 6000,            // ms a popup stays when the app doesn't say
     "maxPopups": 4,             // popups at once
     "history": 100,             // notifications the event log keeps
-    "handle": true              // the lit slot in the right frame that opens it
+    "handle": true              // the lit slot at the top of the right frame that opens it
+  },
+  "calculator": {
+    "enabled": true,            // the keypad out of the right frame; sums by bc
+    "handle": true              // the lit slot in the right frame, below the gauges
   },
   "toasts": {
     "enabled": true, "timeout": 5000,   // short messages from the bottom edge
@@ -630,9 +634,9 @@ holds it. Click it for the app's default action (opening the chat, say); the
 cross, a right-click or a two-finger swipe to the right dismisses it. Critical ones come under hazard
 striping and stay until dismissed.
 
-Everything goes in the **event log** too, a tall plate out of the right side
-of the frame: open it with the notification lamp on the bar, the lit slot
-in the right frame below the volume and brightness gauges, the global
+Everything goes in the **event log** too, a tall plate out of the top right
+corner of the frame, joined to its top edge and its side: open it with the
+notification lamp on the bar, the lit slot at the top of the right frame, the global
 shortcut `criticality:sidebar` or `crit-shell ipc call notifs toggle`.
 Opening it marks everything read. SILENCE there (or right-clicking the lamp,
 or the ALERTS lever on the control panel) holds popups back, though critical
@@ -672,6 +676,17 @@ On battery, a toast comes up as the charge falls past each of
 left; the lowest two are alarms. At `battery.criticalLevel` (3%) an alarm
 stays up and counts down a minute to hibernating (`battery.criticalAction`:
 or suspend, shut down, or nothing); plugging in calls it off.
+
+## Calculator
+
+A keypad on a small plate out of the right side of the frame, below the
+volume and brightness gauges: click the lit slot there, press the
+calculator key (the global shortcut `criticality:calculator`) or run
+`crit-shell ipc call calc toggle`. `bc -l` does the sums, so anything it
+understands can be typed as well as keyed: brackets, `2^64`, `sqrt(2)`,
+`s(1)`. Enter or `=` works it out, and an operator after that carries on
+from the answer. Backspace rubs out, Delete or C clears, Escape clears and
+then puts it away. Ctrl+C, or a click on the display, copies the answer.
 
 ## Emoji picker
 
@@ -1066,6 +1081,7 @@ crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call emoji toggle        # the emoji picker
+crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
@@ -1102,6 +1118,7 @@ bind = CTRL ALT, R, global, criticality:record
 bind = SUPER ALT, R, global, criticality:recordSound
 bind = SUPER SHIFT ALT, R, global, criticality:recordRegion
 bind = SUPER, period, global, criticality:emoji
+bind = , XF86Calculator, global, criticality:calculator
 bind = SUPER, G, global, criticality:tools
 bind = SUPER, V, global, criticality:clipboard
 bind = SUPER, N, global, criticality:sidebar
