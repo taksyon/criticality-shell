@@ -244,6 +244,10 @@ Item {
                                 easing.type: Easing.OutCubic
                             }
                         }
+
+                        Coast {
+                            target: list
+                        }
                     }
 
                     // how far down the log you are

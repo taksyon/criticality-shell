@@ -17,6 +17,8 @@ another file.
 The sections:
 
 - [appearance](#appearance): fonts, colours, animation
+- [scroll](#scroll): two-finger touchpad scrolling in the shell's lists
+- [nightLight](#nightlight): the screen warmed for the evening
 - [border](#border): the frame around the screen
 - [bar](#bar): the left bar and what's on it
 - [plant](#plant): the system readings behind the reactor gauges
@@ -27,6 +29,7 @@ The sections:
 - [lock](#lock): the lock screen
 - [screenshot](#screenshot): the screenshot tool and preview
 - [controls](#controls): the control panel from the bottom right
+- [updates](#updates): NixOS update status (the bar's updates lamp)
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
 - [calculator](#calculator): the keypad from the right edge
@@ -56,6 +59,46 @@ The sections:
 | `blur` | `true` | While `transparency` is above `0`, Hyprland blurs what shows through the shell (frosted glass). The shell sets the layer rule itself over `hyprctl eval`, and again after each config reload, so this needs Hyprland's Lua config (0.57+). Blur costs GPU time; `false` leaves the panels clear. With a `hyprland.conf`, it does nothing: add `layerrule = blur, criticality-shell` and `layerrule = ignorealpha 0.05, criticality-shell` yourself. |
 | `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
 | `ambientFps` | `20` | The most frames per second for motion that never stops: the bar's core and the battery's charging sweep. Each frame redraws the whole screen-sized frame window, so this motion accounts for most of the shell's CPU use at idle. The rate follows the load: 5 a second while the machine idles and the core's rings only creep, up to this figure as they speed up (and while the battery's charging sweep runs). `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
+
+## scroll
+
+How far two fingers on the touchpad move a list in the shell: the
+launcher, the settings window, the logs, the alarm history and the rest.
+Hyprland scales a touchpad's scrolling before any program sees it, by
+`input:touchpad:scroll_factor` on the shell's panels and by the
+`scroll_touchpad` of the window rules that match on its windows. Those are
+usually tuned for apps (a browser moves a long way per pixel), and turned
+down they left the shell crawling. The shell reads them from Hyprland, at
+the start and after each config reload, and divides them back out.
+`crit-shell ipc call scroll status` shows what it read. A mouse wheel keeps
+its own steps.
+
+| Key | Default | What it does |
+|---|---|---|
+| `speed` | `1` | How far a list moves for how far the fingers go: `1` is as far, `1.5` half as far again. |
+| `followHyprland` | `true` | Divide out Hyprland's scroll factors, so the shell keeps its own speed whatever they are set to for the apps. `false` takes the scroll as Hyprland sends it. |
+| `coast` | `true` | A list carries on when the fingers lift, as fast as they were going, slowing to a stop. Fingers back on the pad catch it. |
+
+## nightLight
+
+The screen warms toward `night` in the evening and back to `day` in the
+morning, by Hyprland's colour transform (the shell runs `hyprsunset` while
+it's on and sets it over `hyprctl hyprsunset`; the screen goes back to
+neutral when the shell stops). By default it follows the sun where the
+[weather](#dashboardweather) is for, so it moves with the seasons. The
+control panel holds it ON or OFF until the sun next rises or sets, and its
+rod sets the night's warmth. See [Night light](../README.md#night-light).
+Don't run gammastep, wlsunset or redshift alongside it: the screen would
+be warmed twice.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves the screen's colour alone. Needs Hyprland. |
+| `night` | `3400` | The night's colour temperature, in K; lower is warmer (2700 is very warm). The control panel's rod moves it too, and the rod's setting is kept until this changes. |
+| `day` | `6500` | The day's, in K. `6500` is neutral. |
+| `schedule` | `"sun"` | `"sun"`: by sunrise and sunset where you are. Or fixed times, `"21:00-07:00"`: warm between them, with half-hour ramps outside them. |
+| `evening` | `150` | Minutes before sunset the warming starts. The morning ramp ends as long after sunrise. |
+| `dusk` | `30` | Minutes after sunset it is fully warm. The morning ramp starts as long before sunrise. |
 
 ## border
 
@@ -134,6 +177,7 @@ Each key turns one status lamp on or off.
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
 | `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest few, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
+| `updates` | `true` | NixOS [update status](#updates): lit amber while a rebuild (or a restart for a new kernel) is pending. Hover for the flake's inputs and the REBUILD key, click to pin it, right-click to check again. Hidden off NixOS, and when `updates.enabled` is `false`. |
 
 ### bar.clock
 
@@ -265,6 +309,26 @@ recorder, keep-awake, and volume and brightness.
 |---|---|---|
 | `enabled` | `true` | `false` turns the control panel off. |
 | `showOnHover` | `true` | Bring the panel up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
+
+## updates
+
+Update status for a NixOS system built from a flake: the bar's updates lamp
+and its panel. A rebuild is pending when a file that the flake's git
+repository tracks under the flake's directory (its submodules too) has
+changed since the running system was switched to, or when `flake.lock` pins
+a different nixpkgs from the one the system was built with. A restart is
+pending when the running kernel isn't the switched-to system's. The panel
+lists the flake's inputs oldest first, amber past half of
+`alarms.flakeDays` and red past it. See
+[Update status](../README.md#update-status).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` turns the checks and the lamp off. |
+| `flake` | `""` | The flake's directory. `""` is the directory of `alarms.flakeLock` (`/etc/nixos` when that is unset). Takes a leading `~`. |
+| `rebuild` | `"sudo nixos-rebuild switch --flake {flake}"` | The panel's REBUILD key runs this in a terminal (`launcher.terminal`, after `launcher.prefix`); `{flake}` is the directory above. The terminal stays open until Enter, and the status is checked again when it closes. |
+| `update` | `"nix flake update --flake {flake}"` | The UPDATE INPUTS key's command, run the same way. |
+| `interval` | `10` | Minutes between checks. It also checks when `flake.lock` changes and when the panel opens. |
 
 ## recording
 

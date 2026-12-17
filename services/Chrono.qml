@@ -236,6 +236,9 @@ Singleton {
     function lap(): void {
         if (!swRunning)
             return;
+        // (`now` only ticks while the plate is out: a lap over IPC reads
+        // the clock itself)
+        now = Date.now();
         const at = elapsed;
         const before = laps.length > 0 ? laps[0].at : 0;
         laps = [

@@ -800,6 +800,10 @@ FloatingWindow {
                             }
                         }
                     }
+
+                    Coast {
+                        target: pane
+                    }
                 }
             }
 

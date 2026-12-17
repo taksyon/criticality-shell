@@ -14,6 +14,7 @@ Singleton {
 
     readonly property alias appearance: adapter.appearance
     readonly property alias border: adapter.border
+    readonly property alias scroll: adapter.scroll
     readonly property alias bar: adapter.bar
     readonly property alias plant: adapter.plant
     readonly property alias session: adapter.session
@@ -28,6 +29,8 @@ Singleton {
     readonly property alias toasts: adapter.toasts
     readonly property alias calculator: adapter.calculator
     readonly property alias timer: adapter.timer
+    readonly property alias nightLight: adapter.nightLight
+    readonly property alias updates: adapter.updates
     readonly property alias calendar: adapter.calendar
     readonly property alias terminal: adapter.terminal
     readonly property alias battery: adapter.battery
@@ -95,6 +98,19 @@ Singleton {
                 // this is most of the shell's idle CPU: 20 is smooth
                 // enough for slow motion; 0 holds it all still
                 property int ambientFps: 20
+            }
+
+            // two-finger touchpad scrolling in the shell's lists
+            property JsonObject scroll: JsonObject {
+                // how far a list moves for how far the fingers go: 1 is
+                // as far, 1.5 half as far again
+                property real speed: 1
+                // divide out the scroll factors Hyprland sets for the apps
+                // (input:touchpad:scroll_factor, a window rule's
+                // scroll_touchpad), so the shell keeps its own speed
+                property bool followHyprland: true
+                // carry on when the fingers lift, slowing to a stop
+                property bool coast: true
             }
 
             property JsonObject border: JsonObject {
@@ -166,6 +182,9 @@ Singleton {
                     property bool battery: true
                     // lit while notifications wait unread; click for the log
                     property bool notifications: true
+                    // NixOS: lit while a rebuild is pending (see updates);
+                    // hover for the flake's inputs and the rebuild key
+                    property bool updates: true
                 }
 
                 property JsonObject clock: JsonObject {
@@ -426,6 +445,40 @@ Singleton {
 
             // the full calendar: a plate that grows out of the dashboard's
             // month, with entries and their reminders
+            // the screen warmed for the evening (hyprsunset): from the
+            // control panel, or crit-shell ipc call nightlight ...
+            property JsonObject nightLight: JsonObject {
+                // false: the shell leaves the screen's colour alone
+                property bool enabled: true
+                // K: the night's warmth (the control panel's rod moves it
+                // too) and the day's; 6500 is neutral
+                property int night: 3400
+                property int day: 6500
+                // "sun": by sunrise and sunset where the weather is for;
+                // or fixed times, "21:00-07:00", with half-hour ramps
+                property string schedule: "sun"
+                // minutes before sunset the warming starts, and after it
+                // that it is full; the morning is the same turned round
+                property int evening: 150
+                property int dusk: 30
+            }
+
+            // NixOS update status: the flake's inputs' ages, and whether
+            // the running system is behind its source (the bar's updates
+            // lamp and its panel)
+            property JsonObject updates: JsonObject {
+                property bool enabled: true
+                // the flake's directory; "" is where alarms.flakeLock is
+                // (/etc/nixos when that is unset). Takes a leading ~
+                property string flake: ""
+                // run in a terminal (launcher.terminal) by the panel's keys;
+                // {flake} is the directory above
+                property string rebuild: "sudo nixos-rebuild switch --flake {flake}"
+                property string update: "nix flake update --flake {flake}"
+                // minutes between checks
+                property int interval: 10
+            }
+
             property JsonObject calendar: JsonObject {
                 property bool enabled: true
                 // the share of the screen's area it takes, 0.2 to 0.9

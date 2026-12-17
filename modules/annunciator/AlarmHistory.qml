@@ -792,6 +792,10 @@ FloatingWindow {
                         }
                     }
                 }
+
+                Coast {
+                    target: list
+                }
             }
 
             Txt {
@@ -1087,6 +1091,10 @@ FloatingWindow {
                         tip: "The entry as text (Ctrl+C)"
                         onClicked: Quickshell.clipboardText = win.asText(sheet.r)
                     }
+                }
+
+                Coast {
+                    target: read
                 }
             }
         }

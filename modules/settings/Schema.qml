@@ -114,6 +114,25 @@ QtObject {
                                 sl("appearance.transparency", 0, "Transparency", "See-through panels: 0 is solid, 30% lets that much of what's behind show through the frame, bar, drawers and panels. Displays and instruments stay solid.", 0, 0.9, 0.05, true),
                                 ck("appearance.blur", true, "Blur what shows through", "Hyprland blurs what shows through (frosted glass). Only while transparency is above 0; needs Hyprland's Lua config.")
                             ]
+                        },
+                        {
+                            title: "Touchpad scrolling",
+                            fields: [
+                                sl("scroll.speed", 1, "Speed", "How far a list moves for how far two fingers go on the touchpad: 1 is as far, 1.5 half as far again. A mouse wheel keeps its own steps.", 0.25, 4, 0.05),
+                                ck("scroll.followHyprland", true, "Undo Hyprland's factors", "Divide out the scroll factors Hyprland sets for the apps (input:touchpad:scroll_factor, a window rule's scroll_touchpad), so the shell keeps its own speed. crit-shell ipc call scroll status shows what it reads."),
+                                ck("scroll.coast", true, "Coast", "A list carries on when the fingers lift, slowing to a stop.")
+                            ]
+                        },
+                        {
+                            title: "Night light",
+                            fields: [
+                                sw("nightLight.enabled", true, "Night light", "The screen warms in the evening and back in the morning (Hyprland's colour transform, by hyprsunset). The control panel holds it on or off until the sun next turns, and sets the warmth. Not with gammastep or wlsunset running too."),
+                                sp("nightLight.night", 3400, "Night", "The night's colour temperature; lower is warmer. The control panel's rod moves it too.", 1500, 6500, 100, "K"),
+                                sp("nightLight.day", 6500, "Day", "The day's; 6500 is neutral.", 3000, 10000, 100, "K"),
+                                tx("nightLight.schedule", "sun", "Schedule", "\"sun\": by sunrise and sunset where the weather is for (Panels › Dashboard › Weather). Or fixed times, \"21:00-07:00\", with half-hour ramps outside them.", "sun or 21:00-07:00"),
+                                sp("nightLight.evening", 150, "Warming starts", "Minutes before sunset the warming starts; the morning's ends as long after sunrise.", 0, 360, 10, "min"),
+                                sp("nightLight.dusk", 30, "Full by", "Minutes after sunset it is fully warm; the morning's starts as long before sunrise.", 0, 120, 5, "min")
+                            ]
                         }
                     ]
                 },
@@ -224,7 +243,8 @@ QtObject {
                                 ck("bar.status.network", true, "Network", "Wi-Fi or wired; click for the network panel."),
                                 ck("bar.status.bluetooth", true, "Bluetooth", "Click for the Bluetooth panel."),
                                 ck("bar.status.battery", true, "Battery", "The charge rod; click for the power supply panel."),
-                                ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log.")
+                                ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log."),
+                                ck("bar.status.updates", true, "Updates", "NixOS: lit while a rebuild is pending; hover for the flake's inputs and the rebuild key.")
                             ]
                         },
                         {
@@ -361,6 +381,16 @@ QtObject {
                                     ordered: false,
                                     hint: "text in the message"
                                 })
+                            ]
+                        },
+                        {
+                            title: "Update status",
+                            fields: [
+                                sw("updates.enabled", true, "Update status", "NixOS built from a flake: the flake's inputs' ages, and whether the running system is behind its source (the bar's updates lamp)."),
+                                tx("updates.flake", "", "Flake", "The flake's directory. Empty: where the flake.lock below is (/etc/nixos when that is unset). Takes a leading ~.", "/etc/nixos"),
+                                tx("updates.rebuild", "sudo nixos-rebuild switch --flake {flake}", "Rebuild", "The REBUILD key's command, run in a terminal (Launcher › Terminal). {flake} is the directory above."),
+                                tx("updates.update", "nix flake update --flake {flake}", "Update", "The UPDATE key's: the flake's inputs brought up to date."),
+                                sp("updates.interval", 10, "Check every", "Minutes between checks; also when flake.lock changes and when the panel opens.", 1, 240, 1, "min")
                             ]
                         },
                         {

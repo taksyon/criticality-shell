@@ -27,6 +27,8 @@
   libnotify,
   cliphist,
   hyprpicker,
+  hyprsunset,
+  git,
   tesseract,
   wf-recorder,
   slurp,
@@ -115,6 +117,11 @@ stdenv.mkDerivation (finalAttrs: {
           coreutils
           findutils
           bash
+          # the night light; the update status (git, pgrep, awk)
+          hyprsunset
+          git
+          procps
+          gawk
         ]
       } \
       --set-default CRITICALITY_FONT_DIR "${nerd-fonts.hack}/share/fonts/truetype/NerdFonts/Hack" \

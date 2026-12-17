@@ -11,7 +11,8 @@ import qs.components
 // The control panel: a plate driven up out of the bottom frame near the
 // right corner, with the quick switches (Wi-Fi, Bluetooth, microphone,
 // airplane mode) as console levers, a record key for the screen, keep-awake
-// with how long, and volume and brightness rods. Touch the bottom edge
+// with how long, the night light (its mode and warmth), and volume and
+// brightness rods. Touch the bottom edge
 // under it to bring it up; opened by the shortcut or IPC it stays up until
 // a click elsewhere or Escape. The mark in the frame where it lives turns
 // into a blinking red lamp while a recording runs.
@@ -57,6 +58,7 @@ Item {
         pinned = false;
         isOpen = false;
         awake.expanded = false;
+        night.expanded = false;
     }
 
     function toggle(): void {
@@ -567,6 +569,163 @@ Item {
                                     awake.expanded = false;
                                 }
                             }
+                        }
+                    }
+                }
+
+                // ---- night light: a drop-down of the mode and the warmth ----
+                Item {
+                    id: night
+
+                    property bool expanded: false
+                    readonly property bool warm: NightLight.warm
+                    readonly property color tint: Colours.peach
+                    readonly property real head: Tokens.s(48)
+
+                    function clock(t: real): string {
+                        return Qt.formatTime(new Date(t), Time.twentyFour ? "HH:mm" : "h:mm AP");
+                    }
+
+                    visible: NightLight.enabled
+                    width: root.rowWidth
+                    height: head + (expanded ? nightBody.height + Tokens.s(8) : 0)
+                    clip: true
+
+                    Behavior on height {
+                        Anim { duration: Tokens.anim.fast }
+                    }
+
+                    CutBox {
+                        width: parent.width
+                        height: night.head
+                        tl: Tokens.s(8)
+                        br: night.expanded ? 0 : Tokens.s(8)
+                        color: night.warm ? Colours.lampFill(night.tint) : nightMouse.containsMouse ? Colours.plateRaised : Colours.plate
+                        borderColor: night.warm ? Colours.alpha(night.tint, 0.6) : Colours.edgeStrong
+                    }
+                    Icon {
+                        id: nightIcon
+
+                        x: Tokens.s(14)
+                        y: (night.head - height) / 2
+                        text: "nightlight"
+                        size: 22
+                        fill: night.warm ? 1 : 0
+                        color: night.warm ? night.tint : Colours.label
+                    }
+                    Txt {
+                        x: nightIcon.x + nightIcon.width + Tokens.s(12)
+                        y: (night.head - height) / 2
+                        text: "NIGHT LIGHT"
+                        label: true
+                        color: night.warm ? Colours.bright : Colours.text
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.s(12)
+                        y: (night.head - height) / 2
+                        spacing: Tokens.s(6)
+
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            // AUTO and what it is at, or a hold and when it ends
+                            text: NightLight.mode === "auto" ? (night.warm ? "AUTO · " + NightLight.temperature + "K" : "AUTO") : (NightLight.mode === "on" ? "ON" : "OFF") + " TILL " + night.clock(NightLight.holdUntil)
+                            label: true
+                            color: night.warm ? night.tint : Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "expand_more"
+                            size: 18
+                            color: Colours.label
+                            rotation: night.expanded ? 180 : 0
+
+                            Behavior on rotation {
+                                Anim { duration: Tokens.anim.fast }
+                            }
+                        }
+                    }
+                    MouseArea {
+                        id: nightMouse
+
+                        width: parent.width
+                        height: night.head
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: night.expanded = !night.expanded
+                    }
+
+                    Column {
+                        id: nightBody
+
+                        y: night.head + Tokens.s(8)
+                        width: parent.width
+                        spacing: Tokens.s(8)
+
+                        // AUTO follows the sun; ON and OFF hold till it next turns
+                        Row {
+                            spacing: Tokens.s(6)
+
+                            Repeater {
+                                model: [["auto", "AUTO"], ["on", "ON"], ["off", "OFF"]]
+
+                                Key {
+                                    required property var modelData
+
+                                    width: (root.rowWidth - Tokens.s(6) * 2) / 3
+                                    height: Tokens.s(32)
+                                    text: modelData[1]
+                                    latch: true
+                                    lit: NightLight.mode === modelData[0]
+                                    lamp: night.tint
+                                    onClicked: NightLight.setMode(modelData[0])
+                                }
+                            }
+                        }
+                        // the night's warmth: further right is warmer
+                        Row {
+                            spacing: Tokens.s(10)
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "thermostat"
+                                size: 20
+                                color: Colours.label
+                            }
+                            RodBar {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - kelvin.width
+                                height: Tokens.s(14)
+                                cells: 30
+                                interactive: true
+                                marker: true
+                                step: 0.02
+                                value: (NightLight.day - NightLight.night) / Math.max(1, NightLight.day - 1500)
+                                colour: night.tint
+                                onMoved: v => NightLight.setNight(NightLight.day - v * (NightLight.day - 1500))
+                            }
+                            Txt {
+                                id: kelvin
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(Tokens.s(46), implicitWidth)
+                                horizontalAlignment: Text.AlignRight
+                                text: NightLight.night + "K"
+                                label: true
+                                color: Colours.text
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                        }
+                        // when
+                        Txt {
+                            width: parent.width
+                            text: NightLight.fixed ? "WARM " + Config.nightLight.schedule.replace("-", " – ") : (NightLight.located ? "" : "NO PLACE YET · ") + "SUNRISE " + night.clock(NightLight.sun.rise) + " · SUNSET " + night.clock(NightLight.sun.set)
+                            label: true
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                            elide: Text.ElideRight
                         }
                     }
                 }

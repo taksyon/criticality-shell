@@ -401,6 +401,10 @@ Item {
                 }
             }
         }
+
+        Coast {
+            target: list
+        }
     }
 
     // ---- the colour picked, the pairs, and a specimen ---------------------
@@ -719,6 +723,10 @@ Item {
                     }
                 }
             }
+        }
+
+        Coast {
+            target: side
         }
     }
 }

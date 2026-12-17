@@ -344,6 +344,8 @@ Item {
                         return notifComp;
                     case "channels":
                         return channelsComp;
+                    case "updates":
+                        return updatesComp;
                     }
                     return null;
                 }
@@ -463,6 +465,13 @@ Item {
         id: bluetoothComp
 
         BluetoothPanel {
+            onDone: root.close(true)
+        }
+    }
+    Component {
+        id: updatesComp
+
+        UpdatePanel {
             onDone: root.close(true)
         }
     }

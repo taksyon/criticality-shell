@@ -178,6 +178,10 @@ Item {
                     }
                 }
             }
+
+            Coast {
+                target: list
+            }
         }
     }
 

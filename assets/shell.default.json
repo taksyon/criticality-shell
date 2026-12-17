@@ -11,6 +11,11 @@
         "animateCore": true,
         "ambientFps": 20
     },
+    "scroll": {
+        "speed": 1,
+        "followHyprland": true,
+        "coast": true
+    },
     "border": {
         "thickness": 8,
         "rounding": 14,
@@ -59,7 +64,8 @@
             "network": true,
             "bluetooth": true,
             "battery": true,
-            "notifications": true
+            "notifications": true,
+            "updates": true
         },
         "clock": {
             "twentyFourHour": true,
@@ -205,6 +211,21 @@
             10,
             25
         ]
+    },
+    "nightLight": {
+        "enabled": true,
+        "night": 3400,
+        "day": 6500,
+        "schedule": "sun",
+        "evening": 150,
+        "dusk": 30
+    },
+    "updates": {
+        "enabled": true,
+        "flake": "",
+        "rebuild": "sudo nixos-rebuild switch --flake {flake}",
+        "update": "nix flake update --flake {flake}",
+        "interval": 10
     },
     "calendar": {
         "enabled": true,

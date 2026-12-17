@@ -16,6 +16,7 @@ import qs.components
 // journal message, every failed unit. Click it again to push the tray back.
 // HISTORY opens the alarm history (modules/annunciator): every trip, ACK,
 // clear and RESET on record, with the journal and the shell's log beside.
+// The panel stows as it opens (ContentWindow), locked or not.
 Item {
     id: root
 
@@ -325,6 +326,10 @@ Item {
                                     }
                                 }
                             }
+                        }
+
+                        Coast {
+                            target: scroll
                         }
                     }
                 }

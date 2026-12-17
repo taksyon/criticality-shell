@@ -213,5 +213,9 @@ Item {
                 elide: Text.ElideRight
             }
         }
+
+        Coast {
+            target: list
+        }
     }
 }

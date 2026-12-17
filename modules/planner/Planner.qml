@@ -668,6 +668,10 @@ Item {
                                 }
                             }
                         }
+
+                        Coast {
+                            target: list
+                        }
                     }
 
                     Item {

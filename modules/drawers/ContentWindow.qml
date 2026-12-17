@@ -245,6 +245,13 @@ PanelWindow {
             popouts.close(true);
         }
 
+        // the alarm history takes over from the annunciator panel: the
+        // panel stows, lock or no lock
+        function onAlarmHistoryOpenChanged(): void {
+            if (ShellState.alarmHistoryOpen && popouts.current === "alarms")
+                popouts.close(true);
+        }
+
         function onDashboardRequested(tab: int, toggle: bool): void {
             if (!win.focused) {
                 dash.close();

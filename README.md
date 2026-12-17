@@ -225,6 +225,18 @@ is the whole file at its defaults, to copy and start from (it is made from
     "animateCore": true,        // spin the core and rings
     "ambientFps": 20            // top frame rate of the always-on motion (bar core, charge sweep), slower at idle; 0 holds it still
   },
+  "scroll": {
+    "speed": 1,                 // how far a list moves for how far two fingers go
+    "followHyprland": true,     // divide out Hyprland's touchpad scroll factors
+    "coast": true               // carry on when the fingers lift
+  },
+  "nightLight": {
+    "enabled": true,            // warm the screen in the evening (hyprsunset)
+    "night": 3400, "day": 6500, // K
+    "schedule": "sun",          // by the sun where the weather is for, or "21:00-07:00"
+    "evening": 150,             // minutes before sunset the warming starts
+    "dusk": 30                  // minutes after sunset it is full
+  },
   "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
   "bar": {
     "persistent": true,         // false: hide to a strip, slide out on hover
@@ -247,7 +259,8 @@ is the whole file at its defaults, to copy and start from (it is made from
       "submap": true,           // lit with the name of a Hyprland submap while one is on
       "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true,
-      "notifications": true     // lit while notifications wait unread
+      "notifications": true,    // lit while notifications wait unread
+      "updates": true           // NixOS: lit while a rebuild is pending
     },
     "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
     "scroll": { "workspaces": true, "volume": true }
@@ -321,6 +334,13 @@ is the whole file at its defaults, to copy and start from (it is made from
   "controls": {
     "enabled": true,            // the control panel at the bottom right
     "showOnHover": true         // touch the bottom edge there to bring it up
+  },
+  "updates": {
+    "enabled": true,            // NixOS update status: the bar's updates lamp
+    "flake": "",                // the flake's directory; "" is alarms.flakeLock's
+    "rebuild": "sudo nixos-rebuild switch --flake {flake}",  // the REBUILD key, in a terminal
+    "update": "nix flake update --flake {flake}",            // the UPDATE INPUTS key
+    "interval": 10              // minutes between checks
   },
   "recording": {
     "directory": "",            // "" is Recordings/ in your XDG videos directory
@@ -523,8 +543,8 @@ window keeps what it had to say after ACK and after its cause clears (the
 journal's messages, the unit that failed), until RESET puts it out. Click a window that is lit (flashing, steady, or cleared and waiting for RESET) and a report tray slides out to the right with all of it: every journal message, every failed unit, each volume or drive, and since when. Click it again to push the tray back.
 
 **HISTORY**, the fourth key under the board, opens the alarm history in a
-window of its own (also `:alarms` in the launcher, or
-`crit-shell ipc call alarm-history toggle`). Every turn of every window is
+window of its own, and the panel stows to make way, locked or not (also
+`:alarms` in the launcher, or `crit-shell ipc call alarm-history toggle`). Every turn of every window is
 on record there: each trip (marked FIRST OUT where it started a round) with
 what it said and its whole report as it stood, ACK, the cause clearing, a
 return before RESET, and RESET, kept in
@@ -811,6 +831,8 @@ you touch the bottom edge there (`controls.showOnHover`), or with
 - **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
   minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
   inhibitor, so hypridle and similar daemons respect it.
+- **Night light** (see below): AUTO, ON or OFF, and a rod for how warm the
+  night is.
 - Volume and brightness rods, with a bright line at the level.
 
 ```bash
@@ -818,6 +840,89 @@ crit-shell ipc call controls toggle     # or open, close
 crit-shell ipc call record toggle       # or start, stop
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call keepAwake off
+```
+
+### Night light
+
+The screen warms toward `nightLight.night` (3400 K) in the evening and back
+to neutral in the morning, on the sun's own timetable where you are: the
+weather's location (`dashboard.weather.location`, or found by IP), so it
+moves with the seasons. The evening ramp starts `nightLight.evening` minutes
+(150) before sunset and is full `nightLight.dusk` minutes (30) after it; the
+morning's is the same turned round. `nightLight.schedule` set to
+`"21:00-07:00"` uses fixed times instead, with half-hour ramps outside them.
+Before the weather has found you, it goes by 07:00 and 19:00.
+
+On the control panel, AUTO follows that schedule. ON and OFF hold the
+screen warm or neutral until the sun next rises or sets, then it is AUTO
+again; the panel's head says until when. The rod sets the night's warmth
+(further right is warmer; the screen shows it for a moment, even by day).
+The mode, the warmth and the last place are kept in
+`$XDG_STATE_HOME/criticality/nightlight.json`.
+
+It is Hyprland's colour transform that warms the screen: the shell runs
+`hyprsunset` while the night light is on (`nightLight.enabled`) and sets it
+over `hyprctl hyprsunset`, and the screen is neutral again when the shell
+stops. Don't run gammastep, wlsunset or redshift as well (the log warns
+when one is running): the screen would be warmed twice.
+
+```bash
+crit-shell ipc call nightlight status   # the mode, the temperature, the sun's times
+crit-shell ipc call nightlight on       # or off, auto, toggle
+crit-shell ipc call nightlight warmth 3000   # the night's temperature, K
+```
+
+## Update status
+
+On NixOS, a lamp on the bar (`bar.status.updates`) lights amber when the
+running system is behind its flake. Hover it for the panel:
+
+- **The verdict**: REBUILD PENDING, RESTART PENDING or UP TO DATE, with the
+  running generation, when it was switched to, and the NixOS version. A
+  rebuild is pending when a file the flake's git repository tracks under the
+  flake's directory (its submodules too) has changed since the switch (the
+  newest few are listed), or when `flake.lock` pins a different nixpkgs
+  from the one the system was built with. A restart is pending when the
+  running kernel, initrd or modules aren't the switched-to system's.
+- **The flake's inputs**, oldest first, with their revision, where they come
+  from and how long ago they were updated: amber past half of
+  `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).
+- **REBUILD** opens a terminal (`launcher.terminal`) on `updates.rebuild`
+  (`sudo nixos-rebuild switch --flake {flake}`), **UPDATE INPUTS** on
+  `updates.update` (`nix flake update --flake {flake}`); `{flake}` is the
+  flake's directory, `updates.flake` or else where `alarms.flakeLock` is.
+  The terminal waits for Enter when it's done, and the status is checked
+  again once it closes. The last key checks again now.
+
+It checks every `updates.interval` minutes (10), when `flake.lock` changes,
+and when the panel opens. The check counts files by when they were last
+written, so a file Home Manager links live (a `mkOutOfStoreSymlink`, like
+shell.json can be) shows as a change too, though it needs no rebuild.
+
+```bash
+crit-shell ipc call updates status      # the verdict, the changed files, the inputs
+crit-shell ipc call updates check
+crit-shell ipc call updates rebuild     # or update: the terminal, as the keys do
+```
+
+## Scrolling
+
+Two fingers on the touchpad move every list in the shell as far as the
+fingers go (`scroll.speed` times that), and the list coasts on when they
+lift, slowing to a stop (`scroll.coast`); fingers back on the pad catch it.
+Hyprland scales touchpad scrolling before the shell gets it, by
+`input:touchpad:scroll_factor` on the shell's panels and by a window rule's
+`scroll_touchpad` in its windows (the settings window, the alarm history,
+the network and Bluetooth windows); both are usually set for the apps. The
+shell reads them from Hyprland at the start, after each config reload and
+when one of its windows opens, and divides them back out
+(`scroll.followHyprland`), so they don't slow it down. A list inside
+another takes the fingers while it can move that way, then the outer one
+does from the next scroll. A mouse wheel keeps its own steps.
+
+```bash
+crit-shell ipc call scroll status       # the factors read, and what the shell multiplies by
+crit-shell ipc call scroll refresh
 ```
 
 ## Notifications
@@ -913,9 +1018,11 @@ not, and through a restart of the shell; the slot glows while either runs.
   -1 until stopped), a toast says so and the slot flashes red until it is
   stopped: STOP, any key, a click on the plate or the slot. +1M on a timer
   that has gone off runs it a minute more.
-- **Stopwatch**: START and STOP; LAP while it runs keeps a split, and the
-  fastest and slowest laps are marked green and red; RESET while it is
-  stopped.
+- **Stopwatch**: START and STOP; LAP while it runs keeps a split; RESET
+  while it is stopped. The laps are listed latest first, each with its
+  split (that lap alone) and the total at the lap. Once there are two, the
+  fastest lap's number shows green and the slowest's red, with a key
+  saying so under the list.
 
 On the keyboard: digits key a time in, Enter or Space start and stop, L
 laps, R or Delete resets, + adds a minute, Tab turns to the other, Backspace
@@ -1485,6 +1592,9 @@ crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour
 crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
+crit-shell ipc call nightlight toggle   # the night light; or on, off, auto, warmth <K>, status
+crit-shell ipc call updates status      # NixOS update status; or check, rebuild, update
+crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as the shell reads them
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status

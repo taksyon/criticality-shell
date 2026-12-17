@@ -166,6 +166,10 @@ Item {
                     }
                 }
             }
+
+            Coast {
+                target: table
+            }
         }
     }
 

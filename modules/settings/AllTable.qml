@@ -203,5 +203,9 @@ Item {
                 onDoubleClicked: root.chosen(root.rows[cell.row].key)
             }
         }
+
+        Coast {
+            target: table
+        }
     }
 }

@@ -101,7 +101,6 @@ Item {
     // a fresh search, ready to come out
     function prepare(): void {
         coast.stop();
-        coast.fingers = false;
         vimReset();
         search.text = "";
         refresh();
@@ -1094,107 +1093,11 @@ Item {
                             positionViewAtIndex(currentIndex, ListView.Contain)
 
                         delegate: Row_ {}
-                    }
 
-                    // Two-finger scrolling on the touchpad, which coasts on
-                    // when the fingers lift, as fast as they were going and
-                    // slowing to a stop; fingers back on the pad catch it.
-                    // The momentum is ours: the compositor only marks where
-                    // the fingers' scroll begins and ends. A mouse wheel goes
-                    // on to the list as before.
-                    //
-                    // Qt sends a finger scroll as an empty event (ScrollBegin),
-                    // the moves, then another empty one (ScrollEnd), always in
-                    // turn; a wheel never sends empty ones. So everything
-                    // between the two is the fingers', even a move too small
-                    // to come to a whole pixel (pixelDelta 0, a small
-                    // angleDelta). Handed on to the ListView, one of those
-                    // read as a wheel turned up and flung the list to the top.
-                    MouseArea {
-                        id: coast
+                        Coast {
+                            id: coast
 
-                        // fingers on the pad, between ScrollBegin and ScrollEnd
-                        property bool fingers: false
-                        // when the last of those came (ms)
-                        property real lastMark: 0
-                        // recent finger movement: {t, d}, d in px of contentY
-                        property var samples: []
-                        // px/s of contentY while coasting; 0 at rest
-                        property real velocity: 0
-
-                        anchors.fill: list
-                        visible: list.visible
-                        acceptedButtons: Qt.NoButton
-
-                        function stop(): void {
-                            velocity = 0;
-                            samples = [];
-                        }
-
-                        // contentY within the list's ends; false at an end
-                        function scrollBy(d: real): bool {
-                            const top = list.originY;
-                            const bottom = top + Math.max(0, list.contentHeight - list.height);
-                            const y = list.contentY + d;
-                            list.contentY = Math.max(top, Math.min(bottom, y));
-                            return y > top && y < bottom;
-                        }
-
-                        onWheel: w => {
-                            const px = w.pixelDelta.y;
-                            const angle = w.angleDelta.y;
-                            const now = Date.now();
-                            if (px === 0 && angle === 0 && w.pixelDelta.x === 0 && w.angleDelta.x === 0) {
-                                // each marker reaches us twice, back to back
-                                if (now - lastMark < 4)
-                                    return;
-                                lastMark = now;
-                                if (!fingers) {
-                                    // fingers down and moving: they take over
-                                    velocity = 0;
-                                    samples = [];
-                                    fingers = true;
-                                    return;
-                                }
-                                // fingers lifted: carry on at the speed of
-                                // the last tenth of a second
-                                fingers = false;
-                                const recent = samples.filter(s => now - s.t <= 100);
-                                if (recent.length >= 2) {
-                                    const d = recent.reduce((a, s) => a + s.d, 0);
-                                    const v = d / Math.max(0.03, (now - recent[0].t) / 1000);
-                                    velocity = Math.abs(v) < 60 ? 0 : Math.max(-5000, Math.min(5000, v));
-                                }
-                                samples = [];
-                                return;
-                            }
-                            if (!fingers) {
-                                // a mouse wheel: the list's own scrolling
-                                velocity = 0;
-                                samples = [];
-                                w.accepted = false;
-                                return;
-                            }
-                            velocity = 0;
-                            samples = samples.filter(s => now - s.t <= 100).concat([{
-                                        t: now,
-                                        d: -px
-                                    }]);
-                            if (px !== 0)
-                                scrollBy(-px);
-                        }
-
-                        FrameAnimation {
-                            running: coast.velocity !== 0 && list.visible
-                            onTriggered: {
-                                const dt = Math.min(frameTime, 0.05);
-                                const moving = coast.scrollBy(coast.velocity * dt);
-                                // eases off like a flicked list: about a third
-                                // of the speed gone every tenth of a second
-                                coast.velocity *= Math.exp(-dt * 4);
-                                if (!moving || Math.abs(coast.velocity) < 20)
-                                    coast.velocity = 0;
-                            }
+                            target: list
                         }
                     }
 

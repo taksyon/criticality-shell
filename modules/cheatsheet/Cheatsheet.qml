@@ -432,6 +432,10 @@ PanelWindow {
                 font.capitalization: Font.MixedCase
                 color: root.sections.length ? Colours.hazard : Colours.accent
             }
+
+            Coast {
+                target: body
+            }
         }
 
         // and along the foot, when it's zoomed wider than the card

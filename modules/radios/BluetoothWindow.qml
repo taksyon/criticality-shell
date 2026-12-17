@@ -289,6 +289,10 @@ FloatingWindow {
                     font.pixelSize: Tokens.font.tiny
                 }
             }
+
+            Coast {
+                target: left
+            }
         }
 
         // ---- devices -----------------------------------------------------
@@ -508,6 +512,10 @@ FloatingWindow {
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
+                }
+
+                Coast {
+                    target: devList
                 }
             }
         }

@@ -24,6 +24,9 @@ import qs.components
 //                wheel sets the volume
 //   network      lit red when disconnected
 //   bluetooth    teal when a device is connected
+//   updates      NixOS: lit amber while a rebuild (or a restart for a new
+//                kernel) is pending. Hover for the flake's inputs and the
+//                rebuild key; click pins it, right-click checks again
 //   battery      a vertical rod; flashes red when low and discharging
 //   notifications  lit amber while some wait unread, flashing red for a
 //                critical one; a struck-out bell while silenced. Hover
@@ -50,10 +53,11 @@ Item {
     readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
     readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
-    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn
+    readonly property bool updatesOn: Config.bar.status.updates && Updates.available
+    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn || updatesOn
 
     function anchorFor(name: string): Item {
-        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp })[name] ?? null;
+        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp })[name] ?? null;
     }
 
     implicitWidth: Tokens.bar.inner
@@ -233,6 +237,24 @@ Item {
                 font.pixelSize: Tokens.font.px(9)
                 font.weight: Font.Bold
             }
+        }
+        Lamp {
+            id: updLamp
+
+            visible: root.updatesOn
+            icon: Updates.reboot ? "restart_alt" : "system_update_alt"
+            iconFill: Updates.pending || Updates.reboot ? 1 : 0
+            colour: Colours.label
+            lit: Updates.pending || Updates.reboot
+            lampColour: Colours.hazard
+            onClicked: m => {
+                if (m.button === Qt.LeftButton)
+                    root.popouts.openPinned("updates", updLamp);
+                else
+                    Updates.check();
+            }
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen("updates", updLamp)
         }
         BatteryRod {
             id: battery

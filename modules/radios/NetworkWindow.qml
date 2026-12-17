@@ -384,6 +384,10 @@ FloatingWindow {
                         }
                     }
                 }
+
+                Coast {
+                    target: devList
+                }
             }
         }
 
@@ -486,6 +490,10 @@ FloatingWindow {
                             }
                         }
                     }
+                }
+
+                Coast {
+                    target: profList
                 }
             }
 
@@ -702,6 +710,10 @@ FloatingWindow {
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
+                }
+
+                Coast {
+                    target: editor
                 }
             }
 

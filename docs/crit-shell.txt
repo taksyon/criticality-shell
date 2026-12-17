@@ -115,6 +115,19 @@ COMMANDS
     keepAwake set <minutes>     hold off the idle timeouts; -1 until
                                 turned off, 0 off
     keepAwake off
+    nightlight status           the night light: its mode, the
+                                temperature, the sun's times
+    nightlight on|off|auto|toggle
+                                hold it warm or neutral until the sun
+                                next turns, or follow the schedule
+    nightlight warmth <K>       the night's colour temperature
+    updates status              NixOS: whether a rebuild is pending,
+                                and the flake's inputs' ages
+    updates check|rebuild|update
+                                check again, or open a terminal on the
+                                rebuild or the flake update
+    scroll status               Hyprland's touchpad scroll factors, as
+                                the shell reads and undoes them
 
   Alarms, messages and sounds
     alarms list                 every annunciator window and its state

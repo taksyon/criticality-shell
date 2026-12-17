@@ -41,6 +41,10 @@ ShellRoot {
         Safety.days;
         // a timer left running before a restart goes off from here
         Chrono.armed;
+        // the night light warms the screen from the start, and the
+        // touchpad's scroll factors are read from Hyprland
+        NightLight.enabled;
+        Scroll.layerFactor;
         // whose sounds are heard is settled at the start (sounds.source)
         Sounds.on;
         // the on-screen keyboard's input method, bound from the start so it

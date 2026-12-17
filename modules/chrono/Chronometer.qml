@@ -17,7 +17,10 @@ import qs.components
 //               minute, running or not, and snoozes it once it has gone
 //               off. RESET puts it back to what it was set to.
 //   STOPWATCH   START and STOP, LAP while it runs, RESET while it doesn't;
-//               the laps are listed with their splits.
+//               the laps are listed, the latest on top, each with its
+//               split (the lap alone) and the total at the lap; with two
+//               or more, the fastest lap's number is green and the
+//               slowest's red.
 //
 // Keys: digits key a time in, Enter or Space start and stop, L laps, R or
 // Delete resets, + adds a minute, Tab turns to the other one, Backspace
@@ -468,12 +471,68 @@ Item {
                             font.pixelSize: Tokens.font.tiny
                             wrapMode: Text.Wrap
                         }
+                        // what the columns are, and what the colours say
+                        Item {
+                            id: lapHead
+
+                            visible: Chrono.laps.length > 0
+                            width: parent.width
+                            height: Tokens.s(18)
+
+                            Txt {
+                                text: "LAP"
+                                color: Colours.displayLabel
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: Tokens.s(1)
+                            }
+                            Txt {
+                                anchors.right: parent.right
+                                anchors.rightMargin: Tokens.s(12) + lapHeadTotal.width
+                                text: "SPLIT"
+                                color: Colours.displayLabel
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: Tokens.s(1)
+                            }
+                            Txt {
+                                id: lapHeadTotal
+
+                                anchors.right: parent.right
+                                // as wide as the totals under it
+                                width: Math.max(implicitWidth, lapList.totalWidth)
+                                horizontalAlignment: Text.AlignRight
+                                text: "TOTAL"
+                                color: Colours.displayLabel
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: Tokens.s(1)
+                            }
+                        }
+                        Row {
+                            id: lapKey
+
+                            visible: Chrono.laps.length > 1
+                            anchors.bottom: parent.bottom
+                            spacing: Tokens.s(12)
+
+                            Txt {
+                                text: "■ FASTEST"
+                                color: Colours.displayUranium
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Txt {
+                                text: "■ SLOWEST"
+                                color: Colours.displayAccent
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                        }
                         ListView {
                             id: lapList
 
+                            y: lapHead.visible ? lapHead.height : 0
                             width: parent.width
-                            height: parent.height
+                            height: parent.height - y - (lapKey.visible ? lapKey.height + Tokens.s(4) : 0)
                             clip: true
+                            // the widest of the totals, for the heading over them
+                            property real totalWidth: 0
                             model: Chrono.laps
                             boundsBehavior: Flickable.StopAtBounds
                             // the fastest and slowest of them, marked
@@ -503,11 +562,16 @@ Item {
                                 Txt {
                                     id: total
 
+                                    onImplicitWidthChanged: lapList.totalWidth = Math.max(lapList.totalWidth, implicitWidth)
                                     anchors.right: parent.right
                                     text: Chrono.format(lapRow.modelData.at, true)
                                     color: Colours.displayLabel
                                     font.pixelSize: Tokens.font.tiny
                                 }
+                            }
+
+                            Coast {
+                                target: lapList
                             }
                         }
                     }

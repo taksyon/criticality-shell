@@ -407,6 +407,10 @@ Item {
                 onClicked: root.activate(row.index)
             }
         }
+
+        Coast {
+            target: list
+        }
     }
 
     // ---- wallpapers: plates in a grid ----------------------------------
@@ -526,6 +530,10 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.activate(plate.index)
             }
+        }
+
+        Coast {
+            target: grid
         }
     }
 

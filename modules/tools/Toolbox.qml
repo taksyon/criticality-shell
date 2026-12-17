@@ -749,6 +749,10 @@ Item {
                             positionViewAtIndex(currentIndex, ListView.Contain)
 
                         delegate: ClipRow {}
+
+                        Coast {
+                            target: list
+                        }
                     }
 
                     Rectangle {

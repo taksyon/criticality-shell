@@ -1,0 +1,256 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Criticality
+import qs.config
+
+// Update status, for a NixOS system built from a flake: how old the flake's
+// inputs are, and whether the system is behind its own source.
+//
+// A rebuild is pending when a file the flake's git repository tracks under
+// the flake's directory (its submodules too) has changed since the running
+// system was switched to (that generation's link was made), or when the
+// lock pins a different nixpkgs from the one the system was built with
+// (nixos-version). A restart is pending when the running kernel, initrd or
+// modules aren't the switched-to system's. Checked every
+// updates.interval minutes, when flake.lock changes, and when the panel
+// opens.
+//
+// REBUILD and UPDATE on the panel open a terminal (launcher.terminal) on
+// updates.rebuild and updates.update, with {flake} put in for the flake's
+// directory; it is checked again once that terminal closes.
+//   crit-shell ipc call updates status | check | rebuild | update
+Singleton {
+    id: root
+
+    // the flake's directory: the setting, else where the annunciator's
+    // watched flake.lock is
+    readonly property string flake: {
+        const p = Config.updates.flake;
+        if (p)
+            return p.startsWith("~") ? Quickshell.env("HOME") + p.slice(1) : p.replace(/\/+$/, "");
+        return Alarms.flakePath.replace(/\/[^/]*$/, "");
+    }
+    readonly property bool enabled: Config.updates.enabled
+
+    // what the last check found
+    property bool checked: false
+    property bool nixos: false
+    property bool checking: false
+    property string generation: ""
+    // when the running system was switched to (ms); 0 unknown
+    property real switched: 0
+    // the nixpkgs revision it was built with, and its version
+    property string builtRev: ""
+    property string version: ""
+    property bool reboot: false
+    // tracked files changed since the switch: how many, the newest few
+    property int changed: 0
+    property var changedFiles: []
+    property real newest: 0
+    // the flake's inputs: [{name, rev, at (ms), source}], oldest first
+    property var inputs: []
+    readonly property var nixpkgs: inputs.find(i => i.name === "nixpkgs") ?? null
+    readonly property bool lockMoved: !!nixpkgs && builtRev !== "" && !nixpkgs.fullRev.startsWith(builtRev) && !builtRev.startsWith(nixpkgs.fullRev)
+
+    readonly property bool available: enabled && nixos
+    readonly property bool pending: available && (changed > 0 || lockMoved)
+    // why, a line apiece
+    readonly property var reasons: {
+        const out = [];
+        if (changed > 0)
+            out.push(changed + (changed === 1 ? " FILE" : " FILES") + " CHANGED SINCE THE SWITCH");
+        if (lockMoved)
+            out.push("NIXPKGS MOVED · " + builtRev.slice(0, 7) + " → " + nixpkgs.rev);
+        if (reboot)
+            out.push("THE RUNNING KERNEL IS NOT THE SYSTEM'S");
+        return out;
+    }
+    // the oldest input's age, days
+    readonly property int oldest: inputs.length > 0 ? Math.floor((Date.now() - inputs[0].at) / 86400000) : 0
+
+    function age(ms: real): string {
+        const s = Math.max(0, (Date.now() - ms) / 1000);
+        if (s < 3600)
+            return Math.floor(s / 60) + " MIN";
+        if (s < 86400 * 2)
+            return Math.floor(s / 3600) + " H";
+        return Math.floor(s / 86400) + " D";
+    }
+
+    function check(): void {
+        if (!enabled)
+            return;
+        checking = true;
+        probe.running = false;
+        probe.running = true;
+        lock.reload();
+    }
+
+    // a terminal on one of the commands; checked again when it closes
+    function run(which: string): void {
+        const cmd = (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join("'" + flake.replace(/'/g, "'\\''") + "'");
+        if (!cmd.trim())
+            return;
+        const script = cmd + "\nst=$?\necho\nif [ $st -eq 0 ]; then echo '[ DONE ]  Enter closes this window.'; else echo \"[ FAILED: $st ]  Enter closes this window.\"; fi\nread -r _";
+        const argv = [...Config.launcher.prefix, ...Config.launcher.terminal, "sh", "-c", script];
+        Logger.info("updates", `${which}: ${cmd}`);
+        term.command = argv;
+        term.running = true;
+    }
+
+    Process {
+        id: term
+
+        onExited: root.check()
+    }
+
+    Timer {
+        running: root.enabled
+        interval: Math.max(1, Config.updates.interval) * 60000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.check()
+    }
+
+    // One pass, key=value lines: the running system, its generation and
+    // when it was switched to, the kernel, and the files changed since.
+    Process {
+        id: probe
+
+        command: ["sh", "-c", `
+flake=$1
+[ -e /run/current-system/nixos-version ] || { echo nixos=0; exit 0; }
+echo nixos=1
+cur=$(readlink -f /run/current-system)
+gen= at=
+for l in /nix/var/nix/profiles/system-*-link; do
+  [ "$(readlink -f "$l")" = "$cur" ] || continue
+  t=$(stat -c %Y "$l")
+  [ -n "$at" ] && [ "$t" -le "$at" ] && continue
+  n=\${l##*/system-}; gen=\${n%-link}; at=$t
+done
+[ -n "$at" ] || at=$(stat -c %Y /run/current-system)
+echo generation=$gen
+echo switched=$at
+echo version=$(cat /run/current-system/nixos-version)
+echo json=$(nixos-version --json 2>/dev/null)
+reboot=0
+for f in kernel initrd kernel-modules; do
+  [ "$(readlink -f /run/booted-system/$f)" = "$(readlink -f /run/current-system/$f)" ] || reboot=1
+done
+echo reboot=$reboot
+cd "$flake" 2>/dev/null || exit 0
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
+git ls-files -z --recurse-submodules . 2>/dev/null | xargs -0 -r stat -c '%Y %n' 2>/dev/null | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 5) print "file=" $0 } END { print "changed=" n+0 }'
+`, "crit-updates", root.flake]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const kv = {};
+                const files = [];
+                for (const line of text.split("\n")) {
+                    const i = line.indexOf("=");
+                    if (i <= 0)
+                        continue;
+                    const k = line.slice(0, i), v = line.slice(i + 1);
+                    if (k === "file")
+                        files.push(v);
+                    else
+                        kv[k] = v;
+                }
+                root.nixos = kv.nixos === "1";
+                root.generation = kv.generation ?? "";
+                root.switched = Number(kv.switched ?? 0) * 1000;
+                root.version = kv.version ?? "";
+                root.reboot = kv.reboot === "1";
+                try {
+                    root.builtRev = JSON.parse(kv.json).nixpkgsRevision ?? "";
+                } catch (e) {
+                    // the short one, from the version: 26.05.20261209.a349d4b
+                    root.builtRev = (root.version.split(".").pop() ?? "").replace(/[^0-9a-f]/g, "");
+                }
+                root.changed = Number(kv.changed ?? 0);
+                root.newest = files.length > 0 ? Number(files[0].split(" ")[0]) * 1000 : 0;
+                root.changedFiles = files.map(f => f.slice(f.indexOf(" ") + 1));
+                root.checked = true;
+                root.checking = false;
+            }
+        }
+    }
+
+    // the flake's inputs, from its lock
+    FileView {
+        id: lock
+
+        path: root.flake + "/flake.lock"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: {
+            reload();
+            probeLater.restart();
+        }
+        onLoaded: {
+            try {
+                const j = JSON.parse(text());
+                const nodes = j.nodes ?? {};
+                const top = nodes[j.root ?? "root"]?.inputs ?? {};
+                const out = [];
+                for (const name of Object.keys(top)) {
+                    const ref = top[name];
+                    // (an input that follows another's is that one's)
+                    const node = typeof ref === "string" ? nodes[ref] : null;
+                    const l = node?.locked;
+                    if (!l || !(l.lastModified > 0))
+                        continue;
+                    const o = node.original ?? {};
+                    out.push({
+                        name: name,
+                        rev: (l.rev ?? l.narHash ?? "").slice(0, 7),
+                        fullRev: l.rev ?? "",
+                        at: l.lastModified * 1000,
+                        source: o.owner ? o.owner + "/" + o.repo + (o.ref ? " · " + o.ref : "") : o.url ?? o.path ?? o.type ?? ""
+                    });
+                }
+                root.inputs = out.sort((a, b) => a.at - b.at);
+            } catch (e) {
+                root.inputs = [];
+            }
+        }
+    }
+    // (a lock being written: once it has settled)
+    Timer {
+        id: probeLater
+
+        interval: 1500
+        onTriggered: root.check()
+    }
+
+    IpcHandler {
+        target: "updates"
+
+        function status(): string {
+            if (!root.available)
+                return root.enabled ? "not a NixOS system built from a flake (updates.flake: " + root.flake + ")" : "off (updates.enabled)";
+            const head = root.pending ? "REBUILD PENDING" : "UP TO DATE";
+            const lines = [`${head} · generation ${root.generation}, switched ${root.age(root.switched)} ago · ${root.flake}`];
+            for (const r of root.reasons)
+                lines.push("  " + r);
+            for (const f of root.changedFiles)
+                lines.push("    " + f);
+            for (const i of root.inputs)
+                lines.push(`  ${i.name.padEnd(24)} ${i.rev}  ${root.age(i.at)}`);
+            return lines.join("\n");
+        }
+        function check(): void {
+            root.check();
+        }
+        function rebuild(): void {
+            root.run("rebuild");
+        }
+        function update(): void {
+            root.run("update");
+        }
+    }
+}

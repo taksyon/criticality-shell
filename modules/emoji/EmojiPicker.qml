@@ -577,6 +577,10 @@ Item {
                             root.jumpedTo = -2
 
                         delegate: Cell {}
+
+                        Coast {
+                            target: grid
+                        }
                     }
 
                     // how far down the register you are

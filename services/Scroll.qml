@@ -1,0 +1,129 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import qs.config
+
+// How far a two-finger scroll on the touchpad moves a list in the shell.
+//
+// Hyprland scales a touchpad's scroll before any client gets it: a layer
+// surface (the bar, the drawers, the panels) by input:touchpad:scroll_factor,
+// a window (the settings window, the alarm history, the network and
+// Bluetooth windows) by the scroll_touchpad of the window rules that match
+// it. Those are tuned for the apps (a browser scrolls a long way per pixel),
+// and Qt moves a list exactly as far as it is told, so the shell came out
+// slow wherever they were turned down. The factors are read from Hyprland
+// here, at the start and whenever its config reloads (a window's when one
+// of the shell's own opens), and Coast (components/Coast.qml) divides them
+// back out: the fingers move a list as far as they travel, times
+// scroll.speed, in a window or out of one.
+Singleton {
+    id: root
+
+    // what Hyprland multiplies the shell's touchpad scrolling by, on the
+    // layer surfaces and in the shell's windows
+    property real layerFactor: 1
+    property real windowFactor: 1
+    // the windows' is only known once one of them has been asked
+    property bool windowKnown: false
+
+    readonly property bool onHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
+
+    // what a touchpad's scroll is multiplied by in the shell, to cancel
+    // Hyprland's factor and apply scroll.speed
+    function gain(inWindow: bool): real {
+        const undo = Config.scroll.followHyprland && onHyprland ? 1 / Math.max(0.05, inWindow ? (windowKnown ? windowFactor : layerFactor) : layerFactor) : 1;
+        return Math.max(0.1, Config.scroll.speed) * undo;
+    }
+
+    function probe(): void {
+        if (!onHyprland)
+            return;
+        options.running = false;
+        options.running = true;
+        clients.running = false;
+        clients.running = true;
+    }
+
+    Component.onCompleted: probe()
+
+    Connections {
+        target: Hyprland
+
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "configreloaded")
+                root.probe();
+            // one of the shell's own windows: its factor can be asked now
+            else if (event.name === "openwindow" && !root.windowKnown && event.data.split(",")[2] === "org.quickshell")
+                clients.running = true;
+        }
+    }
+
+    // the global factors: a getoption apiece, one JSON object per line
+    Process {
+        id: options
+
+        command: ["sh", "-c", "hyprctl -j getoption input:touchpad:scroll_factor | tr -d '\\n'; echo; hyprctl -j getoption input:scroll_factor | tr -d '\\n'; echo"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                try {
+                    const pad = JSON.parse(lines[0]);
+                    if (pad.float > 0)
+                        root.layerFactor = pad.float;
+                } catch (e) {}
+            }
+        }
+    }
+
+    // the windows': from one of the shell's own, by its pid
+    Process {
+        id: clients
+
+        command: ["hyprctl", "-j", "clients"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let list = [];
+                try {
+                    list = JSON.parse(text);
+                } catch (e) {}
+                const own = list.find(c => c.pid === Quickshell.processId);
+                if (!own)
+                    return;
+                windowProp.command = ["hyprctl", "-j", "getprop", "address:" + own.address, "scroll_touchpad"];
+                windowProp.running = true;
+            }
+        }
+    }
+    Process {
+        id: windowProp
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const v = Number(JSON.parse(text).scroll_touchpad);
+                    // 1 is also what a window with no rule for it reads:
+                    // then it gets the global factor, as a layer does
+                    if (v > 0) {
+                        root.windowFactor = v === 1 ? root.layerFactor : v;
+                        root.windowKnown = true;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "scroll"
+
+        // what the shell reads from Hyprland and multiplies by
+        function status(): string {
+            return `layers: factor ${root.layerFactor}, gain ${root.gain(false).toFixed(2)}\nwindows: factor ${root.windowKnown ? root.windowFactor : "(not asked yet)"}, gain ${root.gain(true).toFixed(2)}\nspeed ${Config.scroll.speed}, coast ${Config.scroll.coast}, followHyprland ${Config.scroll.followHyprland}`;
+        }
+        function refresh(): void {
+            root.probe();
+        }
+    }
+}
