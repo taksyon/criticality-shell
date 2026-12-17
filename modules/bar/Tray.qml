@@ -23,7 +23,7 @@ Item {
     readonly property bool shown: items.length > 0
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + 14
+    implicitHeight: column.implicitHeight + Tokens.s(7) * 2
 
     function anchorFor(name: string): Item {
         return null;
@@ -37,7 +37,7 @@ Item {
         id: column
 
         anchors.centerIn: parent
-        spacing: 6
+        spacing: Tokens.s(6)
 
         Repeater {
             model: root.items
@@ -47,8 +47,8 @@ Item {
 
                 required property SystemTrayItem modelData
 
-                width: 26
-                height: 26
+                width: Tokens.s(26)
+                height: Tokens.s(26)
 
                 Rectangle {
                     anchors.fill: parent
@@ -59,7 +59,7 @@ Item {
 
                 IconImage {
                     anchors.centerIn: parent
-                    implicitSize: 17
+                    implicitSize: Tokens.s(17)
                     source: {
                         // some apps hand over icon paths with a ?path= suffix
                         const icon = entry.modelData.icon;

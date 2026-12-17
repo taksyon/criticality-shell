@@ -11,9 +11,9 @@ import qs.components
 Item {
     id: root
 
-    property real leftEdge: 8
-    property real thickness: 8
-    property real rounding: Config.border.rounding
+    property real leftEdge: Tokens.s(8)
+    property real thickness: Tokens.s(8)
+    property real rounding: Tokens.border.rounding
     property color colour: Colours.frame
 
     readonly property rect inner: Qt.rect(leftEdge, thickness, width - leftEdge - thickness, height - thickness * 2)
@@ -134,8 +134,8 @@ Item {
             required property int index
             readonly property bool onRight: index === 1 || index === 2
             readonly property bool onBottom: index >= 2
-            readonly property real inset: 6 + root.rounding * 0.3
-            readonly property real arm: 22
+            readonly property real inset: Tokens.s(6) + root.rounding * 0.3
+            readonly property real arm: Tokens.s(22)
 
             x: onRight ? root.inner.x + root.inner.width - inset - arm : root.inner.x + inset
             y: onBottom ? root.inner.y + root.inner.height - inset - arm : root.inner.y + inset
@@ -158,8 +158,8 @@ Item {
             Rectangle {
                 x: bracket.onRight ? parent.width - width + 1 : -1
                 y: bracket.onBottom ? parent.height - height + 1 : -1
-                width: 4
-                height: 4
+                width: Tokens.s(4)
+                height: Tokens.s(4)
                 color: Colours.accent
             }
         }

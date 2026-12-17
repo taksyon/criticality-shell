@@ -58,7 +58,7 @@ PanelWindow {
     // fingers, so the slide leaves with it.
     property real frameReveal: fullscreen ? 0 : 1
     readonly property bool frameShown: frameReveal > 0
-    readonly property real thickness: Config.border.thickness * frameReveal
+    readonly property real thickness: Tokens.border.thickness * frameReveal
 
     // the bar is either pinned open, or tucked into the frame until hovered
     readonly property bool persistent: Config.bar.persistent && !ShellState.barHidden
@@ -66,15 +66,15 @@ PanelWindow {
     property real barReveal: barOpen ? 1 : 0
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
-    readonly property real barWidth: frameReveal * (Config.border.thickness + (Tokens.bar.width - Config.border.thickness) * barReveal)
+    readonly property real barWidth: frameReveal * (Tokens.border.thickness + (Tokens.bar.width - Tokens.border.thickness) * barReveal)
 
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
     // the windows already there when it comes back: dropping it for
     // fullscreen left them stretched behind the bar afterwards, until the
     // workspace was switched.
-    readonly property int exclusiveLeft: barEnabled && persistent ? Tokens.bar.width : Config.border.thickness
-    readonly property int exclusiveOther: Config.border.thickness
+    readonly property int exclusiveLeft: barEnabled && persistent ? Tokens.bar.width : Tokens.border.thickness
+    readonly property int exclusiveOther: Tokens.border.thickness
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -516,7 +516,7 @@ PanelWindow {
 
         anchors.fill: parent
         barWidth: win.barWidth
-        thickness: Math.max(win.thickness, 6)
+        thickness: Math.max(win.thickness, Tokens.s(6))
         screen: win.screen
         barHovered: barHover.hovered
     }
@@ -577,7 +577,7 @@ PanelWindow {
         anchors.fill: parent
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
-        handleY: osd.centreY + Math.max(80, osd.bodyHeight / 2 + osd.gusset) + 24
+        handleY: osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
     }
 
     // over the drawers: it comes off the dashboard

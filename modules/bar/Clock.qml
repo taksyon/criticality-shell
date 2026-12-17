@@ -15,7 +15,7 @@ Item {
     readonly property bool shown: true
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + 16
+    implicitHeight: column.implicitHeight + Tokens.s(8) * 2
 
     Plate {
         anchors.fill: parent
@@ -26,16 +26,18 @@ Item {
         id: column
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 8
+        y: Tokens.s(8)
         spacing: 2
 
         // the digits, lit behind their own glass
         Display {
+            id: glass
+
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.bar.inner - 10
+            width: Tokens.bar.inner - Tokens.s(5) * 2
             padX: 2
-            padY: 5
-            cut: 3
+            padY: Tokens.s(5)
+            cut: Tokens.s(3)
 
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -43,36 +45,36 @@ Item {
 
                 SevenSegment {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: 27
+                    height: Tokens.s(27)
                     width: implicitWidth
                     text: Alarms.lampTest ? "88" : Time.hours
                     color: Colours.displayAccent
-                    glow: 7
+                    glow: Tokens.sf(7)
                 }
                 SevenSegment {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: 27
+                    height: Tokens.s(27)
                     width: implicitWidth
                     text: Alarms.lampTest ? "88" : Time.minutes
                     color: Colours.displayAccent
-                    glow: 7
+                    glow: Tokens.sf(7)
                 }
                 SevenSegment {
                     visible: Config.bar.clock.showSeconds
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: 16
+                    height: Tokens.s(16)
                     width: implicitWidth
                     text: Alarms.lampTest ? "88" : Time.seconds
                     color: Colours.displayHazard
-                    glow: 5
+                    glow: Tokens.sf(5)
                 }
-                Txt {
+                FitTxt {
                     visible: !Config.bar.clock.twentyFourHour
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Time.amPm
                     label: true
                     color: Colours.displayHazard
-                    font.pixelSize: Tokens.font.tiny
+                    room: glass.width - glass.padX * 2
                 }
             }
         }
@@ -80,43 +82,41 @@ Item {
         Item {
             visible: Config.bar.clock.showDate
             width: 1
-            height: 6
+            height: Tokens.s(6)
         }
         Rectangle {
             visible: Config.bar.clock.showDate
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.bar.inner - 12
+            width: Tokens.bar.inner - Tokens.s(6) * 2
             height: 1
             color: Colours.edge
         }
         Item {
             visible: Config.bar.clock.showDate
             width: 1
-            height: 4
+            height: Tokens.s(4)
         }
-        Txt {
+        FitTxt {
             visible: Config.bar.clock.showDate
             anchors.horizontalCenter: parent.horizontalCenter
             text: Time.format("ddd").toUpperCase()
             label: true
-            font.pixelSize: Tokens.font.tiny
-            font.letterSpacing: 1.5
+            tracking: 1.5
         }
-        Txt {
+        FitTxt {
             visible: Config.bar.clock.showDate
             anchors.horizontalCenter: parent.horizontalCenter
             text: Time.format("dd")
             color: Colours.bright
-            font.pixelSize: Tokens.font.body + 1
-            font.weight: Font.Bold
+            size: Tokens.font.body + 1
+            weight: Font.Bold
         }
-        Txt {
+        FitTxt {
             visible: Config.bar.clock.showDate
             anchors.horizontalCenter: parent.horizontalCenter
             text: Time.format("MMM").toUpperCase()
             label: true
-            font.pixelSize: Tokens.font.tiny
-            font.letterSpacing: 1.5
+            tracking: 1.5
         }
     }
 

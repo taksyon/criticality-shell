@@ -21,7 +21,7 @@ Item {
     readonly property bool charge: !Generator.reading && Generator.charging && Generator.chargeWatts > 0
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + 12
+    implicitHeight: column.implicitHeight + Tokens.s(6) * 2
 
     Plate {
         anchors.fill: parent
@@ -31,34 +31,34 @@ Item {
         id: column
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 6
-        spacing: 3
+        y: Tokens.s(6)
+        spacing: Tokens.s(3)
 
         Display {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.bar.inner - 10
+            width: Tokens.bar.inner - Tokens.s(5) * 2
             padX: 2
-            padY: 4
-            cut: 3
+            padY: Tokens.s(4)
+            cut: Tokens.s(3)
 
             SevenSegment {
                 anchors.horizontalCenter: parent.horizontalCenter
-                height: 17
+                height: Tokens.s(17)
                 width: implicitWidth
                 text: Alarms.lampTest ? "888" : Generator.reading ? Generator.figure(Generator.watts) : root.charge ? Generator.figure(Generator.chargeWatts) : "--"
                 color: Generator.reading ? Colours.displayUranium : root.charge ? Colours.displayCoolant : Colours.displayLabel
-                glow: 5
+                glow: Tokens.sf(5)
             }
         }
-        Txt {
+        FitTxt {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Generator.reading ? "MWe" : root.charge ? "CHG" : "GRID"
             label: true
             // the unit keeps its case
-            font.capitalization: Font.MixedCase
+            capitals: Font.MixedCase
             color: Generator.reading ? Colours.label : Colours.engraving
-            font.pixelSize: Tokens.font.tiny - 1
-            font.letterSpacing: 1
+            size: Tokens.font.tiny - 1
+            tracking: 1
         }
     }
 

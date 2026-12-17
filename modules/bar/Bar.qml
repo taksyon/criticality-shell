@@ -40,8 +40,8 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: Config.border.thickness + Tokens.bar.padding
-        anchors.bottomMargin: Config.border.thickness + Tokens.bar.padding
+        anchors.topMargin: Tokens.border.thickness + Tokens.bar.padding
+        anchors.bottomMargin: Tokens.border.thickness + Tokens.bar.padding
         spacing: Tokens.spacing.m
 
         Repeater {

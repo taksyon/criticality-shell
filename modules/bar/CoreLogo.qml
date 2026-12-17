@@ -19,7 +19,7 @@ Item {
         return name === "channels" ? root : null;
     }
 
-    implicitWidth: Tokens.bar.width - 4
+    implicitWidth: Tokens.bar.width - Tokens.s(2) * 2
     implicitHeight: implicitWidth
 
     // The core turns all the time, and anything that moves in the frame

@@ -51,7 +51,7 @@ Item {
         y: root.thickness
         width: parent.width - root.leftEdge - root.thickness
         height: parent.height - root.thickness * 2
-        radius: Config.border.rounding
+        radius: Tokens.border.rounding
         color: "transparent"
         border.width: 2
         border.color: Colours.alpha(root.tone, 0.55)
@@ -70,14 +70,15 @@ Item {
         readonly property bool live: root.shown
         x: Math.round((root.leftEdge + parent.width - root.thickness) / 2 - width / 2)
         y: Math.round(parent.height / 2 - height / 2)
-        width: live ? 440 : 0
-        height: live ? 132 : 0
+        width: live ? face.width : 0
+        height: live ? face.height : 0
 
         Item {
             id: face
 
-            width: 440
-            height: 132
+            // as big as its lines need: a long name, or large text
+            width: Math.max(Tokens.s(440), lines.implicitWidth + Tokens.s(18) * 2)
+            height: Math.max(Tokens.s(132), lines.implicitHeight + Tokens.s(24) * 2)
             opacity: root.shown ? 1 : 0
             scale: root.shown ? 1 : 0.96
             visible: opacity > 0
@@ -94,29 +95,31 @@ Item {
 
             CutBox {
                 anchors.fill: parent
-                tl: 14
-                br: 14
+                tl: Tokens.s(14)
+                br: Tokens.s(14)
                 color: Colours.alpha(Colours.plate, 0.94)
                 borderColor: mouse.containsMouse ? root.tone : Colours.alpha(root.tone, 0.6)
                 borderWidth: 1.5
             }
 
             HazardStripes {
-                x: 18
+                x: Tokens.s(18)
                 y: 1.5
-                width: parent.width - 36
-                height: 5
+                width: parent.width - Tokens.s(18) * 2
+                height: Tokens.s(5)
                 colour: root.tone
-                stripe: 6
+                stripe: Tokens.s(6)
             }
 
             Column {
+                id: lines
+
                 anchors.centerIn: parent
-                spacing: 8
+                spacing: Tokens.s(8)
 
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 14
+                    spacing: Tokens.s(14)
 
                     Txt {
                         anchors.baseline: big.baseline

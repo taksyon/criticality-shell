@@ -18,8 +18,8 @@ Item {
 
     HazardStripes {
         anchors.fill: parent
-        frameWidth: 4
-        stripe: 4
+        frameWidth: Tokens.s(4)
+        stripe: Tokens.s(4)
         colour: root.hot ? Colours.hazard : Colours.alpha(Colours.hazard, 0.55)
     }
 
@@ -27,7 +27,7 @@ Item {
         id: button
 
         anchors.fill: parent
-        anchors.margins: 6
+        anchors.margins: Tokens.s(6)
         color: root.hot ? Colours.alpha(Colours.accent, 0.3) : Colours.lampFill(Colours.accent)
         border.color: Colours.accent
         border.width: 1
