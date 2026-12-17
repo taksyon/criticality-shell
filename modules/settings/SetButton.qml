@@ -12,15 +12,15 @@ T.Button {
     property color tone: Colours.coolant
     property string tip: ""
 
-    implicitHeight: Tokens.s(26)
-    implicitWidth: Math.max(Tokens.s(64), face.implicitWidth + Tokens.s(11) * 2)
+    implicitHeight: Tokens.t(26)
+    implicitWidth: Math.max(Tokens.t(64), face.implicitWidth + Tokens.t(11) * 2)
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.4
 
     background: CutBox {
-        tl: Tokens.s(5)
-        br: Tokens.s(5)
+        tl: Tokens.t(5)
+        br: Tokens.t(5)
         color: root.down ? Colours.surface1 : root.hovered ? Colours.surface0 : Colours.base
         borderColor: root.down || root.visualFocus ? root.tone : root.hovered ? Colours.edgeStrong : Colours.edge
 
@@ -33,13 +33,13 @@ T.Button {
             id: face
 
             anchors.centerIn: parent
-            spacing: Tokens.s(6)
+            spacing: Tokens.t(6)
 
             Icon {
                 visible: root.glyph !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.glyph
-                size: 15
+                size: Tokens.ti(15)
                 color: root.tone
             }
             Txt {

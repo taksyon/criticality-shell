@@ -25,9 +25,9 @@ FloatingWindow {
     color: Colours.base
     // opens at settings.size of the screen's area, in the screen's shape
     readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
-    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.s(2160)) * share))
-    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.s(1480)) * share))
-    minimumSize: Qt.size(Tokens.s(720), Tokens.s(460))
+    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.t(2160)) * share))
+    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.t(1480)) * share))
+    minimumSize: Qt.size(Tokens.t(720), Tokens.t(460))
 
     onClosed: ShellState.settingsOpen = false
 
@@ -144,7 +144,7 @@ FloatingWindow {
                 if (!row)
                     return;
                 const y = row.mapToItem(pane.contentItem, 0, 0).y;
-                pane.contentY = Math.max(0, Math.min(pane.contentHeight - pane.height, y - Tokens.s(60)));
+                pane.contentY = Math.max(0, Math.min(pane.contentHeight - pane.height, y - Tokens.t(60)));
                 desk.flashKey = key;
                 row.forceActiveFocus();
             });
@@ -367,9 +367,9 @@ FloatingWindow {
 
             y: menuBar.height
             width: parent.width
-            implicitHeight: Tokens.s(36)
-            leftPadding: Tokens.s(8)
-            rightPadding: Tokens.s(8)
+            implicitHeight: Tokens.t(36)
+            leftPadding: Tokens.t(8)
+            rightPadding: Tokens.t(8)
 
             background: Rectangle {
                 color: Colours.mantle
@@ -385,7 +385,7 @@ FloatingWindow {
             contentItem: Item {
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.s(2)
+                    spacing: Tokens.t(2)
 
                     SetToolButton {
                         glyph: "undo"
@@ -398,13 +398,13 @@ FloatingWindow {
                         action: redoAction
                     }
                     Item {
-                        width: Tokens.s(13)
-                        height: Tokens.s(26)
+                        width: Tokens.t(13)
+                        height: Tokens.t(26)
 
                         Rectangle {
                             anchors.centerIn: parent
                             width: 1
-                            height: Tokens.s(16)
+                            height: Tokens.t(16)
                             color: Colours.edgeStrong
                         }
                     }
@@ -425,13 +425,13 @@ FloatingWindow {
                         onClicked: Quickshell.execDetached(["xdg-open", Config.path])
                     }
                     Item {
-                        width: Tokens.s(13)
-                        height: Tokens.s(26)
+                        width: Tokens.t(13)
+                        height: Tokens.t(26)
 
                         Rectangle {
                             anchors.centerIn: parent
                             width: 1
-                            height: Tokens.s(16)
+                            height: Tokens.t(16)
                             color: Colours.edgeStrong
                         }
                     }
@@ -454,18 +454,18 @@ FloatingWindow {
                 Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.s(4)
+                    spacing: Tokens.t(4)
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "search"
-                        size: 17
+                        size: Tokens.ti(17)
                         color: desk.query ? Colours.coolant : Colours.label
                     }
                     SetField {
                         id: search
 
-                        width: Tokens.s(240)
+                        width: Tokens.t(240)
                         scratch: true
                         hint: "find a setting  (Ctrl+F)"
                         onTextChanged: desk.query = text
@@ -492,17 +492,17 @@ FloatingWindow {
 
             // the sections: tabs down the side
             Rectangle {
-                T.SplitView.preferredWidth: Tokens.s(196)
-                T.SplitView.minimumWidth: Tokens.s(150)
-                T.SplitView.maximumWidth: Tokens.s(300)
+                T.SplitView.preferredWidth: Tokens.t(196)
+                T.SplitView.minimumWidth: Tokens.t(150)
+                T.SplitView.maximumWidth: Tokens.t(300)
                 color: Colours.mantle
 
                 SetTabBar {
                     id: tabs
 
                     anchors.fill: parent
-                    anchors.topMargin: Tokens.s(8)
-                    anchors.bottomMargin: Tokens.s(8)
+                    anchors.topMargin: Tokens.t(8)
+                    anchors.bottomMargin: Tokens.t(8)
                     vertical: true
                     // (the tabs don't drive the section: a click asks for it,
                     // and the bar is set from it, so the menu and a search
@@ -556,7 +556,7 @@ FloatingWindow {
             // the controls
             Item {
                 T.SplitView.fillWidth: true
-                T.SplitView.minimumWidth: Tokens.s(360)
+                T.SplitView.minimumWidth: Tokens.t(360)
 
                 // can't be written: say so, over stripes
                 Item {
@@ -566,16 +566,16 @@ FloatingWindow {
 
                     visible: on
                     width: parent.width
-                    height: on ? Tokens.s(34) : 0
+                    height: on ? Tokens.t(34) : 0
 
                     HazardStripes {
                         width: parent.width
-                        height: Tokens.s(5)
+                        height: Tokens.t(5)
                         colour: book.broken ? Colours.accent : Colours.hazard
                     }
                     Txt {
-                        x: Tokens.s(16)
-                        y: Tokens.s(5)
+                        x: Tokens.t(16)
+                        y: Tokens.t(5)
                         width: parent.width - x * 2
                         height: parent.height - y
                         text: book.broken ? "shell.json isn't valid JSON (" + book.broken + "): nothing is written until it is mended." : "shell.json can't be written here (a file managed by Home Manager, say): the settings are shown, not changed."
@@ -590,12 +590,12 @@ FloatingWindow {
 
                     y: banner.height
                     width: parent.width
-                    height: Tokens.s(44)
+                    height: Tokens.t(44)
 
                     Txt {
                         id: headline
 
-                        x: Tokens.s(18)
+                        x: Tokens.t(18)
                         height: parent.height
                         text: desk.all ? "All settings" : desk.searching ? "Found" : desk.here.title
                         label: true
@@ -606,7 +606,7 @@ FloatingWindow {
                     }
                     Txt {
                         anchors.left: headline.right
-                        anchors.leftMargin: Tokens.s(14)
+                        anchors.leftMargin: Tokens.t(14)
                         height: parent.height
                         visible: desk.searching || desk.all
                         text: desk.all ? table.rows.length + " of " + plan.fields.length : desk.groups.reduce((n, g) => n + g.fields.length, 0) + " for \"" + desk.query.trim() + "\""
@@ -619,11 +619,11 @@ FloatingWindow {
 
                         visible: !desk.all && !desk.searching && desk.here.pages.length > 1
                         anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(16)
+                        anchors.rightMargin: Tokens.t(16)
                         anchors.bottom: parent.bottom
                         // (worked out from the titles: the template's own
                         // content width follows the width the bar is given)
-                        width: desk.all ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.s(14) * 2 + 2, 0)
+                        width: desk.all ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.t(14) * 2 + 2, 0)
 
                         FontMetrics {
                             id: tabFace
@@ -666,9 +666,9 @@ FloatingWindow {
                     Row {
                         visible: desk.all
                         anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(16)
+                        anchors.rightMargin: Tokens.t(16)
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.s(12)
+                        spacing: Tokens.t(12)
 
                         SetCheck {
                             id: changedOnly
@@ -679,7 +679,7 @@ FloatingWindow {
                         SetField {
                             id: tableFilter
 
-                            width: Tokens.s(180)
+                            width: Tokens.t(180)
                             scratch: true
                             hint: "filter"
                             Keys.onEscapePressed: text = ""
@@ -701,7 +701,7 @@ FloatingWindow {
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.margins: Tokens.s(12)
+                    anchors.margins: Tokens.t(12)
                     store: book
                     schema: plan
                     filter: tableFilter.text
@@ -724,7 +724,7 @@ FloatingWindow {
                     anchors.top: heading.bottom
                     anchors.bottom: parent.bottom
                     width: parent.width
-                    contentHeight: body.height + Tokens.s(18) * 2
+                    contentHeight: body.height + Tokens.t(18) * 2
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     // (what the tip was for has moved from under the pointer)
@@ -735,10 +735,10 @@ FloatingWindow {
                     Column {
                         id: body
 
-                        x: Tokens.s(18)
-                        y: Tokens.s(18)
-                        width: pane.width - Tokens.s(18) * 2 - Tokens.s(6)
-                        spacing: Tokens.s(16)
+                        x: Tokens.t(18)
+                        y: Tokens.t(18)
+                        width: pane.width - Tokens.t(18) * 2 - Tokens.t(6)
+                        spacing: Tokens.t(16)
 
                         Repeater {
                             model: desk.groups
@@ -757,7 +757,7 @@ FloatingWindow {
                                     id: flow
 
                                     width: group.availableWidth
-                                    spacing: Tokens.s(6)
+                                    spacing: Tokens.t(6)
 
                                     Repeater {
                                         model: group.modelData.fields
@@ -771,7 +771,7 @@ FloatingWindow {
                                             store: book
                                             ui: desk
                                             // tick boxes two to a line, where there is room
-                                            width: fd.kind === "check" && flow.width > Tokens.s(520) ? Math.floor((flow.width - flow.spacing) / 2) : flow.width
+                                            width: fd.kind === "check" && flow.width > Tokens.t(520) ? Math.floor((flow.width - flow.spacing) / 2) : flow.width
 
                                             Component.onCompleted: desk.rows[fd.k] = fieldRow
                                             Component.onDestruction: if (desk.rows[fd.k] === fieldRow)
@@ -788,13 +788,13 @@ FloatingWindow {
             // what a setting does, over the file as a tree
             SetSplit {
                 visible: desk.details
-                T.SplitView.preferredWidth: Tokens.s(290)
-                T.SplitView.minimumWidth: Tokens.s(210)
+                T.SplitView.preferredWidth: Tokens.t(290)
+                T.SplitView.minimumWidth: Tokens.t(210)
                 orientation: Qt.Vertical
 
                 Rectangle {
-                    T.SplitView.preferredHeight: Tokens.s(250)
-                    T.SplitView.minimumHeight: Tokens.s(120)
+                    T.SplitView.preferredHeight: Tokens.t(250)
+                    T.SplitView.minimumHeight: Tokens.t(120)
                     color: Colours.mantle
                     clip: true
 
@@ -803,10 +803,10 @@ FloatingWindow {
 
                         readonly property var fd: desk.shownField
 
-                        x: Tokens.s(14)
-                        y: Tokens.s(12)
+                        x: Tokens.t(14)
+                        y: Tokens.t(12)
                         width: parent.width - x * 2
-                        spacing: Tokens.s(8)
+                        spacing: Tokens.t(8)
 
                         Txt {
                             text: "Details"
@@ -875,14 +875,14 @@ FloatingWindow {
 
                 Rectangle {
                     T.SplitView.fillHeight: true
-                    T.SplitView.minimumHeight: Tokens.s(100)
+                    T.SplitView.minimumHeight: Tokens.t(100)
                     color: Colours.mantle
 
                     Txt {
                         id: treeTitle
 
-                        x: Tokens.s(14)
-                        y: Tokens.s(8)
+                        x: Tokens.t(14)
+                        y: Tokens.t(8)
                         text: "shell.json"
                         color: Colours.label
                         font.pixelSize: Tokens.font.tiny
@@ -893,8 +893,8 @@ FloatingWindow {
                         id: tree
 
                         anchors.fill: parent
-                        anchors.margins: Tokens.s(10)
-                        anchors.topMargin: Tokens.s(30)
+                        anchors.margins: Tokens.t(10)
+                        anchors.topMargin: Tokens.t(30)
                         store: book
                         schema: plan
                         onChosen: key => desk.reveal(key)
@@ -909,7 +909,7 @@ FloatingWindow {
 
             anchors.bottom: parent.bottom
             width: parent.width
-            height: Tokens.s(26)
+            height: Tokens.t(26)
             color: Colours.crust
 
             Rectangle {
@@ -920,18 +920,18 @@ FloatingWindow {
             Rectangle {
                 id: lamp
 
-                x: Tokens.s(12)
+                x: Tokens.t(12)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Tokens.s(7)
-                height: Tokens.s(7)
+                width: Tokens.t(7)
+                height: Tokens.t(7)
                 radius: width / 2
                 color: book.broken ? Colours.accent : book.readOnly ? Colours.hazard : book.pending ? Colours.coolant : Colours.uranium
             }
             Txt {
                 anchors.left: lamp.right
-                anchors.leftMargin: Tokens.s(8)
+                anchors.leftMargin: Tokens.t(8)
                 anchors.right: tally.left
-                anchors.rightMargin: Tokens.s(12)
+                anchors.rightMargin: Tokens.t(12)
                 height: parent.height
                 text: (book.broken ? "NOT JSON" : book.readOnly ? "READ ONLY" : book.pending ? "WRITING" : book.savedAt > 0 ? "SAVED " + Qt.formatTime(new Date(book.savedAt), "hh:mm:ss") : "LIVE") + "  ·  " + Config.path
                 color: Colours.label
@@ -943,9 +943,9 @@ FloatingWindow {
                 id: tally
 
                 anchors.right: parent.right
-                anchors.rightMargin: Tokens.s(12)
+                anchors.rightMargin: Tokens.t(12)
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.s(8)
+                spacing: Tokens.t(8)
 
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
@@ -968,8 +968,8 @@ FloatingWindow {
 
             parent: T.Overlay.overlay
             anchors.centerIn: parent
-            width: Tokens.s(420)
-            padding: Tokens.s(18)
+            width: Tokens.t(420)
+            padding: Tokens.t(18)
             modal: true
             focus: true
             closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
@@ -1000,7 +1000,7 @@ FloatingWindow {
                     id: asked
 
                     width: parent.width
-                    spacing: Tokens.s(14)
+                    spacing: Tokens.t(14)
 
                     Txt {
                         text: "Reset everything"
@@ -1017,7 +1017,7 @@ FloatingWindow {
                     }
                     Row {
                         anchors.right: parent.right
-                        spacing: Tokens.s(8)
+                        spacing: Tokens.t(8)
 
                         SetButton {
                             text: "Cancel"
@@ -1047,7 +1047,7 @@ FloatingWindow {
                     id: told
 
                     width: parent.width
-                    spacing: Tokens.s(12)
+                    spacing: Tokens.t(12)
 
                     Txt {
                         text: "Shell settings"

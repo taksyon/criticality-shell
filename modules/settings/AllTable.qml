@@ -81,14 +81,14 @@ Item {
             required property string modelData
             required property int index
 
-            implicitHeight: Tokens.s(24)
-            implicitWidth: Tokens.s(40)
+            implicitHeight: Tokens.t(24)
+            implicitWidth: Tokens.t(40)
             color: press.pressed ? Colours.surface1 : press.containsMouse ? Colours.surfaceContainerHigh : Colours.surface0
             border.width: 1
             border.color: Colours.edge
 
             Txt {
-                x: Tokens.s(8)
+                x: Tokens.t(8)
                 height: parent.height
                 text: section.modelData
                 label: true
@@ -99,10 +99,10 @@ Item {
             Icon {
                 visible: root.sortColumn === section.index
                 anchors.right: parent.right
-                anchors.rightMargin: Tokens.s(6)
+                anchors.rightMargin: Tokens.t(6)
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.descending ? "arrow_drop_down" : "arrow_drop_up"
-                size: 16
+                size: Tokens.ti(16)
                 color: Colours.coolant
             }
             MouseArea {
@@ -143,7 +143,7 @@ Item {
         activeFocusOnTab: true
         boundsBehavior: Flickable.StopAtBounds
         columnWidthProvider: column => column < 3 ? Math.round(width * root.shares[column]) : width - root.shares.slice(0, 3).reduce((a, s) => a + Math.round(width * s), 0)
-        rowHeightProvider: () => Tokens.s(22)
+        rowHeightProvider: () => Tokens.t(22)
         onWidthChanged: forceLayout()
         model: TableModel {
             TableModelColumn {
@@ -186,8 +186,8 @@ Item {
                 color: Colours.displayCoolant
             }
             Txt {
-                x: Tokens.s(8)
-                width: parent.width - Tokens.s(12)
+                x: Tokens.t(8)
+                width: parent.width - Tokens.t(12)
                 height: parent.height
                 text: cell.display
                 color: cell.column === 1 && cell.changed ? Colours.displayHazard : cell.column === 0 ? Colours.displayText : Colours.displayLabel

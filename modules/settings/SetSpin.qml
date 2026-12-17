@@ -36,10 +36,10 @@ T.SpinBox {
     focusPolicy: Qt.StrongFocus
     wheelEnabled: activeFocus
     opacity: enabled ? 1 : 0.45
-    implicitWidth: Tokens.s(132)
-    implicitHeight: Tokens.s(26)
-    leftPadding: Tokens.s(8)
-    rightPadding: Tokens.s(22)
+    implicitWidth: Tokens.t(132)
+    implicitHeight: Tokens.t(26)
+    leftPadding: Tokens.t(8)
+    rightPadding: Tokens.t(22)
 
     validator: DoubleValidator {
         bottom: Math.min(root.min, 0)
@@ -56,7 +56,7 @@ T.SpinBox {
 
             anchors.left: parent.left
             anchors.right: suffix.left
-            anchors.rightMargin: Tokens.s(4)
+            anchors.rightMargin: Tokens.t(4)
             anchors.verticalCenter: parent.verticalCenter
             text: root.displayText
             readOnly: !root.editable
@@ -89,13 +89,13 @@ T.SpinBox {
         property bool over: false
         property string glyph
 
-        width: Tokens.s(18)
+        width: Tokens.t(18)
         color: held ? Colours.surface2 : over ? Colours.surface1 : Colours.surface0
 
         Icon {
             anchors.centerIn: parent
             text: parent.glyph
-            size: 14
+            size: Tokens.ti(14)
             color: parent.enabled ? Colours.text : Colours.engraving
         }
     }

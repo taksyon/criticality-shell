@@ -24,7 +24,7 @@ Item {
     signal picked(var items)
 
     readonly property bool fixed: options.length > 0
-    readonly property real rowHeight: Tokens.s(24)
+    readonly property real rowHeight: Tokens.t(24)
 
     function cast(text: string): var {
         return numeric ? Math.max(min, Math.min(max, parseInt(text) || 0)) : text;
@@ -61,8 +61,8 @@ Item {
         picked(next);
     }
 
-    implicitWidth: Tokens.s(300)
-    implicitHeight: frame.height + Tokens.s(5) + adder.height
+    implicitWidth: Tokens.t(300)
+    implicitHeight: frame.height + Tokens.t(5) + adder.height
     opacity: enabled ? 1 : 0.45
 
     Rectangle {
@@ -76,7 +76,7 @@ Item {
 
         Txt {
             visible: root.items.length === 0
-            x: Tokens.s(8)
+            x: Tokens.t(8)
             height: parent.height
             text: "empty"
             color: Colours.displayLabel
@@ -142,7 +142,7 @@ Item {
                 Txt {
                     id: number
 
-                    x: Tokens.s(8)
+                    x: Tokens.t(8)
                     height: parent.height
                     text: String(row.index + 1).padStart(2, "0")
                     color: row.current ? Colours.displayCoolant : Colours.displayLabel
@@ -152,9 +152,9 @@ Item {
                     id: word
 
                     anchors.left: number.right
-                    anchors.leftMargin: Tokens.s(10)
+                    anchors.leftMargin: Tokens.t(10)
                     anchors.right: parent.right
-                    anchors.rightMargin: Tokens.s(12)
+                    anchors.rightMargin: Tokens.t(12)
                     height: parent.height
                     text: String(row.modelData)
                     readOnly: root.fixed || root.locked
@@ -191,9 +191,9 @@ Item {
     Row {
         id: adder
 
-        y: frame.height + Tokens.s(5)
+        y: frame.height + Tokens.t(5)
         width: parent.width
-        spacing: Tokens.s(4)
+        spacing: Tokens.t(4)
 
         Loader {
             id: entry

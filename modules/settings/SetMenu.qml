@@ -12,45 +12,45 @@ import qs.components
 T.Menu {
     id: root
 
-    implicitWidth: Tokens.s(250)
+    implicitWidth: Tokens.t(250)
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     padding: 1
-    topPadding: Tokens.s(4)
-    bottomPadding: Tokens.s(4)
-    margins: Tokens.s(4)
+    topPadding: Tokens.t(4)
+    bottomPadding: Tokens.t(4)
+    margins: Tokens.t(4)
     overlap: 1
 
     delegate: T.MenuItem {
         id: item
 
-        implicitWidth: Tokens.s(250)
-        implicitHeight: Tokens.s(25)
-        leftPadding: Tokens.s(28)
-        rightPadding: Tokens.s(10)
+        implicitWidth: Tokens.t(250)
+        implicitHeight: Tokens.t(25)
+        leftPadding: Tokens.t(28)
+        rightPadding: Tokens.t(10)
         hoverEnabled: true
         opacity: enabled ? 1 : 0.4
 
         indicator: Icon {
-            x: Tokens.s(7)
+            x: Tokens.t(7)
             y: Math.round((item.height - height) / 2)
             visible: item.checkable && item.checked
             text: "check"
-            size: 14
+            size: Tokens.ti(14)
             color: item.highlighted ? Colours.crust : Colours.coolant
         }
         arrow: Icon {
-            x: item.width - width - Tokens.s(6)
+            x: item.width - width - Tokens.t(6)
             y: Math.round((item.height - height) / 2)
             visible: !!item.subMenu
             text: "chevron_right"
-            size: 15
+            size: Tokens.ti(15)
             color: item.highlighted ? Colours.crust : Colours.label
         }
         contentItem: Item {
             Txt {
                 anchors.left: parent.left
                 anchors.right: keys.left
-                anchors.rightMargin: Tokens.s(8)
+                anchors.rightMargin: Tokens.t(8)
                 anchors.verticalCenter: parent.verticalCenter
                 text: item.text
                 color: item.highlighted ? Colours.crust : Colours.text
@@ -82,7 +82,7 @@ T.Menu {
         currentIndex: root.currentIndex
     }
     background: Rectangle {
-        implicitWidth: Tokens.s(250)
+        implicitWidth: Tokens.t(250)
         color: Colours.surfaceContainerHigh
         border.width: 1
         border.color: Colours.edgeStrong

@@ -27,8 +27,8 @@ FocusScope {
     // a tick box carries its own name; the rest get the name column
     readonly property bool selfNamed: fd.kind === "check"
     readonly property bool tall: ["list", "ints", "map", "dial"].includes(fd.kind)
-    readonly property real nameWidth: selfNamed ? 0 : Math.min(Tokens.s(190), Math.round(width * 0.4))
-    readonly property real gutter: Tokens.s(14)
+    readonly property real nameWidth: selfNamed ? 0 : Math.min(Tokens.t(190), Math.round(width * 0.4))
+    readonly property real gutter: Tokens.t(14)
 
     function set(v: var): void {
         store.set(key, v);
@@ -40,7 +40,7 @@ FocusScope {
         return v.toFixed(places);
     }
 
-    implicitHeight: Math.max(Tokens.s(28), control.height + Tokens.s(4))
+    implicitHeight: Math.max(Tokens.t(28), control.height + Tokens.t(4))
     onActiveFocusChanged: if (activeFocus)
         ui.focusKey = key
 
@@ -49,7 +49,7 @@ FocusScope {
         id: flash
 
         anchors.fill: parent
-        anchors.margins: -Tokens.s(3)
+        anchors.margins: -Tokens.t(3)
         color: Colours.secondaryContainer
         opacity: 0
 
@@ -94,9 +94,9 @@ FocusScope {
     Rectangle {
         visible: root.changed
         x: 0
-        y: Math.round((root.tall ? Tokens.s(28) : root.height) / 2 - height / 2)
-        width: Tokens.s(5)
-        height: Tokens.s(5)
+        y: Math.round((root.tall ? Tokens.t(28) : root.height) / 2 - height / 2)
+        width: Tokens.t(5)
+        height: Tokens.t(5)
         rotation: 45
         color: Colours.hazard
     }
@@ -106,8 +106,8 @@ FocusScope {
 
         visible: !root.selfNamed
         x: root.gutter
-        width: root.nameWidth - Tokens.s(6)
-        height: root.tall ? Tokens.s(28) : root.height
+        width: root.nameWidth - Tokens.t(6)
+        height: root.tall ? Tokens.t(28) : root.height
         text: root.fd.label
         color: nameHover.hovered ? Colours.bright : Colours.text
         font.pixelSize: Tokens.font.small
@@ -213,7 +213,7 @@ FocusScope {
                 id: slider
 
                 focus: true
-                width: Math.min(Tokens.s(260), parent.width - readout.width - Tokens.s(10))
+                width: Math.min(Tokens.t(260), parent.width - readout.width - Tokens.t(10))
                 enabled: !root.locked
                 from: root.fd.min
                 to: root.fd.max
@@ -225,11 +225,11 @@ FocusScope {
             Display {
                 id: readout
 
-                x: slider.width + Tokens.s(10)
+                x: slider.width + Tokens.t(10)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Tokens.s(58)
-                height: Tokens.s(22)
-                padX: Tokens.s(6)
+                width: Tokens.t(58)
+                height: Tokens.t(22)
+                padX: Tokens.t(6)
                 padY: 0
 
                 Txt {
@@ -261,11 +261,11 @@ FocusScope {
                 onPicked: n => root.set(Number((Math.round(n / root.fd.step) * root.fd.step).toFixed(4)))
             }
             Display {
-                x: knob.width + Tokens.s(12)
+                x: knob.width + Tokens.t(12)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Tokens.s(58)
-                height: Tokens.s(22)
-                padX: Tokens.s(6)
+                width: Tokens.t(58)
+                height: Tokens.t(22)
+                padX: Tokens.t(6)
                 padY: 0
 
                 Txt {
@@ -278,7 +278,7 @@ FocusScope {
                 }
             }
             Txt {
-                x: knob.width + Tokens.s(80)
+                x: knob.width + Tokens.t(80)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !root.fd.percent
                 text: root.fd.min + " – " + root.fd.max
@@ -297,7 +297,7 @@ FocusScope {
                 id: field
 
                 focus: true
-                width: Math.min(Tokens.s(380), parent.width)
+                width: Math.min(Tokens.t(380), parent.width)
                 enabled: !root.locked
                 hint: root.fd.hint
                 value: String(root.value ?? "")
@@ -315,7 +315,7 @@ FocusScope {
                 id: combo
 
                 focus: true
-                width: Math.min(Tokens.s(300), parent.width)
+                width: Math.min(Tokens.t(300), parent.width)
                 enabled: !root.locked
                 options: root.fd.opts
                 free: root.fd.free ?? false
@@ -334,7 +334,7 @@ FocusScope {
                 id: combo
 
                 focus: true
-                width: Math.min(Tokens.s(300), parent.width)
+                width: Math.min(Tokens.t(300), parent.width)
                 enabled: !root.locked
                 options: root.ui.fonts
                 free: true
@@ -348,7 +348,7 @@ FocusScope {
         id: aRadio
 
         Flow {
-            spacing: Tokens.s(16)
+            spacing: Tokens.t(16)
 
             Repeater {
                 model: root.fd.opts
@@ -380,7 +380,7 @@ FocusScope {
                 id: lines
 
                 focus: true
-                width: Math.min(Tokens.s(460), parent.width)
+                width: Math.min(Tokens.t(460), parent.width)
             items: Array.isArray(root.value) ? root.value : []
             options: root.fd.opts ?? []
             ordered: root.fd.ordered ?? true
@@ -403,7 +403,7 @@ FocusScope {
                 id: pairs
 
                 focus: true
-                width: Math.min(Tokens.s(460), parent.width)
+                width: Math.min(Tokens.t(460), parent.width)
             map: root.value !== null && typeof root.value === "object" ? root.value : ({})
             keyLabel: root.fd.keyLabel
             valueLabel: root.fd.valueLabel

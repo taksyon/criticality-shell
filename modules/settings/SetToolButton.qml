@@ -11,10 +11,10 @@ T.ToolButton {
     property string glyph: ""
     property color tone: Colours.coolant
     property string tip: ""
-    property int size: 17
+    property int size: Tokens.ti(17)
 
-    implicitWidth: Tokens.s(28)
-    implicitHeight: Tokens.s(26)
+    implicitWidth: Tokens.t(28)
+    implicitHeight: Tokens.t(26)
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : 0.35

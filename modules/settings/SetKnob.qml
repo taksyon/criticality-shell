@@ -23,8 +23,8 @@ T.Dial {
     onPressedChanged: sync()
     onMoved: picked(value)
 
-    implicitWidth: Tokens.s(64)
-    implicitHeight: Tokens.s(64)
+    implicitWidth: Tokens.t(64)
+    implicitHeight: Tokens.t(64)
     snapMode: T.Dial.SnapAlways
     inputMode: T.Dial.Vertical
     hoverEnabled: true
@@ -33,8 +33,8 @@ T.Dial {
     opacity: enabled ? 1 : 0.45
 
     background: Item {
-        implicitWidth: Tokens.s(64)
-        implicitHeight: Tokens.s(64)
+        implicitWidth: Tokens.t(64)
+        implicitHeight: Tokens.t(64)
 
         // the scale: 21 ticks over the knob's 280 degrees
         Repeater {
@@ -54,14 +54,14 @@ T.Dial {
                 Rectangle {
                     width: tick.index % 5 === 0 ? 2 : 1
                     x: -width / 2
-                    height: tick.index % 5 === 0 ? Tokens.s(6) : Tokens.s(4)
+                    height: tick.index % 5 === 0 ? Tokens.t(6) : Tokens.t(4)
                     color: tick.lit ? root.tone : Colours.overlay0
                 }
             }
         }
         Rectangle {
             anchors.centerIn: parent
-            width: parent.width - Tokens.s(18)
+            width: parent.width - Tokens.t(18)
             height: width
             radius: width / 2
             color: root.pressed ? Colours.surface1 : Colours.surface0
@@ -70,7 +70,7 @@ T.Dial {
 
             Rectangle {
                 anchors.centerIn: parent
-                width: parent.width - Tokens.s(10)
+                width: parent.width - Tokens.t(10)
                 height: width
                 radius: width / 2
                 color: Colours.base
@@ -86,12 +86,12 @@ T.Dial {
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
         width: 2
-        height: root.height - Tokens.s(20)
+        height: root.height - Tokens.t(20)
         rotation: root.angle
 
         Rectangle {
             width: 2
-            height: Tokens.s(12)
+            height: Tokens.t(12)
             color: root.tone
         }
     }

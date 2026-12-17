@@ -7,10 +7,12 @@ import Quickshell.Io
 import Criticality
 import qs.config
 
-// The glyph register's two tables: emoji (assets/emoji.tsv, built by
+// The glyph register's three tables: emoji (assets/emoji.tsv, built by
 // tools/gen-emoji.py from Unicode's emoji list and CLDR's keywords) and
 // Unicode symbols (assets/symbols.tsv, tools/gen-symbols.py: arrows, maths,
-// Greek, currency, box drawing, ...). For each, the search over it and the
+// Greek, currency, box drawing, ...), and the glyphs Nerd Fonts adds to a
+// font (assets/nerd.tsv, tools/gen-nerd.py: logos, devicons, Material
+// Design, ...; they only show where the font is a Nerd Font). For each, the search over it and the
 // ones used lately; with the skin tone and which table was open last, kept
 // in $XDG_STATE_HOME/criticality/emoji.json. Then putting the pick where
 // it's wanted: on the clipboard and, with emoji.type, pasted into the window
@@ -29,11 +31,18 @@ Singleton {
         kind: "symbols"
         path: Assets.dir + "/symbols.tsv"
     }
+    readonly property Register nerd: Register {
+        kind: "nerd"
+        path: Assets.dir + "/nerd.tsv"
+    }
+    readonly property var modes: ["emoji", "symbols", "nerd"]
+    // the face the Nerd Fonts table is drawn in: the bundled one
+    readonly property string nerdFamily: "Hack Nerd Font Propo"
     // the table the picker opens on: the one used last
     property string mode: "emoji"
 
     function register(m: string): Register {
-        return m === "symbols" ? symbols : emoji;
+        return m === "symbols" ? symbols : m === "nerd" ? nerd : emoji;
     }
 
     // the skin tone for emoji that take one: 0 none (yellow), 1-5 light..dark
@@ -84,7 +93,7 @@ Singleton {
     }
 
     function setMode(m: string): void {
-        mode = m === "symbols" ? "symbols" : "emoji";
+        mode = modes.includes(m) ? m : "emoji";
         save();
     }
 
@@ -92,6 +101,7 @@ Singleton {
         store.setText(JSON.stringify({
             recent: emoji.recent,
             symbols: symbols.recent,
+            nerd: nerd.recent,
             tone: tone,
             mode: mode
         }));
@@ -108,10 +118,11 @@ Singleton {
                 const strings = a => Array.isArray(a) ? a.filter(x => typeof x === "string").slice(0, root.recentMax) : [];
                 root.emoji.recent = strings(json?.recent);
                 root.symbols.recent = strings(json?.symbols);
+                root.nerd.recent = strings(json?.nerd);
                 if (typeof json?.tone === "number")
                     root.tone = Math.max(0, Math.min(5, json.tone));
-                if (json?.mode === "symbols")
-                    root.mode = "symbols";
+                if (root.modes.includes(json?.mode))
+                    root.mode = json.mode;
             } catch (err) {
                 Logger.warn("emoji", `can't read ${path}: ${err}`);
             }

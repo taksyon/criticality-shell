@@ -831,9 +831,13 @@ the pointer is on it, to say which is which.
 
 The glyph register comes up out of the bottom frame where the launcher does,
 with the global shortcut `criticality:emoji` or
-`crit-shell ipc call emoji toggle`. It holds two tables, EMOJI and SYMBOLS
+`crit-shell ipc call emoji toggle`. It holds three tables, EMOJI, SYMBOLS and NF
 (Ctrl+Tab switches), and opens on the one you used last;
-`criticality:symbols` or `ipc call emoji symbols` opens it on the symbols.
+`criticality:symbols` or `ipc call emoji symbols` opens it on the symbols,
+`ipc call emoji nerd` on NF. NF is the glyphs
+[Nerd Fonts](https://www.nerdfonts.com) adds to a font (logos, devicons,
+Material Design, Font Awesome, ...), found by the class nerdfonts.com gives
+them (`nf-linux-nixos`); they only show where the text's font is a Nerd Font.
 Type to search by name or keyword (`lol`, `tada`, `us` for the flag,
 `infinity`, `rightwards`); the arrows pick, Tab jumps a group, and Enter
 puts the pick on the clipboard and pastes it into the window you were typing
@@ -847,6 +851,9 @@ it says how):
 
 - `assets/emoji.tsv` (`gen-emoji.py`): every fully-qualified emoji in
   Unicode 17 with CLDR's English keywords, drawn in Noto Color Emoji.
+- `assets/nerd.tsv` (`gen-nerd.py`): the 10,700 glyphs Nerd Fonts 3 adds,
+  in 14 sets with the logos first, named from its `glyphnames.json` (MIT),
+  and only those the bundled Hack Nerd Font has, which they're drawn in.
 - `assets/symbols.tsv` (`gen-symbols.py`): about 1,800 Unicode symbols in
   13 groups (arrows, maths, Greek, Latin letters with accents, currency,
   punctuation, letterlike, numbers and fractions, technical, box drawing,
@@ -1374,6 +1381,7 @@ crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open
 crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
 crit-shell ipc call panels dismiss      # put away what's out (cheatsheet first, then calendar, then panels, tool rack, screenshot preview); says closed or none
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
+crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys

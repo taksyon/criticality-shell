@@ -9,15 +9,15 @@ T.ToolTip {
     id: tip
 
     // (never wider than this: a long one wraps)
-    property real wide: Tokens.s(340)
+    property real wide: Tokens.t(340)
 
     x: 0
-    y: (parent?.height ?? 0) + Tokens.s(6)
+    y: (parent?.height ?? 0) + Tokens.t(6)
     implicitWidth: Math.min(wide, probe.implicitWidth + leftPadding + rightPadding + 1)
     implicitHeight: body.implicitHeight + topPadding + bottomPadding
-    padding: Tokens.s(7)
-    leftPadding: Tokens.s(9)
-    rightPadding: Tokens.s(9)
+    padding: Tokens.t(7)
+    leftPadding: Tokens.t(9)
+    rightPadding: Tokens.t(9)
     // Shown by `want`, not `visible`: the wait is counted here, and what is
     // wanted is looked at again when it is over, and while the tip is up.
     // (Left to the template's own delay, a tip whose pointer had already
@@ -57,7 +57,7 @@ T.ToolTip {
     // and never for long
     timeout: 12000
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
-    margins: Tokens.s(6)
+    margins: Tokens.t(6)
 
     Txt {
         id: probe

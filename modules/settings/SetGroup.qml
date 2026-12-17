@@ -13,13 +13,13 @@ T.GroupBox {
 
     implicitWidth: Math.max(implicitBackgroundWidth, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    padding: Tokens.s(14)
-    topPadding: Tokens.s(22)
-    bottomPadding: Tokens.s(12)
+    padding: Tokens.t(14)
+    topPadding: Tokens.t(22)
+    bottomPadding: Tokens.t(12)
 
     label: Item {
-        x: Tokens.s(12)
-        width: name.implicitWidth + Tokens.s(12)
+        x: Tokens.t(12)
+        width: name.implicitWidth + Tokens.t(12)
         height: name.implicitHeight
 
         Rectangle {
@@ -31,7 +31,7 @@ T.GroupBox {
         Txt {
             id: name
 
-            x: Tokens.s(6)
+            x: Tokens.t(6)
             text: root.title
             label: true
             color: root.tone

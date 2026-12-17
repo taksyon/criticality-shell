@@ -12,13 +12,13 @@ T.MenuBar {
     id: root
 
     implicitWidth: contentItem.implicitWidth
-    implicitHeight: Tokens.s(26)
+    implicitHeight: Tokens.t(26)
 
     delegate: T.MenuBarItem {
         id: item
 
-        implicitWidth: name.implicitWidth + Tokens.s(12) * 2
-        implicitHeight: Tokens.s(26)
+        implicitWidth: name.implicitWidth + Tokens.t(12) * 2
+        implicitHeight: Tokens.t(26)
         hoverEnabled: true
         focusPolicy: Qt.TabFocus
         // (the template leaves the last one highlighted after Escape)

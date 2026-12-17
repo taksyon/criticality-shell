@@ -13,8 +13,8 @@ T.SplitView {
     handle: Rectangle {
         id: grip
 
-        implicitWidth: Tokens.s(7)
-        implicitHeight: Tokens.s(7)
+        implicitWidth: Tokens.t(7)
+        implicitHeight: Tokens.t(7)
         color: T.SplitHandle.pressed ? Colours.surface1 : T.SplitHandle.hovered ? Colours.surface0 : Colours.crust
 
         Column {

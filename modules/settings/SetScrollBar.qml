@@ -7,16 +7,16 @@ import qs.services
 T.ScrollBar {
     id: root
 
-    implicitWidth: orientation === Qt.Vertical ? Tokens.s(10) : Tokens.s(40)
-    implicitHeight: orientation === Qt.Vertical ? Tokens.s(40) : Tokens.s(10)
+    implicitWidth: orientation === Qt.Vertical ? Tokens.t(10) : Tokens.t(40)
+    implicitHeight: orientation === Qt.Vertical ? Tokens.t(40) : Tokens.t(10)
     padding: 2
     minimumSize: 0.08
     hoverEnabled: true
     visible: policy === T.ScrollBar.AlwaysOn || (policy !== T.ScrollBar.AlwaysOff && size < 1)
 
     contentItem: Rectangle {
-        implicitWidth: Tokens.s(6)
-        implicitHeight: Tokens.s(6)
+        implicitWidth: Tokens.t(6)
+        implicitHeight: Tokens.t(6)
         color: root.pressed ? Colours.coolant : root.hovered ? Colours.overlay1 : Colours.surface2
     }
     background: Rectangle {

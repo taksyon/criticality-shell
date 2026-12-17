@@ -21,9 +21,12 @@ Item {
     required property real thickness
 
     property bool isOpen: false
-    // the table on show: "emoji" or "symbols"
+    // the table on show: "emoji", "symbols" or "nerd" (Nerd Fonts' glyphs)
     readonly property string mode: Emoji.mode
-    readonly property bool symbols: mode === "symbols"
+    // not emoji: one colour, drawn in a text face, groups keyed by a glyph
+    readonly property bool symbols: mode !== "emoji"
+    readonly property bool nerd: mode === "nerd"
+    readonly property string face: nerd ? Emoji.nerdFamily : symbols ? Tokens.font.sans : Emoji.fontFamily
     readonly property var reg: Emoji.register(mode)
     readonly property alias hitbox: clipper
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
@@ -313,7 +316,7 @@ Item {
                             text: "EMOJI"
                             fontSize: Tokens.font.tiny
                             latch: true
-                            lit: !root.symbols
+                            lit: root.mode === "emoji"
                             lamp: Colours.uranium
                             onClicked: root.setMode("emoji")
                         }
@@ -323,9 +326,19 @@ Item {
                             text: "SYMBOLS"
                             fontSize: Tokens.font.tiny
                             latch: true
-                            lit: root.symbols
+                            lit: root.mode === "symbols"
                             lamp: Colours.uranium
                             onClicked: root.setMode("symbols")
+                        }
+                        Key {
+                            width: Tokens.s(44)
+                            height: Tokens.s(26)
+                            text: "NF"
+                            fontSize: Tokens.font.tiny
+                            latch: true
+                            lit: root.nerd
+                            lamp: Colours.uranium
+                            onClicked: root.setMode("nerd")
                         }
                     }
                 }
@@ -397,7 +410,7 @@ Item {
                             if (event.key === Qt.Key_Escape)
                                 root.close();
                             else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
-                                root.setMode(root.symbols ? "emoji" : "symbols");
+                                root.setMode(Emoji.modes[(Emoji.modes.indexOf(root.mode) + (shift ? Emoji.modes.length - 1 : 1)) % Emoji.modes.length]);
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 root.pick(grid.currentIndex, !shift);
                             else if (event.key === Qt.Key_Right || (ctrl && event.key === Qt.Key_L))
@@ -603,7 +616,7 @@ Item {
                         width: Tokens.s(34)
                         horizontalAlignment: Text.AlignHCenter
                         text: footer.current ? Emoji.shown(footer.current) : ""
-                        font.family: root.symbols ? Tokens.font.sans : Emoji.fontFamily
+                        font.family: root.face
                         // (with the box, as the glyphs in the cells go with theirs)
                         font.pixelSize: Tokens.s(26)
                         color: Colours.bright
@@ -686,7 +699,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: cellItem.modelData ? Emoji.shown(cellItem.modelData) : ""
-            font.family: root.symbols ? Tokens.font.sans : Emoji.fontFamily
+            font.family: root.face
             font.pixelSize: Math.round(root.cell * (root.symbols ? 0.5 : 0.56))
             color: cellItem.current ? Colours.bright : Colours.text
         }

@@ -11,8 +11,8 @@ T.ProgressBar {
     property color tone: Colours.coolant
     property int cells: 20
 
-    implicitWidth: Tokens.s(120)
-    implicitHeight: Tokens.s(8)
+    implicitWidth: Tokens.t(120)
+    implicitHeight: Tokens.t(8)
 
     contentItem: RodBar {
         value: root.position

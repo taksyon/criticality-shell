@@ -4,9 +4,9 @@ import qs.config
 import qs.services
 
 T.MenuSeparator {
-    implicitWidth: Tokens.s(250)
-    implicitHeight: Tokens.s(9)
-    padding: Tokens.s(4)
+    implicitWidth: Tokens.t(250)
+    implicitHeight: Tokens.t(9)
+    padding: Tokens.t(4)
 
     contentItem: Rectangle {
         implicitHeight: 1

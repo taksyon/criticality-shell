@@ -153,7 +153,7 @@ Item {
             required property int index
 
             width: list.width
-            height: Tokens.s(22)
+            height: Tokens.t(22)
 
             MouseArea {
                 anchors.fill: parent
@@ -173,7 +173,7 @@ Item {
                 Rectangle {
                     required property int index
 
-                    x: Tokens.s(13) + index * Tokens.s(14)
+                    x: Tokens.t(13) + index * Tokens.t(14)
                     width: 1
                     height: node.height
                     color: Colours.displayGrid
@@ -182,17 +182,17 @@ Item {
             Icon {
                 id: twist
 
-                x: Tokens.s(5) + node.modelData.depth * Tokens.s(14)
+                x: Tokens.t(5) + node.modelData.depth * Tokens.t(14)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !node.modelData.leaf
                 text: root.open[node.modelData.path] ? "expand_more" : "chevron_right"
-                size: 15
+                size: Tokens.ti(15)
                 color: Colours.displayLabel
             }
             Txt {
                 id: name
 
-                x: Tokens.s(22) + node.modelData.depth * Tokens.s(14)
+                x: Tokens.t(22) + node.modelData.depth * Tokens.t(14)
                 height: parent.height
                 text: node.modelData.name
                 color: node.modelData.changed ? Colours.displayHazard : node.modelData.leaf ? Colours.displayText : Colours.displayLabel
@@ -201,9 +201,9 @@ Item {
             }
             Txt {
                 anchors.left: name.right
-                anchors.leftMargin: Tokens.s(8)
+                anchors.leftMargin: Tokens.t(8)
                 anchors.right: parent.right
-                anchors.rightMargin: Tokens.s(12)
+                anchors.rightMargin: Tokens.t(12)
                 height: parent.height
                 text: node.modelData.text
                 color: Colours.displayLabel

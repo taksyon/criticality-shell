@@ -10,15 +10,15 @@ T.RadioButton {
 
     property color tone: Colours.hazard
 
-    implicitWidth: indicator.width + Tokens.s(7) + legend.implicitWidth
-    implicitHeight: Tokens.s(22)
+    implicitWidth: indicator.width + Tokens.t(7) + legend.implicitWidth
+    implicitHeight: Tokens.t(22)
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45
 
     indicator: Rectangle {
-        width: Tokens.s(16)
-        height: Tokens.s(16)
+        width: Tokens.t(16)
+        height: Tokens.t(16)
         radius: width / 2
         y: Math.round((root.height - height) / 2)
         color: Colours.crust
@@ -27,8 +27,8 @@ T.RadioButton {
 
         Rectangle {
             anchors.centerIn: parent
-            width: Tokens.s(8)
-            height: Tokens.s(8)
+            width: Tokens.t(8)
+            height: Tokens.t(8)
             radius: width / 2
             visible: root.checked
             color: root.tone
@@ -41,7 +41,7 @@ T.RadioButton {
     contentItem: Txt {
         id: legend
 
-        leftPadding: root.indicator.width + Tokens.s(7)
+        leftPadding: root.indicator.width + Tokens.t(7)
         text: root.text
         color: root.checked ? Colours.bright : Colours.text
         font.pixelSize: Tokens.font.small

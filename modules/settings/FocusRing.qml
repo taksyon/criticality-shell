@@ -8,7 +8,7 @@ Rectangle {
     property bool on: false
 
     anchors.fill: parent
-    anchors.margins: -Tokens.s(3)
+    anchors.margins: -Tokens.t(3)
     visible: on
     color: "transparent"
     border.width: 1

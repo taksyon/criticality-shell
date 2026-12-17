@@ -30,8 +30,8 @@ T.Slider {
     onMoved: if (!settle || !pressed)
         picked(value)
 
-    implicitWidth: Tokens.s(200)
-    implicitHeight: Tokens.s(24)
+    implicitWidth: Tokens.t(200)
+    implicitHeight: Tokens.t(24)
     snapMode: T.Slider.SnapAlways
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
@@ -42,7 +42,7 @@ T.Slider {
         x: root.leftPadding
         y: root.topPadding + Math.round((root.availableHeight - height) / 2)
         width: root.availableWidth
-        height: Tokens.s(8)
+        height: Tokens.t(8)
 
         Rectangle {
             anchors.fill: parent
@@ -68,7 +68,7 @@ T.Slider {
                 x: Math.round(index * (parent.width - 1) / 10)
                 y: parent.height + 2
                 width: 1
-                height: index % 5 === 0 ? Tokens.s(4) : 2
+                height: index % 5 === 0 ? Tokens.t(4) : 2
                 color: Colours.engraving
             }
         }
@@ -76,8 +76,8 @@ T.Slider {
     handle: Rectangle {
         x: root.leftPadding + Math.round(root.visualPosition * (root.availableWidth - width))
         y: root.topPadding + Math.round((root.availableHeight - height) / 2)
-        width: Tokens.s(10)
-        height: Tokens.s(20)
+        width: Tokens.t(10)
+        height: Tokens.t(20)
         color: root.pressed ? Colours.surface2 : Colours.surface1
         border.width: 1
         border.color: root.pressed || root.visualFocus ? root.tone : Colours.overlay0

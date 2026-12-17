@@ -46,6 +46,18 @@ Singleton {
     function s(n: real): real {
         return ui === 1 ? n : Math.round(n * ui);
     }
+    // A length that goes with the text and not with the plates: n at the
+    // font scale, whole. For a window of forms (the settings), where a box
+    // is sized by the words in it, so the two must grow together at every
+    // scale and not only past uiLo and uiHi.
+    function t(n: real): real {
+        return font.scale === 1 ? n : Math.round(n * font.scale);
+    }
+    // an Icon's `size` (which Icon takes at the UI scale) for one that goes
+    // with the text
+    function ti(n: real): int {
+        return Math.round(n * font.scale / ui);
+    }
     // the same, not rounded: for drawing maths (centres, radii, path points)
     function sf(n: real): real {
         return n * ui;

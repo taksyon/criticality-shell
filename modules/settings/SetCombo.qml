@@ -54,10 +54,10 @@ T.ComboBox {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45
-    implicitWidth: Tokens.s(220)
-    implicitHeight: Tokens.s(26)
-    leftPadding: Tokens.s(8)
-    rightPadding: Tokens.s(24)
+    implicitWidth: Tokens.t(220)
+    implicitHeight: Tokens.t(26)
+    leftPadding: Tokens.t(8)
+    rightPadding: Tokens.t(24)
 
     delegate: T.ItemDelegate {
         id: option
@@ -66,9 +66,9 @@ T.ComboBox {
         required property int index
 
         width: ListView.view?.width ?? 0
-        implicitHeight: Tokens.s(24)
-        leftPadding: Tokens.s(8)
-        rightPadding: Tokens.s(8)
+        implicitHeight: Tokens.t(24)
+        leftPadding: Tokens.t(8)
+        rightPadding: Tokens.t(8)
         hoverEnabled: true
         highlighted: root.highlightedIndex === index
 
@@ -85,10 +85,10 @@ T.ComboBox {
     }
 
     indicator: Icon {
-        x: root.width - width - Tokens.s(5)
+        x: root.width - width - Tokens.t(5)
         y: Math.round((root.height - height) / 2)
         text: "unfold_more"
-        size: 15
+        size: Tokens.ti(15)
         color: root.popup.visible ? Colours.displayCoolant : Colours.displayLabel
     }
 
@@ -125,9 +125,9 @@ T.ComboBox {
     popup: T.Popup {
         y: root.height + 2
         width: root.width
-        height: Math.min(contentItem.implicitHeight + 2, Tokens.s(24) * 9 + 2)
+        height: Math.min(contentItem.implicitHeight + 2, Tokens.t(24) * 9 + 2)
         padding: 1
-        margins: Tokens.s(6)
+        margins: Tokens.t(6)
 
         contentItem: ListView {
             id: list

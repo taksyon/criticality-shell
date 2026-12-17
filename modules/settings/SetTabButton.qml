@@ -15,8 +15,8 @@ T.TabButton {
     property string note: ""
     property color tone: Colours.coolant
 
-    implicitWidth: vertical ? Tokens.s(180) : face.implicitWidth + Tokens.s(14) * 2
-    implicitHeight: vertical ? Tokens.s(30) : Tokens.s(28)
+    implicitWidth: vertical ? Tokens.t(180) : face.implicitWidth + Tokens.t(14) * 2
+    implicitHeight: vertical ? Tokens.t(30) : Tokens.t(28)
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
 
@@ -24,15 +24,15 @@ T.TabButton {
         Row {
             id: face
 
-            x: root.vertical ? Tokens.s(12) : Math.round((parent.width - width) / 2)
+            x: root.vertical ? Tokens.t(12) : Math.round((parent.width - width) / 2)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.s(8)
+            spacing: Tokens.t(8)
 
             Icon {
                 visible: root.glyph !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.glyph
-                size: 16
+                size: Tokens.ti(16)
                 fill: root.checked ? 1 : 0
                 color: root.checked ? root.tone : root.hovered ? Colours.text : Colours.label
             }
@@ -49,7 +49,7 @@ T.TabButton {
         Txt {
             visible: root.vertical && root.note !== ""
             anchors.right: parent.right
-            anchors.rightMargin: Tokens.s(8)
+            anchors.rightMargin: Tokens.t(8)
             anchors.verticalCenter: parent.verticalCenter
             text: root.note
             color: Colours.hazard
@@ -63,7 +63,7 @@ T.TabButton {
             visible: root.checked
             x: 0
             y: root.vertical ? 0 : parent.height - height
-            width: root.vertical ? Tokens.s(3) : parent.width
+            width: root.vertical ? Tokens.t(3) : parent.width
             height: root.vertical ? parent.height : 2
             color: root.tone
         }

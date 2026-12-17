@@ -31,10 +31,10 @@ T.TextField {
             event.accepted = false;
     }
 
-    implicitHeight: Tokens.s(26)
-    implicitWidth: Tokens.s(220)
-    leftPadding: Tokens.s(8)
-    rightPadding: Tokens.s(8)
+    implicitHeight: Tokens.t(26)
+    implicitWidth: Tokens.t(220)
+    leftPadding: Tokens.t(8)
+    rightPadding: Tokens.t(8)
     color: enabled ? Colours.displayText : Colours.displayLabel
     selectionColor: Colours.coolant
     selectedTextColor: Colours.crust

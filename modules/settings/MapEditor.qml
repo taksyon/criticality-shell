@@ -22,7 +22,7 @@ Item {
 
     readonly property var keys: Object.keys(map)
     property int current: -1
-    readonly property real rowHeight: Tokens.s(24)
+    readonly property real rowHeight: Tokens.t(24)
 
     function put(k: string, v: string): void {
         if (k === "")
@@ -45,8 +45,8 @@ Item {
         valueField.text = String(map[keys[row]]);
     }
 
-    implicitWidth: Tokens.s(300)
-    implicitHeight: header.height + frame.height + Tokens.s(5) + editor.height
+    implicitWidth: Tokens.t(300)
+    implicitHeight: header.height + frame.height + Tokens.t(5) + editor.height
     opacity: enabled ? 1 : 0.45
 
     C.HorizontalHeaderView {
@@ -64,14 +64,14 @@ Item {
             required property string modelData
             required property int index
 
-            implicitHeight: Tokens.s(22)
-            implicitWidth: Tokens.s(40)
+            implicitHeight: Tokens.t(22)
+            implicitWidth: Tokens.t(40)
             color: Colours.surface0
             border.width: 1
             border.color: Colours.edge
 
             Txt {
-                x: Tokens.s(8)
+                x: Tokens.t(8)
                 height: parent.height
                 text: section.modelData
                 label: true
@@ -94,7 +94,7 @@ Item {
 
         Txt {
             visible: root.keys.length === 0
-            x: Tokens.s(8)
+            x: Tokens.t(8)
             height: parent.height
             text: "empty"
             color: Colours.displayLabel
@@ -150,8 +150,8 @@ Item {
                     color: Colours.displayCoolant
                 }
                 Txt {
-                    x: Tokens.s(8)
-                    width: parent.width - Tokens.s(12)
+                    x: Tokens.t(8)
+                    width: parent.width - Tokens.t(12)
                     height: parent.height
                     text: cell.display
                     color: cell.column === 0 ? Colours.displayLabel : Colours.displayText
@@ -172,9 +172,9 @@ Item {
     Row {
         id: editor
 
-        y: header.height + frame.height + Tokens.s(5)
+        y: header.height + frame.height + Tokens.t(5)
         width: parent.width
-        spacing: Tokens.s(4)
+        spacing: Tokens.t(4)
 
         SetField {
             id: keyField

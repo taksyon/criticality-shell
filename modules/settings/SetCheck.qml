@@ -10,15 +10,15 @@ T.CheckBox {
 
     property color tone: Colours.coolant
 
-    implicitWidth: indicator.width + Tokens.s(8) + legend.implicitWidth
-    implicitHeight: Math.max(Tokens.s(22), legend.implicitHeight + Tokens.s(4))
+    implicitWidth: indicator.width + Tokens.t(8) + legend.implicitWidth
+    implicitHeight: Math.max(Tokens.t(22), legend.implicitHeight + Tokens.t(4))
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45
 
     indicator: Rectangle {
-        width: Tokens.s(16)
-        height: Tokens.s(16)
+        width: Tokens.t(16)
+        height: Tokens.t(16)
         y: Math.round((root.height - height) / 2)
         color: root.down ? Colours.surface0 : Colours.crust
         border.width: 1
@@ -28,7 +28,7 @@ T.CheckBox {
             anchors.centerIn: parent
             visible: root.checked
             text: "check"
-            size: 14
+            size: Tokens.ti(14)
             color: root.tone
         }
         FocusRing {
@@ -38,7 +38,7 @@ T.CheckBox {
     contentItem: Txt {
         id: legend
 
-        leftPadding: root.indicator.width + Tokens.s(8)
+        leftPadding: root.indicator.width + Tokens.t(8)
         text: root.text
         color: root.hovered ? Colours.bright : Colours.text
         font.pixelSize: Tokens.font.small

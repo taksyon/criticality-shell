@@ -66,6 +66,7 @@ COMMANDS
                                 emoji, clipboard, cheatsheet, calc, keys
     emoji toggle|open|close     the emoji picker
     emoji symbols               the picker, on the Unicode symbols
+    emoji nerd                  the picker, on the Nerd Fonts glyphs
     calc toggle|open|close      the calculator
     cheatsheet toggle|open|close  the keybind cheatsheet
     settings toggle|open|close  the settings window

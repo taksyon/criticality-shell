@@ -10,8 +10,8 @@ T.TabBar {
 
     property bool vertical: false
 
-    implicitWidth: Tokens.s(180)
-    implicitHeight: vertical ? contentHeight : Tokens.s(28)
+    implicitWidth: Tokens.t(180)
+    implicitHeight: vertical ? contentHeight : Tokens.t(28)
     spacing: vertical ? 1 : 0
 
     Keys.onUpPressed: event => {

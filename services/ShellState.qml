@@ -238,7 +238,7 @@ Singleton {
         onPressed: root.controlsRequested(true)
     }
 
-    // criticality-shell ipc call emoji toggle | open | close | symbols
+    // criticality-shell ipc call emoji toggle | open | close | symbols | nerd
     IpcHandler {
         target: "emoji"
 
@@ -251,6 +251,10 @@ Singleton {
         // open (or switch to) the Unicode symbols; again to close
         function symbols(): void {
             root.emojiRequested(true, "symbols");
+        }
+        // the same for the Nerd Fonts glyphs
+        function nerd(): void {
+            root.emojiRequested(true, "nerd");
         }
         function close(): void {
             root.emojiCloseRequested();
