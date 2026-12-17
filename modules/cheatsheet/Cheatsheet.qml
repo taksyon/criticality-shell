@@ -44,81 +44,42 @@ PanelWindow {
     // a tab colour per section, round the lamps
     readonly property list<color> tabs: [Colours.accent, Colours.hazard, Colours.coolant, Colours.uranium, Colours.ion, Colours.blue, Colours.peach]
 
-    // The sections zoom the way a browser's pinch does: the card is
-    // magnified round the pointer, never laid out again. The columns stay
-    // as they were at life size, so nothing moves about. While the fingers
-    // move it is only scaled (smooth); once they rest it is drawn again at
-    // that size, the same picture made sharp.
-    //
-    // `zoom`: the size the sections are drawn at; `gesture`: the size being
-    // zoomed to (0 when not zooming), shown by scaling what's drawn
+    // The sections zoom the way a browser's pinch does: what is laid out
+    // at life size is magnified round the pointer, and never laid out
+    // again, so nothing moves about or rewraps. Zoomed in, it scrolls both
+    // ways. The type on the sections is drawn from outlines (curve
+    // rendering), so it stays sharp at any size without being redrawn.
     readonly property real zoom: ShellState.cheatsheetZoom
-    property real gesture: 0
-    readonly property real shownZoom: gesture > 0 ? gesture : zoom
-    readonly property real magnify: shownZoom / zoom
+    readonly property real magnify: zoom
+    readonly property int textRender: Text.CurveRendering
 
     function close(): void {
         ShellState.cheatsheetOpen = false;
     }
 
-    // a length on the sections, at the zoom and the UI scale
+    // a length on the sections, at the UI scale (the zoom only magnifies)
     function sz(n: real): int {
-        return Math.round(n * zoom * Tokens.ui);
+        return Math.round(n * Tokens.ui);
     }
 
-    // type on the sections, at the zoom alone: it carries fontScale already
-    // (and an Icon's size, which Icon scales itself)
+    // type on the sections: it carries fontScale already (and an Icon's
+    // size, which Icon scales itself)
     function fz(n: real): int {
-        return Math.round(n * zoom);
+        return Math.round(n);
     }
 
     // zoom to `to`, keeping the point `at` (on the body) where it is
     function zoomTo(to: real, at: point): void {
-        const cur = shownZoom;
+        const cur = zoom;
         const z = Math.max(0.6, Math.min(3, to));
         const lx = (body.contentX + at.x - columns.x) / cur;
         const ly = (body.contentY + at.y) / cur;
-        gesture = z;
+        ShellState.cheatsheetZoom = z;
         body.contentX = Math.max(0, Math.min(body.contentWidth - body.width, lx * z - at.x));
         body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, ly * z - at.y));
-        settle.restart();
     }
     function zoomBy(step: real): void {
-        zoomTo(step === 0 ? 1 : shownZoom + step, Qt.point(body.width / 2, body.height / 2));
-    }
-
-    // the fingers have rested: draw it at that size
-    Timer {
-        id: settle
-
-        interval: 160
-        onTriggered: {
-            if (root.gesture <= 0)
-                return;
-            const x = body.contentX, y = body.contentY;
-            ShellState.cheatsheetZoom = root.gesture;
-            root.gesture = 0;
-            // (where it was: the columns are laid out again at the new
-            // size only on the next frame, so not clamped to the old one)
-            body.contentX = x;
-            body.contentY = y;
-            hold.x = x;
-            hold.y = y;
-            hold.restart();
-        }
-    }
-    // and again once they have been, in case the view was pulled back
-    Timer {
-        id: hold
-
-        property real x
-        property real y
-
-        interval: 30
-        onTriggered: {
-            body.contentX = Math.max(0, Math.min(body.contentWidth - body.width, x));
-            body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, y));
-        }
+        zoomTo(step === 0 ? 1 : zoom + step, Qt.point(body.width / 2, body.height / 2));
     }
 
     function itemText(sec: var, it: var): string {
@@ -379,10 +340,10 @@ PanelWindow {
                     spacing: Tokens.s(8)
 
                     Txt {
-                        visible: Math.round(root.shownZoom * 100) !== 100
+                        visible: Math.round(root.zoom * 100) !== 100
                         anchors.verticalCenter: parent.verticalCenter
                         rightPadding: Tokens.s(6)
-                        text: "ZOOM " + Math.round(root.shownZoom * 100) + "%"
+                        text: "ZOOM " + Math.round(root.zoom * 100) + "%"
                         label: true
                         color: Colours.hazard
                         font.pixelSize: Tokens.font.tiny
@@ -418,7 +379,7 @@ PanelWindow {
             // (as many as fit at life size, four on the widest card: a zoom
             // only makes them bigger or smaller)
             readonly property int nCols: Math.max(1, Math.min(8, Math.floor(width / (360 * Tokens.ui))))
-            readonly property real colWidth: (width * root.zoom - (nCols - 1) * gap) / nCols
+            readonly property real colWidth: (width - (nCols - 1) * gap) / nCols
 
             x: Tokens.s(24)
             y: header.y + header.height + Tokens.s(14)
@@ -495,7 +456,7 @@ PanelWindow {
         // ---- zoom: a pinch (touchpad or screen), or Ctrl + scroll ----------
         PinchHandler {
             target: null
-            onScaleChanged: delta => root.zoomTo(root.shownZoom * delta, Qt.point(centroid.position.x - body.x, centroid.position.y - body.y))
+            onScaleChanged: delta => root.zoomTo(root.zoom * delta, Qt.point(centroid.position.x - body.x, centroid.position.y - body.y))
         }
         MouseArea {
             anchors.fill: parent
@@ -506,7 +467,7 @@ PanelWindow {
                     return;
                 }
                 // a notch is 10%; a touchpad's finer steps add up to the same
-                root.zoomTo(root.shownZoom * Math.pow(1.1, wheel.angleDelta.y / 120), Qt.point(wheel.x - body.x, wheel.y - body.y));
+                root.zoomTo(root.zoom * Math.pow(1.1, wheel.angleDelta.y / 120), Qt.point(wheel.x - body.x, wheel.y - body.y));
             }
         }
     }
@@ -546,6 +507,7 @@ PanelWindow {
                 height: root.sz(22)
 
                 Txt {
+                    renderType: root.textRender
                     anchors.verticalCenter: parent.verticalCenter
                     text: sec.modelData.title
                     color: Colours.text
@@ -554,6 +516,7 @@ PanelWindow {
                     font.capitalization: Font.AllUppercase
                 }
                 Txt {
+                    renderType: root.textRender
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: sec.modelData.items.length + (sec.modelData.kind === "gestures" ? " SIGNAL" : " CONTROL") + (sec.modelData.items.length === 1 ? "" : "S")
@@ -638,6 +601,8 @@ PanelWindow {
                     Txt {
                         id: desc
 
+                        renderType: root.textRender
+
                         anchors.left: chips.right
                         anchors.leftMargin: root.sz(10)
                         anchors.right: parent.right
@@ -691,6 +656,8 @@ PanelWindow {
         Txt {
             id: capText
 
+            renderType: cap.zoomed ? root.textRender : Text.NativeRendering
+
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -1
             text: parent.text
@@ -719,6 +686,7 @@ PanelWindow {
             spacing: root.sz(3)
 
             Icon {
+                renderType: root.textRender
                 visible: parent.parent.icon.length > 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.icon
@@ -726,6 +694,7 @@ PanelWindow {
                 color: parent.parent.colour
             }
             Txt {
+                renderType: root.textRender
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.text
                 color: parent.parent.colour

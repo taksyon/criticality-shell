@@ -516,7 +516,9 @@ Item {
 
         readonly property real rim: Tokens.s(8)
 
-        x: clipper.x + clipper.width - 1 - rim
+        // (from the plate's own edge, not its gussets', which brace it
+        // into the frame higher up)
+        x: clipper.x + 1 + root.gusset + root.bodyWidth - rim
         y: clipper.y + 1 + board.y + board.pagesY - Tokens.s(10)
         width: root.channelsShown
         height: chanPlate.height
@@ -546,7 +548,7 @@ Item {
             along: chanLoader.height + Tokens.s(14) * 2
             // as wide as there's room for between the plate and the
             // screen's edge (the list gives way: names elide, rods shorten)
-            out: Math.max(Tokens.s(300), Math.min(Tokens.s(452), root.width - (clipper.x + clipper.width) - root.thickness - Tokens.s(10))) + chanClip.rim
+            out: Math.max(Tokens.s(300), Math.min(Tokens.s(452), root.width - (clipper.x + 1 + root.gusset + root.bodyWidth) - root.thickness - Tokens.s(10))) + chanClip.rim
             accent: Colours.coolant
 
             // only while it's out: the list holds timers and hover state

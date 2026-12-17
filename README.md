@@ -1078,9 +1078,9 @@ The sections zoom from 60% to 300%: a two-finger pinch on the card (or a
 pinch on a touchscreen), Ctrl + scroll, or Ctrl with `+` and `-`; Ctrl+0
 is life size again. Like a browser's pinch, it magnifies round the pointer
 and follows the fingers smoothly, without laying the card out again: the
-columns stay put, and zoomed in, the card scrolls both ways. Once the
-fingers rest, it is drawn again at that size so the type is sharp. The
-zoom lasts until the shell restarts.
+columns stay put, no line rewraps, and zoomed in, the card scrolls both
+ways. The type on it is drawn from its outlines, so it is sharp at any
+size. The zoom lasts until the shell restarts.
 
 Over an open launcher or panel the card goes first: a click outside it, or
 `panels dismiss`, puts only the card away, and the next one the rest.
