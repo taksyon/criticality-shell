@@ -96,12 +96,12 @@ Panel {
     }
 
     ColumnLayout {
-        width: 340
-        spacing: 10
+        width: Tokens.s(340)
+        spacing: Tokens.s(10)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Tokens.s(10)
 
             Icon {
                 text: Network.icon
@@ -170,7 +170,7 @@ Panel {
                 readonly property bool asked: root.asking === modelData
 
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Tokens.s(4)
 
                 ListRow {
                     Layout.fillWidth: true
@@ -200,7 +200,7 @@ Panel {
                 // the key field
                 Item {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 10
+                    Layout.leftMargin: Tokens.s(10)
                     implicitHeight: keyColumn.implicitHeight
                     visible: entry.asked
 
@@ -208,21 +208,21 @@ Panel {
                         id: keyColumn
 
                         width: parent.width
-                        spacing: 4
+                        spacing: Tokens.s(4)
 
                         Row {
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Display {
                                 id: field
 
-                                width: keyColumn.width - 6 - 34 - 6 - 34
-                                height: 34
+                                width: keyColumn.width - Tokens.s(6) - Tokens.s(34) - Tokens.s(6) - Tokens.s(34)
+                                height: Tokens.s(34)
                                 padY: 0
 
                                 Item {
                                     width: field.width - field.padX * 2
-                                    height: 34
+                                    height: Tokens.s(34)
 
                                     Icon {
                                         id: keyIcon
@@ -236,7 +236,7 @@ Panel {
                                         id: keyInput
 
                                         anchors.left: keyIcon.right
-                                        anchors.leftMargin: 8
+                                        anchors.leftMargin: Tokens.s(8)
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         echoMode: reveal.lit ? TextInput.Normal : TextInput.Password
@@ -264,16 +264,16 @@ Panel {
                             Key {
                                 id: reveal
 
-                                width: 34
-                                height: 34
+                                width: Tokens.s(34)
+                                height: Tokens.s(34)
                                 latch: true
                                 icon: lit ? "visibility_off" : "visibility"
                                 iconSize: 16
                                 onClicked: lit = !lit
                             }
                             Key {
-                                width: 34
-                                height: 34
+                                width: Tokens.s(34)
+                                height: Tokens.s(34)
                                 icon: "arrow_forward"
                                 iconSize: 16
                                 lit: keyInput.text.length >= 8

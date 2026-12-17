@@ -37,7 +37,7 @@ Panel {
     }
 
     ColumnLayout {
-        width: Math.max(220, Math.min(340, widest.width + 70))
+        width: Math.max(Tokens.s(220), Math.min(Tokens.s(340), widest.width + Tokens.s(70)))
         spacing: 1
 
         TextMetrics {
@@ -71,7 +71,7 @@ Panel {
                     id: sep
 
                     Item {
-                        implicitHeight: 9
+                        implicitHeight: Tokens.s(9)
 
                         Divider {
                             anchors.verticalCenter: parent.verticalCenter
@@ -117,7 +117,7 @@ Panel {
         property bool hasChildren
         signal activate
 
-        implicitHeight: 30
+        implicitHeight: Tokens.s(30)
 
         Rectangle {
             anchors.fill: parent
@@ -127,19 +127,19 @@ Panel {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 8
+            anchors.leftMargin: Tokens.s(8)
+            anchors.rightMargin: Tokens.s(8)
+            spacing: Tokens.s(8)
 
             Item {
-                implicitWidth: 16
-                implicitHeight: 16
+                implicitWidth: Tokens.s(16)
+                implicitHeight: Tokens.s(16)
 
                 Rectangle {
                     visible: e.checkable
                     anchors.centerIn: parent
-                    width: 10
-                    height: 10
+                    width: Tokens.s(10)
+                    height: Tokens.s(10)
                     color: e.checked ? Colours.hazard : "transparent"
                     border.color: e.checked ? Colours.hazard : Colours.overlay0
                 }

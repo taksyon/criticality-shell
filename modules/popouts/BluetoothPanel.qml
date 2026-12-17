@@ -23,13 +23,27 @@ Panel {
     tag: root.adapter?.name ?? "NO ADAPTER"
     accent: Colours.blue
 
+    // a tool's row with the longest name on it, as ListRow lays one out:
+    // margins, icon, gap, text
+    readonly property real toolWidth: Tokens.s(10) * 3 + Tokens.s(17) + Math.ceil(toolName.advanceWidth)
+
+    TextMetrics {
+        id: toolName
+
+        text: "Send files…"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.body
+        font.weight: Font.Medium
+    }
+
     ColumnLayout {
-        width: 320
-        spacing: 10
+        // (wider when the tools need it: the text grows before the plates do)
+        width: Math.max(Tokens.s(320), Radios.blueman ? root.toolWidth * 2 + tools.columnSpacing : 0)
+        spacing: Tokens.s(10)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Tokens.s(8)
 
             Icon {
                 text: root.adapter?.enabled ? "bluetooth" : "bluetooth_disabled"
@@ -94,10 +108,12 @@ Panel {
             visible: Radios.blueman
         }
         GridLayout {
+            id: tools
+
             visible: Radios.blueman
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 4
+            columnSpacing: Tokens.s(4)
             rowSpacing: 2
 
             Tool {
@@ -131,7 +147,7 @@ Panel {
 
     component Tool: ListRow {
         Layout.fillWidth: true
-        Layout.preferredWidth: 158
+        Layout.preferredWidth: Tokens.s(158)
         accent: Colours.blue
     }
 }

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import qs.services
 import qs.components
 
@@ -15,7 +16,7 @@ Panel {
     accent: Colours.coolant
 
     ChannelsList {
-        width: 420
+        width: Tokens.s(420)
         back: true
         onGoBack: root.go("core")
     }

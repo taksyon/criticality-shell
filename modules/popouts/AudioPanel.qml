@@ -41,18 +41,18 @@ Item {
         id: fold
 
         // how far it stays tucked under the panel
-        readonly property real tuck: 10
+        readonly property real tuck: Tokens.s(10)
 
         x: main.width - width + root.shown
-        y: 14
-        width: 300
-        height: Math.max(main.height - 28, foldList.implicitHeight + 32)
+        y: Tokens.s(14)
+        width: Tokens.s(300)
+        height: Math.max(main.height - Tokens.s(28), foldList.implicitHeight + Tokens.s(32))
         visible: root.shown > 0
 
         CutBox {
             anchors.fill: parent
-            tr: 10
-            bl: 6
+            tr: Tokens.s(10)
+            bl: Tokens.s(6)
             color: Colours.mantle
             borderColor: Colours.edge
         }
@@ -60,7 +60,7 @@ Item {
         // the panel's shadow across its tucked edge
         Rectangle {
             x: fold.tuck
-            width: 14
+            width: Tokens.s(14)
             height: parent.height
             gradient: Gradient {
                 orientation: Gradient.Horizontal
@@ -72,10 +72,10 @@ Item {
         ColumnLayout {
             id: foldList
 
-            x: fold.tuck + 14
-            y: 14
-            width: fold.width - x - 14
-            spacing: 10
+            x: fold.tuck + Tokens.s(14)
+            y: Tokens.s(14)
+            width: fold.width - x - Tokens.s(14)
+            spacing: Tokens.s(10)
 
             Txt {
                 text: "INPUT DEVICE"
@@ -108,8 +108,8 @@ Item {
         accent: root.accent
 
         ColumnLayout {
-            width: 340
-            spacing: 12
+            width: Tokens.s(340)
+            spacing: Tokens.s(12)
 
             Channel {
                 Layout.fillWidth: true
@@ -177,11 +177,11 @@ Item {
             // the chevron: input devices out to the right, and back
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 24
+                Layout.preferredHeight: Tokens.s(24)
 
                 Txt {
                     anchors.right: chevron.left
-                    anchors.rightMargin: 8
+                    anchors.rightMargin: Tokens.s(8)
                     anchors.verticalCenter: parent.verticalCenter
                     text: "INPUT DEVICE" + (Audio.sources.length === 1 ? "" : "S")
                     label: true
@@ -196,13 +196,13 @@ Item {
 
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 24
-                    height: 24
+                    width: Tokens.s(24)
+                    height: Tokens.s(24)
 
                     CutBox {
                         anchors.fill: parent
-                        tl: 5
-                        br: 5
+                        tl: Tokens.s(5)
+                        br: Tokens.s(5)
                         color: chevron.hovered ? Colours.plateRaised : "transparent"
                         borderColor: root.inputsOpen || chevron.hovered ? Colours.coolant : Colours.edgeStrong
                     }
@@ -267,15 +267,15 @@ Item {
         }
 
         Layout.fillWidth: true
-        spacing: 4
+        spacing: Tokens.s(4)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Tokens.s(8)
 
             Item {
-                implicitWidth: 22
-                implicitHeight: 22
+                implicitWidth: Tokens.s(22)
+                implicitHeight: Tokens.s(22)
 
                 Image {
                     id: appImage
@@ -297,7 +297,7 @@ Item {
                 Rectangle {
                     visible: app.muted
                     anchors.centerIn: parent
-                    width: 26
+                    width: Tokens.s(26)
                     height: 2
                     rotation: -45
                     color: Colours.accent
@@ -337,7 +337,7 @@ Item {
 
         RodBar {
             Layout.fillWidth: true
-            Layout.preferredHeight: 8
+            Layout.preferredHeight: Tokens.s(8)
             cells: 30
             interactive: true
             value: app.volume / 1.5
@@ -360,11 +360,11 @@ Item {
         signal setVolume(real v)
         signal toggleMute
 
-        spacing: 6
+        spacing: Tokens.s(6)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Tokens.s(8)
 
             Icon {
                 text: ch.icon
@@ -403,7 +403,7 @@ Item {
 
         RodBar {
             Layout.fillWidth: true
-            Layout.preferredHeight: 12
+            Layout.preferredHeight: Tokens.s(12)
             cells: 30
             interactive: true
             // 0..150% across the track, the tail past 100% in amber
@@ -416,7 +416,7 @@ Item {
         // live signal: the node's peak level
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 3
+            Layout.preferredHeight: Tokens.s(3)
 
             PwNodePeakMonitor {
                 id: peaks

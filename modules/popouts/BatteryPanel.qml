@@ -43,28 +43,30 @@ Panel {
     }
 
     ColumnLayout {
-        width: 340
-        spacing: 12
+        // (wider when the dispatch keys need it: the text grows before the
+        // plates do)
+        width: Math.max(Tokens.s(340), modes.need)
+        spacing: Tokens.s(12)
 
         // ---- the battery ---------------------------------------------------
         RowLayout {
             visible: root.hasBattery
             Layout.fillWidth: true
-            spacing: 14
+            spacing: Tokens.s(14)
 
             Display {
-                padX: 10
-                padY: 7
+                padX: Tokens.s(10)
+                padY: Tokens.s(7)
 
                 Row {
-                    spacing: 4
+                    spacing: Tokens.s(4)
 
                     SevenSegment {
-                        height: 46
+                        height: Tokens.s(46)
                         width: implicitWidth
                         text: Alarms.lampTest ? "888" : String(Math.round(root.level * 100)).padStart(3, " ")
                         color: Colours.lit(root.tone)
-                        glow: 9
+                        glow: Tokens.sf(9)
                     }
                     Txt {
                         anchors.bottom: parent.bottom
@@ -102,7 +104,7 @@ Panel {
         RodBar {
             visible: root.hasBattery
             Layout.fillWidth: true
-            Layout.preferredHeight: 10
+            Layout.preferredHeight: Tokens.s(10)
             cells: 24
             value: root.level
             colour: root.tone
@@ -112,7 +114,7 @@ Panel {
             visible: root.hasBattery
             Layout.fillWidth: true
             columns: 3
-            columnSpacing: 10
+            columnSpacing: Tokens.s(10)
 
             Stat {
                 label: "ENERGY"
@@ -139,7 +141,7 @@ Panel {
             visible: Charger.known
             Layout.fillWidth: true
             columns: 3
-            columnSpacing: 10
+            columnSpacing: Tokens.s(10)
 
             Stat {
                 label: "GRID INPUT"
@@ -163,11 +165,11 @@ Panel {
         // ---- the generator: what the machine draws -------------------------
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Tokens.s(12)
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Tokens.s(6)
 
                 Txt {
                     text: "GROSS OUTPUT"
@@ -175,20 +177,20 @@ Panel {
                     font.pixelSize: Tokens.font.tiny
                 }
                 Display {
-                    padX: 10
-                    padY: 7
+                    padX: Tokens.s(10)
+                    padY: Tokens.s(7)
 
                     Row {
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         // a fixed field, so the figures don't shift as
                         // they change: "  8.4", " 23.1", "117.0"
                         SevenSegment {
-                            height: 40
+                            height: Tokens.s(40)
                             width: implicitWidth
                             text: Alarms.lampTest ? "888.8" : Generator.reading ? Generator.watts.toFixed(1).padStart(5, " ") : "  -.-"
                             color: Colours.lit(root.outputTone)
-                            glow: 8
+                            glow: Tokens.sf(8)
                         }
                         Txt {
                             anchors.bottom: parent.bottom
@@ -212,16 +214,16 @@ Panel {
             }
 
             Item {
-                implicitWidth: 112
-                implicitHeight: 110
+                implicitWidth: Tokens.s(112)
+                implicitHeight: Tokens.s(110)
 
                 ArcGauge {
                     id: dial
 
                     property real shown: Generator.watts
 
-                    width: 112
-                    height: 96
+                    width: Tokens.s(112)
+                    height: Tokens.s(96)
                     value: shown
                     to: Generator.scale
                     // no limit to mark: the scale follows the peak
@@ -232,7 +234,7 @@ Panel {
                     tickColor: Colours.overlay0
                     needleColor: Colours.bright
                     hubColor: Colours.accent
-                    lineWidth: 4
+                    lineWidth: Tokens.s(4)
 
                     Behavior on shown {
                         Anim {
@@ -264,7 +266,7 @@ Panel {
 
         StripChart {
             Layout.fillWidth: true
-            Layout.preferredHeight: 56
+            Layout.preferredHeight: Tokens.s(56)
             capacity: Generator.traceCapacity
             lo: 0
             hi: Generator.scale
@@ -283,7 +285,7 @@ Panel {
         GridLayout {
             Layout.fillWidth: true
             columns: 3
-            columnSpacing: 10
+            columnSpacing: Tokens.s(10)
 
             Stat {
                 label: "PEAK"
@@ -303,7 +305,7 @@ Panel {
         ColumnLayout {
             visible: Generator.meter.parts.length > 0
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Tokens.s(4)
 
             Repeater {
                 model: Generator.meter.parts
@@ -314,10 +316,10 @@ Panel {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Txt {
-                        Layout.preferredWidth: 86
+                        Layout.preferredWidth: Tokens.s(86)
                         text: partRow.modelData.name
                         label: true
                         font.pixelSize: Tokens.font.tiny
@@ -326,13 +328,13 @@ Panel {
                     }
                     RodBar {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 6
+                        Layout.preferredHeight: Tokens.s(6)
                         cells: 24
                         value: partRow.modelData.watts / Generator.scale
                         colour: Colours.uranium
                     }
                     Txt {
-                        Layout.preferredWidth: 52
+                        Layout.preferredWidth: Tokens.s(52)
                         horizontalAlignment: Text.AlignRight
                         text: partRow.modelData.watts.toFixed(1) + " W"
                         font.pixelSize: Tokens.font.tiny
@@ -352,22 +354,34 @@ Panel {
         }
 
         RowLayout {
+            id: modes
+
+            // the keys stay one width: the widest legend's, for each shown
+            readonly property int shown: peaking.visible ? 3 : 2
+            readonly property real need: Math.max(saver.need, balanced.need, peaking.need) * shown + spacing * (shown - 1)
+
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Tokens.s(6)
 
             Mode {
+                id: saver
+
                 profile: PowerProfile.PowerSaver
                 text: "BASE LOAD"
                 detail: "SAVER"
                 colour: Colours.uranium
             }
             Mode {
+                id: balanced
+
                 profile: PowerProfile.Balanced
                 text: "LOAD FOLLOW"
                 detail: "BALANCED"
                 colour: Colours.coolant
             }
             Mode {
+                id: peaking
+
                 visible: PowerProfiles.hasPerformanceProfile
                 profile: PowerProfile.Performance
                 text: "PEAKING"
@@ -404,9 +418,11 @@ Panel {
         property string detail
         property color colour
         readonly property bool active: PowerMode.shown === profile
+        // its legend, clear of the border
+        readonly property real need: legend.implicitWidth + Tokens.s(8) * 2
 
         Layout.fillWidth: true
-        implicitHeight: 42
+        implicitHeight: Tokens.s(42)
 
         Rectangle {
             anchors.fill: parent
@@ -415,8 +431,10 @@ Panel {
             border.width: 1
         }
         Column {
+            id: legend
+
             anchors.centerIn: parent
-            spacing: 3
+            spacing: Tokens.s(3)
 
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -48,9 +48,9 @@ Item {
     readonly property alias overhangHitbox: overhangBox
     readonly property rect overhang: loader.item?.overhang ?? Qt.rect(0, 0, 0, 0)
     // the gussets bracing the plate into the frame
-    readonly property real rounding: Math.max(8, Config.border.rounding)
+    readonly property real rounding: Math.max(Tokens.s(8), Tokens.border.rounding)
     // room round the panel for the plate's bevel and bolts
-    readonly property real gap: Math.max(12, thickness + 4)
+    readonly property real gap: Math.max(Tokens.s(12), thickness + Tokens.s(4))
 
     readonly property real anchorY: {
         if (!anchorItem)
@@ -186,8 +186,8 @@ Item {
     }
 
     // keeps the last content's size while sliding shut
-    readonly property real contentWidth: Math.max(60, loader.item?.implicitWidth ?? 0)
-    readonly property real contentHeight: Math.max(40, loader.item?.implicitHeight ?? 0)
+    readonly property real contentWidth: Math.max(Tokens.s(60), loader.item?.implicitWidth ?? 0)
+    readonly property real contentHeight: Math.max(Tokens.s(40), loader.item?.implicitHeight ?? 0)
     property real bodyWidth: contentWidth + gap * 2
     property real bodyHeight: contentHeight + gap * 2
 
@@ -414,6 +414,7 @@ Item {
         id: coreComp
 
         CoreMonitor {
+            rim: root.gap
             onGo: name => root.swap(name)
         }
     }
@@ -437,7 +438,9 @@ Item {
     Component {
         id: alarmComp
 
-        AlarmPanel {}
+        AlarmPanel {
+            rim: root.gap
+        }
     }
 
     Component {

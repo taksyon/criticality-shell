@@ -44,14 +44,15 @@ Panel {
     }
 
     ColumnLayout {
-        width: 320
-        spacing: 4
+        // (wider when the hints need it: the text grows before the plates do)
+        width: Math.max(Tokens.s(320), hints.implicitWidth)
+        spacing: Tokens.s(4)
 
         Txt {
             visible: root.latest.length === 0
             Layout.fillWidth: true
-            Layout.topMargin: 6
-            Layout.bottomMargin: 6
+            Layout.topMargin: Tokens.s(6)
+            Layout.bottomMargin: Tokens.s(6)
             horizontalAlignment: Text.AlignHCenter
             text: "NO EVENTS ON RECORD"
             label: true
@@ -148,12 +149,16 @@ Panel {
 
         Divider {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: Tokens.s(4)
         }
 
         RowLayout {
+            id: hints
+
             Layout.fillWidth: true
             Layout.topMargin: 2
+            // the least the two hints may be apart
+            spacing: Tokens.s(16)
 
             Txt {
                 Layout.fillWidth: true

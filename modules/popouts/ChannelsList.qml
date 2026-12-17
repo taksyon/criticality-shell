@@ -20,8 +20,22 @@ ColumnLayout {
     property bool back: false
     signal goBack
 
-    implicitWidth: 420
-    spacing: 8
+    implicitWidth: Tokens.s(420)
+    spacing: Tokens.s(8)
+
+    // the PID column: room for seven digits (pid_max), which the text
+    // outgrows before the plates do
+    readonly property real pidWidth: Math.max(Tokens.s(52), Math.ceil(pidDigits.advanceWidth))
+
+    TextMetrics {
+        id: pidDigits
+
+        text: "0000000"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.tiny
+        font.weight: Font.Medium
+        font.letterSpacing: 0.5
+    }
 
     Component.onCompleted: Channels.listeners++
     Component.onDestruction: Channels.listeners--
@@ -43,7 +57,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 6
+        spacing: Tokens.s(6)
 
         Txt {
             text: "CHANNEL"
@@ -61,8 +75,8 @@ ColumnLayout {
             font.pixelSize: Tokens.font.tiny
         }
         Key {
-            implicitWidth: 64
-            implicitHeight: 26
+            implicitWidth: Tokens.s(64)
+            implicitHeight: Tokens.s(26)
             text: "POWER"
             fontSize: Tokens.font.tiny
             latch: true
@@ -74,8 +88,8 @@ ColumnLayout {
             }
         }
         Key {
-            implicitWidth: 64
-            implicitHeight: 26
+            implicitWidth: Tokens.s(64)
+            implicitHeight: Tokens.s(26)
             text: "MASS"
             fontSize: Tokens.font.tiny
             latch: true
@@ -92,7 +106,7 @@ ColumnLayout {
         id: list
 
         Layout.fillWidth: true
-        spacing: 3
+        spacing: Tokens.s(3)
 
         HoverHandler {
             onHoveredChanged: root.frozen = hovered ? Channels.list.slice() : null
@@ -113,7 +127,7 @@ ColumnLayout {
                 property real progress: 0
 
                 width: list.width
-                height: 30
+                height: Tokens.s(30)
                 opacity: channel ? 1 : 0.3
 
                 NumberAnimation {
@@ -153,19 +167,19 @@ ColumnLayout {
                     color: Colours.alpha(row.tone, 0.3)
                 }
                 Rectangle {
-                    width: 3
+                    width: Tokens.s(3)
                     height: parent.height
                     color: !row.channel ? Colours.edge : row.rodded ? Colours.accent : row.channel.cpu >= 0.9 ? Colours.hazard : Colours.coolant
                 }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    anchors.leftMargin: Tokens.s(10)
+                    anchors.rightMargin: Tokens.s(8)
+                    spacing: Tokens.s(8)
 
                     Txt {
-                        Layout.preferredWidth: 52
+                        Layout.preferredWidth: root.pidWidth
                         text: row.channel?.pid ?? "—"
                         label: true
                         color: Colours.engraving
@@ -201,14 +215,14 @@ ColumnLayout {
                         color: Colours.engraving
                     }
                     RodBar {
-                        Layout.preferredWidth: 84
-                        Layout.preferredHeight: 8
+                        Layout.preferredWidth: Tokens.s(84)
+                        Layout.preferredHeight: Tokens.s(8)
                         cells: 14
                         value: Math.min(1, row.channel?.cpu ?? 0)
                         colour: (row.channel?.cpu ?? 0) >= 0.9 ? Colours.hazard : Colours.coolant
                     }
                     Txt {
-                        Layout.preferredWidth: 40
+                        Layout.preferredWidth: Tokens.s(40)
                         horizontalAlignment: Text.AlignRight
                         text: !row.channel || row.channel.out ? "—" : Math.round(row.channel.cpu * 100) + "%"
                         color: Colours.coolant
@@ -216,7 +230,7 @@ ColumnLayout {
                         font.weight: Font.Bold
                     }
                     Txt {
-                        Layout.preferredWidth: 42
+                        Layout.preferredWidth: Tokens.s(42)
                         horizontalAlignment: Text.AlignRight
                         text: row.channel ? Channels.bytes(row.channel.mem) : ""
                         color: Colours.ion
@@ -249,12 +263,12 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: Tokens.s(8)
 
         Key {
             visible: root.back
-            implicitWidth: 34
-            implicitHeight: 28
+            implicitWidth: Tokens.s(34)
+            implicitHeight: Tokens.s(28)
             icon: "arrow_back"
             iconSize: 16
             onClicked: root.goBack()
