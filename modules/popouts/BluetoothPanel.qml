@@ -23,8 +23,22 @@ Panel {
     tag: root.adapter?.name ?? "NO ADAPTER"
     accent: Colours.blue
 
+    // a tool's row with the longest name on it, as ListRow lays one out:
+    // margins, icon, gap, text
+    readonly property real toolWidth: Tokens.s(10) * 3 + Tokens.s(17) + Math.ceil(toolName.advanceWidth)
+
+    TextMetrics {
+        id: toolName
+
+        text: "Send files…"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.body
+        font.weight: Font.Medium
+    }
+
     ColumnLayout {
-        width: Tokens.s(320)
+        // (wider when the tools need it: the text grows before the plates do)
+        width: Math.max(Tokens.s(320), Radios.blueman ? root.toolWidth * 2 + tools.columnSpacing : 0)
         spacing: Tokens.s(10)
 
         RowLayout {
@@ -94,6 +108,8 @@ Panel {
             visible: Radios.blueman
         }
         GridLayout {
+            id: tools
+
             visible: Radios.blueman
             Layout.fillWidth: true
             columns: 2

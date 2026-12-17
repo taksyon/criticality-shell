@@ -23,6 +23,20 @@ ColumnLayout {
     implicitWidth: Tokens.s(420)
     spacing: Tokens.s(8)
 
+    // the PID column: room for seven digits (pid_max), which the text
+    // outgrows before the plates do
+    readonly property real pidWidth: Math.max(Tokens.s(52), Math.ceil(pidDigits.advanceWidth))
+
+    TextMetrics {
+        id: pidDigits
+
+        text: "0000000"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.tiny
+        font.weight: Font.Medium
+        font.letterSpacing: 0.5
+    }
+
     Component.onCompleted: Channels.listeners++
     Component.onDestruction: Channels.listeners--
 
@@ -165,7 +179,7 @@ ColumnLayout {
                     spacing: Tokens.s(8)
 
                     Txt {
-                        Layout.preferredWidth: Tokens.s(52)
+                        Layout.preferredWidth: root.pidWidth
                         text: row.channel?.pid ?? "—"
                         label: true
                         color: Colours.engraving

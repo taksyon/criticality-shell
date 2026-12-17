@@ -22,6 +22,8 @@ Item {
     // what of it is past the panel, for Popouts: the drawer's plate stays
     // the panel's size and only the tray sticks out
     readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
+    // the drawer's plate past the panel: Popouts' gap, which it passes in
+    property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
 
     Behavior on shown {
         Anim {
@@ -73,8 +75,7 @@ Item {
     Item {
         id: tray
 
-        // the drawer's plate past the panel (Popouts' gap)
-        readonly property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
+        readonly property real rim: root.rim
 
         x: main.width
         y: Math.max(0, main.height - height - Tokens.s(6))
@@ -444,6 +445,8 @@ Item {
                     id: doseLine
 
                     Layout.fillWidth: true
+                    // (either side of the filler: the least the two may be apart)
+                    spacing: Tokens.s(8)
 
                     Txt {
                         text: "SHIFT DOSE  " + Radiation.formatDose(Radiation.shiftDose)
@@ -632,13 +635,16 @@ Item {
         property bool lit
         property color colour
 
-        width: Tokens.s(46)
+        // (wider when the legend needs it: the text grows before the plates do)
+        width: Math.max(Tokens.s(46), legend.implicitWidth + Tokens.s(5) * 2)
         height: Tokens.s(18)
         color: lit ? Colours.lampFill(colour) : "transparent"
         border.color: lit ? colour : Colours.edge
         border.width: 1
 
         Txt {
+            id: legend
+
             anchors.centerIn: parent
             text: parent.text
             label: true

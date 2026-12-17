@@ -43,7 +43,9 @@ Panel {
     }
 
     ColumnLayout {
-        width: Tokens.s(340)
+        // (wider when the dispatch keys need it: the text grows before the
+        // plates do)
+        width: Math.max(Tokens.s(340), modes.need)
         spacing: Tokens.s(12)
 
         // ---- the battery ---------------------------------------------------
@@ -352,22 +354,34 @@ Panel {
         }
 
         RowLayout {
+            id: modes
+
+            // the keys stay one width: the widest legend's, for each shown
+            readonly property int shown: peaking.visible ? 3 : 2
+            readonly property real need: Math.max(saver.need, balanced.need, peaking.need) * shown + spacing * (shown - 1)
+
             Layout.fillWidth: true
             spacing: Tokens.s(6)
 
             Mode {
+                id: saver
+
                 profile: PowerProfile.PowerSaver
                 text: "BASE LOAD"
                 detail: "SAVER"
                 colour: Colours.uranium
             }
             Mode {
+                id: balanced
+
                 profile: PowerProfile.Balanced
                 text: "LOAD FOLLOW"
                 detail: "BALANCED"
                 colour: Colours.coolant
             }
             Mode {
+                id: peaking
+
                 visible: PowerProfiles.hasPerformanceProfile
                 profile: PowerProfile.Performance
                 text: "PEAKING"
@@ -404,6 +418,8 @@ Panel {
         property string detail
         property color colour
         readonly property bool active: PowerMode.shown === profile
+        // its legend, clear of the border
+        readonly property real need: legend.implicitWidth + Tokens.s(8) * 2
 
         Layout.fillWidth: true
         implicitHeight: Tokens.s(42)
@@ -415,6 +431,8 @@ Panel {
             border.width: 1
         }
         Column {
+            id: legend
+
             anchors.centerIn: parent
             spacing: Tokens.s(3)
 

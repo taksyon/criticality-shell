@@ -414,6 +414,7 @@ Item {
         id: coreComp
 
         CoreMonitor {
+            rim: root.gap
             onGo: name => root.swap(name)
         }
     }
@@ -437,7 +438,9 @@ Item {
     Component {
         id: alarmComp
 
-        AlarmPanel {}
+        AlarmPanel {
+            rim: root.gap
+        }
     }
 
     Component {

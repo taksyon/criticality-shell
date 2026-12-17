@@ -35,6 +35,8 @@ Item {
     // core monitor's)
     property real shown: selected ? fold.width : 0
     readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
+    // the drawer's plate past the panel: Popouts' gap, which it passes in
+    property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
 
     Behavior on shown {
         Anim {
@@ -194,8 +196,7 @@ Item {
     Item {
         id: tray
 
-        // the drawer's plate past the panel (Popouts' gap)
-        readonly property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
+        readonly property real rim: root.rim
 
         x: main.width
         y: Math.max(0, main.height - height - Tokens.s(6))

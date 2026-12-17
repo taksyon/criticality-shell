@@ -157,6 +157,8 @@ Panel {
 
             Layout.fillWidth: true
             Layout.topMargin: 2
+            // the least the two hints may be apart
+            spacing: Tokens.s(16)
 
             Txt {
                 Layout.fillWidth: true
