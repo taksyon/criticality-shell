@@ -124,6 +124,16 @@ Item {
         }
     }
 
+    // bare metal, where the finish is (Colours.metal)
+    Loader {
+        anchors.fill: parent
+        active: Colours.metal && root.colour.a > 0
+        sourceComponent: Wear {
+            kind: "frame"
+            paths: [[Qt.point(0, 0), Qt.point(root.width, 0), Qt.point(root.width, root.height), Qt.point(0, root.height), Qt.point(0, 0)], root.innerPath]
+        }
+    }
+
     // corner brackets, just inside the screen area
     Repeater {
         model: Config.border.brackets ? 4 : 0

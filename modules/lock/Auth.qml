@@ -12,6 +12,10 @@ import qs.services
 // A fingerprint reader gets a PAM conversation of its own, running the whole
 // time the lock is up (arm() to disarm()): PAM asks one thing at a time, so
 // a stack with both would hold the passkey back until the finger gave up.
+//
+// A face (Howdy) gets a third. It isn't left running: the camera and its
+// IR lamp come on for one look when the lock goes up, when the machine
+// wakes, and when a key is pressed after a while without one.
 Scope {
     id: root
 
@@ -30,6 +34,10 @@ Scope {
     property bool armed: false
     // the reader is waiting for a finger
     readonly property bool scanning: finger.active
+    // Howdy is there to ask, and the camera is on for a look
+    property bool faceReady: false
+    readonly property bool looking: face.active
+    property double lookedAt: 0
 
     // scans that ended at once (no reader, no service, fprintd down, ...);
     // a few in a row and the reader stays off until the next lock
@@ -51,6 +59,9 @@ Scope {
             phase = "idle";
         Sounds.play("passkey");
         buffer += text;
+        // a key after a while: someone is at the console again
+        if (Date.now() - lookedAt > 15000)
+            look();
     }
 
     function backspace(): void {
@@ -92,6 +103,17 @@ Scope {
         // only with a finger enrolled: no reader, no fprintd, no scanning
         if (Config.lock.fingerprint)
             enrolled.running = true;
+        if (Config.lock.face)
+            howdy.running = true;
+    }
+
+    // one look at whoever is in front of the camera
+    function look(): void {
+        if (!armed || !faceReady || phase === "granted" || face.active)
+            return;
+        lookedAt = Date.now();
+        if (!face.start())
+            Logger.warn("lock", "face check would not start");
     }
 
     function disarm(): void {
@@ -100,6 +122,10 @@ Scope {
         enrolled.running = false;
         if (finger.active)
             finger.abort();
+        howdy.running = false;
+        faceReady = false;
+        if (face.active)
+            face.abort();
     }
 
     function scan(): void {
@@ -136,6 +162,8 @@ Scope {
             pam.abort();
         if (finger.active)
             finger.abort();
+        if (face.active)
+            face.abort();
         succeeded();
     }
 
@@ -244,6 +272,46 @@ Scope {
         }
 
         onError: err => root.scanEnded(String(PamError.toString(err)))
+    }
+
+    PamContext {
+        id: face
+
+        config: Config.lock.facePamService || "criticality-face"
+        configDirectory: Config.lock.facePamService ? "/etc/pam.d" : Quickshell.shellDir + "/assets/pam.d"
+
+        // a service that wants typing isn't a face service
+        onResponseRequiredChanged: {
+            if (!responseRequired)
+                return;
+            Logger.warn("lock", "face service asked for a response: " + message);
+            root.faceReady = false;
+            abort();
+        }
+
+        // no face, or not yours, is no fault: the passkey is still there
+        onCompleted: result => {
+            if (result === PamResult.Success)
+                root.grant();
+        }
+
+        onError: err => {
+            Logger.warn("lock", "face check off until the next lock: " + PamError.toString(err));
+            root.faceReady = false;
+        }
+    }
+
+    // only where Howdy is installed and the service is there to ask
+    Process {
+        id: howdy
+
+        command: ["sh", "-c", 'command -v howdy >/dev/null 2>&1 && test -e "$1"', "sh", face.configDirectory + "/" + face.config]
+        onExited: code => {
+            if (code !== 0 || !root.armed)
+                return;
+            root.faceReady = true;
+            root.look();
+        }
     }
 
     Process {

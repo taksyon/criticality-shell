@@ -192,4 +192,21 @@ Item {
             }
         }
     }
+
+    // bare metal, where the finish is (Colours.metal): the frame's own
+    // tooth, as the plate is cut from it
+    Loader {
+        anchors.fill: parent
+        active: Colours.metal
+        sourceComponent: Wear {
+            kind: "frame"
+            points: root.geo.outline
+            transform: Scale {
+                origin.x: root.width / 2
+                origin.y: root.height / 2
+                xScale: root.edge === "right" ? -1 : 1
+                yScale: root.edge === "bottom" ? -1 : 1
+            }
+        }
+    }
 }

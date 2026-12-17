@@ -15,6 +15,12 @@ Shape {
     property color color: Colours.plate
     property color borderColor: Colours.edge
     property real borderWidth: 1
+    // bare metal where the finish is metal (Colours.metal): the name of
+    // the wear laid over the fill (see Wear), or "" for none. `wear` is how
+    // much of it shows.
+    property string metal: ""
+    property real wear: 1
+    readonly property bool worn: metal !== "" && Colours.metal && color.a > 0
 
     // inset by half the border, so the stroke stays inside the item
     readonly property real half: borderWidth > 0 ? borderWidth / 2 : 0
@@ -30,6 +36,16 @@ Shape {
 
         PathPolyline {
             path: root.points
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.worn
+        sourceComponent: Wear {
+            kind: root.metal
+            points: root.points
+            opacity: root.wear
         }
     }
 }

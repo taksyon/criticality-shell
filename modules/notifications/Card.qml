@@ -96,6 +96,7 @@ Item {
     }
 
     CutBox {
+        metal: "scored"
         anchors.fill: parent
         tl: Tokens.s(10)
         br: Tokens.s(10)

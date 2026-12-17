@@ -141,6 +141,7 @@ Item {
                         height: Tokens.s(34)
 
                         CutBox {
+                            metal: "scored"
                             anchors.fill: parent
                             tl: Tokens.s(8)
                             tr: Tokens.s(8)

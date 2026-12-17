@@ -45,6 +45,7 @@ The sections:
 | Key | Default | What it does |
 |---|---|---|
 | `scheme` | `"dark"` | The colour scheme: `"dark"`, `"light"`, `"dark-grey"` (gunmetal plates and chrome edges, lit like a hot cell: Corium, Yellowcake, Cherenkov, Tritium), `"light-grey"` (agate-grey cabinets with radiochemistry-lab legends: Trefoil magenta, Sodium-fire orange, Heavy water, Trinitite), `"dark-high-contrast"` and `"light-high-contrast"` (black or white plates, 7:1 lamps), the six that come with the shell, or a file of your own. A file can be a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`, and the shell recolours itself whenever you switch schemes there) or a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. The launcher's `:scheme` switches too; a scheme picked there wins over this one until you pick another. |
+| `finish` | `"scheme"` | The plates' finish. `"flat"` is paint. `"metal"` is bare worn metal: photographed steel laid over the frame, the plates and the keys, a different patch on each, in the scheme's own colours. `"scheme"` uses what the scheme asks for: `dark-grey` is metal, the others flat. A scheme file of your own asks with a `finish metal` line. |
 | `font` | `"Hack Nerd Font Propo"` | The main font. Every label, readout and number uses it. A font with digits of one width keeps the readouts from jumping as they change. Any installed font works, such as `"JetBrains Mono"`. |
 | `sansFont` | `"Hack Nerd Font Propo"` | The font for app names in the launcher. |
 | `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
@@ -237,6 +238,8 @@ The built-in lock screen.
 | `pamService` | `""` | The PAM service that checks your password. `""` uses the bundled `assets/pam.d/criticality`. A name such as `"login"` uses `/etc/pam.d/<name>`. |
 | `fingerprint` | `true` | Unlock with a finger on the reader too, alongside the passkey. It only turns on when fprintd lists a finger enrolled for you (`fprintd-enroll`). |
 | `fingerprintPamService` | `""` | The PAM service that checks your finger. `""` uses the bundled `assets/pam.d/criticality-fingerprint`, which needs `pam_fprintd.so` in PAM's module directory. On NixOS it isn't there, so make a service that names it by path and put its name here. |
+| `face` | `true` | Unlock with your face too, alongside the passkey, where [Howdy](https://github.com/boltgolt/howdy) is installed. The camera takes one look when the lock goes up, when the machine wakes, and when you press a key after a while. |
+| `facePamService` | `""` | The PAM service that checks your face. `""` uses the bundled `assets/pam.d/criticality-face`, which needs `pam_howdy.so` in PAM's module directory. On NixOS it isn't there, so make a service that names it by path and put its name here. |
 | `avatar` | `""` | The operator photo. `""` tries `~/.face`, then your AccountsService icon. |
 | `consoleScreen` | `""` | The output that shows the password console, such as `"DP-3"`. `""` uses the focused monitor. Other screens show the core. |
 

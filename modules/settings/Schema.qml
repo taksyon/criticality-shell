@@ -85,6 +85,22 @@ QtObject {
                                     opts: Object.keys(Colours.builtins),
                                     free: true
                                 }),
+                                f("radio", "appearance.finish", "scheme", "Plate finish", "Flat paint, or bare worn metal: photographed steel laid over the frame, the plates and the keys, a different patch on each. The dark-grey scheme asks for metal, the others for flat.", {
+                                    opts: [
+                                        {
+                                            v: "scheme",
+                                            l: "The scheme's"
+                                        },
+                                        {
+                                            v: "flat",
+                                            l: "Flat"
+                                        },
+                                        {
+                                            v: "metal",
+                                            l: "Metal"
+                                        }
+                                    ]
+                                }),
                                 f("font", "appearance.font", "Hack Nerd Font Propo", "Panel font", "The face of every legend and readout. Pick one with digits of one width, so readouts don't shift as they change."),
                                 f("font", "appearance.sansFont", "Hack Nerd Font Propo", "Launcher font", "App names in the launcher."),
                                 f("font", "appearance.iconFont", "Material Symbols Sharp", "Icon font", "The Material Symbols face the glyphs are drawn from."),
@@ -604,6 +620,8 @@ QtObject {
                                 ck("lock.fingerprint", true, "Fingerprint", "Unlock with an enrolled finger too, when fprintd has one."),
                                 tx("lock.pamService", "", "PAM service", "Empty uses the bundled assets/pam.d/criticality; a name (login, swaylock, ...) one from /etc/pam.d.", "bundled"),
                                 tx("lock.fingerprintPamService", "", "Fingerprint PAM service", "Empty uses the bundled assets/pam.d/criticality-fingerprint; a name one from /etc/pam.d.", "bundled"),
+                                ck("lock.face", true, "Face", "Unlock with your face too, where Howdy is installed: one look when the lock goes up, on waking, and on a key after a while."),
+                                tx("lock.facePamService", "", "Face PAM service", "Empty uses the bundled assets/pam.d/criticality-face; a name one from /etc/pam.d.", "bundled"),
                                 tx("lock.avatar", "", "Operator photo", "Empty tries ~/.face, then AccountsService's icon.", "~/.face"),
                                 tx("lock.consoleScreen", "", "Console screen", "The output that gets the operator console (DP-3). Empty uses the focused monitor; other screens get the core.", "the focused monitor")
                             ]

@@ -215,6 +215,7 @@ is the whole file at its defaults, to copy and start from (it is made from
 {
   "appearance": {
     "scheme": "dark",           // dark, light, dark-grey, light-grey, dark-high-contrast, light-high-contrast, or a scheme file
+    "finish": "scheme",         // the plates: "flat" paint, worn "metal", or "scheme" for what the scheme asks (dark-grey is metal)
     "font": "Hack Nerd Font Propo",
     "sansFont": "Hack Nerd Font Propo",  // app names in the launcher
     "iconFont": "Material Symbols Sharp",
@@ -303,6 +304,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "pamService": "",           // "" uses assets/pam.d/criticality; a name uses /etc/pam.d/<name>
     "fingerprint": true,        // an enrolled finger unlocks too (needs fprintd)
     "fingerprintPamService": "", // "" uses assets/pam.d/criticality-fingerprint; a name uses /etc/pam.d/<name>
+    "face": true,               // your face unlocks too (needs Howdy)
+    "facePamService": "",       // "" uses assets/pam.d/criticality-face; a name uses /etc/pam.d/<name>
     "avatar": "",               // "" tries ~/.face, then AccountsService's icon
     "consoleScreen": ""         // output for the operator console; "" is the focused one
   },
@@ -433,7 +436,7 @@ Six schemes come with it:
 |---|---|
 | `dark` | The default: the reactor hall at night, black plate and lit lamps. |
 | `light` | The day shift: pale instrument-grey paint, the same red, teal and amber deepened to read on it. |
-| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
+| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Its frame, plates and keys are drawn as worn metal (`appearance.finish`). Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
 | `light-grey` | The radiochemistry lab: agate-grey cabinets, a shade darker than the usual enclosure grey, with legends printed in the bench's colours. Trefoil magenta (the radiation sign's original 1946 colour) for alarms, Sodium-fire orange for warnings, Heavy-water petrol blue for coolant, Trinitite green, Yellowcake mustard and Neptunium violet. |
 
 | `dark-high-contrast` | Emergency lighting: black plates, light-grey edges, white text and lamps bright enough to read at a glance, every one 7:1 or better against black. |
@@ -845,6 +848,11 @@ it says how):
 
 - `assets/emoji.tsv` (`gen-emoji.py`): every fully-qualified emoji in
   Unicode 17 with CLDR's English keywords, drawn in Noto Color Emoji.
+- `assets/textures` (`gen-textures.py`): the wear the `metal` finish lays
+  over the frame, the plates and the keys, made from four of
+  [ambientCG](https://ambientcg.com)'s photographed metals (Metal027,
+  Metal043B, Metal046B, Metal059C; CC0) with their colour taken out, so
+  they only lighten and darken what they're laid on.
 - `assets/symbols.tsv` (`gen-symbols.py`): about 1,800 Unicode symbols in
   13 groups (arrows, maths, Greek, Latin letters with accents, currency,
   punctuation, letterlike, numbers and fractions, technical, box drawing,
@@ -1210,6 +1218,19 @@ PAM's module directory (NixOS), make a service that names it by path and set
 ```nix
 security.pam.services.criticality-fingerprint.text = ''
   auth required ${pkgs.fprintd}/lib/security/pam_fprintd.so max-tries=-1 timeout=-1
+'';
+```
+
+With [Howdy](https://github.com/boltgolt/howdy) installed, your face
+unlocks too (`lock.face`). It's a third conversation
+(`assets/pam.d/criticality-face`, `pam_howdy`), and the camera isn't left
+on: it takes one look when the lock goes up, when the machine wakes, and
+when you press a key after a while without one. A face it doesn't know is
+no fault; the passkey is still there. On NixOS, as for the finger:
+
+```nix
+security.pam.services.criticality-face.text = ''
+  auth required ${config.services.howdy.package}/lib/security/pam_howdy.so
 '';
 ```
 

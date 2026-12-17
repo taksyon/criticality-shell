@@ -160,6 +160,16 @@ Singleton {
     readonly property color uranium: success             // uranium glass green
     readonly property color ion: mauve                   // violet
 
+    // The finish of the plates: "flat" paint, or bare worn "metal"
+    // (photographed textures laid over the plates' colours: see Wear). A
+    // scheme asks for one with a `finish` line; appearance.finish overrides
+    // it.
+    readonly property string finish: {
+        const f = Config.appearance.finish;
+        return f === "flat" || f === "metal" ? f : scheme.finish === "metal" ? "metal" : "flat";
+    }
+    readonly property bool metal: finish === "metal"
+
     // a light scheme: pale plates, printed (dark) legends
     readonly property bool isLight: background.hslLightness > 0.5
 
@@ -241,6 +251,10 @@ Singleton {
                 const parts = line.trim().split(/\s+/);
                 if (parts.length < 2)
                     continue;
+                if (parts[0] === "finish") {
+                    out.finish = parts[1];
+                    continue;
+                }
                 const h = hex(parts[1]);
                 if (h)
                     out[parts[0]] = h;

@@ -816,6 +816,7 @@ Item {
             }
 
             CutBox {
+                metal: "cap"
                 anchors.fill: parent
                 tl: Tokens.s(10)
                 br: Tokens.s(10)

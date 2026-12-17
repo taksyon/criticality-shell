@@ -51,8 +51,11 @@ Scope {
     property real slamAt: 0
     property real sealedAt: 0
 
-    onSleepingChanged: if (!sleeping)
-        dark = false
+    onSleepingChanged: if (!sleeping) {
+        dark = false;
+        // awake again: a look for a face (Howdy), where there is one
+        authenticator.look();
+    }
 
     // the usual 1.4 s of doors rolling shut never fits before the machine
     // stops: the slam's own sound instead (door-slam, under half a second)

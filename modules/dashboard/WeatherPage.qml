@@ -553,6 +553,7 @@ Item {
                     height: Tokens.s(96)
 
                     CutBox {
+                        metal: "plate"
                         anchors.fill: parent
                         tr: Tokens.s(12)
                         bl: Tokens.s(12)

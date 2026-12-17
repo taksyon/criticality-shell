@@ -1,0 +1,6 @@
+#%PAM-1.0
+# The lock screen's face check (Howdy), run beside the password one: one
+# look when the lock goes up, on waking, and on a key after a while. Needs
+# pam_howdy in PAM's module directory; where it isn't (NixOS), make a service
+# in /etc/pam.d that names it by path and set lock.facePamService to it.
+auth    required    pam_howdy.so
