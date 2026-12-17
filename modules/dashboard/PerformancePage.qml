@@ -802,17 +802,24 @@ Item {
                                 font.pixelSize: Tokens.font.tiny
                                 font.letterSpacing: 0.5
                             }
+                            // the load graph sits under the bay the dial follows, so it
+                            // reads as that unit's and not the bay listed above it
+                            Item {
+                                visible: !!gpuRow.unit && gpuRow.unit.id === root.gpu?.id
+                                width: parent.width
+                                height: Tokens.s(4)
+                            }
+                            Trace {
+                                visible: !!gpuRow.unit && gpuRow.unit.id === root.gpu?.id
+                                width: parent.width
+                                title: "TURBINE LOAD · " + (root.gpu?.name ?? "GPU")
+                                value: root.gpu?.state === "active" && root.gpu.busy >= 0 ? Math.round(root.gpu.busy) + " %" : "STANDBY"
+                                colour: root.gpuColour
+                                pen: Colours.rosewater
+                                capacity: root.historyLength
+                                samples: root.gpuHistory
+                            }
                         }
-                    }
-
-                    Trace {
-                        visible: !!root.gpu
-                        title: "TURBINE LOAD · " + (root.gpu?.name ?? "GPU")
-                        value: root.gpu?.state === "active" && root.gpu.busy >= 0 ? Math.round(root.gpu.busy) + " %" : "STANDBY"
-                        colour: root.gpuColour
-                        pen: Colours.rosewater
-                        capacity: root.historyLength
-                        samples: root.gpuHistory
                     }
                 }
             }
