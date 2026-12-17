@@ -494,7 +494,9 @@ Item {
                                     Txt {
                                         visible: cell.list.length > cell.showing
                                         x: Tokens.s(7)
+                                        width: parent.width - Tokens.s(7)
                                         height: Tokens.s(15)
+                                        elide: Text.ElideRight
                                         text: (cell.showing > 0 ? "+" : "") + (cell.list.length - cell.showing) + (cell.showing > 0 ? " MORE" : cell.list.length === 1 ? " ENTRY" : " ENTRIES")
                                         label: true
                                         color: Colours.label

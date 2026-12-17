@@ -808,7 +808,13 @@ Scope {
                 // everything on it but the shot
                 readonly property real chrome: header.height + keyRow.height + hints.height + pad * 2 - Tokens.s(4) + Tokens.s(12) * 2 + Tokens.s(18) + 2
 
-                width: Math.max(stage.width, keyRow.implicitWidth, root.editing ? Tokens.s(880) : Tokens.s(460)) + pad * 2
+                // The desk's least width grows with the UI only as far as the
+                // screen leaves room for a tray either side: the UI's cap
+                // allows for the dashboard, which is narrower than this.
+                readonly property real deskRoom: win.width - toolTray.width - inkTray.width + win.rim * 2 - pad * 2 - Tokens.s(8) * 2
+                readonly property real deskWidth: Math.min(Tokens.s(880), Math.max(880, deskRoom))
+
+                width: Math.max(stage.width, keyRow.implicitWidth, root.editing ? deskWidth : Tokens.s(460)) + pad * 2
                 height: chrome + stage.height
                 focus: true
 
