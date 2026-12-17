@@ -79,7 +79,7 @@ Item {
             x: Tokens.s(8)
             height: parent.height
             text: "empty"
-            color: Colours.engraving
+            color: Colours.displayLabel
             font.pixelSize: Tokens.font.small
             font.italic: true
         }
@@ -97,12 +97,12 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             highlightMoveDuration: 0
             highlight: Rectangle {
-                color: list.activeFocus ? Colours.secondaryContainer : Colours.surface0
+                color: list.activeFocus ? Colours.mix(Colours.display, Colours.displayCoolant, 0.32) : Colours.displayGrid
 
                 Rectangle {
                     width: 2
                     height: parent.height
-                    color: Colours.coolant
+                    color: Colours.displayCoolant
                 }
             }
 
@@ -145,7 +145,7 @@ Item {
                     x: Tokens.s(8)
                     height: parent.height
                     text: String(row.index + 1).padStart(2, "0")
-                    color: row.current ? Colours.coolant : Colours.displayLabel
+                    color: row.current ? Colours.displayCoolant : Colours.displayLabel
                     font.pixelSize: Tokens.font.tiny
                 }
                 TextInput {

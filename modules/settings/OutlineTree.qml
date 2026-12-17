@@ -110,12 +110,12 @@ Item {
         highlightMoveDuration: 0
         reuseItems: true
         highlight: Rectangle {
-            color: list.activeFocus ? Colours.secondaryContainer : Colours.surface0
+            color: list.activeFocus ? Colours.mix(Colours.display, Colours.displayCoolant, 0.32) : Colours.displayGrid
 
             Rectangle {
                 width: 2
                 height: parent.height
-                color: Colours.coolant
+                color: Colours.displayCoolant
             }
         }
 

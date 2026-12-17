@@ -97,7 +97,7 @@ Item {
             x: Tokens.s(8)
             height: parent.height
             text: "empty"
-            color: Colours.engraving
+            color: Colours.displayLabel
             font.pixelSize: Tokens.font.small
             font.italic: true
         }
@@ -141,13 +141,13 @@ Item {
                 required property int column
                 readonly property bool on: row === root.current
 
-                color: on ? (table.activeFocus ? Colours.secondaryContainer : Colours.surface0) : "transparent"
+                color: on ? (table.activeFocus ? Colours.mix(Colours.display, Colours.displayCoolant, 0.32) : Colours.displayGrid) : "transparent"
 
                 Rectangle {
                     visible: cell.on && cell.column === 0
                     width: 2
                     height: parent.height
-                    color: Colours.coolant
+                    color: Colours.displayCoolant
                 }
                 Txt {
                     x: Tokens.s(8)

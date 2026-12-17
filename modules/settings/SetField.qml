@@ -35,7 +35,7 @@ T.TextField {
     implicitWidth: Tokens.s(220)
     leftPadding: Tokens.s(8)
     rightPadding: Tokens.s(8)
-    color: enabled ? Colours.displayText : Colours.engraving
+    color: enabled ? Colours.displayText : Colours.displayLabel
     selectionColor: Colours.coolant
     selectedTextColor: Colours.crust
     selectByMouse: true
@@ -51,7 +51,7 @@ T.TextField {
         anchors.verticalCenter: parent.verticalCenter
         visible: root.text === "" && !root.preeditText
         text: root.hint
-        color: Colours.engraving
+        color: Colours.displayLabel
         font.pixelSize: Tokens.font.small
         font.italic: true
         elide: Text.ElideRight

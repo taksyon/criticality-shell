@@ -89,7 +89,7 @@ T.ComboBox {
         y: Math.round((root.height - height) / 2)
         text: "unfold_more"
         size: 15
-        color: root.popup.visible ? Colours.coolant : Colours.label
+        color: root.popup.visible ? Colours.displayCoolant : Colours.displayLabel
     }
 
     contentItem: T.TextField {

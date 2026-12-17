@@ -177,13 +177,13 @@ Item {
             readonly property bool on: row === root.current
             readonly property bool changed: root.rows[row]?.changed ?? false
 
-            color: on ? (table.activeFocus ? Colours.secondaryContainer : Colours.surface0) : row % 2 ? Qt.rgba(1, 1, 1, 0.018) : "transparent"
+            color: on ? (table.activeFocus ? Colours.mix(Colours.display, Colours.displayCoolant, 0.32) : Colours.displayGrid) : row % 2 ? Qt.rgba(1, 1, 1, 0.018) : "transparent"
 
             Rectangle {
                 visible: cell.on && cell.column === 0
                 width: 2
                 height: parent.height
-                color: Colours.coolant
+                color: Colours.displayCoolant
             }
             Txt {
                 x: Tokens.s(8)
