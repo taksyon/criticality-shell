@@ -1015,6 +1015,11 @@ typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
 
+The lock key in its header keeps it up: an app launched leaves it there with
+a fresh line for the next, and Esc or a click elsewhere only takes the
+keyboard away (a click on the plate brings it back). Its own shortcut, the
+slot and `launcher close` still put it away, and unlock it.
+
 With `launcher.vimKeys`, Esc drops to normal mode instead (the corner says
 NORMAL, as Vim's does, and Esc again puts it away). `j` steps off the
 search line onto the first result and on down the list; `k` comes back up,

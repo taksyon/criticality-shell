@@ -18,6 +18,11 @@ import qs.components
 // it goes when the pointer leaves, unless a key or a click on the slot
 // pinned it. Two-finger scrolling on the list coasts on after the lift.
 //
+// The lock key in the header keeps it up: launching leaves it there with a
+// fresh line, for the next one; Escape and a click elsewhere only take the
+// keyboard away, and a click on the plate brings it back. Its own shortcut,
+// the slot and the compositor's close key still put it away (and unlock it).
+//
 // With launcher.vimKeys, Escape leaves the line for normal mode instead of
 // closing (Escape again closes). There j goes down into the results, from
 // the line onto the first; k comes back up, and past the first onto the
@@ -35,6 +40,12 @@ Item {
     // opened to stay (shortcut, IPC, a click on the slot, a drag, or typed
     // in), not just brought up by the pointer on the edge
     property bool pinned: false
+    // held up by the lock key
+    property bool locked: false
+    // it has the keyboard: always while unlocked, and while locked until
+    // Escape or a click elsewhere lets go of it
+    property bool engaged: true
+    readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
     readonly property alias trigger: trigger
@@ -70,8 +81,13 @@ Item {
         pinned = true;
         prepare();
         isOpen = true;
-        search.forceActiveFocus();
+        engage();
         strike.restart();
+    }
+
+    function engage(): void {
+        engaged = true;
+        search.forceActiveFocus();
     }
 
     // open on a given command line (`ipc call launcher command wallpaper`)
@@ -144,8 +160,15 @@ Item {
         pinned = false;
     }
 
-    function close(): void {
+    // `force`: close even when locked (its own shortcut, the slot, IPC,
+    // fullscreen, a tool that needs the screen clear)
+    function close(force = false): void {
+        if (locked && !force) {
+            engaged = false;
+            return;
+        }
         closeTimer.stop();
+        locked = false;
         pinned = false;
         isOpen = false;
     }
@@ -154,7 +177,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.dragging && !root.edgeHovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !root.dragging && !root.edgeHovered && !plateHover.hovered)
             root.isOpen = false
     }
 
@@ -169,7 +192,7 @@ Item {
 
     function toggle(): void {
         if (isOpen)
-            close();
+            close(true);
         else
             open();
     }
@@ -192,7 +215,13 @@ Item {
         const e = results[index];
         if (!e)
             return;
-        close();
+        if (locked) {
+            // stays up, ready for the next
+            search.text = "";
+            refresh();
+        } else {
+            close();
+        }
         Apps.launch(e);
     }
 
@@ -753,6 +782,12 @@ Item {
         clip: true
         visible: root.reveal > 0
 
+        // a click on the plate gives a locked launcher the keyboard back
+        MouseArea {
+            anchors.fill: parent
+            onPressed: root.engage()
+        }
+
         HoverHandler {
             id: plateHover
 
@@ -846,8 +881,29 @@ Item {
                         font.pixelSize: Tokens.font.body
                         font.letterSpacing: Tokens.font.trackingWide
                     }
-                    Txt {
+                    // the lock: a latching key that keeps the plate up
+                    Key {
+                        id: lockKey
+
                         anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24
+                        height: 22
+                        cut: 4
+                        latch: true
+                        lit: root.locked
+                        icon: root.locked ? "lock" : "lock_open"
+                        iconSize: 12
+                        onClicked: {
+                            root.locked = !root.locked;
+                            if (root.locked)
+                                root.pinned = true;
+                            root.engage();
+                        }
+                    }
+                    Txt {
+                        anchors.right: lockKey.left
+                        anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.commanding ? deck.tally : Apps.entries.length + " PROGRAMS"
                         label: true
@@ -1013,7 +1069,7 @@ Item {
                         // once the launcher is back in the frame: the
                         // shutter and the colour pick look at the screen
                         onTool: key => {
-                            root.close();
+                            root.close(true);
                             ShellState.toolRunRequested(key, Tokens.anim.retract + 120);
                         }
                     }

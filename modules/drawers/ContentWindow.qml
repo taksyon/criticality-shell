@@ -90,7 +90,7 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || planner.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || planner.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -171,7 +171,7 @@ PanelWindow {
     onFullscreenChanged: {
         if (fullscreen) {
             popouts.close(true);
-            launcher.close();
+            launcher.close(true);
             controls.close();
             emoji.close();
             log.close();
@@ -275,7 +275,7 @@ PanelWindow {
 
         function onLauncherRequested(toggle: bool): void {
             if (!win.focused) {
-                launcher.close();
+                launcher.close(true);
                 return;
             }
             popouts.close();
@@ -289,7 +289,7 @@ PanelWindow {
         }
 
         function onLauncherCloseRequested(): void {
-            launcher.close();
+            launcher.close(true);
         }
 
         function onLauncherCommandRequested(text: string): void {
@@ -368,7 +368,7 @@ PanelWindow {
                 return;
             popouts.close(true);
             dash.close(true);
-            launcher.close();
+            launcher.close(true);
             controls.close();
             emoji.close();
             log.close();
