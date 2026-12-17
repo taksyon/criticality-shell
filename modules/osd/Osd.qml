@@ -25,8 +25,8 @@ Item {
     property bool isOpen: false
     readonly property alias hitbox: clipper
     readonly property alias trigger: trigger
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: width - thickness
     readonly property real centreY: Math.round(thickness + (height - thickness * 2) / 2)
 
@@ -111,7 +111,7 @@ Item {
         x: root.width - root.thickness / 2 - width / 2
         y: root.centreY - height / 2
         width: 2
-        height: 34
+        height: Tokens.s(34)
         visible: Config.osd.enabled && root.thickness > 2
         color: root.isOpen ? Colours.coolant : Colours.overlay0
         opacity: root.isOpen ? 1 : 0.7
@@ -129,8 +129,8 @@ Item {
         x: root.width - width
         y: root.centreY - height / 2
         // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.max(4, root.thickness) : 0
-        height: visible ? Math.max(160, root.bodyHeight * 0.6) : 0
+        width: visible ? Math.max(Tokens.s(4), root.thickness) : 0
+        height: visible ? Math.max(Tokens.s(160), root.bodyHeight * 0.6) : 0
         visible: Config.osd.enabled && Config.osd.showOnHover && root.thickness > 0
 
         HoverHandler {
@@ -208,8 +208,8 @@ Item {
                 along: root.bodyHeight
                 out: root.bodyWidth
                 gusset: root.gusset
-                cutStart: 18
-                cutEnd: 10
+                cutStart: Tokens.s(18)
+                cutEnd: Tokens.s(10)
                 notchAt: 0.5
                 accent: Colours.coolant
             }
@@ -219,7 +219,7 @@ Item {
 
                 x: root.gap + 2
                 y: root.gusset + root.gap
-                spacing: 16
+                spacing: Tokens.s(16)
 
                 Gauge {
                     heading: "VOL"
@@ -258,7 +258,7 @@ Item {
         signal adjust(real v)
         signal toggle
 
-        spacing: 8
+        spacing: Tokens.s(8)
 
         Txt {
             Layout.alignment: Qt.AlignHCenter
@@ -277,7 +277,7 @@ Item {
 
         Item {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: rod.width + 10
+            implicitWidth: rod.width + Tokens.s(10)
             implicitHeight: rod.height
 
             // engraved scale: a tick every quarter, a long one at 100%
@@ -291,7 +291,7 @@ Item {
                     visible: at <= 1
                     x: 0
                     y: Math.round(rod.height * (1 - at)) - (index === 4 ? 1 : 0)
-                    width: index === 4 ? 6 : 3
+                    width: index === 4 ? Tokens.s(6) : Tokens.s(3)
                     height: 1
                     color: index === 4 && gauge.range > 1 ? Colours.hazard : Colours.engraving
                 }
@@ -300,9 +300,9 @@ Item {
             RodBar {
                 id: rod
 
-                x: 10
-                width: 14
-                height: 168
+                x: Tokens.s(10)
+                width: Tokens.s(14)
+                height: Tokens.s(168)
                 vertical: true
                 cells: 24
                 interactive: true
@@ -318,7 +318,7 @@ Item {
 
         Txt {
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 40
+            Layout.preferredWidth: Tokens.s(40)
             horizontalAlignment: Text.AlignHCenter
             text: gauge.muted ? "MUTE" : Math.round(gauge.value * 100)
             color: gauge.muted ? Colours.accent : Colours.bright

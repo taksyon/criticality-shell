@@ -23,16 +23,16 @@ Item {
     readonly property alias handle: handle
     readonly property alias tag: tag
     // where the slot in the frame starts: just under the top corner
-    property real handleY: thickness + gusset + 10
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
-    readonly property real margin: 20
+    property real handleY: thickness + gusset + Tokens.s(10)
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
+    readonly property real margin: Tokens.s(20)
     readonly property real frameEdge: width - thickness
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
-    readonly property real bodyWidth: 400 + gap * 2
-    readonly property real bodyHeight: Math.max(200, height - thickness * 2 - gusset - margin)
+    readonly property real bodyWidth: Tokens.s(400) + gap * 2
+    readonly property real bodyHeight: Math.max(Tokens.s(200), height - thickness * 2 - gusset - margin)
     // how far it reaches along the top frame: the body and its gusset
     readonly property real reach: bodyWidth + gusset
 
@@ -132,7 +132,7 @@ Item {
                 out: root.bodyWidth
                 gusset: root.gusset
                 corner: true
-                cutEnd: 12
+                cutEnd: Tokens.s(12)
                 notchAt: 0.3
                 accent: Colours.hazard
             }
@@ -150,15 +150,15 @@ Item {
                     id: header
 
                     width: parent.width
-                    height: 20
+                    height: Tokens.s(20)
 
                     Rectangle {
-                        width: 3
+                        width: Tokens.s(3)
                         height: parent.height
                         color: Colours.hazard
                     }
                     Txt {
-                        x: 12
+                        x: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
                         text: "EVENT LOG"
                         color: Colours.text
@@ -178,13 +178,13 @@ Item {
                 Row {
                     id: switches
 
-                    y: header.height + 10
+                    y: header.height + Tokens.s(10)
                     width: parent.width
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Key {
-                        width: (parent.width - 8) / 2
-                        height: 34
+                        width: (parent.width - parent.spacing) / 2
+                        height: Tokens.s(34)
                         text: Notifs.silenced ? "SILENCED" : "SILENCE"
                         fontSize: Tokens.font.tiny
                         latch: true
@@ -194,8 +194,8 @@ Item {
                         onClicked: Notifs.setSilenced(!Notifs.silenced)
                     }
                     Key {
-                        width: (parent.width - 8) / 2
-                        height: 34
+                        width: (parent.width - parent.spacing) / 2
+                        height: Tokens.s(34)
                         text: "CLEAR ALL"
                         fontSize: Tokens.font.tiny
                         enabled: Notifs.list.length > 0
@@ -206,7 +206,7 @@ Item {
                 Item {
                     id: listBox
 
-                    y: switches.y + switches.height + 12
+                    y: switches.y + switches.height + Tokens.s(12)
                     width: parent.width
                     height: parent.height - y
 
@@ -215,7 +215,7 @@ Item {
 
                         anchors.fill: parent
                         clip: true
-                        spacing: 8
+                        spacing: Tokens.s(8)
                         boundsBehavior: Flickable.StopAtBounds
                         model: ScriptModel {
                             values: Notifs.list
@@ -224,7 +224,7 @@ Item {
                         delegate: Card {
                             required property QtObject modelData
 
-                            width: list.width - 6
+                            width: list.width - Tokens.s(6)
                             entry: modelData
                             now: root.now
                         }
@@ -252,14 +252,14 @@ Item {
                         x: parent.width - 2
                         y: list.visibleArea.yPosition * parent.height
                         width: 2
-                        height: Math.max(12, list.visibleArea.heightRatio * parent.height)
+                        height: Math.max(Tokens.s(12), list.visibleArea.heightRatio * parent.height)
                         color: Colours.alpha(Colours.hazard, 0.6)
                     }
 
                     Column {
                         anchors.centerIn: parent
                         visible: Notifs.list.length === 0
-                        spacing: 10
+                        spacing: Tokens.s(10)
 
                         Icon {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -293,7 +293,7 @@ Item {
         id: handle
 
         x: root.width - width
-        y: Math.min(root.handleY, root.height - root.thickness - height - 8)
+        y: Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
         on: Config.notifications.handle && Notifs.serving && root.thickness > 2
         lamp: Notifs.alarm ? Colours.accent : Colours.hazard

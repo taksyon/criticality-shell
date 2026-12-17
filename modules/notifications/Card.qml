@@ -27,7 +27,7 @@ Item {
     readonly property string iconSource: Notifs.iconSource(entry.appIcon)
     readonly property string imageSource: Notifs.iconSource(entry.image)
 
-    implicitHeight: body.y + body.height + 12
+    implicitHeight: body.y + body.height + Tokens.s(12)
 
     // how far a two-finger swipe has pushed it right
     property real travel: 0
@@ -97,8 +97,8 @@ Item {
 
     CutBox {
         anchors.fill: parent
-        tl: 10
-        br: 10
+        tl: Tokens.s(10)
+        br: Tokens.s(10)
         color: hover.hovered ? Colours.plateRaised : Colours.plate
         borderColor: root.entry.critical ? Colours.alpha(Colours.accent, 0.7) : hover.hovered ? Colours.overlay0 : Colours.edgeStrong
     }
@@ -106,21 +106,21 @@ Item {
     // the lamp strip
     Rectangle {
         x: 1
-        y: 12
-        width: 3
-        height: parent.height - 24
+        y: Tokens.s(12)
+        width: Tokens.s(3)
+        height: parent.height - Tokens.s(12) * 2
         color: root.lamp
         opacity: root.entry.read && !root.popup ? 0.45 : 1
     }
 
     HazardStripes {
         visible: root.entry.critical
-        x: 12
+        x: Tokens.s(12)
         y: 1
-        width: parent.width - 24
-        height: 4
+        width: parent.width - Tokens.s(12) * 2
+        height: Tokens.s(4)
         colour: Colours.accent
-        stripe: 5
+        stripe: Tokens.s(5)
     }
 
     // whole card: the default action, or right-click to dismiss. It stays
@@ -154,17 +154,17 @@ Item {
     Item {
         id: head
 
-        x: 14
-        y: 10
-        width: parent.width - 26
-        height: 18
+        x: Tokens.s(14)
+        y: Tokens.s(10)
+        width: parent.width - Tokens.s(14) - Tokens.s(12)
+        height: Math.max(Tokens.s(18), when.implicitHeight)
 
         Item {
             id: appIcon
 
             anchors.verticalCenter: parent.verticalCenter
-            width: 16
-            height: 16
+            width: Tokens.s(16)
+            height: Tokens.s(16)
 
             IconImage {
                 anchors.fill: parent
@@ -183,9 +183,9 @@ Item {
         }
         Txt {
             anchors.left: appIcon.right
-            anchors.leftMargin: 8
+            anchors.leftMargin: Tokens.s(8)
             anchors.right: when.left
-            anchors.rightMargin: 8
+            anchors.rightMargin: Tokens.s(8)
             anchors.verticalCenter: parent.verticalCenter
             text: root.entry.appName || "UNKNOWN SOURCE"
             label: true
@@ -197,7 +197,7 @@ Item {
             id: when
 
             anchors.right: cross.left
-            anchors.rightMargin: 6
+            anchors.rightMargin: Tokens.s(6)
             anchors.verticalCenter: parent.verticalCenter
             text: root.age(root.entry.time)
             label: true
@@ -217,7 +217,7 @@ Item {
                 id: crossMouse
 
                 anchors.fill: parent
-                anchors.margins: -4
+                anchors.margins: -Tokens.s(4)
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
@@ -231,17 +231,17 @@ Item {
     Item {
         id: body
 
-        x: 14
-        y: head.y + head.height + 6
-        width: parent.width - 26
-        height: Math.max(texts.height, picture.visible ? picture.height : 0) + (keys.visible ? keys.height + 10 : 0)
+        x: Tokens.s(14)
+        y: head.y + head.height + Tokens.s(6)
+        width: parent.width - Tokens.s(14) - Tokens.s(12)
+        height: Math.max(texts.height, picture.visible ? picture.height : 0) + (keys.visible ? keys.height + Tokens.s(10) : 0)
 
         Rectangle {
             id: picture
 
             visible: root.imageSource.length > 0 && img.status !== Image.Error
-            width: 48
-            height: 48
+            width: Tokens.s(48)
+            height: Tokens.s(48)
             color: Colours.crust
             border.color: Colours.edgeStrong
             border.width: 1
@@ -262,9 +262,9 @@ Item {
         Column {
             id: texts
 
-            x: picture.visible ? picture.width + 12 : 0
+            x: picture.visible ? picture.width + Tokens.s(12) : 0
             width: parent.width - x
-            spacing: 4
+            spacing: Tokens.s(4)
 
             Text {
                 width: parent.width
@@ -306,8 +306,8 @@ Item {
             visible: n > 0
             anchors.bottom: parent.bottom
             width: parent.width
-            height: 30
-            spacing: 6
+            height: Tokens.s(30)
+            spacing: Tokens.s(6)
 
             Repeater {
                 model: root.entry.actions
@@ -316,7 +316,7 @@ Item {
                     required property var modelData
 
                     width: (keys.width - keys.spacing * (keys.n - 1)) / keys.n
-                    height: 30
+                    height: Tokens.s(30)
                     text: modelData?.text ?? ""
                     fontSize: Tokens.font.tiny
                     onClicked: root.entry.invoke(modelData)
@@ -328,10 +328,10 @@ Item {
     // a popup's time running down
     Rectangle {
         visible: root.popup && !root.entry.critical
-        x: 12
+        x: Tokens.s(12)
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 3
-        width: (parent.width - 24) * root.entry.left
+        anchors.bottomMargin: Tokens.s(3)
+        width: (parent.width - Tokens.s(12) * 2) * root.entry.left
         height: 2
         color: Colours.alpha(root.lamp, root.entry.held ? 0.35 : 0.8)
     }

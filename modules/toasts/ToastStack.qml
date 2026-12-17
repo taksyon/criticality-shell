@@ -28,7 +28,7 @@ Item {
     property Item avoid: null
 
     readonly property alias hitbox: stack
-    readonly property real toastWidth: 330
+    readonly property real toastWidth: Tokens.s(330)
 
     function tone(level: string): color {
         return level === "error" ? Colours.accent : level === "warn" ? Colours.hazard : level === "ok" ? Colours.uranium : Colours.coolant;
@@ -46,17 +46,17 @@ Item {
             id: stack
 
             // in the way: the drawer is out and reaches down to the stack
-            readonly property bool crowded: !!root.avoid && root.avoid.visible && root.avoid.width > 1 && root.avoid.y + root.avoid.height > root.thickness + y - 8 && root.avoid.x + root.avoid.width > root.leftEdge
-            x: crowded ? root.avoid.x + root.avoid.width - root.leftEdge + 12 : 12
-            y: parent.height - height - 12
+            readonly property bool crowded: !!root.avoid && root.avoid.visible && root.avoid.width > 1 && root.avoid.y + root.avoid.height > root.thickness + y - Tokens.s(8) && root.avoid.x + root.avoid.width > root.leftEdge
+            x: crowded ? root.avoid.x + root.avoid.width - root.leftEdge + Tokens.s(12) : Tokens.s(12)
+            y: parent.height - height - Tokens.s(12)
 
             Behavior on x {
                 Anim {}
             }
             width: root.toastWidth
-            height: Math.min(contentHeight, parent.height - 24)
+            height: Math.min(contentHeight, parent.height - Tokens.s(12) * 2)
             interactive: false
-            spacing: 8
+            spacing: Tokens.s(8)
             verticalLayoutDirection: ListView.BottomToTop
             model: ScriptModel {
                 values: !root.active ? [] : root.fullscreen ? Toasts.toasts.filter(t => t.level === "error") : Toasts.toasts
@@ -72,7 +72,7 @@ Item {
                 property real lift: 0
 
                 width: root.toastWidth
-                height: Math.max(52, words.implicitHeight + 22)
+                height: Math.max(Tokens.s(52), words.implicitHeight + Tokens.s(22))
                 transform: Translate {
                     y: toast.lift
                 }
@@ -85,33 +85,33 @@ Item {
 
                 CutBox {
                     anchors.fill: parent
-                    tr: 8
-                    bl: 8
+                    tr: Tokens.s(8)
+                    bl: Tokens.s(8)
                     color: hover.hovered ? Colours.plateRaised : Colours.plate
                     borderColor: toast.modelData.level === "error" ? Colours.alpha(Colours.accent, 0.7) : Colours.edgeStrong
                 }
 
                 HazardStripes {
                     visible: toast.modelData.level === "error"
-                    x: 10
+                    x: Tokens.s(10)
                     y: 1
-                    width: parent.width - 20
-                    height: 3
+                    width: parent.width - Tokens.s(10) * 2
+                    height: Tokens.s(3)
                     colour: Colours.accent
-                    stripe: 5
+                    stripe: Tokens.s(5)
                 }
 
                 // the lamp strip
                 Rectangle {
                     x: 1
-                    y: 10
-                    width: 3
-                    height: parent.height - 20
+                    y: Tokens.s(10)
+                    width: Tokens.s(3)
+                    height: parent.height - Tokens.s(10) * 2
                     color: toast.tone
                 }
 
                 Icon {
-                    x: 14
+                    x: Tokens.s(14)
                     anchors.verticalCenter: parent.verticalCenter
                     text: toast.modelData.icon
                     size: 22
@@ -121,8 +121,8 @@ Item {
                 Column {
                     id: words
 
-                    x: 48
-                    width: parent.width - x - 12
+                    x: Tokens.s(48)
+                    width: parent.width - x - Tokens.s(12)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
 
@@ -151,9 +151,9 @@ Item {
                 // the rod running down to when it goes
                 Rectangle {
                     visible: toast.modelData.timeout > 0
-                    x: 8
-                    y: parent.height - 3
-                    width: (parent.width - 16) * Math.max(0, toast.modelData.remaining / Math.max(1, toast.modelData.timeout))
+                    x: Tokens.s(8)
+                    y: parent.height - Tokens.s(3)
+                    width: (parent.width - Tokens.s(8) * 2) * Math.max(0, toast.modelData.remaining / Math.max(1, toast.modelData.timeout))
                     height: 2
                     color: Colours.alpha(toast.tone, 0.7)
                 }
@@ -172,7 +172,7 @@ Item {
             add: Transition {
                 NumberAnimation {
                     property: "lift"
-                    from: 90
+                    from: Tokens.s(90)
                     to: 0
                     duration: Tokens.anim.popout
                     easing.type: Easing.BezierSpline
@@ -182,7 +182,7 @@ Item {
             remove: Transition {
                 NumberAnimation {
                     property: "lift"
-                    to: 90
+                    to: Tokens.s(90)
                     duration: Tokens.anim.retract
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Tokens.anim.retractCurve

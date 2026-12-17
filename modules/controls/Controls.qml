@@ -24,13 +24,13 @@ Item {
     property bool pinned: false
     readonly property alias hitbox: clipper
     readonly property alias trigger: trigger
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
     // two lever tiles and the gap between
-    readonly property real rowWidth: 170 * 2 + 8
+    readonly property real rowWidth: Tokens.s(170) * 2 + Tokens.s(8)
     readonly property real frameEdge: height - thickness
     // the plate's right end, in from the corner
-    readonly property real rightX: width - thickness - gusset - 28
+    readonly property real rightX: width - thickness - gusset - Tokens.s(28)
 
     // 0 in the frame .. 1 up; driven by `Drive`, never bound
     property real reveal: 0
@@ -144,7 +144,7 @@ Item {
 
         x: root.rightX - root.bodyWidth / 2 - width / 2
         y: root.height - root.thickness / 2 - height / 2
-        width: Recorder.recording ? 26 : 34
+        width: Recorder.recording ? Tokens.s(26) : Tokens.s(34)
         height: 2
         visible: Config.controls.enabled && root.thickness > 2
         color: Recorder.recording ? (blink ? Colours.accent : Colours.accentDim) : Colours.overlay0
@@ -166,8 +166,8 @@ Item {
         x: root.rightX - root.bodyWidth / 2 - width / 2
         y: root.height - height
         // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.max(160, root.bodyWidth * 0.6) : 0
-        height: visible ? Math.max(4, root.thickness) : 0
+        width: visible ? Math.max(Tokens.s(160), root.bodyWidth * 0.6) : 0
+        height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
         visible: Config.controls.enabled && Config.controls.showOnHover && root.thickness > 0
 
         HoverHandler {
@@ -245,8 +245,8 @@ Item {
                 along: root.bodyWidth
                 out: root.bodyHeight
                 gusset: root.gusset
-                cutStart: 12
-                cutEnd: 22
+                cutStart: Tokens.s(12)
+                cutEnd: Tokens.s(22)
                 notchAt: 0.7
                 accent: Colours.coolant
             }
@@ -256,10 +256,10 @@ Item {
 
                 x: root.gusset + root.gap
                 y: root.gap
-                spacing: 8
+                spacing: Tokens.s(8)
 
                 Row {
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Txt {
                         text: "CONTROL"
@@ -276,7 +276,7 @@ Item {
 
                 Grid {
                     columns: 2
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     LeverSwitch {
                         icon: Network.wifiEnabled ? "wifi" : "wifi_off"
@@ -330,12 +330,12 @@ Item {
                 // ---- record ----
                 Item {
                     width: root.rowWidth
-                    height: 60
+                    height: Tokens.s(60)
 
                     CutBox {
                         anchors.fill: parent
-                        tl: 8
-                        br: 8
+                        tl: Tokens.s(8)
+                        br: Tokens.s(8)
                         color: Recorder.running ? Colours.lampFill(Colours.accent) : Colours.plate
                         borderColor: Recorder.running ? Colours.alpha(Colours.accent, 0.6) : Colours.edgeStrong
                     }
@@ -344,10 +344,10 @@ Item {
                     Item {
                         id: recKey
 
-                        x: 12
+                        x: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 40
-                        height: 40
+                        width: Tokens.s(40)
+                        height: Tokens.s(40)
 
                         Rectangle {
                             anchors.fill: parent
@@ -359,7 +359,7 @@ Item {
                         Rectangle {
                             anchors.centerIn: parent
                             // a square stop while recording, a round cap to start
-                            width: Recorder.running ? 14 : 22
+                            width: Recorder.running ? Tokens.s(14) : Tokens.s(22)
                             height: width
                             radius: Recorder.running ? 2 : width / 2
                             color: Colours.accent
@@ -379,12 +379,15 @@ Item {
                         }
                     }
                     Column {
-                        x: recKey.x + recKey.width + 12
+                        x: recKey.x + recKey.width + Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: recOptions.x - x - 8
-                        spacing: 4
+                        // up to the option keys: the text at 1.1 needs it
+                        width: recOptions.x - x - 2
+                        spacing: Tokens.s(4)
 
                         Txt {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: Recorder.recording ? "RECORDING" : Recorder.running ? "PICK A REGION" : "RECORD SCREEN"
                             label: true
                             color: Recorder.running ? Colours.accent : Colours.text
@@ -393,6 +396,8 @@ Item {
                         Txt {
                             readonly property int secs: Recorder.recording ? Math.max(0, Math.floor((root.now - Recorder.startedAt) / 1000)) : 0
 
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: Recorder.recording ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : Recorder.region ? "REGION" : "FOCUSED SCREEN"
                             color: Recorder.recording ? Colours.bright : Colours.engraving
                             font.pixelSize: Tokens.font.small
@@ -403,13 +408,13 @@ Item {
                         id: recOptions
 
                         anchors.right: parent.right
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Key {
-                            width: 44
-                            height: 38
+                            width: Tokens.s(44)
+                            height: Tokens.s(38)
                             icon: "crop"
                             iconSize: 18
                             latch: true
@@ -418,8 +423,8 @@ Item {
                             onClicked: Recorder.region = !Recorder.region
                         }
                         Key {
-                            width: 44
-                            height: 38
+                            width: Tokens.s(44)
+                            height: Tokens.s(38)
                             icon: Recorder.sound ? "volume_up" : "volume_off"
                             iconSize: 18
                             latch: true
@@ -428,8 +433,8 @@ Item {
                             onClicked: Recorder.sound = !Recorder.sound
                         }
                         Key {
-                            width: 44
-                            height: 38
+                            width: Tokens.s(44)
+                            height: Tokens.s(38)
                             icon: Recorder.mic ? "mic" : "mic_off"
                             iconSize: 18
                             latch: true
@@ -445,9 +450,11 @@ Item {
                     id: awake
 
                     property bool expanded: false
+                    // the bar that is always there; the choices hang under it
+                    readonly property real head: Tokens.s(48)
 
                     width: root.rowWidth
-                    height: 48 + (expanded ? choices.height + 8 : 0)
+                    height: head + (expanded ? choices.height + Tokens.s(8) : 0)
                     clip: true
 
                     Behavior on height {
@@ -456,25 +463,25 @@ Item {
 
                     CutBox {
                         width: parent.width
-                        height: 48
-                        tl: 8
-                        br: awake.expanded ? 0 : 8
+                        height: awake.head
+                        tl: Tokens.s(8)
+                        br: awake.expanded ? 0 : Tokens.s(8)
                         color: KeepAwake.active ? Colours.lampFill(Colours.hazard) : awakeMouse.containsMouse ? Colours.plateRaised : Colours.plate
                         borderColor: KeepAwake.active ? Colours.alpha(Colours.hazard, 0.6) : Colours.edgeStrong
                     }
                     Icon {
                         id: awakeIcon
 
-                        x: 14
-                        y: (48 - height) / 2
+                        x: Tokens.s(14)
+                        y: (awake.head - height) / 2
                         text: "coffee"
                         size: 22
                         fill: KeepAwake.active ? 1 : 0
                         color: KeepAwake.active ? Colours.hazard : Colours.label
                     }
                     Txt {
-                        x: awakeIcon.x + awakeIcon.width + 12
-                        y: (48 - height) / 2
+                        x: awakeIcon.x + awakeIcon.width + Tokens.s(12)
+                        y: (awake.head - height) / 2
                         text: "KEEP AWAKE"
                         label: true
                         color: KeepAwake.active ? Colours.bright : Colours.text
@@ -482,9 +489,9 @@ Item {
                     }
                     Row {
                         anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        y: (48 - height) / 2
-                        spacing: 6
+                        anchors.rightMargin: Tokens.s(12)
+                        y: (awake.head - height) / 2
+                        spacing: Tokens.s(6)
 
                         Txt {
                             anchors.verticalCenter: parent.verticalCenter
@@ -509,7 +516,7 @@ Item {
                         id: awakeMouse
 
                         width: parent.width
-                        height: 48
+                        height: awake.head
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: awake.expanded = !awake.expanded
@@ -518,8 +525,8 @@ Item {
                     Row {
                         id: choices
 
-                        y: 56
-                        spacing: 6
+                        y: awake.head + Tokens.s(8)
+                        spacing: Tokens.s(6)
 
                         Repeater {
                             model: KeepAwake.choices
@@ -527,8 +534,8 @@ Item {
                             Key {
                                 required property int modelData
 
-                                width: (root.rowWidth - 5 * 6) / 6
-                                height: 32
+                                width: (root.rowWidth - Tokens.s(6) * 5) / 6
+                                height: Tokens.s(32)
                                 text: KeepAwake.label(modelData)
                                 latch: true
                                 lit: KeepAwake.minutes === modelData
@@ -553,7 +560,7 @@ Item {
                         required property int index
                         readonly property bool volume: index === 0
 
-                        spacing: 10
+                        spacing: Tokens.s(10)
 
                         Icon {
                             anchors.verticalCenter: parent.verticalCenter
@@ -570,8 +577,8 @@ Item {
                         }
                         RodBar {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: root.rowWidth - 28 - 52
-                            height: 14
+                            width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - pct.width
+                            height: Tokens.s(14)
                             cells: 30
                             interactive: true
                             marker: true
@@ -582,13 +589,27 @@ Item {
                             onMoved: v => level.volume ? Audio.setVolume(v * 1.5) : Brightness.set(v)
                         }
                         Txt {
+                            id: pct
+
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 34
+                            // wide enough for three digits when the text outgrows the UI scale:
+                            // measured on a fixed string, less its trailing tracking, so the rod
+                            // keeps its width as the value moves
+                            width: Math.max(Tokens.s(34), Math.ceil(widest.implicitWidth - font.letterSpacing))
                             horizontalAlignment: Text.AlignRight
                             text: Math.round((level.volume ? Audio.volume : Brightness.value) * 100) + "%"
                             label: true
                             color: Colours.text
                             font.pixelSize: Tokens.font.tiny
+
+                            Txt {
+                                id: widest
+
+                                visible: false
+                                text: "100%"
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                            }
                         }
                     }
                 }
