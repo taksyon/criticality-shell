@@ -116,7 +116,7 @@ FocusScope {
         HoverHandler {
             id: nameHover
 
-            onHoveredChanged: root.ui.hint(hovered ? name : null, root.fd)
+            onHoveredChanged: root.ui.hint(hovered ? name : null, root.fd, nameHover)
         }
     }
 
@@ -176,7 +176,9 @@ FocusScope {
             }
 
             HoverHandler {
-                onHoveredChanged: root.ui.hint(hovered ? parent : null, root.fd)
+                id: tickHover
+
+                onHoveredChanged: root.ui.hint(hovered ? parent : null, root.fd, tickHover)
             }
         }
     }

@@ -18,7 +18,44 @@ T.ToolTip {
     padding: Tokens.s(7)
     leftPadding: Tokens.s(9)
     rightPadding: Tokens.s(9)
-    delay: 550
+    // Shown by `want`, not `visible`: the wait is counted here, and what is
+    // wanted is looked at again when it is over, and while the tip is up.
+    // (Left to the template's own delay, a tip whose pointer had already
+    // gone could still come up, and then nothing took it down.)
+    property bool want: false
+    // the hover handler (or control) it is for: anything with `hovered`
+    property var source: null
+    readonly property bool wanted: want && (source ? source.hovered === true : true)
+
+    onWantedChanged: {
+        if (wanted) {
+            wait.restart();
+        } else {
+            wait.stop();
+            close();
+        }
+    }
+
+    Timer {
+        id: wait
+
+        interval: 550
+        onTriggered: if (tip.wanted)
+            tip.open()
+    }
+    // a hover that never heard the pointer leave (the page scrolled under
+    // it, its control went grey): look again while the tip is up
+    Timer {
+        interval: 250
+        repeat: true
+        running: tip.visible
+        onTriggered: if (!tip.wanted)
+            tip.close()
+    }
+
+    delay: 0
+    // and never for long
+    timeout: 12000
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
     margins: Tokens.s(6)
 

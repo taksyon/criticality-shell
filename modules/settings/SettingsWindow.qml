@@ -64,8 +64,14 @@ FloatingWindow {
         property bool details: true
 
         // (a page left behind no longer has the keyboard's setting on it)
-        onSectionChanged: focusKey = ""
-        onPageChanged: focusKey = ""
+        onSectionChanged: {
+            focusKey = "";
+            unhint();
+        }
+        onPageChanged: {
+            focusKey = "";
+            unhint();
+        }
 
         // the setting under the pointer, the one with the keyboard, and
         // the one the view was last sent to
@@ -143,18 +149,23 @@ FloatingWindow {
         }
 
         // the tooltip over a setting's name
-        function hint(item: Item, fd: var): void {
+        function hint(item: Item, fd: var, hover: var): void {
             if (item) {
+                tip.want = false;
                 tip.fd = fd;
+                tip.source = hover;
                 tip.parent = item;
                 tip.text = fd.tip + "\n" + fd.k;
-                tip.visible = true;
+                tip.want = true;
             } else if (tip.fd === fd) {
-                tip.visible = false;
+                tip.want = false;
             }
         }
+        function unhint(): void {
+            tip.want = false;
+        }
         function menu(fd: var, item: Item, x: real, y: real): void {
-            tip.visible = false;
+            unhint();
             fieldMenu.fd = fd;
             fieldMenu.popup(item, x, y);
         }
@@ -714,6 +725,8 @@ FloatingWindow {
                     contentHeight: body.height + Tokens.s(18) * 2
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
+                    // (what the tip was for has moved from under the pointer)
+                    onContentYChanged: desk.unhint()
 
                     T.ScrollBar.vertical: SetScrollBar {}
 

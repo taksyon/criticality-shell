@@ -54,7 +54,7 @@ T.Button {
     }
 
     SetTip {
-        visible: root.tip !== "" && root.hovered
+        want: root.tip !== "" && root.hovered && root.enabled && !root.down
         text: root.tip
     }
 }
