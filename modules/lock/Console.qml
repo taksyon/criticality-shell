@@ -16,7 +16,7 @@ Panel {
     title: "Operator Console"
     tag: auth.phase === "granted" ? "ACCESS GRANTED" : "CONTAINMENT SEALED"
     accent: auth.fault ? Colours.accent : auth.phase === "granted" ? Colours.uranium : Colours.hazard
-    padding: 22
+    padding: Tokens.s(22)
 
     LockKeys {
         id: locks
@@ -33,14 +33,14 @@ Panel {
         readonly property bool showLit: lit && (!alarm || blink.phase)
 
         Layout.fillWidth: true
-        implicitHeight: 46
+        implicitHeight: Tokens.s(46)
         color: showLit ? Colours.lampFill(lamp) : "transparent"
         border.color: showLit ? lamp : Colours.edge
         border.width: 1
 
         Txt {
             anchors.fill: parent
-            anchors.margins: 4
+            anchors.margins: Tokens.s(4)
             text: tile.text
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
@@ -64,33 +64,33 @@ Panel {
     }
 
     ColumnLayout {
-        width: 520
-        spacing: 16
+        width: Tokens.s(520)
+        spacing: Tokens.s(16)
 
         // shift clock
         Display {
             Layout.alignment: Qt.AlignHCenter
-            padX: 18
-            padY: 12
-            cut: 6
+            padX: Tokens.s(18)
+            padY: Tokens.s(12)
+            cut: Tokens.s(6)
 
             Row {
-                spacing: 12
+                spacing: Tokens.s(12)
 
                 SevenSegment {
-                    height: 78
+                    height: Tokens.s(78)
                     width: implicitWidth
                     text: Time.hours + ":" + Time.minutes
                     color: Colours.displayAccent
-                    glow: 14
+                    glow: Tokens.s(14)
                 }
                 SevenSegment {
                     anchors.bottom: parent.bottom
-                    height: 36
+                    height: Tokens.s(36)
                     width: implicitWidth
                     text: Time.seconds
                     color: Colours.displayHazard
-                    glow: 8
+                    glow: Tokens.s(8)
                 }
                 Txt {
                     visible: !Time.twentyFour
@@ -126,8 +126,8 @@ Panel {
         GridLayout {
             Layout.fillWidth: true
             columns: 4
-            columnSpacing: 8
-            rowSpacing: 8
+            columnSpacing: Tokens.s(8)
+            rowSpacing: Tokens.s(8)
 
             Tile {
                 text: "AUTH IN\nPROGRESS"

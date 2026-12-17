@@ -130,10 +130,10 @@ WlSessionLockSurface {
 
         // header strip, as along the top of the greeter
         Item {
-            x: 48
-            y: 32
-            width: parent.width - 96
-            height: 24
+            x: Tokens.s(48)
+            y: Tokens.s(32)
+            width: parent.width - Tokens.s(48) * 2
+            height: Tokens.s(24)
 
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
@@ -153,13 +153,13 @@ WlSessionLockSurface {
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                spacing: Tokens.s(10)
 
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 9
-                    height: 9
-                    radius: 4.5
+                    width: Tokens.s(9)
+                    height: Tokens.s(9)
+                    radius: width / 2
                     color: status.color
 
                     SequentialAnimation on opacity {
@@ -186,10 +186,10 @@ WlSessionLockSurface {
         Row {
             visible: surface.isConsole
             anchors.centerIn: parent
-            spacing: 28
+            spacing: Tokens.s(28)
 
             CorePanel {
-                visible: surface.width >= 1240
+                visible: surface.width >= Tokens.s(1240)
                 height: consoleBoard.height
             }
             Console {
@@ -207,31 +207,31 @@ WlSessionLockSurface {
             title: "Containment Status"
             tag: surface.screen?.name ?? ""
             accent: surface.auth.fault ? Colours.accent : Colours.hazard
-            padding: 26
+            padding: Tokens.s(26)
 
             Column {
-                spacing: 22
+                spacing: Tokens.s(22)
 
                 CoreView {
                     fluid: true
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(320, surface.height * 0.36)
+                    width: Math.min(Tokens.s(320), surface.height * 0.36)
                     height: width
                     activity: Plant.activity
                     scram: Plant.overTemp
                 }
                 Display {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    padX: 16
-                    padY: 10
-                    cut: 6
+                    padX: Tokens.s(16)
+                    padY: Tokens.s(10)
+                    cut: Tokens.s(6)
 
                     SevenSegment {
-                        height: 64
+                        height: Tokens.s(64)
                         width: implicitWidth
                         text: Time.hours + ":" + Time.minutes
                         color: Colours.displayAccent
-                        glow: 12
+                        glow: Tokens.s(12)
                     }
                 }
                 Txt {
@@ -254,7 +254,7 @@ WlSessionLockSurface {
         Txt {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 40
+            anchors.bottomMargin: Tokens.s(40)
             text: "SEALED BY  " + (Quickshell.env("USER") ?? "").toUpperCase() + "   ·   CRITICALITY CONTAINMENT SYSTEM"
             label: true
             color: Colours.engraving

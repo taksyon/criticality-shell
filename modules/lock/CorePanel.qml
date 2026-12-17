@@ -12,7 +12,7 @@ Panel {
     title: "Core Monitor"
     tag: Config.plant.unitName
     accent: Colours.coolant
-    padding: 22
+    padding: Tokens.s(22)
 
     component Reading: RowLayout {
         property string name
@@ -35,14 +35,14 @@ Panel {
     }
 
     ColumnLayout {
-        width: 300
-        spacing: 14
+        width: Tokens.s(300)
+        spacing: Tokens.s(14)
 
         CoreView {
             fluid: true
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 260
-            Layout.preferredHeight: 260
+            Layout.preferredWidth: Tokens.s(260)
+            Layout.preferredHeight: Tokens.s(260)
             activity: Plant.activity
             scram: Plant.overTemp
         }

@@ -39,9 +39,11 @@ Item {
 
     // calendar.size is the share of the screen's area it takes
     readonly property real share: Math.sqrt(Math.max(0.2, Math.min(0.9, Config.calendar.size)))
-    readonly property real faceW: Math.round(Math.max(Math.min(860, width - leftEdge - thickness - 24), Math.min(width - leftEdge - thickness - 24, width * share)))
-    readonly property real faceH: Math.round(Math.max(Math.min(560, height - thickness * 2 - 24), Math.min(height - thickness * 2 - 24, height * share)))
-    readonly property real restX: Math.round(Math.max(leftEdge + 12, (width - faceW) / 2))
+    // the least it stands clear of the bar and the frame
+    readonly property real clear: Tokens.s(12)
+    readonly property real faceW: Math.round(Math.max(Math.min(Tokens.s(860), width - leftEdge - thickness - clear * 2), Math.min(width - leftEdge - thickness - clear * 2, width * share)))
+    readonly property real faceH: Math.round(Math.max(Math.min(Tokens.s(560), height - thickness * 2 - clear * 2), Math.min(height - thickness * 2 - clear * 2, height * share)))
+    readonly property real restX: Math.round(Math.max(leftEdge + clear, (width - faceW) / 2))
     readonly property real restY: Math.round((height - faceH) / 2)
 
     // the month on show, and the day picked
@@ -72,8 +74,8 @@ Item {
             origin = Qt.rect(p.x, p.y, it.width, it.height);
         } else {
             // out of the top of the frame, where the dashboard lives
-            const w = 270;
-            origin = Qt.rect(Math.round((width - w) / 2), Math.max(0, thickness - 4), w, Math.round(w * faceH / faceW));
+            const w = Tokens.s(270);
+            origin = Qt.rect(Math.round((width - w) / 2), Math.max(0, thickness - Tokens.s(4)), w, Math.round(w * faceH / faceW));
         }
     }
 
@@ -247,7 +249,7 @@ Item {
             visible: Colours.panelOpacity < 1
             opacity: face.opacity
             tr: face.cut * box.width / root.faceW
-            bl: 8 * box.width / root.faceW
+            bl: Tokens.s(8) * box.width / root.faceW
             borderWidth: 0
             color: Colours.alpha(Colours.crust, 0.82)
         }
@@ -259,7 +261,7 @@ Item {
             z: 1
             opacity: face.opacity
             tr: face.cut * box.width / root.faceW
-            bl: 8 * box.width / root.faceW
+            bl: Tokens.s(8) * box.width / root.faceW
             color: "transparent"
             borderColor: Colours.overlay0
         }
@@ -286,8 +288,8 @@ Item {
             Item {
                 id: content
 
-                readonly property real sideW: Math.min(340, Math.round(width * 0.3))
-                readonly property real monthW: width - sideW - 16
+                readonly property real sideW: Math.min(Tokens.s(340), Math.round(width * 0.3))
+                readonly property real monthW: width - sideW - Tokens.s(16)
 
                 width: parent.width
                 height: root.faceH - face.headerHeight - face.padding * 2
@@ -302,25 +304,25 @@ Item {
                     Key {
                         id: prevKey
 
-                        width: 38
-                        height: 36
+                        width: Tokens.s(38)
+                        height: Tokens.s(36)
                         icon: "chevron_left"
                         onClicked: root.stepMonth(-1)
                     }
                     Key {
                         id: nextKey
 
-                        x: prevKey.width + 6
-                        width: 38
-                        height: 36
+                        x: prevKey.width + Tokens.s(6)
+                        width: Tokens.s(38)
+                        height: Tokens.s(36)
                         icon: "chevron_right"
                         onClicked: root.stepMonth(1)
                     }
                     Txt {
                         id: monthName
 
-                        x: nextKey.x + nextKey.width + 16
-                        height: 34
+                        x: nextKey.x + nextKey.width + Tokens.s(16)
+                        height: Tokens.s(34)
                         text: Qt.formatDate(new Date(root.year, root.month, 1), "MMMM").toUpperCase()
                         color: Colours.bright
                         font.pixelSize: Tokens.font.px(20)
@@ -330,8 +332,8 @@ Item {
                     Txt {
                         id: yearName
 
-                        x: monthName.x + monthName.width + 12
-                        height: 34
+                        x: monthName.x + monthName.width + Tokens.s(12)
+                        height: Tokens.s(34)
                         text: String(root.year)
                         color: Colours.hazard
                         font.pixelSize: Tokens.font.px(20)
@@ -339,10 +341,10 @@ Item {
                     }
                     Txt {
                         anchors.left: yearName.right
-                        anchors.leftMargin: 18
+                        anchors.leftMargin: Tokens.s(18)
                         anchors.right: todayKey.left
-                        anchors.rightMargin: 12
-                        height: 34
+                        anchors.rightMargin: Tokens.s(12)
+                        height: Tokens.s(34)
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideLeft
                         text: "ARROWS DAY · PGUP PGDN MONTH · N NEW · ESC"
@@ -355,8 +357,8 @@ Item {
                         id: todayKey
 
                         anchors.right: parent.right
-                        width: 84
-                        height: 36
+                        width: Tokens.s(84)
+                        height: Tokens.s(36)
                         text: "Today"
                         lit: root.selKey === Agenda.todayKey
                         lamp: Colours.accent
@@ -366,7 +368,7 @@ Item {
                     Row {
                         id: weekdays
 
-                        y: 48
+                        y: Tokens.s(48)
                         spacing: grid.gap
 
                         Repeater {
@@ -377,8 +379,8 @@ Item {
                                 required property int index
 
                                 width: grid.cellW
-                                height: 16
-                                leftPadding: 8
+                                height: Tokens.s(16)
+                                leftPadding: Tokens.s(8)
                                 text: modelData
                                 label: true
                                 color: index >= 5 ? Colours.hazard : Colours.engraving
@@ -390,11 +392,11 @@ Item {
                     Item {
                         id: grid
 
-                        readonly property real gap: 4
+                        readonly property real gap: Tokens.s(4)
                         readonly property real cellW: Math.floor((width - gap * 6) / 7)
                         readonly property real cellH: Math.floor((height - gap * (root.weeks - 1)) / root.weeks)
 
-                        y: 70
+                        y: Tokens.s(70)
                         width: parent.width
                         height: parent.height - y
 
@@ -412,7 +414,7 @@ Item {
                                 readonly property bool picked: k === root.selKey
                                 readonly property var list: Agenda.on(date)
                                 // lines of entries it has room for
-                                readonly property int fit: Math.max(0, Math.floor((height - 28) / 17))
+                                readonly property int fit: Math.max(0, Math.floor((height - Tokens.s(27) - 1) / (Tokens.s(15) + 2)))
                                 readonly property int showing: list.length <= fit ? list.length : Math.max(0, fit - 1)
 
                                 x: (index % 7) * (grid.cellW + grid.gap)
@@ -422,7 +424,7 @@ Item {
 
                                 CutBox {
                                     anchors.fill: parent
-                                    tr: 8
+                                    tr: Tokens.s(8)
                                     color: cell.picked ? Colours.lampFill(Colours.hazard) : cell.inMonth ? Colours.plateRaised : "transparent"
                                     borderColor: cell.picked ? Colours.hazard : cellMouse.containsMouse ? Colours.alpha(Colours.hazard, 0.55) : cell.isToday ? Colours.accent : cell.inMonth ? Colours.edge : Colours.alpha(Colours.edge, 0.45)
                                 }
@@ -430,23 +432,23 @@ Item {
                                     visible: cell.isToday
                                     x: 1
                                     y: 1
-                                    width: 3
+                                    width: Tokens.s(3)
                                     height: parent.height - 2
                                     color: Colours.accent
                                 }
                                 Txt {
-                                    x: 9
-                                    y: 5
+                                    x: Tokens.s(9)
+                                    y: Tokens.s(5)
                                     text: cell.date.getDate()
                                     color: cell.isToday ? Colours.bright : !cell.inMonth ? Colours.engraving : cell.index % 7 >= 5 ? Colours.subtext0 : Colours.text
                                     font.pixelSize: Tokens.font.body
                                     font.weight: cell.isToday ? Font.Bold : Font.Medium
                                 }
                                 Txt {
-                                    visible: cell.isToday && parent.width > 84
+                                    visible: cell.isToday && parent.width > Tokens.s(84)
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 12
-                                    y: 7
+                                    anchors.rightMargin: Tokens.s(12)
+                                    y: Tokens.s(7)
                                     text: "TODAY"
                                     label: true
                                     color: Colours.accent
@@ -455,9 +457,9 @@ Item {
                                 }
 
                                 Column {
-                                    x: 7
-                                    y: 27
-                                    width: parent.width - 13
+                                    x: Tokens.s(7)
+                                    y: Tokens.s(27)
+                                    width: parent.width - Tokens.s(13)
                                     spacing: 2
                                     opacity: cell.inMonth ? 1 : 0.5
 
@@ -470,17 +472,17 @@ Item {
                                             required property var modelData
 
                                             width: parent.width
-                                            height: 15
+                                            height: Tokens.s(15)
 
                                             Rectangle {
                                                 y: 2
                                                 width: 2
-                                                height: 11
+                                                height: Tokens.s(11)
                                                 color: chip.modelData.time ? Colours.coolant : Colours.hazard
                                             }
                                             Txt {
-                                                x: 7
-                                                width: parent.width - 7
+                                                x: Tokens.s(7)
+                                                width: parent.width - Tokens.s(7)
                                                 height: parent.height
                                                 elide: Text.ElideRight
                                                 text: (chip.modelData.time ? Agenda.showTime(chip.modelData.time) + " " : "") + chip.modelData.title
@@ -491,8 +493,10 @@ Item {
                                     }
                                     Txt {
                                         visible: cell.list.length > cell.showing
-                                        x: 7
-                                        height: 15
+                                        x: Tokens.s(7)
+                                        width: parent.width - Tokens.s(7)
+                                        height: Tokens.s(15)
+                                        elide: Text.ElideRight
                                         text: (cell.showing > 0 ? "+" : "") + (cell.list.length - cell.showing) + (cell.showing > 0 ? " MORE" : cell.list.length === 1 ? " ENTRY" : " ENTRIES")
                                         label: true
                                         color: Colours.label
@@ -531,7 +535,7 @@ Item {
                 Item {
                     id: side
 
-                    x: content.monthW + 16
+                    x: content.monthW + Tokens.s(16)
                     width: content.sideW
                     height: parent.height
 
@@ -539,12 +543,12 @@ Item {
                         id: dayGlass
 
                         width: parent.width
-                        height: 66
-                        padX: 14
+                        height: Tokens.s(66)
+                        padX: Tokens.s(14)
                         padY: 0
 
                         Txt {
-                            y: 10
+                            y: Tokens.s(10)
                             width: parent.width
                             elide: Text.ElideRight
                             text: Qt.formatDate(root.sel, "dddd d").toUpperCase()
@@ -554,7 +558,7 @@ Item {
                             font.letterSpacing: 2
                         }
                         Txt {
-                            y: 38
+                            y: Tokens.s(38)
                             text: Qt.formatDate(root.sel, "MMMM yyyy").toUpperCase()
                             color: Colours.displayLabel
                             font.pixelSize: Tokens.font.tiny
@@ -562,7 +566,7 @@ Item {
                         }
                         Txt {
                             anchors.right: parent.right
-                            y: 38
+                            y: Tokens.s(38)
                             text: root.fromToday(root.sel)
                             color: root.selKey === Agenda.todayKey ? Colours.displayAccent : Colours.displayHazard
                             font.pixelSize: Tokens.font.tiny
@@ -573,7 +577,7 @@ Item {
                     Txt {
                         id: listTitle
 
-                        y: dayGlass.height + 12
+                        y: dayGlass.height + Tokens.s(12)
                         text: root.dayEntries.length === 0 ? "NOTHING LOGGED" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES"
                         label: true
                         color: Colours.engraving
@@ -583,9 +587,9 @@ Item {
                     Flickable {
                         id: list
 
-                        y: listTitle.y + listTitle.height + 8
+                        y: listTitle.y + listTitle.height + Tokens.s(8)
                         width: parent.width
-                        height: form.y - y - 12
+                        height: form.y - y - Tokens.s(12)
                         contentHeight: rows.height
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -594,7 +598,7 @@ Item {
                             id: rows
 
                             width: parent.width
-                            spacing: 4
+                            spacing: Tokens.s(4)
 
                             Repeater {
                                 model: root.dayEntries
@@ -606,34 +610,34 @@ Item {
                                     readonly property bool current: root.editing === modelData.id
 
                                     width: rows.width
-                                    height: 44
+                                    height: Tokens.s(44)
 
                                     CutBox {
                                         anchors.fill: parent
-                                        tr: 8
+                                        tr: Tokens.s(8)
                                         color: row.current ? Colours.lampFill(Colours.coolant) : Colours.plateRaised
                                         borderColor: row.current ? Colours.coolant : rowMouse.containsMouse ? Colours.edgeStrong : Colours.edge
                                     }
                                     Rectangle {
                                         x: 1
                                         y: 1
-                                        width: 3
+                                        width: Tokens.s(3)
                                         height: parent.height - 2
                                         color: row.modelData.time ? Colours.coolant : Colours.hazard
                                     }
                                     Txt {
-                                        x: 14
-                                        y: 5
-                                        width: parent.width - 14 - 44
+                                        x: Tokens.s(14)
+                                        y: Tokens.s(5)
+                                        width: parent.width - Tokens.s(14) - Tokens.s(44)
                                         elide: Text.ElideRight
                                         text: row.modelData.title
                                         color: Colours.bright
                                         font.pixelSize: Tokens.font.body
                                     }
                                     Txt {
-                                        x: 14
-                                        y: 25
-                                        width: parent.width - 14 - 44
+                                        x: Tokens.s(14)
+                                        y: Tokens.s(25)
+                                        width: parent.width - Tokens.s(14) - Tokens.s(44)
                                         elide: Text.ElideRight
                                         text: (row.modelData.time ? Agenda.showTime(row.modelData.time) : "ALL DAY") + (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind >= 0 ? "  ·  REMIND " + Agenda.leadName(row.modelData.remind) : "")
                                         label: true
@@ -651,11 +655,11 @@ Item {
                                     }
                                     Key {
                                         anchors.right: parent.right
-                                        anchors.rightMargin: 8
+                                        anchors.rightMargin: Tokens.s(8)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: 30
-                                        height: 30
-                                        cut: 4
+                                        width: Tokens.s(30)
+                                        height: Tokens.s(30)
+                                        cut: Tokens.s(4)
                                         icon: "delete"
                                         iconSize: 16
                                         lamp: Colours.accent
@@ -678,7 +682,7 @@ Item {
 
                             visible: root.editing === ""
                             width: parent.width
-                            height: 42
+                            height: Tokens.s(42)
                             text: "New entry"
                             lamp: Colours.coolant
                             onClicked: root.begin("")
@@ -689,7 +693,7 @@ Item {
 
                             visible: root.editing !== ""
                             width: parent.width
-                            spacing: 8
+                            spacing: Tokens.s(8)
 
                             Divider {
                                 width: parent.width
@@ -729,11 +733,11 @@ Item {
                                 font.pixelSize: Tokens.font.tiny
                             }
                             Row {
-                                spacing: 8
+                                spacing: Tokens.s(8)
 
                                 Key {
-                                    width: (fields.width - 8) / 2
-                                    height: 40
+                                    width: (fields.width - Tokens.s(8)) / 2
+                                    height: Tokens.s(40)
                                     text: Agenda.repeatName(root.repeat)
                                     led: true
                                     lit: root.repeat !== "none"
@@ -741,8 +745,8 @@ Item {
                                     onClicked: root.cycleRepeat()
                                 }
                                 Key {
-                                    width: (fields.width - 8) / 2
-                                    height: 40
+                                    width: (fields.width - Tokens.s(8)) / 2
+                                    height: Tokens.s(40)
                                     text: root.remind < 0 ? "No reminder" : root.remind === 0 ? "Remind on time" : Agenda.leadName(root.remind) + " ahead"
                                     led: true
                                     lit: root.remind >= 0
@@ -751,26 +755,26 @@ Item {
                                 }
                             }
                             Row {
-                                spacing: 8
+                                spacing: Tokens.s(8)
 
                                 Key {
-                                    width: root.editing === "new" ? (fields.width - 8) / 2 : (fields.width - 16) / 3
-                                    height: 40
+                                    width: root.editing === "new" ? (fields.width - Tokens.s(8)) / 2 : (fields.width - Tokens.s(8) * 2) / 3
+                                    height: Tokens.s(40)
                                     text: "Save"
                                     lit: true
                                     lamp: Colours.uranium
                                     onClicked: root.commit()
                                 }
                                 Key {
-                                    width: root.editing === "new" ? (fields.width - 8) / 2 : (fields.width - 16) / 3
-                                    height: 40
+                                    width: root.editing === "new" ? (fields.width - Tokens.s(8)) / 2 : (fields.width - Tokens.s(8) * 2) / 3
+                                    height: Tokens.s(40)
                                     text: "Cancel"
                                     onClicked: root.cancel()
                                 }
                                 Key {
                                     visible: root.editing !== "new"
-                                    width: (fields.width - 16) / 3
-                                    height: 40
+                                    width: (fields.width - Tokens.s(8) * 2) / 3
+                                    height: Tokens.s(40)
                                     text: "Delete"
                                     lamp: Colours.accent
                                     onClicked: root.strike(root.editing)
@@ -839,8 +843,8 @@ Item {
         signal accepted
         signal cancelled
 
-        height: 40
-        padX: 12
+        height: Tokens.s(40)
+        padX: Tokens.s(12)
         padY: 0
 
         Txt {
@@ -855,7 +859,7 @@ Item {
         Txt {
             visible: input.text.length === 0
             anchors.left: promptText.right
-            anchors.leftMargin: 10
+            anchors.leftMargin: Tokens.s(10)
             anchors.verticalCenter: parent.verticalCenter
             text: entry.hint
             color: Colours.alpha(Colours.displayLabel, 0.55)
@@ -866,7 +870,7 @@ Item {
             id: input
 
             anchors.left: promptText.right
-            anchors.leftMargin: 10
+            anchors.leftMargin: Tokens.s(10)
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             color: Colours.displayText
@@ -880,7 +884,8 @@ Item {
             KeyNavigation.tab: entry.next
             KeyNavigation.backtab: entry.next
             cursorDelegate: Rectangle {
-                width: 8
+                // a character's width: it goes by the text
+                width: Tokens.font.px(8)
                 color: Colours.displayUranium
                 opacity: input.activeFocus && blink.on ? 0.85 : 0
 

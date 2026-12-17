@@ -18,6 +18,8 @@ Item {
         id: door
 
         property bool lower
+        // the steel lip along the seam
+        readonly property real lip: Tokens.s(26)
 
         width: root.width
         height: root.half
@@ -29,13 +31,15 @@ Item {
 
         // panel seams and a fine survey grid, engraved into the plate
         Canvas {
+            readonly property real grid: Tokens.s(48)
+
             anchors.fill: parent
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
+            onGridChanged: requestPaint()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
-                const grid = 48;
                 ctx.strokeStyle = Colours.alpha(Colours.text, 0.035);
                 ctx.lineWidth = 1;
                 ctx.beginPath();
@@ -67,19 +71,19 @@ Item {
         Rectangle {
             y: door.lower ? 0 : parent.height - height
             width: parent.width
-            height: 26
+            height: door.lip
             color: Colours.surface0
         }
         HazardStripes {
-            y: door.lower ? 4 : parent.height - height - 4
+            y: door.lower ? Tokens.s(4) : parent.height - height - Tokens.s(4)
             width: parent.width
-            height: 18
-            stripe: 14
+            height: door.lip - Tokens.s(4) * 2
+            stripe: Tokens.s(14)
             colour: Colours.alpha(Colours.hazard, 0.85)
             gapColour: Colours.crust
         }
         Rectangle {
-            y: door.lower ? 25 : parent.height - 26
+            y: door.lower ? door.lip - 1 : parent.height - door.lip
             width: parent.width
             height: 1
             color: Colours.edgeStrong

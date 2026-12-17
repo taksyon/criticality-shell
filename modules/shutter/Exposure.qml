@@ -211,8 +211,8 @@ PanelWindow {
                 color: Colours.alpha(Colours.accent, 0.3)
             }
             Txt {
-                x: win.pointer.x + 12 + width > parent.width ? win.pointer.x - 12 - width : win.pointer.x + 12
-                y: win.pointer.y + 10 + height > parent.height ? win.pointer.y - 10 - height : win.pointer.y + 10
+                x: win.pointer.x + Tokens.s(12) + width > parent.width ? win.pointer.x - Tokens.s(12) - width : win.pointer.x + Tokens.s(12)
+                y: win.pointer.y + Tokens.s(10) + height > parent.height ? win.pointer.y - Tokens.s(10) - height : win.pointer.y + Tokens.s(10)
                 text: "X " + win.pad(win.pointer.x * win.pxScale, 4) + "  Y " + win.pad(win.pointer.y * win.pxScale, 4)
                 label: true
                 color: Colours.accent
@@ -225,7 +225,7 @@ PanelWindow {
         Item {
             id: box
 
-            readonly property real inset: win.whole ? 6 : 0
+            readonly property real inset: win.whole ? Tokens.s(6) : 0
 
             x: win.target.x + inset
             y: win.target.y + inset
@@ -248,7 +248,7 @@ PanelWindow {
                     required property int index
                     readonly property bool atRight: index % 2 === 1
                     readonly property bool atBottom: index >= 2
-                    readonly property real arm: Math.min(18, box.width / 3, box.height / 3)
+                    readonly property real arm: Math.min(Tokens.s(18), box.width / 3, box.height / 3)
 
                     x: atRight ? box.width - arm + 2 : -2
                     y: atBottom ? box.height - arm + 2 : -2
@@ -258,12 +258,12 @@ PanelWindow {
                     Rectangle {
                         y: corner.atBottom ? parent.height - height : 0
                         width: parent.width
-                        height: 3
+                        height: Tokens.s(3)
                         color: Colours.accent
                     }
                     Rectangle {
                         x: corner.atRight ? parent.width - width : 0
-                        width: 3
+                        width: Tokens.s(3)
                         height: parent.height
                         color: Colours.accent
                     }
@@ -275,27 +275,27 @@ PanelWindow {
             Item {
                 id: tag
 
-                readonly property bool inside: box.y + box.height + height + 10 > win.height
+                readonly property bool inside: box.y + box.height + height + Tokens.s(10) > win.height
 
                 // flush left, but kept on the screen; for the whole screen,
                 // bottom centre, clear of the bar
                 x: win.whole ? (box.width - width) / 2 : Math.max(-box.x, Math.min(0, win.width - box.x - width))
-                y: win.whole ? box.height - height - 22 : inside ? box.height - height - 8 : box.height + 8
-                width: tagRow.implicitWidth + 24
-                height: tagRow.implicitHeight + 10
+                y: win.whole ? box.height - height - Tokens.s(22) : inside ? box.height - height - Tokens.s(8) : box.height + Tokens.s(8)
+                width: tagRow.implicitWidth + Tokens.s(24)
+                height: tagRow.implicitHeight + Tokens.s(10)
 
                 CutBox {
                     anchors.fill: parent
-                    br: 7
+                    br: Tokens.s(7)
                     color: Colours.alpha(Colours.plate, 0.92)
                     borderColor: Colours.alpha(Colours.accent, 0.6)
                 }
                 Row {
                     id: tagRow
 
-                    x: 12
+                    x: Tokens.s(12)
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
+                    spacing: Tokens.s(10)
 
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
@@ -326,12 +326,12 @@ PanelWindow {
         Item {
             id: legend
 
-            readonly property bool near: win.pointerIn && win.pointer.y < y + height + 48 && win.pointer.x > x - 48 && win.pointer.x < x + width + 48
+            readonly property bool near: win.pointerIn && win.pointer.y < y + height + Tokens.s(48) && win.pointer.x > x - Tokens.s(48) && win.pointer.x < x + width + Tokens.s(48)
 
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 28
-            width: legendRow.implicitWidth + 40
-            height: 34
+            y: Tokens.s(28)
+            width: legendRow.implicitWidth + Tokens.s(40)
+            height: Tokens.s(34)
             opacity: near || win.dragging ? 0.12 : 1
 
             Behavior on opacity {
@@ -342,24 +342,24 @@ PanelWindow {
 
             CutBox {
                 anchors.fill: parent
-                tl: 9
-                br: 9
+                tl: Tokens.s(9)
+                br: Tokens.s(9)
                 color: Colours.alpha(Colours.plate, 0.94)
                 borderColor: Colours.edgeStrong
             }
             Rectangle {
-                width: 3
-                height: parent.height - 14
-                x: 10
+                width: Tokens.s(3)
+                height: parent.height - Tokens.s(14)
+                x: Tokens.s(10)
                 anchors.verticalCenter: parent.verticalCenter
                 color: Colours.accent
             }
             Row {
                 id: legendRow
 
-                x: 24
+                x: Tokens.s(24)
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 18
+                spacing: Tokens.s(18)
 
                 Txt {
                     text: "SHUTTER ARMED"
@@ -380,7 +380,7 @@ PanelWindow {
                     Row {
                         required property var modelData
 
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Txt {
                             text: parent.modelData[0]
