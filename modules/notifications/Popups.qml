@@ -17,7 +17,7 @@ Item {
     property bool active: true
 
     readonly property alias hitbox: stack
-    readonly property real cardWidth: 380
+    readonly property real cardWidth: Tokens.s(380)
     readonly property real frameEdge: width - thickness
     readonly property bool shown: active && Notifs.serving && !Notifs.logOpen
 
@@ -41,12 +41,12 @@ Item {
         ListView {
             id: stack
 
-            x: parent.width - root.cardWidth - 12
-            y: 12
+            x: parent.width - root.cardWidth - Tokens.s(12)
+            y: Tokens.s(12)
             width: root.cardWidth
-            height: Math.min(contentHeight, parent.height - 24)
+            height: Math.min(contentHeight, parent.height - Tokens.s(12) * 2)
             interactive: false
-            spacing: 8
+            spacing: Tokens.s(8)
             model: ScriptModel {
                 values: root.shown ? Notifs.popups : []
             }
@@ -63,7 +63,7 @@ Item {
             add: Transition {
                 NumberAnimation {
                     property: "x"
-                    from: root.cardWidth + 24
+                    from: root.cardWidth + Tokens.s(24)
                     to: 0
                     duration: Tokens.anim.popout
                     easing.type: Easing.BezierSpline
@@ -73,7 +73,7 @@ Item {
             remove: Transition {
                 NumberAnimation {
                     property: "x"
-                    to: root.cardWidth + 24
+                    to: root.cardWidth + Tokens.s(24)
                     duration: Tokens.anim.retract
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Tokens.anim.retractCurve
