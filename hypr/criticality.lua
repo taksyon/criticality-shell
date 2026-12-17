@@ -34,6 +34,7 @@ M.keys = {
     dashboard        = "SUPER + K",
     dashboardNext    = false,
     dashboardPrev    = false,
+    calendar         = "SUPER + SHIFT + K", -- the full calendar
     controls         = false,
     cheatsheet       = "SUPER + Slash",
     tools            = "SUPER + G",       -- the tool rack

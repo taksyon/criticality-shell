@@ -160,10 +160,12 @@ Item {
         if (held) {
             closeTimer.stop();
         } else if (isOpen) {
+            // it stays down, with the keyboard, until Escape or a click
+            // elsewhere (a locked one stays anyway)
+            if (!locked)
+                pinned = true;
             if (pinned && !(termOpen && termFocus))
                 keys.forceActiveFocus();
-            else if (!pinned && !locked && !plateHover.hovered && !trayHover.hovered)
-                closeTimer.restart();
         }
     }
 
