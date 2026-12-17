@@ -366,7 +366,8 @@ explains every option; the defaults are:
   },
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
-    "directory": ""             // where :wallpaper looks; "" is Wallpapers/ in your pictures
+    "directory": "",            // where :wallpaper looks; "" is Wallpapers/ in your pictures
+    "colour": ""                // one flat colour instead: "#1a1b26", or "scheme"; "" is the image
   },
   "logging": {
     "enabled": true,            // ~/.local/state/criticality/shell.log; see Logs
@@ -1061,7 +1062,7 @@ A line that starts with `:` is a command (the empty command line says so).
 
 | Command | What it does |
 |---|---|
-| `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON. The arrows move a row, Tab a plate; Enter or a click puts it on. |
+| `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON, after a few flat colours: the scheme's background (it follows the scheme) and two more from the scheme. `:wallpaper #1a1b26` offers that colour. The arrows move a row, Tab a plate; Enter or a click puts it on. |
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
 | `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
@@ -1079,6 +1080,14 @@ in `$XDG_STATE_HOME/criticality/wallpaper.json`; on the first run, the one
 Caelestia had on is carried over. With none set, the background is the
 scheme's background colour. Set `wallpaper.enabled` to `false` to leave the
 background to another program (hyprpaper, swww, ...).
+
+It can be one flat colour instead of an image: pick one of the colours ahead
+of the images in `:wallpaper`, type one (`:wallpaper #1a1b26`), call
+`crit-shell ipc call wallpaper colour '#1a1b26'`, or set `wallpaper.colour`.
+`scheme` for the colour is the scheme's background, and changes with the
+scheme. Picking an image puts the image back. Between `wallpaper.colour` and
+a pick, whichever was set last is on: a pick wins over the key until the key
+changes.
 
 A click or touch on the bare wallpaper lands on it and does nothing, where
 on nothing at all Hyprland would take the keyboard from the focused window.
@@ -1255,6 +1264,7 @@ crit-shell ipc call dashboard next           # or prev
 crit-shell ipc call launcher toggle     # or open, close
 crit-shell ipc call launcher command wallpaper   # open it on :wallpaper (or scheme)
 crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get
+crit-shell ipc call wallpaper colour '#1a1b26'  # one flat colour; or scheme
 crit-shell ipc call osd open            # bring out the level gauges
 crit-shell ipc call brightness up       # or down, set 40 (percent)
 crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, text, close

@@ -84,8 +84,10 @@ COMMANDS
     record toggle|start|stop    a screen recording
     brightness up|down          a step of backlight
     brightness set <percent>    0-100
-    wallpaper get               the wallpaper's path
+    wallpaper get               the wallpaper's path, or its colour
     wallpaper set <path>        change it
+    wallpaper colour <hex>      one flat colour instead: '#1a1b26', or
+                                scheme for the scheme's background
 
   Session
     lock lock                   lock the screen

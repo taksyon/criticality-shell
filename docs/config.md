@@ -415,12 +415,14 @@ what each is for.
 
 ## wallpaper
 
-The wallpaper behind every screen, picked in the launcher with `:wallpaper`.
+The wallpaper behind every screen, an image or one flat colour, picked in the
+launcher with `:wallpaper`.
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Draw the wallpaper. `false` leaves the background to another program (hyprpaper, swww, ...). |
 | `directory` | `""` | Where `:wallpaper` looks for images (JPEG, PNG, WebP, BMP), down to three folders deep. `~` works. `""` is `Wallpapers/` in your XDG pictures directory. |
+| `colour` | `""` | One flat colour in place of the image: `"#1a1b26"` (or `"#rgb"`), or `"scheme"` for the scheme's background colour, which follows the scheme. `""` is the image. A wallpaper or colour picked in `:wallpaper` afterwards wins, until you change this key again: whichever was set last is on. |
 
 ## logging
 

@@ -330,6 +330,10 @@ Singleton {
                 // where :wallpaper looks for images (and its subfolders);
                 // "" is Wallpapers/ in your XDG pictures directory
                 property string directory: ""
+                // one flat colour in place of the image: "#1a1b26", or
+                // "scheme" for the scheme's background colour; "" is the
+                // image. A later pick in :wallpaper wins until this changes
+                property string colour: ""
             }
 
             property JsonObject launcher: JsonObject {

@@ -3,13 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
-// The wallpaper: which image is on (kept in
-// $XDG_STATE_HOME/criticality/wallpaper.json) and the images there are to
-// choose from, in wallpaper.directory and its subfolders. The launcher's
-// :wallpaper picks one; modules/background draws it.
-//   criticality-shell ipc call wallpaper set <path> | get
+// The wallpaper: which image is on, or which one flat colour in its place
+// (kept in $XDG_STATE_HOME/criticality/wallpaper.json), and the images
+// there are to choose from, in wallpaper.directory and its subfolders. The
+// launcher's :wallpaper picks one; modules/background draws it.
+//   criticality-shell ipc call wallpaper set <path> | colour <hex|scheme> | get
 Singleton {
     id: root
 
@@ -22,16 +23,69 @@ Singleton {
     }
     property string picturesDir: home + "/Pictures"
 
-    // the image on show ("" for none)
-    property string current: ""
+    // What was picked last, in the launcher or over IPC: an image, or a
+    // colour in its place ("#rrggbb", or "scheme" for the scheme's
+    // background colour, whichever scheme is on).
+    property string picked: ""
+    property string pickedColour: ""
+    // wallpaper.colour as it stood at that pick. The key holds until
+    // something is picked, and holds again once it is changed: whichever
+    // of the two was set last is on, so they don't fight.
+    property string over: ""
+    readonly property string configured: {
+        const c = Config.wallpaper.colour.trim();
+        const n = parseColour(c);
+        if (c && !n)
+            Logger.warn("wallpaper", `wallpaper.colour "${c}" is not #rgb, #rrggbb or "scheme": ignored`);
+        return n;
+    }
+    readonly property bool configWins: configured !== "" && (over !== configured || (!picked && !pickedColour))
+
+    // the flat colour on show: "#rrggbb", "scheme", or "" for an image
+    readonly property string colour: configWins ? configured : pickedColour
+    readonly property bool solid: colour !== ""
+    // the image on show ("" for none, or under a colour)
+    readonly property string current: solid ? "" : picked
     // the images to choose from, sorted by path
     property list<string> files: []
     property bool scanning: false
 
     function set(path: string): void {
-        current = path;
+        picked = path;
+        pickedColour = "";
+        save();
+    }
+
+    // false if `c` isn't a colour
+    function setColour(c: string): bool {
+        const n = parseColour(c);
+        if (!n)
+            return false;
+        picked = "";
+        pickedColour = n;
+        save();
+        return true;
+    }
+
+    // "#RGB", "#rrggbb" or "scheme", tidied; "" for anything else. No
+    // alpha: there is nothing behind the wallpaper to show through.
+    function parseColour(c: string): string {
+        const t = c.trim().toLowerCase();
+        if (t === "scheme")
+            return t;
+        if (/^#[0-9a-f]{6}$/.test(t))
+            return t;
+        if (/^#[0-9a-f]{3}$/.test(t))
+            return "#" + t[1] + t[1] + t[2] + t[2] + t[3] + t[3];
+        return "";
+    }
+
+    function save(): void {
+        over = configured;
         store.setText(JSON.stringify({
-            path: path
+            path: picked,
+            colour: pickedColour,
+            over: over
         }));
     }
 
@@ -80,7 +134,11 @@ Singleton {
             try {
                 const json = JSON.parse(text());
                 if (typeof json?.path === "string")
-                    root.current = json.path;
+                    root.picked = json.path;
+                if (typeof json?.colour === "string")
+                    root.pickedColour = root.parseColour(json.colour);
+                if (typeof json?.over === "string")
+                    root.over = json.over;
             } catch (err) {}
         }
         // first run: carry over the wallpaper Caelestia had on, if any
@@ -94,8 +152,8 @@ Singleton {
         printErrors: false
         onLoaded: {
             const p = text().trim();
-            if (p && !root.current)
-                root.current = p;
+            if (p && !root.picked && !root.pickedColour)
+                root.picked = p;
         }
     }
 
@@ -107,8 +165,13 @@ Singleton {
         function set(path: string): void {
             root.set(path);
         }
+        // a flat colour in place of the image: "#1a1b26", or "scheme"
+        function colour(c: string): string {
+            return root.setColour(c) ? "ok" : "not a colour: #rgb, #rrggbb or scheme";
+        }
+        // the image's path, or the colour when it is one
         function get(): string {
-            return root.current;
+            return root.solid ? root.colour : root.current;
         }
     }
 }

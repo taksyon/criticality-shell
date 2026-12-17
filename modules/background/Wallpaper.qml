@@ -7,8 +7,8 @@ import qs.config
 import qs.services
 
 // The wallpaper, on the background layer of every screen, cropped to fill
-// it. A new one fades in over the old. With none set, the scheme's
-// background colour.
+// it, or one flat colour in its place. A new one fades in over the old.
+// With none set, the scheme's background colour.
 Variants {
     model: Quickshell.screens
 
@@ -35,9 +35,11 @@ Variants {
             right: true
         }
 
-        readonly property string source: Wallpapers.current ? "file://" + Wallpapers.current : ""
-        // the image on show; the other one loads the next and fades in
-        property Image front: a
+        // what to show: an image's URL, a colour ("#rrggbb" or "scheme"),
+        // or "" for nothing
+        readonly property string source: Wallpapers.solid ? Wallpapers.colour : Wallpapers.current ? "file://" + Wallpapers.current : ""
+        // the plate on show; the other one loads the next and fades in
+        property Plate front: a
 
         function show(): void {
             const back = front === a ? b : a;
@@ -45,37 +47,53 @@ Variants {
             back.opacity = 0;
             back.z = 1;
             front.z = 0;
-            back.source = source;
+            back.key = source;
             if (!source) {
-                front.source = "";
+                front.key = "";
                 return;
             }
-            if (back.status === Image.Ready)
+            if (back.solid || back.loaded)
                 back.ready();
         }
         onSourceChanged: show()
         Component.onCompleted: show()
 
-        component Plate: Image {
+        // An image, or a flat colour: the same plate, so one fades into
+        // the other as two images do.
+        component Plate: Rectangle {
             id: plate
+
+            // win.source, as this plate holds it
+            property string key: ""
+            readonly property bool solid: key !== "" && !key.startsWith("file://")
+            readonly property bool loaded: image.status === Image.Ready
 
             signal ready
 
             anchors.fill: parent
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            smooth: true
-            // decoded at the screen's size, not the photo's
-            sourceSize.width: win.width * (win.screen?.devicePixelRatio ?? 1)
-            sourceSize.height: win.height * (win.screen?.devicePixelRatio ?? 1)
-            onStatusChanged: if (status === Image.Ready)
-                ready()
+            // "scheme" follows the scheme as it changes
+            color: !solid ? "transparent" : key === "scheme" ? Colours.background : key
             onReady: {
-                if (plate === win.front || plate.source.toString() !== win.source)
+                if (plate === win.front || plate.key !== win.source)
                     return;
                 fade.target = plate;
                 fade.start();
+            }
+
+            Image {
+                id: image
+
+                anchors.fill: parent
+                source: plate.solid ? "" : plate.key
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                smooth: true
+                // decoded at the screen's size, not the photo's
+                sourceSize.width: win.width * (win.screen?.devicePixelRatio ?? 1)
+                sourceSize.height: win.height * (win.screen?.devicePixelRatio ?? 1)
+                onStatusChanged: if (status === Image.Ready)
+                    plate.ready()
             }
         }
 
@@ -97,7 +115,7 @@ Variants {
                 const old = win.front;
                 win.front = fade.target;
                 if (old !== win.front)
-                    old.source = "";
+                    old.key = "";
             }
         }
     }

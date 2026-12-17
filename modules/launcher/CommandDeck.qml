@@ -8,7 +8,9 @@ import qs.components
 
 // The launcher's commands: a line starting with ":" lists them, and a
 // command's name opens its own view.
-//   :wallpaper [filter]   the images in wallpaper.directory, as plates
+//   :wallpaper [filter]   the images in wallpaper.directory, as plates,
+//                         after a few flat colours; `:wallpaper #1a1b26`
+//                         offers that colour
 //   :scheme [filter]      the colour schemes, with swatches
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :keys
 //                         the tool rack's instruments, each by itself
@@ -112,10 +114,28 @@ Item {
 
     readonly property var results: {
         if (view === "wallpaper")
-            return Wallpapers.files.filter(f => !arg || f.slice(Wallpapers.directory.length).toLowerCase().includes(arg));
+            return [...flats.filter(c => !arg || flatLabel(c).toLowerCase().includes(arg)), ...Wallpapers.files.filter(f => !arg || f.slice(Wallpapers.directory.length).toLowerCase().includes(arg))];
         if (view === "scheme")
             return Colours.schemes.filter(s => !arg || Colours.schemeLabel(s).toLowerCase().includes(arg));
         return commands.filter(c => c.name.startsWith(word));
+    }
+    // The flat colours :wallpaper offers ahead of the images: "scheme"
+    // (the scheme's background, whichever scheme is on), two of this
+    // scheme's own, and the one on now. A hex typed after the command is
+    // offered by itself. They share the list with the image paths, which
+    // all start with "/".
+    readonly property var flats: {
+        const typed = Wallpapers.parseColour(arg);
+        if (arg.startsWith("#"))
+            return typed ? [typed] : [];
+        const own = ["scheme", Colours.surface1.toString(), Colours.secondaryContainer.toString()];
+        return Wallpapers.solid && !own.includes(Wallpapers.colour) ? [Wallpapers.colour, ...own] : own;
+    }
+    function isFlat(r: string): bool {
+        return !r.startsWith("/");
+    }
+    function flatLabel(c: string): string {
+        return c === "scheme" ? "SCHEME COLOUR" : "COLOUR " + c.toUpperCase();
     }
     readonly property int count: results.length
     property int currentIndex: 0
@@ -136,7 +156,7 @@ Item {
         // land on the one that's on, the first time the view opens
         let i = 0;
         if (view === "wallpaper")
-            i = Math.max(0, results.indexOf(Wallpapers.current));
+            i = Math.max(0, results.indexOf(Wallpapers.solid ? Wallpapers.colour : Wallpapers.current));
         else if (view === "scheme")
             i = Math.max(0, results.indexOf(Colours.current));
         currentIndex = arg ? 0 : (currentIndex > 0 && currentIndex < count ? currentIndex : i);
@@ -166,7 +186,9 @@ Item {
             return;
         if (index >= 0)
             currentIndex = index;
-        if (view === "wallpaper")
+        if (view === "wallpaper" && isFlat(r))
+            Wallpapers.setColour(r);
+        else if (view === "wallpaper")
             Wallpapers.set(r);
         else if (view === "scheme")
             Colours.setScheme(r);
@@ -314,7 +336,8 @@ Item {
             required property string modelData
             required property int index
             readonly property bool current: index === root.currentIndex
-            readonly property bool on: modelData === Wallpapers.current
+            readonly property bool flat: root.isFlat(modelData)
+            readonly property bool on: flat ? modelData === Wallpapers.colour : modelData === Wallpapers.current
 
             width: grid.cellWidth
             height: grid.cellHeight
@@ -325,11 +348,20 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 4
 
-                Image {
+                Rectangle {
+                    visible: plate.flat
                     anchors.fill: parent
                     anchors.margins: 2
                     anchors.bottomMargin: 20
-                    source: "file://" + plate.modelData
+                    color: !plate.flat ? "transparent" : plate.modelData === "scheme" ? Colours.background : plate.modelData
+                }
+
+                Image {
+                    visible: !plate.flat
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    anchors.bottomMargin: 20
+                    source: plate.flat ? "" : "file://" + plate.modelData
                     sourceSize.width: 320
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
@@ -346,7 +378,7 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 4
-                    text: plate.modelData.replace(/.*\//, "").replace(/\.[^.]*$/, "")
+                    text: plate.flat ? root.flatLabel(plate.modelData) : plate.modelData.replace(/.*\//, "").replace(/\.[^.]*$/, "")
                     elide: Text.ElideMiddle
                     label: true
                     font.pixelSize: Tokens.font.tiny
@@ -403,11 +435,15 @@ Item {
     }
 
     Txt {
-        anchors.centerIn: parent
+        // under the colours, when those are all there is
+        readonly property bool bare: root.view === "wallpaper" && !root.arg && root.results.every(r => root.isFlat(r))
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: bare ? Math.max(grid.cellHeight * Math.ceil(root.count / grid.columns) + 16, (parent.height - height) / 2) : (parent.height - height) / 2
         width: parent.width - 40
         horizontalAlignment: Text.AlignHCenter
-        visible: root.count === 0 && !(root.view === "wallpaper" && Wallpapers.scanning)
-        text: root.view === "wallpaper" ? "NO IMAGES IN " + Wallpapers.directory : root.view === "scheme" ? "NO SUCH SCHEME" : "NO SUCH COMMAND"
+        visible: (root.count === 0 || bare) && !(root.view === "wallpaper" && Wallpapers.scanning)
+        text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : "NO SUCH COMMAND"
         wrapMode: Text.Wrap
         label: true
         font.pixelSize: Tokens.font.small
