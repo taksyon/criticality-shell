@@ -73,6 +73,7 @@ void Telemetry::setRunning(bool running)
     if (running) {
         m_lastNetMs = -1; // a stale baseline would give a bogus first rate
         m_samplerFailed = false;
+        m_gtIdle.clear();
         m_timer.start();
         refresh();
     } else {
@@ -250,9 +251,34 @@ void Telemetry::sampleGpus()
             gpu[QStringLiteral("vendor")] = QStringLiteral("intel");
             gpu[QStringLiteral("name")] = QStringLiteral("INTEL");
             if (!asleep) {
+                // Load: the share of the interval the busiest GT was awake,
+                // from its idle time (sysfs, no privilege, and reading it
+                // doesn't wake the GT). Awake isn't quite working, so it
+                // reads a little high, but it never keeps the GPU up.
+                double busy = -1;
+                const auto tiles = QDir(dir).entryList({QStringLiteral("tile*")}, QDir::Dirs);
+                for (const auto &tile : tiles) {
+                    const auto gts = QDir(dir + QLatin1Char('/') + tile).entryList({QStringLiteral("gt*")}, QDir::Dirs);
+                    for (const auto &gt : gts) {
+                        const QString path = dir + QLatin1Char('/') + tile + QLatin1Char('/') + gt + QStringLiteral("/gtidle/idle_residency_ms");
+                        const double idle = readNumber(path);
+                        if (idle < 0)
+                            continue;
+                        const auto last = m_gtIdle.value(path, {-1, -1});
+                        m_gtIdle[path] = {idle, double(now)};
+                        const double span = now - last.second;
+                        if (last.first < 0 || span <= 0 || idle < last.first)
+                            continue;
+                        busy = qMax(busy, qBound(0.0, 100.0 * (1.0 - (idle - last.first) / span), 100.0));
+                    }
+                }
+                gpu[QStringLiteral("busy")] = busy;
+                // the first sample has nothing to compare with
+                gpu[QStringLiteral("sampling")] = busy < 0;
+
+                // the breakdown by engine, the clock and the power: from
+                // crit-gpu-sampler, given the capability
                 startSampler();
-                // started, no line yet: the page says so, not "no telemetry"
-                gpu[QStringLiteral("sampling")] = m_sampler && m_sampledAt < 0;
                 // a reading more than three intervals old is no reading
                 const bool fresh = m_sampledAt >= 0 && now - m_sampledAt <= 3 * qMax(500, m_timer.interval());
                 const auto cards = m_sampled.value(QStringLiteral("cards")).toList();
@@ -260,7 +286,6 @@ void Telemetry::sampleGpus()
                     const auto card = v.toMap();
                     if (!fresh || card.value(QStringLiteral("card")).toString() != id)
                         continue;
-                    gpu[QStringLiteral("busy")] = card.value(QStringLiteral("busy")).toDouble();
                     gpu[QStringLiteral("mhz")] = card.value(QStringLiteral("mhz")).toDouble();
                     QVariantMap engines;
                     for (const auto *k : {"render", "copy", "video", "enhance", "compute"})

@@ -15,19 +15,25 @@
 //              "video":3.1,"enhance":-1,"compute":0,"mhz":450}],
 //    "pkg":4.82,"cores":1.10,"ram":0.40}
 //
-// Engine figures are percent busy over the interval, the busiest instance
-// of each class's share (-1: no such engine). `busy` is the busiest class.
-// `mhz` is the render GT's actual clock (0 while it sleeps). Power is in
-// watts over the interval, -1 where the counter isn't there. There is no
-// GPU power counter on these chips: package less cores less memory is the
-// rest of the chip, the GPU with the uncore, and the shell labels it so.
+// Engine figures are percent busy, the busiest instance of each class
+// (-1: no such engine); `busy` is the busiest class. They are a glance, not
+// an average: see below. `mhz` is the render GT's actual clock (0 while it
+// sleeps). Power is in watts over the interval, -1 where the counter isn't
+// there. There is no GPU power counter on these chips: package less cores
+// less memory is the rest of the chip, the GPU with the uncore, and the
+// shell labels it so.
+//
+// An open engine counter holds its GT awake (the driver takes forcewake
+// for it), so they are never left open. Each interval, a GT that is asleep
+// (clock 0, in RC6) has its engines reported idle without being touched;
+// an awake one has its counters opened for a BURST_MS glance and closed
+// again. The page's load dial reads the GT's idle time instead (sysfs, no
+// privilege): this program adds the breakdown by engine and the power.
+// RAPL's energy counters stay open: they don't touch the GPU.
 //
 // It takes no paths and no input beyond the interval, opens only the fixed
-// sysfs files and perf events below, and holds nothing else of root's.
-// Note that an open engine counter holds the GPU awake (the driver takes a
-// runtime-PM and forcewake reference for it), which is why the shell runs
-// this only while the page is shown, and why a card that is asleep when it
-// starts is left alone.
+// sysfs files and perf events below, and holds nothing else of root's. A
+// card that is runtime-suspended is left alone.
 
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -45,7 +51,9 @@
 
 #define MAX_CARDS 4
 #define MAX_ENGINES 64
+#define MAX_GTS 4
 #define CLASSES 5
+#define BURST_MS 100
 
 static const char *const classNames[CLASSES] = {"render", "copy", "video", "enhance", "compute"};
 // sysfs engine directory names, by DRM_XE_ENGINE_CLASS_* number
@@ -53,13 +61,19 @@ static const char *const classDirs[CLASSES] = {"rcs", "bcs", "vcs", "vecs", "ccs
 
 struct engine {
     int cls;
-    int activeFd, totalFd;
-    uint64_t active, total;
+    int gt; // index into card.gts
+    uint64_t config;
+    int activeFd, totalFd; // open only during a glance
 };
 
 struct card {
     char pci[32];
-    char freqPath[1024];
+    int type, cpu;
+    uint64_t activeId, totalId;
+    // each GT's act_freq: 0 while it sleeps
+    char freqPath[MAX_GTS][1024];
+    int render; // the GT with the render engine, for `mhz`
+    int nGts;
     struct engine engines[MAX_ENGINES];
     int nEngines;
 };
@@ -153,10 +167,10 @@ static void addXeCard(const char *pmuName)
     if (!readText(path, buf, sizeof buf) && strncmp(buf, "suspend", 7) == 0)
         return;
 
-    const int type = pmuInt(pmuDir, "type");
-    const int cpu = pmuInt(pmuDir, "cpumask");
-    uint64_t activeId, totalId;
-    if (type < 0 || cpu < 0 || eventId(pmuDir, "engine-active-ticks", &activeId) || eventId(pmuDir, "engine-total-ticks", &totalId))
+    c->type = pmuInt(pmuDir, "type");
+    c->cpu = pmuInt(pmuDir, "cpumask");
+    c->render = -1;
+    if (c->type < 0 || c->cpu < 0 || eventId(pmuDir, "engine-active-ticks", &c->activeId) || eventId(pmuDir, "engine-total-ticks", &c->totalId))
         return;
 
     char devDir[256];
@@ -177,25 +191,27 @@ static void addXeCard(const char *pmuName)
         while ((gtd = readdir(td))) {
             if (strncmp(gtd->d_name, "gt", 2) != 0)
                 continue;
+            if (c->nGts >= MAX_GTS)
+                continue;
             const uint64_t gt = strtoull(gtd->d_name + 2, NULL, 10);
+            const int g = c->nGts++;
+            snprintf(c->freqPath[g], sizeof c->freqPath[g], "%s/%s/freq0/act_freq", tileDir, gtd->d_name);
             for (int cls = 0; cls < CLASSES; cls++) {
                 char eng[1024];
                 snprintf(eng, sizeof eng, "%s/%s/engines/%s", tileDir, gtd->d_name, classDirs[cls]);
                 if (access(eng, F_OK))
                     continue;
-                if (cls == 0 && !c->freqPath[0])
-                    snprintf(c->freqPath, sizeof c->freqPath, "%s/%s/freq0/act_freq", tileDir, gtd->d_name);
+                if (cls == 0 && c->render < 0)
+                    c->render = g;
+                // which instances there are: the driver opens only those
+                // (this once, at start, wakes the GT for a moment)
                 for (uint64_t inst = 0; inst < 16 && c->nEngines < MAX_ENGINES; inst++) {
                     const uint64_t cfg = (gt << 60) | ((uint64_t)cls << 20) | (inst << 12);
-                    const int a = perfOpen(type, cfg | activeId, cpu);
+                    const int a = perfOpen(c->type, cfg | c->activeId, c->cpu);
                     if (a < 0)
                         continue;
-                    const int t = perfOpen(type, cfg | totalId, cpu);
-                    if (t < 0) {
-                        close(a);
-                        continue;
-                    }
-                    c->engines[c->nEngines++] = (struct engine){cls, a, t, readCount(a), readCount(t)};
+                    close(a);
+                    c->engines[c->nEngines++] = (struct engine){cls, g, cfg, -1, -1};
                 }
             }
         }
@@ -229,6 +245,21 @@ static double watts(struct energy *e, double seconds)
     const double w = (double)(now - e->last) * e->scale / seconds;
     e->last = now;
     return w;
+}
+
+static void sleepMs(int ms)
+{
+    if (ms <= 0)
+        return;
+    const struct timespec ts = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&ts, NULL);
+}
+
+static int cardSuspended(const struct card *c)
+{
+    char path[512], buf[64];
+    snprintf(path, sizeof path, "/sys/bus/pci/devices/%.31s/power/runtime_status", c->pci);
+    return !readText(path, buf, sizeof buf) && strncmp(buf, "suspend", 7) == 0;
 }
 
 static double nowSeconds(void)
@@ -273,9 +304,33 @@ int main(int argc, char **argv)
     // the rest one interval apart
     int wait = 250;
     for (;;) {
-        const struct timespec ts = {wait / 1000, (wait % 1000) * 1000000L};
-        nanosleep(&ts, NULL);
+        sleepMs(wait - BURST_MS);
         wait = interval;
+
+        // each GT's clock first: an asleep GT's engines are idle, and are
+        // left asleep; an awake one's counters open for the glance
+        int mhz[MAX_CARDS][MAX_GTS];
+        int glancing = 0;
+        for (int i = 0; i < nCards; i++) {
+            struct card *c = &cards[i];
+            const int asleep = cardSuspended(c);
+            for (int g = 0; g < c->nGts; g++) {
+                char buf[32] = "0";
+                if (!asleep)
+                    readText(c->freqPath[g], buf, sizeof buf);
+                mhz[i][g] = atoi(buf);
+            }
+            for (int e = 0; e < c->nEngines; e++) {
+                struct engine *n = &c->engines[e];
+                if (mhz[i][n->gt] <= 0)
+                    continue;
+                n->activeFd = perfOpen(c->type, n->config | c->activeId, c->cpu);
+                n->totalFd = n->activeFd < 0 ? -1 : perfOpen(c->type, n->config | c->totalId, c->cpu);
+                glancing = 1;
+            }
+        }
+        sleepMs(glancing ? BURST_MS : 0);
+
         const double t = nowSeconds();
         const double span = t - last;
         last = t;
@@ -287,27 +342,30 @@ int main(int argc, char **argv)
             for (int k = 0; k < CLASSES; k++)
                 share[k] = -1;
             for (int e = 0; e < c->nEngines; e++) {
-                struct engine *g = &c->engines[e];
-                const uint64_t a = readCount(g->activeFd), tt = readCount(g->totalFd);
-                const uint64_t da = a - g->active, dt = tt - g->total;
-                g->active = a;
-                g->total = tt;
-                double p = dt ? 100.0 * (double)da / (double)dt : 0;
-                p = p < 0 ? 0 : p > 100 ? 100 : p;
-                if (p > share[g->cls])
-                    share[g->cls] = p;
+                struct engine *n = &c->engines[e];
+                double p = 0; // asleep: idle
+                if (n->activeFd >= 0 && n->totalFd >= 0) {
+                    // counted from when they opened
+                    const uint64_t a = readCount(n->activeFd), tt = readCount(n->totalFd);
+                    p = tt ? 100.0 * (double)a / (double)tt : 0;
+                    p = p < 0 ? 0 : p > 100 ? 100 : p;
+                }
+                if (n->activeFd >= 0)
+                    close(n->activeFd);
+                if (n->totalFd >= 0)
+                    close(n->totalFd);
+                n->activeFd = n->totalFd = -1;
+                if (p > share[n->cls])
+                    share[n->cls] = p;
             }
             double busy = -1;
             for (int k = 0; k < CLASSES; k++)
                 if (share[k] > busy)
                     busy = share[k];
-            char mhz[32] = "0";
-            if (c->freqPath[0])
-                readText(c->freqPath, mhz, sizeof mhz);
             printf("%s{\"card\":\"%s\",\"busy\":%.1f", i ? "," : "", c->pci, busy);
             for (int k = 0; k < CLASSES; k++)
                 printf(",\"%s\":%.1f", classNames[k], share[k]);
-            printf(",\"mhz\":%d}", atoi(mhz));
+            printf(",\"mhz\":%d}", c->render >= 0 ? mhz[i][c->render] : 0);
         }
         printf("],\"pkg\":%.2f,\"cores\":%.2f,\"ram\":%.2f}\n", watts(&pkg, span), watts(&cores, span), watts(&ram, span));
         if (fflush(stdout) == EOF)

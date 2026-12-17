@@ -25,14 +25,15 @@
 //                    dGPU would stay up, draining the battery). NVIDIA cards
 //                    are queried through nvidia-smi, at most every
 //                    `nvidiaInterval` ms, so the card can still suspend
-//                    between queries. An Intel (xe) card reads only through
-//                    crit-gpu-sampler (helper/), which needs CAP_PERFMON:
-//                    when it runs, the card also has `engines` (render,
+//                    between queries. An Intel (xe) card's busy is the share
+//                    of the interval its busiest GT was awake (sysfs idle
+//                    time). With crit-gpu-sampler (helper/, CAP_PERFMON)
+//                    running, it also has `engines` (render,
 //                    copy, video, enhance, compute: percent busy, -1 for
 //                    none), `mhz`, and `offCoreWatts` (the chip's package
 //                    less its cores and memory: the GPU with the uncore;
-//                    -1 unknown); `sampling` is true from its start to its
-//                    first line. Without it busy stays -1.
+//                    -1 unknown). `sampling` is true until there are two
+//                    idle readings to compare.
 class Telemetry : public QObject
 {
     Q_OBJECT
@@ -110,4 +111,6 @@ private:
     bool m_samplerFailed = false;
     QVariantMap m_sampled;
     qint64 m_sampledAt = -1;
+    // each Intel GT's idle_residency_ms and when it was read
+    QHash<QString, QPair<double, double>> m_gtIdle;
 };
