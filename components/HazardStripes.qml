@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import qs.services
 
 // Diagonal hazard striping, as round the SCRAM guard. With `frameWidth`
@@ -9,12 +10,14 @@ Canvas {
 
     property color colour: Colours.hazard
     property color gapColour: Colours.crust
-    property real stripe: 6
+    property real stripe: Tokens.s(6)
     property real frameWidth: 0
     property real offset: 0
 
     onColourChanged: requestPaint()
     onOffsetChanged: requestPaint()
+    onStripeChanged: requestPaint()
+    onFrameWidthChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 

@@ -25,8 +25,8 @@ Item {
 
     signal moved(real value)
 
-    implicitWidth: vertical ? 10 : 240
-    implicitHeight: vertical ? 120 : 10
+    implicitWidth: vertical ? Tokens.s(10) : Tokens.s(240)
+    implicitHeight: vertical ? Tokens.s(120) : Tokens.s(10)
 
     Repeater {
         model: root.cells
@@ -55,10 +55,10 @@ Item {
         visible: root.marker
         readonly property real at: Math.max(0, Math.min(1, root.value))
 
-        x: root.vertical ? -3 : Math.round(at * (root.width - width))
-        y: root.vertical ? Math.round((1 - at) * (root.height - height)) : -3
-        width: root.vertical ? root.width + 6 : 2
-        height: root.vertical ? 2 : root.height + 6
+        x: root.vertical ? -Tokens.s(3) : Math.round(at * (root.width - width))
+        y: root.vertical ? Math.round((1 - at) * (root.height - height)) : -Tokens.s(3)
+        width: root.vertical ? root.width + Tokens.s(3) * 2 : 2
+        height: root.vertical ? 2 : root.height + Tokens.s(3) * 2
         color: root.markerColour
 
         // a dark keyline, so it reads over lit and unlit cells alike

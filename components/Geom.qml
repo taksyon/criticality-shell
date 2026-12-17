@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.config
 
 // Polygon geometry for the shell's machined shapes: cut-corner boxes, and
 // the drawer plates that come out of the frame. Everything is straight lines
@@ -99,13 +100,18 @@ Singleton {
     // stripe (an
     // accent mark on the outer edge), key (a mark under the notch) and bolts
     // (hexagon outlines).
+    //
+    // What is given is in px as drawn; the plate's own details (the notch,
+    // the stripe, the bolts) are at the UI scale, read here, so a binding
+    // on plate() follows Tokens.ui.
     function plate(edge: string, along: real, out: real, opts: var): var {
-        const g = opts.gusset ?? 12;
-        const fit = Math.max(0, Math.min(along, out) - g - 4);
-        const cA = Math.min(opts.cutStart ?? 22, fit);
-        const cB = Math.min(opts.cutEnd ?? 10, fit);
-        const land = cA > 8 ? 4 : 0;
-        const bevel = opts.bevel ?? 5;
+        const px = n => Tokens.s(n);
+        const g = opts.gusset ?? px(12);
+        const fit = Math.max(0, Math.min(along, out) - g - px(4));
+        const cA = Math.min(opts.cutStart ?? px(22), fit);
+        const cB = Math.min(opts.cutEnd ?? px(10), fit);
+        const land = cA > px(8) ? px(4) : 0;
+        const bevel = opts.bevel ?? px(5);
 
         const corner = !!opts.corner;
         // where the body starts along the edge
@@ -132,9 +138,9 @@ Singleton {
 
         // outer edge, with a keyed notch if there's room
         const outerFrom = corner ? g : g + cA + land, outerTo = s + along - cB;
-        const nl = 44, nd = 5;
+        const nl = px(44), nd = px(5), clear = px(28);
         const nAt = outerFrom + (outerTo - outerFrom) * (opts.notchAt ?? 0.66) - nl / 2;
-        const hasNotch = nAt - outerFrom > 28 && outerTo - (nAt + nl) > 28;
+        const hasNotch = nAt - outerFrom > clear && outerTo - (nAt + nl) > clear;
         if (hasNotch) {
             add(nAt, out);
             add(nAt + nd, out - nd);
@@ -182,22 +188,23 @@ Singleton {
         // corner the first one, along the other frame)
         const bevelLine = corner ? inner.slice(1) : inner.slice(0);
 
-        const stripeFrom = outerFrom + 6;
-        const stripe = [[stripeFrom, out - 1.5], [stripeFrom + Math.min(34, (outerTo - outerFrom) * 0.25), out - 1.5]].map(map);
-        const key = hasNotch ? [[nAt + nd + 3, out - nd - 3], [nAt + nl - nd - 3, out - nd - 3]].map(map) : [];
+        // the stripe is px(3) wide (MachinedPlate), and lies just inside the edge
+        const stripeFrom = outerFrom + px(6), stripeAt = out - px(3) / 2;
+        const stripe = [[stripeFrom, stripeAt], [stripeFrom + Math.min(px(34), (outerTo - outerFrom) * 0.25), stripeAt]].map(map);
+        const key = hasNotch ? [[nAt + nd + px(3), out - nd - px(3)], [nAt + nl - nd - px(3), out - nd - px(3)]].map(map) : [];
 
         const bolts = [];
         const bolt = (a, o) => {
             const c = map([a, o]);
-            bolts.push(hex(c.x, c.y, 2.6));
+            bolts.push(hex(c.x, c.y, Tokens.sf(2.6)));
         };
-        if (out - cA > g + 30) {
-            bolt(s + bevel + 4, g + 14);
-            bolt(s + along - bevel - 4, g + 14);
+        if (out - cA > g + px(30)) {
+            bolt(s + bevel + px(4), g + px(14));
+            bolt(s + along - bevel - px(4), g + px(14));
         }
-        if (outerTo - outerFrom > 60) {
-            bolt(outerFrom + 10, out - bevel - 4);
-            bolt(outerTo - 10, out - bevel - 4);
+        if (outerTo - outerFrom > px(60)) {
+            bolt(outerFrom + px(10), out - bevel - px(4));
+            bolt(outerTo - px(10), out - bevel - px(4));
         }
 
         const outline = P.map(map);

@@ -13,8 +13,8 @@ Item {
 
     signal toggled(bool checked)
 
-    implicitWidth: 64
-    implicitHeight: 24
+    implicitWidth: Tokens.s(64)
+    implicitHeight: Tokens.s(24)
 
     Rectangle {
         anchors.fill: parent
@@ -28,10 +28,10 @@ Item {
     }
     // the "pip" that moves to the active side
     Rectangle {
-        width: 3
-        height: parent.height - 8
-        y: 4
-        x: root.checked ? parent.width - width - 4 : 4
+        width: Tokens.s(3)
+        height: parent.height - Tokens.s(4) * 2
+        y: Tokens.s(4)
+        x: root.checked ? parent.width - width - Tokens.s(4) : Tokens.s(4)
         color: root.checked ? root.colour : Colours.overlay0
 
         Behavior on x {

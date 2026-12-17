@@ -199,7 +199,7 @@ explains every option; the defaults are:
     "font": "DejaVu Sans Mono",
     "sansFont": "DejaVu Sans",  // app names in the launcher
     "iconFont": "Material Symbols Sharp",
-    "fontScale": 1,             // multiplies every text size, e.g. 1.15
+    "fontScale": 1,             // multiplies every text size, e.g. 1.15; past 0.85-1.1 the whole shell scales with it
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "transparency": 0,          // 0 solid .. 0.9: see-through frame, drawers and panels
     "blur": true,               // Hyprland blurs what shows through (Lua config)

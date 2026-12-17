@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import qs.config
 import qs.services
 
 // A lit slot machined into the right frame, which brings a drawer out when
@@ -25,7 +26,7 @@ Item {
 
     // zero-sized when off, so the input mask lets the edge through
     width: on ? thickness : 0
-    height: on ? 56 : 0
+    height: on ? Tokens.s(56) : 0
 
     // its light, spread along the frame above and below the slot: a
     // radial fade kept inside the frame, so it never lies over the
@@ -37,7 +38,7 @@ Item {
         x: 0
         y: handle.height / 2 - height / 2
         width: handle.width
-        height: handle.height + 40
+        height: handle.height + Tokens.s(40)
         opacity: Math.max(0, handle.glow - 0.3) / 0.7
         preferredRendererType: Shape.CurveRenderer
 
@@ -81,8 +82,8 @@ Item {
     Rectangle {
         visible: handle.on
         anchors.centerIn: parent
-        width: Math.min(4, parent.width - 2)
-        height: parent.height - 20
+        width: Math.min(Tokens.s(4), parent.width - 2)
+        height: parent.height - Tokens.s(20)
         color: Colours.surface0
         border.color: Colours.edge
         border.width: 1
@@ -120,9 +121,9 @@ Item {
             required property int index
 
             anchors.horizontalCenter: parent.horizontalCenter
-            y: index === 0 ? 3 : handle.height - 7
-            width: 4
-            height: 4
+            y: index === 0 ? Tokens.s(3) : handle.height - height - Tokens.s(3)
+            width: Tokens.s(4)
+            height: Tokens.s(4)
             rotation: 45
             color: Colours.surface1
             border.color: Colours.overlay0

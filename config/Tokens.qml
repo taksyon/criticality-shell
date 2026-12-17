@@ -7,6 +7,50 @@ import Quickshell
 Singleton {
     id: root
 
+    // How big the shell's own furniture is drawn, from appearance.fontScale.
+    // Text always takes the font scale whole (font.px). Between uiLo and uiHi
+    // only the text changes and every plate keeps its size (ui is 1); past
+    // either end the plates grow or shrink in step with the text, so a large
+    // scale gives a large shell and not large words in small boxes.
+    readonly property real uiLo: 0.85
+    readonly property real uiHi: 1.1
+    readonly property real uiNatural: font.scale / Math.max(uiLo, Math.min(uiHi, font.scale))
+    // The most the shell may grow and its big panels still fit the smallest
+    // screen connected. The dashboard is the measure, as laid out at ui 1:
+    // 956 px across with its gussets, clear of a bar's width (52) either
+    // side of the screen's centre, and 710 down from the top with the
+    // frame (8) under its tallest page. In the screens' own (logical) px,
+    // as every length here is.
+    readonly property real fitWidth: 1064
+    readonly property real fitHeight: 720
+    readonly property real uiFit: {
+        let fit = Infinity;
+        for (const scr of Quickshell.screens)
+            fit = Math.min(fit, scr.width / fitWidth, scr.height / fitHeight);
+        return fit;
+    }
+    // In steps of 1/40, so that sizes move together and seldom. The fit
+    // only ever holds growth back: it never takes the shell under ui 1, as
+    // a screen too small for today's layout is no better served by a
+    // smaller one with full-size text in it.
+    readonly property real ui: {
+        const step = 40;
+        let u = Math.round(uiNatural * step) / step;
+        if (u > 1)
+            u = Math.max(1, Math.min(u, Math.floor(uiFit * step) / step));
+        return u;
+    }
+
+    // a length in px at the UI scale, whole. At ui 1 it is n itself, so the
+    // default layout is exactly what is written
+    function s(n: real): real {
+        return ui === 1 ? n : Math.round(n * ui);
+    }
+    // the same, not rounded: for drawing maths (centres, radii, path points)
+    function sf(n: real): real {
+        return n * ui;
+    }
+
     readonly property QtObject font: QtObject {
         readonly property string mono: Config.appearance.font
         readonly property string sans: Config.appearance.sansFont
@@ -31,17 +75,23 @@ Singleton {
     }
 
     readonly property QtObject spacing: QtObject {
-        readonly property int xs: 2
-        readonly property int s: 4
-        readonly property int m: 8
-        readonly property int l: 12
-        readonly property int xl: 18
+        readonly property int xs: root.s(2)
+        readonly property int s: root.s(4)
+        readonly property int m: root.s(8)
+        readonly property int l: root.s(12)
+        readonly property int xl: root.s(18)
     }
 
+    // bar.width and border.* in the settings are px at ui 1
     readonly property QtObject bar: QtObject {
-        readonly property int width: Math.max(40, Config.bar.width)
-        readonly property int inner: width - 12 // width of the plates inside the bar
-        readonly property int padding: 8
+        readonly property int width: root.s(Math.max(40, Config.bar.width))
+        readonly property int inner: width - root.s(6) * 2 // width of the plates inside the bar
+        readonly property int padding: root.s(8)
+    }
+
+    readonly property QtObject border: QtObject {
+        readonly property int thickness: root.s(Config.border.thickness)
+        readonly property int rounding: root.s(Config.border.rounding)
     }
 
     readonly property QtObject anim: QtObject {

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import qs.services
 
 // A display window: the smoked glass a clock's digits, a counter or a chart
@@ -13,10 +14,10 @@ import qs.services
 Item {
     id: root
 
-    property real padding: 6
+    property real padding: Tokens.s(6)
     property real padX: padding
     property real padY: padding
-    property real cut: 4
+    property real cut: Tokens.s(4)
     default property alias content: body.data
 
     implicitWidth: body.childrenRect.width + padX * 2
@@ -40,7 +41,7 @@ Item {
         // the glass: a faint sheen across its top edge
         Rectangle {
             width: parent.width
-            height: Math.min(parent.height / 2, 10)
+            height: Math.min(parent.height / 2, Tokens.s(10))
             gradient: Gradient {
                 GradientStop {
                     position: 0

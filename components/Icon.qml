@@ -3,16 +3,19 @@ import qs.config
 import qs.services
 
 // A Material Symbols glyph by ligature name ("volume_up", "wifi", ...).
+// `size` is in px at ui 1: the glyph is drawn at Tokens.s(size), so callers
+// give the plain size and never scale it themselves.
 Text {
     id: glyph
 
     property real fill: 0
     property int size: 18
+    readonly property int px: Tokens.s(size)
 
     color: Colours.text
     font.family: Tokens.font.icon
-    font.pixelSize: size
-    font.variableAxes: ({ "FILL": fill, "wght": 500, "opsz": size })
+    font.pixelSize: px
+    font.variableAxes: ({ "FILL": fill, "wght": 500, "opsz": px })
     renderType: Text.NativeRendering
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter

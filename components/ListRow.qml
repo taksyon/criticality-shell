@@ -19,8 +19,9 @@ Item {
 
     signal clicked
 
-    implicitWidth: 300
-    implicitHeight: 34
+    implicitWidth: Tokens.s(300)
+    // two lines of text at a large font scale are taller than the row was
+    implicitHeight: Math.max(Tokens.s(34), lines.implicitHeight + Tokens.s(2))
 
     Rectangle {
         anchors.fill: parent
@@ -37,9 +38,9 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        spacing: 10
+        anchors.leftMargin: Tokens.s(10)
+        anchors.rightMargin: Tokens.s(10)
+        spacing: Tokens.s(10)
 
         Icon {
             visible: root.icon.length > 0
@@ -49,6 +50,8 @@ Item {
             color: root.active ? root.accent : root.enabled ? Colours.label : Colours.engraving
         }
         Column {
+            id: lines
+
             Layout.fillWidth: true
             spacing: 1
 

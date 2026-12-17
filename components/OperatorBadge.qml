@@ -16,8 +16,8 @@ Item {
     readonly property list<string> photos: [Config.lock.avatar, (Quickshell.env("HOME") ?? "") + "/.face", "/var/lib/AccountsService/icons/" + user].filter(p => p.length > 0)
     property int photo: 0
 
-    implicitWidth: 520
-    implicitHeight: 112
+    implicitWidth: Tokens.s(520)
+    implicitHeight: Tokens.s(112)
 
     Process {
         running: root.user.length > 0
@@ -130,10 +130,10 @@ Item {
 
     Column {
         anchors.left: avatar.right
-        anchors.leftMargin: 24
+        anchors.leftMargin: Tokens.s(24)
         anchors.right: parent.right
         anchors.verticalCenter: avatar.verticalCenter
-        spacing: 6
+        spacing: Tokens.s(6)
 
         Txt {
             text: "OPERATOR ON SHIFT"

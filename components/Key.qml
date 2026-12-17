@@ -15,26 +15,28 @@ Item {
     property bool latch: false
     property bool led: false
     property color lamp: Colours.hazard
-    property real cut: 6
+    property real cut: Tokens.s(6)
     property int iconSize: 20
     property real fontSize: Tokens.font.small
     // the legend as written, not in capitals (π, xʸ, sin)
     property bool asWritten: false
     readonly property bool pressed: mouse.pressed
     readonly property bool hovered: mouse.containsMouse
-    readonly property real travel: !enabled ? 0 : pressed ? 3 : (latch && lit) ? 2 : 0
+    // how far the cap stands off its skirt, and so how far it can go down
+    readonly property real skirt: Tokens.s(3)
+    readonly property real travel: !enabled ? 0 : pressed ? skirt : (latch && lit) ? Math.round(skirt * 2 / 3) : 0
 
     signal clicked
 
-    implicitWidth: 48
-    implicitHeight: 40
+    implicitWidth: Tokens.s(48)
+    implicitHeight: Tokens.s(40)
     opacity: enabled ? 1 : 0.35
 
     // the skirt the cap sits on
     CutBox {
-        y: 3
+        y: root.skirt
         width: parent.width
-        height: parent.height - 3
+        height: parent.height - root.skirt
         tl: root.cut
         br: root.cut
         color: Colours.crust
@@ -45,7 +47,7 @@ Item {
         id: cap
 
         width: parent.width
-        height: parent.height - 3
+        height: parent.height - root.skirt
         y: root.travel
 
         Behavior on y {
@@ -62,9 +64,9 @@ Item {
 
         Rectangle {
             visible: root.led
-            x: root.cut + 4
-            y: 4
-            width: parent.width - root.cut * 2 - 8
+            x: root.cut + Tokens.s(4)
+            y: Tokens.s(4)
+            width: parent.width - root.cut * 2 - Tokens.s(4) * 2
             height: 2
             color: root.lit ? root.lamp : Colours.surface1
 

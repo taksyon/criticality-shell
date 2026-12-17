@@ -28,15 +28,15 @@ Item {
 
     signal toggled(bool checked)
 
-    implicitWidth: 170
+    implicitWidth: Tokens.s(170)
     // the icon on a line of its own, the legend under it: they never meet
-    implicitHeight: inline ? Math.max(lever.height + 14, legend.height + 24) : Math.max(lever.height + 18, glyph.y + glyph.height + 8 + legend.height + 12)
+    implicitHeight: inline ? Math.max(lever.height + Tokens.s(14), legend.height + Tokens.s(24)) : Math.max(lever.height + Tokens.s(18), glyph.y + glyph.height + Tokens.s(8) + legend.height + Tokens.s(12))
     opacity: enabled ? (busy ? 0.7 : 1) : 0.4
 
     CutBox {
         anchors.fill: parent
-        tl: 8
-        br: 8
+        tl: Tokens.s(8)
+        br: Tokens.s(8)
         color: root.checked ? Colours.lampFill(root.plateColour) : mouse.containsMouse ? Colours.plateRaised : Colours.plate
         borderColor: root.checked ? Colours.alpha(root.plateColour, 0.6) : mouse.containsMouse ? Colours.overlay0 : Colours.edgeStrong
     }
@@ -44,8 +44,8 @@ Item {
     Icon {
         id: glyph
 
-        x: 14
-        y: root.inline ? (root.height - height) / 2 : 12
+        x: Tokens.s(14)
+        y: root.inline ? (root.height - height) / 2 : Tokens.s(12)
         text: root.icon
         size: 22
         fill: root.checked ? 1 : 0
@@ -54,10 +54,10 @@ Item {
     Column {
         id: legend
 
-        x: root.inline ? glyph.x + glyph.width + 14 : 14
-        y: root.inline ? (root.height - height) / 2 : root.height - height - 12
-        width: lever.x - x - 10
-        spacing: 4
+        x: root.inline ? glyph.x + glyph.width + Tokens.s(14) : Tokens.s(14)
+        y: root.inline ? (root.height - height) / 2 : root.height - height - Tokens.s(12)
+        width: lever.x - x - Tokens.s(10)
+        spacing: Tokens.s(4)
 
         Txt {
             width: parent.width
@@ -87,9 +87,10 @@ Item {
         readonly property real pivotY: block.y + block.height / 2
 
         anchors.right: parent.right
-        anchors.rightMargin: 12
+        anchors.rightMargin: Tokens.s(12)
         anchors.verticalCenter: parent.verticalCenter
-        width: 40
+        // even, so what is centred on it lands on whole pixels
+        width: Tokens.s(20) * 2
         height: offPlate.y + offPlate.height
 
         Behavior on throwPos {
@@ -114,9 +115,9 @@ Item {
         Rectangle {
             id: block
 
-            y: onPlate.height + 6
+            y: onPlate.height + Tokens.s(6)
             width: parent.width
-            height: 40
+            height: Tokens.s(20) * 2
             radius: 2
             border.color: "#0a0605"
             border.width: 1
@@ -140,7 +141,7 @@ Item {
         Shape {
             id: nut
 
-            readonly property real r: 13
+            readonly property real r: Tokens.s(13)
             readonly property real cx: lever.width / 2
             readonly property real cy: lever.pivotY
 
@@ -177,9 +178,9 @@ Item {
         Rectangle {
             x: nut.cx - width / 2
             y: nut.cy - height / 2
-            width: 16
-            height: 16
-            radius: 8
+            width: Tokens.s(8) * 2
+            height: width
+            radius: width / 2
             border.color: "#3b3f45"
             border.width: 1
             gradient: Gradient {
@@ -189,7 +190,7 @@ Item {
             }
 
             Repeater {
-                model: [12, 8]
+                model: [Tokens.s(6) * 2, Tokens.s(4) * 2]
 
                 Rectangle {
                     required property int modelData
@@ -206,9 +207,9 @@ Item {
             // the bore the lever comes out of
             Rectangle {
                 anchors.centerIn: parent
-                width: 5
-                height: 5
-                radius: 2.5
+                width: Tokens.s(5)
+                height: Tokens.s(5)
+                radius: width / 2
                 color: "#16181b"
             }
         }
@@ -218,7 +219,7 @@ Item {
         // it passes over centre
         Arm {
             x: 2
-            y: 3
+            y: Tokens.s(3)
             shade: true
             opacity: 0.4
         }
@@ -227,7 +228,7 @@ Item {
         LegendPlate {
             id: offPlate
 
-            y: block.y + block.height + 6
+            y: block.y + block.height + Tokens.s(6)
             text: "OFF"
             base: "#0c0c0d"
             ink: root.checked ? Qt.rgba(1, 1, 1, 0.45) : "#f2f2f2"
@@ -257,8 +258,8 @@ Item {
         property bool glow
 
         x: (lever.width - width) / 2
-        width: 34
-        height: 13
+        width: Tokens.s(17) * 2
+        height: Tokens.s(13)
         radius: 1.5
         color: base
         border.color: glow ? Qt.lighter(base, 1.4) : Qt.darker(base, 1.6)
@@ -277,7 +278,7 @@ Item {
             color: Qt.rgba(1, 1, 1, plate.glow ? 0.16 : 0.07)
         }
         Repeater {
-            model: [3, plate.width - 5]
+            model: [Tokens.s(3), plate.width - Tokens.s(3) - 2]
 
             Rectangle {
                 required property real modelData
@@ -296,7 +297,7 @@ Item {
             anchors.centerIn: parent
             color: plate.ink
             font.family: Tokens.font.sans
-            font.pixelSize: 8
+            font.pixelSize: Tokens.font.px(8)
             font.weight: Font.Black
             font.letterSpacing: 0.6
             renderType: Text.NativeRendering
@@ -309,8 +310,11 @@ Item {
         id: arm
 
         property bool shade: false
-        readonly property real length: 20
-        readonly property real bat: 9
+        readonly property real length: Tokens.s(20)
+        readonly property real bat: Tokens.s(9)
+        // half the shaft's width at the bushing, and at the neck of the bat
+        readonly property real foot: Tokens.sf(3.5)
+        readonly property real neck: Tokens.sf(2.2)
         readonly property real t: lever.throwPos
         readonly property real cx: lever.width / 2
         readonly property real cy: lever.pivotY
@@ -342,7 +346,7 @@ Item {
                     fillColor: arm.shade ? "#000000" : "transparent"
 
                     PathPolyline {
-                        path: [Qt.point(arm.cx - 3.5, arm.cy), Qt.point(arm.cx - 2.2, arm.cy - arm.length + arm.bat / 2), Qt.point(arm.cx + 2.2, arm.cy - arm.length + arm.bat / 2), Qt.point(arm.cx + 3.5, arm.cy), Qt.point(arm.cx - 3.5, arm.cy)]
+                        path: [Qt.point(arm.cx - arm.foot, arm.cy), Qt.point(arm.cx - arm.neck, arm.cy - arm.length + arm.bat / 2), Qt.point(arm.cx + arm.neck, arm.cy - arm.length + arm.bat / 2), Qt.point(arm.cx + arm.foot, arm.cy), Qt.point(arm.cx - arm.foot, arm.cy)]
                     }
                 }
             }
@@ -350,7 +354,7 @@ Item {
             Rectangle {
                 x: arm.cx - width / 2
                 y: arm.cy - arm.length - arm.bat / 2 + 2
-                width: 9
+                width: arm.bat
                 height: arm.bat + 2
                 radius: width / 2
                 color: arm.shade ? "#000000" : "transparent"
@@ -364,7 +368,7 @@ Item {
         Rectangle {
             x: arm.cx - width / 2
             y: arm.cy - arm.length * arm.t - height / 2
-            width: 9
+            width: arm.bat
             height: width
             radius: width / 2
             opacity: (1 - arm.fore) * (arm.shade ? 1 : 1)
@@ -377,9 +381,9 @@ Item {
         LinearGradient {
             id: shaftChrome
 
-            x1: arm.cx - 3.5
+            x1: arm.cx - arm.foot
             y1: 0
-            x2: arm.cx + 3.5
+            x2: arm.cx + arm.foot
             y2: 0
             GradientStop { position: 0; color: "#4f545b" }
             GradientStop { position: 0.3; color: "#f7f8fa" }

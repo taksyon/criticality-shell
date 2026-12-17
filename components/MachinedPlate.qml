@@ -15,11 +15,11 @@ Item {
     // "bottom". Right and bottom are the left and top plates mirrored.
     property string edge: "left"
     // body length along the frame edge, and depth out from it
-    property real along: 100
-    property real out: 60
-    property real gusset: 12
-    property real cutStart: 22
-    property real cutEnd: 10
+    property real along: Tokens.s(100)
+    property real out: Tokens.s(60)
+    property real gusset: Tokens.s(12)
+    property real cutStart: Tokens.s(22)
+    property real cutEnd: Tokens.s(10)
     property real notchAt: 0.66
     property color accent: Colours.accent
     // a chamfered edge this wide, each facet shaded by how it faces a light
@@ -38,7 +38,7 @@ Item {
         notchAt: notchAt,
         corner: corner,
         relief: relief > 0,
-        bevel: relief > 0 ? relief : 5
+        bevel: relief > 0 ? relief : Tokens.s(5)
     })
 
     readonly property real length: along + gusset * (corner ? 1 : 2)
@@ -161,7 +161,7 @@ Item {
         ShapePath {
             fillColor: "transparent"
             strokeColor: root.accent
-            strokeWidth: 3
+            strokeWidth: Tokens.s(3)
             capStyle: ShapePath.FlatCap
 
             PathPolyline {

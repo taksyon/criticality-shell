@@ -21,8 +21,8 @@ Item {
     property bool dim: false
     property real shown: value
 
-    implicitWidth: 132
-    implicitHeight: tag ? 136 : 122
+    implicitWidth: Tokens.s(132)
+    implicitHeight: tag ? Tokens.s(136) : Tokens.s(122)
     opacity: dim ? 0.45 : 1
 
     Behavior on shown {
@@ -36,8 +36,8 @@ Item {
         id: dial
 
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 112
-        height: 96
+        width: Tokens.s(112)
+        height: Tokens.s(96)
         value: root.shown
         to: root.to
         warn: root.warn
@@ -47,12 +47,12 @@ Item {
         tickColor: Colours.overlay0
         needleColor: Colours.bright
         hubColor: Colours.accent
-        lineWidth: 4
+        lineWidth: Tokens.s(4)
     }
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: dial.height - 18
-        spacing: 3
+        y: dial.height - Tokens.s(18)
+        spacing: Tokens.s(3)
 
         Txt {
             id: reading
@@ -73,7 +73,7 @@ Item {
         id: legend
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: dial.height + 8
+        y: dial.height + Tokens.s(8)
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
@@ -87,14 +87,14 @@ Item {
         visible: !!root.tag
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: legend.bottom
-        anchors.topMargin: 3
-        width: tagText.implicitWidth + 12
+        anchors.topMargin: Tokens.s(3)
+        width: tagText.implicitWidth + Tokens.s(12)
         height: tagText.implicitHeight + 2
 
         CutBox {
             anchors.fill: parent
-            tr: 3
-            bl: 3
+            tr: Tokens.s(3)
+            bl: Tokens.s(3)
             color: Colours.alpha(root.colour, 0.14)
             borderColor: Colours.alpha(root.colour, 0.5)
         }

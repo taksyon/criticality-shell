@@ -19,8 +19,8 @@ Item {
 
     signal activated
 
-    implicitWidth: 250
-    implicitHeight: 52
+    implicitWidth: Tokens.s(250)
+    implicitHeight: Tokens.s(52)
 
     NumberAnimation {
         id: fill
@@ -64,15 +64,15 @@ Item {
         color: Colours.alpha(root.accent, 0.26)
     }
     Rectangle {
-        width: 3
+        width: Tokens.s(3)
         height: parent.height
         color: root.accent
     }
 
     Column {
-        x: 18
+        x: Tokens.s(18)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        spacing: Tokens.s(4)
 
         Txt {
             text: root.label
@@ -91,7 +91,7 @@ Item {
 
     Icon {
         anchors.right: parent.right
-        anchors.rightMargin: 14
+        anchors.rightMargin: Tokens.s(14)
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         size: 20

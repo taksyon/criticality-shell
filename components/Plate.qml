@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import qs.services
 
 // A dark instrument plate with a 1px edge and two corners cut. `accent`
@@ -12,7 +13,7 @@ Item {
     property real accentSize: 2
     // kept for callers; the cut corners replace the old corner ticks
     property bool ticks: false
-    property real cut: 5
+    property real cut: Tokens.s(5)
 
     CutBox {
         anchors.fill: parent

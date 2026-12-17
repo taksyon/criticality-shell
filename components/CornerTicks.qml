@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import qs.services
 
 // Engraved L-ticks in the bottom (and optionally top) corners of a plate,
@@ -6,9 +7,9 @@ import qs.services
 Item {
     id: root
 
-    property real arm: 8
+    property real arm: Tokens.s(8)
     property real weight: 1
-    property real inset: 4
+    property real inset: Tokens.s(4)
     property color color: Colours.edgeStrong
     property bool atTop: false
     property bool atBottom: true

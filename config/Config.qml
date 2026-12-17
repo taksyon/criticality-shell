@@ -71,7 +71,9 @@ Singleton {
                 // app names in the launcher. DejaVu Sans is the proportional
                 // sibling of DejaVu Sans Mono, which Hack is drawn from
                 property string sansFont: "DejaVu Sans"
-                // multiplies every text size; 1.15 is 15% larger
+                // multiplies every text size; 1.15 is 15% larger. From 0.85
+                // to 1.1 only the text changes; beyond, the whole shell is
+                // drawn larger or smaller with it (Tokens.ui)
                 property real fontScale: 1
                 property string iconFont: "Material Symbols Sharp"
                 // multiplies every animation duration; 0 turns them off

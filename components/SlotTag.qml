@@ -14,9 +14,9 @@ Item {
     // not while what the slot opens is out
     property bool suppressed: false
 
-    readonly property real gusset: 6
-    readonly property real out: 34
-    readonly property real along: 30
+    readonly property real gusset: Tokens.s(6)
+    readonly property real out: Tokens.s(34)
+    readonly property real along: Tokens.s(30)
     property real reveal: slot.on && slot.hovered && !suppressed ? 1 : 0
 
     Behavior on reveal {
@@ -40,8 +40,8 @@ Item {
             along: root.along
             out: root.out
             gusset: root.gusset
-            cutStart: 6
-            cutEnd: 6
+            cutStart: Tokens.s(6)
+            cutEnd: Tokens.s(6)
             accent: root.accent
         }
         Icon {

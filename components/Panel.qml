@@ -17,9 +17,9 @@ Item {
     property string title
     property string tag
     property color accent: Colours.accent
-    property int padding: 14
+    property int padding: Tokens.s(14)
     default property alias content: body.data
-    readonly property int headerHeight: 34
+    readonly property int headerHeight: Tokens.s(34)
     property bool lockable: false
     property bool locked: false
 
@@ -34,12 +34,12 @@ Item {
     implicitHeight: headerHeight + body.childrenRect.height + padding * 2
 
     // the top-right cut, and the header clears it
-    readonly property real cut: 14
+    readonly property real cut: Tokens.s(14)
 
     CutBox {
         anchors.fill: parent
         tr: root.cut
-        bl: 8
+        bl: Tokens.s(8)
         color: Colours.plate
         borderColor: Colours.edge
     }
@@ -49,17 +49,19 @@ Item {
 
         width: parent.width
         height: root.headerHeight
-        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + 64 + (root.lockable ? lockKey.width + 8 : 0) + (actionKey.visible ? actionKey.width + 8 : 0)
+        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + Tokens.s(64) + (root.lockable ? lockKey.width + Tokens.s(8) : 0) + (actionKey.visible ? actionKey.width + Tokens.s(8) : 0)
+        // what the keys and the cut corner take up on the right of the tag
+        readonly property real keysWidth: tagText.anchors.rightMargin + (actionKey.visible ? actionKey.width + actionKey.anchors.rightMargin : 0) + (lockKey.visible ? lockKey.width + lockKey.anchors.rightMargin : 0)
 
         Rectangle {
-            width: 3
+            width: Tokens.s(3)
             height: parent.height
             color: root.accent
         }
         Txt {
             id: titleText
 
-            x: 16
+            x: Tokens.s(16)
             anchors.verticalCenter: parent.verticalCenter
             text: root.title
             color: Colours.text
@@ -71,8 +73,11 @@ Item {
             id: tagText
 
             anchors.right: actionKey.visible ? actionKey.left : lockKey.visible ? lockKey.left : parent.right
-            anchors.rightMargin: actionKey.visible || lockKey.visible ? 8 : root.cut + 6
+            anchors.rightMargin: actionKey.visible || lockKey.visible ? Tokens.s(8) : root.cut + Tokens.s(6)
             anchors.verticalCenter: parent.verticalCenter
+            // gives way to the title where the two don't fit
+            width: Math.min(implicitWidth, Math.max(0, parent.width - header.keysWidth - titleText.x - titleText.implicitWidth - Tokens.s(10)))
+            elide: Text.ElideRight
             text: root.tag
             label: true
             color: Colours.engraving
@@ -83,12 +88,12 @@ Item {
 
             visible: root.action.length > 0
             anchors.right: lockKey.visible ? lockKey.left : parent.right
-            anchors.rightMargin: lockKey.visible ? 6 : root.cut + 4
+            anchors.rightMargin: lockKey.visible ? Tokens.s(6) : root.cut + Tokens.s(4)
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -1
-            width: 26
-            height: root.headerHeight - 10
-            cut: 4
+            width: Tokens.s(26)
+            height: root.headerHeight - Tokens.s(10)
+            cut: Tokens.s(4)
             icon: root.action
             iconSize: 14
             onClicked: root.actionRequested()
@@ -99,12 +104,12 @@ Item {
 
             visible: root.lockable
             anchors.right: parent.right
-            anchors.rightMargin: root.cut + 4
+            anchors.rightMargin: root.cut + Tokens.s(4)
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -1
-            width: 22
-            height: root.headerHeight - 10
-            cut: 4
+            width: Tokens.s(22)
+            height: root.headerHeight - Tokens.s(10)
+            cut: Tokens.s(4)
             latch: true
             lit: root.locked
             icon: root.locked ? "lock" : "lock_open"
@@ -135,10 +140,10 @@ Item {
         Rectangle {
             required property int index
 
-            x: root.width - 9 - index * 9
-            y: root.height - 9
-            width: 4
-            height: 4
+            x: root.width - Tokens.s(9) - index * Tokens.s(9)
+            y: root.height - Tokens.s(9)
+            width: Tokens.s(4)
+            height: Tokens.s(4)
             rotation: 45
             color: Colours.surface1
             border.color: Colours.overlay0

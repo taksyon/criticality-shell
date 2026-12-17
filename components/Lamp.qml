@@ -26,8 +26,8 @@ Item {
     signal clicked(var mouse)
     signal wheel(var event)
 
-    implicitWidth: Tokens.bar.inner - 6
-    implicitHeight: 28
+    implicitWidth: Tokens.bar.inner - Tokens.s(3) * 2
+    implicitHeight: Tokens.s(28)
 
     Rectangle {
         anchors.fill: parent

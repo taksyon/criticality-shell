@@ -16,8 +16,8 @@ Item {
     property bool showGlow: true
     property int frame: 0
 
-    implicitWidth: 120
-    implicitHeight: 120
+    implicitWidth: Tokens.s(120)
+    implicitHeight: Tokens.s(120)
 
     // Every display frame (`fluid`), for the big cores that are only up
     // for a while (the core monitor, the dashboard, the lock screen); else
