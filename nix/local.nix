@@ -8,6 +8,7 @@
     fileset = lib.fileset.unions [
       ../CMakeLists.txt
       ../plugin
+      ../helper
       ../shell.qml
       ../assets
       ../components

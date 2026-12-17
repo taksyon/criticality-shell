@@ -39,7 +39,15 @@ Item {
             bays.push(null);
         return bays;
     }
-    readonly property var gpu: tele.gpus.find(g => g.state === "active" && g.busy >= 0) ?? tele.gpus[0] ?? null
+    // the dials: the first bay that reads, so a dedicated card wins over
+    // the integrated one when both do
+    // an Intel card's clock (0 while its GT sleeps) and, off RAPL, the
+    // chip's power less its cores and memory: the GPU and the uncore
+    function gpuClock(u: var): string {
+        const clock = u.mhz > 0 ? (u.mhz >= 1000 ? (u.mhz / 1000).toFixed(2) + " GHZ" : Math.round(u.mhz) + " MHZ") : "CLOCK  ASLEEP";
+        return u.offCoreWatts >= 0 ? clock + "  ·  ≈" + u.offCoreWatts.toFixed(1) + " W OFF-CORE" : clock;
+    }
+    readonly property var gpu: gpuBays.find(g => g && g.state === "active" && g.busy >= 0) ?? gpuBays[0]
 
     readonly property color cpuColour: Colours.coolant
     readonly property color memColour: Colours.ion
@@ -702,6 +710,9 @@ Item {
                             readonly property bool on: unit?.state === "active"
                             readonly property bool hasVram: (unit?.vramTotal ?? 0) > 0
                             readonly property real vram: hasVram ? unit.vramUsed / unit.vramTotal : 0
+                            // the sampler's view of an Intel card: each engine class
+                            // busy, its clock, and the rest of the chip's power
+                            readonly property var engines: on ? unit?.engines ?? null : null
 
                             width: parent.width
                             spacing: Tokens.s(3)
@@ -743,7 +754,7 @@ Item {
 
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: !gpuRow.unit ? "OFFLINE" : !gpuRow.on ? "STANDBY" : gpuRow.unit.busy >= 0 ? Math.round(gpuRow.unit.busy) + " %" : "NO TELEMETRY"
+                                    text: !gpuRow.unit ? "OFFLINE" : !gpuRow.on ? "STANDBY" : gpuRow.unit.busy >= 0 ? Math.round(gpuRow.unit.busy) + " %" : gpuRow.unit.sampling ? "SAMPLING" : "NO TELEMETRY"
                                     label: true
                                     color: gpuRow.on ? Colours.hazard : Colours.engraving
                                     font.pixelSize: Tokens.font.tiny
@@ -768,7 +779,24 @@ Item {
                                 opacity: 0.8
                             }
                             Txt {
-                                text: !gpuRow.unit ? "NO UNIT FITTED" : gpuRow.hasVram ? "VRAM  " + root.bytes(gpuRow.unit.vramUsed) + " / " + root.bytes(gpuRow.unit.vramTotal) : gpuRow.on ? "VRAM  SHARED WITH THE PLANT" : "VRAM  —"
+                                // with the sampler, the shared-VRAM note gives way to the
+                                // clock and the rest of the chip's power
+                                text: !gpuRow.unit ? "NO UNIT FITTED" : gpuRow.hasVram ? "VRAM  " + root.bytes(gpuRow.unit.vramUsed) + " / " + root.bytes(gpuRow.unit.vramTotal) : gpuRow.engines ? root.gpuClock(gpuRow.unit) : gpuRow.on ? "VRAM  SHARED WITH THE PLANT" : "VRAM  —"
+                                width: parent.width
+                                elide: Text.ElideRight
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: 0.5
+                            }
+                            Txt {
+                                visible: !!gpuRow.engines
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: {
+                                    const e = gpuRow.engines;
+                                    return e ? [["RENDER", e.render], ["VIDEO", e.video], ["COMPUTE", e.compute]].filter(p => p[1] >= 0).map(p => p[0] + " " + Math.round(p[1]) + "%").join("  ") : "";
+                                }
                                 label: true
                                 color: Colours.engraving
                                 font.pixelSize: Tokens.font.tiny

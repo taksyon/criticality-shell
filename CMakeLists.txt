@@ -17,6 +17,12 @@ option(INSTALL_SHELL "Install the QML shell as well as the plugin" ON)
 
 add_subdirectory(plugin)
 
+# The performance page's privileged view of an Intel GPU: installed plain,
+# and given CAP_PERFMON by the NixOS module (nix/nixos-module.nix) or by
+# hand (`setcap cap_perfmon+ep`). The shell runs it only if it can.
+add_executable(crit-gpu-sampler helper/crit-gpu-sampler.c)
+install(TARGETS crit-gpu-sampler RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
+
 if(INSTALL_SHELL)
     install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
     install(DIRECTORY assets components config hypr modules services

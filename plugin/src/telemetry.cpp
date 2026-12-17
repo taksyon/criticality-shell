@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSet>
 #include <QStandardPaths>
 #include <QVariantMap>
@@ -70,10 +72,12 @@ void Telemetry::setRunning(bool running)
         return;
     if (running) {
         m_lastNetMs = -1; // a stale baseline would give a bogus first rate
-        refresh();
+        m_samplerFailed = false;
         m_timer.start();
+        refresh();
     } else {
         m_timer.stop();
+        stopSampler();
     }
     Q_EMIT runningChanged();
 }
@@ -241,15 +245,95 @@ void Telemetry::sampleGpus()
                 gpu[QStringLiteral("vramTotal")] = known.vramTotal;
             }
         } else if (vendorId == "0x8086") {
-            // i915 / xe publish no utilisation in sysfs
+            // i915 / xe publish no utilisation in sysfs; the sampler reads
+            // the driver's own counters, given the capability
             gpu[QStringLiteral("vendor")] = QStringLiteral("intel");
             gpu[QStringLiteral("name")] = QStringLiteral("INTEL");
+            if (!asleep) {
+                startSampler();
+                // started, no line yet: the page says so, not "no telemetry"
+                gpu[QStringLiteral("sampling")] = m_sampler && m_sampledAt < 0;
+                // a reading more than three intervals old is no reading
+                const bool fresh = m_sampledAt >= 0 && now - m_sampledAt <= 3 * qMax(500, m_timer.interval());
+                const auto cards = m_sampled.value(QStringLiteral("cards")).toList();
+                for (const auto &v : cards) {
+                    const auto card = v.toMap();
+                    if (!fresh || card.value(QStringLiteral("card")).toString() != id)
+                        continue;
+                    gpu[QStringLiteral("busy")] = card.value(QStringLiteral("busy")).toDouble();
+                    gpu[QStringLiteral("mhz")] = card.value(QStringLiteral("mhz")).toDouble();
+                    QVariantMap engines;
+                    for (const auto *k : {"render", "copy", "video", "enhance", "compute"})
+                        engines[QLatin1String(k)] = card.value(QLatin1String(k), -1.0).toDouble();
+                    gpu[QStringLiteral("engines")] = engines;
+                    const double pkg = m_sampled.value(QStringLiteral("pkg"), -1.0).toDouble();
+                    const double cores = m_sampled.value(QStringLiteral("cores"), -1.0).toDouble();
+                    const double ram = m_sampled.value(QStringLiteral("ram"), -1.0).toDouble();
+                    gpu[QStringLiteral("offCoreWatts")] = pkg >= 0 && cores >= 0 ? qMax(0.0, pkg - cores - qMax(0.0, ram)) : -1.0;
+                }
+            }
         } else {
             gpu[QStringLiteral("vendor")] = QString::fromUtf8(vendorId);
             gpu[QStringLiteral("name")] = QStringLiteral("GPU");
         }
         m_gpus << gpu;
     }
+}
+
+// crit-gpu-sampler (helper/) prints a JSON line every interval while it
+// runs. It is started on the first sample that finds an awake Intel card
+// and stopped with the page; it holds the card awake while it runs. One
+// that can't run (no capability, not installed) isn't tried again until
+// the page opens again.
+void Telemetry::startSampler()
+{
+    if (m_sampler || m_samplerFailed)
+        return;
+    QString exe = QStringLiteral("/run/wrappers/bin/crit-gpu-sampler");
+    if (!QFileInfo(exe).isExecutable())
+        exe = QStandardPaths::findExecutable(QStringLiteral("crit-gpu-sampler"));
+    if (exe.isEmpty()) {
+        m_samplerFailed = true;
+        return;
+    }
+    m_sampler = new QProcess(this);
+    m_sampler->setProcessChannelMode(QProcess::SeparateChannels);
+    m_sampler->setStandardErrorFile(QProcess::nullDevice());
+    connect(m_sampler, &QProcess::readyReadStandardOutput, this, [this] {
+        while (m_sampler && m_sampler->canReadLine()) {
+            const auto doc = QJsonDocument::fromJson(m_sampler->readLine());
+            if (doc.isObject()) {
+                m_sampled = doc.object().toVariantMap();
+                m_sampledAt = m_clock.elapsed();
+            }
+        }
+    });
+    const auto gone = [this] {
+        if (!m_sampler)
+            return;
+        m_samplerFailed = true;
+        m_sampler->deleteLater();
+        m_sampler = nullptr;
+    };
+    connect(m_sampler, &QProcess::finished, this, gone);
+    connect(m_sampler, &QProcess::errorOccurred, this, [gone](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            gone();
+    });
+    m_sampler->start(exe, {QString::number(qMax(500, m_timer.interval()))});
+}
+
+void Telemetry::stopSampler()
+{
+    m_sampled.clear();
+    m_sampledAt = -1;
+    if (!m_sampler)
+        return;
+    QProcess *p = m_sampler;
+    m_sampler = nullptr;
+    p->disconnect(this);
+    connect(p, &QProcess::finished, p, &QObject::deleteLater);
+    p->kill();
 }
 
 void Telemetry::queryNvidia(const QString &busId)

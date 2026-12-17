@@ -25,7 +25,14 @@
 //                    dGPU would stay up, draining the battery). NVIDIA cards
 //                    are queried through nvidia-smi, at most every
 //                    `nvidiaInterval` ms, so the card can still suspend
-//                    between queries.
+//                    between queries. An Intel (xe) card reads only through
+//                    crit-gpu-sampler (helper/), which needs CAP_PERFMON:
+//                    when it runs, the card also has `engines` (render,
+//                    copy, video, enhance, compute: percent busy, -1 for
+//                    none), `mhz`, and `offCoreWatts` (the chip's package
+//                    less its cores and memory: the GPU with the uncore;
+//                    -1 unknown); `sampling` is true from its start to its
+//                    first line. Without it busy stays -1.
 class Telemetry : public QObject
 {
     Q_OBJECT
@@ -70,6 +77,8 @@ private:
     void sampleDisks();
     void sampleGpus();
     void queryNvidia(const QString &busId);
+    void startSampler();
+    void stopSampler();
 
     struct NvidiaReading {
         QString name;
@@ -95,4 +104,10 @@ private:
     QHash<QString, NvidiaReading> m_nvidia;  // by PCI bus id
     QHash<QString, qint64> m_nvidiaAsked;    // when each was last queried
     QProcess *m_nvidiaProc = nullptr;
+
+    // crit-gpu-sampler, while running: its last line, and when it came
+    QProcess *m_sampler = nullptr;
+    bool m_samplerFailed = false;
+    QVariantMap m_sampled;
+    qint64 m_sampledAt = -1;
 };

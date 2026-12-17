@@ -18,6 +18,7 @@
       });
 
       homeManagerModules.default = import ./nix/hm-module.nix self;
+      nixosModules.default = import ./nix/nixos-module.nix self;
 
       devShells = forAll (pkgs: {
         # `cmake -B build -G Ninja && cmake --build build`, then
