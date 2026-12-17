@@ -218,6 +218,13 @@ Item {
     // before a tool that looks at the screen starts, for whatever asked to
     // get off it first
     function run(key: string, delay: int): void {
+        // the settings window isn't on the rack (the launcher's :settings
+        // comes this way), and doesn't wait on it being enabled
+        if (key === "settings") {
+            close();
+            ShellState.settingsOpen = true;
+            return;
+        }
         if (!Config.tools.enabled || !tools.some(t => t.key === key))
             return;
         switch (key) {
@@ -239,10 +246,6 @@ Item {
         case "cheatsheet":
             close();
             ShellState.cheatsheetOpen = true;
-            return;
-        case "settings":
-            close();
-            ShellState.settingsOpen = true;
             return;
         default:
             closeNow();

@@ -258,19 +258,40 @@ Item {
                 y: root.gap
                 spacing: Tokens.s(8)
 
-                Row {
-                    spacing: Tokens.s(8)
+                Item {
+                    width: root.rowWidth
+                    height: gear.height
 
-                    Txt {
-                        text: "CONTROL"
-                        label: true
-                        color: Colours.text
-                        font.letterSpacing: Tokens.font.trackingWide
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s(8)
+
+                        Txt {
+                            text: "CONTROL"
+                            label: true
+                            color: Colours.text
+                            font.letterSpacing: Tokens.font.trackingWide
+                        }
+                        Txt {
+                            text: "AUX BUS"
+                            label: true
+                            color: Colours.engraving
+                        }
                     }
-                    Txt {
-                        text: "AUX BUS"
-                        label: true
-                        color: Colours.engraving
+                    // the settings window (modules/settings)
+                    Key {
+                        id: gear
+
+                        anchors.right: parent.right
+                        width: Tokens.s(34)
+                        height: Tokens.s(28)
+                        cut: Tokens.s(4)
+                        icon: "settings"
+                        iconSize: 16
+                        onClicked: {
+                            root.close();
+                            ShellState.settingsOpen = true;
+                        }
                     }
                 }
 

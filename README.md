@@ -984,6 +984,7 @@ if you stop using the shell.
 ## Settings
 
 Every key of `shell.json` in a window: `:settings` in the launcher, the
+gear at the top of the [control panel](#control-panel), the
 global shortcut `criticality:settings` (no key by default: give
 `require("criticality").setup` a `keys = { settings = "SUPER + I" }`), or
 `crit-shell ipc call settings toggle`. It is a normal window, which
