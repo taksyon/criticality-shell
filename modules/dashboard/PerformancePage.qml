@@ -20,6 +20,9 @@ Item {
     id: root
 
     property bool live: false
+    // the fuel channels' tray, out of the dashboard's right edge
+    property bool channelsOpen: false
+    signal channelsRequested
     readonly property real gib: 1024 * 1024 * 1024
     // The GPU bays: PRIMARY and SECONDARY, always both; a machine with one
     // GPU has an empty second bay (null). The dedicated card goes first:
@@ -275,8 +278,91 @@ Item {
                 }
             }
 
-            Divider {
+            // ---- fuel channels: the hottest; the rest eject on a tray -----
+            Item {
+                id: channelKey
+
+                readonly property var hottest: Channels.hottest
+
                 width: parent.width
+                height: Tokens.s(30)
+
+                // (the hottest is only known while the list is sampled:
+                // while the page is on show)
+                readonly property bool counted: root.live
+                onCountedChanged: Channels.listeners += counted ? 1 : -1
+                Component.onDestruction: if (counted)
+                    Channels.listeners--
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: channelMouse.containsMouse ? Colours.plateRaised : Colours.alpha(Colours.crust, 0.6)
+                    border.color: channelMouse.containsMouse || root.channelsOpen ? root.cpuColour : Colours.edgeStrong
+                    border.width: 1
+                }
+                Rectangle {
+                    width: Tokens.s(3)
+                    height: parent.height
+                    color: root.cpuColour
+                }
+                Txt {
+                    id: channelLegend
+
+                    x: Tokens.s(12)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "FUEL CHANNELS · PROCESSES"
+                    label: true
+                    color: Colours.text
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    anchors.right: channelLoad.left
+                    anchors.rightMargin: Tokens.s(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, channelLoad.x - Tokens.s(8) - channelLegend.x - channelLegend.implicitWidth - Tokens.s(16))
+                    horizontalAlignment: Text.AlignRight
+                    text: channelKey.hottest ? "HOTTEST  " + channelKey.hottest.name : ""
+                    label: true
+                    font.capitalization: Font.MixedCase
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: 1
+                    elide: Text.ElideRight
+                }
+                Txt {
+                    id: channelLoad
+
+                    anchors.right: channelChevron.left
+                    anchors.rightMargin: Tokens.s(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: channelKey.hottest ? Math.round(channelKey.hottest.cpu * 100) + "%" : ""
+                    color: root.cpuColour
+                    font.pixelSize: Tokens.font.small
+                    font.weight: Font.Bold
+                }
+                Icon {
+                    id: channelChevron
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.s(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "chevron_right"
+                    size: 18
+                    color: channelMouse.containsMouse || root.channelsOpen ? root.cpuColour : Colours.label
+                    rotation: root.channelsOpen ? 180 : 0
+
+                    Behavior on rotation {
+                        Anim {}
+                    }
+                }
+                MouseArea {
+                    id: channelMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.channelsRequested()
+                }
             }
 
             // ---- cores and flux ---------------------------------------

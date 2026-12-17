@@ -99,6 +99,18 @@ Item {
             tool: "settings"
         },
         {
+            name: "network",
+            icon: "lan",
+            detail: "Network settings: devices, addresses, saved connections",
+            tool: "network"
+        },
+        {
+            name: "bluetooth",
+            icon: "bluetooth",
+            detail: "Bluetooth settings: adapters and every known device",
+            tool: "bluetooth"
+        },
+        {
             name: "term",
             icon: "terminal",
             detail: "Terminal: the tray under the dashboard",

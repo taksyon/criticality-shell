@@ -414,7 +414,6 @@ Item {
         id: coreComp
 
         CoreMonitor {
-            rim: root.gap
             onGo: name => root.swap(name)
         }
     }
@@ -457,12 +456,15 @@ Item {
                 root.locked = false;
                 root.pinned = true;
             }
+            onDone: root.close(true)
         }
     }
     Component {
         id: bluetoothComp
 
-        BluetoothPanel {}
+        BluetoothPanel {
+            onDone: root.close(true)
+        }
     }
     Component {
         id: batteryComp

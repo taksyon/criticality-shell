@@ -220,9 +220,14 @@ Item {
     function run(key: string, delay: int): void {
         // the settings window isn't on the rack (the launcher's :settings
         // comes this way), and doesn't wait on it being enabled
-        if (key === "settings") {
+        if (key === "settings" || key === "network" || key === "bluetooth") {
             close();
-            ShellState.settingsOpen = true;
+            if (key === "settings")
+                ShellState.settingsOpen = true;
+            else if (key === "network")
+                ShellState.networkWindowOpen = true;
+            else
+                ShellState.bluetoothWindowOpen = true;
             return;
         }
         if (!Config.tools.enabled || !tools.some(t => t.key === key))

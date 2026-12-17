@@ -5,6 +5,7 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.popouts
 
 // The auxiliary console: a machined plate lowered out of the top of the
 // frame, holding five pages behind a selector (dashboard, media,
@@ -50,8 +51,16 @@ Item {
     // how far the tray is out from under the plate
     property real trayShown: termOpen && reveal > 0.99 ? trayPlate.height : 0
 
+    // the fuel channels' tray: out of the plate's right edge, off the
+    // performance page's key, while that page is up
+    property bool channelsOpen: false
+    property real channelsShown: channelsOpen && tab === 2 && reveal > 0.99 ? chanPlate.width : 0
+    onChannelsOpenChanged: if (isOpen)
+        Sounds.move(channelsOpen ? "tray-out" : "tray-in")
+
     readonly property alias hitbox: clipper
     readonly property alias trayHitbox: trayClip
+    readonly property alias channelsHitbox: chanClip
     readonly property alias trigger: trigger
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
@@ -155,8 +164,12 @@ Item {
             open(page, true);
     }
 
-    onTabChanged: if (isOpen)
-        Sounds.play("tab")
+    onTabChanged: {
+        if (isOpen)
+            Sounds.play("tab");
+        if (tab !== 2)
+            channelsOpen = false;
+    }
 
     onHeldChanged: {
         if (held) {
@@ -180,8 +193,10 @@ Item {
     // it comes a few pixels back up off the stop and sits down again: it is
     // heavy, so once, and barely (strokes.drop.rebound).
     onIsOpenChanged: {
-        if (!isOpen)
+        if (!isOpen) {
             closeTerm();
+            channelsOpen = false;
+        }
         drive();
     }
 
@@ -258,6 +273,11 @@ Item {
         enabled: root.reveal > 0.99
         Anim {}
     }
+    Behavior on channelsShown {
+        Anim {
+            duration: Tokens.anim.normal
+        }
+    }
     Behavior on trayShown {
         Anim {
             duration: Tokens.anim.normal
@@ -268,7 +288,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !root.held && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !root.held && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered && !chanHover.hovered)
             root.isOpen = false
     }
 
@@ -374,6 +394,8 @@ Item {
                 onTabRequested: t => root.tab = t
                 onLockRequested: on => root.setLocked(on)
                 onTermRequested: root.toggleTerm()
+                channelsOpen: root.channelsOpen
+                onChannelsRequested: root.channelsOpen = !root.channelsOpen
             }
 
             // A two-finger horizontal swipe on the touchpad (or a tilt wheel)
@@ -481,6 +503,61 @@ Item {
                     onPressed: root.focusTerm()
                     onEnded: root.closeTerm()
                 }
+            }
+        }
+    }
+
+    // The fuel channels' tray: a plate of its own that ejects from the
+    // dashboard's right edge, level with the top of the page, braced into
+    // that edge the way the core monitor's tray once was into its panel.
+    // Clipped from just inside the edge: it comes out over the rim.
+    Item {
+        id: chanClip
+
+        readonly property real rim: Tokens.s(8)
+
+        x: clipper.x + clipper.width - 1 - rim
+        y: clipper.y + 1 + board.y + board.pagesY - Tokens.s(10)
+        width: root.channelsShown
+        height: chanPlate.height
+        clip: true
+        visible: root.channelsShown > 0
+
+        HoverHandler {
+            id: chanHover
+
+            onHoveredChanged: {
+                if (hovered)
+                    closeTimer.stop();
+                else if (!root.pinned)
+                    closeTimer.restart();
+            }
+        }
+
+        MachinedPlate {
+            id: chanPlate
+
+            // (never past the stop)
+            x: Math.min(0, root.channelsShown - width)
+            edge: "left"
+            gusset: Tokens.s(10)
+            cutStart: Tokens.s(14)
+            cutEnd: Tokens.s(8)
+            along: chanLoader.height + Tokens.s(14) * 2
+            out: Tokens.s(452) + chanClip.rim
+            accent: Colours.coolant
+
+            // only while it's out: the list holds timers and hover state
+            Loader {
+                id: chanLoader
+
+                x: Tokens.s(18) + chanClip.rim
+                y: chanPlate.gusset + Tokens.s(14)
+                width: chanPlate.width - x - Tokens.s(16)
+                height: item?.implicitHeight ?? Tokens.s(300)
+                active: root.channelsOpen || root.channelsShown > 0
+
+                sourceComponent: ChannelsList {}
             }
         }
     }

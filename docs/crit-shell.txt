@@ -73,6 +73,8 @@ COMMANDS
     settings section <id>       open it on a tab: appearance, bar, plant,
                                 alarms, sounds, panels, launcher, terminal,
                                 lock, capture, osk, logging, all
+    network-window toggle|open|close    network settings
+    bluetooth-window toggle|open|close  Bluetooth settings
     osk toggle|open|close       the on-screen keyboard
     osk input touch|keys        say what is typing, so it shows itself
                                 for touch and stays away for keys

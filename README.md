@@ -529,10 +529,11 @@ crit-shell ipc call alarms test         # a 2.5 s lamp test
 ## Fuel channels
 
 The processes carrying the load, heaviest first: what `top` shows. The key
-at the foot of the core monitor names the hottest one and ejects the list
-from the panel's side on a tray of its own, half the panel's height, like a
-disc drive's; the key again takes it back in (`crit-shell ipc call bar open channels` opens it as a
-panel of its own). Each channel has its
+under the dials on the dashboard's performance page names the hottest one
+and ejects the list from the dashboard's right edge on a tray of its own,
+like a disc drive's; the key again takes it back in, and so does leaving the
+page (`crit-shell ipc call bar open channels` opens it as a panel of its
+own). Each channel has its
 PID, its power (CPU, where 100% is one whole core) on a rod track, and its
 mass (resident memory); POWER and MASS choose the sort.
 
@@ -541,7 +542,7 @@ sent SIGTERM. If it stays up, hold it again to scram it with SIGKILL. Other
 users' processes carry a padlock and can't be signalled. While the pointer
 is on the list its order holds still, so a row can't move out from under
 it. `plant.channels` sets how many are listed. The list is only sampled
-while the core monitor or the panel is open.
+while the performance page or the panel is open.
 
 ## Power supply
 
@@ -604,6 +605,31 @@ the panel also has what its tray applet's menu offers: send files, the
 device manager, adapters, local services and the applet's plugins. So the
 applet can go on running (it does the pairing prompts and file transfers)
 without its icon: `"bar": { "tray": { "hidden": ["blueman"] } }`.
+
+**Bluetooth settings…** at the foot of the panel (or `:bluetooth`, or
+`crit-shell ipc call bluetooth-window toggle`) opens a window with the rest:
+each adapter's power, name, whether other devices can see it and pair with
+it and for how long; and every device it knows, with pairing, a name of
+your own, trusted, blocked, allowed to wake the machine, and forgetting it.
+Devices with no name of their own are left out unless asked for.
+
+## Network settings
+
+**Network settings…** at the foot of the network panel (or `:network`, or
+`crit-shell ipc call network-window toggle`) opens a window over
+NetworkManager (through `nmcli`). Down the left, each device with its MAC,
+MTU, addresses, gateway and DNS servers (selectable, to copy). On the
+right, the saved connections, active first, then by priority:
+double-click one to bring it up or down, click it to edit it. The editor
+has its name, whether it connects by itself and at what priority, metering,
+a Wi-Fi network's hidden flag and MAC address, and for IPv4 and IPv6 the
+addressing (automatic, fixed, link-local, shared, off), fixed addresses and
+gateway, DNS servers (and whether only those are used) and search domains.
+Changes wait for APPLY, which also brings an active connection up again to
+take them; FORGET, pressed twice, deletes the profile. The header switches
+networking and Wi-Fi, joins a hidden network, and opens
+`nm-connection-editor` (where installed) for what this leaves out: VPNs,
+802.1X, bonds and the like.
 
 ## Safety record
 
@@ -688,7 +714,7 @@ crit-shell ipc call calendar add 2026-12-18 14:30 "Dentist"   # or today, tomorr
 ### Terminal tray
 
 The key at the right of the selector (`terminal`) ejects a tray from under
-the plate, the way the fuel channels fold out of the core monitor: a
+the plate, the way the fuel channels eject from its right edge: a
 terminal, 80 by 18 unless `terminal.columns` / `terminal.rows` say otherwise,
 running your `$SHELL` (or `terminal.shell`). `crit-shell ipc call terminal
 toggle`, the global shortcut `criticality:terminal` and the launcher's
@@ -1139,6 +1165,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
 | `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
 | `:settings` | The [settings window](#settings). |
+| `:network` `:bluetooth` | The [network](#network-settings) and [Bluetooth](#bluetooth) settings windows. |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
 
 The launcher stays out after applying one, so you can try another; Esc puts
@@ -1384,6 +1411,8 @@ crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
+crit-shell ipc call network-window toggle    # network settings; or open, close
+crit-shell ipc call bluetooth-window toggle  # Bluetooth settings; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list

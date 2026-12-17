@@ -42,6 +42,10 @@ Singleton {
     // the tab it opens on, or is sent to while open: a section's id
     // ("appearance", "bar", ...) or "all"
     property string settingsSection: ""
+    // the network and Bluetooth windows (modules/radios), opened from
+    // their popouts
+    property bool networkWindowOpen: false
+    property bool bluetoothWindowOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {
@@ -397,6 +401,35 @@ Singleton {
         // launcher, terminal, lock, capture, osk, logging, all
         function section(id: string): void {
             root.showSettings(id);
+        }
+    }
+
+    // criticality-shell ipc call network-window toggle | open | close
+    IpcHandler {
+        target: "network-window"
+
+        function toggle(): void {
+            root.networkWindowOpen = !root.networkWindowOpen;
+        }
+        function open(): void {
+            root.networkWindowOpen = true;
+        }
+        function close(): void {
+            root.networkWindowOpen = false;
+        }
+    }
+    // criticality-shell ipc call bluetooth-window toggle | open | close
+    IpcHandler {
+        target: "bluetooth-window"
+
+        function toggle(): void {
+            root.bluetoothWindowOpen = !root.bluetoothWindowOpen;
+        }
+        function open(): void {
+            root.bluetoothWindowOpen = true;
+        }
+        function close(): void {
+            root.bluetoothWindowOpen = false;
         }
     }
 

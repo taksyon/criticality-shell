@@ -19,6 +19,9 @@ Panel {
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     readonly property var devices: Bluetooth.devices.values.slice().sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
 
+    // the Bluetooth window is opening: the popout can go
+    signal done
+
     title: "Bluetooth"
     tag: root.adapter?.name ?? "NO ADAPTER"
     accent: Colours.blue
@@ -99,6 +102,21 @@ Panel {
                     else
                         modelData.connect();
                 }
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+        ListRow {
+            Layout.fillWidth: true
+            icon: "tune"
+            text: "Bluetooth settings…"
+            detail: "ADAPTERS · DEVICES"
+            accent: Colours.blue
+            onClicked: {
+                ShellState.bluetoothWindowOpen = true;
+                root.done();
             }
         }
 

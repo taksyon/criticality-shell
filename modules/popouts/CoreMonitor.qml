@@ -9,27 +9,8 @@ import qs.components
 Item {
     id: root
 
-    // hand the drawer to another panel (unused since the fuel channels
-    // fold out of this one; Popouts still listens)
+    // hand the drawer to another panel (Popouts listens)
     signal go(string name)
-
-    // the fuel channels fold out to the right, from their key
-    property bool channelsOpen: false
-    onChannelsOpenChanged: Sounds.move(channelsOpen ? "tray-out" : "tray-in")
-    // how far the tray is out past the panel's edge
-    readonly property real reach: channelsOpen ? fold.width : 0
-    property real shown: reach
-    // what of it is past the panel, for Popouts: the drawer's plate stays
-    // the panel's size and only the tray sticks out
-    readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
-    // the drawer's plate past the panel: Popouts' gap, which it passes in
-    property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
-
-    Behavior on shown {
-        Anim {
-            duration: Tokens.anim.normal
-        }
-    }
 
     implicitWidth: main.implicitWidth
     implicitHeight: main.implicitHeight
@@ -40,14 +21,8 @@ Item {
     property bool detFlash: false
 
     // the tube counts fast while this is open
-    Component.onCompleted: {
-        Radiation.listeners++;
-        Channels.listeners++;
-    }
-    Component.onDestruction: {
-        Radiation.listeners--;
-        Channels.listeners--;
-    }
+    Component.onCompleted: Radiation.listeners++
+    Component.onDestruction: Radiation.listeners--
 
     Connections {
         target: Radiation
@@ -62,54 +37,6 @@ Item {
 
         interval: 45
         onTriggered: root.detFlash = false
-    }
-
-    // The tray: a plate of its own, half the panel's height, that ejects
-    // from the drawer's right edge like a disc drive's, level with the key
-    // that works it. It is machined like the drawer (MachinedPlate) and
-    // braced into the panel's edge with gussets the way the drawer is
-    // braced into the bar, so the two read as one machine. Clipped at the
-    // panel's edge: it comes out from inside, over the drawer's rim, so the
-    // two plates overlap there (starting at the rim's outer edge left the
-    // rim's keyed notch as a hole between them).
-    Item {
-        id: tray
-
-        readonly property real rim: root.rim
-
-        x: main.width
-        y: Math.max(0, main.height - height - Tokens.s(6))
-        width: fold.width
-        height: fold.height
-        clip: true
-        visible: root.shown > 0
-
-        MachinedPlate {
-            id: fold
-
-            // (never past the stop: the servo's rebound would pull it off
-            // the panel and show a gap)
-            x: Math.min(0, root.shown - width)
-            edge: "left"
-            gusset: Tokens.s(10)
-            cutStart: Tokens.s(14)
-            cutEnd: Tokens.s(8)
-            along: Math.max(Math.round(main.height / 2) - gusset * 2, foldLoader.height + Tokens.s(28))
-            out: Tokens.s(452) + tray.rim
-            accent: Colours.coolant
-
-            // only while it's out: the list holds timers and hover state
-            Loader {
-                id: foldLoader
-
-                x: Tokens.s(18) + tray.rim
-                y: fold.gusset + Tokens.s(14)
-                width: fold.width - x - Tokens.s(16)
-                active: root.channelsOpen || root.shown > 0
-
-                sourceComponent: ChannelsList {}
-            }
-        }
     }
 
     // the popout drawer's lock: the key is on the panel inside
@@ -466,76 +393,6 @@ Item {
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
-                }
-            }
-
-            // ---- fuel channels: the hottest; the rest fold out ---------------
-            Item {
-                id: channelKey
-
-                readonly property var hottest: Channels.hottest
-
-                Layout.fillWidth: true
-                implicitHeight: Tokens.s(34)
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: channelMouse.containsMouse ? Colours.plateRaised : Colours.alpha(Colours.crust, 0.6)
-                    border.color: channelMouse.containsMouse || root.channelsOpen ? Colours.coolant : Colours.edgeStrong
-                    border.width: 1
-                }
-                Rectangle {
-                    width: Tokens.s(3)
-                    height: parent.height
-                    color: Colours.coolant
-                }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Tokens.s(12)
-                    anchors.rightMargin: Tokens.s(6)
-                    spacing: Tokens.s(8)
-
-                    Txt {
-                        text: "FUEL CHANNELS"
-                        label: true
-                        color: Colours.text
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Txt {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignRight
-                        text: channelKey.hottest ? "HOTTEST  " + channelKey.hottest.name : ""
-                        label: true
-                        font.capitalization: Font.MixedCase
-                        color: Colours.label
-                        font.pixelSize: Tokens.font.tiny
-                        font.letterSpacing: 1
-                        elide: Text.ElideRight
-                    }
-                    Txt {
-                        text: channelKey.hottest ? Math.round(channelKey.hottest.cpu * 100) + "%" : ""
-                        color: Colours.coolant
-                        font.pixelSize: Tokens.font.small
-                        font.weight: Font.Bold
-                    }
-                    Icon {
-                        text: "chevron_right"
-                        size: 18
-                        color: channelMouse.containsMouse || root.channelsOpen ? Colours.coolant : Colours.label
-                        rotation: root.channelsOpen ? 180 : 0
-
-                        Behavior on rotation {
-                            Anim {}
-                        }
-                    }
-                }
-                MouseArea {
-                    id: channelMouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.channelsOpen = !root.channelsOpen
                 }
             }
 

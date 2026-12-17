@@ -21,6 +21,11 @@ Item {
     // the terminal tray's key, and whether the tray is out
     property bool terminal: false
     property bool termOpen: false
+    // the fuel channels' tray, off the performance page
+    property bool channelsOpen: false
+    signal channelsRequested
+    // where the pages start, down the board
+    readonly property real pagesY: viewport.y
     readonly property var pages: [
         { name: "Dashboard", icon: "dashboard" },
         { name: "Media", icon: "queue_music" },
@@ -359,6 +364,8 @@ Item {
                 x: (root.pageWidth + root.pageGap) * 2
                 width: root.pageWidth
                 live: root.active && root.tab === 2
+                channelsOpen: root.channelsOpen
+                onChannelsRequested: root.channelsRequested()
             }
             WeatherPage {
                 x: (root.pageWidth + root.pageGap) * 3

@@ -24,6 +24,8 @@ Panel {
 
     // the popout should stay, and take the keyboard, while a key is typed
     signal pin
+    // the network window is opening: the popout can go
+    signal done
 
     // the network the key field is open for
     property var asking: null
@@ -297,6 +299,20 @@ Panel {
                             keyInput.forceActiveFocus();
                     }
                 }
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+        ListRow {
+            Layout.fillWidth: true
+            icon: "tune"
+            text: "Network settings…"
+            detail: "ADDRESSES · PROFILES"
+            onClicked: {
+                ShellState.networkWindowOpen = true;
+                root.done();
             }
         }
     }

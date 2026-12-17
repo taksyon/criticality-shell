@@ -11,8 +11,9 @@ import qs.components
 // whole core, as top counts it) and its mass (resident memory). Hold one of
 // your own to put its rod in (SIGTERM); hold it again if it stays up, to
 // scram it (SIGKILL). While the pointer is on the list the order holds
-// still, so a row can't move out from under it. On the core monitor's
-// fold-out, and on a panel of its own (ChannelsPanel).
+// still, so a row can't move out from under it. On the tray that ejects
+// from the dashboard's performance page, and on a panel of its own
+// (ChannelsPanel).
 ColumnLayout {
     id: root
 

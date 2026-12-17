@@ -62,6 +62,33 @@ PanelWindow {
         return Math.round(n * zoom);
     }
 
+    // A pinch or Ctrl + scroll zooms the way a browser does: while the
+    // fingers move, the card as it is laid out is only magnified, round
+    // the pinch, so it follows them smoothly; once they rest it is laid out
+    // again at the new size (sharp type, reflowed columns).
+    property real gesture: 0 // the zoom being gestured to; 0 when none
+    property point gestureAt: Qt.point(0, 0) // on the card's body
+    readonly property real magnify: gesture > 0 ? gesture / zoom : 1
+
+    function gestureZoom(to: real, at: point): void {
+        if (gesture <= 0)
+            gestureAt = at;
+        gesture = Math.max(0.6, Math.min(2.5, to));
+        settle.restart();
+    }
+
+    Timer {
+        id: settle
+
+        interval: 160
+        onTriggered: {
+            const to = root.gesture;
+            root.gesture = 0;
+            if (to > 0)
+                root.setZoom(to, root.gestureAt.y);
+        }
+    }
+
     // `at`: the height on the list that stays put (the pinch, the pointer);
     // the top if none. Only roughly, when the columns reflow.
     function setZoom(to: real, at = 0): void {
@@ -329,10 +356,10 @@ PanelWindow {
                     spacing: Tokens.s(8)
 
                     Txt {
-                        visible: root.zoom !== 1
+                        visible: (root.gesture || root.zoom) !== 1
                         anchors.verticalCenter: parent.verticalCenter
                         rightPadding: Tokens.s(6)
-                        text: "ZOOM " + Math.round(root.zoom * 100) + "%"
+                        text: "ZOOM " + Math.round((root.gesture || root.zoom) * 100) + "%"
                         label: true
                         color: Colours.hazard
                         font.pixelSize: Tokens.font.tiny
@@ -382,6 +409,13 @@ PanelWindow {
                 id: columns
 
                 spacing: body.gap
+                // magnified round the pinch while a gesture is under way
+                transform: Scale {
+                    origin.x: root.gestureAt.x
+                    origin.y: root.gestureAt.y + body.contentY
+                    xScale: root.magnify
+                    yScale: root.magnify
+                }
 
                 Repeater {
                     model: root.distribute(root.filtered, body.nCols)
@@ -427,7 +461,7 @@ PanelWindow {
         // ---- zoom: a pinch (touchpad or screen), or Ctrl + scroll ----------
         PinchHandler {
             target: null
-            onScaleChanged: delta => root.setZoom(ShellState.cheatsheetZoom * delta, centroid.position.y - body.y)
+            onScaleChanged: delta => root.gestureZoom((root.gesture || ShellState.cheatsheetZoom) * delta, Qt.point(centroid.position.x - body.x, centroid.position.y - body.y))
         }
         MouseArea {
             anchors.fill: parent
@@ -438,7 +472,7 @@ PanelWindow {
                     return;
                 }
                 // a notch is 10%; a touchpad's finer steps add up to the same
-                root.setZoom(ShellState.cheatsheetZoom * Math.pow(1.1, wheel.angleDelta.y / 120), wheel.y - body.y);
+                root.gestureZoom((root.gesture || ShellState.cheatsheetZoom) * Math.pow(1.1, wheel.angleDelta.y / 120), Qt.point(wheel.x - body.x, wheel.y - body.y));
             }
         }
     }

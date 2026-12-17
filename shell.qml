@@ -15,6 +15,7 @@ import qs.modules.cheatsheet
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.osk
+import qs.modules.radios
 import qs.modules.settings
 import qs.modules.shutter
 
@@ -111,6 +112,18 @@ ShellRoot {
         active: ShellState.settingsOpen
 
         SettingsWindow {}
+    }
+
+    LazyLoader {
+        active: ShellState.networkWindowOpen
+
+        NetworkWindow {}
+    }
+
+    LazyLoader {
+        active: ShellState.bluetoothWindowOpen
+
+        BluetoothWindow {}
     }
 
     LazyLoader {

@@ -187,10 +187,10 @@ function M.setup(opts)
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview)$" }, animation = "fade" })
     hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk)$" }, no_anim = true })
 
-    -- The settings window is a window like any other: it floats, at the
+    -- The settings windows are windows like any other: it floats, at the
     -- size it asks for, instead of taking a tile.
     hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings)$" },
+        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings)$" },
         float = true,
         center = true,
     })

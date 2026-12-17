@@ -112,6 +112,9 @@ PanelWindow {
             item: dash.trayHitbox
         }
         Region {
+            item: dash.channelsHitbox
+        }
+        Region {
             item: osd.hitbox
         }
         Region {

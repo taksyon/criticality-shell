@@ -4,7 +4,8 @@ import qs.services
 import qs.components
 
 // FUEL CHANNELS on a panel of its own (`ipc call bar open channels`); the
-// core monitor shows the same list on its fold-out. See ChannelsList.
+// dashboard's performance page shows the same list on its tray. See
+// ChannelsList.
 Panel {
     id: root
 
