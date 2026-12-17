@@ -453,7 +453,7 @@ PanelWindow {
         height: secCol.implicitHeight + root.sz(22)
 
         CutBox {
-            metal: "plate"
+            metal: true
             anchors.fill: parent
             tr: root.sz(10)
             bl: root.sz(6)
@@ -614,7 +614,7 @@ PanelWindow {
             borderColor: Colours.edge
         }
         CutBox {
-            metal: "cap"
+            metal: true
             width: parent.width
             height: parent.height - 1
             tl: cap.sz(3)

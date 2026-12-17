@@ -19,7 +19,7 @@ T.Button {
     opacity: enabled ? 1 : 0.4
 
     background: CutBox {
-        metal: "cap"
+        metal: true
         tl: Tokens.s(5)
         br: Tokens.s(5)
         color: root.down ? Colours.surface1 : root.hovered ? Colours.surface0 : Colours.base

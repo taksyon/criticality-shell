@@ -15,12 +15,10 @@ Shape {
     property color color: Colours.plate
     property color borderColor: Colours.edge
     property real borderWidth: 1
-    // bare metal where the finish is metal (Colours.metal): the name of
-    // the wear laid over the fill (see Wear), or "" for none. `wear` is how
-    // much of it shows.
-    property string metal: ""
-    property real wear: 1
-    readonly property bool worn: metal !== "" && Colours.metal && color.a > 0
+    // bare metal where the finish is metal (Colours.metal): the fill is
+    // the photographed plate, and not `color` (see Wear)
+    property bool metal: false
+    readonly property bool worn: metal && Colours.metal && color.a > 0
 
     // inset by half the border, so the stroke stays inside the item
     readonly property real half: borderWidth > 0 ? borderWidth / 2 : 0
@@ -29,7 +27,7 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        fillColor: root.color
+        fillColor: root.worn ? "transparent" : root.color
         strokeColor: root.borderWidth > 0 ? root.borderColor : "transparent"
         strokeWidth: root.borderWidth > 0 ? root.borderWidth : -1
         joinStyle: ShapePath.MiterJoin
@@ -39,13 +37,14 @@ Shape {
         }
     }
 
+    // under the border
     Loader {
         anchors.fill: parent
+        z: -1
         active: root.worn
         sourceComponent: Wear {
-            kind: root.metal
             points: root.points
-            opacity: root.wear
+            tone: root.color
         }
     }
 }

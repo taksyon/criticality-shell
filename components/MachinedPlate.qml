@@ -61,7 +61,9 @@ Item {
         // the plate: black at the frame, a dull sheen at the far edge
         ShapePath {
             strokeWidth: -1
-            fillGradient: LinearGradient {
+            fillColor: "transparent"
+            fillGradient: Colours.metal ? null : sheen
+            property LinearGradient sheen: LinearGradient {
                 x1: 0
                 y1: 0
                 x2: root.horizontal ? 0 : root.out
@@ -103,7 +105,7 @@ Item {
             }
 
             PathPolyline {
-                path: root.corner ? root.geo.outline : []
+                path: root.corner && !Colours.metal ? root.geo.outline : []
             }
         }
 
@@ -193,13 +195,14 @@ Item {
         }
     }
 
-    // bare metal, where the finish is (Colours.metal): the frame's own
-    // tooth, as the plate is cut from it
+    // bare metal, where the finish is (Colours.metal): the frame's own,
+    // as the plate is cut from it, under the bevel and the bolts
     Loader {
         anchors.fill: parent
+        z: -1
         active: Colours.metal
         sourceComponent: Wear {
-            kind: "frame"
+            tone: Colours.frame
             points: root.geo.outline
             transform: Scale {
                 origin.x: root.width / 2

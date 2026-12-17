@@ -34,7 +34,7 @@ Item {
     opacity: enabled ? (busy ? 0.7 : 1) : 0.4
 
     CutBox {
-        metal: "scored"
+        metal: true
         anchors.fill: parent
         tl: Tokens.s(8)
         br: Tokens.s(8)

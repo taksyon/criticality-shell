@@ -85,7 +85,7 @@ QtObject {
                                     opts: Object.keys(Colours.builtins),
                                     free: true
                                 }),
-                                f("radio", "appearance.finish", "scheme", "Plate finish", "Flat paint, or bare worn metal: photographed steel laid over the frame, the plates and the keys, a different patch on each. The dark-grey scheme asks for metal, the others for flat.", {
+                                f("radio", "appearance.finish", "scheme", "Plate finish", "Flat paint, or bare metal: the frame, the plates and the keys are a photograph of pitted steel and not flat colour, a different patch on each. Dark schemes only. The dark-grey scheme asks for metal, the others for flat.", {
                                     opts: [
                                         {
                                             v: "scheme",
