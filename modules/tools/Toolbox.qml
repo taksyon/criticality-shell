@@ -407,7 +407,7 @@ Item {
     Panel {
         id: plate
 
-        x: Math.round(Math.max(root.leftEdge + 8, (root.width - width) / 2))
+        x: Math.round(Math.max(root.leftEdge + Tokens.s(8), (root.width - width) / 2))
         y: Math.round((root.height - height) / 2 - root.height * 0.04)
         visible: root.reveal > 0 || root.isOpen
         opacity: root.reveal
@@ -440,7 +440,7 @@ Item {
 
                 visible: root.page === "tools"
                 columns: root.columns
-                spacing: 8
+                spacing: Tokens.s(8)
 
                 Repeater {
                     model: root.tools
@@ -456,14 +456,14 @@ Item {
                 readonly property var k: root.lastKey
 
                 visible: root.onKeys
-                width: 560
-                spacing: 10
+                width: Tokens.s(560)
+                spacing: Tokens.s(10)
 
                 Display {
                     width: parent.width
-                    implicitHeight: 84
-                    padX: 14
-                    padY: 10
+                    implicitHeight: Tokens.s(84)
+                    padX: Tokens.s(14)
+                    padY: Tokens.s(10)
 
                     Txt {
                         text: !keyPage.k ? "AWAITING INPUT" : keyPage.k.repeat ? "HELD · REPEATING" : keyPage.k.down ? "KEY DOWN" : "KEY UP"
@@ -479,7 +479,7 @@ Item {
                         font.pixelSize: Tokens.font.tiny
                     }
                     Txt {
-                        y: 22
+                        y: Tokens.s(22)
                         width: parent.width
                         text: keyPage.k?.name ?? "PRESS ANY KEY"
                         elide: Text.ElideRight
@@ -491,8 +491,8 @@ Item {
 
                 Grid {
                     columns: 2
-                    columnSpacing: 10
-                    rowSpacing: 6
+                    columnSpacing: Tokens.s(10)
+                    rowSpacing: Tokens.s(6)
 
                     Repeater {
                         model: {
@@ -505,28 +505,28 @@ Item {
 
                             required property var modelData
 
-                            width: (keyPage.width - 10) / 2
-                            height: 40
+                            width: Math.floor((keyPage.width - Tokens.s(10)) / 2)
+                            height: Tokens.s(40)
 
                             CutBox {
                                 anchors.fill: parent
-                                tl: 6
-                                br: 6
+                                tl: Tokens.s(6)
+                                br: Tokens.s(6)
                                 color: Colours.crust
                                 borderColor: Colours.edge
                             }
                             Txt {
-                                x: 10
-                                y: 5
+                                x: Tokens.s(10)
+                                y: Tokens.s(5)
                                 text: fact.modelData[0]
                                 label: true
                                 color: Colours.engraving
                                 font.pixelSize: Tokens.font.tiny
                             }
                             Txt {
-                                x: 10
-                                y: 20
-                                width: parent.width - 20
+                                x: Tokens.s(10)
+                                y: Tokens.s(20)
+                                width: parent.width - Tokens.s(10) * 2
                                 text: fact.modelData[1]
                                 elide: Text.ElideRight
                                 color: Colours.text
@@ -540,10 +540,10 @@ Item {
                 // the keys before it, newest first
                 Item {
                     width: parent.width
-                    height: 24
+                    height: Tokens.s(24)
 
                     Row {
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Repeater {
                             model: root.keyTrail
@@ -554,8 +554,8 @@ Item {
                                 required property string modelData
                                 required property int index
 
-                                width: Math.min(110, chipText.implicitWidth + 14)
-                                height: 24
+                                width: Math.min(Tokens.s(110), chipText.implicitWidth + Tokens.s(14))
+                                height: Tokens.s(24)
                                 color: "transparent"
                                 border.color: index === 0 ? Colours.peach : Colours.edge
                                 border.width: 1
@@ -565,7 +565,7 @@ Item {
                                     id: chipText
 
                                     anchors.centerIn: parent
-                                    width: Math.min(implicitWidth, 96)
+                                    width: Math.min(implicitWidth, Tokens.s(110) - Tokens.s(14))
                                     text: chip.modelData
                                     elide: Text.ElideRight
                                     color: chip.index === 0 ? Colours.bright : Colours.label
@@ -599,26 +599,26 @@ Item {
                 id: clipPage
 
                 visible: root.onClipboard
-                width: 680
+                width: Tokens.s(680)
                 height: clipFooter.y + clipFooter.height
 
                 Item {
                     id: field
 
                     width: parent.width
-                    height: 38
+                    height: Tokens.s(38)
 
                     CutBox {
                         anchors.fill: parent
-                        tl: 8
-                        br: 8
+                        tl: Tokens.s(8)
+                        br: Tokens.s(8)
                         color: Colours.frame
                         borderColor: search.activeFocus ? Colours.alpha(Colours.ion, 0.6) : Colours.edgeStrong
                     }
                     Txt {
                         id: prompt
 
-                        x: 14
+                        x: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         text: ">"
                         color: Colours.ion
@@ -629,9 +629,9 @@ Item {
                         id: search
 
                         anchors.left: prompt.right
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: Tokens.s(10)
                         anchors.right: parent.right
-                        anchors.rightMargin: 14
+                        anchors.rightMargin: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         color: Colours.bright
                         selectionColor: Colours.alpha(Colours.ion, 0.4)
@@ -687,9 +687,9 @@ Item {
                 Item {
                     id: listBox
 
-                    y: field.height + 10
-                    width: 360
-                    height: 340
+                    y: field.height + Tokens.s(10)
+                    width: Tokens.s(360)
+                    height: Tokens.s(340)
 
                     Rectangle {
                         anchors.fill: parent
@@ -702,7 +702,7 @@ Item {
                         id: list
 
                         anchors.fill: parent
-                        anchors.margins: 3
+                        anchors.margins: Tokens.s(3)
                         clip: true
                         model: root.clipResults
                         boundsBehavior: Flickable.StopAtBounds
@@ -718,13 +718,13 @@ Item {
                         x: parent.width - 2
                         y: list.visibleArea.yPosition * parent.height
                         width: 2
-                        height: Math.max(12, list.visibleArea.heightRatio * parent.height)
+                        height: Math.max(Tokens.s(12), list.visibleArea.heightRatio * parent.height)
                         color: Colours.alpha(Colours.ion, 0.6)
                     }
 
                     Txt {
                         anchors.centerIn: parent
-                        width: parent.width - 40
+                        width: parent.width - Tokens.s(40)
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         visible: list.count === 0
@@ -739,7 +739,7 @@ Item {
                 ClipReadout {
                     id: readout
 
-                    x: listBox.width + 10
+                    x: listBox.width + Tokens.s(10)
                     y: listBox.y
                     width: parent.width - x
                     height: listBox.height
@@ -749,9 +749,9 @@ Item {
                 Item {
                     id: clipFooter
 
-                    y: listBox.y + listBox.height + 10
+                    y: listBox.y + listBox.height + Tokens.s(10)
                     width: parent.width
-                    height: 40
+                    height: Tokens.s(40)
 
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
@@ -762,8 +762,8 @@ Item {
                     }
                     HoldButton {
                         anchors.right: parent.right
-                        width: 200
-                        height: 40
+                        width: Tokens.s(200)
+                        height: Tokens.s(40)
                         enabled: Clipboard.entries.length > 0
                         opacity: enabled ? 1 : 0.4
                         label: "WIPE LOG"
@@ -785,23 +785,23 @@ Item {
         required property var modelData
         required property int index
         readonly property bool selected: root.current === index
-        readonly property real travel: tkMouse.pressed ? 3 : 0
+        readonly property real travel: tkMouse.pressed ? Tokens.s(3) : 0
 
-        width: 176
-        height: 112
+        width: Tokens.s(176)
+        height: Tokens.s(112)
 
         CutBox {
-            y: 3
+            y: Tokens.s(3)
             width: parent.width
-            height: parent.height - 3
-            tl: 10
-            br: 10
+            height: parent.height - Tokens.s(3)
+            tl: Tokens.s(10)
+            br: Tokens.s(10)
             color: Colours.crust
             borderColor: Colours.edge
         }
         Item {
             width: parent.width
-            height: parent.height - 3
+            height: parent.height - Tokens.s(3)
             y: tk.travel
 
             Behavior on y {
@@ -810,23 +810,23 @@ Item {
 
             CutBox {
                 anchors.fill: parent
-                tl: 10
-                br: 10
+                tl: Tokens.s(10)
+                br: Tokens.s(10)
                 color: tkMouse.pressed ? Colours.surface0 : tk.selected ? Colours.lampFill(tk.modelData.lamp) : Colours.plateRaised
                 borderColor: tk.selected ? tk.modelData.lamp : tkMouse.containsMouse ? Colours.edgeStrong : Colours.edge
             }
             // the lamp strip along the top
             Rectangle {
-                x: 14
-                y: 6
-                width: parent.width - 28
+                x: Tokens.s(14)
+                y: Tokens.s(6)
+                width: parent.width - Tokens.s(14) * 2
                 height: 2
                 color: tk.modelData.lamp
                 opacity: tk.selected || tkMouse.containsMouse ? 0.9 : 0.25
             }
             Icon {
-                x: 14
-                y: 18
+                x: Tokens.s(14)
+                y: Tokens.s(18)
                 text: tk.modelData.icon
                 size: 32
                 fill: tk.selected ? 1 : 0
@@ -835,10 +835,10 @@ Item {
             // the number to press
             Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: 12
-                y: 18
-                width: 20
-                height: 20
+                anchors.rightMargin: Tokens.s(12)
+                y: Tokens.s(18)
+                width: Tokens.s(20)
+                height: Tokens.s(20)
                 color: Colours.alpha(Colours.crust, 0.6)
                 border.color: tk.selected ? tk.modelData.lamp : Colours.edgeStrong
                 border.width: 1
@@ -852,11 +852,11 @@ Item {
                 }
             }
             Column {
-                x: 14
+                x: Tokens.s(14)
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 12
-                width: parent.width - 28
-                spacing: 3
+                anchors.bottomMargin: Tokens.s(12)
+                width: parent.width - Tokens.s(14) * 2
+                spacing: Tokens.s(3)
 
                 Txt {
                     width: parent.width
@@ -898,7 +898,7 @@ Item {
         readonly property bool current: ListView.isCurrentItem
 
         width: ListView.view.width
-        height: 34
+        height: Tokens.s(34)
 
         Rectangle {
             anchors.fill: parent
@@ -910,16 +910,16 @@ Item {
         Icon {
             id: kindIcon
 
-            x: 10
+            x: Tokens.s(10)
             anchors.verticalCenter: parent.verticalCenter
             text: row.modelData.image ? "image" : /^(https?|file):\/\//.test(row.modelData.text) ? "link" : "notes"
             size: 16
             color: row.current ? Colours.ion : Colours.engraving
         }
         Txt {
-            x: kindIcon.x + kindIcon.width + 10
+            x: kindIcon.x + kindIcon.width + Tokens.s(10)
             anchors.verticalCenter: parent.verticalCenter
-            width: erase.x - x - 6
+            width: erase.x - x - Tokens.s(6)
             text: row.modelData.image ? row.modelData.kind.toUpperCase() + " · " + row.modelData.w + "×" + row.modelData.h + " · " + row.modelData.size : row.modelData.text.replace(/\s+/g, " ").trim()
             label: row.modelData.image
             elide: Text.ElideRight
@@ -940,10 +940,10 @@ Item {
             id: erase
 
             anchors.right: parent.right
-            anchors.rightMargin: 6
+            anchors.rightMargin: Tokens.s(6)
             anchors.verticalCenter: parent.verticalCenter
-            width: 24
-            height: 24
+            width: Tokens.s(24)
+            height: Tokens.s(24)
             visible: row.current || rowMouse.containsMouse || eraseMouse.containsMouse
 
             Icon {
@@ -1021,35 +1021,35 @@ Item {
 
         CutBox {
             anchors.fill: parent
-            tr: 8
-            bl: 8
+            tr: Tokens.s(8)
+            bl: Tokens.s(8)
             color: Colours.alpha(Colours.crust, 0.5)
             borderColor: Colours.edge
         }
         Txt {
             id: roHead
 
-            x: 12
-            y: 8
+            x: Tokens.s(12)
+            y: Tokens.s(8)
             text: !ro.entry ? "READOUT" : ro.entry.image ? "IMAGE · " + ro.entry.kind.toUpperCase() : "TEXT · " + (ro.full ? ro.full.length + (ro.full.length >= 8000 ? "+" : "") + " CHARS" : "…")
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
         }
         Rectangle {
-            x: 12
-            y: roHead.y + roHead.height + 6
-            width: parent.width - 24
+            x: Tokens.s(12)
+            y: roHead.y + roHead.height + Tokens.s(6)
+            width: parent.width - Tokens.s(12) * 2
             height: 1
             color: Colours.edge
         }
         Item {
             id: roBody
 
-            x: 12
-            y: roHead.y + roHead.height + 14
-            width: parent.width - 24
-            height: parent.height - y - 12
+            x: Tokens.s(12)
+            y: roHead.y + roHead.height + Tokens.s(14)
+            width: parent.width - Tokens.s(12) * 2
+            height: parent.height - y - Tokens.s(12)
             clip: true
 
             Text {

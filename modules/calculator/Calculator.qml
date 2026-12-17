@@ -37,13 +37,13 @@ Item {
     // where the slot in the frame starts (the window puts it below the
     // gauges' drawer)
     property real handleY: height / 2
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: width - thickness
 
-    readonly property real keyWidth: 52
-    readonly property real keyHeight: 38
-    readonly property real keyGap: 6
+    readonly property real keyWidth: Tokens.s(52)
+    readonly property real keyHeight: Tokens.s(38)
+    readonly property real keyGap: Tokens.s(6)
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
@@ -61,7 +61,7 @@ Item {
     property bool degrees: false
     readonly property real bodyHeight: content.implicitHeight + gap * 2
     // level with its slot, as far as the frame allows
-    readonly property real plateY: Math.max(thickness + 8, Math.min(height - thickness - 8 - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
+    readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
 
     // what is being keyed in, as shown (× ÷ − for * / -)
     property string entry: ""
@@ -308,8 +308,8 @@ Item {
                 along: root.bodyHeight
                 out: root.bodyWidth
                 gusset: root.gusset
-                cutStart: 18
-                cutEnd: 10
+                cutStart: Tokens.s(18)
+                cutEnd: Tokens.s(10)
                 notchAt: 0.7
                 accent: Colours.coolant
             }
@@ -326,19 +326,19 @@ Item {
                 x: root.gap
                 y: root.gusset + root.gap
                 width: root.bodyWidth - root.gap * 2
-                spacing: 10
+                spacing: Tokens.s(10)
 
                 Item {
                     width: parent.width
-                    height: 20
+                    height: Tokens.s(20)
 
                     Rectangle {
-                        width: 3
+                        width: Tokens.s(3)
                         height: parent.height
                         color: Colours.coolant
                     }
                     Txt {
-                        x: 12
+                        x: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
                         text: "CALCULATOR"
                         color: Colours.text
@@ -352,9 +352,9 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: -1
-                        width: 22
-                        height: 22
-                        cut: 4
+                        width: Tokens.s(22)
+                        height: Tokens.s(22)
+                        cut: Tokens.s(4)
                         latch: true
                         lit: root.locked
                         icon: root.locked ? "lock" : "lock_open"
@@ -367,12 +367,12 @@ Item {
                     // folds the function bank out and in
                     Key {
                         anchors.right: lockKey.left
-                        anchors.rightMargin: 6
+                        anchors.rightMargin: Tokens.s(6)
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: -1
-                        width: 40
-                        height: 22
-                        cut: 4
+                        width: Tokens.s(40)
+                        height: Tokens.s(22)
+                        cut: Tokens.s(4)
                         text: "f(x)"
                         asWritten: true
                         fontSize: Tokens.font.tiny
@@ -388,9 +388,9 @@ Item {
 
                 Display {
                     width: parent.width
-                    implicitHeight: 58
-                    padX: 10
-                    padY: 6
+                    implicitHeight: Tokens.s(58)
+                    padX: Tokens.s(10)
+                    padY: Tokens.s(6)
 
                     Txt {
                         width: parent.width
@@ -401,7 +401,7 @@ Item {
                         font.pixelSize: Tokens.font.tiny
                     }
                     Txt {
-                        y: 18
+                        y: Tokens.s(18)
                         width: parent.width
                         text: root.entry || "0"
                         horizontalAlignment: Text.AlignRight
@@ -494,7 +494,7 @@ Item {
         id: handle
 
         x: root.width - width
-        y: Math.min(root.handleY, root.height - root.thickness - height - 8)
+        y: Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
         on: Config.calculator.enabled && Config.calculator.handle && root.thickness > 2
         lamp: Colours.coolant

@@ -51,8 +51,14 @@ PanelWindow {
         ShellState.cheatsheetOpen = false;
     }
 
-    // a length on the sections, at the zoom
+    // a length on the sections, at the zoom and the UI scale
     function sz(n: real): int {
+        return Math.round(n * zoom * Tokens.ui);
+    }
+
+    // type on the sections, at the zoom alone: it carries fontScale already
+    // (and an Icon's size, which Icon scales itself)
+    function fz(n: real): int {
         return Math.round(n * zoom);
     }
 
@@ -159,8 +165,8 @@ PanelWindow {
 
         anchors.horizontalCenter: parent.horizontalCenter
         y: (parent.height - height) / 2 + (1 - shown) * 24
-        width: Math.min(parent.width - 120, 1520)
-        height: Math.min(parent.height - 120, header.height + Math.max(body.contentHeight, 110) + 58)
+        width: Math.min(parent.width - Tokens.s(120), Tokens.s(1520))
+        height: Math.min(parent.height - Tokens.s(120), header.height + Math.max(body.contentHeight, Tokens.s(110)) + Tokens.s(58))
         opacity: shown
 
         Component.onCompleted: shown = 1
@@ -177,8 +183,8 @@ PanelWindow {
 
         CutBox {
             anchors.fill: parent
-            tr: 22
-            bl: 22
+            tr: Tokens.s(22)
+            bl: Tokens.s(22)
             color: Colours.frame
             borderColor: Colours.edgeStrong
         }
@@ -187,19 +193,19 @@ PanelWindow {
         Item {
             id: header
 
-            x: 24
-            y: 20
-            width: parent.width - 48
-            height: 64
+            x: Tokens.s(24)
+            y: Tokens.s(20)
+            width: parent.width - Tokens.s(48)
+            height: Tokens.s(64)
 
             Rectangle {
-                width: 4
-                height: 42
+                width: Tokens.s(4)
+                height: Tokens.s(42)
                 color: Colours.accent
             }
             Column {
-                x: 16
-                spacing: 4
+                x: Tokens.s(16)
+                spacing: Tokens.s(4)
 
                 Txt {
                     text: "OPERATING PROCEDURES"
@@ -209,15 +215,18 @@ PanelWindow {
                     font.letterSpacing: Tokens.font.trackingWide
                 }
                 Row {
-                    spacing: 10
+                    spacing: Tokens.s(10)
 
                     HazardStripes {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 54
-                        height: 8
-                        stripe: 5
+                        width: Tokens.s(54)
+                        height: Tokens.s(8)
+                        stripe: Tokens.s(5)
                     }
                     Txt {
+                        // gives way to the filter on a narrow card
+                        width: Math.min(implicitWidth, header.width - headRight.width - Tokens.s(16) - Tokens.s(54) - Tokens.s(10) - Tokens.s(14))
+                        elide: Text.ElideRight
                         text: "SOP-" + String(Quickshell.env("USER") ?? "").toUpperCase() + "-01  ·  KEY CONTROLS & HAND SIGNALS  ·  KEEP AT DESK"
                         label: true
                         color: Colours.engraving
@@ -227,15 +236,17 @@ PanelWindow {
             }
 
             Row {
+                id: headRight
+
                 anchors.right: parent.right
                 anchors.top: parent.top
-                spacing: 14
+                spacing: Tokens.s(14)
 
                 // the filter, typed onto a display window
                 Display {
-                    width: 360
-                    height: 40
-                    padX: 12
+                    width: Tokens.s(360)
+                    height: Tokens.s(40)
+                    padX: Tokens.s(12)
                     padY: 0
 
                     Txt {
@@ -251,9 +262,9 @@ PanelWindow {
                         id: search
 
                         anchors.left: prompt.right
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: Tokens.s(10)
                         anchors.right: count.left
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
                         color: Colours.displayText
                         selectionColor: Colours.alpha(Colours.displayUranium, 0.4)
@@ -263,7 +274,7 @@ PanelWindow {
                         clip: true
                         focus: true
                         cursorDelegate: Rectangle {
-                            width: 8
+                            width: Tokens.s(8)
                             color: Colours.displayUranium
                             opacity: blink.on ? 0.85 : 0
 
@@ -315,12 +326,12 @@ PanelWindow {
 
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Txt {
                         visible: root.zoom !== 1
                         anchors.verticalCenter: parent.verticalCenter
-                        rightPadding: 6
+                        rightPadding: Tokens.s(6)
                         text: "ZOOM " + Math.round(root.zoom * 100) + "%"
                         label: true
                         color: Colours.hazard
@@ -355,13 +366,13 @@ PanelWindow {
 
             readonly property int gap: root.sz(12)
             // (four at life size on the widest card; more fit zoomed out)
-            readonly property int nCols: Math.max(1, Math.min(8, Math.floor(width / (360 * root.zoom))))
+            readonly property int nCols: Math.max(1, Math.min(8, Math.floor(width / (360 * root.zoom * Tokens.ui))))
             readonly property real colWidth: (width - (nCols - 1) * gap) / nCols
 
-            x: 24
-            y: header.y + header.height + 14
-            width: parent.width - 48
-            height: parent.height - y - 24
+            x: Tokens.s(24)
+            y: header.y + header.height + Tokens.s(14)
+            width: parent.width - Tokens.s(48)
+            height: parent.height - y - Tokens.s(24)
             contentWidth: width
             contentHeight: columns.implicitHeight
             clip: true
@@ -395,7 +406,7 @@ PanelWindow {
             Txt {
                 visible: root.filtered.length === 0
                 anchors.horizontalCenter: parent.horizontalCenter
-                topPadding: 40
+                topPadding: Tokens.s(40)
                 text: root.sections.length ? "NO PROCEDURE MATCHES “" + root.query + "”" : "NO PROCEDURES ON FILE: RELOAD HYPRLAND TO WRITE " + root.file
                 label: true
                 font.capitalization: Font.MixedCase
@@ -406,9 +417,9 @@ PanelWindow {
         // a scroll position bar down the right edge, when it scrolls
         Rectangle {
             visible: body.contentHeight > body.height
-            x: parent.width - 12
+            x: parent.width - Tokens.s(12)
             y: body.y + body.visibleArea.yPosition * body.height
-            width: 3
+            width: Tokens.s(3)
             height: body.visibleArea.heightRatio * body.height
             color: Colours.hazard
         }
@@ -470,7 +481,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: sec.modelData.title
                     color: Colours.text
-                    font.pixelSize: root.sz(Tokens.font.small)
+                    font.pixelSize: root.fz(Tokens.font.small)
                     font.letterSpacing: Tokens.font.trackingWide
                     font.capitalization: Font.AllUppercase
                 }
@@ -480,7 +491,7 @@ PanelWindow {
                     text: sec.modelData.items.length + (sec.modelData.kind === "gestures" ? " SIGNAL" : " CONTROL") + (sec.modelData.items.length === 1 ? "" : "S")
                     label: true
                     color: Colours.engraving
-                    font.pixelSize: root.sz(Tokens.font.tiny - 1)
+                    font.pixelSize: root.fz(Tokens.font.tiny - 1)
                 }
             }
             Rectangle {
@@ -565,7 +576,7 @@ PanelWindow {
                         topPadding: root.sz(3)
                         text: row.modelData.desc
                         color: Colours.text
-                        font.pixelSize: root.sz(Tokens.font.small)
+                        font.pixelSize: root.fz(Tokens.font.small)
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -582,7 +593,11 @@ PanelWindow {
         property bool zoomed: true
 
         function sz(n: real): int {
-            return zoomed ? root.sz(n) : n;
+            return zoomed ? root.sz(n) : Tokens.s(n);
+        }
+
+        function fz(n: real): int {
+            return zoomed ? root.fz(n) : n;
         }
 
         implicitWidth: Math.max(sz(22), capText.implicitWidth + sz(14))
@@ -612,7 +627,7 @@ PanelWindow {
             anchors.verticalCenterOffset: -1
             text: parent.text
             color: Colours.bright
-            font.pixelSize: cap.sz(Tokens.font.tiny)
+            font.pixelSize: cap.fz(Tokens.font.tiny)
             font.weight: Font.Bold
         }
     }
@@ -639,14 +654,14 @@ PanelWindow {
                 visible: parent.parent.icon.length > 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.icon
-                size: root.sz(14)
+                size: root.fz(14)
                 color: parent.parent.colour
             }
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.text
                 color: parent.parent.colour
-                font.pixelSize: root.sz(Tokens.font.tiny)
+                font.pixelSize: root.fz(Tokens.font.tiny)
                 font.weight: Font.Bold
                 font.capitalization: Font.AllUppercase
             }
