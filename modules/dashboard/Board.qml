@@ -34,6 +34,8 @@ Item {
     readonly property int keyWidth: Math.min(140, Math.floor((pageWidth - 110 - 172 - (pages.length - 1) * 8) / pages.length))
     readonly property int pageGap: 40
     readonly property Item currentPage: strip.children[tab] ?? null
+    // the month on the first page: the full calendar grows out of it
+    readonly property Item calendarPanel: overview.calendarPanel
 
     signal tabRequested(int tab)
     signal lockRequested(bool on)
@@ -279,6 +281,8 @@ Item {
             }
 
             OverviewPage {
+                id: overview
+
                 x: 0
                 width: root.pageWidth
                 live: root.active && root.tab === 0

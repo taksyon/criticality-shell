@@ -1,0 +1,340 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Criticality
+import qs.config
+
+// The shift calendar's entries, and their reminders.
+//
+// An entry is a title on a day, at a time or all day, once or repeating
+// (daily, weekly, monthly, yearly), with a reminder some while ahead of it
+// or none. They are kept in $XDG_STATE_HOME/criticality/calendar.json:
+//
+//   { "entries": [ { "id": "…", "title": "Dentist", "date": "2026-12-18",
+//                    "time": "14:30", "repeat": "none", "remind": 10 } ] }
+//
+// `time` is "" for an all-day entry; `remind` is minutes ahead, -1 for no
+// reminder. An all-day entry's reminder counts from `allDayAt` (09:00).
+//
+// A reminder is a desktop notification (notify-send), so it comes up as a
+// popup and stays in the event log. One that fell due while the shell was
+// down or the machine asleep is sent when it's back, if that is within
+// twelve hours. Entries written for a time already gone don't remind.
+Singleton {
+    id: root
+
+    property var entries: []
+    property bool loaded: false
+
+    readonly property var repeats: [
+        { key: "none", name: "Once" },
+        { key: "daily", name: "Daily" },
+        { key: "weekly", name: "Weekly" },
+        { key: "monthly", name: "Monthly" },
+        { key: "yearly", name: "Yearly" }
+    ]
+    readonly property var leads: [
+        { minutes: -1, name: "Off" },
+        { minutes: 0, name: "On time" },
+        { minutes: 10, name: "10 min" },
+        { minutes: 60, name: "1 hour" },
+        { minutes: 1440, name: "1 day" }
+    ]
+    // when an all-day entry is taken to start, for its reminder
+    readonly property int allDayAt: 9 * 60
+
+    // today, changing only at midnight
+    readonly property string todayKey: key(Time.now)
+    readonly property date today: day(todayKey)
+    // the next few, from today on
+    readonly property var upcoming: ahead(today, 4, 60)
+
+    function pad(n: int): string {
+        return n < 10 ? "0" + n : String(n);
+    }
+
+    // a day as "2026-12-18", and back (local midnight)
+    function key(d): string {
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+
+    function day(k: string): date {
+        const p = k.split("-");
+        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    }
+
+    function validDay(k: string): bool {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k))
+            return false;
+        return key(day(k)) === k;
+    }
+
+    // "14:30" from 14:30, 1430, 14, 2pm, 2.30 pm; "" from nothing (all
+    // day); null from what isn't a time
+    function parseTime(s): var {
+        const t = String(s ?? "").trim().toLowerCase();
+        if (!t || t === "all day")
+            return "";
+        const m = t.match(/^(\d{1,2})(?:[:.h]?(\d{2}))?\s*(am?|pm?)?$/);
+        if (!m)
+            return null;
+        let h = Number(m[1]);
+        const min = Number(m[2] ?? 0);
+        if (m[3]) {
+            if (h < 1 || h > 12)
+                return null;
+            if (m[3][0] === "p" && h < 12)
+                h += 12;
+            if (m[3][0] === "a" && h === 12)
+                h = 0;
+        }
+        if (h > 23 || min > 59)
+            return null;
+        return pad(h) + ":" + pad(min);
+    }
+
+    // a stored time as the clock shows it
+    function showTime(t: string): string {
+        if (!t)
+            return "";
+        const p = t.split(":");
+        return Qt.formatTime(new Date(2000, 0, 1, Number(p[0]), Number(p[1])), Time.twentyFour ? "HH:mm" : "h:mm AP");
+    }
+
+    function leadName(minutes: int): string {
+        return (leads.find(l => l.minutes === minutes) ?? leads[0]).name;
+    }
+
+    function repeatName(k: string): string {
+        return (repeats.find(r => r.key === k) ?? repeats[0]).name;
+    }
+
+    function occurs(e, d): bool {
+        const k = key(d);
+        if (e.date === k)
+            return true;
+        if (e.repeat === "none" || k < e.date)
+            return false;
+        const s = day(e.date);
+        switch (e.repeat) {
+        case "daily":
+            return true;
+        case "weekly":
+            return s.getDay() === d.getDay();
+        case "monthly":
+            return s.getDate() === d.getDate();
+        case "yearly":
+            return s.getDate() === d.getDate() && s.getMonth() === d.getMonth();
+        }
+        return false;
+    }
+
+    // a day's entries: all-day first, then by the clock
+    function on(d): var {
+        return entries.filter(e => occurs(e, d)).sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.title.localeCompare(b.title));
+    }
+
+    // how many entries each day of a month has, by day of the month
+    function counts(year: int, month: int): var {
+        const n = new Date(year, month + 1, 0).getDate();
+        const out = [0];
+        for (let d = 1; d <= n; d++) {
+            const date = new Date(year, month, d);
+            out.push(entries.reduce((c, e) => c + (occurs(e, date) ? 1 : 0), 0));
+        }
+        return out;
+    }
+
+    // the first `count` occurrences from `from`, looking `span` days on:
+    // [{ entry, date }]
+    function ahead(from, count: int, span: int): var {
+        const out = [];
+        if (entries.length === 0)
+            return out;
+        for (let i = 0; i < span && out.length < count; i++) {
+            const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+            for (const e of on(d)) {
+                out.push({
+                    entry: e,
+                    date: d
+                });
+                if (out.length >= count)
+                    break;
+            }
+        }
+        return out;
+    }
+
+    function find(id: string): var {
+        return entries.find(e => e.id === id) ?? null;
+    }
+
+    // what's kept of an entry, or null if it has no title or day
+    function clean(f): var {
+        const title = String(f?.title ?? "").trim().slice(0, 160);
+        const date = String(f?.date ?? "");
+        if (!title || !validDay(date))
+            return null;
+        const time = parseTime(f.time);
+        const remind = Number(f.remind);
+        return {
+            id: String(f.id || ""),
+            title: title,
+            date: date,
+            time: time ?? "",
+            repeat: repeats.some(r => r.key === f.repeat) ? f.repeat : "none",
+            remind: leads.some(l => l.minutes === remind) ? remind : -1,
+            // reminders count for what starts after this, and after the
+            // last one sent (both ms since the epoch)
+            after: Number(f.after) || 0,
+            fired: Number(f.fired) || 0
+        };
+    }
+
+    function add(fields): string {
+        const e = clean(fields);
+        if (!e || !loaded)
+            return "";
+        e.id = Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+        e.after = Date.now();
+        e.fired = 0;
+        entries = entries.concat([e]);
+        save();
+        check();
+        return e.id;
+    }
+
+    function update(id: string, fields): bool {
+        const old = find(id);
+        const e = clean(Object.assign({}, old ?? {}, fields, {
+            id: id
+        }));
+        if (!old || !e || !loaded)
+            return false;
+        // moved, or reminded differently: its reminder starts over
+        if (e.date !== old.date || e.time !== old.time || e.remind !== old.remind || e.repeat !== old.repeat) {
+            e.after = Date.now();
+            e.fired = 0;
+        }
+        entries = entries.map(x => x.id === id ? e : x);
+        save();
+        check();
+        return true;
+    }
+
+    function remove(id: string): void {
+        if (!loaded)
+            return;
+        entries = entries.filter(e => e.id !== id);
+        save();
+    }
+
+    function save(): void {
+        store.setText(JSON.stringify({
+            entries: entries
+        }, null, 1) + "\n");
+    }
+
+    // when an occurrence on day `d` starts
+    function startOf(e, d): date {
+        const mins = e.time ? Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) : allDayAt;
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(mins / 60), mins % 60);
+    }
+
+    function inWords(ms: real): string {
+        const m = Math.round(ms / 60000);
+        if (m < 60)
+            return m + (m === 1 ? " minute" : " minutes");
+        const h = Math.round(m / 60);
+        if (h < 24)
+            return h + (h === 1 ? " hour" : " hours");
+        const d = Math.round(h / 24);
+        return d + (d === 1 ? " day" : " days");
+    }
+
+    // send what has fallen due
+    function check(): void {
+        if (!loaded || !Config.calendar.enabled || !Config.calendar.reminders)
+            return;
+        const now = Date.now();
+        const t = new Date(now);
+        let changed = false;
+        const next = entries.map(e => {
+            if (e.remind < 0)
+                return e;
+            let fired = e.fired;
+            for (let i = -1; i <= 1; i++) {
+                const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
+                if (!occurs(e, d))
+                    continue;
+                const start = startOf(e, d).getTime();
+                const due = start - e.remind * 60000;
+                if (due > now || due <= fired || start < e.after)
+                    continue;
+                fired = due;
+                // long gone: mark it, say nothing
+                if (now - due <= 12 * 3600000)
+                    announce(e, d, start, now);
+            }
+            if (fired === e.fired)
+                return e;
+            changed = true;
+            return Object.assign({}, e, {
+                fired: fired
+            });
+        });
+        if (changed) {
+            entries = next;
+            save();
+        }
+    }
+
+    function announce(e, d, start: real, now: real): void {
+        const at = e.time ? showTime(e.time) : "All day";
+        const dayName = key(d) === todayKey ? "Today" : Qt.formatDate(d, "dddd d MMMM");
+        let when;
+        if (!e.time)
+            when = dayName;
+        else if (start - now > 90000)
+            when = "In " + inWords(start - now);
+        else if (now - start > 90000)
+            when = "Was " + inWords(now - start) + " ago";
+        else
+            when = "Now";
+        Logger.info("calendar", `reminder: ${e.title} (${e.date} ${e.time || "all day"})`);
+        Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "appointment-soon", e.title, (e.time ? at + " · " + (key(d) === todayKey ? "" : dayName + " · ") : "") + when]);
+    }
+
+    // twice a minute is close enough for a reminder, and nothing at all
+    // when none is set
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: root.loaded && Config.calendar.enabled && Config.calendar.reminders && root.entries.some(e => e.remind >= 0)
+        onTriggered: root.check()
+    }
+
+    FileView {
+        id: store
+
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/calendar.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const kept = JSON.parse(text())?.entries;
+                if (Array.isArray(kept))
+                    root.entries = kept.map(e => root.clean(e)).filter(e => e && e.id);
+            } catch (err) {
+                // the next entry saved would write over it: keep a copy
+                Logger.warn("calendar", `can't read ${path}: ${err}; kept as ${path}.bad`);
+                Quickshell.execDetached(["cp", "--", path, path + ".bad"]);
+            }
+            root.loaded = true;
+        }
+        onLoadFailed: root.loaded = true
+    }
+}

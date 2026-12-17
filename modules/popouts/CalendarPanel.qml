@@ -9,7 +9,8 @@ import qs.components
 
 // SHIFT CALENDAR: the full shift clock on top (as on the SDDM console),
 // then a month grid. Scroll or use the arrows to change month; click the
-// month name to come back to today.
+// month name to come back to today. Days with something logged are marked;
+// the key in the header (or a click on a day) opens the full calendar.
 Panel {
     id: root
 
@@ -19,10 +20,13 @@ Panel {
     // Monday-first grid
     readonly property int lead: (shown.getDay() + 6) % 7
     readonly property int days: new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate()
+    readonly property var marks: Agenda.counts(shown.getFullYear(), shown.getMonth())
 
     title: "Shift Calendar"
     tag: "WEEK " + isoWeek(today)
     accent: Colours.hazard
+    action: Config.calendar.enabled ? "open_in_full" : ""
+    onActionRequested: ShellState.calendarRequested(false, Agenda.todayKey)
 
     function isoWeek(d: date): int {
         const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -154,6 +158,20 @@ Panel {
                         color: cell.isToday ? Colours.bright : cell.weekend ? Colours.overlay1 : Colours.text
                         font.pixelSize: Tokens.font.small + 1
                         font.weight: cell.isToday ? Font.Bold : Font.Medium
+                    }
+                    Rectangle {
+                        visible: cell.inMonth && (root.marks[cell.day] ?? 0) > 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - 5
+                        width: 12
+                        height: 2
+                        color: cell.isToday ? Colours.bright : Colours.hazard
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: cell.inMonth && Config.calendar.enabled
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellState.calendarRequested(false, Agenda.key(new Date(root.shown.getFullYear(), root.shown.getMonth(), cell.day)))
                     }
                 }
             }

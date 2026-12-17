@@ -295,6 +295,19 @@ A keypad out of the right frame that works sums out with `bc -l`
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
 
+## calendar
+
+The full calendar: it grows out of the dashboard's month (the key in that
+panel's header, `criticality:calendar`, or `crit-shell ipc call calendar
+toggle`), with entries and their reminders. Entries are kept in
+`$XDG_STATE_HOME/criticality/calendar.json`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves it out: no key on the month panels, the shortcut and IPC do nothing, and no reminders. |
+| `size` | `0.5` | The share of the screen's area it takes, 0.2 to 0.9. |
+| `reminders` | `true` | Send a notification when an entry's reminder falls due. `false` keeps the entries and says nothing. |
+
 ## terminal
 
 A terminal on a tray that ejects from under the dashboard, from the key at

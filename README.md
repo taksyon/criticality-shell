@@ -315,6 +315,11 @@ explains every option; the defaults are:
     "enabled": true,            // the keypad out of the right frame; sums by bc
     "handle": true              // the lit slot in the right frame, below the gauges
   },
+  "calendar": {
+    "enabled": true,            // the full calendar, out of the dashboard's month
+    "size": 0.5,                // the share of the screen's area it takes
+    "reminders": true           // notify when an entry's reminder falls due
+  },
   "terminal": {
     "enabled": true,            // the tray under the dashboard
     "columns": 80, "rows": 18,  // its grid; the rows give way on a short screen
@@ -596,7 +601,7 @@ its own:
 
 | Page | What's on it |
 |---|---|
-| **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages. |
+| **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages, and the month the full [calendar](#calendar). |
 | **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
 | **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out with the link (its name, signal, the traffic since boot and the peak), storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and the GPUs in two bays, PRIMARY and SECONDARY, with VRAM and a load recorder: a dedicated card takes the first bay and the integrated one the second, and with a single GPU the second bay is marked OFFLINE. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage white, and each section's title is in its colour. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
@@ -617,6 +622,37 @@ On a touchpad, swipe two fingers left or right over it to turn the page
 (fingers left for the next one), one page per swipe, once the swipe has gone
 `dashboard.swipeDistance` px. This assumes natural scrolling, the touchpad
 default, since Hyprland doesn't tell the shell.
+
+### Calendar
+
+The month on the dashboard's first page marks the days that have something
+logged, and names the next entry due under it. The key in its header (or a
+click on a day) brings the full calendar out of it: the panel grows off the
+dashboard to a plate in the middle of the screen, half the screen's area
+(`calendar.size`), and goes back into it when it's put away. The global
+shortcut `criticality:calendar`, `crit-shell ipc call calendar toggle` and
+the key on the bar clock's panel open it too; with the dashboard up, it
+comes out of the top of the frame.
+
+The month is on the left, each day listing what's on it; the picked day's
+entries and the entry form are on the right. Click a day to pick it,
+double-click it (or press N or Enter) for a new entry there, click an entry
+to change it; with the form open, a click on another day moves the entry
+there. An entry has a title, a time (`14:30`, `2pm`; none for all day), a
+repeat (once, daily, weekly, monthly, yearly) and a reminder (on time, 10
+minutes, an hour or a day ahead, or none). Arrows move the day, PgUp/PgDn
+or the wheel the month, T comes back to today, Escape puts away the form,
+then the calendar.
+
+A reminder is a desktop notification, so it pops up and stays in the event
+log. An all-day entry's reminder counts from 09:00. One that fell due while
+the machine was asleep or the shell down is sent when it's back, within
+twelve hours. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`,
+and can be logged from a script:
+
+```sh
+crit-shell ipc call calendar add 2026-12-18 14:30 "Dentist"   # or today, tomorrow; "" for all day
+```
 
 ### Terminal tray
 
@@ -1217,6 +1253,7 @@ crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
+crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys

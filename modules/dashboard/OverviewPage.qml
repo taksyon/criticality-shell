@@ -11,12 +11,17 @@ import qs.components
 
 // DASHBOARD: the shift at a glance. Shift clock and operator, the month,
 // the core, what's on the audio feed, and conditions outside. The core and
-// weather panels open their full pages.
+// weather panels open their full pages; the month's key (or a click on a
+// day) brings the full calendar out of it (modules/planner), and its days
+// are marked where something is logged.
 Item {
     id: root
 
     property bool live: false
     readonly property string user: (Quickshell.env("USER") ?? "").toUpperCase()
+
+    // the full calendar grows out of this
+    readonly property alias calendarPanel: cal
 
     signal openPage(int tab)
 
@@ -143,14 +148,21 @@ Item {
                 // Monday-first grid
                 readonly property int lead: (first.getDay() + 6) % 7
                 readonly property int days: new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+                // entries on each day of the month, and the next one due
+                readonly property var marks: Agenda.counts(Agenda.today.getFullYear(), Agenda.today.getMonth())
+                readonly property var next: Agenda.upcoming[0] ?? null
 
                 width: 270
                 height: parent.height
                 title: Qt.formatDate(today, "MMMM")
                 tag: String(today.getFullYear())
                 accent: Colours.hazard
+                action: Config.calendar.enabled ? "open_in_full" : ""
+                onActionRequested: ShellState.calendarRequested(false, Agenda.todayKey)
 
                 Grid {
+                    id: calGrid
+
                     columns: 7
                     columnSpacing: 2
                     rowSpacing: 2
@@ -203,8 +215,33 @@ Item {
                                 font.pixelSize: Tokens.font.small
                                 font.weight: cell.isToday ? Font.Bold : Font.Medium
                             }
+                            // something is logged on it
+                            Rectangle {
+                                visible: cell.inMonth && (cal.marks[cell.day] ?? 0) > 0
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: parent.height - 3
+                                width: 10
+                                height: 2
+                                color: cell.isToday ? Colours.bright : Colours.hazard
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: cell.inMonth && Config.calendar.enabled
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellState.calendarRequested(false, Agenda.key(new Date(cal.today.getFullYear(), cal.today.getMonth(), cell.day)))
+                            }
                         }
                     }
+                }
+                // the next entry due
+                Txt {
+                    visible: !!cal.next
+                    y: calGrid.height + 8
+                    width: 238
+                    elide: Text.ElideRight
+                    text: cal.next ? "▸ " + (Agenda.key(cal.next.date) === Agenda.todayKey ? "TODAY" : Qt.formatDate(cal.next.date, "ddd d").toUpperCase()) + (cal.next.entry.time ? " " + Agenda.showTime(cal.next.entry.time) : "") + "  " + cal.next.entry.title : ""
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
                 }
             }
 

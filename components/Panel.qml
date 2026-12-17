@@ -23,7 +23,12 @@ Item {
     property bool lockable: false
     property bool locked: false
 
+    // a key in the header (an icon's name), for what the panel offers:
+    // opening its full view, closing it
+    property string action
+
     signal lockRequested(bool on)
+    signal actionRequested
 
     implicitWidth: Math.max(body.childrenRect.width + padding * 2, header.implicitWidth)
     implicitHeight: headerHeight + body.childrenRect.height + padding * 2
@@ -44,7 +49,7 @@ Item {
 
         width: parent.width
         height: root.headerHeight
-        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + 64 + (root.lockable ? lockKey.width + 8 : 0)
+        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + 64 + (root.lockable ? lockKey.width + 8 : 0) + (actionKey.visible ? actionKey.width + 8 : 0)
 
         Rectangle {
             width: 3
@@ -65,13 +70,28 @@ Item {
         Txt {
             id: tagText
 
-            anchors.right: lockKey.visible ? lockKey.left : parent.right
-            anchors.rightMargin: lockKey.visible ? 8 : root.cut + 6
+            anchors.right: actionKey.visible ? actionKey.left : lockKey.visible ? lockKey.left : parent.right
+            anchors.rightMargin: actionKey.visible || lockKey.visible ? 8 : root.cut + 6
             anchors.verticalCenter: parent.verticalCenter
             text: root.tag
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
+        }
+        Key {
+            id: actionKey
+
+            visible: root.action.length > 0
+            anchors.right: lockKey.visible ? lockKey.left : parent.right
+            anchors.rightMargin: lockKey.visible ? 6 : root.cut + 4
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -1
+            width: 26
+            height: root.headerHeight - 10
+            cut: 4
+            icon: root.action
+            iconSize: 14
+            onClicked: root.actionRequested()
         }
         // the lock: a latching key that keeps the panel out
         Key {

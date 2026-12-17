@@ -12,6 +12,7 @@ import qs.modules.calculator
 import qs.modules.popouts
 import qs.modules.dashboard
 import qs.modules.osd
+import qs.modules.planner
 import qs.modules.launcher
 import qs.modules.controls
 import qs.modules.emoji
@@ -89,7 +90,7 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || planner.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -150,6 +151,9 @@ PanelWindow {
             item: tools.hitbox
         }
         Region {
+            item: planner.hitbox
+        }
+        Region {
             item: specialSign.hitbox
         }
         Region {
@@ -173,6 +177,7 @@ PanelWindow {
             log.close();
             tools.close();
             calc.close(true);
+            planner.close();
         }
     }
 
@@ -194,6 +199,9 @@ PanelWindow {
         onCleared: {
             popouts.close();
             dash.close();
+            // (after the dashboard, so it goes back into the frame with it
+            // and not into a panel that is leaving)
+            planner.close();
             launcher.close();
             controls.close();
             emoji.close();
@@ -348,6 +356,25 @@ PanelWindow {
             log.close();
         }
 
+        function onCalendarRequested(toggle: bool, day: string): void {
+            if (!win.focused || win.fullscreen) {
+                planner.close();
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            emoji.close();
+            tools.close();
+            if (toggle)
+                planner.toggle(day);
+            else
+                planner.open(day);
+        }
+
+        function onCalendarCloseRequested(): void {
+            planner.close();
+        }
+
         function onCalcRequested(toggle: bool): void {
             if (!win.focused || win.fullscreen) {
                 calc.close(true);
@@ -479,6 +506,7 @@ PanelWindow {
         leftEdge: win.barWidth
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
+        held: planner.isOpen
     }
 
     Osd {
@@ -528,6 +556,17 @@ PanelWindow {
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
         handleY: osd.centreY + Math.max(80, osd.bodyHeight / 2 + osd.gusset) + 24
+    }
+
+    // over the drawers: it comes off the dashboard
+    Planner {
+        id: planner
+
+        anchors.fill: parent
+        leftEdge: win.barWidth
+        thickness: win.thickness
+        available: Config.calendar.enabled && !win.fullscreen
+        originItem: dash.calendarPanel
     }
 
     // floats over the drawers, under the toasts

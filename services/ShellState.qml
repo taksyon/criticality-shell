@@ -19,6 +19,7 @@ import qs.config
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
+//   qs -c criticality ipc call calendar toggle       (or open, close, add)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
 //   qs -c criticality ipc call tools toggle          (or open, close, clipboard, run keys)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
@@ -45,6 +46,10 @@ Singleton {
     // the dashboard's terminal tray, on the focused monitor
     signal terminalRequested(bool toggle)
     signal terminalCloseRequested
+    // the full calendar on the focused monitor; day "2026-12-18" to open
+    // on, or "" for the one it was on
+    signal calendarRequested(bool toggle, string day)
+    signal calendarCloseRequested
     // the launcher on the focused monitor listens for these
     signal launcherRequested(bool toggle)
     signal launcherCloseRequested
@@ -214,6 +219,50 @@ Singleton {
         name: "symbols"
         description: "Open the picker on the Unicode symbols"
         onPressed: root.emojiRequested(true, "symbols")
+    }
+
+    // criticality-shell ipc call calendar toggle | open | close
+    //                                      | add <day> <time> <title>
+    IpcHandler {
+        target: "calendar"
+
+        function toggle(): void {
+            root.calendarRequested(true, "");
+        }
+        function open(): void {
+            root.calendarRequested(false, "");
+        }
+        function close(): void {
+            root.calendarCloseRequested();
+        }
+        // day: 2026-12-18, today or tomorrow; time: 14:30, 2pm, or "" for
+        // all day. Reminded ten minutes ahead.
+        function add(day: string, time: string, title: string): string {
+            const t = Agenda.today;
+            const k = day === "today" || day === "" ? Agenda.todayKey : day === "tomorrow" ? Agenda.key(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) : day;
+            if (!Agenda.validDay(k))
+                return "not a day: " + day + " (as 2026-12-18, today or tomorrow)";
+            const at = Agenda.parseTime(time);
+            if (at === null)
+                return "not a time: " + time + " (as 14:30 or 2pm, or \"\" for all day)";
+            if (!title.trim())
+                return "needs a title";
+            return Agenda.add({
+                title: title,
+                date: k,
+                time: at,
+                repeat: "none",
+                remind: 10
+            }) ? "logged for " + k + (at ? " " + at : "") : "the calendar isn't loaded yet";
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:calendar")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "calendar"
+        description: "Toggle the full calendar"
+        onPressed: root.calendarRequested(true, "")
     }
 
     // criticality-shell ipc call calc toggle | open | close

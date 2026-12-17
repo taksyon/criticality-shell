@@ -32,6 +32,11 @@ Item {
     property bool pinned: false
     property bool locked: false
     property int tab: 0
+    // kept down while something that came off it is out (the full
+    // calendar), wherever the pointer goes
+    property bool held: false
+    // the month panel, while it's there to be seen
+    readonly property Item calendarPanel: isOpen && tab === 0 && reveal > 0.99 ? board.calendarPanel : null
 
     // the terminal tray: out, and holding the keyboard (a locked plate
     // lets go of it on a click elsewhere, and takes it back on a click in
@@ -151,6 +156,17 @@ Item {
     onTabChanged: if (isOpen)
         Sounds.play("tab")
 
+    onHeldChanged: {
+        if (held) {
+            closeTimer.stop();
+        } else if (isOpen) {
+            if (pinned && !(termOpen && termFocus))
+                keys.forceActiveFocus();
+            else if (!pinned && !locked && !plateHover.hovered && !trayHover.hovered)
+                closeTimer.restart();
+        }
+    }
+
     onAvailableChanged: if (!available)
         close(true)
 
@@ -248,7 +264,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !root.held && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered)
             root.isOpen = false
     }
 

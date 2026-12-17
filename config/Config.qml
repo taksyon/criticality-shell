@@ -27,6 +27,7 @@ Singleton {
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
     readonly property alias calculator: adapter.calculator
+    readonly property alias calendar: adapter.calendar
     readonly property alias terminal: adapter.terminal
     readonly property alias battery: adapter.battery
     readonly property alias emoji: adapter.emoji
@@ -392,6 +393,16 @@ Singleton {
                 // the lit slot in the right frame, below the gauges, that
                 // brings it out
                 property bool handle: true
+            }
+
+            // the full calendar: a plate that grows out of the dashboard's
+            // month, with entries and their reminders
+            property JsonObject calendar: JsonObject {
+                property bool enabled: true
+                // the share of the screen's area it takes, 0.2 to 0.9
+                property real size: 0.5
+                // notify when an entry's reminder falls due
+                property bool reminders: true
             }
 
             // the terminal: a tray out from under the dashboard, from the
