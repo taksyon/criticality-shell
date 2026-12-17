@@ -45,7 +45,6 @@ The sections:
 | Key | Default | What it does |
 |---|---|---|
 | `scheme` | `"dark"` | The colour scheme: `"dark"`, `"light"`, `"dark-grey"` (gunmetal plates and chrome edges, lit like a hot cell: Corium, Yellowcake, Cherenkov, Tritium), `"light-grey"` (agate-grey cabinets with radiochemistry-lab legends: Trefoil magenta, Sodium-fire orange, Heavy water, Trinitite), `"dark-high-contrast"` and `"light-high-contrast"` (black or white plates, 7:1 lamps), the six that come with the shell, or a file of your own. A file can be a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`, and the shell recolours itself whenever you switch schemes there) or a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. The launcher's `:scheme` switches too; a scheme picked there wins over this one until you pick another. |
-| `finish` | `"scheme"` | The plates' finish. `"flat"` is paint. `"brushed"` is bare metal: grain, a band of sheen and bevelled edges on the plates and keys. `"scheme"` uses what the scheme asks for: `dark-grey` is brushed, the others flat. A scheme file of your own asks with a `finish brushed` line. |
 | `font` | `"Hack Nerd Font Propo"` | The main font. Every label, readout and number uses it. A font with digits of one width keeps the readouts from jumping as they change. Any installed font works, such as `"JetBrains Mono"`. |
 | `sansFont` | `"Hack Nerd Font Propo"` | The font for app names in the launcher. |
 | `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
@@ -222,6 +221,7 @@ The app launcher, which rises from the bottom edge.
 | `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). |
 | `showOnHover` | `false` | Brings the launcher up when the pointer touches the bottom edge under it. It goes again when the pointer leaves the edge and the launcher, unless you've typed in it or clicked the slot; then it stays until Escape or a click elsewhere. Works with or without `handle`. |
 | `shown` | `7` | How many rows of apps show before the list scrolls. |
+| `width` | `640` | How wide the launcher is, in px. Like every size, it's scaled with the shell (`appearance.fontScale`). |
 | `terminal` | `["xdg-terminal-exec"]` | The terminal that runs apps marked `Terminal=true`. The app's command is appended. |
 | `prefix` | `[]` | A command put in front of every launch. `["app2unit", "--"]` or `["uwsm", "app", "--"]` give each app its own systemd unit instead of running it under the shell's process. |
 | `vimKeys` | `false` | Vim keys. Escape goes to normal mode instead of closing (Escape again closes): `j` goes down into the results and `k` back up, past the first onto the search line; `gg`/`G` the first and last; `h l w b e 0 ^ $` move and `x X D C s S dd cc dw cw` edit the line, `u` undoes, and counts work (`3j`). `i a I A` type again, `/` starts a new search, `:` a command. Enter launches in either mode; the mode shows in the corner, as in Vim. Down in a command's results, `h` and `l` step left and right through the wallpapers, and in the lists of commands and schemes `l` chooses the row, as Enter does. |
@@ -284,6 +284,7 @@ panel and on the bar lamp, not a setting here; it's kept across restarts.
 | `timeout` | `6000` | How long a popup stays, in ms, when the app doesn't say. Critical notifications stay until dismissed. |
 | `maxPopups` | `4` | Popups shown at once. The rest are in the event log. |
 | `history` | `100` | Notifications the event log keeps. Past that the oldest go. |
+| `logWidth` | `400` | How wide the event log is, in px, scaled with the shell. |
 | `handle` | `true` | A lit slot at the top of the right frame that opens and closes the event log. Amber while some wait unread, flashing red for a critical one, dim otherwise. |
 
 ## calculator
@@ -365,6 +366,8 @@ The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 |---|---|---|
 | `type` | `true` | Paste the pick into the window you were typing in, as well as copying it: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). `false` only copies it to the clipboard. |
 | `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. Symbols are drawn in `appearance.sansFont`. |
+| `columns` | `14` | Glyphs across the picker, 8 to 28. |
+| `rows` | `6` | Rows of glyphs on show before the grid scrolls, 3 to 14. |
 
 ## tools
 
@@ -425,6 +428,21 @@ and saturation wheel with a level rod).
 | `enabled` | `true` | Draw the wallpaper. `false` leaves the background to another program (hyprpaper, swww, ...). |
 | `directory` | `""` | Where `:wallpaper` looks for images (JPEG, PNG, WebP, BMP), down to three folders deep. `~` works. `""` is `Wallpapers/` in your XDG pictures directory. |
 | `colour` | `""` | One flat colour in place of the image: `"#1a1b26"` (or `"#rgb"`), or `"scheme"` for the scheme's background colour, which follows the scheme. `""` is the image. A wallpaper or colour picked in `:wallpaper` afterwards wins, until you change this key again: whichever was set last is on. |
+
+## settings
+
+The settings window (`criticality:settings`, `:settings` in the launcher, or
+the gear in the control panel).
+
+| Key | Default | What it does |
+|---|---|---|
+| `size` | `0.25` | The share of the screen's area the window opens at, 0.1 to 0.9, in the screen's shape: `0.25` is half its width and half its height. It's a window, so you can resize it from there. |
+
+Other panels' sizes: `launcher.width` and `launcher.shown`, `calendar.size`,
+`terminal.columns` and `terminal.rows`, `osk.width`, `notifications.logWidth`,
+`emoji.columns` and `emoji.rows`, `bar.width`. The dashboard, control panel,
+calculator and tool rack are as large as the instruments on them, and follow
+`appearance.fontScale`.
 
 ## logging
 

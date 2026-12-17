@@ -852,7 +852,7 @@ Item {
 
                 x: root.gusset + root.gap
                 y: root.gap
-                width: Tokens.s(640)
+                width: Tokens.s(Math.max(420, Config.launcher.width))
                 height: header.height + field.height + listBox.height + footer.height + Tokens.s(10) * 3
 
                 PowerOn {

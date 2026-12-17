@@ -31,7 +31,7 @@ Item {
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
-    readonly property real bodyWidth: Tokens.s(400) + gap * 2
+    readonly property real bodyWidth: Tokens.s(Math.max(300, Config.notifications.logWidth)) + gap * 2
     readonly property real bodyHeight: Math.max(Tokens.s(200), height - thickness * 2 - gusset - margin)
     // how far it reaches along the top frame: the body and its gusset
     readonly property real reach: bodyWidth + gusset

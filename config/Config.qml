@@ -33,6 +33,7 @@ Singleton {
     readonly property alias emoji: adapter.emoji
     readonly property alias tools: adapter.tools
     readonly property alias wallpaper: adapter.wallpaper
+    readonly property alias settings: adapter.settings
     readonly property alias logging: adapter.logging
     readonly property alias alarms: adapter.alarms
     readonly property alias osk: adapter.osk
@@ -65,10 +66,6 @@ Singleton {
                 // assets/scheme/criticality-dark.txt. The launcher's :scheme
                 // picks one too, and that wins until changed there
                 property string scheme: "dark"
-                // the plates' finish: "scheme" for what the scheme asks
-                // (dark-grey is brushed metal, the rest flat paint), or
-                // "flat" or "brushed" for every scheme
-                property string finish: "scheme"
                 // Hack Nerd Font Propo: letters and digits of one width, so
                 // readouts don't shift as digits change, and the Nerd Fonts
                 // icons at their own widths
@@ -352,6 +349,8 @@ Singleton {
                 property bool showOnHover: false
                 // rows on show before the list scrolls
                 property int shown: 7
+                // how wide it is, in px (scaled with the rest of the shell)
+                property int width: 640
                 // runs apps marked Terminal=true; the app's command is appended
                 property list<string> terminal: ["xdg-terminal-exec"]
                 // put in front of every launch, e.g. ["app2unit", "--"] or
@@ -392,6 +391,8 @@ Singleton {
                 property int maxPopups: 4
                 // notifications the log keeps; the oldest go first
                 property int history: 100
+                // how wide the log is, in px (scaled with the shell)
+                property int logWidth: 400
                 // the lit slot at the top of the right frame that brings out
                 // the log
                 property bool handle: true
@@ -469,6 +470,9 @@ Singleton {
                 property bool type: true
                 // emoji font family; "" is Noto Color Emoji
                 property string font: ""
+                // the picker's grid: glyphs across, and rows on show
+                property int columns: 14
+                property int rows: 6
             }
 
             // the tool rack (criticality:tools) and its clipboard history
@@ -482,6 +486,13 @@ Singleton {
                 // the key trace's names for keys that have none, by XKB
                 // key code: { "248": "MODE" }
                 property var keyNames: ({})
+            }
+
+            // the settings window (criticality:settings)
+            property JsonObject settings: JsonObject {
+                // the share of the screen's area it opens at, 0.1 to 0.9;
+                // it's a window, and can be resized from there
+                property real size: 0.25
             }
 
             property JsonObject logging: JsonObject {

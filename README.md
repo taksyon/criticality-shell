@@ -215,7 +215,6 @@ is the whole file at its defaults, to copy and start from (it is made from
 {
   "appearance": {
     "scheme": "dark",           // dark, light, dark-grey, light-grey, dark-high-contrast, light-high-contrast, or a scheme file
-    "finish": "scheme",         // the plates: "flat" paint, "brushed" metal, or "scheme" for what the scheme asks (dark-grey is brushed)
     "font": "Hack Nerd Font Propo",
     "sansFont": "Hack Nerd Font Propo",  // app names in the launcher
     "iconFont": "Material Symbols Sharp",
@@ -293,6 +292,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "handle": true,             // the lit slot in the bottom frame (click or drag up)
     "showOnHover": false,       // touch the bottom edge under it to bring it up
     "shown": 7,                 // rows before the list scrolls
+    "width": 640,               // px, before the shell's own scaling
     "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
     "prefix": [],               // before every launch, e.g. ["app2unit", "--"]
     "vimKeys": false            // Esc to normal mode: j/k through the results, i/a to type
@@ -329,6 +329,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "timeout": 6000,            // ms a popup stays when the app doesn't say
     "maxPopups": 4,             // popups at once
     "history": 100,             // notifications the event log keeps
+    "logWidth": 400,            // the log's width in px, before the shell's own scaling
     "handle": true              // the lit slot at the top of the right frame that opens it
   },
   "calculator": {
@@ -360,7 +361,9 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "emoji": {
     "type": true,               // paste the pick into your window; false: clipboard only
-    "font": ""                  // "" is Noto Color Emoji
+    "font": "",                 // "" is Noto Color Emoji
+    "columns": 14,              // the picker's grid: glyphs across...
+    "rows": 6                   // ...and rows on show
   },
   "tools": {
     "enabled": true,            // the tool rack (and its clipboard history)
@@ -388,6 +391,9 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // false: leave the background to another program
     "directory": "",            // where :wallpaper looks; "" is Wallpapers/ in your pictures
     "colour": ""                // one flat colour instead: "#1a1b26", or "scheme"; "" is the image
+  },
+  "settings": {
+    "size": 0.25                // the share of the screen's area the settings window opens at
   },
   "logging": {
     "enabled": true,            // ~/.local/state/criticality/shell.log; see Logs
@@ -427,7 +433,7 @@ Six schemes come with it:
 |---|---|
 | `dark` | The default: the reactor hall at night, black plate and lit lamps. |
 | `light` | The day shift: pale instrument-grey paint, the same red, teal and amber deepened to read on it. |
-| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Its plates and keys are drawn as brushed metal, with grain, sheen and bevelled edges (`appearance.finish`). Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
+| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
 | `light-grey` | The radiochemistry lab: agate-grey cabinets, a shade darker than the usual enclosure grey, with legends printed in the bench's colours. Trefoil magenta (the radiation sign's original 1946 colour) for alarms, Sodium-fire orange for warnings, Heavy-water petrol blue for coolant, Trinitite green, Yellowcake mustard and Neptunium violet. |
 
 | `dark-high-contrast` | Emergency lighting: black plates, light-grey edges, white text and lamps bright enough to read at a glance, every one 7:1 or better against black. |

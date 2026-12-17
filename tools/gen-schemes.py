@@ -401,10 +401,6 @@ def report(name, p):
         print(f"    {c:10}        {contrast(p[c], p['display']):5.1f}")
 
 
-# the schemes whose plates are bare, brushed metal and not paint
-BRUSHED = ("dark-grey",)
-
-
 def main():
     order = [l.split()[0] for l in open(os.path.join(SCHEMES, "criticality-dark.txt")) if l.strip()]
     for name, p in PALETTES.items():
@@ -415,9 +411,6 @@ def main():
         path = os.path.join(SCHEMES, f"criticality-{name}.txt")
         with open(path, "w") as f:
             f.writelines(f"{k} {r[k]}\n" for k in order)
-            # bare metal is drawn as such (Colours.finish)
-            if name in BRUSHED:
-                f.write("finish brushed\n")
         print("wrote", os.path.relpath(path))
         report(name, p)
 

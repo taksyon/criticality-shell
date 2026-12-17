@@ -23,8 +23,10 @@ FloatingWindow {
 
     title: "Shell settings"
     color: Colours.base
-    implicitWidth: Tokens.s(1080)
-    implicitHeight: Tokens.s(740)
+    // opens at settings.size of the screen's area, in the screen's shape
+    readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
+    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.s(2160)) * share))
+    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.s(1480)) * share))
     minimumSize: Qt.size(Tokens.s(720), Tokens.s(460))
 
     onClosed: ShellState.settingsOpen = false

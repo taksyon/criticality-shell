@@ -40,8 +40,8 @@ Item {
     readonly property real bodyWidth: console_.width + gap * 2
     readonly property real bodyHeight: console_.height + gap * 2
 
-    readonly property int columns: 14
-    readonly property int rows: 6
+    readonly property int columns: Math.max(8, Math.min(28, Config.emoji.columns))
+    readonly property int rows: Math.max(3, Math.min(14, Config.emoji.rows))
     // whole px, so the glyphs sit on the pixel grid at any UI scale
     readonly property real cell: Tokens.s(46)
 

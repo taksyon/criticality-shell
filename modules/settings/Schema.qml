@@ -85,22 +85,6 @@ QtObject {
                                     opts: Object.keys(Colours.builtins),
                                     free: true
                                 }),
-                                f("radio", "appearance.finish", "scheme", "Plate finish", "Flat paint, or bare brushed metal: grain, a band of sheen and bevelled edges on the plates and keys. The dark-grey scheme asks for brushed, the others for flat.", {
-                                    opts: [
-                                        {
-                                            v: "scheme",
-                                            l: "The scheme's"
-                                        },
-                                        {
-                                            v: "flat",
-                                            l: "Flat"
-                                        },
-                                        {
-                                            v: "brushed",
-                                            l: "Brushed"
-                                        }
-                                    ]
-                                }),
                                 f("font", "appearance.font", "Hack Nerd Font Propo", "Panel font", "The face of every legend and readout. Pick one with digits of one width, so readouts don't shift as they change."),
                                 f("font", "appearance.sansFont", "Hack Nerd Font Propo", "Launcher font", "App names in the launcher."),
                                 f("font", "appearance.iconFont", "Material Symbols Sharp", "Icon font", "The Material Symbols face the glyphs are drawn from."),
@@ -496,6 +480,7 @@ QtObject {
                                 sp("notifications.timeout", 6000, "Popup stays", "How long a popup stays when the app doesn't say; critical ones stay until dismissed.", 1000, 60000, 500, "ms"),
                                 sp("notifications.maxPopups", 4, "Popups at once", "The rest wait their turn.", 1, 12, 1, ""),
                                 sp("notifications.history", 100, "Log length", "Notifications the log keeps; the oldest go first.", 0, 1000, 10, ""),
+                                sp("notifications.logWidth", 400, "Log width", "How wide the log is, before the shell's own scaling.", 300, 900, 20, "px"),
                                 ck("notifications.handle", true, "Handle", "The lit slot at the top of the right frame that brings out the log.")
                             ]
                         },
@@ -509,6 +494,17 @@ QtObject {
                                 ck("toasts.silence", true, "Silence", "Do-not-disturb going on or off."),
                                 ck("toasts.keepAwake", true, "Keep awake", "The idle inhibitor going on or off."),
                                 ck("toasts.powerProfile", true, "Power mode", "The power mode changing (the panel's keys, or the laptop's own power-mode key).")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Settings",
+                    groups: [
+                        {
+                            title: "Settings window",
+                            fields: [
+                                sl("settings.size", 0.25, "Opening size", "The share of the screen's area this window opens at. It's a window like any other, and can be resized from there.", 0.1, 0.9, 0.05, true)
                             ]
                         }
                     ]
@@ -531,6 +527,7 @@ QtObject {
                                 ck("launcher.showOnHover", false, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it, and goes again when the pointer leaves, unless you've typed in it."),
                                 ck("launcher.vimKeys", false, "Vim keys", "Escape goes to normal mode (j/k into the results, i/a to type again) instead of closing."),
                                 sp("launcher.shown", 7, "Rows", "Rows on show before the list scrolls.", 3, 20, 1, ""),
+                                sp("launcher.width", 640, "Width", "How wide the launcher is, before the shell's own scaling.", 420, 1400, 20, "px"),
                                 ls("launcher.terminal", ["xdg-terminal-exec"], "Terminal command", "Runs apps marked Terminal=true; the app's command is appended. One word of the command to a row.", {
                                     hint: "argument"
                                 }),
@@ -559,7 +556,9 @@ QtObject {
                             title: "Emoji picker",
                             fields: [
                                 ck("emoji.type", true, "Paste the pick", "The pick is pasted into the window that had the keyboard (Hyprland presses Ctrl+V). Off: it only goes on the clipboard."),
-                                f("font", "emoji.font", "", "Emoji font", "The emoji font family. Empty: Noto Color Emoji.")
+                                f("font", "emoji.font", "", "Emoji font", "The emoji font family. Empty: Noto Color Emoji."),
+                                sp("emoji.columns", 14, "Columns", "Glyphs across the picker.", 8, 28, 1, ""),
+                                sp("emoji.rows", 6, "Rows", "Rows of glyphs on show before the grid scrolls.", 3, 14, 1, "")
                             ]
                         }
                     ]

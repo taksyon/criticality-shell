@@ -84,7 +84,6 @@ Item {
                 }
 
                 CutBox {
-                    metal: true
                     anchors.fill: parent
                     tr: Tokens.s(8)
                     bl: Tokens.s(8)
