@@ -358,7 +358,7 @@ Item {
                 cutEnd: Tokens.s(12)
                 notchAt: 0.22
                 accent: Colours.hazard
-                relief: 6
+                relief: Tokens.s(6)
             }
 
             Board {
@@ -463,7 +463,7 @@ Item {
             cutStart: Tokens.s(14)
             cutEnd: Tokens.s(8)
             notchAt: 0.8
-            along: (tray.item?.implicitWidth ?? Tokens.s(600)) + Tokens.s(36)
+            along: (tray.item?.implicitWidth ?? Tokens.s(600)) + Tokens.s(18) * 2
             out: (tray.item?.implicitHeight ?? Tokens.s(280)) + trayClip.rim + Tokens.s(14) + Tokens.s(18)
             accent: Colours.coolant
 

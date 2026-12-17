@@ -332,8 +332,11 @@ Item {
                     }
                 }
 
+                // (not filling the body: its height is its children's, and
+                // one that fills it would hold it at the tallest it has been)
                 MouseArea {
-                    anchors.fill: parent
+                    width: coreRow.width
+                    height: coreRow.height
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.openPage(2)
                 }
@@ -470,6 +473,8 @@ Item {
                 accent: Colours.ion
 
                 Item {
+                    id: wxBody
+
                     width: parent.width
                     height: Tokens.s(96)
 
@@ -523,7 +528,8 @@ Item {
                 }
 
                 MouseArea {
-                    anchors.fill: parent
+                    width: wxBody.width
+                    height: wxBody.height
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.openPage(3)
                 }

@@ -49,7 +49,7 @@ Item {
 
         width: parent.width
         height: root.headerHeight
-        implicitWidth: titleText.implicitWidth + tagText.implicitWidth + Tokens.s(64) + (root.lockable ? lockKey.width + Tokens.s(8) : 0) + (actionKey.visible ? actionKey.width + Tokens.s(8) : 0)
+        implicitWidth: titleText.implicitWidth + tagMetrics.advanceWidth + Tokens.s(64) + (root.lockable ? lockKey.width + Tokens.s(8) : 0) + (actionKey.visible ? actionKey.width + Tokens.s(8) : 0)
         // what the keys and the cut corner take up on the right of the tag
         readonly property real keysWidth: tagText.anchors.rightMargin + (actionKey.visible ? actionKey.width + actionKey.anchors.rightMargin : 0) + (lockKey.visible ? lockKey.width + lockKey.anchors.rightMargin : 0)
 
@@ -75,13 +75,29 @@ Item {
             anchors.right: actionKey.visible ? actionKey.left : lockKey.visible ? lockKey.left : parent.right
             anchors.rightMargin: actionKey.visible || lockKey.visible ? Tokens.s(8) : root.cut + Tokens.s(6)
             anchors.verticalCenter: parent.verticalCenter
-            // gives way to the title where the two don't fit
-            width: Math.min(implicitWidth, Math.max(0, parent.width - header.keysWidth - titleText.x - titleText.implicitWidth - Tokens.s(10)))
-            elide: Text.ElideRight
+            // gives way to the title where the two don't fit: it closes up
+            // its tracking first, and only then elides (measured apart from
+            // the text itself, whose letterSpacing this sets)
+            readonly property real room: Math.max(0, parent.width - header.keysWidth - titleText.x - titleText.implicitWidth - Tokens.s(10))
+            readonly property bool tight: tagMetrics.advanceWidth > room
+
+            width: tight ? room : undefined
+            elide: tight ? Text.ElideRight : Text.ElideNone
             text: root.tag
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
+            font.letterSpacing: tight ? Math.max(0.4, Tokens.font.tracking - (tagMetrics.advanceWidth - room + 1) / Math.max(1, text.length)) : Tokens.font.tracking
+
+            TextMetrics {
+                id: tagMetrics
+
+                text: root.tag.toUpperCase()
+                font.family: Tokens.font.mono
+                font.pixelSize: Tokens.font.tiny
+                font.weight: Font.Medium
+                font.letterSpacing: Tokens.font.tracking
+            }
         }
         Key {
             id: actionKey
