@@ -32,14 +32,20 @@ Singleton {
     property bool barHidden: false
     // the keybind cheatsheet (modules/cheatsheet), on the focused monitor
     property bool cheatsheetOpen: false
+    // how far its sections are zoomed (1 is life size), until the shell
+    // restarts
+    property real cheatsheetZoom: 1
+    // its window while it's up, for the drawers' focus grab to let through
+    property var cheatsheetWindow: null
 
     // windows on the focused monitor listen for these
     signal openRequested(string name)
     signal closeRequested
-    // Put away whatever is out and has the keyboard: the calendar alone
-    // if it is (the dashboard stays), else the panels, the tool rack, the
-    // screenshot preview, the cheatsheet. Whoever closes something counts
-    // it in `dismissed`, so dismiss() can say whether anything was.
+    // Put away whatever is out and has the keyboard: the cheatsheet alone
+    // if it is up (it lies over the rest), then the calendar alone if it
+    // is (the dashboard stays), else the panels, the tool rack, the
+    // screenshot preview. Whoever closes something counts it in
+    // `dismissed`, so dismiss() can say whether anything was.
     signal dismissRequested
     property int dismissed: 0
 
@@ -48,6 +54,7 @@ Singleton {
         if (cheatsheetOpen) {
             cheatsheetOpen = false;
             dismissed++;
+            return true;
         }
         dismissRequested();
         return dismissed !== before;

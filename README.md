@@ -974,6 +974,15 @@ bind, its keys or its section; the arrows and Page Up/Down scroll.
 Escape clears the filter, then closes; so does a click outside, or the
 shortcut again.
 
+The sections zoom from 60% to 250%: a two-finger pinch on the card (or a
+pinch on a touchscreen), Ctrl + scroll, or Ctrl with `+` and `-`; Ctrl+0
+is life size again. They are drawn at the new size, not stretched, so the
+columns reflow and the type stays sharp. The zoom lasts until the shell
+restarts.
+
+Over an open launcher or panel the card goes first: a click outside it, or
+`panels dismiss`, puts only the card away, and the next one the rest.
+
 It reads `$XDG_RUNTIME_DIR/hypr-cheatsheet.json`, and re-reads it whenever
 it changes, so a Hyprland config that writes it on every reload keeps the
 card in step with your binds:
@@ -1259,7 +1268,7 @@ crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
-crit-shell ipc call panels dismiss      # put away what's out (calendar, panels, tool rack, screenshot preview); says closed or none
+crit-shell ipc call panels dismiss      # put away what's out (cheatsheet first, then calendar, then panels, tool rack, screenshot preview); says closed or none
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys

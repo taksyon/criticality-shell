@@ -192,10 +192,11 @@ PanelWindow {
     // a click anywhere else closes a pinned popout (session, tray menu), the
     // launcher, or raises a pinned dashboard (not a locked one)
     // (the on-screen keyboard is let through: it types into the launcher or
-    // the emoji picker)
+    // the emoji picker. So is the cheatsheet, which lies over all this: a
+    // click beside it puts only the card away, the next one the rest)
     HyprlandFocusGrab {
         active: win.wantsKeyboard
-        windows: Osk.window ? [win, Osk.window] : [win]
+        windows: [win, Osk.window, ShellState.cheatsheetWindow].filter(w => w)
         onCleared: {
             popouts.close();
             dash.close();

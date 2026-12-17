@@ -17,6 +17,11 @@ import qs.components
 // typed onto a display window); Escape clears it, then closes; so does a
 // click outside or the toggle again.
 //
+// The sections zoom: a two-finger pinch on the card, Ctrl + scroll, or
+// Ctrl with + and - (Ctrl+0 for life size). Everything on them is drawn at
+// the new size, so the columns reflow and the type stays sharp. The zoom
+// is kept in ShellState, so the card comes back as it was left.
+//
 // The list is read from $XDG_RUNTIME_DIR/hypr-cheatsheet.json, and re-read
 // whenever it changes:
 //
@@ -38,8 +43,26 @@ PanelWindow {
     // a tab colour per section, round the lamps
     readonly property list<color> tabs: [Colours.accent, Colours.hazard, Colours.coolant, Colours.uranium, Colours.ion, Colours.blue, Colours.peach]
 
+    // the sections' size, in steps of 5% (a pinch would otherwise lay the
+    // card out again on every event)
+    readonly property real zoom: Math.round(ShellState.cheatsheetZoom * 20) / 20
+
     function close(): void {
         ShellState.cheatsheetOpen = false;
+    }
+
+    // a length on the sections, at the zoom
+    function sz(n: real): int {
+        return Math.round(n * zoom);
+    }
+
+    // `at`: the height on the list that stays put (the pinch, the pointer);
+    // the top if none. Only roughly, when the columns reflow.
+    function setZoom(to: real, at = 0): void {
+        const y = Math.max(0, at);
+        const share = (body.contentY + y) / Math.max(1, body.contentHeight);
+        ShellState.cheatsheetZoom = Math.max(0.6, Math.min(2.5, to));
+        Qt.callLater(() => body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, share * body.contentHeight - y)));
     }
 
     function itemText(sec: var, it: var): string {
@@ -111,6 +134,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "criticality-cheatsheet"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+    // for the drawers' focus grab to let through: a click on the card or
+    // round it is the card's, and leaves an open launcher alone
+    Component.onCompleted: ShellState.cheatsheetWindow = root
+    Component.onDestruction: ShellState.cheatsheetWindow = null
 
     // the room dims; a click in it puts the card away
     Rectangle {
@@ -253,7 +281,17 @@ PanelWindow {
                         onTextChanged: root.query = text
                         Keys.onEscapePressed: text.length ? text = "" : root.close()
                         Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) {
+                            if (event.modifiers & Qt.ControlModifier) {
+                                if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)
+                                    root.setZoom(root.zoom + 0.1);
+                                else if (event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore)
+                                    root.setZoom(root.zoom - 0.1);
+                                else if (event.key === Qt.Key_0)
+                                    root.setZoom(1);
+                                else
+                                    return;
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) {
                                 body.flick(0, event.key === Qt.Key_Down ? -900 : -2400);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) {
@@ -279,7 +317,17 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
 
+                    Txt {
+                        visible: root.zoom !== 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        rightPadding: 6
+                        text: "ZOOM " + Math.round(root.zoom * 100) + "%"
+                        label: true
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.tiny
+                    }
                     Keycap {
+                        zoomed: false
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Esc"
                     }
@@ -305,8 +353,10 @@ PanelWindow {
         Flickable {
             id: body
 
-            readonly property int nCols: Math.max(1, Math.min(4, Math.floor(width / 360)))
-            readonly property real colWidth: (width - (nCols - 1) * 12) / nCols
+            readonly property int gap: root.sz(12)
+            // (four at life size on the widest card; more fit zoomed out)
+            readonly property int nCols: Math.max(1, Math.min(8, Math.floor(width / (360 * root.zoom))))
+            readonly property real colWidth: (width - (nCols - 1) * gap) / nCols
 
             x: 24
             y: header.y + header.height + 14
@@ -320,7 +370,7 @@ PanelWindow {
             Row {
                 id: columns
 
-                spacing: 12
+                spacing: body.gap
 
                 Repeater {
                     model: root.distribute(root.filtered, body.nCols)
@@ -331,7 +381,7 @@ PanelWindow {
                         required property var modelData
 
                         width: body.colWidth
-                        spacing: 12
+                        spacing: body.gap
 
                         Repeater {
                             model: column.modelData
@@ -362,6 +412,24 @@ PanelWindow {
             height: body.visibleArea.heightRatio * body.height
             color: Colours.hazard
         }
+
+        // ---- zoom: a pinch (touchpad or screen), or Ctrl + scroll ----------
+        PinchHandler {
+            target: null
+            onScaleChanged: delta => root.setZoom(ShellState.cheatsheetZoom * delta, centroid.position.y - body.y)
+        }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            onWheel: wheel => {
+                if (!(wheel.modifiers & Qt.ControlModifier) || !wheel.angleDelta.y) {
+                    wheel.accepted = false;
+                    return;
+                }
+                // a notch is 10%; a touchpad's finer steps add up to the same
+                root.setZoom(ShellState.cheatsheetZoom * Math.pow(1.1, wheel.angleDelta.y / 120), wheel.y - body.y);
+            }
+        }
     }
 
     // one section: a control-board panel with its coloured tab
@@ -371,38 +439,38 @@ PanelWindow {
         required property var modelData
 
         width: body.colWidth
-        height: secCol.implicitHeight + 22
+        height: secCol.implicitHeight + root.sz(22)
 
         CutBox {
             anchors.fill: parent
-            tr: 10
-            bl: 6
+            tr: root.sz(10)
+            bl: root.sz(6)
             color: Colours.plate
             borderColor: Colours.edge
         }
         Rectangle {
-            width: 3
-            height: 26
+            width: root.sz(3)
+            height: root.sz(26)
             color: sec.modelData.tab
         }
 
         Column {
             id: secCol
 
-            x: 14
-            y: 6
-            width: parent.width - 26
-            spacing: 7
+            x: root.sz(14)
+            y: root.sz(6)
+            width: parent.width - root.sz(26)
+            spacing: root.sz(7)
 
             Item {
                 width: parent.width
-                height: 22
+                height: root.sz(22)
 
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
                     text: sec.modelData.title
                     color: Colours.text
-                    font.pixelSize: Tokens.font.small
+                    font.pixelSize: root.sz(Tokens.font.small)
                     font.letterSpacing: Tokens.font.trackingWide
                     font.capitalization: Font.AllUppercase
                 }
@@ -412,7 +480,7 @@ PanelWindow {
                     text: sec.modelData.items.length + (sec.modelData.kind === "gestures" ? " SIGNAL" : " CONTROL") + (sec.modelData.items.length === 1 ? "" : "S")
                     label: true
                     color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny - 1
+                    font.pixelSize: root.sz(Tokens.font.tiny - 1)
                 }
             }
             Rectangle {
@@ -437,7 +505,7 @@ PanelWindow {
                         id: chips
 
                         width: parent.width * 0.5
-                        spacing: 4
+                        spacing: root.sz(4)
 
                         Repeater {
                             model: row.modelData.keys ?? []
@@ -448,7 +516,7 @@ PanelWindow {
                                 required property var modelData
 
                                 width: chips.width
-                                spacing: 3
+                                spacing: root.sz(3)
 
                                 Repeater {
                                     model: combo.modelData
@@ -465,7 +533,7 @@ PanelWindow {
                         Flow {
                             visible: row.modelData.fingers !== undefined
                             width: chips.width
-                            spacing: 3
+                            spacing: root.sz(3)
 
                             Repeater {
                                 model: row.modelData.mods ?? []
@@ -492,12 +560,12 @@ PanelWindow {
                         id: desc
 
                         anchors.left: chips.right
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: root.sz(10)
                         anchors.right: parent.right
-                        topPadding: 3
+                        topPadding: root.sz(3)
                         text: row.modelData.desc
                         color: Colours.text
-                        font.pixelSize: Tokens.font.small
+                        font.pixelSize: root.sz(Tokens.font.small)
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -506,26 +574,34 @@ PanelWindow {
     }
 
     // a key, as a keycap on its skirt
+    // (`zoomed: false` for the one in the header)
     component Keycap: Item {
-        property string text
+        id: cap
 
-        implicitWidth: Math.max(22, capText.implicitWidth + 14)
-        implicitHeight: 22
+        property string text
+        property bool zoomed: true
+
+        function sz(n: real): int {
+            return zoomed ? root.sz(n) : n;
+        }
+
+        implicitWidth: Math.max(sz(22), capText.implicitWidth + sz(14))
+        implicitHeight: sz(22)
 
         CutBox {
-            y: 2
+            y: Math.max(1, cap.sz(2))
             width: parent.width
             height: parent.height
-            tl: 3
-            br: 3
+            tl: cap.sz(3)
+            br: cap.sz(3)
             color: Colours.crust
             borderColor: Colours.edge
         }
         CutBox {
             width: parent.width
             height: parent.height - 1
-            tl: 3
-            br: 3
+            tl: cap.sz(3)
+            br: cap.sz(3)
             color: Colours.surfaceContainerHigh
             borderColor: Colours.edgeStrong
         }
@@ -536,7 +612,7 @@ PanelWindow {
             anchors.verticalCenterOffset: -1
             text: parent.text
             color: Colours.bright
-            font.pixelSize: Tokens.font.tiny
+            font.pixelSize: cap.sz(Tokens.font.tiny)
             font.weight: Font.Bold
         }
     }
@@ -547,8 +623,8 @@ PanelWindow {
         property string icon
         property color colour
 
-        implicitWidth: sigRow.implicitWidth + 12
-        implicitHeight: 22
+        implicitWidth: sigRow.implicitWidth + root.sz(12)
+        implicitHeight: root.sz(22)
         color: Colours.lampFill(colour)
         border.color: Colours.alpha(colour, 0.8)
         border.width: 1
@@ -557,20 +633,20 @@ PanelWindow {
             id: sigRow
 
             anchors.centerIn: parent
-            spacing: 3
+            spacing: root.sz(3)
 
             Icon {
                 visible: parent.parent.icon.length > 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.icon
-                size: 14
+                size: root.sz(14)
                 color: parent.parent.colour
             }
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.text
                 color: parent.parent.colour
-                font.pixelSize: Tokens.font.tiny
+                font.pixelSize: root.sz(Tokens.font.tiny)
                 font.weight: Font.Bold
                 font.capitalization: Font.AllUppercase
             }
