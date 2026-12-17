@@ -12,8 +12,8 @@ Panel {
     accent: Colours.label
 
     ColumnLayout {
-        width: 220
-        spacing: 4
+        width: Tokens.s(220)
+        spacing: Tokens.s(4)
 
         Txt {
             text: Hypr.kbLayout

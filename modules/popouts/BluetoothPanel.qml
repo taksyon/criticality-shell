@@ -24,12 +24,12 @@ Panel {
     accent: Colours.blue
 
     ColumnLayout {
-        width: 320
-        spacing: 10
+        width: Tokens.s(320)
+        spacing: Tokens.s(10)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Tokens.s(8)
 
             Icon {
                 text: root.adapter?.enabled ? "bluetooth" : "bluetooth_disabled"
@@ -97,7 +97,7 @@ Panel {
             visible: Radios.blueman
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 4
+            columnSpacing: Tokens.s(4)
             rowSpacing: 2
 
             Tool {
@@ -131,7 +131,7 @@ Panel {
 
     component Tool: ListRow {
         Layout.fillWidth: true
-        Layout.preferredWidth: 158
+        Layout.preferredWidth: Tokens.s(158)
         accent: Colours.blue
     }
 }

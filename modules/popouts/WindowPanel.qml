@@ -17,8 +17,8 @@ Panel {
     accent: Colours.coolant
 
     ColumnLayout {
-        width: 320
-        spacing: 8
+        width: Tokens.s(320)
+        spacing: Tokens.s(8)
 
         Txt {
             Layout.fillWidth: true
@@ -45,8 +45,8 @@ Panel {
         GridLayout {
             Layout.fillWidth: true
             columns: 3
-            columnSpacing: 10
-            rowSpacing: 6
+            columnSpacing: Tokens.s(10)
+            rowSpacing: Tokens.s(6)
 
             Stat {
                 label: "WORKSPACE"

@@ -19,8 +19,9 @@ Panel {
     accent: Colours.accent
 
     ColumnLayout {
-        width: 300
-        spacing: 6
+        // (wider when the sign's lines need it: the text grows before the plates do)
+        width: Math.max(Tokens.s(300), signBody.implicitWidth + Tokens.s(12) * 2)
+        spacing: Tokens.s(6)
 
         // the safety sign, in safety green
         Item {
@@ -29,8 +30,8 @@ Panel {
             readonly property color ink: Colours.uranium
 
             Layout.fillWidth: true
-            Layout.bottomMargin: 4
-            implicitHeight: signBody.implicitHeight + 18
+            Layout.bottomMargin: Tokens.s(4)
+            implicitHeight: signBody.implicitHeight + Tokens.s(9) * 2
 
             Rectangle {
                 anchors.fill: parent
@@ -41,7 +42,7 @@ Panel {
             // a sign's inner keyline
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: 3
+                anchors.margins: Tokens.s(3)
                 color: "transparent"
                 border.color: Colours.alpha(sign.ink, 0.35)
                 border.width: 1
@@ -51,8 +52,8 @@ Panel {
                 id: signBody
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 9
-                spacing: 5
+                y: Tokens.s(9)
+                spacing: Tokens.s(5)
 
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -64,18 +65,18 @@ Panel {
                 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 10
+                    spacing: Tokens.s(10)
 
                     Display {
-                        padX: 8
-                        padY: 5
+                        padX: Tokens.s(8)
+                        padY: Tokens.s(5)
 
                         SevenSegment {
-                            height: 34
+                            height: Tokens.s(34)
                             width: implicitWidth
                             text: Alarms.lampTest ? "888" : String(Math.min(999, Safety.days)).padStart(3, "0")
                             color: Colours.displayUranium
-                            glow: 8
+                            glow: Tokens.sf(8)
                         }
                     }
                     Txt {
@@ -155,8 +156,8 @@ Panel {
 
         Divider {
             Layout.fillWidth: true
-            Layout.topMargin: 4
-            Layout.bottomMargin: 4
+            Layout.topMargin: Tokens.s(4)
+            Layout.bottomMargin: Tokens.s(4)
         }
 
         HoldButton {

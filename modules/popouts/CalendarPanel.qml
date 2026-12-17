@@ -37,32 +37,32 @@ Panel {
     }
 
     ColumnLayout {
-        width: 300
-        spacing: 10
+        width: Tokens.s(300)
+        spacing: Tokens.s(10)
 
         // HH:MM ss, accent and hazard, behind glass
         Display {
             Layout.alignment: Qt.AlignHCenter
-            padX: 14
-            padY: 9
+            padX: Tokens.s(14)
+            padY: Tokens.s(9)
 
             Row {
-                spacing: 6
+                spacing: Tokens.s(6)
 
                 SevenSegment {
-                    height: 52
+                    height: Tokens.s(52)
                     width: implicitWidth
                     text: Time.hours + ":" + Time.minutes
                     color: Colours.displayAccent
-                    glow: 10
+                    glow: Tokens.sf(10)
                 }
                 SevenSegment {
                     anchors.bottom: parent.bottom
-                    height: 28
+                    height: Tokens.s(28)
                     width: implicitWidth
                     text: Time.seconds
                     color: Colours.displayHazard
-                    glow: 6
+                    glow: Tokens.sf(6)
                 }
             }
         }
@@ -142,7 +142,7 @@ Panel {
                     readonly property bool weekend: index % 7 >= 5
 
                     Layout.fillWidth: true
-                    implicitHeight: 28
+                    implicitHeight: Tokens.s(28)
                     visible: index < Math.ceil((root.lead + root.days) / 7) * 7
 
                     Rectangle {
@@ -162,8 +162,8 @@ Panel {
                     Rectangle {
                         visible: cell.inMonth && (root.marks[cell.day] ?? 0) > 0
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height - 5
-                        width: 12
+                        y: parent.height - Tokens.s(5)
+                        width: Tokens.s(12)
                         height: 2
                         color: cell.isToday ? Colours.bright : Colours.hazard
                     }
@@ -199,8 +199,8 @@ Panel {
         property string icon
         signal clicked
 
-        implicitWidth: 26
-        implicitHeight: 24
+        implicitWidth: Tokens.s(26)
+        implicitHeight: Tokens.s(24)
 
         Rectangle {
             anchors.fill: parent

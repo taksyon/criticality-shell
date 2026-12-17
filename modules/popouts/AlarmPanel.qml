@@ -87,6 +87,19 @@ Item {
         }
     }
 
+    // a window is as wide as the longest line engraved on any of them needs
+    readonly property real tileWidth: Math.max(Tokens.s(112), Math.ceil(legendProbe.width) + Tokens.s(3) * 2 + 2)
+
+    TextMetrics {
+        id: legendProbe
+
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.tiny
+        font.weight: Font.Bold
+        font.letterSpacing: 0.4
+        text: Alarms.tiles.reduce((a, t) => t.legend.split("\n").reduce((b, l) => l.length > b.length ? l : b, a), "")
+    }
+
     component Window: Item {
         id: window
 
@@ -97,14 +110,14 @@ Item {
         readonly property int stage: tile?.stage ?? 0
         readonly property bool lit: !!tile && (Alarms.lampTest || stage === 3 || (stage === 1 && root.fast) || (stage === 2 && root.slow))
 
-        width: 112
-        height: 50
+        width: root.tileWidth
+        height: Tokens.s(50)
         opacity: tile?.inService ? 1 : 0.38
 
         CutBox {
             anchors.fill: parent
-            tl: 4
-            br: 4
+            tl: Tokens.s(4)
+            br: Tokens.s(4)
             color: window.lit ? window.tone : Colours.crust
             borderColor: window.lit || window.stage === 4 ? window.tone : hover.containsMouse ? Colours.edgeStrong : Colours.edge
         }
@@ -112,10 +125,10 @@ Item {
         Rectangle {
             visible: !!window.tile && root.selected === window.tile
             anchors.right: parent.right
-            anchors.rightMargin: -3
+            anchors.rightMargin: -Tokens.s(3)
             anchors.verticalCenter: parent.verticalCenter
             width: 2
-            height: parent.height - 12
+            height: parent.height - Tokens.s(12)
             color: Colours.coolant
         }
         // the lamp behind the window: brighter in the middle
@@ -140,7 +153,7 @@ Item {
         }
         Text {
             anchors.fill: parent
-            anchors.margins: 3
+            anchors.margins: Tokens.s(3)
             text: window.tile?.legend ?? ""
             color: window.lit ? Colours.crust : window.stage === 4 ? window.tone : Colours.engraving
             font.family: Tokens.font.mono
@@ -182,10 +195,10 @@ Item {
         id: tray
 
         // the drawer's plate past the panel (Popouts' gap)
-        readonly property real rim: Math.max(12, Config.border.thickness + 4)
+        readonly property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
 
         x: main.width
-        y: Math.max(0, main.height - height - 6)
+        y: Math.max(0, main.height - height - Tokens.s(6))
         width: fold.width
         height: fold.height
         clip: true
@@ -201,20 +214,20 @@ Item {
             // (never past the stop: a rebound would show a gap)
             x: Math.min(0, root.shown - width)
             edge: "left"
-            gusset: 10
-            cutStart: 14
-            cutEnd: 8
-            along: Math.max(200, main.height - gusset * 2 - 40)
-            out: 360 + tray.rim
+            gusset: Tokens.s(10)
+            cutStart: Tokens.s(14)
+            cutEnd: Tokens.s(8)
+            along: Math.max(Tokens.s(200), main.height - gusset * 2 - Tokens.s(40))
+            out: Tokens.s(360) + tray.rim
             accent: tone
 
             Column {
                 id: page
 
-                x: 18 + tray.rim
-                y: fold.gusset + 14
-                width: fold.width - x - 16
-                spacing: 8
+                x: Tokens.s(18) + tray.rim
+                y: fold.gusset + Tokens.s(14)
+                width: fold.width - x - Tokens.s(16)
+                spacing: Tokens.s(8)
 
                 Txt {
                     width: parent.width
@@ -251,9 +264,9 @@ Item {
                 // runs through a long one
                 Display {
                     width: parent.width
-                    height: fold.height - fold.gusset * 2 - 28 - y
-                    padX: 10
-                    padY: 8
+                    height: fold.height - fold.gusset * 2 - Tokens.s(28) - y
+                    padX: Tokens.s(10)
+                    padY: Tokens.s(8)
 
                     Flickable {
                         id: scroll
@@ -268,7 +281,7 @@ Item {
                             id: report
 
                             width: scroll.width
-                            spacing: 8
+                            spacing: Tokens.s(8)
 
                             Txt {
                                 visible: fold.lines.length === 0
@@ -288,7 +301,7 @@ Item {
                                     required property int index
 
                                     width: report.width
-                                    spacing: 8
+                                    spacing: Tokens.s(8)
 
                                     Txt {
                                         id: number
@@ -326,11 +339,11 @@ Item {
         accent: Alarms.unacked > 0 ? (Alarms.severe ? Colours.accent : Colours.hazard) : Alarms.standing > 0 ? Colours.hazard : Colours.uranium
 
         ColumnLayout {
-            spacing: 10
+            spacing: Tokens.s(10)
 
             // a column to a system (Alarms.board), its name engraved over it
             Row {
-                spacing: 5
+                spacing: Tokens.s(5)
 
                 Repeater {
                     model: Alarms.board
@@ -340,10 +353,10 @@ Item {
 
                         required property var modelData
 
-                        spacing: 5
+                        spacing: Tokens.s(5)
 
                         Txt {
-                            width: 112
+                            width: root.tileWidth
                             text: bank.modelData.title
                             label: true
                             color: Colours.engraving
@@ -362,13 +375,15 @@ Item {
             // what the window pointed at (or the first out) is saying
             Display {
                 Layout.fillWidth: true
-                implicitHeight: 46
-                padX: 10
-                padY: 6
+                implicitHeight: Math.max(Tokens.s(46), reading.implicitHeight + padY * 2)
+                padX: Tokens.s(10)
+                padY: Tokens.s(6)
 
                 Column {
+                    id: reading
+
                     width: parent.width
-                    spacing: 3
+                    spacing: Tokens.s(3)
 
                     Txt {
                         readonly property QtObject t: root.shownTile
@@ -411,7 +426,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Tokens.s(6)
 
                 Key {
                     Layout.fillWidth: true

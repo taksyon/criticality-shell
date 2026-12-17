@@ -74,10 +74,10 @@ Item {
         id: tray
 
         // the drawer's plate past the panel (Popouts' gap)
-        readonly property real rim: Math.max(12, Config.border.thickness + 4)
+        readonly property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
 
         x: main.width
-        y: Math.max(0, main.height - height - 6)
+        y: Math.max(0, main.height - height - Tokens.s(6))
         width: fold.width
         height: fold.height
         clip: true
@@ -90,20 +90,20 @@ Item {
             // the panel and show a gap)
             x: Math.min(0, root.shown - width)
             edge: "left"
-            gusset: 10
-            cutStart: 14
-            cutEnd: 8
-            along: Math.max(Math.round(main.height / 2) - gusset * 2, foldLoader.height + 28)
-            out: 452 + tray.rim
+            gusset: Tokens.s(10)
+            cutStart: Tokens.s(14)
+            cutEnd: Tokens.s(8)
+            along: Math.max(Math.round(main.height / 2) - gusset * 2, foldLoader.height + Tokens.s(28))
+            out: Tokens.s(452) + tray.rim
             accent: Colours.coolant
 
             // only while it's out: the list holds timers and hover state
             Loader {
                 id: foldLoader
 
-                x: 18 + tray.rim
-                y: fold.gusset + 14
-                width: fold.width - x - 16
+                x: Tokens.s(18) + tray.rim
+                y: fold.gusset + Tokens.s(14)
+                width: fold.width - x - Tokens.s(16)
                 active: root.channelsOpen || root.shown > 0
 
                 sourceComponent: ChannelsList {}
@@ -126,12 +126,13 @@ Item {
         accent: Plant.regimeColour
 
         ColumnLayout {
-            width: 420
-            spacing: 14
+            // (wider when the dose line needs it: the text grows before the plates do)
+            width: Math.max(Tokens.s(420), doseLine.implicitWidth)
+            spacing: Tokens.s(14)
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 16
+                spacing: Tokens.s(16)
 
                 ColumnLayout {
                     Layout.alignment: Qt.AlignTop
@@ -139,8 +140,8 @@ Item {
 
                     CoreView {
                         fluid: true
-                        Layout.preferredWidth: 118
-                        Layout.preferredHeight: 118
+                        Layout.preferredWidth: Tokens.s(118)
+                        Layout.preferredHeight: Tokens.s(118)
                         activity: Plant.activity
                         scram: Plant.overTemp
                     }
@@ -157,7 +158,7 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: Tokens.s(6)
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -192,7 +193,7 @@ Item {
 
                     RodBar {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 6
+                        Layout.preferredHeight: Tokens.s(6)
                         cells: 24
                         value: Plant.power
                         colour: Plant.regimeColour
@@ -200,7 +201,7 @@ Item {
 
                     Txt {
                         Layout.fillWidth: true
-                        Layout.topMargin: 4
+                        Layout.topMargin: Tokens.s(4)
                         text: Plant.regimeName
                         color: Plant.regimeColour
                         font.pixelSize: Tokens.font.small
@@ -232,7 +233,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Tokens.s(6)
 
                 Gauge {
                     value: Plant.power * 100
@@ -263,7 +264,7 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Tokens.s(6)
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -285,7 +286,7 @@ Item {
                 }
                 StripChart {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 70
+                    Layout.preferredHeight: Tokens.s(70)
                     capacity: Plant.fluxCapacity
                     lo: 0
                     hi: 1
@@ -304,7 +305,7 @@ Item {
             // ---- area radiation monitor ------------------------------------
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Tokens.s(6)
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -328,26 +329,26 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: Tokens.s(10)
 
                     // the meter face: the reading, its unit and the count rate
                     Display {
-                        padX: 10
-                        padY: 7
+                        padX: Tokens.s(10)
+                        padY: Tokens.s(7)
 
                         Row {
-                            spacing: 8
+                            spacing: Tokens.s(8)
 
                             SevenSegment {
-                                height: 40
+                                height: Tokens.s(40)
                                 width: implicitWidth
                                 text: Radiation.doseRate < 10 ? Radiation.doseRate.toFixed(2) : Radiation.doseRate < 100 ? Radiation.doseRate.toFixed(1) : Math.round(Radiation.doseRate).toString()
                                 color: root.radColour
-                                glow: 8
+                                glow: Tokens.sf(8)
                             }
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 3
+                                spacing: Tokens.s(3)
 
                                 Txt {
                                     text: "µSv/h"
@@ -366,11 +367,11 @@ Item {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 5
+                        spacing: Tokens.s(5)
 
                         // detector, alert and high lamps
                         Row {
-                            spacing: 5
+                            spacing: Tokens.s(5)
 
                             RadLamp {
                                 text: "DET"
@@ -392,14 +393,14 @@ Item {
                         // a log scale, 0.01 to 100 µSv/h, as survey meters read
                         RodBar {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 8
+                            Layout.preferredHeight: Tokens.s(8)
                             cells: 32
                             value: (Math.log10(Math.max(0.01, Radiation.doseRate)) + 2) / 4
                             colour: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
                         }
                         Item {
                             Layout.fillWidth: true
-                            implicitHeight: 10
+                            implicitHeight: Tokens.s(10)
 
                             Repeater {
                                 model: ["0.01", "0.1", "1", "10", "100"]
@@ -423,7 +424,7 @@ Item {
                 // the trend: 3 min, log scale, the ALERT setpoint marked
                 StripChart {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
+                    Layout.preferredHeight: Tokens.s(44)
                     capacity: Radiation.traceCapacity
                     lo: -2
                     hi: 2
@@ -440,6 +441,8 @@ Item {
                 }
 
                 RowLayout {
+                    id: doseLine
+
                     Layout.fillWidth: true
 
                     Txt {
@@ -470,7 +473,7 @@ Item {
                 readonly property var hottest: Channels.hottest
 
                 Layout.fillWidth: true
-                implicitHeight: 34
+                implicitHeight: Tokens.s(34)
 
                 Rectangle {
                     anchors.fill: parent
@@ -479,15 +482,15 @@ Item {
                     border.width: 1
                 }
                 Rectangle {
-                    width: 3
+                    width: Tokens.s(3)
                     height: parent.height
                     color: Colours.coolant
                 }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 6
-                    spacing: 8
+                    anchors.leftMargin: Tokens.s(12)
+                    anchors.rightMargin: Tokens.s(6)
+                    spacing: Tokens.s(8)
 
                     Txt {
                         text: "FUEL CHANNELS"
@@ -536,7 +539,7 @@ Item {
             GridLayout {
                 Layout.fillWidth: true
                 columns: 4
-                columnSpacing: 10
+                columnSpacing: Tokens.s(10)
                 rowSpacing: 2
 
                 Stat {
@@ -572,7 +575,7 @@ Item {
         property real shown: value
 
         Layout.fillWidth: true
-        implicitHeight: 128
+        implicitHeight: Tokens.s(128)
 
         Behavior on shown {
             Anim { duration: 900 }
@@ -582,8 +585,8 @@ Item {
             id: dial
 
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 112
-            height: 96
+            width: Tokens.s(112)
+            height: Tokens.s(96)
             value: g.shown
             to: g.to
             warn: g.warn
@@ -593,12 +596,12 @@ Item {
             tickColor: Colours.overlay0
             needleColor: Colours.bright
             hubColor: Colours.accent
-            lineWidth: 4
+            lineWidth: Tokens.s(4)
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: dial.height - 16
-            spacing: 3
+            y: dial.height - Tokens.s(16)
+            spacing: Tokens.s(3)
 
             Txt {
                 text: g.readout
@@ -629,8 +632,8 @@ Item {
         property bool lit
         property color colour
 
-        width: 46
-        height: 18
+        width: Tokens.s(46)
+        height: Tokens.s(18)
         color: lit ? Colours.lampFill(colour) : "transparent"
         border.color: lit ? colour : Colours.edge
         border.width: 1
