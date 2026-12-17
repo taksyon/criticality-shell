@@ -223,7 +223,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                anchors.rightMargin: 6
+                anchors.rightMargin: Tokens.s(6)
                 color: row.current ? Colours.alpha(Colours.hazard, 0.1) : "transparent"
                 border.color: row.current ? Colours.alpha(Colours.hazard, 0.45) : "transparent"
                 border.width: 1
@@ -237,7 +237,7 @@ Item {
 
             Icon {
                 visible: !row.isScheme
-                x: 16
+                x: Tokens.s(16)
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.isScheme ? "" : row.modelData.icon
                 size: 22
@@ -249,9 +249,9 @@ Item {
                 id: chips
 
                 visible: row.isScheme
-                x: 14
+                x: Tokens.s(14)
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
+                spacing: Tokens.s(3)
 
                 Repeater {
                     model: row.isScheme ? ["crust", "base", "text", "primary", "secondary", "tertiary", "success"] : []
@@ -259,8 +259,8 @@ Item {
                     Rectangle {
                         required property string modelData
 
-                        width: 12
-                        height: 22
+                        width: Tokens.s(12)
+                        height: Tokens.s(22)
                         color: row.swatch[modelData] ?? Colours.surface1
                         border.width: 1
                         border.color: Colours.edgeStrong
@@ -270,9 +270,9 @@ Item {
 
             Column {
                 anchors.left: parent.left
-                anchors.leftMargin: row.isScheme ? 14 + chips.width + 14 : 52
+                anchors.leftMargin: row.isScheme ? Tokens.s(14) + chips.width + Tokens.s(14) : Tokens.s(52)
                 anchors.right: tag.left
-                anchors.rightMargin: 12
+                anchors.rightMargin: Tokens.s(12)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
 
@@ -297,7 +297,7 @@ Item {
                 id: tag
 
                 anchors.right: parent.right
-                anchors.rightMargin: 16
+                anchors.rightMargin: Tokens.s(16)
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.isScheme && Colours.current === row.modelData ? "ACTIVE" : row.current ? (row.isScheme ? "APPLY ↵" : "↵") : ""
                 label: true
@@ -321,7 +321,7 @@ Item {
         readonly property int columns: 3
 
         anchors.fill: parent
-        anchors.rightMargin: 6
+        anchors.rightMargin: Tokens.s(6)
         visible: root.view === "wallpaper"
         clip: true
         model: root.view === "wallpaper" ? root.results : []
@@ -346,13 +346,13 @@ Item {
                 id: frame
 
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: Tokens.s(4)
 
                 Rectangle {
                     visible: plate.flat
                     anchors.fill: parent
                     anchors.margins: 2
-                    anchors.bottomMargin: 20
+                    anchors.bottomMargin: Tokens.s(20)
                     color: !plate.flat ? "transparent" : plate.modelData === "scheme" ? Colours.background : plate.modelData
                 }
 
@@ -360,7 +360,7 @@ Item {
                     visible: !plate.flat
                     anchors.fill: parent
                     anchors.margins: 2
-                    anchors.bottomMargin: 20
+                    anchors.bottomMargin: Tokens.s(20)
                     source: plate.flat ? "" : "file://" + plate.modelData
                     sourceSize.width: 320
                     fillMode: Image.PreserveAspectCrop
@@ -377,7 +377,7 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.margins: 4
+                    anchors.margins: Tokens.s(4)
                     text: plate.flat ? root.flatLabel(plate.modelData) : plate.modelData.replace(/.*\//, "").replace(/\.[^.]*$/, "")
                     elide: Text.ElideMiddle
                     label: true
@@ -394,10 +394,10 @@ Item {
                 // the one on now
                 Rectangle {
                     visible: plate.on
-                    x: 6
-                    y: 6
-                    width: onTxt.implicitWidth + 10
-                    height: 16
+                    x: Tokens.s(6)
+                    y: Tokens.s(6)
+                    width: onTxt.implicitWidth + Tokens.s(10)
+                    height: Tokens.s(16)
                     color: Colours.alpha(Colours.frame, 0.85)
                     border.width: 1
                     border.color: Colours.uranium
@@ -430,7 +430,7 @@ Item {
         x: parent.width - 2
         y: view.visibleArea.yPosition * parent.height
         width: 2
-        height: Math.max(12, view.visibleArea.heightRatio * parent.height)
+        height: Math.max(Tokens.s(12), view.visibleArea.heightRatio * parent.height)
         color: Colours.alpha(Colours.hazard, 0.6)
     }
 
@@ -439,8 +439,8 @@ Item {
         readonly property bool bare: root.view === "wallpaper" && !root.arg && root.results.every(r => root.isFlat(r))
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: bare ? Math.max(grid.cellHeight * Math.ceil(root.count / grid.columns) + 16, (parent.height - height) / 2) : (parent.height - height) / 2
-        width: parent.width - 40
+        y: bare ? Math.max(grid.cellHeight * Math.ceil(root.count / grid.columns) + Tokens.s(16), (parent.height - height) / 2) : (parent.height - height) / 2
+        width: parent.width - Tokens.s(40)
         horizontalAlignment: Text.AlignHCenter
         visible: (root.count === 0 || bare) && !(root.view === "wallpaper" && Wallpapers.scanning)
         text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : "NO SUCH COMMAND"

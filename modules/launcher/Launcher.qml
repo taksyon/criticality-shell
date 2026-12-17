@@ -51,8 +51,8 @@ Item {
     readonly property alias trigger: trigger
     // the pointer on the bottom edge under it (launcher.showOnHover)
     readonly property bool edgeHovered: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
     // centred on the screen, not on the room right of the bar; kept clear
     // of the bar should the screen be too narrow for that
@@ -67,7 +67,7 @@ Item {
     readonly property real bodyWidth: console_.width + gap * 2
     readonly property real bodyHeight: console_.height + gap * 2
 
-    readonly property int rowHeight: 46
+    readonly property int rowHeight: Tokens.s(46)
     readonly property int shown: Math.max(3, Config.launcher.shown)
 
     property var results: []
@@ -573,7 +573,7 @@ Item {
         x: root.centreX - width / 2
         y: root.frameEdge
         // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.max(240, root.bodyWidth * 0.6) : 0
+        width: visible ? Math.max(Tokens.s(240), root.bodyWidth * 0.6) : 0
         height: visible ? root.thickness : 0
         visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0
 
@@ -595,9 +595,9 @@ Item {
         Shape {
             id: glowShape
 
-            x: -50
+            x: -Tokens.s(50)
             y: 0
-            width: face.width + 100
+            width: face.width + Tokens.s(50) * 2
             height: face.height
             opacity: face.glow
             preferredRendererType: Shape.CurveRenderer
@@ -637,8 +637,8 @@ Item {
         // the slot machined into the frame, and the strip lit in it
         Rectangle {
                         anchors.centerIn: parent
-            width: parent.width - 40
-            height: Math.min(4, parent.height - 2)
+            width: parent.width - Tokens.s(40)
+            height: Math.min(Tokens.s(4), parent.height - 2)
             color: Colours.surface0
             border.color: Colours.edge
             border.width: 1
@@ -673,10 +673,10 @@ Item {
             Rectangle {
                 required property int index
 
-                x: index === 0 ? 12 : face.width - 16
+                x: index === 0 ? Tokens.s(12) : face.width - Tokens.s(12) - width
                 anchors.verticalCenter: parent.verticalCenter
-                width: 4
-                height: 4
+                width: Tokens.s(4)
+                height: Tokens.s(4)
                 rotation: 45
                 color: Colours.surface1
                 border.color: Colours.overlay0
@@ -703,7 +703,7 @@ Item {
         x: root.centreX - width / 2
         y: root.frameEdge
         // zero-sized when off, so the input mask lets the edge through
-        width: on ? 240 : 0
+        width: on ? Tokens.s(240) : 0
         height: on ? root.thickness : 0
 
         SlotFace {
@@ -724,7 +724,7 @@ Item {
 
             anchors.fill: parent
             // a bit taller than the frame
-            anchors.topMargin: -4
+            anchors.topMargin: -Tokens.s(4)
             enabled: handle.on
             hoverEnabled: true
             cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
@@ -841,8 +841,8 @@ Item {
                 along: root.bodyWidth
                 out: root.bodyHeight + root.past
                 gusset: root.gusset
-                cutStart: 26
-                cutEnd: 12
+                cutStart: Tokens.s(26)
+                cutEnd: Tokens.s(12)
                 notchAt: 0.78
                 accent: Colours.accent
             }
@@ -852,8 +852,8 @@ Item {
 
                 x: root.gusset + root.gap
                 y: root.gap
-                width: 640
-                height: header.height + field.height + listBox.height + footer.height + 30
+                width: Tokens.s(640)
+                height: header.height + field.height + listBox.height + footer.height + Tokens.s(10) * 3
 
                 PowerOn {
                     id: strike
@@ -866,15 +866,15 @@ Item {
                     id: header
 
                     width: parent.width
-                    height: 20
+                    height: Tokens.s(20)
 
                     Rectangle {
-                        width: 3
+                        width: Tokens.s(3)
                         height: parent.height
                         color: root.commanding ? Colours.hazard : Colours.accent
                     }
                     Txt {
-                        x: 12
+                        x: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.commanding ? deck.title : "LAUNCH CONTROL"
                         color: Colours.text
@@ -887,9 +887,9 @@ Item {
 
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 24
-                        height: 22
-                        cut: 4
+                        width: Tokens.s(24)
+                        height: Tokens.s(22)
+                        cut: Tokens.s(4)
                         latch: true
                         lit: root.locked
                         icon: root.locked ? "lock" : "lock_open"
@@ -903,7 +903,7 @@ Item {
                     }
                     Txt {
                         anchors.right: lockKey.left
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.commanding ? deck.tally : Apps.entries.length + " PROGRAMS"
                         label: true
@@ -916,14 +916,14 @@ Item {
                 Item {
                     id: field
 
-                    y: header.height + 10
+                    y: header.height + Tokens.s(10)
                     width: parent.width
-                    height: 38
+                    height: Tokens.s(38)
 
                     CutBox {
                         anchors.fill: parent
-                        tl: 8
-                        br: 8
+                        tl: Tokens.s(8)
+                        br: Tokens.s(8)
                         color: Colours.frame
                         borderColor: search.activeFocus && !root.vimInList ? Colours.alpha(root.vimNormal ? Colours.coolant : root.commanding ? Colours.hazard : Colours.accent, 0.6) : Colours.edgeStrong
                     }
@@ -931,7 +931,7 @@ Item {
                     Txt {
                         id: prompt
 
-                        x: 14
+                        x: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         text: ">"
                         color: root.vimNormal ? Colours.coolant : root.commanding ? Colours.hazard : Colours.accent
@@ -943,9 +943,9 @@ Item {
                         id: search
 
                         anchors.left: prompt.right
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: Tokens.s(10)
                         anchors.right: count.left
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
                         color: Colours.bright
                         selectionColor: Colours.alpha(Colours.accent, 0.4)
@@ -958,7 +958,7 @@ Item {
                         readOnly: root.vimNormal
                         // a block cursor that blinks like a terminal's
                         cursorDelegate: Rectangle {
-                            width: 9
+                            width: Tokens.s(9)
                             color: Colours.accent
                             opacity: blink.on && !root.vimNormal ? 0.85 : 0
 
@@ -1014,7 +1014,7 @@ Item {
                                 search.text;
                                 return search.positionToRectangle(search.cursorPosition);
                             }
-                            readonly property real next: search.cursorPosition < search.text.length ? search.positionToRectangle(search.cursorPosition + 1).x : at.x + 9
+                            readonly property real next: search.cursorPosition < search.text.length ? search.positionToRectangle(search.cursorPosition + 1).x : at.x + Tokens.s(9)
 
                             visible: root.vimNormal && !root.vimInList && search.activeFocus
                             x: at.x
@@ -1038,7 +1038,7 @@ Item {
                         id: count
 
                         anchors.right: parent.right
-                        anchors.rightMargin: 14
+                        anchors.rightMargin: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         // empty, it says how to reach the commands
                         text: search.text.length === 0 ? "TYPE : FOR COMMANDS" : root.commanding ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
@@ -1051,7 +1051,7 @@ Item {
                 Item {
                     id: listBox
 
-                    y: field.y + field.height + 10
+                    y: field.y + field.height + Tokens.s(10)
                     width: parent.width
                     height: root.rowHeight * root.shown
 
@@ -1197,7 +1197,7 @@ Item {
                         x: parent.width - 2
                         y: list.visibleArea.yPosition * parent.height
                         width: 2
-                        height: Math.max(12, list.visibleArea.heightRatio * parent.height)
+                        height: Math.max(Tokens.s(12), list.visibleArea.heightRatio * parent.height)
                         color: Colours.alpha(Colours.accent, 0.6)
                     }
 
@@ -1214,19 +1214,19 @@ Item {
                 Item {
                     id: footer
 
-                    y: listBox.y + listBox.height + 10
+                    y: listBox.y + listBox.height + Tokens.s(10)
                     width: parent.width
-                    height: 14
+                    height: Tokens.s(14)
 
                     Rectangle {
-                        y: -5
+                        y: -Tokens.s(5)
                         width: parent.width
                         height: 1
                         color: Colours.edge
                     }
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 10
+                        spacing: Tokens.s(10)
 
                         // the mode, where Vim shows it
                         Txt {
@@ -1272,7 +1272,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            anchors.rightMargin: 6
+            anchors.rightMargin: Tokens.s(6)
             color: row.current ? Colours.alpha(Colours.accent, 0.1) : "transparent"
             border.color: row.current ? Colours.alpha(Colours.accent, 0.45) : "transparent"
             border.width: 1
@@ -1287,7 +1287,7 @@ Item {
         Txt {
             id: number
 
-            x: 12
+            x: Tokens.s(12)
             anchors.verticalCenter: parent.verticalCenter
             text: (row.index + 1).toString().padStart(2, "0")
             color: row.current ? Colours.accent : Colours.engraving
@@ -1297,10 +1297,10 @@ Item {
         Item {
             id: iconBox
 
-            x: 38
+            x: Tokens.s(38)
             anchors.verticalCenter: parent.verticalCenter
-            width: 28
-            height: 28
+            width: Tokens.s(28)
+            height: Tokens.s(28)
 
             IconImage {
                 anchors.fill: parent
@@ -1319,9 +1319,9 @@ Item {
 
         Column {
             anchors.left: iconBox.right
-            anchors.leftMargin: 12
+            anchors.leftMargin: Tokens.s(12)
             anchors.right: tags.left
-            anchors.rightMargin: 12
+            anchors.rightMargin: Tokens.s(12)
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
@@ -1349,9 +1349,9 @@ Item {
             id: tags
 
             anchors.right: parent.right
-            anchors.rightMargin: 16
+            anchors.rightMargin: Tokens.s(16)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Tokens.s(8)
 
             Txt {
                 visible: row.modelData?.runInTerminal ?? false

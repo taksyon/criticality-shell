@@ -26,8 +26,8 @@ Item {
     readonly property bool symbols: mode === "symbols"
     readonly property var reg: Emoji.register(mode)
     readonly property alias hitbox: clipper
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
     readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
 
@@ -42,7 +42,8 @@ Item {
 
     readonly property int columns: 14
     readonly property int rows: 6
-    readonly property real cell: console_.width / columns
+    // whole px, so the glyphs sit on the pixel grid at any UI scale
+    readonly property real cell: Tokens.s(46)
 
     // what the grid shows: the search's results, or the recent ones and
     // then the whole table
@@ -252,8 +253,8 @@ Item {
                 along: root.bodyWidth
                 out: root.bodyHeight + root.past
                 gusset: root.gusset
-                cutStart: 12
-                cutEnd: 26
+                cutStart: Tokens.s(12)
+                cutEnd: Tokens.s(26)
                 notchAt: 0.22
                 accent: Colours.uranium
             }
@@ -263,7 +264,7 @@ Item {
 
                 x: root.gusset + root.gap
                 y: root.gap
-                width: 644
+                width: root.cell * root.columns
                 height: footer.y + footer.height
 
                 PowerOn {
@@ -277,16 +278,16 @@ Item {
                     id: header
 
                     width: parent.width
-                    height: 26
+                    height: Tokens.s(26)
 
                     Rectangle {
-                        width: 3
-                        height: 20
+                        width: Tokens.s(3)
+                        height: Tokens.s(20)
                         anchors.verticalCenter: parent.verticalCenter
                         color: Colours.uranium
                     }
                     Txt {
-                        x: 12
+                        x: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
                         text: "GLYPH REGISTER"
                         color: Colours.text
@@ -296,19 +297,19 @@ Item {
                     Row {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Txt {
                             anchors.verticalCenter: parent.verticalCenter
-                            rightPadding: 6
+                            rightPadding: Tokens.s(6)
                             text: root.reg.entries.length + " GLYPHS"
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny
                         }
                         Key {
-                            width: 84
-                            height: 26
+                            width: Tokens.s(84)
+                            height: Tokens.s(26)
                             text: "EMOJI"
                             fontSize: Tokens.font.tiny
                             latch: true
@@ -317,8 +318,8 @@ Item {
                             onClicked: root.setMode("emoji")
                         }
                         Key {
-                            width: 84
-                            height: 26
+                            width: Tokens.s(84)
+                            height: Tokens.s(26)
                             text: "SYMBOLS"
                             fontSize: Tokens.font.tiny
                             latch: true
@@ -333,14 +334,14 @@ Item {
                 Item {
                     id: field
 
-                    y: header.height + 10
+                    y: header.height + Tokens.s(10)
                     width: parent.width
-                    height: 38
+                    height: Tokens.s(38)
 
                     CutBox {
                         anchors.fill: parent
-                        tl: 8
-                        br: 8
+                        tl: Tokens.s(8)
+                        br: Tokens.s(8)
                         color: Colours.frame
                         borderColor: search.activeFocus ? Colours.alpha(Colours.uranium, 0.6) : Colours.edgeStrong
                     }
@@ -348,7 +349,7 @@ Item {
                     Txt {
                         id: prompt
 
-                        x: 14
+                        x: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         text: ">"
                         color: Colours.uranium
@@ -360,9 +361,9 @@ Item {
                         id: search
 
                         anchors.left: prompt.right
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: Tokens.s(10)
                         anchors.right: count.left
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
                         color: Colours.bright
                         selectionColor: Colours.alpha(Colours.uranium, 0.4)
@@ -371,7 +372,7 @@ Item {
                         font.pixelSize: Tokens.font.large
                         clip: true
                         cursorDelegate: Rectangle {
-                            width: 9
+                            width: Tokens.s(9)
                             color: Colours.uranium
                             opacity: blink.on ? 0.85 : 0
 
@@ -434,7 +435,7 @@ Item {
                         id: count
 
                         anchors.right: parent.right
-                        anchors.rightMargin: 14
+                        anchors.rightMargin: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         text: !root.searching ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
                         label: true
@@ -447,18 +448,18 @@ Item {
                 Item {
                     id: selectors
 
-                    y: field.y + field.height + 10
+                    y: field.y + field.height + Tokens.s(10)
                     width: parent.width
-                    height: 34
+                    height: Tokens.s(34)
 
                     Row {
-                        spacing: 4
+                        spacing: Tokens.s(4)
 
                         // the recent ones: where the register opens
                         Key {
                             enabled: root.reg.recent.length > 0
-                            width: 38
-                            height: 34
+                            width: Tokens.s(38)
+                            height: Tokens.s(34)
                             icon: "history"
                             iconSize: 17
                             latch: true
@@ -475,8 +476,8 @@ Item {
                                 required property string modelData
                                 required property int index
 
-                                width: 38
-                                height: 34
+                                width: Tokens.s(38)
+                                height: Tokens.s(34)
                                 icon: root.symbols ? "" : root.groupIcons[modelData] ?? "category"
                                 text: root.symbols ? root.reg.legends[index] ?? "" : ""
                                 fontSize: Tokens.font.px(16)
@@ -493,7 +494,7 @@ Item {
                         visible: !root.symbols
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
+                        spacing: Tokens.s(4)
 
                         Repeater {
                             // none, then light .. dark (Fitzpatrick 1-2 .. 6)
@@ -506,8 +507,8 @@ Item {
                                 required property int index
                                 readonly property bool on: Emoji.tone === index
 
-                                width: 16
-                                height: 16
+                                width: Tokens.s(16)
+                                height: Tokens.s(16)
                                 rotation: 45
                                 color: modelData
                                 border.color: on ? Colours.bright : swatchMouse.containsMouse ? Colours.overlay1 : Colours.crust
@@ -534,7 +535,7 @@ Item {
                 Item {
                     id: gridBox
 
-                    y: selectors.y + selectors.height + 8
+                    y: selectors.y + selectors.height + Tokens.s(8)
                     width: parent.width
                     height: root.cell * root.rows
 
@@ -571,7 +572,7 @@ Item {
                         x: parent.width - 2
                         y: grid.visibleArea.yPosition * parent.height
                         width: 2
-                        height: Math.max(12, grid.visibleArea.heightRatio * parent.height)
+                        height: Math.max(Tokens.s(12), grid.visibleArea.heightRatio * parent.height)
                         color: Colours.alpha(Colours.uranium, 0.6)
                     }
 
@@ -591,25 +592,26 @@ Item {
 
                     readonly property var current: root.results[grid.currentIndex] ?? null
 
-                    y: gridBox.y + gridBox.height + 10
+                    y: gridBox.y + gridBox.height + Tokens.s(10)
                     width: parent.width
-                    height: 34
+                    height: Tokens.s(34)
 
                     Text {
                         id: big
 
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 34
+                        width: Tokens.s(34)
                         horizontalAlignment: Text.AlignHCenter
                         text: footer.current ? Emoji.shown(footer.current) : ""
                         font.family: root.symbols ? Tokens.font.sans : Emoji.fontFamily
-                        font.pixelSize: 26
+                        // (with the box, as the glyphs in the cells go with theirs)
+                        font.pixelSize: Tokens.s(26)
                         color: Colours.bright
                     }
                     Column {
-                        x: big.width + 10
+                        x: big.width + Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - x - hints.width - 16
+                        width: parent.width - x - hints.width - Tokens.s(16)
                         spacing: 2
 
                         Txt {
@@ -674,10 +676,10 @@ Item {
         // the recent ones are marked off from the table
         Rectangle {
             visible: cellItem.index < root.recentCount && !!cellItem.modelData
-            x: 3
-            y: 3
-            width: 4
-            height: 4
+            x: Tokens.s(3)
+            y: Tokens.s(3)
+            width: Tokens.s(4)
+            height: Tokens.s(4)
             color: Colours.uranium
             opacity: 0.6
         }
