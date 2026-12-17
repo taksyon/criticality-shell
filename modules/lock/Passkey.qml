@@ -13,6 +13,9 @@ Item {
     property bool focused: true
     // 1 on the console, smaller on the other screens
     property real u: 1
+    // its lengths: that, at the UI scale (the text goes by u alone, as
+    // font.px has the font scale in it)
+    readonly property real k: u * Tokens.ui
     readonly property int maxRods: 22
     readonly property int count: auth.buffer.length
     readonly property color lip: auth.fault ? Colours.accent : auth.phase === "granted" ? Colours.uranium : auth.phase === "checking" ? Colours.coolant : Colours.hazard
@@ -21,8 +24,8 @@ Item {
         shakeAnim.restart();
     }
 
-    implicitWidth: 520 * u
-    implicitHeight: 64 * u
+    implicitWidth: 520 * k
+    implicitHeight: 64 * k
 
     Connections {
         target: root.auth
@@ -49,7 +52,7 @@ Item {
             }
         }
         Rectangle {
-            width: 5 * root.u
+            width: 5 * root.k
             height: parent.height
             color: root.lip
 
@@ -61,7 +64,7 @@ Item {
         Txt {
             id: legend
 
-            x: 24 * root.u
+            x: 24 * root.k
             anchors.verticalCenter: parent.verticalCenter
             text: root.auth.phase === "prompt" ? "RESPONSE" : "PASSKEY"
             label: true
@@ -72,7 +75,7 @@ Item {
         Rectangle {
             id: sep
 
-            x: 128 * root.u
+            x: 128 * root.k
             width: 1
             height: parent.height * 0.6
             anchors.verticalCenter: parent.verticalCenter
@@ -82,9 +85,9 @@ Item {
         Row {
             id: rods
 
-            x: sep.x + 20 * root.u
+            x: sep.x + 20 * root.k
             anchors.verticalCenter: parent.verticalCenter
-            spacing: -4 * root.u
+            spacing: -4 * root.k
             // dimmed while the passkey is with PAM, pulsing
             opacity: root.auth.phase === "checking" ? checkPulse.value : 1
 
@@ -100,8 +103,8 @@ Item {
                     required property int index
                     readonly property bool loaded: index < root.count
 
-                    width: 18 * root.u
-                    height: 30 * root.u
+                    width: 18 * root.k
+                    height: 30 * root.k
                     source: Assets.url("rod.png")
                     sourceSize: Qt.size(30, 50)
                     smooth: true
@@ -128,8 +131,8 @@ Item {
             // the empty channel where the next rod goes
             Rectangle {
                 visible: root.focused && !root.auth.busy && root.count < root.maxRods
-                width: 7 * root.u
-                height: 20 * root.u
+                width: 7 * root.k
+                height: 20 * root.k
                 anchors.verticalCenter: parent.verticalCenter
                 color: "transparent"
                 border.color: Colours.hazard
@@ -159,7 +162,7 @@ Item {
 
         Txt {
             anchors.right: parent.right
-            anchors.rightMargin: 16 * root.u
+            anchors.rightMargin: 16 * root.k
             anchors.verticalCenter: parent.verticalCenter
             visible: root.count > root.maxRods
             text: "+" + (root.count - root.maxRods)
@@ -170,7 +173,7 @@ Item {
 
         // what the field says when it's empty
         Txt {
-            x: rods.x + 18 * root.u
+            x: rods.x + 18 * root.k
             anchors.verticalCenter: parent.verticalCenter
             visible: root.count === 0
             text: ({

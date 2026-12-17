@@ -121,8 +121,8 @@ Scope {
 
             readonly property bool numbers: Osk.page === "numbers"
             readonly property var rows: root.pages[Osk.page] ?? root.pages.letters
-            readonly property real pad: 8
-            readonly property real gap: 4
+            readonly property real pad: Tokens.s(8)
+            readonly property real gap: Tokens.s(4)
             readonly property real full: Math.max(480, Math.min(win.width - 16, win.width * Config.osk.width))
             // a standard key's width; a row is 13 of them
             readonly property real unit: (full - pad * 2 + gap) / 13
@@ -225,7 +225,7 @@ Scope {
                 anchors.fill: parent
                 color: Colours.alpha(Colours.base, 0.94)
                 accent: Osk.im.active ? Colours.coolant : Colours.engraving
-                cut: 10
+                cut: Tokens.s(10)
             }
 
             // MANUAL INPUT  · QWERTY · [FIELD] [SECURE]      2 FINGERS: MOVE  ×
@@ -235,7 +235,7 @@ Scope {
                 x: board.pad
                 y: board.pad - 2
                 width: board.width - board.pad * 2
-                height: 30
+                height: Tokens.s(30)
 
                 DragHandler {
                     id: grip
@@ -253,8 +253,10 @@ Scope {
                 }
 
                 Row {
+                    id: legends
+
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
@@ -298,17 +300,20 @@ Scope {
                 Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
+                    spacing: Tokens.s(10)
 
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: !board.numbers && header.width > 520
+                        // only where it clears the legends on the left
+                        visible: !board.numbers && header.width > Tokens.s(520) && header.width - legends.width - closeIcon.width >= implicitWidth + Tokens.s(10) * 2
                         text: "2 fingers: move"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny - 1
                     }
                     Icon {
+                        id: closeIcon
+
                         anchors.verticalCenter: parent.verticalCenter
                         text: "close"
                         size: 18
@@ -318,7 +323,7 @@ Scope {
                             id: closeTap
 
                             // a finger's worth round the small glyph
-                            margin: 10
+                            margin: Tokens.s(10)
                             onTapped: Osk.close()
                         }
                     }
@@ -329,7 +334,7 @@ Scope {
                 id: keys
 
                 x: board.pad
-                y: header.y + header.height + 4
+                y: header.y + header.height + Tokens.s(4)
                 spacing: board.gap
 
                 Repeater {
@@ -475,15 +480,15 @@ Scope {
 
                 visible: key !== null && Config.osk.preview && !Osk.im.sensitive
                 z: 10
-                width: Math.max(board.keyUnit * 1.4, bubbleText.implicitWidth + 20)
+                width: Math.max(board.keyUnit * 1.4, bubbleText.implicitWidth + Tokens.s(20))
                 height: board.keyHeight * 1.35
                 x: key ? key.mapToItem(board, 0, 0).x + key.width / 2 - width / 2 : 0
-                y: key ? key.mapToItem(board, 0, 0).y - height - 6 : 0
+                y: key ? key.mapToItem(board, 0, 0).y - height - Tokens.s(6) : 0
 
                 CutBox {
                     anchors.fill: parent
-                    tl: 6
-                    br: 6
+                    tl: Tokens.s(6)
+                    br: Tokens.s(6)
                     color: Colours.surfaceContainerHigh
                     borderColor: Colours.coolant
                 }
@@ -506,8 +511,8 @@ Scope {
         property bool lit: false
         property color colour: Colours.coolant
 
-        implicitWidth: chipText.implicitWidth + 12
-        implicitHeight: 18
+        implicitWidth: chipText.implicitWidth + Tokens.s(12)
+        implicitHeight: Tokens.s(18)
         color: lit ? Colours.lampFill(colour) : "transparent"
         border.color: lit ? Colours.alpha(colour, 0.8) : Colours.edge
         border.width: 1
@@ -599,41 +604,41 @@ Scope {
 
         // the skirt
         CutBox {
-            y: 3
+            y: Tokens.s(3)
             width: parent.width
-            height: parent.height - 3
-            tl: 5
-            br: 5
+            height: parent.height - Tokens.s(3)
+            tl: Tokens.s(5)
+            br: Tokens.s(5)
             color: Colours.crust
             borderColor: Colours.edge
         }
 
         Item {
             width: parent.width
-            height: parent.height - 3
-            y: cap.down ? 3 : cap.modifierLocked ? 2 : 0
+            height: parent.height - Tokens.s(3)
+            y: cap.down ? Tokens.s(3) : cap.modifierLocked ? 2 : 0
 
             CutBox {
                 anchors.fill: parent
-                tl: 5
-                br: 5
+                tl: Tokens.s(5)
+                br: Tokens.s(5)
                 color: cap.lit && !(cap.hovered && !cap.down && !cap.modifierOn && !cap.refused) ? Colours.lampFill(cap.lamp) : cap.hovered ? Colours.alpha(Colours.coolant, 0.1) : cap.isChar ? Colours.surfaceContainerHigh : Colours.plateRaised
                 borderColor: cap.lit ? cap.lamp : Colours.edgeStrong
             }
             // a locked modifier's LED
             Rectangle {
                 visible: cap.modifierLocked
-                x: 6
-                y: 4
-                width: parent.width - 12
+                x: Tokens.s(6)
+                y: Tokens.s(4)
+                width: parent.width - Tokens.s(6) * 2
                 height: 2
                 color: Colours.coolant
             }
             // the shifted legend, small in the corner
             Txt {
                 visible: cap.isChar && cap.spec.s !== undefined
-                x: 6
-                y: 3
+                x: Tokens.s(6)
+                y: Tokens.s(3)
                 text: cap.spec.s ?? ""
                 color: cap.kb.shift ? Colours.bright : Colours.engraving
                 font.pixelSize: Math.max(9, Math.round(cap.kb.keyHeight * 0.24))
@@ -641,7 +646,7 @@ Scope {
             Txt {
                 visible: !cap.spec.icon
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: cap.isChar && cap.spec.s !== undefined ? 3 : 0
+                anchors.verticalCenterOffset: cap.isChar && cap.spec.s !== undefined ? Tokens.s(3) : 0
                 text: cap.isChar ? (cap.spec.s !== undefined ? cap.spec.t : cap.caption) : cap.caption
                 label: !cap.isChar
                 color: cap.isChar ? Colours.bright : cap.modifierOn ? cap.lamp : cap.tone
@@ -652,7 +657,8 @@ Scope {
                 visible: !!cap.spec.icon
                 anchors.centerIn: parent
                 text: cap.spec.icon ?? ""
-                size: Math.round(cap.kb.keyHeight * 0.42)
+                // by the key, which goes by the screen: Icon's own scaling undone
+                size: Math.round(cap.kb.keyHeight * 0.42) / Tokens.ui
                 fill: cap.modifierOn ? 1 : 0
                 color: cap.modifierOn ? cap.lamp : cap.tone
             }

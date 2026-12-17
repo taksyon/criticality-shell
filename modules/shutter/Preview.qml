@@ -291,7 +291,11 @@ Scope {
             // main one's side, far end first, and is clipped where it
             // meets it (they overlap by the rim).
             property real trayOut: root.editing ? 1 : 0
-            readonly property real rim: 8
+            readonly property real rim: Tokens.s(8)
+            // a tray's margin round its keys, and how far down the plate's
+            // side it comes out
+            readonly property real trayPad: Tokens.s(14)
+            readonly property real trayDrop: Tokens.s(34)
 
             Behavior on trayOut {
                 Anim {
@@ -300,7 +304,7 @@ Scope {
             }
 
             // both the same height: that of whichever holds more
-            readonly property real trayAlong: Math.max(toolGrid.height + 14 + toolActions.height, inkColumn.height) + 28
+            readonly property real trayAlong: Math.max(toolGrid.height + trayPad + toolActions.height, inkColumn.height) + trayPad * 2
 
             // ---- what the key under the pointer is ------------------
             // (shown by `tip`, below, a moment after the pointer stops on
@@ -319,7 +323,7 @@ Scope {
                 if (on) {
                     const at = item.mapToItem(tip.parent, item.width / 2, item.height);
                     tipX = at.x;
-                    tipY = at.y + 5;
+                    tipY = at.y + Tokens.s(5);
                     tipMidY = at.y - item.height / 2;
                     tipText = text;
                     tipKey = key;
@@ -352,7 +356,7 @@ Scope {
                 id: toolClip
 
                 x: plate.x + win.rim - width
-                y: plate.y + 34
+                y: plate.y + win.trayDrop
                 width: toolTray.width * win.trayOut
                 height: toolTray.height
                 clip: true
@@ -362,12 +366,12 @@ Scope {
                     id: toolTray
 
                     edge: "right"
-                    gusset: 10
-                    cutStart: 14
-                    cutEnd: 8
+                    gusset: Tokens.s(10)
+                    cutStart: Tokens.s(14)
+                    cutEnd: Tokens.s(8)
                     notchAt: 0.8
                     along: win.trayAlong
-                    out: toolGrid.width + 28 + win.rim
+                    out: toolGrid.width + win.trayPad * 2 + win.rim
                     accent: Colours.accent
 
                     MouseArea {
@@ -378,10 +382,10 @@ Scope {
                     Grid {
                         id: toolGrid
 
-                        x: 14
-                        y: toolTray.gusset + 14
+                        x: win.trayPad
+                        y: toolTray.gusset + win.trayPad
                         columns: 2
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Repeater {
                             model: root.tools
@@ -405,13 +409,13 @@ Scope {
                     Column {
                         id: toolActions
 
-                        x: 14
-                        y: toolTray.gusset + 14 + win.trayAlong - 28 - height
+                        x: win.trayPad
+                        y: toolTray.gusset + win.trayAlong - win.trayPad - height
                         width: toolGrid.width
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Row {
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Key {
                                 id: undoKey
@@ -448,7 +452,7 @@ Scope {
                 id: inkClip
 
                 x: plate.x + plate.width - win.rim
-                y: plate.y + 34
+                y: plate.y + win.trayDrop
                 width: inkTray.width * win.trayOut
                 height: inkTray.height
                 clip: true
@@ -459,12 +463,12 @@ Scope {
 
                     x: inkClip.width - width
                     edge: "left"
-                    gusset: 10
-                    cutStart: 14
-                    cutEnd: 8
+                    gusset: Tokens.s(10)
+                    cutStart: Tokens.s(14)
+                    cutEnd: Tokens.s(8)
                     notchAt: 0.8
                     along: win.trayAlong
-                    out: inkColumn.width + 28 + win.rim
+                    out: inkColumn.width + win.trayPad * 2 + win.rim
                     accent: root.ink
 
                     MouseArea {
@@ -475,15 +479,19 @@ Scope {
                     Column {
                         id: inkColumn
 
-                        x: win.rim + 14
-                        y: inkTray.gusset + 14
-                        width: 102
-                        spacing: 10
+                        // three keys across, and the gaps between
+                        readonly property real gap: Tokens.s(6)
+                        readonly property real keyWidth: Tokens.s(30)
+
+                        x: win.rim + win.trayPad
+                        y: inkTray.gusset + win.trayPad
+                        width: keyWidth * 3 + gap * 2
+                        spacing: Tokens.s(10)
 
                         // the scheme's colours
                         Grid {
                             columns: 2
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Repeater {
                                 model: root.palette
@@ -495,13 +503,13 @@ Scope {
                                     required property int index
                                     readonly property bool chosen: Qt.colorEqual(root.ink, modelData)
 
-                                    width: 48
-                                    height: 24
+                                    width: Math.floor((inkColumn.width - inkColumn.gap) / 2)
+                                    height: Tokens.s(24)
 
                                     CutBox {
                                         anchors.fill: parent
-                                        tl: 5
-                                        br: 5
+                                        tl: Tokens.s(5)
+                                        br: Tokens.s(5)
                                         color: swatch.modelData
                                         borderColor: swatch.chosen ? Colours.bright : Colours.edgeStrong
                                         borderWidth: swatch.chosen ? 2 : 1
@@ -601,9 +609,9 @@ Scope {
                             Rectangle {
                                 x: wheel.r + Math.cos(root.hue * 2 * Math.PI) * root.sat * wheel.r - width / 2
                                 y: wheel.r - Math.sin(root.hue * 2 * Math.PI) * root.sat * wheel.r - height / 2
-                                width: 12
-                                height: 12
-                                radius: 6
+                                width: Tokens.s(6) * 2
+                                height: width
+                                radius: width / 2
                                 color: root.ink
                                 border.width: 2
                                 border.color: "white"
@@ -638,7 +646,7 @@ Scope {
                             id: valueBar
 
                             width: parent.width
-                            height: 14
+                            height: Tokens.s(14)
 
                             Rectangle {
                                 anchors.fill: parent
@@ -654,7 +662,7 @@ Scope {
                             Rectangle {
                                 x: Math.round(root.val * (parent.width - width))
                                 y: -2
-                                width: 5
+                                width: Tokens.s(5)
                                 height: parent.height + 4
                                 color: "white"
                                 border.width: 1
@@ -662,12 +670,14 @@ Scope {
                             }
                             MouseArea {
                                 anchors.fill: parent
-                                anchors.margins: -3
+                                anchors.margins: -Tokens.s(3)
                                 preventStealing: true
                                 cursorShape: Qt.SizeHorCursor
 
                                 function setTo(mx: real): void {
-                                    root.turn(root.hue, root.sat, Math.max(0, Math.min(1, (mx - 5) / (valueBar.width - 5))));
+                                    // from the handle's middle, past this area's margin
+                                    const handle = Tokens.s(5);
+                                    root.turn(root.hue, root.sat, Math.max(0, Math.min(1, (mx - Tokens.s(3) - Math.floor(handle / 2)) / (valueBar.width - handle))));
                                 }
 
                                 onPressed: mouse => setTo(mouse.x)
@@ -680,7 +690,7 @@ Scope {
                         // keeps the colour in hand there
                         Grid {
                             columns: 3
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Repeater {
                                 model: 6
@@ -692,13 +702,13 @@ Scope {
                                     readonly property string held: root.inks[index]
                                     readonly property bool chosen: held !== "" && Qt.colorEqual(root.ink, held)
 
-                                    width: 30
-                                    height: 22
+                                    width: inkColumn.keyWidth
+                                    height: Tokens.s(22)
 
                                     CutBox {
                                         anchors.fill: parent
-                                        tl: 5
-                                        br: 5
+                                        tl: Tokens.s(5)
+                                        br: Tokens.s(5)
                                         color: slot.held !== "" ? slot.held : Colours.crust
                                         borderColor: slot.chosen ? Colours.bright : Colours.edgeStrong
                                         borderWidth: slot.chosen ? 2 : 1
@@ -736,7 +746,7 @@ Scope {
 
                         // the weight: fine, medium, heavy
                         Row {
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Repeater {
                                 model: 3
@@ -746,7 +756,7 @@ Scope {
 
                                     required property int index
 
-                                    width: 30
+                                    width: inkColumn.keyWidth
                                     latch: true
                                     lit: root.weight === index + 1
                                     lamp: Colours.coolant
@@ -756,7 +766,7 @@ Scope {
                                     Rectangle {
                                         anchors.centerIn: parent
                                         anchors.verticalCenterOffset: weightKey.travel - 1
-                                        width: 4 + weightKey.index * 4
+                                        width: Tokens.s(4 + weightKey.index * 4)
                                         height: width
                                         radius: width / 2
                                         color: weightKey.lit ? Colours.coolant : Colours.text
@@ -784,7 +794,7 @@ Scope {
             Item {
                 id: plate
 
-                readonly property real pad: 20
+                readonly property real pad: Tokens.s(20)
                 // the shot as it stands (cropped, once it has been) at its
                 // own size on this screen, but no more than most of it
                 readonly property size pixels: root.touched && retouch.imageSize.width > 0 ? retouch.imageSize : shot.sourceSize
@@ -796,9 +806,9 @@ Scope {
 
                 anchors.centerIn: parent
                 // everything on it but the shot
-                readonly property real chrome: header.height + keyRow.height + hints.height + pad * 2 + 40
+                readonly property real chrome: header.height + keyRow.height + hints.height + pad * 2 - Tokens.s(4) + Tokens.s(12) * 2 + Tokens.s(18) + 2
 
-                width: Math.max(stage.width, keyRow.implicitWidth, root.editing ? 880 : 460) + pad * 2
+                width: Math.max(stage.width, keyRow.implicitWidth, root.editing ? Tokens.s(880) : Tokens.s(460)) + pad * 2
                 height: chrome + stage.height
                 focus: true
 
@@ -872,8 +882,8 @@ Scope {
                 // accent at 90%), but finer: one device pixel
                 CutBox {
                     anchors.fill: parent
-                    tl: 12
-                    br: 12
+                    tl: Tokens.s(12)
+                    br: Tokens.s(12)
                     color: Colours.alpha(Colours.plate, 0.97)
                     borderColor: Colours.alpha(Colours.accent, 0.9)
                     borderWidth: 1 / win.dpr
@@ -884,20 +894,20 @@ Scope {
                     id: header
 
                     x: plate.pad
-                    y: plate.pad - 4
+                    y: plate.pad - Tokens.s(4)
                     width: parent.width - plate.pad * 2
-                    height: 40
+                    height: Tokens.s(40)
 
                     Rectangle {
-                        width: 3
-                        height: 18
+                        width: Tokens.s(3)
+                        height: Tokens.s(18)
                         y: 2
                         color: Colours.accent
                     }
                     Txt {
                         id: title
 
-                        x: 14
+                        x: Tokens.s(14)
                         text: "EXPOSURE"
                         label: true
                         color: Colours.bright
@@ -911,9 +921,9 @@ Scope {
                         font.pixelSize: Tokens.font.small
                     }
                     Txt {
-                        x: 14
-                        y: title.height + 4
-                        width: parent.width - 14
+                        x: Tokens.s(14)
+                        y: title.height + Tokens.s(4)
+                        width: parent.width - Tokens.s(14)
                         elide: Text.ElideMiddle
                         text: root.saveFailed ? "COULDN'T SAVE TO " + root.tilde(files.directory(Config.screenshot.directory)) : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
                         label: !root.saved || root.saveFailed
@@ -930,9 +940,9 @@ Scope {
                     id: stage
 
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: header.y + header.height + 12
-                    width: Math.max(plate.shotW, 160)
-                    height: Math.max(plate.shotH, root.editing ? toolTray.height + 34 + 14 - plate.chrome : 90)
+                    y: header.y + header.height + Tokens.s(12)
+                    width: Math.max(plate.shotW, Tokens.s(160))
+                    height: Math.max(plate.shotH, root.editing ? toolTray.height + win.trayDrop + Tokens.s(14) - plate.chrome : Tokens.s(90))
                 }
                 Item {
                     id: frame
@@ -990,10 +1000,10 @@ Scope {
                             readonly property bool atRight: index % 2 === 1
                             readonly property bool atBottom: index >= 2
 
-                            x: atRight ? frame.width - 12 + 3 : -3
-                            y: atBottom ? frame.height - 12 + 3 : -3
-                            width: 12
-                            height: 12
+                            x: atRight ? frame.width - Tokens.s(12) + Tokens.s(3) : -Tokens.s(3)
+                            y: atBottom ? frame.height - Tokens.s(12) + Tokens.s(3) : -Tokens.s(3)
+                            width: Tokens.s(12)
+                            height: Tokens.s(12)
 
                             Rectangle {
                                 y: corner.atBottom ? parent.height - height : 0
@@ -1016,12 +1026,12 @@ Scope {
                     id: keyRow
 
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: stage.y + stage.height + 18
-                    height: 40
-                    spacing: 10
+                    y: stage.y + stage.height + Tokens.s(18)
+                    height: Tokens.s(40)
+                    spacing: Tokens.s(10)
 
                     Key {
-                        width: 108
+                        width: Tokens.s(108)
                         text: root.copied ? "COPIED" : "COPY"
                         led: true
                         lit: root.copied
@@ -1029,7 +1039,7 @@ Scope {
                         onClicked: root.copy()
                     }
                     Key {
-                        width: 108
+                        width: Tokens.s(108)
                         text: root.saved ? "SAVED" : "SAVE"
                         led: true
                         lit: root.saved
@@ -1038,7 +1048,7 @@ Scope {
                         onClicked: root.save()
                     }
                     Key {
-                        width: 108
+                        width: Tokens.s(108)
                         text: "EDIT"
                         led: true
                         latch: true
@@ -1046,7 +1056,7 @@ Scope {
                         onClicked: root.setEditing(!root.editing)
                     }
                     Key {
-                        width: 108
+                        width: Tokens.s(108)
                         text: "CLOSE"
                         led: true
                         onClicked: root.close()
@@ -1057,7 +1067,7 @@ Scope {
                     id: hints
 
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: keyRow.y + keyRow.height + 12
+                    y: keyRow.y + keyRow.height + Tokens.s(12)
                     width: plate.width - plate.pad * 2
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -1084,19 +1094,19 @@ Scope {
             Item {
                 id: tip
 
-                readonly property real beside: win.tipSide < 0 ? toolClip.x - width - 6 : inkClip.x + inkClip.width + 6
-                readonly property bool fits: win.tipSide !== 0 && beside >= 8 && beside + width <= win.width - 8
+                readonly property real beside: win.tipSide < 0 ? toolClip.x - width - Tokens.s(6) : inkClip.x + inkClip.width + Tokens.s(6)
+                readonly property bool fits: win.tipSide !== 0 && beside >= Tokens.s(8) && beside + width <= win.width - Tokens.s(8)
 
                 visible: win.tipShown && win.tipItem !== null && root.editing
-                x: Math.round(fits ? beside : Math.max(8, Math.min(win.width - width - 8, win.tipX - width / 2)))
+                x: Math.round(fits ? beside : Math.max(Tokens.s(8), Math.min(win.width - width - Tokens.s(8), win.tipX - width / 2)))
                 y: Math.round(fits ? win.tipMidY - height / 2 : win.tipY)
-                width: tipRow.width + 20
-                height: 26
+                width: tipRow.width + Tokens.s(20)
+                height: Tokens.s(26)
 
                 CutBox {
                     anchors.fill: parent
-                    tl: 5
-                    br: 5
+                    tl: Tokens.s(5)
+                    br: Tokens.s(5)
                     color: Colours.crust
                     borderColor: Colours.edgeStrong
                 }
@@ -1104,7 +1114,7 @@ Scope {
                     id: tipRow
 
                     anchors.centerIn: parent
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Txt {
                         text: win.tipText
