@@ -96,7 +96,7 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            fillColor: root.worn ? "transparent" : root.colour
+            fillColor: root.colour
             fillRule: ShapePath.OddEvenFill
             strokeWidth: -1
 
@@ -121,18 +121,6 @@ Item {
             PathMultiline {
                 paths: root.edgeLines
             }
-        }
-    }
-
-    // bare metal, where the finish is (Colours.metal), under the hairline
-    readonly property bool worn: Colours.metal && colour.a > 0
-    Loader {
-        anchors.fill: parent
-        z: -1
-        active: root.worn
-        sourceComponent: Wear {
-            tone: root.colour
-            paths: [[Qt.point(0, 0), Qt.point(root.width, 0), Qt.point(root.width, root.height), Qt.point(0, root.height), Qt.point(0, 0)], root.innerPath]
         }
     }
 

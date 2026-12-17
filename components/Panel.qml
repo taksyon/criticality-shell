@@ -40,7 +40,6 @@ Item {
         anchors.fill: parent
         tr: root.cut
         bl: Tokens.s(8)
-        metal: true
         color: Colours.plate
         borderColor: Colours.edge
     }

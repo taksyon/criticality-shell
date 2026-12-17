@@ -486,7 +486,6 @@ Scope {
                 y: key ? key.mapToItem(board, 0, 0).y - height - Tokens.s(6) : 0
 
                 CutBox {
-                    metal: true
                     anchors.fill: parent
                     tl: Tokens.s(6)
                     br: Tokens.s(6)
@@ -620,7 +619,6 @@ Scope {
             y: cap.down ? Tokens.s(3) : cap.modifierLocked ? 2 : 0
 
             CutBox {
-                metal: true
                 anchors.fill: parent
                 tl: Tokens.s(5)
                 br: Tokens.s(5)

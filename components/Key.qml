@@ -58,7 +58,6 @@ Item {
             anchors.fill: parent
             tl: root.cut
             br: root.cut
-            metal: true
             color: root.pressed ? Colours.surface0 : root.lit ? Colours.lampFill(root.lamp) : Colours.plateRaised
             borderColor: root.lit ? root.lamp : root.hovered ? Colours.edgeStrong : Colours.edge
         }

@@ -85,22 +85,6 @@ QtObject {
                                     opts: Object.keys(Colours.builtins),
                                     free: true
                                 }),
-                                f("radio", "appearance.finish", "scheme", "Plate finish", "Flat paint, or bare metal: the frame, the plates and the keys are a photograph of pitted steel and not flat colour, a different patch on each. Dark schemes only. The dark-grey scheme asks for metal, the others for flat.", {
-                                    opts: [
-                                        {
-                                            v: "scheme",
-                                            l: "The scheme's"
-                                        },
-                                        {
-                                            v: "flat",
-                                            l: "Flat"
-                                        },
-                                        {
-                                            v: "metal",
-                                            l: "Metal"
-                                        }
-                                    ]
-                                }),
                                 f("font", "appearance.font", "Hack Nerd Font Propo", "Panel font", "The face of every legend and readout. Pick one with digits of one width, so readouts don't shift as they change."),
                                 f("font", "appearance.sansFont", "Hack Nerd Font Propo", "Launcher font", "App names in the launcher."),
                                 f("font", "appearance.iconFont", "Material Symbols Sharp", "Icon font", "The Material Symbols face the glyphs are drawn from."),

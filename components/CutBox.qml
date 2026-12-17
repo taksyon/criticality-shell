@@ -15,10 +15,6 @@ Shape {
     property color color: Colours.plate
     property color borderColor: Colours.edge
     property real borderWidth: 1
-    // bare metal where the finish is metal (Colours.metal): the fill is
-    // the photographed plate, and not `color` (see Wear)
-    property bool metal: false
-    readonly property bool worn: metal && Colours.metal && color.a > 0
 
     // inset by half the border, so the stroke stays inside the item
     readonly property real half: borderWidth > 0 ? borderWidth / 2 : 0
@@ -27,24 +23,13 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        fillColor: root.worn ? "transparent" : root.color
+        fillColor: root.color
         strokeColor: root.borderWidth > 0 ? root.borderColor : "transparent"
         strokeWidth: root.borderWidth > 0 ? root.borderWidth : -1
         joinStyle: ShapePath.MiterJoin
 
         PathPolyline {
             path: root.points
-        }
-    }
-
-    // under the border
-    Loader {
-        anchors.fill: parent
-        z: -1
-        active: root.worn
-        sourceComponent: Wear {
-            points: root.points
-            tone: root.color
         }
     }
 }

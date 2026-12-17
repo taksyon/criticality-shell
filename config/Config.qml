@@ -66,10 +66,6 @@ Singleton {
                 // assets/scheme/criticality-dark.txt. The launcher's :scheme
                 // picks one too, and that wins until changed there
                 property string scheme: "dark"
-                // the plates' finish: "scheme" for what the scheme asks
-                // (dark-grey is worn metal, the rest flat paint), or "flat"
-                // or "metal" for every scheme
-                property string finish: "scheme"
                 // Hack Nerd Font Propo: letters and digits of one width, so
                 // readouts don't shift as digits change, and the Nerd Fonts
                 // icons at their own widths
