@@ -21,7 +21,7 @@ import qs.components
 FloatingWindow {
     id: win
 
-    title: "Criticality settings"
+    title: "Shell settings"
     color: Colours.base
     implicitWidth: Tokens.s(1080)
     implicitHeight: Tokens.s(740)
@@ -1048,7 +1048,7 @@ FloatingWindow {
                     spacing: Tokens.s(12)
 
                     Txt {
-                        text: "Criticality settings"
+                        text: "Shell settings"
                         label: true
                         color: Colours.hazard
                         font.pixelSize: Tokens.font.small

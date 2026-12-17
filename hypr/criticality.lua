@@ -190,7 +190,7 @@ function M.setup(opts)
     -- The settings window is a window like any other: it floats, at the
     -- size it asks for, instead of taking a tile.
     hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Criticality settings)$" },
+        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings)$" },
         float = true,
         center = true,
     })

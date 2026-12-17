@@ -29,6 +29,10 @@ Item {
     readonly property string appName: {
         if (!appClass)
             return "";
+        // one of the shell's own windows (the settings): every Quickshell
+        // window has the one class, so it goes by its title
+        if (appClass === "org.quickshell" && window?.title)
+            return window.title.toUpperCase();
         const entry = DesktopEntries.heuristicLookup(appClass);
         return (entry?.name || appClass.split(".").pop()).toUpperCase();
     }

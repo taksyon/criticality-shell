@@ -57,7 +57,7 @@ PanelWindow {
                 continue;
             list.push({
                 rect: r,
-                name: o.class || t.title || "WINDOW",
+                name: (o.class === "org.quickshell" ? t.title : "") || o.class || t.title || "WINDOW",
                 special: Hypr.isSpecial(t.workspace),
                 floating: !!o.floating,
                 order: o.focusHistoryID ?? 1000,
