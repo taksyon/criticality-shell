@@ -28,11 +28,52 @@ Item {
         { name: "Weather", icon: "cloud" },
         { name: "Operator", icon: "badge" }
     ]
-    readonly property int pageWidth: 900
-    // the selector keys share what's left between the knob and the
-    // console legend on the right
-    readonly property int keyWidth: Math.min(140, Math.floor((pageWidth - 110 - 172 - (pages.length - 1) * 8) / pages.length))
-    readonly property int pageGap: 40
+    readonly property int pageWidth: Tokens.s(900)
+    readonly property int keyGap: Tokens.s(8)
+    // the console legend's place on the right of the selector, the
+    // terminal's key included
+    readonly property int legendWidth: Tokens.s(172)
+    // the selector keys share what's left between the knob and that legend
+    readonly property int keyWidth: Math.min(Tokens.s(140), Math.floor((pageWidth - Tokens.s(110) - legendWidth - (pages.length - 1) * keyGap) / pages.length))
+    // each key's width. Evenly, where every legend fits; a key whose legend
+    // is too long for that (a larger font) takes what it needs and the
+    // others share the rest. All of them too long, and they give way in
+    // proportion (the legends then close up, and elide)
+    readonly property var keyWidths: {
+        const n = keys.count;
+        const needs = [];
+        for (let i = 0; i < n; i++)
+            needs.push(Math.ceil(keys.itemAt(i)?.need ?? 0));
+        const room = keyWidth * n;
+        let share = keyWidth;
+        for (let pass = 0; pass < n; pass++) {
+            let taken = 0, sharing = 0;
+            for (const w of needs) {
+                if (w > share)
+                    taken += w;
+                else
+                    sharing++;
+            }
+            const next = sharing > 0 ? Math.floor((room - taken) / sharing) : 0;
+            if (next >= share)
+                break;
+            share = Math.max(0, next);
+        }
+        const out = needs.map(w => Math.max(w, share));
+        const sum = out.reduce((a, w) => a + w, 0);
+        return sum > room ? out.map(w => Math.floor(w * room / sum)) : out;
+    }
+    // where each key starts along the row
+    readonly property var keyStarts: {
+        const out = [];
+        let x = 0;
+        for (const w of keyWidths) {
+            out.push(x);
+            x += w + keyGap;
+        }
+        return out;
+    }
+    readonly property int pageGap: Tokens.s(40)
     readonly property Item currentPage: strip.children[tab] ?? null
     // the month on the first page: the full calendar grows out of it
     readonly property Item calendarPanel: overview.calendarPanel
@@ -42,22 +83,22 @@ Item {
     signal termRequested
 
     implicitWidth: pageWidth
-    implicitHeight: header.height + 14 + viewport.height
+    implicitHeight: header.height + Tokens.s(14) + viewport.height
 
     // ---- selector ------------------------------------------------------
     Item {
         id: header
 
         width: parent.width
-        height: 58
+        height: Tokens.s(58)
 
         // the lock: a latching key that keeps the plate down
         Key {
             id: lockKey
 
             anchors.verticalCenter: keyRow.verticalCenter
-            width: 34
-            height: 44
+            width: Tokens.s(34)
+            height: Tokens.s(44)
             latch: true
             led: true
             lit: root.locked
@@ -70,9 +111,9 @@ Item {
         Item {
             id: knob
 
-            x: lockKey.width + 12
-            width: 46
-            height: 46
+            x: lockKey.width + Tokens.s(12)
+            width: Tokens.s(46)
+            height: Tokens.s(46)
             anchors.verticalCenter: keyRow.verticalCenter
 
             readonly property real angleFor: -60 + root.tab * detent
@@ -91,13 +132,13 @@ Item {
                     required property int index
 
                     x: knob.width / 2 - 1
-                    y: -3
+                    y: -Tokens.s(3)
                     width: 2
-                    height: 5
+                    height: Tokens.s(5)
                     color: index === root.tab ? Colours.hazard : Colours.overlay0
                     transform: Rotation {
                         origin.x: 1
-                        origin.y: knob.height / 2 + 3
+                        origin.y: knob.height / 2 + Tokens.s(3)
                         angle: -60 + index * knob.detent
                     }
                 }
@@ -113,7 +154,7 @@ Item {
                     strokeColor: Colours.edgeStrong
                     strokeWidth: 1.2
                     PathPolyline {
-                        path: Geom.hex(23, 23, 19)
+                        path: Geom.hex(knob.width / 2, knob.height / 2, Tokens.sf(19))
                     }
                 }
                 ShapePath {
@@ -121,17 +162,17 @@ Item {
                     strokeColor: Colours.edge
                     strokeWidth: 1
                     PathPolyline {
-                        path: Geom.hex(23, 23, 11)
+                        path: Geom.hex(knob.width / 2, knob.height / 2, Tokens.sf(11))
                     }
                 }
                 // the pointer
                 ShapePath {
                     strokeColor: Colours.hazard
-                    strokeWidth: 3
+                    strokeWidth: Tokens.s(3)
                     capStyle: ShapePath.FlatCap
                     fillColor: "transparent"
                     PathPolyline {
-                        path: [Qt.point(23, 5), Qt.point(23, 16)]
+                        path: [Qt.point(knob.width / 2, Tokens.sf(5)), Qt.point(knob.width / 2, Tokens.sf(16))]
                     }
                 }
             }
@@ -145,11 +186,13 @@ Item {
             id: keyRow
 
             anchors.left: knob.right
-            anchors.leftMargin: 18
+            anchors.leftMargin: Tokens.s(18)
             y: 2
-            spacing: 8
+            spacing: root.keyGap
 
             Repeater {
+                id: keys
+
                 model: root.pages
 
                 Key {
@@ -157,34 +200,42 @@ Item {
 
                     required property var modelData
                     required property int index
+                    // what its number and legend take
+                    readonly property real need: legend.x + Math.ceil(legend.natural) + 1
 
-                    width: root.keyWidth
-                    height: 44
+                    width: root.keyWidths[index] ?? root.keyWidth
+                    height: Tokens.s(44)
                     latch: true
                     led: true
                     lit: index === root.tab
                     onClicked: root.tabRequested(index)
 
                     Txt {
+                        id: num
+
                         anchors.left: parent.left
-                        anchors.leftMargin: 12
+                        anchors.leftMargin: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: 3 + key.travel
+                        anchors.verticalCenterOffset: Tokens.s(3) + key.travel
                         text: "0" + (key.index + 1)
                         color: key.lit ? Colours.hazard : Colours.engraving
                         font.pixelSize: Tokens.font.small
                         font.weight: Font.Bold
                     }
-                    Txt {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 30
+                    FitTxt {
+                        id: legend
+
+                        // clear of the number, whatever its size
+                        x: Math.max(Tokens.s(30), num.x + num.implicitWidth + Tokens.s(3))
+                        room: key.width - x - 1
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: 3 + key.travel
+                        anchors.verticalCenterOffset: Tokens.s(3) + key.travel
                         text: key.modelData.name
                         label: true
-                        font.letterSpacing: 0.6
+                        tracking: 0.6
+                        least: 0
                         color: key.lit ? Colours.bright : key.hovered ? Colours.text : Colours.label
-                        font.pixelSize: Tokens.font.small
+                        px: Tokens.font.small
                     }
                 }
             }
@@ -195,7 +246,7 @@ Item {
             id: rail
 
             x: keyRow.x
-            y: keyRow.y + 50
+            y: keyRow.y + Tokens.s(50)
             width: keyRow.width
             height: 2
             color: Colours.surface1
@@ -203,14 +254,17 @@ Item {
         Rectangle {
             id: carriage
 
-            readonly property real target: keyRow.x + root.tab * (root.keyWidth + 8) + 12
+            readonly property real target: keyRow.x + (root.keyStarts[root.tab] ?? 0) + Tokens.s(12)
             x: target
             y: rail.y - 1
-            width: root.keyWidth - 24
-            height: 4
+            width: (root.keyWidths[root.tab] ?? root.keyWidth) - Tokens.s(12) * 2
+            height: Tokens.s(4)
             color: Colours.accent
 
             Behavior on x {
+                Glide {}
+            }
+            Behavior on width {
                 Glide {}
             }
         }
@@ -223,8 +277,8 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: keyRow.verticalCenter
             visible: root.terminal
-            width: 34
-            height: 44
+            width: Tokens.s(34)
+            height: Tokens.s(44)
             latch: true
             led: true
             lamp: Colours.coolant
@@ -235,25 +289,33 @@ Item {
         }
 
         Column {
-            anchors.right: termKey.visible ? termKey.left : parent.right
-            anchors.rightMargin: termKey.visible ? 12 : 0
-            anchors.verticalCenter: keyRow.verticalCenter
-            spacing: 3
+            id: station
 
-            Txt {
+            // what the legend may take: its place, less the key and a
+            // gap from the selector
+            readonly property real room: root.legendWidth - (termKey.visible ? termKey.width + anchors.rightMargin : 0) - Tokens.s(8)
+
+            anchors.right: termKey.visible ? termKey.left : parent.right
+            anchors.rightMargin: termKey.visible ? Tokens.s(12) : 0
+            anchors.verticalCenter: keyRow.verticalCenter
+            spacing: Tokens.s(3)
+
+            FitTxt {
                 anchors.right: parent.right
+                room: station.room
                 text: "AUX CONSOLE"
                 label: true
                 color: Colours.text
-                font.letterSpacing: Tokens.font.trackingWide
+                tracking: Tokens.font.trackingWide
             }
-            Txt {
+            FitTxt {
                 anchors.right: parent.right
+                room: station.room
                 // (the unit's name gives way to the terminal's key)
                 text: (termKey.visible ? "" : Config.plant.unitName + "  //  ") + (root.tab + 1) + " OF " + root.pages.length
                 label: true
                 color: Colours.engraving
-                font.pixelSize: Tokens.font.tiny
+                px: Tokens.font.tiny
             }
         }
     }
@@ -262,9 +324,9 @@ Item {
     Item {
         id: viewport
 
-        y: header.height + 14
+        y: header.height + Tokens.s(14)
         width: root.pageWidth
-        height: root.currentPage?.implicitHeight ?? 300
+        height: root.currentPage?.implicitHeight ?? Tokens.s(300)
         clip: true
 
         Behavior on height {

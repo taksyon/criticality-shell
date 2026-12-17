@@ -48,7 +48,7 @@ Item {
         restoreMode: Binding.RestoreNone
     }
     readonly property int dayNum: Math.floor(now.getTime() / 86400000)
-    readonly property real gap: 8
+    readonly property real gap: Tokens.s(8)
 
     // the TLD is exchanged quarterly: issued at the start of the quarter,
     // read out at the start of the next
@@ -273,19 +273,19 @@ Item {
             Panel {
                 id: creds
 
-                width: 560
+                width: Tokens.s(560)
                 height: Math.max(implicitHeight, station.implicitHeight)
                 title: "Operator Credentials"
                 tag: root.supervisor ? "SHIFT SUPERVISOR" : "REACTOR OPERATOR"
                 accent: Colours.coolant
 
                 Column {
-                    width: 532
-                    spacing: 12
+                    width: parent.width
+                    spacing: Tokens.s(12)
 
                     OperatorBadge {
                         width: parent.width
-                        height: 96
+                        height: Tokens.s(96)
                     }
                     Divider {
                         width: parent.width
@@ -293,53 +293,53 @@ Item {
                     Grid {
                         width: parent.width
                         columns: 3
-                        columnSpacing: 18
-                        rowSpacing: 10
+                        columnSpacing: Tokens.s(18)
+                        rowSpacing: Tokens.s(10)
 
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "BADGE NO."
                             value: "CR-" + (root.uid || "----") + "-" + String(root.seed % 1000).padStart(3, "0")
                             colour: Colours.coolant
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "CLEARANCE"
                             value: root.supervisor ? "LEVEL 3 · SRO" : "LEVEL 1 · RO"
                             colour: root.supervisor ? Colours.hazard : Colours.text
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "STATION"
                             value: hostFile.text().trim().toUpperCase()
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "SESSION"
                             value: ((Quickshell.env("XDG_SESSION_TYPE") ?? "") + " · " + (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "")).toUpperCase()
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "SHELL"
                             value: (Quickshell.env("SHELL") ?? "").replace(/.*\//, "")
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "KERNEL"
                             value: root.kernel
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "ON SHIFT SINCE"
                             value: Qt.formatTime(new Date(root.now.getTime() - Plant.monitor.uptime * 1000), Time.twentyFour ? "HH:mm" : "h:mm AP")
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "TIME ON SHIFT"
                             value: Time.duration(Plant.monitor.uptime)
                         }
                         Field {
-                            width: 165
+                            width: Tokens.s(165)
                             name: "CREW"
                             // a five-crew rotation, turning over weekly
                             value: "SHIFT " + "ABCDE"[Math.floor(root.dayNum / 7) % 5]
@@ -351,15 +351,15 @@ Item {
             Panel {
                 id: station
 
-                width: 900 - 560 - root.gap
+                width: root.width - creds.width - root.gap
                 height: creds.height
                 title: "Station Equipment"
                 tag: "INVENTORY"
                 accent: Colours.ion
 
                 Column {
-                    width: station.width - 28
-                    spacing: 5
+                    width: parent.width
+                    spacing: Tokens.s(5)
 
                     // (by count: a new list as the model would build every
                     // row again each time the memory figures move)
@@ -387,8 +387,8 @@ Item {
                             Txt {
                                 id: value
 
-                                x: 74
-                                width: parent.width - x - (extra.text ? extra.implicitWidth + 8 : 0)
+                                x: Tokens.s(74)
+                                width: parent.width - x - (extra.text ? extra.implicitWidth + Tokens.s(8) : 0)
                                 text: spec.modelData[1]
                                 color: Colours.text
                                 font.pixelSize: Tokens.font.tiny
@@ -411,7 +411,7 @@ Item {
                     // fastfetch signs off with the terminal's colours; this
                     // is the scheme's
                     Grid {
-                        topPadding: 4
+                        topPadding: Tokens.s(4)
                         columns: 8
                         spacing: 0
 
@@ -421,8 +421,8 @@ Item {
                             Rectangle {
                                 required property color modelData
 
-                                width: 22
-                                height: 10
+                                width: Tokens.s(22)
+                                height: Tokens.s(10)
                                 color: modelData
                             }
                         }
@@ -438,32 +438,33 @@ Item {
             Panel {
                 id: dosimetry
 
-                width: 560
+                width: Tokens.s(560)
                 height: Math.max(implicitHeight, access.implicitHeight)
                 title: "Dosimetry"
                 tag: "TLD · EPD"
                 accent: Colours.uranium
 
                 Row {
-                    spacing: 22
+                    width: parent.width
+                    spacing: Tokens.s(22)
 
                     // the TLD: how long until it's swapped
                     Column {
-                        spacing: 8
+                        spacing: Tokens.s(8)
 
                         Display {
-                            padX: 12
-                            padY: 8
+                            padX: Tokens.s(12)
+                            padY: Tokens.s(8)
 
                             Row {
-                                spacing: 8
+                                spacing: Tokens.s(8)
 
                                 SevenSegment {
-                                    height: 46
+                                    height: Tokens.s(46)
                                     width: implicitWidth
                                     text: String(root.tldDays).padStart(2, " ")
                                     color: Colours.lit(root.dueColour(root.tldDays))
-                                    glow: 9
+                                    glow: Tokens.s(9)
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -489,7 +490,7 @@ Item {
                             colour: Colours.coolant
                         }
                         Row {
-                            spacing: 18
+                            spacing: Tokens.s(18)
 
                             Field {
                                 name: "ISSUED"
@@ -505,11 +506,11 @@ Item {
 
                     // the dose: this shift (the EPD), and the year so far
                     Column {
-                        width: 560 - 28 - 22 - 210
-                        spacing: 10
+                        width: parent.width - Tokens.s(22) - Tokens.s(210)
+                        spacing: Tokens.s(10)
 
                         Row {
-                            spacing: 24
+                            spacing: Tokens.s(24)
 
                             Field {
                                 name: "SHIFT DOSE · EPD"
@@ -525,7 +526,7 @@ Item {
 
                         Column {
                             width: parent.width
-                            spacing: 5
+                            spacing: Tokens.s(5)
 
                             Row {
                                 width: parent.width
@@ -548,7 +549,7 @@ Item {
                             }
                             RodBar {
                                 width: parent.width
-                                height: 10
+                                height: Tokens.s(10)
                                 cells: 40
                                 value: root.ytdDose / Radiation.annualLimit
                                 colour: root.ytdDose > Radiation.annualLimit * 0.8 ? Colours.accent : root.ytdDose > Radiation.annualLimit * 0.5 ? Colours.hazard : Colours.uranium
@@ -577,20 +578,22 @@ Item {
             Panel {
                 id: access
 
-                width: 900 - 560 - root.gap
+                width: root.width - dosimetry.width - root.gap
                 height: dosimetry.height
                 title: "Zone Access"
                 tag: "KEYCARD " + (root.uid || "----")
                 accent: Colours.hazard
 
                 Column {
-                    width: access.width - 28
-                    spacing: 10
+                    id: keycard
+
+                    width: parent.width
+                    spacing: Tokens.s(10)
 
                     Grid {
                         columns: 2
-                        columnSpacing: 6
-                        rowSpacing: 6
+                        columnSpacing: Tokens.s(6)
+                        rowSpacing: Tokens.s(6)
 
                         Repeater {
                             model: root.zones
@@ -601,23 +604,23 @@ Item {
                                 required property var modelData
                                 readonly property bool granted: root.groups.includes(modelData.group)
 
-                                width: (access.width - 28 - 6) / 2
-                                height: 30
+                                width: Math.floor((keycard.width - Tokens.s(6)) / 2)
+                                height: Tokens.s(30)
                                 color: granted ? Colours.lampFill(Colours.coolant) : "transparent"
                                 border.color: granted ? Colours.alpha(Colours.coolant, 0.7) : Colours.edge
                                 border.width: 1
 
                                 Icon {
-                                    x: 8
+                                    x: Tokens.s(8)
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: zone.modelData.icon
                                     size: 15
                                     color: zone.granted ? Colours.coolant : Colours.engraving
                                 }
                                 Txt {
-                                    x: 30
+                                    x: Tokens.s(30)
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 36
+                                    width: parent.width - Tokens.s(36)
                                     elide: Text.ElideRight
                                     text: zone.modelData.name
                                     label: true
@@ -635,18 +638,18 @@ Item {
 
                     // the console keys
                     Row {
-                        spacing: 6
+                        spacing: Tokens.s(6)
 
                         Key {
-                            width: 46
-                            height: 40
+                            width: Tokens.s(46)
+                            height: Tokens.s(40)
                             icon: "lock"
                             iconSize: 18
                             onClicked: Session.lock()
                         }
                         HoldButton {
-                            width: access.width - 28 - 6 - 46
-                            height: 40
+                            width: keycard.width - Tokens.s(6) - Tokens.s(46)
+                            height: Tokens.s(40)
                             label: "END SHIFT"
                             detail: "LOG OUT · HOLD"
                             icon: "logout"

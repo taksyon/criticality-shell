@@ -56,7 +56,7 @@ Item {
     // for a readable channel per core, when the cores get channels
     readonly property real cpuHeight: {
         const n = Plant.monitor.coreUsage.length;
-        return n > 0 && n <= 12 ? Math.max(92, n * (Tokens.font.tiny + 4) + (n - 1) * 2) : 92;
+        return n > 0 && n <= 12 ? Math.max(Tokens.s(92), n * (Tokens.font.tiny + 4) + (n - 1) * 2) : Tokens.s(92);
     }
     readonly property real netPeak: Math.max(64 * 1024, ...rxHistory, ...txHistory) * 1.15
 
@@ -110,21 +110,20 @@ Item {
         property list<real> samples
 
         width: parent?.width ?? 0
-        spacing: 3
-        topPadding: 4
+        spacing: Tokens.s(3)
+        topPadding: Tokens.s(4)
 
         Item {
             width: parent.width
             height: Tokens.font.small + 4
 
-            Txt {
-                width: parent.width - traceValue.implicitWidth - 10
+            FitTxt {
+                room: parent.width - traceValue.implicitWidth - Tokens.s(10)
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.title
-                elide: Text.ElideRight
                 label: true
                 color: parent.parent.colour
-                font.pixelSize: Tokens.font.tiny
+                px: Tokens.font.tiny
             }
             Txt {
                 id: traceValue
@@ -139,7 +138,7 @@ Item {
         }
         StripChart {
             width: parent.width
-            height: 36
+            height: Tokens.s(36)
             capacity: parent.capacity
             lo: 0
             hi: 1
@@ -159,20 +158,19 @@ Item {
         property color valueColour: Colours.coolant
         property color titleColour: valueColour
 
-        spacing: 8
+        spacing: Tokens.s(8)
 
         Item {
             width: parent.width
             height: Tokens.font.small + 6
 
-            Txt {
-                width: parent.width - sectionValue.implicitWidth - 10
+            FitTxt {
+                room: parent.width - sectionValue.implicitWidth - Tokens.s(10)
                 anchors.verticalCenter: parent.verticalCenter
                 text: parent.parent.title
-                elide: Text.ElideRight
                 label: true
                 color: parent.parent.titleColour
-                font.pixelSize: Tokens.font.tiny
+                px: Tokens.font.tiny
             }
             Txt {
                 id: sectionValue
@@ -196,13 +194,13 @@ Item {
         accent: Plant.regimeColour
 
         Column {
-            width: root.width - 28
-            spacing: 14
+            width: parent.width
+            spacing: Tokens.s(14)
 
             // ---- dials ------------------------------------------------
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 10
+                spacing: Tokens.s(10)
 
                 Dial {
                     value: Plant.power * 100
@@ -276,7 +274,7 @@ Item {
             // ---- cores and flux ---------------------------------------
             Row {
                 width: parent.width
-                spacing: 24
+                spacing: Tokens.s(24)
 
                 // Up to 12 cores, each core gets its own channel on a
                 // multichannel recorder: its load over time, one strip per
@@ -290,7 +288,7 @@ Item {
                     readonly property bool channels: count > 0 && count <= 12
                     readonly property real channelHeight: (root.cpuHeight - (count - 1) * 2) / Math.max(1, count)
 
-                    width: (parent.width - 24) / 2
+                    width: Math.floor((parent.width - Tokens.s(24)) / 2)
                     title: "FUEL ASSEMBLIES · " + Plant.monitor.coreCount + " CORES"
                     value: Plant.monitor.cpuFrequency > 0 ? (Plant.monitor.cpuFrequency / 1000).toFixed(2) + " GHz" : ""
 
@@ -326,8 +324,8 @@ Item {
                                     font.letterSpacing: 0.5
                                 }
                                 StripChart {
-                                    x: channelName.width + 6
-                                    width: parent.width - x - channelLoad.width - 8
+                                    x: channelName.width + Tokens.s(6)
+                                    width: parent.width - x - channelLoad.width - Tokens.s(8)
                                     height: parent.height
                                     capacity: Plant.fluxCapacity
                                     lo: 0
@@ -361,11 +359,11 @@ Item {
                     Row {
                         id: rods
 
-                        readonly property real rodWidth: Math.max(4, Math.min(24, (width - cores.count * 3) / Math.max(1, cores.count)))
+                        readonly property real rodWidth: Math.max(Tokens.s(4), Math.min(Tokens.s(24), (width - cores.count * spacing) / Math.max(1, cores.count)))
 
                         visible: !cores.channels
                         width: parent.width
-                        spacing: 3
+                        spacing: Tokens.s(3)
                         height: root.cpuHeight
 
                         Repeater {
@@ -374,12 +372,12 @@ Item {
                             Column {
                                 required property int index
 
-                                spacing: 3
+                                spacing: Tokens.s(3)
 
                                 RodBar {
                                     vertical: true
                                     width: rods.rodWidth
-                                    height: rods.height - 3 - rodLabel.height
+                                    height: rods.height - Tokens.s(3) - rodLabel.height
                                     cells: 12
                                     gap: 1
                                     value: cores.load[index] ?? 0
@@ -401,7 +399,7 @@ Item {
                 }
 
                 Section {
-                    width: (parent.width - 24) / 2
+                    width: Math.floor((parent.width - Tokens.s(24)) / 2)
                     title: "NEUTRON FLUX · CPU"
                     value: (Plant.power * 100).toFixed(1) + " %"
 
@@ -427,17 +425,17 @@ Item {
             // ---- network, storage, gpus -------------------------------
             Row {
                 width: parent.width
-                spacing: 24
+                spacing: Tokens.s(24)
 
                 Section {
-                    width: 300
+                    width: Tokens.s(300)
                     title: "COOLANT LOOP · NETWORK"
                     value: "▼ " + root.bytes(tele.rxRate) + "/s"
                     valueColour: root.rxColour
 
                     StripChart {
                         width: parent.width
-                        height: 40
+                        height: Tokens.s(40)
                         capacity: root.historyLength
                         lo: 0
                         hi: root.netPeak
@@ -469,7 +467,7 @@ Item {
                     }
                     StripChart {
                         width: parent.width
-                        height: 40
+                        height: Tokens.s(40)
                         capacity: root.historyLength
                         lo: 0
                         hi: root.netPeak
@@ -497,8 +495,8 @@ Item {
                             color: Network.connected ? root.rxColour : Colours.engraving
                         }
                         Txt {
-                            x: linkIcon.width + 6
-                            width: parent.width - x - linkState.implicitWidth - 8
+                            x: linkIcon.width + Tokens.s(6)
+                            width: parent.width - x - linkState.implicitWidth - Tokens.s(8)
                             anchors.verticalCenter: parent.verticalCenter
                             text: Network.connected ? (Network.name || "Connected") : "No link"
                             elide: Text.ElideRight
@@ -519,7 +517,7 @@ Item {
                     }
                     RodBar {
                         width: parent.width
-                        height: 6
+                        height: Tokens.s(6)
                         cells: 30
                         value: !Network.connected ? 0 : Network.ethernet ? 1 : Network.strength
                         colour: root.rxColour
@@ -528,15 +526,19 @@ Item {
                         width: parent.width
                         height: Tokens.font.small + 2
 
-                        Txt {
+                        FitTxt {
+                            room: parent.width - netPeak.implicitWidth - Tokens.s(8)
                             anchors.verticalCenter: parent.verticalCenter
                             text: "▼ " + root.bytes(tele.rxTotal) + "  ▲ " + root.bytes(tele.txTotal)
                             label: true
-                            font.capitalization: Font.MixedCase
-                            font.pixelSize: Tokens.font.tiny
-                            font.letterSpacing: 0.5
+                            caps: false
+                            px: Tokens.font.tiny
+                            tracking: 0.5
+                            least: 0
                         }
                         Txt {
+                            id: netPeak
+
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             text: "PEAK " + root.bytes(Math.max(0, ...root.rxHistory, ...root.txHistory)) + "/s"
@@ -550,7 +552,7 @@ Item {
                 }
 
                 Section {
-                    width: 270
+                    width: Tokens.s(270)
                     title: "CONTAINMENT · STORAGE"
                     value: tele.disks.length + (tele.disks.length === 1 ? " VOLUME" : " VOLUMES")
                     valueColour: root.diskColour
@@ -564,21 +566,24 @@ Item {
                             required property var modelData
                             readonly property real share: modelData.size > 0 ? modelData.used / modelData.size : 0
 
-                            width: 270
-                            spacing: 3
+                            width: parent.width
+                            spacing: Tokens.s(3)
 
                             Item {
                                 width: parent.width
                                 height: Tokens.font.small + 4
 
                                 Txt {
-                                    width: 150
+                                    // (gives way to the figures beside it)
+                                    width: Math.min(Tokens.s(150), parent.width - diskUse.implicitWidth - Tokens.s(8))
                                     elide: Text.ElideMiddle
                                     text: disk.modelData.mount
                                     color: Colours.text
                                     font.pixelSize: Tokens.font.small
                                 }
                                 Txt {
+                                    id: diskUse
+
                                     anchors.right: parent.right
                                     text: root.bytes(disk.modelData.used) + " / " + root.bytes(disk.modelData.size)
                                     label: true
@@ -588,7 +593,7 @@ Item {
                             }
                             RodBar {
                                 width: parent.width
-                                height: 6
+                                height: Tokens.s(6)
                                 cells: 30
                                 value: disk.share
                                 colour: disk.share > 0.9 ? Colours.accent : root.diskColour
@@ -609,21 +614,20 @@ Item {
                         readonly property color tone: !present ? Colours.uranium : charging || full ? Colours.coolant : level < 0.15 ? Colours.accent : level < 0.3 ? Colours.hazard : Colours.uranium
 
                         width: parent.width
-                        spacing: 3
-                        topPadding: 4
+                        spacing: Tokens.s(3)
+                        topPadding: Tokens.s(4)
 
                         Item {
                             width: parent.width
                             height: Tokens.font.small + 4
 
-                            Txt {
-                                width: parent.width - batteryLevel.implicitWidth - 10
+                            FitTxt {
+                                room: parent.width - batteryLevel.implicitWidth - Tokens.s(10)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: battery.present ? "STATION BATTERY" : "STATION BATTERY · NONE"
-                                elide: Text.ElideRight
                                 label: true
                                 color: battery.tone
-                                font.pixelSize: Tokens.font.tiny
+                                px: Tokens.font.tiny
                             }
                             Txt {
                                 id: batteryLevel
@@ -639,7 +643,7 @@ Item {
                         RodBar {
                             visible: battery.present
                             width: parent.width
-                            height: 6
+                            height: Tokens.s(6)
                             cells: 30
                             value: battery.level
                             colour: battery.tone
@@ -678,7 +682,7 @@ Item {
                 }
 
                 Section {
-                    width: parent.width - 300 - 270 - 48
+                    width: parent.width - Tokens.s(300) - Tokens.s(270) - Tokens.s(24) * 2
                     title: "AUX TURBINES · GPU"
                     value: tele.gpus.length ? "" : "NONE"
                     valueColour: Colours.label
@@ -700,7 +704,7 @@ Item {
                             readonly property real vram: hasVram ? unit.vramUsed / unit.vramTotal : 0
 
                             width: parent.width
-                            spacing: 3
+                            spacing: Tokens.s(3)
 
                             Item {
                                 width: parent.width
@@ -708,15 +712,15 @@ Item {
 
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 6
-                                    height: 6
+                                    width: Tokens.s(6)
+                                    height: Tokens.s(6)
                                     rotation: 45
                                     color: gpuRow.on ? Colours.uranium : Colours.surface2
                                 }
                                 Txt {
                                     id: bayName
 
-                                    x: 14
+                                    x: Tokens.s(14)
                                     text: gpuRow.bay
                                     label: true
                                     color: gpuRow.unit ? root.gpuColour : Colours.engraving
@@ -724,8 +728,8 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Txt {
-                                    x: bayName.x + bayName.implicitWidth + 8
-                                    width: parent.width - x - bayState.implicitWidth - 8
+                                    x: bayName.x + bayName.implicitWidth + Tokens.s(8)
+                                    width: parent.width - x - bayState.implicitWidth - Tokens.s(8)
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !!gpuRow.unit
                                     text: gpuRow.unit?.name ?? ""
@@ -748,7 +752,7 @@ Item {
                             RodBar {
                                 visible: !!gpuRow.unit
                                 width: parent.width
-                                height: 6
+                                height: Tokens.s(6)
                                 cells: 24
                                 value: gpuRow.vram
                                 colour: root.gpuColour
@@ -758,8 +762,8 @@ Item {
                             HazardStripes {
                                 visible: !gpuRow.unit
                                 width: parent.width
-                                height: 6
-                                stripe: 5
+                                height: Tokens.s(6)
+                                stripe: Tokens.s(5)
                                 colour: Colours.surface2
                                 opacity: 0.8
                             }

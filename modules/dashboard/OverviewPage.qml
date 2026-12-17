@@ -59,65 +59,67 @@ Item {
         id: column
 
         width: parent.width
-        spacing: 8
+        spacing: Tokens.s(8)
 
         // ---- row 1: shift, calendar, core --------------------------------
         Row {
             id: row1
 
-            spacing: 8
+            spacing: Tokens.s(8)
             height: Math.max(shift.implicitHeight, cal.implicitHeight, core.implicitHeight)
 
             Panel {
                 id: shift
 
-                width: 290
+                width: Tokens.s(290)
                 height: parent.height
                 title: "Shift"
                 tag: "ON DUTY"
                 accent: Colours.accent
 
                 Column {
-                    width: 262
-                    spacing: 10
+                    width: parent.width
+                    spacing: Tokens.s(10)
 
                     Display {
-                        padX: 12
-                        padY: 9
+                        padX: Tokens.s(12)
+                        padY: Tokens.s(9)
 
                         Row {
-                            spacing: 8
+                            spacing: Tokens.s(8)
 
                             SevenSegment {
-                                height: 54
+                                height: Tokens.s(54)
                                 width: implicitWidth
                                 text: Time.hours + ":" + Time.minutes
                                 color: Colours.displayAccent
-                                glow: 11
+                                glow: Tokens.s(11)
                             }
                             SevenSegment {
                                 anchors.bottom: parent.bottom
-                                height: 26
+                                height: Tokens.s(26)
                                 width: implicitWidth
                                 text: Time.seconds
                                 color: Colours.displayHazard
-                                glow: 6
+                                glow: Tokens.s(6)
                             }
                         }
                     }
-                    Txt {
+                    // (a long day and month close up to fit the plate)
+                    FitTxt {
+                        room: parent.width
                         text: Time.format("dddd  dd  MMMM  yyyy")
                         label: true
                         color: Colours.text
-                        font.letterSpacing: 2.6
+                        tracking: 2.6
                     }
                     Divider {
                         width: parent.width
                     }
                     Grid {
                         columns: 2
-                        columnSpacing: 26
-                        rowSpacing: 8
+                        columnSpacing: Tokens.s(26)
+                        rowSpacing: Tokens.s(8)
 
                         Field {
                             name: "OPERATOR"
@@ -152,7 +154,7 @@ Item {
                 readonly property var marks: Agenda.counts(Agenda.today.getFullYear(), Agenda.today.getMonth())
                 readonly property var next: Agenda.upcoming[0] ?? null
 
-                width: 270
+                width: Tokens.s(270)
                 height: parent.height
                 title: Qt.formatDate(today, "MMMM")
                 tag: String(today.getFullYear())
@@ -174,8 +176,8 @@ Item {
                             required property string modelData
                             required property int index
 
-                            width: 32
-                            height: 16
+                            width: Tokens.s(32)
+                            height: Tokens.s(16)
                             horizontalAlignment: Text.AlignHCenter
                             text: modelData
                             label: true
@@ -195,15 +197,15 @@ Item {
                             readonly property bool inMonth: day >= 1 && day <= cal.days
                             readonly property bool isToday: inMonth && day === cal.today.getDate()
 
-                            width: 32
-                            height: 20
+                            width: Tokens.s(32)
+                            height: Tokens.s(20)
                             visible: index < Math.ceil((cal.lead + cal.days) / 7) * 7
 
                             CutBox {
                                 anchors.fill: parent
                                 visible: cell.isToday
-                                tr: 5
-                                bl: 5
+                                tr: Tokens.s(5)
+                                bl: Tokens.s(5)
                                 color: Colours.lampFill(Colours.accent)
                                 borderColor: Colours.accent
                             }
@@ -219,8 +221,8 @@ Item {
                             Rectangle {
                                 visible: cell.inMonth && (cal.marks[cell.day] ?? 0) > 0
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                y: parent.height - 3
-                                width: 10
+                                y: parent.height - Tokens.s(3)
+                                width: Tokens.s(10)
                                 height: 2
                                 color: cell.isToday ? Colours.bright : Colours.hazard
                             }
@@ -228,8 +230,8 @@ Item {
                             CutBox {
                                 anchors.fill: parent
                                 visible: dayMouse.containsMouse && !cell.isToday
-                                tr: 5
-                                bl: 5
+                                tr: Tokens.s(5)
+                                bl: Tokens.s(5)
                                 color: Colours.alpha(Colours.hazard, 0.08)
                                 borderColor: Colours.alpha(Colours.hazard, 0.6)
                             }
@@ -248,8 +250,8 @@ Item {
                 // the next entry due
                 Txt {
                     visible: !!cal.next
-                    y: calGrid.height + 8
-                    width: 238
+                    y: calGrid.height + Tokens.s(8)
+                    width: Math.min(Tokens.s(238), parent.width)
                     elide: Text.ElideRight
                     text: cal.next ? "▸ " + (Agenda.key(cal.next.date) === Agenda.todayKey ? "TODAY" : Qt.formatDate(cal.next.date, "ddd d").toUpperCase()) + (cal.next.entry.time ? " " + Agenda.showTime(cal.next.entry.time) : "") + "  " + cal.next.entry.title : ""
                     color: Colours.label
@@ -260,27 +262,31 @@ Item {
             Panel {
                 id: core
 
-                width: 324
+                width: root.width - shift.width - cal.width - row1.spacing * 2
                 height: parent.height
                 title: "Core"
                 tag: Plant.regimeName
                 accent: Plant.regimeColour
 
                 Row {
-                    width: 296
-                    spacing: 14
+                    id: coreRow
+
+                    width: parent.width
+                    spacing: Tokens.s(14)
 
                     CoreView {
+                        id: coreView
+
                         fluid: true
-                        width: 108
-                        height: 108
+                        width: Tokens.s(108)
+                        height: Tokens.s(108)
                         activity: Plant.activity
                         scram: Plant.overTemp
                     }
 
                     Column {
-                        width: 174
-                        spacing: 6
+                        width: coreRow.width - coreView.width - coreRow.spacing
+                        spacing: Tokens.s(6)
 
                         Row {
                             spacing: 2
@@ -298,7 +304,7 @@ Item {
                                 font.pixelSize: Tokens.font.px(11)
                             }
                             Item {
-                                width: 12
+                                width: Tokens.s(12)
                                 height: 1
                             }
                             Txt {
@@ -310,7 +316,7 @@ Item {
                         }
                         RodBar {
                             width: parent.width
-                            height: 6
+                            height: Tokens.s(6)
                             cells: 18
                             value: Plant.power
                             colour: Plant.regimeColour
@@ -336,7 +342,9 @@ Item {
 
         // ---- row 2: media, weather ---------------------------------------
         Row {
-            spacing: 8
+            id: row2
+
+            spacing: Tokens.s(8)
             height: Math.max(media.implicitHeight, wx.implicitHeight)
 
             Panel {
@@ -344,26 +352,30 @@ Item {
 
                 readonly property var player: Players.active
 
-                width: 560
+                width: Tokens.s(560)
                 height: parent.height
                 title: "Audio Feed"
                 tag: player ? String(player.identity).toUpperCase() : "NO SOURCE"
                 accent: Colours.coolant
 
                 Row {
-                    width: 532
-                    spacing: 14
+                    id: feedRow
+
+                    width: parent.width
+                    spacing: Tokens.s(14)
 
                     ArtWindow {
-                        width: 96
-                        height: 96
-                        cut: 10
+                        id: feedArt
+
+                        width: Tokens.s(96)
+                        height: Tokens.s(96)
+                        cut: Tokens.s(10)
                         source: media.player?.trackArtUrl ?? ""
                     }
 
                     Column {
-                        width: 532 - 96 - 14
-                        spacing: 6
+                        width: feedRow.width - feedArt.width - feedRow.spacing
+                        spacing: Tokens.s(6)
 
                         Txt {
                             width: parent.width
@@ -387,12 +399,12 @@ Item {
                             font.pixelSize: Tokens.font.body
                         }
                         Row {
-                            spacing: 10
+                            spacing: Tokens.s(10)
 
                             RodBar {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 300
-                                height: 6
+                                width: Tokens.s(300)
+                                height: Tokens.s(6)
                                 cells: 40
                                 value: Players.progress
                                 colour: Colours.hazard
@@ -406,11 +418,11 @@ Item {
                             }
                         }
                         Row {
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Key {
-                                width: 40
-                                height: 34
+                                width: Tokens.s(40)
+                                height: Tokens.s(34)
                                 icon: "skip_previous"
                                 enabled: !!media.player?.canGoPrevious
                                 onClicked: {
@@ -419,8 +431,8 @@ Item {
                                 }
                             }
                             Key {
-                                width: 56
-                                height: 34
+                                width: Tokens.s(56)
+                                height: Tokens.s(34)
                                 icon: Players.playing ? "pause" : "play_arrow"
                                 lit: Players.playing
                                 lamp: Colours.coolant
@@ -431,8 +443,8 @@ Item {
                                 }
                             }
                             Key {
-                                width: 40
-                                height: 34
+                                width: Tokens.s(40)
+                                height: Tokens.s(34)
                                 icon: "skip_next"
                                 enabled: !!media.player?.canGoNext
                                 onClicked: {
@@ -451,15 +463,15 @@ Item {
                 readonly property var now: Weather.current
                 readonly property var desc: now ? Weather.describe(now.code, now.isDay) : null
 
-                width: 332
+                width: root.width - media.width - row2.spacing
                 height: parent.height
                 title: "Outside"
                 tag: Weather.place ? Weather.place.toUpperCase() : "—"
                 accent: Colours.ion
 
                 Item {
-                    width: 304
-                    height: 96
+                    width: parent.width
+                    height: Tokens.s(96)
 
                     Icon {
                         id: wxIcon
@@ -473,20 +485,20 @@ Item {
                     Column {
                         visible: !!wx.now
                         anchors.left: wxIcon.right
-                        anchors.leftMargin: 14
+                        anchors.leftMargin: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
+                        spacing: Tokens.s(4)
 
                         Display {
-                            padX: 8
-                            padY: 6
+                            padX: Tokens.s(8)
+                            padY: Tokens.s(6)
 
                             SevenSegment {
-                                height: 38
+                                height: Tokens.s(38)
                                 width: implicitWidth
                                 text: wx.now ? Math.round(wx.now.temp) + "°" : ""
                                 color: Colours.displayCoolant
-                                glow: 8
+                                glow: Tokens.s(8)
                             }
                         }
                         Txt {

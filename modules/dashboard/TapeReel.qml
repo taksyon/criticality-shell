@@ -12,13 +12,13 @@ Item {
     property real fill: 0.5
     property bool running: false
     // tape speed in px a second
-    property real tapeSpeed: 36
+    property real tapeSpeed: Tokens.sf(36)
     property real angle: 0
     readonly property real hubR: width * 0.16
     readonly property real packR: hubR + (width * 0.47 - hubR) * Math.max(0, Math.min(1, fill))
 
-    implicitWidth: 120
-    implicitHeight: 120
+    implicitWidth: Tokens.s(120)
+    implicitHeight: Tokens.s(120)
 
     FrameAnimation {
         running: root.running && root.visible
@@ -47,7 +47,8 @@ Item {
             // winding striations
             ctx.strokeStyle = "rgba(255, 181, 71, 0.07)";
             ctx.lineWidth = 1;
-            for (let rr = root.hubR + 3; rr < r; rr += 3) {
+            const pitch = Tokens.sf(3);
+            for (let rr = root.hubR + pitch; rr < r; rr += pitch) {
                 ctx.beginPath();
                 ctx.arc(c, c, rr, 0, Math.PI * 2);
                 ctx.stroke();
@@ -59,6 +60,8 @@ Item {
     Canvas {
         anchors.fill: parent
         rotation: root.angle
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
         onPaint: {
             const ctx = getContext("2d");
             ctx.reset();
@@ -75,7 +78,7 @@ Item {
             for (let i = 0; i < 3; i++) {
                 const a = i * Math.PI * 2 / 3;
                 const a0 = a - 0.42, a1 = a + 0.42;
-                const r0 = root.hubR + 8, r1 = R - 6;
+                const r0 = root.hubR + Tokens.sf(8), r1 = R - Tokens.sf(6);
                 ctx.beginPath();
                 ctx.moveTo(c + r0 * Math.cos(a0 + 0.12), c + r0 * Math.sin(a0 + 0.12));
                 ctx.lineTo(c + r1 * Math.cos(a0), c + r1 * Math.sin(a0));
@@ -101,9 +104,9 @@ Item {
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = Colours.crust;
-            ctx.fillRect(c - 3, c - root.hubR * 0.7, 6, root.hubR * 1.4);
+            ctx.fillRect(c - Tokens.sf(3), c - root.hubR * 0.7, Tokens.sf(6), root.hubR * 1.4);
             ctx.fillStyle = Colours.hazard;
-            ctx.fillRect(c - 1.5, c - root.hubR + 2, 3, 4);
+            ctx.fillRect(c - Tokens.sf(1.5), c - root.hubR + 2, Tokens.sf(3), Tokens.sf(4));
         }
     }
 }

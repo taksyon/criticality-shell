@@ -20,9 +20,11 @@ Item {
     // +3 VU is the end of the scale; the needle's stop is a little past it
     readonly property real fullScale: 1.413
     readonly property real sweep: 44
-    readonly property real pivotY: height + 20
-    // as big as fits: the legends sit 14 px outside the arc
-    readonly property real scaleR: Math.min(pivotY - 20, (width / 2 - 8) / Math.sin(sweep * Math.PI / 180) - 14)
+    readonly property real pivotY: height + Tokens.s(20)
+    // the legends sit this far outside the arc
+    readonly property real legendOut: Tokens.sf(14)
+    // as big as fits
+    readonly property real scaleR: Math.min(pivotY - Tokens.s(20), (width / 2 - Tokens.s(8)) / Math.sin(sweep * Math.PI / 180) - legendOut)
     function angleFor(ratio: real): real {
         return -sweep + 2 * sweep * Math.min(ratio, 1.55) / fullScale;
     }
@@ -30,13 +32,13 @@ Item {
         return angleFor(Math.pow(10, db / 20));
     }
 
-    implicitWidth: 132
-    implicitHeight: 70
+    implicitWidth: Tokens.s(132)
+    implicitHeight: Tokens.s(70)
 
     CutBox {
         anchors.fill: parent
-        tl: 8
-        tr: 8
+        tl: Tokens.s(8)
+        tr: Tokens.s(8)
         color: Colours.crust
         borderColor: Colours.edgeStrong
     }
@@ -63,6 +65,11 @@ Item {
             anchors.fill: parent
             property color ink: Colours.label
             property color red: Colours.accent
+            // the legends' size and the marks follow the font and UI scales
+            property real legendPx: Tokens.font.px(8)
+            property real ui: Tokens.ui
+            onLegendPxChanged: requestPaint()
+            onUiChanged: requestPaint()
             onInkChanged: requestPaint()
             onRedChanged: requestPaint()
             onWidthChanged: requestPaint()
@@ -79,22 +86,23 @@ Item {
                 ctx.beginPath();
                 ctx.arc(cx, cy, R, rad(root.angleForDb(-20)), rad(root.angleForDb(0)));
                 ctx.stroke();
-                ctx.lineWidth = 3;
+                const band = Tokens.sf(3);
+                ctx.lineWidth = band;
                 ctx.strokeStyle = red;
                 ctx.beginPath();
-                ctx.arc(cx, cy, R + 1, rad(root.angleForDb(0)), rad(root.angleForDb(3)));
+                ctx.arc(cx, cy, R + band / 2 - 0.5, rad(root.angleForDb(0)), rad(root.angleForDb(3)));
                 ctx.stroke();
 
                 // ticks: long on the labelled marks
                 const marks = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
                 const labelled = [-20, -10, -5, -3, 0, 3];
-                ctx.font = "bold 8px '" + Tokens.font.mono + "'";
+                ctx.font = "bold " + legendPx + "px '" + Tokens.font.mono + "'";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 for (const db of marks) {
                     const a = rad(root.angleForDb(db));
                     const long = labelled.includes(db);
-                    const r0 = R + 2, r1 = R + (long ? 7 : 4);
+                    const r0 = R + 2, r1 = R + Tokens.sf(long ? 7 : 4);
                     ctx.strokeStyle = db > 0 ? red : Colours.alpha(ink, 0.8);
                     ctx.lineWidth = db === 0 ? 1.5 : 1;
                     ctx.beginPath();
@@ -103,7 +111,7 @@ Item {
                     ctx.stroke();
                     if (long) {
                         ctx.fillStyle = db > 0 ? red : ink;
-                        const rl = R + 14;
+                        const rl = R + root.legendOut;
                         ctx.fillText(db > 0 ? "+" + db : String(Math.abs(db)), cx + rl * Math.cos(a), cy + rl * Math.sin(a));
                     }
                 }
@@ -117,7 +125,7 @@ Item {
             x: root.width / 2 - 1 - width / 2
             y: root.pivotY - 1 - height
             width: 1.5
-            height: root.scaleR + 8
+            height: root.scaleR + Tokens.s(8)
             antialiasing: true
             transformOrigin: Item.Bottom
             rotation: root.angleFor(root.value)
@@ -133,7 +141,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 16
+            height: Tokens.s(16)
             color: Colours.plateRaised
 
             Rectangle {
@@ -143,7 +151,7 @@ Item {
             }
             Txt {
                 anchors.left: parent.left
-                anchors.leftMargin: 8
+                anchors.leftMargin: Tokens.s(8)
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.channel
                 label: true
@@ -160,10 +168,10 @@ Item {
             // peak lamp
             Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: 9
+                anchors.rightMargin: Tokens.s(9)
                 anchors.verticalCenter: parent.verticalCenter
-                width: 6
-                height: 6
+                width: Tokens.s(6)
+                height: Tokens.s(6)
                 rotation: 45
                 color: root.peak ? Colours.accent : Colours.surface1
                 border.color: root.peak ? Colours.accent : Colours.overlay0

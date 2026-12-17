@@ -10,7 +10,7 @@ Item {
     id: root
 
     property string source
-    property real cut: 14
+    property real cut: Tokens.s(14)
     property color backing: Colours.plate
     readonly property bool hasArt: art.status === Image.Ready
 
@@ -23,18 +23,18 @@ Item {
         anchors.fill: parent
         visible: !root.hasArt
         colour: Colours.alpha(Colours.hazard, 0.12)
-        stripe: 10
+        stripe: Tokens.s(10)
     }
     Txt {
         anchors.centerIn: parent
         visible: !root.hasArt
         // stacked in a small window, one line in a large one
-        text: root.width < 140 ? "NO\nSIGNAL" : "NO SIGNAL"
+        text: root.width < Tokens.s(140) ? "NO\nSIGNAL" : "NO SIGNAL"
         horizontalAlignment: Text.AlignHCenter
         lineHeight: 1.3
         label: true
         color: Colours.engraving
-        font.letterSpacing: root.width < 140 ? Tokens.font.tracking : Tokens.font.trackingWide
+        font.letterSpacing: root.width < Tokens.s(140) ? Tokens.font.tracking : Tokens.font.trackingWide
     }
 
     Image {
