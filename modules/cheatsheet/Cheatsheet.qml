@@ -166,7 +166,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: (parent.height - height) / 2 + (1 - shown) * 24
         width: Math.min(parent.width - Tokens.s(120), Tokens.s(1520))
-        height: Math.min(parent.height - Tokens.s(120), header.height + Math.max(body.contentHeight, Tokens.s(110)) + Tokens.s(58))
+        height: Math.min(parent.height - Tokens.s(120), header.y + header.height + Tokens.s(14) + Math.max(body.contentHeight, Tokens.s(110)) + Tokens.s(24))
         opacity: shown
 
         Component.onCompleted: shown = 1
@@ -195,7 +195,7 @@ PanelWindow {
 
             x: Tokens.s(24)
             y: Tokens.s(20)
-            width: parent.width - Tokens.s(48)
+            width: parent.width - Tokens.s(24) * 2
             height: Tokens.s(64)
 
             Rectangle {
@@ -225,7 +225,7 @@ PanelWindow {
                     }
                     Txt {
                         // gives way to the filter on a narrow card
-                        width: Math.min(implicitWidth, header.width - headRight.width - Tokens.s(16) - Tokens.s(54) - Tokens.s(10) - Tokens.s(14))
+                        width: Math.min(implicitWidth, header.width - headRight.width - Tokens.s(16) - Tokens.s(54) - Tokens.s(10))
                         elide: Text.ElideRight
                         text: "SOP-" + String(Quickshell.env("USER") ?? "").toUpperCase() + "-01  ·  KEY CONTROLS & HAND SIGNALS  ·  KEEP AT DESK"
                         label: true
@@ -371,7 +371,7 @@ PanelWindow {
 
             x: Tokens.s(24)
             y: header.y + header.height + Tokens.s(14)
-            width: parent.width - Tokens.s(48)
+            width: parent.width - Tokens.s(24) * 2
             height: parent.height - y - Tokens.s(24)
             contentWidth: width
             contentHeight: columns.implicitHeight
