@@ -2,7 +2,12 @@
 """Compare the settings window's schema with config/Config.qml.
 
 Every key in Config.qml must have a field in modules/settings/Schema.qml
-with the same default, and the other way round. Exits 1 on a difference.
+with the same default, and the other way round; and
+assets/shell.default.json must hold exactly Config.qml's defaults. Exits 1
+on a difference.
+
+  check-settings.py --write   rewrite assets/shell.default.json from
+                              Config.qml
 """
 import json
 import re
@@ -72,8 +77,28 @@ def schema_keys():
     return keys
 
 
+def nested(keys):
+    """{"a.b": 1} as {"a": {"b": 1}}, in Config.qml's order."""
+    out = {}
+    for key, value in keys.items():
+        o = out
+        parts = key.split(".")
+        for part in parts[:-1]:
+            o = o.setdefault(part, {})
+        o[parts[-1]] = value
+    return out
+
+
 cfg, sch = config_keys(), schema_keys()
+defaults = root / "assets/shell.default.json"
+text = json.dumps(nested(cfg), indent=4, ensure_ascii=False) + "\n"
+if "--write" in sys.argv:
+    defaults.write_text(text)
+    print(f"wrote {defaults.relative_to(root)}")
 bad = 0
+if not defaults.exists() or defaults.read_text() != text:
+    print("assets/shell.default.json is not Config.qml's defaults: run with --write")
+    bad += 1
 for k in sorted(set(cfg) | set(sch)):
     if k not in sch:
         print(f"no field for {k}")

@@ -206,7 +206,9 @@ The shell reads `$XDG_CONFIG_HOME/criticality/shell.json` (or the file named by
 `$CRITICALITY_CONFIG`) and reloads it when it changes. Every key is optional:
 anything you leave out keeps its default. [docs/config.md](docs/config.md)
 explains every option, and the [settings window](#settings) sets each of
-them without the file open; the defaults are:
+them without the file open. [assets/shell.default.json](assets/shell.default.json)
+is the whole file at its defaults, to copy and start from (it is made from
+`config/Config.qml` by `tools/check-settings.py --write`); the defaults are:
 
 ```jsonc
 {

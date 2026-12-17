@@ -1,0 +1,260 @@
+{
+    "appearance": {
+        "scheme": "dark",
+        "font": "DejaVu Sans Mono",
+        "sansFont": "DejaVu Sans",
+        "fontScale": 1,
+        "iconFont": "Material Symbols Sharp",
+        "animationSpeed": 1,
+        "transparency": 0,
+        "blur": true,
+        "animateCore": true,
+        "ambientFps": 20
+    },
+    "border": {
+        "thickness": 8,
+        "rounding": 14,
+        "brackets": true
+    },
+    "bar": {
+        "persistent": true,
+        "width": 52,
+        "entries": [
+            "logo",
+            "workspaces",
+            "activeWindow",
+            "spacer",
+            "tray",
+            "status",
+            "clock",
+            "power"
+        ],
+        "excludedScreens": [],
+        "workspaces": {
+            "shown": 6,
+            "showEmpty": true,
+            "perMonitor": false,
+            "windowPips": true,
+            "specials": true,
+            "spareSpecial": true,
+            "tuckSpecials": true,
+            "specialOrder": [
+                "special"
+            ],
+            "specialSign": true
+        },
+        "activeWindow": {
+            "maxLength": 180
+        },
+        "tray": {
+            "hidden": []
+        },
+        "status": {
+            "alarms": true,
+            "lockKeys": true,
+            "audio": true,
+            "microphone": true,
+            "kbLayout": false,
+            "submap": true,
+            "network": true,
+            "bluetooth": true,
+            "battery": true,
+            "notifications": true
+        },
+        "clock": {
+            "twentyFourHour": true,
+            "showSeconds": true,
+            "showDate": true
+        },
+        "scroll": {
+            "workspaces": true,
+            "volume": true
+        }
+    },
+    "plant": {
+        "interval": 2000,
+        "sensor": "",
+        "tempWarn": 0,
+        "tempMax": 105,
+        "loadWarn": 0.85,
+        "unitName": "UNIT 01",
+        "channels": 8
+    },
+    "alarms": {
+        "enabled": true,
+        "interval": 60,
+        "toast": true,
+        "disabled": [],
+        "diskPercent": 90,
+        "memoryPercent": 92,
+        "journalPriority": 2,
+        "journalMinutes": 15,
+        "journalIgnore": [],
+        "chargerWatts": 0,
+        "flakeLock": "",
+        "flakeInput": "nixpkgs",
+        "flakeDays": 30
+    },
+    "osk": {
+        "enabled": false,
+        "show": "touch",
+        "inputFile": "",
+        "width": 0.5,
+        "layout": "us",
+        "preview": true
+    },
+    "sounds": {
+        "enabled": true,
+        "source": "shell",
+        "volume": 0.5,
+        "muted": [],
+        "horn": 6,
+        "geiger": true,
+        "directory": ""
+    },
+    "session": {
+        "lock": [
+            "loginctl",
+            "lock-session"
+        ],
+        "logout": [
+            "sh",
+            "-c",
+            "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"
+        ],
+        "suspend": [
+            "systemctl",
+            "suspend"
+        ],
+        "hibernate": [
+            "systemctl",
+            "hibernate"
+        ],
+        "reboot": [
+            "systemctl",
+            "reboot"
+        ],
+        "shutdown": [
+            "systemctl",
+            "poweroff"
+        ],
+        "holdMs": 900
+    },
+    "dashboard": {
+        "enabled": true,
+        "showOnHover": true,
+        "swipeDistance": 45,
+        "weather": {
+            "location": "",
+            "fahrenheit": false,
+            "refreshMinutes": 20
+        }
+    },
+    "osd": {
+        "enabled": true,
+        "showOnHover": true,
+        "hideDelay": 900,
+        "brightness": true,
+        "backlight": ""
+    },
+    "wallpaper": {
+        "enabled": true,
+        "directory": "",
+        "colour": ""
+    },
+    "launcher": {
+        "enabled": true,
+        "handle": true,
+        "showOnHover": false,
+        "shown": 7,
+        "terminal": [
+            "xdg-terminal-exec"
+        ],
+        "prefix": [],
+        "vimKeys": false
+    },
+    "controls": {
+        "enabled": true,
+        "showOnHover": true
+    },
+    "recording": {
+        "directory": "",
+        "hardware": true
+    },
+    "notifications": {
+        "enabled": true,
+        "timeout": 6000,
+        "maxPopups": 4,
+        "history": 100,
+        "handle": true
+    },
+    "calculator": {
+        "enabled": true,
+        "handle": true
+    },
+    "calendar": {
+        "enabled": true,
+        "size": 0.5,
+        "reminders": true
+    },
+    "terminal": {
+        "enabled": true,
+        "columns": 80,
+        "rows": 18,
+        "fontSize": 13,
+        "shell": "",
+        "scrollback": 2000
+    },
+    "toasts": {
+        "enabled": true,
+        "timeout": 5000,
+        "charger": true,
+        "audioDevice": true,
+        "silence": true,
+        "keepAwake": true,
+        "powerProfile": true
+    },
+    "battery": {
+        "warnLevels": [
+            20,
+            10,
+            5
+        ],
+        "criticalLevel": 3,
+        "criticalAction": "hibernate",
+        "followPlatformProfile": true
+    },
+    "emoji": {
+        "type": true,
+        "font": ""
+    },
+    "tools": {
+        "enabled": true,
+        "paste": true,
+        "keyNames": {}
+    },
+    "logging": {
+        "enabled": true,
+        "level": "info",
+        "debugCategories": [],
+        "maxSizeKb": 2048,
+        "keep": 3,
+        "heartbeat": 60,
+        "stallSeconds": 5
+    },
+    "lock": {
+        "enabled": true,
+        "beforeSleep": true,
+        "pamService": "",
+        "fingerprint": true,
+        "fingerprintPamService": "",
+        "avatar": "",
+        "consoleScreen": ""
+    },
+    "screenshot": {
+        "directory": "",
+        "autoSave": false,
+        "editor": [],
+        "textLanguages": "eng"
+    }
+}
