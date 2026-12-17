@@ -544,7 +544,9 @@ Item {
             cutStart: Tokens.s(14)
             cutEnd: Tokens.s(8)
             along: chanLoader.height + Tokens.s(14) * 2
-            out: Tokens.s(452) + chanClip.rim
+            // as wide as there's room for between the plate and the
+            // screen's edge (the list gives way: names elide, rods shorten)
+            out: Math.max(Tokens.s(300), Math.min(Tokens.s(452), root.width - (clipper.x + clipper.width) - root.thickness - Tokens.s(10))) + chanClip.rim
             accent: Colours.coolant
 
             // only while it's out: the list holds timers and hover state

@@ -18,9 +18,10 @@ import qs.components
 // click outside or the toggle again.
 //
 // The sections zoom: a two-finger pinch on the card, Ctrl + scroll, or
-// Ctrl with + and - (Ctrl+0 for life size). Everything on them is drawn at
-// the new size, so the columns reflow and the type stays sharp. The zoom
-// is kept in ShellState, so the card comes back as it was left.
+// Ctrl with + and - (Ctrl+0 for life size). Like a browser's pinch, it
+// magnifies round the pointer without laying the card out again; zoomed
+// in, it scrolls both ways. The zoom is kept in ShellState, so the card
+// comes back as it was left.
 //
 // The list is read from $XDG_RUNTIME_DIR/hypr-cheatsheet.json, and re-read
 // whenever it changes:
@@ -43,9 +44,18 @@ PanelWindow {
     // a tab colour per section, round the lamps
     readonly property list<color> tabs: [Colours.accent, Colours.hazard, Colours.coolant, Colours.uranium, Colours.ion, Colours.blue, Colours.peach]
 
-    // the sections' size, in steps of 5% (a pinch would otherwise lay the
-    // card out again on every event)
-    readonly property real zoom: Math.round(ShellState.cheatsheetZoom * 20) / 20
+    // The sections zoom the way a browser's pinch does: the card is
+    // magnified round the pointer, never laid out again. The columns stay
+    // as they were at life size, so nothing moves about. While the fingers
+    // move it is only scaled (smooth); once they rest it is drawn again at
+    // that size, the same picture made sharp.
+    //
+    // `zoom`: the size the sections are drawn at; `gesture`: the size being
+    // zoomed to (0 when not zooming), shown by scaling what's drawn
+    readonly property real zoom: ShellState.cheatsheetZoom
+    property real gesture: 0
+    readonly property real shownZoom: gesture > 0 ? gesture : zoom
+    readonly property real magnify: shownZoom / zoom
 
     function close(): void {
         ShellState.cheatsheetOpen = false;
@@ -62,40 +72,53 @@ PanelWindow {
         return Math.round(n * zoom);
     }
 
-    // A pinch or Ctrl + scroll zooms the way a browser does: while the
-    // fingers move, the card as it is laid out is only magnified, round
-    // the pinch, so it follows them smoothly; once they rest it is laid out
-    // again at the new size (sharp type, reflowed columns).
-    property real gesture: 0 // the zoom being gestured to; 0 when none
-    property point gestureAt: Qt.point(0, 0) // on the card's body
-    readonly property real magnify: gesture > 0 ? gesture / zoom : 1
-
-    function gestureZoom(to: real, at: point): void {
-        if (gesture <= 0)
-            gestureAt = at;
-        gesture = Math.max(0.6, Math.min(2.5, to));
+    // zoom to `to`, keeping the point `at` (on the body) where it is
+    function zoomTo(to: real, at: point): void {
+        const cur = shownZoom;
+        const z = Math.max(0.6, Math.min(3, to));
+        const lx = (body.contentX + at.x - columns.x) / cur;
+        const ly = (body.contentY + at.y) / cur;
+        gesture = z;
+        body.contentX = Math.max(0, Math.min(body.contentWidth - body.width, lx * z - at.x));
+        body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, ly * z - at.y));
         settle.restart();
     }
+    function zoomBy(step: real): void {
+        zoomTo(step === 0 ? 1 : shownZoom + step, Qt.point(body.width / 2, body.height / 2));
+    }
 
+    // the fingers have rested: draw it at that size
     Timer {
         id: settle
 
         interval: 160
         onTriggered: {
-            const to = root.gesture;
+            if (root.gesture <= 0)
+                return;
+            const x = body.contentX, y = body.contentY;
+            ShellState.cheatsheetZoom = root.gesture;
             root.gesture = 0;
-            if (to > 0)
-                root.setZoom(to, root.gestureAt.y);
+            // (where it was: the columns are laid out again at the new
+            // size only on the next frame, so not clamped to the old one)
+            body.contentX = x;
+            body.contentY = y;
+            hold.x = x;
+            hold.y = y;
+            hold.restart();
         }
     }
+    // and again once they have been, in case the view was pulled back
+    Timer {
+        id: hold
 
-    // `at`: the height on the list that stays put (the pinch, the pointer);
-    // the top if none. Only roughly, when the columns reflow.
-    function setZoom(to: real, at = 0): void {
-        const y = Math.max(0, at);
-        const share = (body.contentY + y) / Math.max(1, body.contentHeight);
-        ShellState.cheatsheetZoom = Math.max(0.6, Math.min(2.5, to));
-        Qt.callLater(() => body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, share * body.contentHeight - y)));
+        property real x
+        property real y
+
+        interval: 30
+        onTriggered: {
+            body.contentX = Math.max(0, Math.min(body.contentWidth - body.width, x));
+            body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, y));
+        }
     }
 
     function itemText(sec: var, it: var): string {
@@ -321,11 +344,11 @@ PanelWindow {
                         Keys.onPressed: event => {
                             if (event.modifiers & Qt.ControlModifier) {
                                 if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)
-                                    root.setZoom(root.zoom + 0.1);
+                                    root.zoomBy(0.1);
                                 else if (event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore)
-                                    root.setZoom(root.zoom - 0.1);
+                                    root.zoomBy(-0.1);
                                 else if (event.key === Qt.Key_0)
-                                    root.setZoom(1);
+                                    root.zoomBy(0);
                                 else
                                     return;
                                 event.accepted = true;
@@ -356,10 +379,10 @@ PanelWindow {
                     spacing: Tokens.s(8)
 
                     Txt {
-                        visible: (root.gesture || root.zoom) !== 1
+                        visible: Math.round(root.shownZoom * 100) !== 100
                         anchors.verticalCenter: parent.verticalCenter
                         rightPadding: Tokens.s(6)
-                        text: "ZOOM " + Math.round((root.gesture || root.zoom) * 100) + "%"
+                        text: "ZOOM " + Math.round(root.shownZoom * 100) + "%"
                         label: true
                         color: Colours.hazard
                         font.pixelSize: Tokens.font.tiny
@@ -392,27 +415,29 @@ PanelWindow {
             id: body
 
             readonly property int gap: root.sz(12)
-            // (four at life size on the widest card; more fit zoomed out)
-            readonly property int nCols: Math.max(1, Math.min(8, Math.floor(width / (360 * root.zoom * Tokens.ui))))
-            readonly property real colWidth: (width - (nCols - 1) * gap) / nCols
+            // (as many as fit at life size, four on the widest card: a zoom
+            // only makes them bigger or smaller)
+            readonly property int nCols: Math.max(1, Math.min(8, Math.floor(width / (360 * Tokens.ui))))
+            readonly property real colWidth: (width * root.zoom - (nCols - 1) * gap) / nCols
 
             x: Tokens.s(24)
             y: header.y + header.height + Tokens.s(14)
             width: parent.width - Tokens.s(24) * 2
             height: parent.height - y - Tokens.s(24)
-            contentWidth: width
-            contentHeight: columns.implicitHeight
+            contentWidth: Math.max(width, columns.implicitWidth * root.magnify)
+            contentHeight: columns.implicitHeight * root.magnify
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.AutoFlickIfNeeded
 
             Row {
                 id: columns
 
+                // (zoomed out, it stands in the middle)
+                x: Math.max(0, (body.width - implicitWidth * root.magnify) / 2)
                 spacing: body.gap
-                // magnified round the pinch while a gesture is under way
+                // scaled while a zoom is under way
                 transform: Scale {
-                    origin.x: root.gestureAt.x
-                    origin.y: root.gestureAt.y + body.contentY
                     xScale: root.magnify
                     yScale: root.magnify
                 }
@@ -448,6 +473,15 @@ PanelWindow {
             }
         }
 
+        // and along the foot, when it's zoomed wider than the card
+        Rectangle {
+            visible: body.contentWidth > body.width + 1
+            x: body.x + body.visibleArea.xPosition * body.width
+            y: parent.height - Tokens.s(12)
+            width: body.visibleArea.widthRatio * body.width
+            height: Tokens.s(3)
+            color: Colours.hazard
+        }
         // a scroll position bar down the right edge, when it scrolls
         Rectangle {
             visible: body.contentHeight > body.height
@@ -461,7 +495,7 @@ PanelWindow {
         // ---- zoom: a pinch (touchpad or screen), or Ctrl + scroll ----------
         PinchHandler {
             target: null
-            onScaleChanged: delta => root.gestureZoom((root.gesture || ShellState.cheatsheetZoom) * delta, Qt.point(centroid.position.x - body.x, centroid.position.y - body.y))
+            onScaleChanged: delta => root.zoomTo(root.shownZoom * delta, Qt.point(centroid.position.x - body.x, centroid.position.y - body.y))
         }
         MouseArea {
             anchors.fill: parent
@@ -472,7 +506,7 @@ PanelWindow {
                     return;
                 }
                 // a notch is 10%; a touchpad's finer steps add up to the same
-                root.gestureZoom((root.gesture || ShellState.cheatsheetZoom) * Math.pow(1.1, wheel.angleDelta.y / 120), Qt.point(wheel.x - body.x, wheel.y - body.y));
+                root.zoomTo(root.shownZoom * Math.pow(1.1, wheel.angleDelta.y / 120), Qt.point(wheel.x - body.x, wheel.y - body.y));
             }
         }
     }

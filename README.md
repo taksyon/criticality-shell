@@ -1074,11 +1074,13 @@ bind, its keys or its section; the arrows and Page Up/Down scroll.
 Escape clears the filter, then closes; so does a click outside, or the
 shortcut again.
 
-The sections zoom from 60% to 250%: a two-finger pinch on the card (or a
+The sections zoom from 60% to 300%: a two-finger pinch on the card (or a
 pinch on a touchscreen), Ctrl + scroll, or Ctrl with `+` and `-`; Ctrl+0
-is life size again. They are drawn at the new size, not stretched, so the
-columns reflow and the type stays sharp. The zoom lasts until the shell
-restarts.
+is life size again. Like a browser's pinch, it magnifies round the pointer
+and follows the fingers smoothly, without laying the card out again: the
+columns stay put, and zoomed in, the card scrolls both ways. Once the
+fingers rest, it is drawn again at that size so the type is sharp. The
+zoom lasts until the shell restarts.
 
 Over an open launcher or panel the card goes first: a click outside it, or
 `panels dismiss`, puts only the card away, and the next one the rest.

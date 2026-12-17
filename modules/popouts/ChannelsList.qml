@@ -28,6 +28,40 @@ ColumnLayout {
     // outgrows before the plates do
     readonly property real pidWidth: Math.max(Tokens.s(52), Math.ceil(pidDigits.advanceWidth))
 
+    // the rod track: as long as it can be while the name keeps room for
+    // a dozen letters
+    // (too narrow for one, and there is none: the CPU figure says it)
+    readonly property real rodWidth: Math.min(Tokens.s(84), width - Tokens.s(18) - pidWidth - Tokens.s(8) * 5 - Tokens.s(14) - cpuWidth - memWidth - nameRoom.advanceWidth)
+    readonly property bool rods: rodWidth >= Tokens.s(36)
+
+    TextMetrics {
+        id: nameRoom
+
+        text: "quickshell··"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+        font.weight: Font.Medium
+    }
+
+    // the figures' columns, at whatever size the text is
+    readonly property real cpuWidth: Math.max(Tokens.s(34), Math.ceil(cpuDigits.advanceWidth))
+    readonly property real memWidth: Math.max(Tokens.s(38), Math.ceil(memDigits.advanceWidth))
+
+    TextMetrics {
+        id: cpuDigits
+
+        text: "000%"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+        font.weight: Font.Bold
+    }
+    TextMetrics {
+        id: memDigits
+
+        text: "1023M"
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+    }
     TextMetrics {
         id: pidDigits
 
@@ -216,14 +250,16 @@ ColumnLayout {
                         color: Colours.engraving
                     }
                     RodBar {
-                        Layout.preferredWidth: Tokens.s(84)
+                        // (shortens, on a narrow list, before the name does)
+                        visible: root.rods
+                        Layout.preferredWidth: root.rodWidth
                         Layout.preferredHeight: Tokens.s(8)
-                        cells: 14
+                        cells: Math.max(5, Math.round(14 * root.rodWidth / Tokens.s(84)))
                         value: Math.min(1, row.channel?.cpu ?? 0)
                         colour: (row.channel?.cpu ?? 0) >= 0.9 ? Colours.hazard : Colours.coolant
                     }
                     Txt {
-                        Layout.preferredWidth: Tokens.s(40)
+                        Layout.preferredWidth: root.cpuWidth
                         horizontalAlignment: Text.AlignRight
                         text: !row.channel || row.channel.out ? "—" : Math.round(row.channel.cpu * 100) + "%"
                         color: Colours.coolant
@@ -231,7 +267,7 @@ ColumnLayout {
                         font.weight: Font.Bold
                     }
                     Txt {
-                        Layout.preferredWidth: Tokens.s(42)
+                        Layout.preferredWidth: root.memWidth
                         horizontalAlignment: Text.AlignRight
                         text: row.channel ? Channels.bytes(row.channel.mem) : ""
                         color: Colours.ion
