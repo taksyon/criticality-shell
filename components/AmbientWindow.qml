@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 
 // A small window laid over the frame window, for something that never
-// stops moving (the bar's core, the launcher slot's breathing).
+// stops moving (the bar's core).
 //
 // The frame, bar and drawers are one screen-sized window, and Qt redraws
 // all of a window when anything in it changes; the compositor then puts

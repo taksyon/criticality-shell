@@ -3,7 +3,8 @@ import QtQuick.Shapes
 import qs.services
 
 // A lit slot machined into the right frame, which brings a drawer out when
-// clicked: dim at rest, brighter under the pointer, fully lit while `lit`,
+// clicked: a strip lit from its middle, like a lamp behind it; dim at rest,
+// brighter under the pointer, fully lit while `lit`,
 // flashing while `flashing`. Its light spreads a little along the frame.
 Item {
     id: handle
@@ -86,11 +87,25 @@ Item {
         border.color: Colours.edge
         border.width: 1
 
+        // lit from the middle: hot there, falling off to the ends
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
-            color: handle.lamp
-            opacity: 0.2 + 0.8 * handle.glow
+            opacity: 0.4 + 0.6 * handle.glow
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Colours.alpha(handle.lamp, 0.3)
+                }
+                GradientStop {
+                    position: 0.5
+                    color: Qt.lighter(handle.lamp, 1.45)
+                }
+                GradientStop {
+                    position: 1
+                    color: Colours.alpha(handle.lamp, 0.3)
+                }
+            }
 
             Behavior on opacity {
                 NumberAnimation { duration: 160 }

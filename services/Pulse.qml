@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Services.UPower
 import qs.config
 
-// The clock for the shell's ambient motion: the core's rings and glow, the
-// launcher slot's breathing, the battery's charge sweep. Everything that
+// The clock for the shell's ambient motion: the core's rings and glow and
+// the battery's charge sweep. Everything that
 // moves all the time steps on this one tick instead of every display frame.
 //
 // It matters because the frame, bar and drawers are one full-screen
@@ -18,9 +18,7 @@ import qs.config
 // at idle its rings creep round, a fraction of a pixel a tick even at a
 // few frames a second (and its own frames change three times a second),
 // so the tick slows to `floor` and climbs to the full rate as the load
-// (and the rings' speed) does. Whatever else steps on it has to be slow
-// enough to look smooth at the floor: the launcher slot breathes over five
-// seconds for that. The battery's charge sweep
+// (and the rings' speed) does. The battery's charge sweep
 // is quick, so it holds the full rate while it runs.
 Singleton {
     id: root

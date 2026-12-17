@@ -86,8 +86,7 @@ Singleton {
                 // spin the core and rings
                 property bool animateCore: true
                 // frames a second for the motion that never stops (the
-                // bar's core, the launcher slot breathing, the charge
-                // sweep). Each frame redraws the whole frame window, so
+                // bar's core, the charge sweep). Each frame redraws the whole frame window, so
                 // this is most of the shell's idle CPU: 20 is smooth
                 // enough for slow motion; 0 holds it all still
                 property int ambientFps: 20
