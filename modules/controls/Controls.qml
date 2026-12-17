@@ -577,7 +577,7 @@ Item {
                         }
                         RodBar {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: root.rowWidth - Tokens.s(28) - Tokens.s(52)
+                            width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - pct.width
                             height: Tokens.s(14)
                             cells: 30
                             interactive: true
@@ -589,13 +589,27 @@ Item {
                             onMoved: v => level.volume ? Audio.setVolume(v * 1.5) : Brightness.set(v)
                         }
                         Txt {
+                            id: pct
+
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Tokens.s(34)
+                            // wide enough for three digits when the text outgrows the UI scale:
+                            // measured on a fixed string, less its trailing tracking, so the rod
+                            // keeps its width as the value moves
+                            width: Math.max(Tokens.s(34), Math.ceil(widest.implicitWidth - font.letterSpacing))
                             horizontalAlignment: Text.AlignRight
                             text: Math.round((level.volume ? Audio.volume : Brightness.value) * 100) + "%"
                             label: true
                             color: Colours.text
                             font.pixelSize: Tokens.font.tiny
+
+                            Txt {
+                                id: widest
+
+                                visible: false
+                                text: "100%"
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                            }
                         }
                     }
                 }
