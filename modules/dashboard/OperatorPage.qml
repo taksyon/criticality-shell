@@ -118,7 +118,8 @@ Item {
 
     // vendor names as fastfetch shortens them
     function shortVendor(v: string): string {
-        if (/AMD|ATI|Advanced Micro/i.test(v))
+        // whole words: "Intel CorporATIon" is not ATI
+        if (/\b(AMD|ATI)\b|Advanced Micro/i.test(v))
             return "AMD";
         if (/NVIDIA/i.test(v))
             return "NVIDIA";
