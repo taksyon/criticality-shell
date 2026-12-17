@@ -46,6 +46,10 @@ Singleton {
     readonly property bool solid: colour !== ""
     // the image on show ("" for none, or under a colour)
     readonly property string current: solid ? "" : picked
+    // A colour ("#rrggbb") tried on over whatever is on, while the
+    // launcher's colour selector is choosing one; "" otherwise. Never
+    // stored: setColour() keeps it.
+    property string preview: ""
     // the images to choose from, sorted by path
     property list<string> files: []
     property bool scanning: false

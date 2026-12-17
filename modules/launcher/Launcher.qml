@@ -982,6 +982,12 @@ Item {
                             root.pinned = true;
                             coast.stop();
                             const ctrl = event.modifiers & Qt.ControlModifier;
+                            // the colour selector's own: the arrows work
+                            // it, and Escape goes back to the plates
+                            if (root.commanding && deck.pickKey(event.key, event.modifiers, root.vimNormal)) {
+                                event.accepted = true;
+                                return;
+                            }
                             if (root.vimNormal) {
                                 root.vimKey(event);
                                 event.accepted = true;
@@ -1061,6 +1067,7 @@ Item {
                         anchors.fill: parent
                         visible: root.commanding
                         query: root.commanding ? search.text : ""
+                        active: root.isOpen
                         rowHeight: root.rowHeight
                         onComplete: t => {
                             search.text = t;
@@ -1238,7 +1245,7 @@ Item {
                             font.weight: Font.Bold
                         }
                         Txt {
-                            text: root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   ↵ LAUNCH") + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : root.vimKeys ? "↑↓ SELECT   ↵ LAUNCH   ESC NORMAL" : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
+                            text: root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   ↵ LAUNCH") + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : root.vimKeys ? "↑↓ SELECT   ↵ LAUNCH   ESC NORMAL" : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny

@@ -10,7 +10,8 @@ import qs.components
 // command's name opens its own view.
 //   :wallpaper [filter]   the images in wallpaper.directory, as plates,
 //                         after a few flat colours; `:wallpaper #1a1b26`
-//                         offers that colour
+//                         offers that colour, and `:wallpaper colour`
+//                         (the PICK A COLOUR plate) is the colour selector
 //   :scheme [filter]      the colour schemes, with swatches
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :keys
 //                         the tool rack's instruments, each by itself
@@ -24,6 +25,8 @@ Item {
     // the command line, ":" and all
     required property string query
     required property int rowHeight
+    // the launcher is out: a colour is only tried on the wallpaper then
+    property bool active: true
 
     // fill in the command line
     signal complete(string text)
@@ -112,37 +115,79 @@ Item {
     readonly property string arg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim().toLowerCase() : ""
     readonly property string view: commands.some(c => c.name === word && !c.tool) ? word : "commands"
 
+    // `:wallpaper colour`: the colour selector in place of the plates. A
+    // hex after it (`:wallpaper colour #1a1b26`) sets it.
+    readonly property bool picking: view === "wallpaper" && /^colou?r(\s|$)/.test(arg)
+    readonly property string pickArg: picking ? arg.replace(/^colou?r\s*/, "") : ""
+    readonly property ColourChooser chooser: selector.item as ColourChooser
+    // what the selector starts on: the colour that is on, or under an
+    // image the scheme's own
+    function startColour(): string {
+        const c = Wallpapers.solid && Wallpapers.colour !== "scheme" ? Wallpapers.colour : Colours.background.toString();
+        return Wallpapers.parseColour(c.length === 9 ? "#" + c.slice(3) : c) || "#000000";
+    }
+    onPickArgChanged: Qt.callLater(typed)
+    // a hex typed after `colour` moves the selector to it
+    function typed(): void {
+        const c = Wallpapers.parseColour(pickArg);
+        if (!chooser || !c || c === "scheme" || c === chooser.hex)
+            return;
+        chooser.load(c);
+        chooser.dirty = true;
+    }
+    // a key for the selector; false if it isn't one of its own
+    function pickKey(key: int, mods: int, vim: bool): bool {
+        if (!picking || !chooser)
+            return false;
+        if (key === Qt.Key_Escape) {
+            complete(":wallpaper ");
+            return true;
+        }
+        return chooser.key(key, mods, vim);
+    }
+    // The wallpaper tries the colour on while it is being chosen; nothing
+    // is stored until Enter, and Escape (or the launcher going away)
+    // leaves what was on.
+    Binding {
+        target: Wallpapers
+        property: "preview"
+        value: root.chooser?.hex ?? ""
+        when: root.picking && root.active && (root.chooser?.dirty ?? false)
+    }
+
     readonly property var results: {
+        if (picking)
+            return [];
         if (view === "wallpaper")
             return [...flats.filter(c => !arg || flatLabel(c).toLowerCase().includes(arg)), ...Wallpapers.files.filter(f => !arg || f.slice(Wallpapers.directory.length).toLowerCase().includes(arg))];
         if (view === "scheme")
             return Colours.schemes.filter(s => !arg || Colours.schemeLabel(s).toLowerCase().includes(arg));
         return commands.filter(c => c.name.startsWith(word));
     }
-    // The flat colours :wallpaper offers ahead of the images: "scheme"
-    // (the scheme's background, whichever scheme is on), two of this
-    // scheme's own, and the one on now. A hex typed after the command is
-    // offered by itself. They share the list with the image paths, which
-    // all start with "/".
+    // The flat colours :wallpaper offers ahead of the images: "pick" (the
+    // way into the colour selector), "scheme" (the scheme's background,
+    // whichever scheme is on), two of this scheme's own, and the one on
+    // now. A hex typed after the command is offered by itself. They share
+    // the list with the image paths, which all start with "/".
     readonly property var flats: {
         const typed = Wallpapers.parseColour(arg);
         if (arg.startsWith("#"))
             return typed ? [typed] : [];
         const own = ["scheme", Colours.surface1.toString(), Colours.secondaryContainer.toString()];
-        return Wallpapers.solid && !own.includes(Wallpapers.colour) ? [Wallpapers.colour, ...own] : own;
+        return ["pick", ...(Wallpapers.solid && !own.includes(Wallpapers.colour) ? [Wallpapers.colour, ...own] : own)];
     }
     function isFlat(r: string): bool {
         return !r.startsWith("/");
     }
     function flatLabel(c: string): string {
-        return c === "scheme" ? "SCHEME COLOUR" : "COLOUR " + c.toUpperCase();
+        return c === "pick" ? "PICK A COLOUR" : c === "scheme" ? "SCHEME COLOUR" : "COLOUR " + c.toUpperCase();
     }
     readonly property int count: results.length
     property int currentIndex: 0
 
-    readonly property string title: view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : "COMMAND LINE"
-    readonly property string tally: view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : count + (count === 1 ? " COMMAND" : " COMMANDS")
-    readonly property string keys: view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
+    readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : "COMMAND LINE"
+    readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : count + (count === 1 ? " COMMAND" : " COMMANDS")
+    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
 
     onViewChanged: {
         if (view === "wallpaper")
@@ -181,12 +226,21 @@ Item {
     }
 
     function activate(index: int): void {
+        if (picking) {
+            // stored while the wallpaper still shows it tried on, so the
+            // one takes over from the other with nothing in between
+            if (chooser && Wallpapers.setColour(chooser.hex))
+                complete(":wallpaper ");
+            return;
+        }
         const r = results[index < 0 ? currentIndex : index];
         if (r === undefined)
             return;
         if (index >= 0)
             currentIndex = index;
-        if (view === "wallpaper" && isFlat(r))
+        if (r === "pick")
+            complete(":wallpaper colour ");
+        else if (view === "wallpaper" && isFlat(r))
             Wallpapers.setColour(r);
         else if (view === "wallpaper")
             Wallpapers.set(r);
@@ -322,7 +376,7 @@ Item {
 
         anchors.fill: parent
         anchors.rightMargin: Tokens.s(6)
-        visible: root.view === "wallpaper"
+        visible: root.view === "wallpaper" && !root.picking
         clip: true
         model: root.view === "wallpaper" ? root.results : []
         cellWidth: Math.floor(width / columns)
@@ -337,6 +391,8 @@ Item {
             required property int index
             readonly property bool current: index === root.currentIndex
             readonly property bool flat: root.isFlat(modelData)
+            // the way into the colour selector
+            readonly property bool pick: modelData === "pick"
             readonly property bool on: flat ? modelData === Wallpapers.colour : modelData === Wallpapers.current
 
             width: grid.cellWidth
@@ -353,7 +409,16 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 2
                     anchors.bottomMargin: Tokens.s(20)
-                    color: !plate.flat ? "transparent" : plate.modelData === "scheme" ? Colours.background : plate.modelData
+                    color: !plate.flat ? "transparent" : plate.pick ? Colours.crust : plate.modelData === "scheme" ? Colours.background : plate.modelData
+
+                    ColourWheel {
+                        visible: plate.pick
+                        anchors.centerIn: parent
+                        width: plate.pick ? Math.max(0, Math.min(parent.width, parent.height) - Tokens.s(6) * 2) : 0
+                        height: width
+                        bezel: 0
+                        interactive: false
+                    }
                 }
 
                 Image {
@@ -423,6 +488,25 @@ Item {
         }
     }
 
+    // ---- the colour selector, only while it is asked for ----------------
+    Loader {
+        id: selector
+
+        anchors.fill: parent
+        active: root.picking
+        sourceComponent: ColourChooser {
+            // gone back to the plain command once worked by hand: a hex
+            // left on the line would no longer be the colour
+            onTouched: if (root.pickArg)
+                root.complete(":wallpaper colour ")
+            Component.onCompleted: {
+                base = root.startColour();
+                load(base);
+                root.typed();
+            }
+        }
+    }
+
     // a rod at the right edge: how far down you are
     Rectangle {
         readonly property Flickable view: root.view === "wallpaper" ? grid : list
@@ -442,7 +526,7 @@ Item {
         y: bare ? Math.max(grid.cellHeight * Math.ceil(root.count / grid.columns) + Tokens.s(16), (parent.height - height) / 2) : (parent.height - height) / 2
         width: parent.width - Tokens.s(40)
         horizontalAlignment: Text.AlignHCenter
-        visible: (root.count === 0 || bare) && !(root.view === "wallpaper" && Wallpapers.scanning)
+        visible: (root.count === 0 || bare) && !(root.view === "wallpaper" && Wallpapers.scanning) && !root.picking
         text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : "NO SUCH COMMAND"
         wrapMode: Text.Wrap
         label: true

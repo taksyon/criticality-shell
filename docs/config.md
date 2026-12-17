@@ -416,7 +416,8 @@ what each is for.
 ## wallpaper
 
 The wallpaper behind every screen, an image or one flat colour, picked in the
-launcher with `:wallpaper`.
+launcher with `:wallpaper` (`:wallpaper colour` is a colour selector: a hue
+and saturation wheel with a level rod).
 
 | Key | Default | What it does |
 |---|---|---|

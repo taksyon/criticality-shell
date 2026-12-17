@@ -55,6 +55,14 @@ Variants {
             if (back.solid || back.loaded)
                 back.ready();
         }
+
+        // the plate that came in is the one on show; the old one lets go
+        function land(plate: Plate): void {
+            const old = front;
+            front = plate;
+            if (old !== front)
+                old.key = "";
+        }
         onSourceChanged: show()
         Component.onCompleted: show()
 
@@ -76,6 +84,13 @@ Variants {
             onReady: {
                 if (plate === win.front || plate.key !== win.source)
                     return;
+                // under the colour being tried on there is nothing to see
+                // of a fade: be there when that lifts
+                if (trial.opacity >= 1) {
+                    plate.opacity = 1;
+                    win.land(plate);
+                    return;
+                }
                 fade.target = plate;
                 fade.start();
             }
@@ -111,11 +126,31 @@ Variants {
             to: 1
             duration: 450 * Tokens.anim.speed
             easing.type: Easing.OutCubic
-            onFinished: {
-                const old = win.front;
-                win.front = fade.target;
-                if (old !== win.front)
-                    old.key = "";
+            onFinished: win.land(fade.target)
+        }
+
+        // The colour the launcher's selector is trying on, over whatever
+        // is on. It follows the selector as it moves, with no fade; taken
+        // away, it keeps its last colour while it fades out.
+        Rectangle {
+            id: trial
+
+            readonly property string wanted: Wallpapers.preview
+
+            anchors.fill: parent
+            z: 2
+            opacity: wanted !== "" ? 1 : 0
+            visible: opacity > 0
+            onWantedChanged: if (wanted !== "")
+                color = wanted
+            Component.onCompleted: if (wanted !== "")
+                color = wanted
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 200 * Tokens.anim.speed
+                    easing.type: Easing.OutCubic
+                }
             }
         }
     }
