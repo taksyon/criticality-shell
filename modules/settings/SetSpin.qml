@@ -1,0 +1,131 @@
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// A spin box: a number on glass with up and down keys. `decimals` above 0
+// makes it a real one (the template counts in whole steps).
+T.SpinBox {
+    id: root
+
+    property real number: 0
+    property real min: 0
+    property real max: 100
+    property real step: 1
+    property int decimals: 0
+    property string unit: ""
+    signal picked(real number)
+
+    readonly property real scale10: Math.pow(10, decimals)
+
+    function sync(): void {
+        const v = Math.round(number * scale10);
+        if (value !== v)
+            value = v;
+    }
+    onNumberChanged: sync()
+    Component.onCompleted: sync()
+    onValueModified: picked(value / scale10)
+
+    from: Math.round(min * scale10)
+    to: Math.round(max * scale10)
+    stepSize: Math.max(1, Math.round(step * scale10))
+    editable: true
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    wheelEnabled: activeFocus
+    opacity: enabled ? 1 : 0.45
+    implicitWidth: Tokens.s(132)
+    implicitHeight: Tokens.s(26)
+    leftPadding: Tokens.s(8)
+    rightPadding: Tokens.s(22)
+
+    validator: DoubleValidator {
+        bottom: Math.min(root.min, 0)
+        top: root.max
+        decimals: root.decimals
+        notation: DoubleValidator.StandardNotation
+    }
+    textFromValue: (v, locale) => (v / root.scale10).toFixed(root.decimals)
+    valueFromText: (text, locale) => Math.round((parseFloat(text) || 0) * root.scale10)
+
+    contentItem: Item {
+        TextInput {
+            id: input
+
+            anchors.left: parent.left
+            anchors.right: suffix.left
+            anchors.rightMargin: Tokens.s(4)
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.displayText
+            readOnly: !root.editable
+            validator: root.validator
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            color: Colours.displayText
+            selectionColor: Colours.coolant
+            selectedTextColor: Colours.crust
+            selectByMouse: true
+            horizontalAlignment: TextInput.AlignRight
+            font.family: Tokens.font.mono
+            font.pixelSize: Tokens.font.small
+            renderType: Text.NativeRendering
+            clip: true
+        }
+        Txt {
+            id: suffix
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.unit ? implicitWidth : 0
+            text: root.unit
+            color: Colours.displayLabel
+            font.pixelSize: Tokens.font.tiny
+        }
+    }
+
+    component Arrow: Rectangle {
+        property bool held: false
+        property bool over: false
+        property string glyph
+
+        width: Tokens.s(18)
+        color: held ? Colours.surface2 : over ? Colours.surface1 : Colours.surface0
+
+        Icon {
+            anchors.centerIn: parent
+            text: parent.glyph
+            size: 14
+            color: parent.enabled ? Colours.text : Colours.engraving
+        }
+    }
+
+    up.indicator: Arrow {
+        x: root.width - width - 1
+        y: 1
+        height: Math.floor((root.height - 2) / 2)
+        glyph: "keyboard_arrow_up"
+        held: root.up.pressed
+        over: root.up.hovered
+        enabled: root.value < root.to
+    }
+    down.indicator: Arrow {
+        x: root.width - width - 1
+        y: root.height - height - 1
+        height: Math.floor((root.height - 2) / 2)
+        glyph: "keyboard_arrow_down"
+        held: root.down.pressed
+        over: root.down.hovered
+        enabled: root.value > root.from
+    }
+
+    background: Rectangle {
+        color: Colours.display
+        border.width: 1
+        border.color: root.activeFocus ? Colours.coolant : root.hovered ? Colours.edgeStrong : Colours.displayEdge
+
+        FocusRing {
+            on: root.activeFocus
+        }
+    }
+}

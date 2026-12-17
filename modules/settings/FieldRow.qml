@@ -1,0 +1,413 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// One setting: its name at the left, the control that sets it at the right
+// (which control is the field's `kind`: see Schema). A diamond marks one
+// that is off its default; right-click for the menu that puts it back.
+FocusScope {
+    id: root
+
+    required property var fd
+    required property var store
+    // the window: hint(), menu(), pointKey, focusKey, flashKey
+    required property var ui
+
+    readonly property string key: fd.k
+    readonly property var value: store.value(key)
+    readonly property bool changed: {
+        store.rev;
+        return !store.isDefault(key);
+    }
+    readonly property bool locked: store.readOnly || store.broken !== ""
+    // a tick box carries its own name; the rest get the name column
+    readonly property bool selfNamed: fd.kind === "check"
+    readonly property bool tall: ["list", "ints", "map", "dial"].includes(fd.kind)
+    readonly property real nameWidth: selfNamed ? 0 : Math.min(Tokens.s(190), Math.round(width * 0.4))
+    readonly property real gutter: Tokens.s(14)
+
+    function set(v: var): void {
+        store.set(key, v);
+    }
+    function show(v: real): string {
+        if (fd.percent)
+            return Math.round(v * 100) + " %";
+        const places = fd.step >= 1 ? 0 : fd.step >= 0.1 ? 1 : 2;
+        return v.toFixed(places);
+    }
+
+    implicitHeight: Math.max(Tokens.s(28), control.height + Tokens.s(4))
+    onActiveFocusChanged: if (activeFocus)
+        ui.focusKey = key
+
+    // found by a search or the outline: a light that fades
+    Rectangle {
+        id: flash
+
+        anchors.fill: parent
+        anchors.margins: -Tokens.s(3)
+        color: Colours.secondaryContainer
+        opacity: 0
+
+        SequentialAnimation {
+            running: root.ui.flashKey === root.key
+            onFinished: root.ui.flashKey = ""
+
+            NumberAnimation {
+                target: flash
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: 120
+            }
+            PauseAnimation {
+                duration: 500
+            }
+            NumberAnimation {
+                target: flash
+                property: "opacity"
+                to: 0
+                duration: 700
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: mouse => root.ui.menu(root.fd, root, mouse.x, mouse.y)
+    }
+    HoverHandler {
+        onHoveredChanged: {
+            if (hovered)
+                root.ui.pointKey = root.key;
+            else if (root.ui.pointKey === root.key)
+                root.ui.pointKey = "";
+        }
+    }
+
+    // off its default
+    Rectangle {
+        visible: root.changed
+        x: 0
+        y: Math.round((root.tall ? Tokens.s(28) : root.height) / 2 - height / 2)
+        width: Tokens.s(5)
+        height: Tokens.s(5)
+        rotation: 45
+        color: Colours.hazard
+    }
+
+    Txt {
+        id: name
+
+        visible: !root.selfNamed
+        x: root.gutter
+        width: root.nameWidth - Tokens.s(6)
+        height: root.tall ? Tokens.s(28) : root.height
+        text: root.fd.label
+        color: nameHover.hovered ? Colours.bright : Colours.text
+        font.pixelSize: Tokens.font.small
+        elide: Text.ElideRight
+
+        HoverHandler {
+            id: nameHover
+
+            onHoveredChanged: root.ui.hint(hovered ? name : null, root.fd)
+        }
+    }
+
+    Loader {
+        id: control
+
+        x: root.gutter + root.nameWidth
+        y: Math.round((root.implicitHeight - height) / 2)
+        width: root.width - x
+        focus: true
+        sourceComponent: ({
+                switch: aSwitch,
+                check: aCheck,
+                spin: aSpin,
+                slider: aSlider,
+                dial: aDial,
+                text: aText,
+                combo: aCombo,
+                font: aFont,
+                radio: aRadio,
+                list: aList,
+                ints: aList,
+                map: aMap
+            })[root.fd.kind]
+    }
+
+    Component {
+        id: aSwitch
+
+        Item {
+            implicitHeight: toggle.implicitHeight
+
+            SetSwitch {
+                id: toggle
+
+                focus: true
+                enabled: !root.locked
+                checked: root.value === true
+                onToggled: {
+                    root.set(checked);
+                    // (the template's own toggle unbinds it)
+                    checked = Qt.binding(() => root.value === true);
+                }
+            }
+        }
+    }
+    Component {
+        id: aCheck
+
+        SetCheck {
+            text: root.fd.label
+            enabled: !root.locked
+            checked: root.value === true
+            onToggled: {
+                root.set(checked);
+                checked = Qt.binding(() => root.value === true);
+            }
+
+            HoverHandler {
+                onHoveredChanged: root.ui.hint(hovered ? parent : null, root.fd)
+            }
+        }
+    }
+    Component {
+        id: aSpin
+
+        Item {
+            implicitHeight: spin.implicitHeight
+
+            SetSpin {
+                id: spin
+
+                focus: true
+                enabled: !root.locked
+                min: root.fd.min
+                max: root.fd.max
+                step: root.fd.step
+                decimals: root.fd.decimals
+                unit: root.fd.unit
+                number: Number(root.value) || 0
+                onPicked: n => root.set(n)
+            }
+        }
+    }
+    Component {
+        id: aSlider
+
+        Item {
+            implicitHeight: slider.implicitHeight
+
+            SetSlider {
+                id: slider
+
+                focus: true
+                width: Math.min(Tokens.s(260), parent.width - readout.width - Tokens.s(10))
+                enabled: !root.locked
+                from: root.fd.min
+                to: root.fd.max
+                stepSize: root.fd.step
+                settle: root.fd.settle ?? false
+                number: Number(root.value) || 0
+                onPicked: n => root.set(Number((Math.round(n / root.fd.step) * root.fd.step).toFixed(4)))
+            }
+            Display {
+                id: readout
+
+                x: slider.width + Tokens.s(10)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Tokens.s(58)
+                height: Tokens.s(22)
+                padX: Tokens.s(6)
+                padY: 0
+
+                Txt {
+                    width: parent.width
+                    height: parent.height
+                    text: root.show(slider.pressed ? slider.value : Number(root.value) || 0)
+                    color: Colours.displayText
+                    font.pixelSize: Tokens.font.small
+                    horizontalAlignment: Text.AlignRight
+                }
+            }
+        }
+    }
+    Component {
+        id: aDial
+
+        Item {
+            implicitHeight: knob.implicitHeight
+
+            SetKnob {
+                id: knob
+
+                focus: true
+                enabled: !root.locked
+                from: root.fd.min
+                to: root.fd.max
+                stepSize: root.fd.step
+                number: Number(root.value) || 0
+                onPicked: n => root.set(Number((Math.round(n / root.fd.step) * root.fd.step).toFixed(4)))
+            }
+            Display {
+                x: knob.width + Tokens.s(12)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Tokens.s(58)
+                height: Tokens.s(22)
+                padX: Tokens.s(6)
+                padY: 0
+
+                Txt {
+                    width: parent.width
+                    height: parent.height
+                    text: root.show(knob.pressed ? knob.value : Number(root.value) || 0)
+                    color: Colours.displayText
+                    font.pixelSize: Tokens.font.small
+                    horizontalAlignment: Text.AlignRight
+                }
+            }
+            Txt {
+                x: knob.width + Tokens.s(80)
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !root.fd.percent
+                text: root.fd.min + " – " + root.fd.max
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+        }
+    }
+    Component {
+        id: aText
+
+        Item {
+            implicitHeight: field.implicitHeight
+
+            SetField {
+                id: field
+
+                focus: true
+                width: Math.min(Tokens.s(380), parent.width)
+                enabled: !root.locked
+                hint: root.fd.hint
+                value: String(root.value ?? "")
+                onPicked: text => root.set(text)
+            }
+        }
+    }
+    Component {
+        id: aCombo
+
+        Item {
+            implicitHeight: combo.implicitHeight
+
+            SetCombo {
+                id: combo
+
+                focus: true
+                width: Math.min(Tokens.s(300), parent.width)
+                enabled: !root.locked
+                options: root.fd.opts
+                free: root.fd.free ?? false
+                value: root.value
+                onPicked: v => root.set(v)
+            }
+        }
+    }
+    Component {
+        id: aFont
+
+        Item {
+            implicitHeight: combo.implicitHeight
+
+            SetCombo {
+                id: combo
+
+                focus: true
+                width: Math.min(Tokens.s(300), parent.width)
+                enabled: !root.locked
+                options: root.ui.fonts
+                free: true
+                faces: true
+                value: root.value
+                onPicked: v => root.set(v)
+            }
+        }
+    }
+    Component {
+        id: aRadio
+
+        Flow {
+            spacing: Tokens.s(16)
+
+            Repeater {
+                model: root.fd.opts
+
+                SetRadio {
+                    required property var modelData
+                    readonly property var v: modelData !== null && typeof modelData === "object" ? modelData.v : modelData
+
+                    text: modelData !== null && typeof modelData === "object" ? modelData.l : modelData
+                    enabled: !root.locked
+                    checked: root.value === v
+                    // (the group is the setting: a click never unlights one)
+                    autoExclusive: false
+                    onClicked: {
+                        root.set(v);
+                        checked = Qt.binding(() => root.value === v);
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: aList
+
+        Item {
+            implicitHeight: lines.implicitHeight
+
+            ListEditor {
+                id: lines
+
+                focus: true
+                width: Math.min(Tokens.s(460), parent.width)
+            items: Array.isArray(root.value) ? root.value : []
+            options: root.fd.opts ?? []
+            ordered: root.fd.ordered ?? true
+            numeric: root.fd.kind === "ints"
+            min: root.fd.min ?? 0
+            max: root.fd.max ?? 100
+            hint: root.fd.hint ?? ""
+            locked: root.locked
+            onPicked: items => root.set(items)
+        }
+        }
+    }
+    Component {
+        id: aMap
+
+        Item {
+            implicitHeight: pairs.implicitHeight
+
+            MapEditor {
+                id: pairs
+
+                focus: true
+                width: Math.min(Tokens.s(460), parent.width)
+            map: root.value !== null && typeof root.value === "object" ? root.value : ({})
+            keyLabel: root.fd.keyLabel
+            valueLabel: root.fd.valueLabel
+            locked: root.locked
+            onPicked: map => root.set(map)
+        }
+        }
+    }
+}

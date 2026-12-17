@@ -210,7 +210,7 @@ Item {
 
             readonly property QtObject t: root.reported
             readonly property color tone: !t ? Colours.label : t.warn ? Colours.hazard : Colours.accent
-            readonly property var lines: !t ? [] : t.report.length > 0 ? t.report : t.detail ? [t.detail] : []
+            readonly property var lines: !t ? [] : t.pages.length > 0 ? t.pages : t.say ? [t.say] : []
 
             // (never past the stop: a rebound would show a gap)
             x: Math.min(0, root.shown - width)
@@ -416,7 +416,7 @@ Item {
                                 return "Every window and bar lamp should be lit";
                             if (!t)
                                 return "Point at a window to read it";
-                            return t.detail && t.stage > 0 ? `${t.what}: ${t.detail}` : t.what;
+                            return t.say && t.stage > 0 ? `${t.what}: ${t.say}` : t.what;
                         }
                         color: Colours.displayLabel
                         font.pixelSize: Tokens.font.tiny

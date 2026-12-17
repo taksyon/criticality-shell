@@ -15,6 +15,7 @@ import qs.modules.cheatsheet
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.osk
+import qs.modules.settings
 import qs.modules.shutter
 
 ShellRoot {
@@ -102,6 +103,12 @@ ShellRoot {
         active: ShellState.cheatsheetOpen
 
         Cheatsheet {}
+    }
+
+    LazyLoader {
+        active: ShellState.settingsOpen
+
+        SettingsWindow {}
     }
 
     LazyLoader {

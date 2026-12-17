@@ -37,6 +37,20 @@ Singleton {
     property real cheatsheetZoom: 1
     // its window while it's up, for the drawers' focus grab to let through
     property var cheatsheetWindow: null
+    // the settings window (modules/settings): a window of its own
+    property bool settingsOpen: false
+    // the tab it opens on, or is sent to while open: a section's id
+    // ("appearance", "bar", ...) or "all"
+    property string settingsSection: ""
+    signal settingsSectionRequested(string name)
+
+    function showSettings(section: string): void {
+        settingsSection = section;
+        if (settingsOpen)
+            settingsSectionRequested(section);
+        else
+            settingsOpen = true;
+    }
 
     // windows on the focused monitor listen for these
     signal openRequested(string name)
@@ -360,6 +374,34 @@ Singleton {
         function close(): void {
             root.cheatsheetOpen = false;
         }
+    }
+
+    // criticality-shell ipc call settings toggle | open | close | section <id>
+    IpcHandler {
+        target: "settings"
+
+        function toggle(): void {
+            root.settingsOpen = !root.settingsOpen;
+        }
+        function open(): void {
+            root.settingsOpen = true;
+        }
+        function close(): void {
+            root.settingsOpen = false;
+        }
+        // open on a tab: appearance, bar, plant, alarms, sounds, panels,
+        // launcher, terminal, lock, capture, osk, logging, all
+        function section(id: string): void {
+            root.showSettings(id);
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:settings")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "settings"
+        description: "Toggle the settings window"
+        onPressed: root.settingsOpen = !root.settingsOpen
     }
 
     // bind with hl.dsp.global("criticality:cheatsheet")

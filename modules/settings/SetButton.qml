@@ -1,0 +1,60 @@
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// A push button: a cut-corner key with a legend, and an icon if it has one.
+T.Button {
+    id: root
+
+    property string glyph: ""
+    property color tone: Colours.coolant
+    property string tip: ""
+
+    implicitHeight: Tokens.s(26)
+    implicitWidth: Math.max(Tokens.s(64), face.implicitWidth + Tokens.s(11) * 2)
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    opacity: enabled ? 1 : 0.4
+
+    background: CutBox {
+        tl: Tokens.s(5)
+        br: Tokens.s(5)
+        color: root.down ? Colours.surface1 : root.hovered ? Colours.surface0 : Colours.base
+        borderColor: root.down || root.visualFocus ? root.tone : root.hovered ? Colours.edgeStrong : Colours.edge
+
+        FocusRing {
+            on: root.visualFocus
+        }
+    }
+    contentItem: Item {
+        Row {
+            id: face
+
+            anchors.centerIn: parent
+            spacing: Tokens.s(6)
+
+            Icon {
+                visible: root.glyph !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.glyph
+                size: 15
+                color: root.tone
+            }
+            Txt {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.text
+                label: true
+                color: root.down ? Colours.bright : Colours.text
+                font.pixelSize: Tokens.font.tiny
+                font.letterSpacing: 1.2
+            }
+        }
+    }
+
+    SetTip {
+        visible: root.tip !== "" && root.hovered
+        text: root.tip
+    }
+}

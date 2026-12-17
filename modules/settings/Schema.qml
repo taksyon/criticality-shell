@@ -1,0 +1,750 @@
+import QtQuick
+import qs.services
+
+// What the settings window shows: every key of config/Config.qml, with its
+// default, the control it is set by and a line on what it does. A key added
+// to Config.qml needs a line here too (tools/check-settings.py compares the
+// two, defaults and all).
+//
+// A field: { k: "appearance.fontScale", kind, d: default, label, tip } and,
+// by kind:
+//   switch, check       a bool
+//   spin                a number: min, max, step, decimals (0: an int)
+//   slider, dial        a number: min, max, step; settle (a slider that
+//                       is set when let go, not along the drag)
+//   text                a string: hint (the placeholder)
+//   combo               a string or number: opts (values, or { v, l }),
+//                       free (true: any text may be typed too)
+//   radio               a string: opts
+//   font                a string: a font family
+//   list                a list of strings: opts (what may be added; none:
+//                       anything), ordered (false: no up and down keys)
+//   ints                a list of ints
+//   map                 an object of strings: keyLabel, valueLabel
+QtObject {
+    id: root
+
+    function f(kind: string, k: string, d: var, label: string, tip: string, more: var): var {
+        return Object.assign({
+            kind: kind,
+            k: k,
+            d: d,
+            label: label,
+            tip: tip
+        }, more ?? {});
+    }
+    function sw(k: string, d: bool, label: string, tip: string): var {
+        return f("switch", k, d, label, tip);
+    }
+    function ck(k: string, d: bool, label: string, tip: string): var {
+        return f("check", k, d, label, tip);
+    }
+    function sp(k: string, d: real, label: string, tip: string, min: real, max: real, step, unit, decimals): var {
+        return f("spin", k, d, label, tip, {
+            min: min,
+            max: max,
+            step: step ?? 1,
+            unit: unit ?? "",
+            decimals: decimals ?? 0
+        });
+    }
+    function sl(k: string, d: real, label: string, tip: string, min: real, max: real, step: real, percent, more): var {
+        return f("slider", k, d, label, tip, Object.assign({
+            min: min,
+            max: max,
+            step: step,
+            percent: percent ?? false
+        }, more ?? {}));
+    }
+    function tx(k: string, d: string, label: string, tip: string, hint): var {
+        return f("text", k, d, label, tip, {
+            hint: hint ?? ""
+        });
+    }
+    function ls(k: string, d: var, label: string, tip: string, more: var): var {
+        return f("list", k, d, label, tip, Object.assign({
+            ordered: true
+        }, more ?? {}));
+    }
+
+    readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch"]
+
+    readonly property var sections: [
+        {
+            id: "appearance",
+            title: "Appearance",
+            icon: "palette",
+            pages: [
+                {
+                    title: "Look",
+                    groups: [
+                        {
+                            title: "Scheme and type",
+                            fields: [
+                                f("combo", "appearance.scheme", "dark", "Colour scheme", "A bundled scheme, or the path of your own: a Caelestia scheme.json, or a \"name hex\" list. A scheme picked with the launcher's :scheme wins over this until another is picked there.", {
+                                    opts: Object.keys(Colours.builtins),
+                                    free: true
+                                }),
+                                f("font", "appearance.font", "DejaVu Sans Mono", "Panel font", "The face of every legend and readout. Monospace, so readouts don't shift as their digits change."),
+                                f("font", "appearance.sansFont", "DejaVu Sans", "Launcher font", "App names in the launcher: a proportional face."),
+                                f("font", "appearance.iconFont", "Material Symbols Sharp", "Icon font", "The Material Symbols face the glyphs are drawn from."),
+                                sl("appearance.fontScale", 1, "Text size", "Multiplies every text size. From 0.85 to 1.1 only the text changes; beyond, the whole shell is drawn larger or smaller with it.", 0.5, 2, 0.05, false, {
+                                    settle: true
+                                })
+                            ]
+                        },
+                        {
+                            title: "Motion",
+                            fields: [
+                                f("dial", "appearance.animationSpeed", 1, "Animation time", "Multiplies every animation's duration: 2 is twice as slow, 0 turns them off.", {
+                                    min: 0,
+                                    max: 3,
+                                    step: 0.05
+                                }),
+                                ck("appearance.animateCore", true, "Spin the core and rings", "The bar's core and its rings turn."),
+                                sp("appearance.ambientFps", 20, "Ambient frames", "Frames a second for the motion that never stops (the bar's core, the charge sweep). Most of the shell's idle CPU: 20 is smooth enough, 0 holds it all still.", 0, 60, 1, "fps")
+                            ]
+                        },
+                        {
+                            title: "Glass",
+                            fields: [
+                                sl("appearance.transparency", 0, "Transparency", "See-through panels: 0 is solid, 30% lets that much of what's behind show through the frame, bar, drawers and panels. Displays and instruments stay solid.", 0, 0.9, 0.05, true),
+                                ck("appearance.blur", true, "Blur what shows through", "Hyprland blurs what shows through (frosted glass). Only while transparency is above 0; needs Hyprland's Lua config.")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Frame and wallpaper",
+                    groups: [
+                        {
+                            title: "Frame",
+                            fields: [
+                                sp("border.thickness", 8, "Thickness", "The screen frame's width.", 0, 40, 1, "px"),
+                                sp("border.rounding", 14, "Rounding", "The radius of the frame's inner corners.", 0, 60, 1, "px"),
+                                ck("border.brackets", true, "Corner brackets", "Corner brackets with a red pip, as on the boot screens.")
+                            ]
+                        },
+                        {
+                            title: "Wallpaper",
+                            fields: [
+                                sw("wallpaper.enabled", true, "Draw the wallpaper", "Off: the background is left to another program."),
+                                tx("wallpaper.directory", "", "Image directory", "Where the launcher's :wallpaper looks for images (and its subfolders). Empty: Wallpapers/ in your XDG pictures directory.", "Pictures/Wallpapers"),
+                                tx("wallpaper.colour", "", "Flat colour", "One flat colour in place of the image: #1a1b26, or \"scheme\" for the scheme's background colour. Empty: the image. A later pick in :wallpaper wins until this changes.", "#rrggbb or scheme")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "bar",
+            title: "Bar",
+            icon: "dock_to_right",
+            pages: [
+                {
+                    title: "Layout",
+                    groups: [
+                        {
+                            title: "Bar",
+                            fields: [
+                                sw("bar.persistent", true, "Always shown", "Off: the bar hides to a thin strip and slides out on hover."),
+                                sp("bar.width", 52, "Width", "The bar's width (never under 40).", 40, 120, 1, "px"),
+                                ls("bar.entries", ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"], "Entries", "What the bar holds, top to bottom.", {
+                                    opts: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
+                                }),
+                                ls("bar.excludedScreens", [], "Screens without a bar", "Outputs that get no bar, by name (DP-3, eDP-1).", {
+                                    ordered: false,
+                                    hint: "output name"
+                                })
+                            ]
+                        },
+                        {
+                            title: "Window title, tray and wheel",
+                            fields: [
+                                sp("bar.activeWindow.maxLength", 180, "Window title length", "The longest the app name may run down the bar.", 40, 600, 10, "px"),
+                                ls("bar.tray.hidden", [], "Hidden tray items", "Tray items left out, by a part of their id or title (any case): \"blueman\" where the Bluetooth panel stands in for Blueman's applet.", {
+                                    ordered: false,
+                                    hint: "part of an id or title"
+                                }),
+                                ck("bar.scroll.workspaces", true, "Wheel over the workspaces changes workspace", "Scrolling on the workspace cells steps through them."),
+                                ck("bar.scroll.volume", true, "Wheel over the lamps changes volume", "Scrolling on the status lamps turns the volume.")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Workspaces",
+                    groups: [
+                        {
+                            title: "Cells",
+                            fields: [
+                                sp("bar.workspaces.shown", 6, "Cells shown", "Numbered cells on show, and the size of a group (1-6, 7-12, ...).", 1, 20, 1, ""),
+                                ck("bar.workspaces.showEmpty", true, "Show empty cells", "Empty workspaces get a cell too, in groups of the number shown."),
+                                ck("bar.workspaces.perMonitor", false, "Only this monitor's", "Each bar lists only the workspaces on its own monitor."),
+                                ck("bar.workspaces.windowPips", true, "Window pips", "One pip per window under the number (at most 3).")
+                            ]
+                        },
+                        {
+                            title: "Special workspaces",
+                            fields: [
+                                ck("bar.workspaces.specials", true, "Show special workspaces", "Special workspaces as their own cells under the rest, in yellow, blue and green by turns."),
+                                ck("bar.workspaces.spareSpecial", true, "A spare cell", "One empty cell for a new special workspace, named s1, s2, ... (click it to open it)."),
+                                ck("bar.workspaces.tuckSpecials", true, "Tuck them in a drawer", "The special cells stay in a drawer under the numbered ones, out only while a special workspace is open."),
+                                ck("bar.workspaces.specialSign", true, "Sign on an empty one", "A sign in the middle of the screen while an empty special workspace is open."),
+                                ls("bar.workspaces.specialOrder", ["special"], "Order", "These names first, in this order; then other names alphabetically, then s1, s2, ... Keep it in step with any swipe that cycles special workspaces.", {
+                                    hint: "workspace name"
+                                })
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Lamps and clock",
+                    groups: [
+                        {
+                            title: "Status lamps",
+                            fields: [
+                                ck("bar.status.alarms", true, "Master alarm", "Flashes while an alarm on the annunciator board waits to be acknowledged."),
+                                ck("bar.status.lockKeys", true, "Lock keys", "Caps Lock and Num Lock."),
+                                ck("bar.status.audio", true, "Audio", "The output's volume; click for the audio panel."),
+                                ck("bar.status.microphone", true, "Microphone mute", "A mic-off mark on the audio lamp while the mic is muted."),
+                                ck("bar.status.kbLayout", false, "Keyboard layout", "The active keyboard layout."),
+                                ck("bar.status.submap", true, "Submap", "Lit with the name of Hyprland's submap (a key layer that is locked on) while one is."),
+                                ck("bar.status.network", true, "Network", "Wi-Fi or wired; click for the network panel."),
+                                ck("bar.status.bluetooth", true, "Bluetooth", "Click for the Bluetooth panel."),
+                                ck("bar.status.battery", true, "Battery", "The charge rod; click for the power supply panel."),
+                                ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log.")
+                            ]
+                        },
+                        {
+                            title: "Clock",
+                            fields: [
+                                ck("bar.clock.twentyFourHour", true, "24-hour", "Off: a 12-hour clock."),
+                                ck("bar.clock.showSeconds", true, "Seconds", "A third pair of digits."),
+                                ck("bar.clock.showDate", true, "Date", "The day and month under the time.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "plant",
+            title: "Plant",
+            icon: "factory",
+            pages: [
+                {
+                    title: "Instruments",
+                    groups: [
+                        {
+                            title: "Plant",
+                            fields: [
+                                tx("plant.unitName", "UNIT 01", "Unit name", "The name on the core monitor and the lock screen."),
+                                sp("plant.interval", 2000, "Sampling interval", "How often load, temperature and memory are read.", 250, 60000, 250, "ms"),
+                                tx("plant.sensor", "", "Temperature sensor", "An hwmon sensor: \"coretemp/Package id 0\", or a temp*_input path. Empty: the shell picks the CPU's.", "coretemp/Package id 0"),
+                                sp("plant.tempWarn", 0, "Warn at", "The temperature that reads as high. 0: 5 °C under the sensor's critical limit (85 without one).", 0, 150, 1, "°C"),
+                                sp("plant.tempMax", 105, "Full scale", "The top of the temperature dial.", 40, 150, 1, "°C"),
+                                sl("plant.loadWarn", 0.85, "Load warning", "The CPU load that reads as high.", 0, 1, 0.01, true),
+                                sp("plant.channels", 8, "Fuel channels", "Processes listed on the fuel channel panel.", 1, 40, 1, "")
+                            ]
+                        },
+                        {
+                            title: "Battery",
+                            fields: [
+                                f("ints", "battery.warnLevels", [20, 10, 5], "Warn at", "Charge levels (%) to warn at on the way down, as toasts; the lowest two are alarms.", {
+                                    min: 1,
+                                    max: 99,
+                                    unit: "%"
+                                }),
+                                sp("battery.criticalLevel", 3, "Critical level", "At or under this, a minute is counted down to the critical action; plugging in calls it off. 0: never.", 0, 50, 1, "%"),
+                                f("combo", "battery.criticalAction", "hibernate", "Critical action", "What happens at the critical level: one of the session commands, or only a warning.", {
+                                    opts: [
+                                        {
+                                            v: "hibernate",
+                                            l: "Hibernate"
+                                        },
+                                        {
+                                            v: "suspend",
+                                            l: "Suspend"
+                                        },
+                                        {
+                                            v: "shutdown",
+                                            l: "Shut down"
+                                        },
+                                        {
+                                            v: "",
+                                            l: "Only warn"
+                                        }
+                                    ]
+                                }),
+                                ck("battery.followPlatformProfile", true, "Follow the power-mode key", "A power-mode key that only changes the firmware's profile sets the power-profiles daemon's to match.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "alarms",
+            title: "Annunciator",
+            icon: "warning",
+            pages: [
+                {
+                    title: "Board",
+                    groups: [
+                        {
+                            title: "Annunciator",
+                            fields: [
+                                sw("alarms.enabled", true, "In service", "Off: nothing is checked and the board stays dark."),
+                                sp("alarms.interval", 60, "Check every", "Seconds between checks of the slow ones (units, journal, volumes, the restart check).", 10, 3600, 10, "s"),
+                                ck("alarms.toast", true, "Toast when an alarm trips", "A toast as well as the horn."),
+                                ls("alarms.disabled", [], "Windows left unfitted", "Alarm windows that are never checked, by key.", {
+                                    opts: root.alarmKeys,
+                                    ordered: false
+                                })
+                            ]
+                        },
+                        {
+                            title: "Limits",
+                            fields: [
+                                sp("alarms.diskPercent", 90, "Volume full at", "A volume this full trips VOLUME LEVEL HI.", 50, 100, 1, "%"),
+                                sp("alarms.memoryPercent", 92, "Memory full at", "Memory this full trips PRIMARY PRESS HI.", 50, 100, 1, "%"),
+                                sp("alarms.chargerWatts", 0, "Charger at least", "A charger offering fewer watts than this trips OFFSITE POWER DEGRADED, where the port reports it (USB-C). 0 leaves it to the battery draining while plugged in.", 0, 400, 5, "W")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Journal and pin",
+                    groups: [
+                        {
+                            title: "Journal",
+                            fields: [
+                                f("combo", "alarms.journalPriority", 2, "Trip at", "Journal messages at this priority or worse trip the journal alarm. Errors take in what some kernels and services write all day.", {
+                                    opts: [
+                                        {
+                                            v: 0,
+                                            l: "0 · emergency"
+                                        },
+                                        {
+                                            v: 1,
+                                            l: "1 · alert"
+                                        },
+                                        {
+                                            v: 2,
+                                            l: "2 · critical"
+                                        },
+                                        {
+                                            v: 3,
+                                            l: "3 · error"
+                                        },
+                                        {
+                                            v: 4,
+                                            l: "4 · warning"
+                                        }
+                                    ]
+                                }),
+                                sp("alarms.journalMinutes", 15, "Look back", "How far back the journal is read.", 1, 1440, 5, "min"),
+                                ls("alarms.journalIgnore", [], "Ignore messages holding", "Messages holding any of these are passed over.", {
+                                    ordered: false,
+                                    hint: "text in the message"
+                                })
+                            ]
+                        },
+                        {
+                            title: "Flake pin",
+                            fields: [
+                                tx("alarms.flakeLock", "", "flake.lock", "A flake.lock whose pin is watched for age. Empty tries /etc/nixos/flake.lock. Takes a leading ~.", "/etc/nixos/flake.lock"),
+                                tx("alarms.flakeInput", "nixpkgs", "Input", "The input in it to go by."),
+                                sp("alarms.flakeDays", 30, "Old after", "A pin older than this trips FUEL BURNUP HI. 0: never.", 0, 365, 1, "days")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "sounds",
+            title: "Sounds",
+            icon: "volume_up",
+            pages: [
+                {
+                    title: "Panel sounds",
+                    groups: [
+                        {
+                            title: "Sounds",
+                            fields: [
+                                sw("sounds.enabled", true, "Sounds", "Switches, drawers, the annunciator's horn. They play on the default output as their own stream."),
+                                f("radio", "sounds.source", "shell", "Whose sounds", "The panel's own sounds with the desktop's event sounds stood down, or the other way round.", {
+                                    opts: [
+                                        {
+                                            v: "shell",
+                                            l: "The shell's"
+                                        },
+                                        {
+                                            v: "system",
+                                            l: "The desktop's"
+                                        }
+                                    ]
+                                }),
+                                f("dial", "sounds.volume", 0.5, "Volume", "On top of the output's own volume.", {
+                                    min: 0,
+                                    max: 1,
+                                    step: 0.01,
+                                    percent: true
+                                }),
+                                sp("sounds.horn", 6, "Horn", "Seconds the horn sounds for an alarm nobody acknowledges. 0: no horn. -1: until it is acknowledged.", -1, 600, 1, "s"),
+                                ck("sounds.geiger", true, "Geiger clicks", "The radiation monitor clicks at each count while the core monitor is open."),
+                                ls("sounds.muted", [], "Muted sounds", "Sounds left out, by name or the start of one: \"geiger\" silences geiger-1..3, \"toast\" every toast. The names are the files in assets/sounds.", {
+                                    ordered: false,
+                                    hint: "sound name"
+                                }),
+                                tx("sounds.directory", "", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "panels",
+            title: "Panels",
+            icon: "dashboard",
+            pages: [
+                {
+                    title: "Dashboard",
+                    groups: [
+                        {
+                            title: "Dashboard",
+                            fields: [
+                                sw("dashboard.enabled", true, "Dashboard", "The console out of the top of the frame."),
+                                ck("dashboard.showOnHover", true, "Open at the top edge", "It opens when the pointer touches the top edge above it."),
+                                sp("dashboard.swipeDistance", 45, "Page swipe", "How far a two-finger sideways swipe goes before it turns the page, in px of scrolling.", 10, 300, 5, "px")
+                            ]
+                        },
+                        {
+                            title: "Weather",
+                            fields: [
+                                tx("dashboard.weather.location", "", "Location", "Empty locates you by IP (ip-api.com). Or \"lat,lon\", or a place name, looked up with Open-Meteo's geocoder.", "by IP address"),
+                                ck("dashboard.weather.fahrenheit", false, "Fahrenheit", "Off: Celsius."),
+                                sp("dashboard.weather.refreshMinutes", 20, "Refresh every", "How often the forecast is fetched.", 5, 240, 5, "min")
+                            ]
+                        },
+                        {
+                            title: "Calendar",
+                            fields: [
+                                sw("calendar.enabled", true, "Full calendar", "A plate that grows out of the dashboard's month, with entries and their reminders."),
+                                sl("calendar.size", 0.5, "Size", "The share of the screen's area it takes.", 0.2, 0.9, 0.05, true),
+                                ck("calendar.reminders", true, "Reminders", "Notify when an entry's reminder falls due.")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Edges",
+                    groups: [
+                        {
+                            title: "Level gauges",
+                            fields: [
+                                sw("osd.enabled", true, "Gauges", "The level gauges out of the right side of the frame."),
+                                ck("osd.showOnHover", true, "Out at the right edge", "They come out when the pointer touches the right edge."),
+                                sp("osd.hideDelay", 900, "Stay out for", "How long they stay out after the last change.", 100, 10000, 100, "ms"),
+                                ck("osd.brightness", true, "Backlight gauge", "A gauge for the screen backlight, where there is one."),
+                                tx("osd.backlight", "", "Backlight device", "Which /sys/class/backlight device. Empty takes the first.", "the first one")
+                            ]
+                        },
+                        {
+                            title: "Control panel",
+                            fields: [
+                                sw("controls.enabled", true, "Control panel", "The panel out of the bottom frame, near the right corner."),
+                                ck("controls.showOnHover", true, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it.")
+                            ]
+                        },
+                        {
+                            title: "Calculator",
+                            fields: [
+                                sw("calculator.enabled", true, "Calculator", "A keypad out of the right frame; sums by bc."),
+                                ck("calculator.handle", true, "Handle", "The lit slot in the right frame, below the gauges, that brings it out.")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Messages",
+                    groups: [
+                        {
+                            title: "Notifications",
+                            fields: [
+                                sw("notifications.enabled", true, "Notification daemon", "Popups at the top right, and the event log from the right edge. Off: notifications are left to another daemon (mako, dunst, ...)."),
+                                sp("notifications.timeout", 6000, "Popup stays", "How long a popup stays when the app doesn't say; critical ones stay until dismissed.", 1000, 60000, 500, "ms"),
+                                sp("notifications.maxPopups", 4, "Popups at once", "The rest wait their turn.", 1, 12, 1, ""),
+                                sp("notifications.history", 100, "Log length", "Notifications the log keeps; the oldest go first.", 0, 1000, 10, ""),
+                                ck("notifications.handle", true, "Handle", "The lit slot at the top of the right frame that brings out the log.")
+                            ]
+                        },
+                        {
+                            title: "Toasts",
+                            fields: [
+                                sw("toasts.enabled", true, "Toasts", "Short status messages up out of the bottom frame edge, beside the bar."),
+                                sp("toasts.timeout", 5000, "Toast stays", "Alarms stay twice as long.", 1000, 60000, 500, "ms"),
+                                ck("toasts.charger", true, "Charger", "Plugged in, unplugged."),
+                                ck("toasts.audioDevice", true, "Audio device", "The output or input changing."),
+                                ck("toasts.silence", true, "Silence", "Do-not-disturb going on or off."),
+                                ck("toasts.keepAwake", true, "Keep awake", "The idle inhibitor going on or off."),
+                                ck("toasts.powerProfile", true, "Power mode", "The power mode changing (the panel's keys, or the laptop's own power-mode key).")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "launcher",
+            title: "Launcher",
+            icon: "apps",
+            pages: [
+                {
+                    title: "Launcher",
+                    groups: [
+                        {
+                            title: "Launcher",
+                            fields: [
+                                sw("launcher.enabled", true, "Launcher", "The app launcher out of the bottom of the frame."),
+                                ck("launcher.handle", true, "Handle", "A lit slot in the bottom frame: click it, or drag it up."),
+                                ck("launcher.showOnHover", false, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it, and goes again when the pointer leaves, unless you've typed in it."),
+                                ck("launcher.vimKeys", false, "Vim keys", "Escape goes to normal mode (j/k into the results, i/a to type again) instead of closing."),
+                                sp("launcher.shown", 7, "Rows", "Rows on show before the list scrolls.", 3, 20, 1, ""),
+                                ls("launcher.terminal", ["xdg-terminal-exec"], "Terminal command", "Runs apps marked Terminal=true; the app's command is appended. One word of the command to a row.", {
+                                    hint: "argument"
+                                }),
+                                ls("launcher.prefix", [], "Launch prefix", "Put in front of every launch (app2unit --, or uwsm app --), so apps get their own systemd unit instead of living under the shell's process.", {
+                                    hint: "argument"
+                                })
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Tools",
+                    groups: [
+                        {
+                            title: "Tool rack",
+                            fields: [
+                                sw("tools.enabled", true, "Tool rack", "The tool rack and its clipboard history."),
+                                ck("tools.paste", true, "Paste a clipboard pick", "A clipboard entry picked with Enter is pasted into the window that had the keyboard (Hyprland presses Ctrl+V). Off: it only goes back on the clipboard."),
+                                f("map", "tools.keyNames", ({}), "Key names", "The key trace's names for keys that have none, by XKB key code.", {
+                                    keyLabel: "Key code",
+                                    valueLabel: "Name"
+                                })
+                            ]
+                        },
+                        {
+                            title: "Emoji picker",
+                            fields: [
+                                ck("emoji.type", true, "Paste the pick", "The pick is pasted into the window that had the keyboard (Hyprland presses Ctrl+V). Off: it only goes on the clipboard."),
+                                f("font", "emoji.font", "", "Emoji font", "The emoji font family. Empty: Noto Color Emoji.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "terminal",
+            title: "Terminal",
+            icon: "terminal",
+            pages: [
+                {
+                    title: "Terminal tray",
+                    groups: [
+                        {
+                            title: "Terminal",
+                            fields: [
+                                sw("terminal.enabled", true, "Terminal", "A tray out from under the dashboard, from the key at the right of its selector."),
+                                sp("terminal.columns", 80, "Columns", "The grid's width.", 40, 240, 1, ""),
+                                sp("terminal.rows", 18, "Rows", "The grid's height; the rows give way on a screen too short for them.", 6, 80, 1, ""),
+                                sp("terminal.fontSize", 13, "Font size", "Before the text size setting.", 6, 40, 1, "px"),
+                                tx("terminal.shell", "", "Shell", "What it runs. Empty: $SHELL.", "$SHELL"),
+                                sp("terminal.scrollback", 2000, "Scrollback", "Lines kept above the screen.", 0, 100000, 500, "lines")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "lock",
+            title: "Lock and session",
+            icon: "lock",
+            pages: [
+                {
+                    title: "Lock screen",
+                    groups: [
+                        {
+                            title: "Lock screen",
+                            fields: [
+                                sw("lock.enabled", true, "Lock screen", "Off: no lock screen (locking is left to hyprlock, swaylock, ...)."),
+                                ck("lock.beforeSleep", true, "Lock before sleep", "Lock when logind says the machine is about to sleep. The shell takes no sleep delay, so pair it with hypridle's before_sleep_cmd."),
+                                ck("lock.fingerprint", true, "Fingerprint", "Unlock with an enrolled finger too, when fprintd has one."),
+                                tx("lock.pamService", "", "PAM service", "Empty uses the bundled assets/pam.d/criticality; a name (login, swaylock, ...) one from /etc/pam.d.", "bundled"),
+                                tx("lock.fingerprintPamService", "", "Fingerprint PAM service", "Empty uses the bundled assets/pam.d/criticality-fingerprint; a name one from /etc/pam.d.", "bundled"),
+                                tx("lock.avatar", "", "Operator photo", "Empty tries ~/.face, then AccountsService's icon.", "~/.face"),
+                                tx("lock.consoleScreen", "", "Console screen", "The output that gets the operator console (DP-3). Empty uses the focused monitor; other screens get the core.", "the focused monitor")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Session commands",
+                    groups: [
+                        {
+                            title: "Power keys",
+                            fields: [
+                                sp("session.holdMs", 900, "Hold to confirm", "How long a power key is held before it acts.", 0, 5000, 50, "ms")
+                            ]
+                        },
+                        {
+                            title: "Commands",
+                            fields: [
+                                ls("session.lock", ["loginctl", "lock-session"], "Lock", "The command behind LOCK, one word to a row.", {
+                                    hint: "argument"
+                                }),
+                                ls("session.logout", ["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"], "Log out", "Stops the compositor so the display manager's session ends cleanly. Not `loginctl terminate-session`: SDDM takes that as a failed login and never restarts the greeter.", {
+                                    hint: "argument"
+                                }),
+                                ls("session.suspend", ["systemctl", "suspend"], "Suspend", "The command behind SUSPEND.", {
+                                    hint: "argument"
+                                }),
+                                ls("session.hibernate", ["systemctl", "hibernate"], "Hibernate", "The command behind HIBERNATE.", {
+                                    hint: "argument"
+                                }),
+                                ls("session.reboot", ["systemctl", "reboot"], "Restart", "The command behind RESTART.", {
+                                    hint: "argument"
+                                }),
+                                ls("session.shutdown", ["systemctl", "poweroff"], "Shut down", "The command behind SHUT DOWN.", {
+                                    hint: "argument"
+                                })
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "capture",
+            title: "Capture",
+            icon: "screenshot_region",
+            pages: [
+                {
+                    title: "Screenshots and recording",
+                    groups: [
+                        {
+                            title: "Screenshots",
+                            fields: [
+                                tx("screenshot.directory", "", "Directory", "Where shots are saved. Empty: Screenshots/ in the XDG pictures directory. Takes a leading ~.", "Pictures/Screenshots"),
+                                ck("screenshot.autoSave", false, "Save every shot", "Every shot is saved as soon as it's taken. Off: shots are kept in memory until you save one from the preview."),
+                                tx("screenshot.textLanguages", "eng", "Text grab languages", "For tesseract's -l: eng, eng+deu, ... (each needs its tesseract language data)."),
+                                ls("screenshot.editor", [], "Outside editor", "Run by Shift+E in the preview. {file} is the shot, {dir} the directory above; without a {file} the shot's path is appended. Empty for none.", {
+                                    hint: "argument"
+                                })
+                            ]
+                        },
+                        {
+                            title: "Screen recording",
+                            fields: [
+                                tx("recording.directory", "", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings"),
+                                ck("recording.hardware", true, "Encode on the GPU", "VA-API when it can; software if not.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "osk",
+            title: "Keyboard",
+            icon: "keyboard",
+            pages: [
+                {
+                    title: "On-screen keyboard",
+                    groups: [
+                        {
+                            title: "On-screen keyboard",
+                            fields: [
+                                sw("osk.enabled", false, "On-screen keyboard", "It floats over the windows and types through the Wayland input method. While on it holds the seat's input method, so leave it off to use fcitx5 or ibus."),
+                                f("radio", "osk.show", "touch", "Opens", "When a text field takes focus: after a touch (if the screen was touched since the last hardware key), always, or only by hand (ipc call osk toggle).", {
+                                    opts: [
+                                        {
+                                            v: "touch",
+                                            l: "After a touch"
+                                        },
+                                        {
+                                            v: "always",
+                                            l: "Always"
+                                        },
+                                        {
+                                            v: "never",
+                                            l: "By hand"
+                                        }
+                                    ]
+                                }),
+                                sl("osk.width", 0.5, "Width", "Its width, as a share of the screen's.", 0.2, 1, 0.05, true),
+                                tx("osk.layout", "us", "Layout", "The XKB layout of the keys it sends: match the keyboard's."),
+                                ck("osk.preview", true, "Key preview", "A magnified key over the finger while it's down (never in a password field)."),
+                                tx("osk.inputFile", "", "Input file", "A file holding \"touch\" or \"keys\", whichever was used last, written by a touchscreen gesture daemon. Empty: $XDG_RUNTIME_DIR/criticality-input.", "$XDG_RUNTIME_DIR/criticality-input")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "logging",
+            title: "Logging",
+            icon: "receipt_long",
+            pages: [
+                {
+                    title: "Log file",
+                    groups: [
+                        {
+                            title: "Log",
+                            fields: [
+                                sw("logging.enabled", true, "Log file", "$XDG_STATE_HOME/criticality/shell.log, or $CRITICALITY_LOG. It outlives a crash or a hard reboot."),
+                                f("radio", "logging.level", "info", "Level", "The least the shell's own lines are written at. Qt's and Quickshell's messages: warnings up, whatever this says.", {
+                                    opts: ["debug", "info", "warn", "error"]
+                                }),
+                                ls("logging.debugCategories", [], "Debug categories", "Categories written down to debug whatever the level says: action, hypr, clipboard, ...", {
+                                    ordered: false,
+                                    hint: "category"
+                                }),
+                                sp("logging.maxSizeKb", 2048, "Rotate at", "The file rotates at this size.", 64, 65536, 64, "KB"),
+                                sp("logging.keep", 3, "Old files kept", "Rotated files kept beside it.", 0, 20, 1, ""),
+                                sp("logging.heartbeat", 60, "Heartbeat", "Seconds between heartbeat lines (load, free memory, the shell's size, how late it ran). 0: none.", 0, 3600, 10, "s"),
+                                sp("logging.stallSeconds", 5, "Stall watchdog", "Seconds the shell's main thread may hang before the watchdog writes it down. 0: off.", 0, 120, 1, "s")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
+    // every field, in the order above, each knowing where it lives
+    readonly property var fields: {
+        const out = [];
+        sections.forEach((sec, si) => sec.pages.forEach((page, pi) => page.groups.forEach(g => g.fields.forEach(fd => {
+            fd.section = si;
+            fd.page = pi;
+            fd.group = g.title;
+            out.push(fd);
+        }))));
+        return out;
+    }
+    readonly property var byKey: {
+        const out = {};
+        for (const fd of fields)
+            out[fd.k] = fd;
+        return out;
+    }
+}

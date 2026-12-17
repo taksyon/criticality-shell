@@ -240,6 +240,10 @@ Item {
             close();
             ShellState.cheatsheetOpen = true;
             return;
+        case "settings":
+            close();
+            ShellState.settingsOpen = true;
+            return;
         default:
             closeNow();
             after.tool = key;

@@ -205,7 +205,8 @@ Quickshell reloads QML when you save. Only changes to `plugin/` need a rebuild.
 The shell reads `$XDG_CONFIG_HOME/criticality/shell.json` (or the file named by
 `$CRITICALITY_CONFIG`) and reloads it when it changes. Every key is optional:
 anything you leave out keeps its default. [docs/config.md](docs/config.md)
-explains every option; the defaults are:
+explains every option, and the [settings window](#settings) sets each of
+them without the file open; the defaults are:
 
 ```jsonc
 {
@@ -481,7 +482,9 @@ STORAGE), with a few blank spares. Point at a window to read what it means, and 
 display under the board. A window that comes back within five minutes of
 clearing only goes steady again, so a temperature hovering at its limit
 doesn't ring all day; one that gets worse after ACK (another unit fails)
-trips afresh. What you've acknowledged is remembered across restarts. Click a window that is lit (flashing, steady, or cleared and waiting for RESET) and a report tray slides out to the right with all of it: every journal message, every failed unit, each volume or drive, and since when. Click it again to push the tray back.
+trips afresh. What you've acknowledged is remembered across restarts. A
+window keeps what it had to say after ACK and after its cause clears (the
+journal's messages, the unit that failed), until RESET puts it out. Click a window that is lit (flashing, steady, or cleared and waiting for RESET) and a report tray slides out to the right with all of it: every journal message, every failed unit, each volume or drive, and since when. Click it again to push the tray back.
 
 | Window | Trips when |
 |---|---|
@@ -978,6 +981,41 @@ f=$XDG_RUNTIME_DIR/criticality-sounds
 The GTK setting stays as the shell last left it; turn it back on yourself
 if you stop using the shell.
 
+## Settings
+
+Every key of `shell.json` in a window: `:settings` in the launcher, the
+global shortcut `criticality:settings` (no key by default: give
+`require("criticality").setup` a `keys = { settings = "SUPER + I" }`), or
+`crit-shell ipc call settings toggle`. It is a normal window, which
+`hypr/criticality.lua` floats.
+
+- A **tab down the left** to each part of the shell, with a count of what is
+  off its default there; a part with a lot to it has pages, on tabs across
+  the top. The last tab is **every setting in one table**: click a header to
+  sort by it, double-click a row to go to its control.
+- Each setting has the control that suits it: a switch or a tick box, a
+  spin box, a slider or a dial, a text field, a combo box (the fonts are
+  listed in their own faces), radio buttons, and for a list a list view with
+  keys to add, remove and reorder. An amber diamond marks one that is off
+  its default; right-click it to put it back, or to copy its key.
+- At the right, what the setting under the pointer does, over the file as a
+  **tree**: click a leaf to go to its control. Drag the dividers to give a
+  pane more room; F9 puts the right one away.
+- **Find** (Ctrl+F) lists the settings whose name, key or description holds
+  what you type.
+
+A change is written to `shell.json` at once and the shell follows it live.
+Ctrl+Z takes it back (Ctrl+Shift+Z redoes it), and the Edit menu resets a
+page, a section or everything. The file keeps its order and anything else
+in it; a key that isn't in the file reads as its default. Where the file
+can't be written (one that Home Manager generated into the Nix store, say)
+the window shows the settings and says so.
+
+```bash
+crit-shell ipc call settings toggle        # or open, close
+crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, osk, logging, all
+```
+
 ## Cheatsheet
 
 OPERATING PROCEDURES, the card of key controls kept at the desk, comes up
@@ -1080,6 +1118,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON, after a few flat colours: the scheme's background (it follows the scheme) and two more from the scheme. `:wallpaper #1a1b26` offers that colour, and the PICK A COLOUR plate (or `:wallpaper colour`) opens the [colour selector](#wallpaper). The arrows move a row, Tab a plate; Enter or a click puts it on. |
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
 | `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
+| `:settings` | The [settings window](#settings). |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
 
 The launcher stays out after applying one, so you can try another; Esc puts
@@ -1310,6 +1349,7 @@ crit-shell ipc call calendar toggle     # the full calendar; or open, close, add
 crit-shell ipc call panels dismiss      # put away what's out (cheatsheet first, then calendar, then panels, tool rack, screenshot preview); says closed or none
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
+crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list

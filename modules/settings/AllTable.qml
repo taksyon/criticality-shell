@@ -1,0 +1,207 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls as C
+import QtQuick.Templates as T
+import Qt.labs.qmlmodels
+import qs.config
+import qs.services
+import qs.components
+
+// Every setting in one table view: its key, its value, its default and the
+// page it lives on. Click a header section to sort by it (again for the
+// other way); the picked row is highlighted, and a double click (or Enter)
+// goes to its control.
+Item {
+    id: root
+
+    required property var store
+    required property var schema
+    // only keys, names and values holding this
+    property string filter: ""
+    // only the ones off their default
+    property bool changedOnly: false
+    signal chosen(string key)
+
+    property int sortColumn: 0
+    property bool descending: false
+    property int current: -1
+    readonly property var titles: ["Setting", "Value", "Default", "Page"]
+    readonly property var shares: [0.34, 0.26, 0.2, 0.2]
+
+    readonly property var rows: {
+        store.rev;
+        const q = filter.toLowerCase();
+        const out = [];
+        for (const fd of schema.fields) {
+            const row = {
+                key: fd.k,
+                value: JSON.stringify(store.value(fd.k)),
+                def: JSON.stringify(fd.d),
+                page: schema.sections[fd.section].title + " · " + fd.group,
+                changed: !store.isDefault(fd.k)
+            };
+            if (changedOnly && !row.changed)
+                continue;
+            if (q && !(row.key + " " + fd.label + " " + row.value + " " + row.page).toLowerCase().includes(q))
+                continue;
+            out.push(row);
+        }
+        const by = ["key", "value", "def", "page"][sortColumn];
+        out.sort((a, b) => a[by].localeCompare(b[by]) * (descending ? -1 : 1));
+        return out;
+    }
+    onRowsChanged: current = Math.min(current, rows.length - 1)
+
+    function sortBy(column: int): void {
+        if (sortColumn === column)
+            descending = !descending;
+        else {
+            sortColumn = column;
+            descending = false;
+        }
+    }
+    function pick(row: int): void {
+        current = Math.max(0, Math.min(rows.length - 1, row));
+        table.positionViewAtRow(current, TableView.Contain);
+    }
+
+    C.HorizontalHeaderView {
+        id: header
+
+        width: parent.width
+        syncView: table
+        clip: true
+        interactive: false
+        model: root.titles
+
+        delegate: Rectangle {
+            id: section
+
+            required property string modelData
+            required property int index
+
+            implicitHeight: Tokens.s(24)
+            implicitWidth: Tokens.s(40)
+            color: press.pressed ? Colours.surface1 : press.containsMouse ? Colours.surfaceContainerHigh : Colours.surface0
+            border.width: 1
+            border.color: Colours.edge
+
+            Txt {
+                x: Tokens.s(8)
+                height: parent.height
+                text: section.modelData
+                label: true
+                color: root.sortColumn === section.index ? Colours.coolant : Colours.label
+                font.pixelSize: Tokens.font.tiny
+                font.letterSpacing: 1.2
+            }
+            Icon {
+                visible: root.sortColumn === section.index
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.s(6)
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.descending ? "arrow_drop_down" : "arrow_drop_up"
+                size: 16
+                color: Colours.coolant
+            }
+            MouseArea {
+                id: press
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.sortBy(section.index)
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: table
+        anchors.margins: -1
+        color: Colours.display
+        border.width: 1
+        border.color: table.activeFocus ? Colours.coolant : Colours.displayEdge
+    }
+
+    Txt {
+        visible: root.rows.length === 0
+        anchors.centerIn: table
+        text: root.changedOnly && !root.filter ? "Every setting is at its default" : "No setting matches"
+        color: Colours.displayLabel
+        font.pixelSize: Tokens.font.small
+    }
+
+    TableView {
+        id: table
+
+        x: 1
+        y: header.height + 1
+        width: parent.width - 2
+        height: parent.height - y - 1
+        clip: true
+        activeFocusOnTab: true
+        boundsBehavior: Flickable.StopAtBounds
+        columnWidthProvider: column => column < 3 ? Math.round(width * root.shares[column]) : width - root.shares.slice(0, 3).reduce((a, s) => a + Math.round(width * s), 0)
+        rowHeightProvider: () => Tokens.s(22)
+        onWidthChanged: forceLayout()
+        model: TableModel {
+            TableModelColumn {
+                display: "key"
+            }
+            TableModelColumn {
+                display: "value"
+            }
+            TableModelColumn {
+                display: "def"
+            }
+            TableModelColumn {
+                display: "page"
+            }
+            rows: root.rows
+        }
+
+        Keys.onUpPressed: root.pick(root.current - 1)
+        Keys.onDownPressed: root.pick(root.current + 1)
+        Keys.onReturnPressed: if (root.current >= 0)
+            root.chosen(root.rows[root.current].key)
+
+        T.ScrollBar.vertical: SetScrollBar {}
+
+        delegate: Rectangle {
+            id: cell
+
+            required property string display
+            required property int row
+            required property int column
+            readonly property bool on: row === root.current
+            readonly property bool changed: root.rows[row]?.changed ?? false
+
+            color: on ? (table.activeFocus ? Colours.secondaryContainer : Colours.surface0) : row % 2 ? Qt.rgba(1, 1, 1, 0.018) : "transparent"
+
+            Rectangle {
+                visible: cell.on && cell.column === 0
+                width: 2
+                height: parent.height
+                color: Colours.coolant
+            }
+            Txt {
+                x: Tokens.s(8)
+                width: parent.width - Tokens.s(12)
+                height: parent.height
+                text: cell.display
+                color: cell.column === 1 && cell.changed ? Colours.displayHazard : cell.column === 0 ? Colours.displayText : Colours.displayLabel
+                font.pixelSize: Tokens.font.tiny
+                elide: Text.ElideRight
+            }
+            MouseArea {
+                anchors.fill: parent
+                onPressed: {
+                    table.forceActiveFocus();
+                    root.current = cell.row;
+                }
+                onDoubleClicked: root.chosen(root.rows[cell.row].key)
+            }
+        }
+    }
+}

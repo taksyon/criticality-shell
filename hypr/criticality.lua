@@ -37,6 +37,7 @@ M.keys = {
     calendar         = "SUPER + SHIFT + K", -- the full calendar
     controls         = false,
     cheatsheet       = "SUPER + Slash",
+    settings         = false,             -- the settings window
     tools            = "SUPER + G",       -- the tool rack
     clipboard        = "SUPER + V",       -- the clipboard history (cliphist)
     emoji            = "SUPER + Period",
@@ -185,6 +186,14 @@ function M.setup(opts)
     -- on-screen keyboard rises by itself.
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview)$" }, animation = "fade" })
     hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk)$" }, no_anim = true })
+
+    -- The settings window is a window like any other: it floats, at the
+    -- size it asks for, instead of taking a tile.
+    hl.window_rule({
+        match = { class = "^(org\\.quickshell)$", title = "^(Criticality settings)$" },
+        float = true,
+        center = true,
+    })
 
     if opts.autostart ~= false then
         hl.on("hyprland.start", function()

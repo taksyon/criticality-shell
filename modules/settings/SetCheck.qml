@@ -1,0 +1,47 @@
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// A checkbox: a square window, ticked when on.
+T.CheckBox {
+    id: root
+
+    property color tone: Colours.coolant
+
+    implicitWidth: indicator.width + Tokens.s(8) + legend.implicitWidth
+    implicitHeight: Math.max(Tokens.s(22), legend.implicitHeight + Tokens.s(4))
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    opacity: enabled ? 1 : 0.45
+
+    indicator: Rectangle {
+        width: Tokens.s(16)
+        height: Tokens.s(16)
+        y: Math.round((root.height - height) / 2)
+        color: root.down ? Colours.surface0 : Colours.crust
+        border.width: 1
+        border.color: root.visualFocus || root.checked ? root.tone : root.hovered ? Colours.edgeStrong : Colours.edge
+
+        Icon {
+            anchors.centerIn: parent
+            visible: root.checked
+            text: "check"
+            size: 14
+            color: root.tone
+        }
+        FocusRing {
+            on: root.visualFocus
+        }
+    }
+    contentItem: Txt {
+        id: legend
+
+        leftPadding: root.indicator.width + Tokens.s(8)
+        text: root.text
+        color: root.hovered ? Colours.bright : Colours.text
+        font.pixelSize: Tokens.font.small
+        wrapMode: Text.Wrap
+    }
+}

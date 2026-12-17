@@ -93,6 +93,12 @@ Item {
             tool: "keys"
         },
         {
+            name: "settings",
+            icon: "tune",
+            detail: "Settings: every key of shell.json",
+            tool: "settings"
+        },
+        {
             name: "term",
             icon: "terminal",
             detail: "Terminal: the tray under the dashboard",

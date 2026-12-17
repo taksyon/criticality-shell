@@ -1,0 +1,150 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// A combo box. `options` are values, or { v: value, l: label }; `value`
+// is the one picked. `free` lets anything be typed instead (a path, a font
+// that isn't listed): it is set on Enter or when the box is left.
+T.ComboBox {
+    id: root
+
+    property var options: []
+    property var value
+    property bool free: false
+    // each row in its own face (a font list)
+    property bool faces: false
+    signal picked(var value)
+
+    readonly property var rows: options.map(o => o !== null && typeof o === "object" ? o : ({
+                v: o,
+                l: String(o)
+            }))
+
+    function sync(): void {
+        const i = rows.findIndex(r => r.v === value);
+        if (currentIndex !== i)
+            currentIndex = i;
+        if (free && editText !== String(value ?? ""))
+            editText = String(value ?? "");
+    }
+    function take(): void {
+        if (!free)
+            return;
+        const hit = rows.find(r => r.l.toLowerCase() === editText.toLowerCase());
+        const v = hit ? hit.v : editText;
+        if (v !== value)
+            picked(v);
+    }
+    onValueChanged: sync()
+    onRowsChanged: sync()
+    Component.onCompleted: sync()
+    onActivated: index => picked(rows[index].v)
+    onAccepted: take()
+    onActiveFocusChanged: if (!activeFocus && !popup.visible)
+        take()
+
+    model: rows
+    textRole: "l"
+    valueRole: "v"
+    editable: free
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    opacity: enabled ? 1 : 0.45
+    implicitWidth: Tokens.s(220)
+    implicitHeight: Tokens.s(26)
+    leftPadding: Tokens.s(8)
+    rightPadding: Tokens.s(24)
+
+    delegate: T.ItemDelegate {
+        id: option
+
+        required property var modelData
+        required property int index
+
+        width: ListView.view?.width ?? 0
+        implicitHeight: Tokens.s(24)
+        leftPadding: Tokens.s(8)
+        rightPadding: Tokens.s(8)
+        hoverEnabled: true
+        highlighted: root.highlightedIndex === index
+
+        contentItem: Txt {
+            text: option.modelData.l
+            color: option.highlighted ? Colours.crust : option.index === root.currentIndex ? Colours.coolant : Colours.text
+            font.family: root.faces && option.modelData.v ? option.modelData.v : Tokens.font.mono
+            font.pixelSize: Tokens.font.small
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            color: option.highlighted ? Colours.coolant : "transparent"
+        }
+    }
+
+    indicator: Icon {
+        x: root.width - width - Tokens.s(5)
+        y: Math.round((root.height - height) / 2)
+        text: "unfold_more"
+        size: 15
+        color: root.popup.visible ? Colours.coolant : Colours.label
+    }
+
+    contentItem: T.TextField {
+        leftPadding: 0
+        rightPadding: 0
+        text: root.editable ? root.editText : root.displayText
+        readOnly: !root.editable
+        enabled: root.editable
+        autoScroll: root.editable
+        inputMethodHints: root.inputMethodHints
+        validator: root.validator
+        selectByMouse: root.editable
+        color: Colours.displayText
+        selectionColor: Colours.coolant
+        selectedTextColor: Colours.crust
+        verticalAlignment: TextInput.AlignVCenter
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+        renderType: Text.NativeRendering
+        clip: true
+    }
+
+    background: Rectangle {
+        color: Colours.display
+        border.width: 1
+        border.color: root.activeFocus || root.popup.visible ? Colours.coolant : root.hovered ? Colours.edgeStrong : Colours.displayEdge
+
+        FocusRing {
+            on: root.visualFocus || (root.editable && root.activeFocus)
+        }
+    }
+
+    popup: T.Popup {
+        y: root.height + 2
+        width: root.width
+        height: Math.min(contentItem.implicitHeight + 2, Tokens.s(24) * 9 + 2)
+        padding: 1
+        margins: Tokens.s(6)
+
+        contentItem: ListView {
+            id: list
+
+            clip: true
+            implicitHeight: contentHeight
+            model: root.delegateModel
+            currentIndex: root.highlightedIndex
+            highlightMoveDuration: 0
+            boundsBehavior: Flickable.StopAtBounds
+
+            T.ScrollBar.vertical: SetScrollBar {}
+        }
+        background: Rectangle {
+            color: Colours.surfaceContainerHigh
+            border.width: 1
+            border.color: Colours.coolant
+        }
+    }
+}

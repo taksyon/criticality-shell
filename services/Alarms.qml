@@ -108,6 +108,18 @@ Singleton {
         // the whole of it, a line apiece (every journal message, every
         // failed unit): the annunciator's report tray. Empty: the detail.
         property var report: []
+        // the last of each that had something to say. A cause that clears
+        // (or a journal message once acknowledged) empties them, and the
+        // window still has to answer for itself until RESET puts it out
+        property string heldDetail
+        property var heldReport: []
+        readonly property string say: detail || (latched ? heldDetail : "")
+        readonly property var pages: report.length > 0 ? report : latched ? heldReport : []
+
+        onDetailChanged: if (detail)
+            heldDetail = detail
+        onReportChanged: if (report.length > 0)
+            heldReport = report
 
         property bool latched: false
         property bool acked: false
@@ -207,6 +219,8 @@ Singleton {
                 continue;
             t.latched = false;
             t.acked = false;
+            t.heldDetail = "";
+            t.heldReport = [];
             delete k[t.key];
             n++;
         }
@@ -686,7 +700,7 @@ Singleton {
         }
         function list(): string {
             const stages = ["clear", "ALARM (first out)", "ALARM", "standing", "cleared"];
-            return root.tiles.map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.detail}`).join("\n");
+            return root.tiles.map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.say}`).join("\n");
         }
     }
 }

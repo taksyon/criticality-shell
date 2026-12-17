@@ -1,0 +1,1067 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQml
+import QtQuick.Templates as T
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+// SETTINGS: every key of shell.json in a window of its own (a normal window,
+// which the compositor tiles or floats as it does any other). A tab down
+// the left to each part of the shell, the controls for it in the middle,
+// and at the right what the control under the pointer does, over the file
+// as a tree. A change is written to shell.json at once and the shell
+// follows it live; Ctrl+Z takes it back.
+//
+//   criticality-shell ipc call settings toggle | open [section] | close
+//
+// What it shows comes from Schema.qml; the file is Store.qml's.
+FloatingWindow {
+    id: win
+
+    title: "Criticality settings"
+    color: Colours.base
+    implicitWidth: Tokens.s(1080)
+    implicitHeight: Tokens.s(740)
+    minimumSize: Qt.size(Tokens.s(720), Tokens.s(460))
+
+    onClosed: ShellState.settingsOpen = false
+
+    Schema {
+        id: plan
+    }
+    Store {
+        id: book
+
+        schema: plan
+    }
+
+    Connections {
+        target: ShellState
+
+        function onSettingsSectionRequested(name: string): void {
+            desk.go(name);
+        }
+    }
+    Component.onCompleted: if (ShellState.settingsSection)
+        desk.go(ShellState.settingsSection)
+
+    Item {
+        id: desk
+
+        anchors.fill: parent
+
+        // which tab: a section of the schema, or one past them for the
+        // table of everything
+        property int section: 0
+        property int page: 0
+        readonly property bool all: section >= plan.sections.length
+        readonly property var here: all ? null : plan.sections[section]
+        property string query: ""
+        readonly property bool searching: query.trim() !== "" && !all
+        property bool details: true
+
+        // (a page left behind no longer has the keyboard's setting on it)
+        onSectionChanged: focusKey = ""
+        onPageChanged: focusKey = ""
+
+        // the setting under the pointer, the one with the keyboard, and
+        // the one the view was last sent to
+        property string pointKey: ""
+        property string focusKey: ""
+        property string flashKey: ""
+        readonly property var shownField: plan.byKey[pointKey] ?? plan.byKey[focusKey] ?? null
+
+        // the rows on show, by key (each FieldRow signs in)
+        property var rows: ({})
+
+        readonly property var fonts: Qt.fontFamilies()
+
+        // what the middle pane lists
+        readonly property var groups: {
+            if (all)
+                return [];
+            if (!searching)
+                return here.pages[Math.min(page, here.pages.length - 1)].groups;
+            const q = query.trim().toLowerCase();
+            const out = [];
+            for (const sec of plan.sections) {
+                for (const p of sec.pages) {
+                    for (const g of p.groups) {
+                        const hits = g.fields.filter(fd => (fd.k + " " + fd.label + " " + fd.tip + " " + g.title).toLowerCase().includes(q));
+                        if (hits.length > 0)
+                            out.push({
+                                title: sec.title + " · " + g.title,
+                                fields: hits
+                            });
+                    }
+                }
+            }
+            return out;
+        }
+
+        // (QML's JS has no flatMap)
+        function shownFields(): var {
+            return groups.reduce((all, g) => all.concat(g.fields), []);
+        }
+        function changedIn(fields: var): int {
+            book.rev;
+            return fields.filter(fd => !book.isDefault(fd.k)).length;
+        }
+        function sectionFields(i: int): var {
+            return plan.fields.filter(fd => fd.section === i);
+        }
+
+        function go(name: string): void {
+            const i = name === "all" ? plan.sections.length : plan.sections.findIndex(s => s.id === name);
+            if (i >= 0) {
+                section = i;
+                page = 0;
+            }
+        }
+        // bring a setting's control into view and light it
+        function reveal(key: string): void {
+            const fd = plan.byKey[key];
+            if (!fd)
+                return;
+            query = "";
+            search.text = "";
+            section = fd.section;
+            page = fd.page;
+            tree.reveal(key);
+            Qt.callLater(() => {
+                const row = desk.rows[key];
+                if (!row)
+                    return;
+                const y = row.mapToItem(pane.contentItem, 0, 0).y;
+                pane.contentY = Math.max(0, Math.min(pane.contentHeight - pane.height, y - Tokens.s(60)));
+                desk.flashKey = key;
+                row.forceActiveFocus();
+            });
+        }
+
+        // the tooltip over a setting's name
+        function hint(item: Item, fd: var): void {
+            if (item) {
+                tip.fd = fd;
+                tip.parent = item;
+                tip.text = fd.tip + "\n" + fd.k;
+                tip.visible = true;
+            } else if (tip.fd === fd) {
+                tip.visible = false;
+            }
+        }
+        function menu(fd: var, item: Item, x: real, y: real): void {
+            tip.visible = false;
+            fieldMenu.fd = fd;
+            fieldMenu.popup(item, x, y);
+        }
+        function resetPage(): void {
+            book.resetAll(shownFields().map(fd => fd.k));
+        }
+        function copy(text: string): void {
+            Quickshell.clipboardText = text;
+        }
+
+        SetTip {
+            id: tip
+
+            property var fd: null
+        }
+
+        SetMenu {
+            id: fieldMenu
+
+            property var fd: null
+            readonly property bool changed: {
+                book.rev;
+                return !!fd && !book.isDefault(fd.k);
+            }
+
+            T.Action {
+                text: "Reset to default"
+                enabled: fieldMenu.changed && !book.readOnly
+                onTriggered: book.reset(fieldMenu.fd.k)
+            }
+            SetMenuSeparator {}
+            T.Action {
+                text: "Copy key"
+                onTriggered: desk.copy(fieldMenu.fd.k)
+            }
+            T.Action {
+                text: "Copy value"
+                onTriggered: desk.copy(JSON.stringify(book.value(fieldMenu.fd.k)))
+            }
+            T.Action {
+                text: "Copy default"
+                onTriggered: desk.copy(JSON.stringify(fieldMenu.fd.d))
+            }
+            SetMenuSeparator {}
+            T.Action {
+                text: "Show in the outline"
+                enabled: desk.details
+                onTriggered: tree.reveal(fieldMenu.fd.k)
+            }
+        }
+
+        // ---- menu bar ------------------------------------------------
+        SetMenuBar {
+            id: menuBar
+
+            width: parent.width
+
+            SetMenu {
+                title: "File"
+
+                T.Action {
+                    text: "Open shell.json in an editor"
+                    shortcut: "Ctrl+O"
+                    onTriggered: Quickshell.execDetached(["xdg-open", Config.path])
+                }
+                T.Action {
+                    text: "Copy the file's path"
+                    onTriggered: desk.copy(Config.path)
+                }
+                T.Action {
+                    text: "Read it again"
+                    shortcut: "F5"
+                    onTriggered: book.reload()
+                }
+                SetMenuSeparator {}
+                T.Action {
+                    text: "Close"
+                    shortcut: "Ctrl+W"
+                    onTriggered: ShellState.settingsOpen = false
+                }
+            }
+            SetMenu {
+                title: "Edit"
+
+                T.Action {
+                    id: undoAction
+
+                    text: "Undo"
+                    shortcut: "Ctrl+Z"
+                    enabled: book.canUndo && !book.readOnly
+                    onTriggered: book.undo()
+                }
+                T.Action {
+                    id: redoAction
+
+                    text: "Redo"
+                    shortcut: "Ctrl+Shift+Z"
+                    enabled: book.canRedo && !book.readOnly
+                    onTriggered: book.redo()
+                }
+                SetMenuSeparator {}
+                T.Action {
+                    id: resetPageAction
+
+                    text: desk.searching ? "Reset what was found" : "Reset this page"
+                    enabled: !desk.all && !book.readOnly && desk.changedIn(desk.shownFields()) > 0
+                    onTriggered: desk.resetPage()
+                }
+                T.Action {
+                    text: "Reset this section"
+                    enabled: !desk.all && !book.readOnly && desk.changedIn(desk.sectionFields(desk.section)) > 0
+                    onTriggered: book.resetAll(desk.sectionFields(desk.section).map(fd => fd.k))
+                }
+                T.Action {
+                    text: "Reset everything"
+                    enabled: !book.readOnly && book.changed > 0
+                    onTriggered: confirm.open()
+                }
+                SetMenuSeparator {}
+                T.Action {
+                    text: "Find a setting"
+                    shortcut: "Ctrl+F"
+                    onTriggered: {
+                        if (desk.all)
+                            desk.section = 0;
+                        search.forceActiveFocus();
+                        search.selectAll();
+                    }
+                }
+            }
+            SetMenu {
+                title: "View"
+
+                T.Action {
+                    id: detailsAction
+
+                    text: "Details and outline"
+                    shortcut: "F9"
+                    checkable: true
+                    checked: desk.details
+                    // (a checkable action unbinds its own `checked`)
+                    onTriggered: {
+                        desk.details = checked;
+                        checked = Qt.binding(() => desk.details);
+                    }
+                }
+                T.Action {
+                    text: "All settings"
+                    shortcut: "Ctrl+L"
+                    checkable: true
+                    checked: desk.all
+                    onTriggered: {
+                        desk.section = checked ? plan.sections.length : 0;
+                        checked = Qt.binding(() => desk.all);
+                    }
+                }
+                SetMenuSeparator {}
+                SetMenu {
+                    id: goMenu
+
+                    title: "Go to"
+
+                    Instantiator {
+                        model: plan.sections
+                        delegate: T.Action {
+                            required property var modelData
+                            required property int index
+
+                            text: modelData.title
+                            shortcut: index < 9 ? "Alt+" + (index + 1) : ""
+                            checkable: true
+                            checked: desk.section === index
+                            onTriggered: {
+                                desk.section = index;
+                                desk.page = 0;
+                                checked = Qt.binding(() => desk.section === index);
+                            }
+                        }
+                        onObjectAdded: (index, object) => goMenu.insertAction(index, object)
+                        onObjectRemoved: (index, object) => goMenu.removeAction(object)
+                    }
+                }
+            }
+            SetMenu {
+                title: "Help"
+
+                T.Action {
+                    text: "About these settings"
+                    onTriggered: about.open()
+                }
+            }
+        }
+
+        // ---- toolbar -------------------------------------------------
+        T.ToolBar {
+            id: toolBar
+
+            y: menuBar.height
+            width: parent.width
+            implicitHeight: Tokens.s(36)
+            leftPadding: Tokens.s(8)
+            rightPadding: Tokens.s(8)
+
+            background: Rectangle {
+                color: Colours.mantle
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: Colours.edge
+                }
+            }
+
+            contentItem: Item {
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Tokens.s(2)
+
+                    SetToolButton {
+                        glyph: "undo"
+                        tip: "Undo (Ctrl+Z)"
+                        action: undoAction
+                    }
+                    SetToolButton {
+                        glyph: "redo"
+                        tip: "Redo (Ctrl+Shift+Z)"
+                        action: redoAction
+                    }
+                    Item {
+                        width: Tokens.s(13)
+                        height: Tokens.s(26)
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 1
+                            height: Tokens.s(16)
+                            color: Colours.edgeStrong
+                        }
+                    }
+                    SetToolButton {
+                        glyph: "restart_alt"
+                        tone: Colours.hazard
+                        tip: "Put this page back to its defaults"
+                        action: resetPageAction
+                    }
+                    SetToolButton {
+                        glyph: "sync"
+                        tip: "Read shell.json again (F5)"
+                        onClicked: book.reload()
+                    }
+                    SetToolButton {
+                        glyph: "edit_document"
+                        tip: "Open shell.json in an editor (Ctrl+O)"
+                        onClicked: Quickshell.execDetached(["xdg-open", Config.path])
+                    }
+                    Item {
+                        width: Tokens.s(13)
+                        height: Tokens.s(26)
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 1
+                            height: Tokens.s(16)
+                            color: Colours.edgeStrong
+                        }
+                    }
+                    SetToolButton {
+                        glyph: "table_rows"
+                        tip: "Every setting in one table (Ctrl+L)"
+                        // (lit from the state; the click sets that)
+                        checked: desk.all
+                        onClicked: desk.section = desk.all ? 0 : plan.sections.length
+                    }
+                    SetToolButton {
+                        glyph: "right_panel_open"
+                        tip: "Details and outline (F9)"
+                        // (lit from the state; the click sets that)
+                        checked: desk.details
+                        onClicked: desk.details = !desk.details
+                    }
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Tokens.s(4)
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "search"
+                        size: 17
+                        color: desk.query ? Colours.coolant : Colours.label
+                    }
+                    SetField {
+                        id: search
+
+                        width: Tokens.s(240)
+                        scratch: true
+                        hint: "find a setting  (Ctrl+F)"
+                        onTextChanged: desk.query = text
+                        Keys.onEscapePressed: text = ""
+                    }
+                    SetToolButton {
+                        glyph: "close"
+                        tip: "Clear the search"
+                        enabled: search.text !== ""
+                        onClicked: search.text = ""
+                    }
+                }
+            }
+        }
+
+        // ---- the panes -----------------------------------------------
+        SetSplit {
+            id: split
+
+            anchors.top: toolBar.bottom
+            anchors.bottom: statusBar.top
+            width: parent.width
+            orientation: Qt.Horizontal
+
+            // the sections: tabs down the side
+            Rectangle {
+                T.SplitView.preferredWidth: Tokens.s(196)
+                T.SplitView.minimumWidth: Tokens.s(150)
+                T.SplitView.maximumWidth: Tokens.s(300)
+                color: Colours.mantle
+
+                SetTabBar {
+                    id: tabs
+
+                    anchors.fill: parent
+                    anchors.topMargin: Tokens.s(8)
+                    anchors.bottomMargin: Tokens.s(8)
+                    vertical: true
+                    // (the tabs don't drive the section: a click asks for it,
+                    // and the bar is set from it, so the menu and a search
+                    // hit move it too)
+                    function follow(): void {
+                        if (currentIndex !== desk.section)
+                            currentIndex = desk.section;
+                    }
+                    onCountChanged: follow()
+                    onCurrentIndexChanged: follow()
+
+                    Connections {
+                        target: desk
+
+                        function onSectionChanged(): void {
+                            tabs.follow();
+                        }
+                    }
+
+                    Repeater {
+                        model: plan.sections
+
+                        SetTabButton {
+                            required property var modelData
+                            required property int index
+                            readonly property int off: desk.changedIn(desk.sectionFields(index))
+
+                            width: tabs.width
+                            vertical: true
+                            text: modelData.title
+                            glyph: modelData.icon
+                            note: off > 0 ? String(off) : ""
+                            onClicked: {
+                                desk.section = index;
+                                desk.page = 0;
+                            }
+                        }
+                    }
+                    SetTabButton {
+                        onClicked: desk.section = plan.sections.length
+                        width: tabs.width
+                        vertical: true
+                        text: "All settings"
+                        glyph: "table_rows"
+                        tone: Colours.hazard
+                        note: book.changed > 0 ? String(book.changed) : ""
+                    }
+                }
+            }
+
+            // the controls
+            Item {
+                T.SplitView.fillWidth: true
+                T.SplitView.minimumWidth: Tokens.s(360)
+
+                // can't be written: say so, over stripes
+                Item {
+                    id: banner
+
+                    readonly property bool on: book.readOnly || book.broken !== ""
+
+                    visible: on
+                    width: parent.width
+                    height: on ? Tokens.s(34) : 0
+
+                    HazardStripes {
+                        width: parent.width
+                        height: Tokens.s(5)
+                        colour: book.broken ? Colours.accent : Colours.hazard
+                    }
+                    Txt {
+                        x: Tokens.s(16)
+                        y: Tokens.s(5)
+                        width: parent.width - x * 2
+                        height: parent.height - y
+                        text: book.broken ? "shell.json isn't valid JSON (" + book.broken + "): nothing is written until it is mended." : "shell.json can't be written here (a file managed by Home Manager, say): the settings are shown, not changed."
+                        color: book.broken ? Colours.accent : Colours.hazard
+                        font.pixelSize: Tokens.font.tiny
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Item {
+                    id: heading
+
+                    y: banner.height
+                    width: parent.width
+                    height: Tokens.s(44)
+
+                    Txt {
+                        id: headline
+
+                        x: Tokens.s(18)
+                        height: parent.height
+                        text: desk.all ? "All settings" : desk.searching ? "Found" : desk.here.title
+                        label: true
+                        color: Colours.bright
+                        font.pixelSize: Tokens.font.body
+                        font.weight: Font.Bold
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        anchors.left: headline.right
+                        anchors.leftMargin: Tokens.s(14)
+                        height: parent.height
+                        visible: desk.searching || desk.all
+                        text: desk.all ? table.rows.length + " of " + plan.fields.length : desk.groups.reduce((n, g) => n + g.fields.length, 0) + " for \"" + desk.query.trim() + "\""
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    // the pages of a section: tabs across the top
+                    SetTabBar {
+                        id: pages
+
+                        visible: !desk.all && !desk.searching && desk.here.pages.length > 1
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.s(16)
+                        anchors.bottom: parent.bottom
+                        // (worked out from the titles: the template's own
+                        // content width follows the width the bar is given)
+                        width: desk.all ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.s(14) * 2 + 2, 0)
+
+                        FontMetrics {
+                            id: tabFace
+
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: 1.3
+                            font.weight: Font.Bold
+                        }
+                        function follow(): void {
+                            if (count > desk.page && currentIndex !== desk.page)
+                                currentIndex = desk.page;
+                        }
+                        // (new tabs for a new section: the bar only lights
+                        // one when its index changes, so make it)
+                        onCountChanged: currentIndex = -1
+                        onCurrentIndexChanged: follow()
+
+                        Connections {
+                            target: desk
+
+                            function onPageChanged(): void {
+                                pages.follow();
+                            }
+                        }
+
+                        Repeater {
+                            model: desk.all ? [] : desk.here.pages
+
+                            SetTabButton {
+                                required property var modelData
+                                required property int index
+
+                                text: modelData.title
+                                onClicked: desk.page = index
+                            }
+                        }
+                    }
+                    // the table's own filter
+                    Row {
+                        visible: desk.all
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.s(16)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s(12)
+
+                        SetCheck {
+                            id: changedOnly
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Only what is off its default"
+                        }
+                        SetField {
+                            id: tableFilter
+
+                            width: Tokens.s(180)
+                            scratch: true
+                            hint: "filter"
+                            Keys.onEscapePressed: text = ""
+                        }
+                    }
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: 1
+                        color: Colours.edge
+                    }
+                }
+
+                AllTable {
+                    id: table
+
+                    visible: desk.all
+                    anchors.top: heading.bottom
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: Tokens.s(12)
+                    store: book
+                    schema: plan
+                    filter: tableFilter.text
+                    changedOnly: changedOnly.checked
+                    onChosen: key => desk.reveal(key)
+                }
+
+                Txt {
+                    visible: desk.searching && desk.groups.length === 0
+                    anchors.centerIn: pane
+                    text: "No setting matches \"" + desk.query.trim() + "\""
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.small
+                }
+
+                Flickable {
+                    id: pane
+
+                    visible: !desk.all
+                    anchors.top: heading.bottom
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    contentHeight: body.height + Tokens.s(18) * 2
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    T.ScrollBar.vertical: SetScrollBar {}
+
+                    Column {
+                        id: body
+
+                        x: Tokens.s(18)
+                        y: Tokens.s(18)
+                        width: pane.width - Tokens.s(18) * 2 - Tokens.s(6)
+                        spacing: Tokens.s(16)
+
+                        Repeater {
+                            model: desk.groups
+
+                            SetGroup {
+                                id: group
+
+                                required property var modelData
+                                readonly property int off: desk.changedIn(modelData.fields)
+
+                                width: body.width
+                                title: modelData.title + (off > 0 ? "  ·  " + off + " changed" : "")
+                                tone: off > 0 ? Colours.hazard : Colours.label
+
+                                Flow {
+                                    id: flow
+
+                                    width: group.availableWidth
+                                    spacing: Tokens.s(6)
+
+                                    Repeater {
+                                        model: group.modelData.fields
+
+                                        FieldRow {
+                                            id: fieldRow
+
+                                            required property var modelData
+
+                                            fd: modelData
+                                            store: book
+                                            ui: desk
+                                            // tick boxes two to a line, where there is room
+                                            width: fd.kind === "check" && flow.width > Tokens.s(520) ? Math.floor((flow.width - flow.spacing) / 2) : flow.width
+
+                                            Component.onCompleted: desk.rows[fd.k] = fieldRow
+                                            Component.onDestruction: if (desk.rows[fd.k] === fieldRow)
+                                                delete desk.rows[fd.k]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // what a setting does, over the file as a tree
+            SetSplit {
+                visible: desk.details
+                T.SplitView.preferredWidth: Tokens.s(290)
+                T.SplitView.minimumWidth: Tokens.s(210)
+                orientation: Qt.Vertical
+
+                Rectangle {
+                    T.SplitView.preferredHeight: Tokens.s(250)
+                    T.SplitView.minimumHeight: Tokens.s(120)
+                    color: Colours.mantle
+                    clip: true
+
+                    Column {
+                        id: sheet
+
+                        readonly property var fd: desk.shownField
+
+                        x: Tokens.s(14)
+                        y: Tokens.s(12)
+                        width: parent.width - x * 2
+                        spacing: Tokens.s(8)
+
+                        Txt {
+                            text: "Details"
+                            label: true
+                            color: Colours.label
+                            font.pixelSize: Tokens.font.tiny
+                            font.weight: Font.Bold
+                        }
+                        Txt {
+                            width: parent.width
+                            visible: !sheet.fd
+                            text: "Point at a setting, or Tab to one, to read what it does."
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.small
+                            wrapMode: Text.Wrap
+                        }
+                        Txt {
+                            width: parent.width
+                            visible: !!sheet.fd
+                            text: sheet.fd?.label ?? ""
+                            color: Colours.bright
+                            font.pixelSize: Tokens.font.body
+                            font.weight: Font.Bold
+                            wrapMode: Text.Wrap
+                        }
+                        Txt {
+                            width: parent.width
+                            visible: !!sheet.fd
+                            text: sheet.fd?.k ?? ""
+                            color: Colours.coolant
+                            font.pixelSize: Tokens.font.tiny
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        Txt {
+                            width: parent.width
+                            visible: !!sheet.fd
+                            text: sheet.fd?.tip ?? ""
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.small
+                            wrapMode: Text.Wrap
+                            lineHeight: 1.15
+                        }
+                        Txt {
+                            width: parent.width
+                            visible: !!sheet.fd
+                            text: sheet.fd ? "Default  " + JSON.stringify(sheet.fd.d) : ""
+                            color: Colours.label
+                            font.pixelSize: Tokens.font.tiny
+                            wrapMode: Text.WrapAnywhere
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                        }
+                        SetButton {
+                            visible: !!sheet.fd
+                            text: "Reset to default"
+                            glyph: "restart_alt"
+                            tone: Colours.hazard
+                            enabled: {
+                                book.rev;
+                                return !!sheet.fd && !book.readOnly && !book.isDefault(sheet.fd.k);
+                            }
+                            onClicked: book.reset(sheet.fd.k)
+                        }
+                    }
+                }
+
+                Rectangle {
+                    T.SplitView.fillHeight: true
+                    T.SplitView.minimumHeight: Tokens.s(100)
+                    color: Colours.mantle
+
+                    Txt {
+                        id: treeTitle
+
+                        x: Tokens.s(14)
+                        y: Tokens.s(8)
+                        text: "shell.json"
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.tiny
+                        font.weight: Font.Bold
+                        font.letterSpacing: Tokens.font.tracking
+                    }
+                    OutlineTree {
+                        id: tree
+
+                        anchors.fill: parent
+                        anchors.margins: Tokens.s(10)
+                        anchors.topMargin: Tokens.s(30)
+                        store: book
+                        schema: plan
+                        onChosen: key => desk.reveal(key)
+                    }
+                }
+            }
+        }
+
+        // ---- status bar ----------------------------------------------
+        Rectangle {
+            id: statusBar
+
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Tokens.s(26)
+            color: Colours.crust
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Colours.edge
+            }
+            Rectangle {
+                id: lamp
+
+                x: Tokens.s(12)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Tokens.s(7)
+                height: Tokens.s(7)
+                radius: width / 2
+                color: book.broken ? Colours.accent : book.readOnly ? Colours.hazard : book.pending ? Colours.coolant : Colours.uranium
+            }
+            Txt {
+                anchors.left: lamp.right
+                anchors.leftMargin: Tokens.s(8)
+                anchors.right: tally.left
+                anchors.rightMargin: Tokens.s(12)
+                height: parent.height
+                text: (book.broken ? "NOT JSON" : book.readOnly ? "READ ONLY" : book.pending ? "WRITING" : book.savedAt > 0 ? "SAVED " + Qt.formatTime(new Date(book.savedAt), "hh:mm:ss") : "LIVE") + "  ·  " + Config.path
+                color: Colours.label
+                font.pixelSize: Tokens.font.tiny
+                font.letterSpacing: 0.6
+                elide: Text.ElideMiddle
+            }
+            Row {
+                id: tally
+
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.s(12)
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.s(8)
+
+                Txt {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: book.changed + " OF " + plan.fields.length + " OFF DEFAULT"
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: 0.6
+                }
+                SetProgress {
+                    anchors.verticalCenter: parent.verticalCenter
+                    tone: Colours.hazard
+                    value: book.changed / Math.max(1, plan.fields.length)
+                }
+            }
+        }
+
+        // ---- dialogs -------------------------------------------------
+        component Sheet: T.Popup {
+            id: dialog
+
+            parent: T.Overlay.overlay
+            anchors.centerIn: parent
+            width: Tokens.s(420)
+            padding: Tokens.s(18)
+            modal: true
+            focus: true
+            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+
+            T.Overlay.modal: Rectangle {
+                color: Qt.rgba(0, 0, 0, 0.55)
+            }
+            background: Rectangle {
+                color: Colours.surfaceContainer
+                border.width: 1
+                border.color: Colours.edgeStrong
+
+                Rectangle {
+                    width: parent.width
+                    height: 2
+                    color: Colours.hazard
+                }
+            }
+        }
+
+        Sheet {
+            id: confirm
+
+            implicitHeight: asked.height + padding * 2
+
+            contentItem: Item {
+                Column {
+                    id: asked
+
+                    width: parent.width
+                    spacing: Tokens.s(14)
+
+                    Txt {
+                        text: "Reset everything"
+                        label: true
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                    }
+                    Txt {
+                        width: parent.width
+                        text: book.changed + " settings go back to their defaults. Ctrl+Z brings them back."
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.Wrap
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        spacing: Tokens.s(8)
+
+                        SetButton {
+                            text: "Cancel"
+                            onClicked: confirm.close()
+                        }
+                        SetButton {
+                            text: "Reset"
+                            glyph: "restart_alt"
+                            tone: Colours.accent
+                            onClicked: {
+                                book.resetAll(plan.fields.map(fd => fd.k));
+                                confirm.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Sheet {
+            id: about
+
+            implicitHeight: told.height + padding * 2
+
+            contentItem: Item {
+                Column {
+                    id: told
+
+                    width: parent.width
+                    spacing: Tokens.s(12)
+
+                    Txt {
+                        text: "Criticality settings"
+                        label: true
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                    }
+                    Txt {
+                        width: parent.width
+                        text: "Every key of shell.json. A change is written to the file at once and the shell follows it live; a key the file doesn't hold reads as its default.\n\nAn amber diamond marks a setting that is off its default. Right-click one for its menu; point at its name to read what it does."
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.Wrap
+                        lineHeight: 1.15
+                    }
+                    Txt {
+                        width: parent.width
+                        text: Config.path
+                        color: Colours.coolant
+                        font.pixelSize: Tokens.font.tiny
+                        wrapMode: Text.WrapAnywhere
+                    }
+                    SetButton {
+                        anchors.right: parent.right
+                        text: "Close"
+                        onClicked: about.close()
+                    }
+                }
+            }
+        }
+    }
+}

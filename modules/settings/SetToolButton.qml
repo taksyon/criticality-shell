@@ -1,0 +1,42 @@
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// A tool button: a small icon key for a toolbar. `checkable` ones stay lit.
+T.ToolButton {
+    id: root
+
+    property string glyph: ""
+    property color tone: Colours.coolant
+    property string tip: ""
+    property int size: 17
+
+    implicitWidth: Tokens.s(28)
+    implicitHeight: Tokens.s(26)
+    hoverEnabled: true
+    focusPolicy: Qt.TabFocus
+    opacity: enabled ? 1 : 0.35
+
+    background: Rectangle {
+        color: root.down ? Colours.surface1 : root.checked ? Colours.surface0 : root.hovered ? Colours.surface0 : "transparent"
+        border.width: 1
+        border.color: root.checked ? root.tone : root.hovered || root.visualFocus ? Colours.edgeStrong : "transparent"
+
+        FocusRing {
+            on: root.visualFocus
+        }
+    }
+    contentItem: Icon {
+        text: root.glyph
+        size: root.size
+        fill: root.checked ? 1 : 0
+        color: root.checked || root.down ? root.tone : root.hovered ? Colours.text : Colours.label
+    }
+
+    SetTip {
+        visible: root.tip !== "" && root.hovered
+        text: root.tip
+    }
+}

@@ -1,0 +1,276 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Templates as T
+import qs.config
+import qs.services
+import qs.components
+
+// A list of words (or whole numbers): a list view with the picked row
+// highlighted, keys to take it out or move it, and a line to add another.
+// A row is edited where it stands unless the list only takes `options`.
+Item {
+    id: root
+
+    property var items: []
+    // what may be added; empty: anything typed
+    property var options: []
+    property bool ordered: true
+    property bool numeric: false
+    property real min: 0
+    property real max: 100
+    property string hint: ""
+    property bool locked: false
+    signal picked(var items)
+
+    readonly property bool fixed: options.length > 0
+    readonly property real rowHeight: Tokens.s(24)
+
+    function cast(text: string): var {
+        return numeric ? Math.max(min, Math.min(max, parseInt(text) || 0)) : text;
+    }
+    function add(text: string): void {
+        if (text === "" || (fixed && items.includes(text)))
+            return;
+        picked([...items, cast(text)]);
+        list.currentIndex = items.length;
+    }
+    function remove(i: int): void {
+        if (i < 0 || i >= items.length)
+            return;
+        picked(items.filter((_, n) => n !== i));
+    }
+    function move(i: int, by: int): void {
+        const to = i + by;
+        if (i < 0 || to < 0 || to >= items.length)
+            return;
+        const next = items.slice();
+        next.splice(to, 0, next.splice(i, 1)[0]);
+        picked(next);
+        list.currentIndex = to;
+    }
+    function change(i: int, text: string): void {
+        if (String(items[i]) === text)
+            return;
+        if (text === "") {
+            remove(i);
+            return;
+        }
+        const next = items.slice();
+        next[i] = cast(text);
+        picked(next);
+    }
+
+    implicitWidth: Tokens.s(300)
+    implicitHeight: frame.height + Tokens.s(5) + adder.height
+    opacity: enabled ? 1 : 0.45
+
+    Rectangle {
+        id: frame
+
+        width: parent.width
+        height: Math.max(1, Math.min(6, root.items.length)) * root.rowHeight + 2
+        color: Colours.display
+        border.width: 1
+        border.color: list.activeFocus ? Colours.coolant : Colours.displayEdge
+
+        Txt {
+            visible: root.items.length === 0
+            x: Tokens.s(8)
+            height: parent.height
+            text: "empty"
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.small
+            font.italic: true
+        }
+
+        ListView {
+            id: list
+
+            anchors.fill: parent
+            anchors.margins: 1
+            model: root.items
+            clip: true
+            focus: true
+            activeFocusOnTab: true
+            keyNavigationEnabled: true
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            highlight: Rectangle {
+                color: list.activeFocus ? Colours.secondaryContainer : Colours.surface0
+
+                Rectangle {
+                    width: 2
+                    height: parent.height
+                    color: Colours.coolant
+                }
+            }
+
+            Keys.onDeletePressed: if (!root.locked)
+                root.remove(currentIndex)
+            Keys.onPressed: event => {
+                if (root.locked || !root.ordered || !(event.modifiers & Qt.AltModifier))
+                    return;
+                if (event.key === Qt.Key_Up)
+                    root.move(currentIndex, -1);
+                else if (event.key === Qt.Key_Down)
+                    root.move(currentIndex, 1);
+                else
+                    return;
+                event.accepted = true;
+            }
+
+            T.ScrollBar.vertical: SetScrollBar {}
+
+            delegate: Item {
+                id: row
+
+                required property var modelData
+                required property int index
+                readonly property bool current: ListView.isCurrentItem
+
+                width: list.width
+                height: root.rowHeight
+
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: {
+                        list.currentIndex = row.index;
+                        list.forceActiveFocus();
+                    }
+                }
+                Txt {
+                    id: number
+
+                    x: Tokens.s(8)
+                    height: parent.height
+                    text: String(row.index + 1).padStart(2, "0")
+                    color: row.current ? Colours.coolant : Colours.displayLabel
+                    font.pixelSize: Tokens.font.tiny
+                }
+                TextInput {
+                    id: word
+
+                    anchors.left: number.right
+                    anchors.leftMargin: Tokens.s(10)
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.s(12)
+                    height: parent.height
+                    text: String(row.modelData)
+                    readOnly: root.fixed || root.locked
+                    activeFocusOnTab: false
+                    validator: root.numeric ? numbers : null
+                    color: Colours.displayText
+                    selectionColor: Colours.coolant
+                    selectedTextColor: Colours.crust
+                    selectByMouse: !readOnly
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.family: Tokens.font.mono
+                    font.pixelSize: Tokens.font.small
+                    renderType: Text.NativeRendering
+                    clip: true
+                    onActiveFocusChanged: if (activeFocus)
+                        list.currentIndex = row.index
+                    onEditingFinished: root.change(row.index, text)
+                    Keys.onEscapePressed: {
+                        text = String(row.modelData);
+                        list.forceActiveFocus();
+                    }
+                }
+            }
+        }
+    }
+
+    IntValidator {
+        id: numbers
+
+        bottom: root.min
+        top: root.max
+    }
+
+    Row {
+        id: adder
+
+        y: frame.height + Tokens.s(5)
+        width: parent.width
+        spacing: Tokens.s(4)
+
+        Loader {
+            id: entry
+
+            width: parent.width - addKey.width - tools.width - parent.spacing * 2
+            sourceComponent: root.fixed ? choice : typed
+        }
+        SetButton {
+            id: addKey
+
+            text: "Add"
+            glyph: "add"
+            enabled: !root.locked
+            tip: "Add it to the end of the list"
+            onClicked: {
+                if (root.fixed) {
+                    root.add(entry.item.pending);
+                } else {
+                    root.add(entry.item.text);
+                    entry.item.text = "";
+                }
+            }
+        }
+        Row {
+            id: tools
+
+            SetToolButton {
+                visible: root.ordered
+                glyph: "arrow_upward"
+                tip: "Move the picked row up (Alt+Up)"
+                enabled: !root.locked && list.currentIndex > 0
+                onClicked: root.move(list.currentIndex, -1)
+            }
+            SetToolButton {
+                visible: root.ordered
+                glyph: "arrow_downward"
+                tip: "Move the picked row down (Alt+Down)"
+                enabled: !root.locked && list.currentIndex >= 0 && list.currentIndex < root.items.length - 1
+                onClicked: root.move(list.currentIndex, 1)
+            }
+            SetToolButton {
+                glyph: "delete"
+                tone: Colours.accent
+                tip: "Take the picked row out (Delete)"
+                enabled: !root.locked && list.currentIndex >= 0 && root.items.length > 0
+                onClicked: root.remove(list.currentIndex)
+            }
+        }
+    }
+
+    Component {
+        id: typed
+
+        SetField {
+            scratch: true
+            hint: root.hint || (root.numeric ? "a number" : "add an entry")
+            validator: root.numeric ? numbers : null
+            enabled: !root.locked
+            // Enter adds; leaving the field with something typed doesn't
+            onAccepted: {
+                root.add(text);
+                text = "";
+            }
+        }
+    }
+    Component {
+        id: choice
+
+        SetCombo {
+            property var pending: rest[0] ?? ""
+            readonly property var rest: root.options.filter(o => !root.items.includes(o))
+
+            options: rest
+            value: pending
+            enabled: !root.locked && rest.length > 0
+            onPicked: v => pending = v
+            onRestChanged: pending = rest[0] ?? ""
+        }
+    }
+}
