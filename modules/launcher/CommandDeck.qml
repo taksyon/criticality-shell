@@ -229,7 +229,9 @@ Item {
         if (picking) {
             // stored while the wallpaper still shows it tried on, so the
             // one takes over from the other with nothing in between
-            if (chooser && Wallpapers.setColour(chooser.hex))
+            // untouched, Enter stores nothing: under an image or "scheme"
+            // it would put a colour nobody chose in their place
+            if (chooser && (!chooser.dirty || Wallpapers.setColour(chooser.hex)))
                 complete(":wallpaper ");
             return;
         }

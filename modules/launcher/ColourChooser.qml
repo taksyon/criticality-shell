@@ -58,8 +58,10 @@ Item {
         touched();
     }
     // by so many degrees, and hundredths of the other two
+    // (only the axis that moves is rounded, so a level step leaves the
+    // hue and saturation exactly where they were)
     function nudge(dh: real, ds: real, dv: real): void {
-        put(Math.round(hue + dh), Math.round(saturation * 100 + ds) / 100, Math.round(level * 100 + dv) / 100);
+        put(dh ? Math.round(hue + dh) : hue, ds ? Math.round(saturation * 100 + ds) / 100 : saturation, dv ? Math.round(level * 100 + dv) / 100 : level);
     }
 
     // The keys: the arrows turn the hue and run the saturation in and out,
@@ -90,13 +92,20 @@ Item {
     readonly property real side: Math.max(0, Math.min(height, Math.round(width * 0.5)))
     readonly property real bezel: Tokens.s(12)
 
-    // the wheel turned by a mouse's own: the level
+    // the wheel turned by a mouse's own: the level, 2% a notch. A
+    // touchpad's small steps add up to notches, as the launcher list's do
     MouseArea {
+        property real owed: 0
+
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: w => {
-            if (w.angleDelta.y !== 0)
-                root.nudge(0, 0, w.angleDelta.y > 0 ? 2 : -2);
+            owed += w.angleDelta.y;
+            const notches = owed > 0 ? Math.floor(owed / 120) : Math.ceil(owed / 120);
+            if (notches === 0)
+                return;
+            owed -= notches * 120;
+            root.nudge(0, 0, notches * 2);
         }
     }
 
