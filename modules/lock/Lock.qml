@@ -40,6 +40,33 @@ Scope {
     // the doors have met.
     property bool sleeping: false
     readonly property int sleepDoorMs: 150
+    // The doors have met on the way to sleep: every screen goes black, so
+    // what the panel holds while the machine writes itself out (a
+    // hibernate's last frame stays up for seconds) is nothing at all.
+    // Lit again on waking.
+    property bool dark: false
+    // when the slam was struck, so logind is held until it has been heard:
+    // a sound still playing as the machine stops is cut, and its tail
+    // comes out on waking
+    property real slamAt: 0
+    property real sealedAt: 0
+
+    onSleepingChanged: if (!sleeping)
+        dark = false
+
+    // the usual 1.4 s of doors rolling shut never fits before the machine
+    // stops: the slam's own sound instead (door-slam, under half a second)
+    function slam(): void {
+        if (slamAt > 0 && Date.now() - slamAt < 3000)
+            return;
+        Sounds.stop("door-close");
+        Sounds.play("door-slam");
+        slamAt = Date.now();
+    }
+    function slamLeft(): int {
+        const ms = Sounds.board("door-slam").duration("door-slam") * 1000;
+        return Math.max(0, slamAt + ms - Date.now());
+    }
 
     function seal(): void {
         if (lock.locked) {
@@ -54,8 +81,10 @@ Scope {
             return;
         }
         Logger.info("lock", "sealed");
+        sealedAt = Date.now();
         Sounds.stop("door-open");
-        Sounds.move("door-close");
+        if (!sleeping)
+            Sounds.move("door-close");
         consoleScreen = pickConsoleScreen();
         authenticator.reset();
         unsealing = false;
@@ -143,8 +172,12 @@ Scope {
 
     // a lock surface's doors have met (LockSurface)
     function doorsMet(): void {
-        if (sleeping)
-            shown.restart();
+        if (!sleeping)
+            return;
+        dark = true;
+        // the black has to reach the screen, and the slam to finish
+        shown.interval = Math.min(1200, Math.max(160, slamLeft() + 40));
+        shown.restart();
     }
 
     Timer {
@@ -153,11 +186,12 @@ Scope {
         interval: 2000
         onTriggered: logind.releaseSleep()
     }
-    // a few frames, for the shut doors to reach the screen
+    // a few frames, for the black over the shut doors to reach the screen
+    // (set in doorsMet)
     Timer {
         id: shown
 
-        interval: 90
+        interval: 160
         onTriggered: {
             letSleep.stop();
             logind.releaseSleep();
@@ -173,7 +207,11 @@ Scope {
         onPrepareForSleep: sleeping => {
             root.sleeping = sleeping && Config.lock.beforeSleep;
             if (sleeping && Config.lock.beforeSleep) {
+                // doors that are still open, or only now closing, slam
+                const wasShut = root.locked && !root.unsealing && Date.now() - root.sealedAt > root.doorMs;
                 root.seal();
+                if (!wasShut)
+                    root.slam();
                 // released once the doors have met (doorsMet); this is
                 // only the backstop, should no surface ever say so
                 letSleep.restart();

@@ -498,6 +498,17 @@ def _(rng):
     return x
 
 
+@sound("door-slam", "the doors slammed shut as the machine goes to sleep or hibernates (Lock, sleepDoorMs): over before it stops", 0.62)
+def _(rng):
+    T = 0.15
+    x = canvas(T + 0.3)
+    put(x, rub(rng, profile(T, "accel"), lo=(80, 520), hi=(520, 3200)), 0.0, 0.8)
+    put(x, knock(rng, 2.2, 0.26), T)
+    hiss = noise(rng, 0.2, 2500, 11000) * np.exp(-tt(0.2) / 0.05)
+    put(x, fade(hiss, 0.01, 0.03), T + 0.04, 0.25)
+    return x
+
+
 @sound("door-open", "the doors unsealing: the seal lets go, the bolts draw, they roll back", 0.52)
 def _(rng):
     T = STROKES["door"]

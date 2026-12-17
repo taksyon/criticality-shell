@@ -262,4 +262,13 @@ WlSessionLockSurface {
             font.letterSpacing: 4
         }
     }
+
+    // asleep: black over the shut doors (Lock.dark), so the frame left on
+    // the panel while the machine writes itself out is a dark one
+    Rectangle {
+        anchors.fill: parent
+        z: 100
+        color: "black"
+        visible: surface.lockScreen.dark
+    }
 }
