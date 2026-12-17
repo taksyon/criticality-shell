@@ -9,8 +9,11 @@ reactor, and coloured after it. The roles stay put (accent is the alarm,
 hazard the warning, coolant nominal, uranium good, ion the violet extra),
 so every gauge still reads the same way.
 
-  dark grey   "Hot cell". RAL 7016 Anthracite panels in a RAL 7021 Black
-              grey frame, lit like a hot cell's window wall:
+  dark grey   "Hot cell". Bare metal, not paint: gunmetal plates in a
+              carbon frame, their edges grid iron and brushed steel, the
+              engraving and the type chrome (each grey leans a little
+              blue, as steel does, and the thinner a thing is the
+              brighter). Lit like a hot cell's window wall:
                 accent    Corium          the molten core, red-orange lava
                 accentDim Elephant's Foot the corium mass under Chernobyl 4
                 error     Strontium       strontium burns crimson
@@ -117,21 +120,21 @@ PALETTES = {
     "dark-grey": {
         "dark": True,
         # the ramp, frame (darkest) to brightest text
-        "crust": "2e3234",      # RAL 7021 Black grey
-        "mantle": "33373a",
-        "base": "383e42",       # RAL 7016 Anthracite grey
-        "surface0": "3d4347",
-        "container": "41474c",  # a plate under the pointer
-        "containerHigh": "464c51",
-        "surface1": "4f5358",   # RAL 7015 Slate grey
-        "surface2": "5e6368",
-        "overlay0": "7d7f7d",   # RAL 7037 Dust grey
-        "overlay1": "8a8d8b",
-        "overlay2": "8e9291",   # RAL 7042 Traffic grey A
-        "subtext0": "a9ada8",
-        "subtext1": "bcc0bb",
-        "text": "cbd0cc",       # RAL 7035 Light grey
-        "bright": "ecece7",     # RAL 9003 Signal white
+        "crust": "1d1f21",      # carbon: the frame, near neutral
+        "mantle": "24272a",
+        "base": "2d3237",       # gunmetal: the plates, a cold blue in it
+        "surface0": "353b41",
+        "container": "3b4249",  # a plate under the pointer
+        "containerHigh": "424a52",
+        "surface1": "56616b",   # grid iron: the 1 px edges
+        "surface2": "76828d",   # brushed steel: the strong edges
+        "overlay0": "8d99a3",   # chrome, in shadow: engraving, ticks
+        "overlay1": "9ba6af",
+        "overlay2": "a7b1b9",
+        "subtext0": "b6bfc6",
+        "subtext1": "c9d1d7",
+        "text": "dde3e8",       # chrome, lit
+        "bright": "f5f8fa",     # its highlight
         # hot cell lamps
         "red": "ff5a2a",        # Corium
         "maroon": "b8461f",     # Elephant's Foot
@@ -147,13 +150,13 @@ PALETTES = {
         "lavender": "f0b0ff",
         "rosewater": "e6c584",  # Caesium
         "flamingo": "d4a253",   # Carnotite
-        # the display: darker glass than the frame, a slate bezel; the
+        # the display: darker glass than the frame, a steel bezel; the
         # lamps are lit already, so they light it as they are
-        "display": "16191b",
-        "displayEdge": "52575b",
-        "displayGrid": "272c2f",
-        "displayText": "dfe3df",
-        "displayLabel": "8a8f8c",
+        "display": "0d0f11",
+        "displayEdge": "6a7680",
+        "displayGrid": "1d2226",
+        "displayText": "e6ecf0",
+        "displayLabel": "8f9ba5",
         "lit": {},
     },
     "light-grey": {

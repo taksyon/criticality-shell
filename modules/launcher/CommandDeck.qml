@@ -109,7 +109,7 @@ Item {
     readonly property var schemeNotes: ({
             dark: "REACTOR HALL: BLACK PLATE, LIT LAMPS",
             light: "DAY SHIFT: INSTRUMENT-GREY PAINT",
-            "dark-grey": "HOT CELL: ANTHRACITE PANEL, CORIUM AND CHERENKOV LAMPS",
+            "dark-grey": "HOT CELL: GUNMETAL AND CHROME, CORIUM AND CHERENKOV LAMPS",
             "light-grey": "RADIOCHEMISTRY LAB: AGATE GREY, TREFOIL AND HEAVY-WATER INKS",
             "dark-high-contrast": "EMERGENCY LIGHTING: BLACK PLATE, WHITE LEGENDS, 7:1 LAMPS",
             "light-high-contrast": "SURVEY SHEET: WHITE PLATE, BLACK INK, 7:1 LEGENDS"
