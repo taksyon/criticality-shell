@@ -33,17 +33,20 @@ Item {
         return (entry?.name || appClass.split(".").pop()).toUpperCase();
     }
     readonly property bool empty: !window
-    readonly property int maxLength: Config.bar.activeWindow.maxLength
+    // px at ui 1, as the bar's width is
+    readonly property int maxLength: Tokens.s(Config.bar.activeWindow.maxLength)
     // the room the name has, and the least worth writing a cut name in
-    readonly property real room: height - 24
-    readonly property real minLength: 56
+    readonly property real room: height - Tokens.s(12) * 2
+    readonly property real minLength: Tokens.s(56)
     readonly property bool compact: !empty && name.implicitWidth > room && room < minLength
+    // "NO LOAD" is written whole or not at all
+    readonly property bool idleFits: room >= idle.implicitWidth
 
     // as long as the text, but never more than maxLength or the room there is
-    readonly property real textLength: Math.max(0, Math.min(maxLength, height - 24, empty ? idle.implicitWidth : name.implicitWidth))
+    readonly property real textLength: Math.max(0, Math.min(maxLength, room, empty ? idle.implicitWidth : name.implicitWidth))
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: 40
+    implicitHeight: Tokens.s(40)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
     HoverHandler {
@@ -55,8 +58,11 @@ Item {
         id: legend
 
         anchors.centerIn: parent
-        width: root.compact ? mark.width : Math.max(name.height, 10)
-        height: root.compact ? mark.height + 4 : root.textLength + 10
+        // with no length at all, not even the mark: it would lie over the
+        // plates either side
+        visible: !root.compact || root.height >= mark.height
+        width: root.compact ? mark.width : Math.max(name.height, Tokens.s(10))
+        height: root.compact ? mark.height + Tokens.s(4) : root.textLength + Tokens.s(10)
 
         Behavior on height {
             Anim {}
@@ -94,7 +100,7 @@ Item {
         Txt {
             id: idle
 
-            visible: root.empty
+            visible: root.empty && root.idleFits
             x: (name.height - height) / 2
             transform: [
                 Rotation {
@@ -138,8 +144,8 @@ Item {
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            visible: !root.compact
-            width: 22
+            visible: !root.compact && (!root.empty || root.idleFits)
+            width: Tokens.s(22)
             height: 2
             color: root.empty ? Colours.surface2 : Colours.coolant
         }

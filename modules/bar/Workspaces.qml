@@ -62,14 +62,14 @@ Item {
         return list.slice(0, Math.max(shownCount, list.indexOf(activeId) + 1));
     }
 
-    readonly property int cellSize: 34
+    readonly property int cellSize: Tokens.s(34)
     readonly property int activeIndex: ids.indexOf(activeId)
 
     // the special cells' drawer: 0 in, 1 out
     readonly property bool drawerWanted: specials.length > 0 && (!Config.bar.workspaces.tuckSpecials || !!special)
     property real drawer: 0
     // the drawer's full height: the hairline, then the cells
-    readonly property real liveDrawerHeight: specialColumn.implicitHeight + 11
+    readonly property real liveDrawerHeight: specialColumn.implicitHeight + Tokens.s(11)
     // ...held while the drawer slides in: leaving a special workspace can
     // change the cells at the same moment (an empty one is forgotten, the
     // spare comes back), and the drawer would jump mid-slide
@@ -112,7 +112,7 @@ Item {
     }
 
     // the numbered cells, eased when their count changes
-    property real baseHeight: column.implicitHeight + 10
+    property real baseHeight: column.implicitHeight + Tokens.s(6) + Tokens.s(4)
 
     Behavior on baseHeight {
         Anim {}
@@ -134,12 +134,14 @@ Item {
         property real railBottom: 0
         // where the special cell sits with the drawer out, so the rail
         // heads there while the drawer is still opening
-        readonly property real targetTop: root.inSpecial ? drawerBox.y + 11 + root.specialIndex * (root.cellSize + specialColumn.spacing) + 4 : column.y + root.activeIndex * (root.cellSize + column.spacing) + 4
+        readonly property real targetTop: root.inSpecial ? drawerBox.y + Tokens.s(11) + root.specialIndex * (root.cellSize + specialColumn.spacing) + Tokens.s(4) : column.y + root.activeIndex * (root.cellSize + column.spacing) + Tokens.s(4)
 
         // the rail is drawn on a coarse grid, so it jumps rather than glides
-        readonly property real step: 5
-        readonly property real shownTop: Math.round(railTop / step) * step
-        readonly property real shownBottom: Math.max(shownTop + 2, Math.round(railBottom / step) * step)
+        // (counted from where it's going, so it comes to rest on the cell
+        // whatever the cells' pitch)
+        readonly property real step: Tokens.s(5)
+        readonly property real shownTop: targetTop + Math.round((railTop - targetTop) / step) * step
+        readonly property real shownBottom: Math.max(shownTop + 2, targetTop + Math.round((railBottom - targetTop) / step) * step)
         readonly property bool moving: topAnim.running || bottomAnim.running
         // re-rolled every few frames while moving; drives every glitch
         property real noise: 0
@@ -190,9 +192,11 @@ Item {
                 return;
             // derived here, not in a binding: a binding on targetTop may not have
             // re-evaluated yet when targetTop's change handler runs
-            const targetBottom = targetTop + root.cellSize - 8;
+            const targetBottom = targetTop + root.cellSize - Tokens.s(4) * 2;
             if (!placed) {
                 // first placement: no slide in from the top of the plate
+                topAnim.stop();
+                bottomAnim.stop();
                 railTop = targetTop;
                 railBottom = targetBottom;
                 placed = true;
@@ -210,6 +214,22 @@ Item {
 
         onTargetTopChanged: move()
         Component.onCompleted: move()
+
+        // A scale change can leave the top where it was (the first cell)
+        // and still change the cell's length. The cells jump, so the rail
+        // does too: placed afresh once the change has reached everything.
+        function replace(): void {
+            placed = false;
+            move();
+        }
+
+        Connections {
+            target: root
+
+            function onCellSizeChanged(): void {
+                Qt.callLater(rail.replace);
+            }
+        }
 
         Anim {
             id: topAnim
@@ -247,7 +267,7 @@ Item {
     Column {
         id: column
 
-        y: 6
+        y: Tokens.s(6)
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 1
 
@@ -284,8 +304,8 @@ Item {
                     // a hairline between the numbered cells and the special ones
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 5
-                        width: root.cellSize - 10
+                        y: Tokens.s(5)
+                        width: root.cellSize - Tokens.s(5) * 2
                         height: 1
                         color: Colours.edgeStrong
                     }
@@ -293,7 +313,7 @@ Item {
                     Column {
                         id: specialColumn
 
-                        y: 11
+                        y: Tokens.s(11)
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 1
 
@@ -423,7 +443,7 @@ Item {
             color: cell.active ? Colours.alpha(cell.tone, 0.18) : cell.occupied ? Colours.alpha(cell.tone, 0.10) : "transparent"
             borderColor: cell.urgent && !cell.flash ? Colours.surface2 : cell.spare ? Colours.alpha(cell.tone, 0.4) : cell.tone
             borderWidth: cell.active ? 1.6 : 1.1
-            glow: cell.active ? 7 : 0
+            glow: cell.active ? Tokens.sf(7) : 0
             glowStrength: 0.9
             opacity: cell.elsewhere && !cell.active ? 0.6 : 1
 
@@ -447,14 +467,14 @@ Item {
             visible: cell.occupied && Config.bar.workspaces.windowPips
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: 8
+            anchors.verticalCenterOffset: Tokens.s(8)
             spacing: 2
 
             Repeater {
                 model: Math.min(3, cell.windows)
 
                 Rectangle {
-                    width: 3
+                    width: Tokens.s(3)
                     height: 2
                     color: cell.isSpecial ? cell.tone : cell.active ? Colours.accent : Colours.coolant
                 }

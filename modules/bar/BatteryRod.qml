@@ -22,8 +22,8 @@ Item {
     readonly property real chargeSweep: charging && Pulse.running ? (Pulse.time % 1.8) / 1.8 : 0
     property bool flash: true
 
-    implicitWidth: Tokens.bar.inner - 6
-    implicitHeight: 52
+    implicitWidth: Tokens.bar.inner - Tokens.s(3) * 2
+    implicitHeight: Tokens.s(52)
 
     Rectangle {
         anchors.fill: parent
@@ -37,9 +37,9 @@ Item {
         id: housing
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 5
-        width: 14
-        height: 30
+        y: Tokens.s(5)
+        width: Tokens.s(14)
+        height: Tokens.s(30)
         color: Colours.crust
         border.color: Colours.edgeStrong
         border.width: 1
@@ -48,7 +48,7 @@ Item {
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.top
-            width: 6
+            width: Tokens.s(6)
             height: 2
             color: Colours.edgeStrong
         }
@@ -66,14 +66,15 @@ Item {
         }
     }
 
-    Txt {
+    FitTxt {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: housing.bottom
-        anchors.topMargin: 3
+        anchors.topMargin: Tokens.s(3)
         text: Math.round(root.level * 100)
         color: root.tone
-        font.pixelSize: Tokens.font.tiny + 1
-        font.weight: Font.Bold
+        room: root.width - 2 * 2
+        size: Tokens.font.tiny + 1
+        weight: Font.Bold
     }
 
 

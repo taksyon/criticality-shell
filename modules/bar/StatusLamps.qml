@@ -57,7 +57,7 @@ Item {
     }
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + 10
+    implicitHeight: column.implicitHeight + Tokens.s(5) * 2
 
     Behavior on implicitHeight {
         Anim { duration: Tokens.anim.fast }
@@ -79,8 +79,8 @@ Item {
         // stay where they are and the ones over it ride up
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 5
-        spacing: 3
+        anchors.bottomMargin: Tokens.s(5)
+        spacing: Tokens.s(3)
 
         Lamp {
             id: alarmLamp
