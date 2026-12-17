@@ -30,20 +30,20 @@ Item {
         accent: Colours.coolant
 
         Row {
-            width: root.width - 28
-            spacing: 22
+            width: parent.width
+            spacing: Tokens.s(22)
 
             ArtWindow {
-                width: 236
-                height: 236
+                width: Tokens.s(236)
+                height: Tokens.s(236)
                 source: root.player?.trackArtUrl ?? ""
             }
 
             Column {
                 id: right
 
-                width: root.width - 28 - 236 - 22
-                spacing: 10
+                width: parent.width - Tokens.s(236) - Tokens.s(22)
+                spacing: Tokens.s(10)
 
                 // ---- transport ---------------------------------------
                 // Two reels, the tape path round the guides, over the head
@@ -55,25 +55,28 @@ Item {
                 Item {
                     id: transport
 
-                    readonly property real tapeY: 118
+                    readonly property real tapeY: Tokens.s(118)
                     // the deck's tape speed, px a second, shared by
                     // everything that turns with the tape
-                    readonly property real tapeSpeed: 36
+                    readonly property real tapeSpeed: Tokens.sf(36)
                     readonly property bool turning: Players.playing && root.live
                     // meter bridge: between the guides
-                    readonly property real bridgeX: supply.x + supply.width + 20
-                    readonly property real bridgeW: takeup.x - 20 - bridgeX
+                    readonly property real bridgeX: supply.x + supply.width + Tokens.s(20)
+                    readonly property real bridgeW: takeup.x - Tokens.s(20) - bridgeX
+                    // the tape guides, either side of the bridge
+                    readonly property real guideL: supply.x + supply.width + Tokens.s(16)
+                    readonly property real guideR: takeup.x - Tokens.s(16)
 
                     width: parent.width
-                    height: 140
+                    height: Tokens.s(140)
 
                     TapeReel {
                         id: supply
 
-                        x: 20
-                        y: 8
-                        width: 112
-                        height: 112
+                        x: Tokens.s(20)
+                        y: Tokens.s(8)
+                        width: Tokens.s(112)
+                        height: Tokens.s(112)
                         fill: 1 - Players.progress
                         tapeSpeed: transport.tapeSpeed
                         running: transport.turning
@@ -81,10 +84,10 @@ Item {
                     TapeReel {
                         id: takeup
 
-                        x: parent.width - width - 20
-                        y: 8
-                        width: 112
-                        height: 112
+                        x: parent.width - width - Tokens.s(20)
+                        y: Tokens.s(8)
+                        width: Tokens.s(112)
+                        height: Tokens.s(112)
                         fill: Players.progress
                         tapeSpeed: transport.tapeSpeed
                         running: transport.turning
@@ -104,22 +107,22 @@ Item {
                             joinStyle: ShapePath.MiterJoin
 
                             PathPolyline {
-                                path: [Qt.point(supply.x + 56, supply.y + 56 + supply.packR), Qt.point(supply.x + 128, transport.tapeY), Qt.point(takeup.x - 16, transport.tapeY), Qt.point(takeup.x + 56, takeup.y + 56 + takeup.packR)]
+                                path: [Qt.point(supply.x + supply.width / 2, supply.y + supply.height / 2 + supply.packR), Qt.point(transport.guideL, transport.tapeY), Qt.point(transport.guideR, transport.tapeY), Qt.point(takeup.x + takeup.width / 2, takeup.y + takeup.height / 2 + takeup.packR)]
                             }
                         }
                     }
 
                     // tape guides
                     Repeater {
-                        model: [supply.x + 128, takeup.x - 16]
+                        model: [transport.guideL, transport.guideR]
 
                         Rectangle {
                             required property real modelData
 
-                            x: modelData - 4
-                            y: transport.tapeY - 4
-                            width: 8
-                            height: 8
+                            x: modelData - Tokens.s(4)
+                            y: transport.tapeY - Tokens.s(4)
+                            width: Tokens.s(4) * 2
+                            height: Tokens.s(4) * 2
                             rotation: 45
                             color: Colours.surface1
                             border.color: Colours.overlay0
@@ -134,20 +137,20 @@ Item {
 
                         x: parent.width / 2 - width / 2
                         y: transport.tapeY - height - 2
-                        width: 112
-                        height: 34
+                        width: Tokens.s(112)
+                        height: Tokens.s(34)
 
                         CutBox {
                             anchors.fill: parent
-                            tl: 8
-                            tr: 8
+                            tl: Tokens.s(8)
+                            tr: Tokens.s(8)
                             color: Colours.plateRaised
                             borderColor: Colours.edgeStrong
                         }
                         Row {
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 6
+                            anchors.bottomMargin: Tokens.s(6)
                             spacing: 1
 
                             Repeater {
@@ -158,8 +161,8 @@ Item {
                                     readonly property real level: meter.bands[index] ?? 0
 
                                     anchors.bottom: parent.bottom
-                                    width: 3
-                                    height: Math.max(1, Math.round(level * 20))
+                                    width: Tokens.s(3)
+                                    height: Math.max(1, Math.round(level * Tokens.sf(20)))
                                     color: level > 0.86 ? Colours.accent : level > 0.6 ? Colours.hazard : Colours.coolant
                                     opacity: 0.35 + 0.65 * level
                                 }
@@ -170,8 +173,8 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: -1
-                            width: 10
-                            height: 3
+                            width: Tokens.s(10)
+                            height: Tokens.s(3)
                             color: Players.playing ? Colours.accent : Colours.surface1
                         }
                     }
@@ -180,14 +183,14 @@ Item {
                     Item {
                         id: capstan
 
-                        readonly property real cx: head.x + head.width + 26
+                        readonly property real cx: head.x + head.width + Tokens.s(26)
 
                         Rectangle {
-                            x: capstan.cx - 4
-                            y: transport.tapeY - 9
-                            width: 8
-                            height: 8
-                            radius: 4
+                            x: capstan.cx - Tokens.s(4)
+                            y: transport.tapeY - 1 - Tokens.s(4) * 2
+                            width: Tokens.s(4) * 2
+                            height: Tokens.s(4) * 2
+                            radius: Tokens.s(4)
                             color: Colours.overlay2
                             border.color: Colours.bright
                             border.width: 1
@@ -195,13 +198,13 @@ Item {
                         Item {
                             id: roller
 
-                            readonly property real r: 9
+                            readonly property real r: Tokens.s(9)
                             property real angle: 0
 
                             x: capstan.cx - r
                             // pressed to the tape while playing; dropped
                             // clear of it otherwise
-                            y: transport.tapeY + 1 + (Players.playing ? 0 : 6)
+                            y: transport.tapeY + 1 + (Players.playing ? 0 : Tokens.s(6))
                             width: r * 2
                             height: r * 2
 
@@ -228,16 +231,16 @@ Item {
 
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: 6
-                                    height: 6
-                                    radius: 3
+                                    width: Tokens.s(6)
+                                    height: Tokens.s(6)
+                                    radius: Tokens.s(3)
                                     color: Colours.surface2
                                 }
                                 Rectangle {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 2
                                     width: 2
-                                    height: 3
+                                    height: Tokens.s(3)
                                     color: Colours.hazard
                                 }
                             }
@@ -254,16 +257,16 @@ Item {
 
                     VuMeter {
                         x: transport.bridgeX
-                        width: (transport.bridgeW - 64) / 2
-                        height: 70
+                        width: Math.floor((transport.bridgeW - Tokens.s(64)) / 2)
+                        height: Tokens.s(70)
                         channel: "L"
                         value: meter.left
                         peak: meter.peakLeft
                     }
                     VuMeter {
                         x: transport.bridgeX + transport.bridgeW - width
-                        width: (transport.bridgeW - 64) / 2
-                        height: 70
+                        width: Math.floor((transport.bridgeW - Tokens.s(64)) / 2)
+                        height: Tokens.s(70)
                         channel: "R"
                         value: meter.right
                         peak: meter.peakRight
@@ -271,13 +274,13 @@ Item {
                     // between them: transport state and the strongest tone
                     Column {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 6
-                        spacing: 5
+                        y: Tokens.s(6)
+                        spacing: Tokens.s(5)
 
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: 8
-                            height: 8
+                            width: Tokens.s(8)
+                            height: Tokens.s(8)
                             rotation: 45
                             color: Players.playing ? Colours.accent : Colours.surface1
 
@@ -294,7 +297,7 @@ Item {
                         }
                         Txt {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            topPadding: 4
+                            topPadding: Tokens.s(4)
                             text: meter.tone <= 0 ? "---" : meter.tone < 1000 ? Math.round(meter.tone) : (meter.tone / 1000).toFixed(meter.tone < 10000 ? 2 : 1) + "k"
                             color: meter.tone > 0 ? Colours.hazard : Colours.engraving
                             font.pixelSize: Tokens.font.body
@@ -328,26 +331,26 @@ Item {
                 }
 
                 Row {
-                    spacing: 12
+                    spacing: Tokens.s(12)
 
                     Display {
                         anchors.verticalCenter: parent.verticalCenter
-                        padX: 6
-                        padY: 4
-                        cut: 3
+                        padX: Tokens.s(6)
+                        padY: Tokens.s(4)
+                        cut: Tokens.s(3)
 
                         SevenSegment {
-                            height: 24
+                            height: Tokens.s(24)
                             width: implicitWidth
                             text: Players.positionText
                             color: Colours.displayHazard
-                            glow: 6
+                            glow: Tokens.s(6)
                         }
                     }
                     RodBar {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: right.width - 200
-                        height: 10
+                        width: right.width - Tokens.s(200)
+                        height: Tokens.s(10)
                         cells: 56
                         value: Players.progress
                         colour: Colours.hazard
@@ -362,10 +365,10 @@ Item {
                 }
 
                 Row {
-                    spacing: 8
+                    spacing: Tokens.s(8)
 
                     Key {
-                        width: 52
+                        width: Tokens.s(52)
                         icon: "skip_previous"
                         enabled: !!root.player?.canGoPrevious
                         onClicked: {
@@ -374,7 +377,7 @@ Item {
                         }
                     }
                     Key {
-                        width: 76
+                        width: Tokens.s(76)
                         icon: Players.playing ? "pause" : "play_arrow"
                         iconSize: 24
                         lit: Players.playing
@@ -386,13 +389,13 @@ Item {
                         }
                     }
                     Key {
-                        width: 52
+                        width: Tokens.s(52)
                         icon: "stop"
                         enabled: !!root.player?.canControl
                         onClicked: root.player.stop()
                     }
                     Key {
-                        width: 52
+                        width: Tokens.s(52)
                         icon: "skip_next"
                         enabled: !!root.player?.canGoNext
                         onClicked: {
@@ -402,12 +405,12 @@ Item {
                     }
 
                     Item {
-                        width: 18
+                        width: Tokens.s(18)
                         height: 1
                     }
 
                     Key {
-                        width: 52
+                        width: Tokens.s(52)
                         icon: "shuffle"
                         visible: !!root.player?.shuffleSupported
                         lit: !!root.player?.shuffle
@@ -415,13 +418,13 @@ Item {
                         onClicked: root.player.shuffle = !root.player.shuffle
                     }
                     Key {
-                        width: 52
+                        width: Tokens.s(52)
                         icon: "chevron_left"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(-1)
                     }
                     Key {
-                        width: 52
+                        width: Tokens.s(52)
                         icon: "chevron_right"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(1)

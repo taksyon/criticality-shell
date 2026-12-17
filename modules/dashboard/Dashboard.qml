@@ -53,11 +53,11 @@ Item {
     readonly property alias hitbox: clipper
     readonly property alias trayHitbox: trayClip
     readonly property alias trigger: trigger
-    readonly property real gusset: Math.max(8, Config.border.rounding)
-    readonly property real gap: 14
+    readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
+    readonly property real gap: Tokens.s(14)
     // the middle of the screen, as the launcher and the calendar are (and
     // clear of the bar on a screen too narrow for that)
-    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 8))
+    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + Tokens.s(8)))
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
     property real reveal: 0
@@ -281,8 +281,8 @@ Item {
         x: root.centreX - width / 2
         y: 0
         // zero-sized when off, so the input mask lets the top edge through
-        width: !visible ? 0 : root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(240, root.bodyWidth * 0.5)
-        height: visible ? Math.max(4, root.thickness) : 0
+        width: !visible ? 0 : root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(Tokens.s(240), root.bodyWidth * 0.5)
+        height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
         visible: root.available && Config.dashboard.showOnHover
 
         HoverHandler {
@@ -354,8 +354,8 @@ Item {
                 along: root.bodyWidth
                 out: root.bodyHeight
                 gusset: root.gusset
-                cutStart: 26
-                cutEnd: 12
+                cutStart: Tokens.s(26)
+                cutEnd: Tokens.s(12)
                 notchAt: 0.22
                 accent: Colours.hazard
                 relief: 6
@@ -433,7 +433,7 @@ Item {
     Item {
         id: trayClip
 
-        readonly property real rim: 8
+        readonly property real rim: Tokens.s(8)
 
         x: root.centreX - width / 2
         y: clipper.y + clipper.height - 1 - rim
@@ -459,25 +459,25 @@ Item {
             // (never past the stop: a rebound would pull it off the plate)
             y: Math.min(0, root.trayShown - height)
             edge: "top"
-            gusset: 10
-            cutStart: 14
-            cutEnd: 8
+            gusset: Tokens.s(10)
+            cutStart: Tokens.s(14)
+            cutEnd: Tokens.s(8)
             notchAt: 0.8
-            along: (tray.item?.implicitWidth ?? 600) + 36
-            out: (tray.item?.implicitHeight ?? 280) + trayClip.rim + 14 + 18
+            along: (tray.item?.implicitWidth ?? Tokens.s(600)) + Tokens.s(36)
+            out: (tray.item?.implicitHeight ?? Tokens.s(280)) + trayClip.rim + Tokens.s(14) + Tokens.s(18)
             accent: Colours.coolant
 
             Loader {
                 id: tray
 
-                x: trayPlate.gusset + 18
-                y: trayClip.rim + 14
+                x: trayPlate.gusset + Tokens.s(18)
+                y: trayClip.rim + Tokens.s(14)
                 active: root.termLoaded && Config.terminal.enabled
 
                 sourceComponent: TerminalTray {
                     focused: root.termOpen && root.termFocus
                     // what's left of the screen under the dashboard
-                    maxHeight: root.height - root.thickness - root.bodyHeight - 14 - 18 - 28
+                    maxHeight: root.height - root.thickness - root.bodyHeight - Tokens.s(14) - Tokens.s(18) - Tokens.s(28)
                     onPressed: root.focusTerm()
                     onEnded: root.closeTerm()
                 }

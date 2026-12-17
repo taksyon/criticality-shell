@@ -19,7 +19,8 @@ Item {
     readonly property var now: Weather.current
     readonly property var desc: now ? Weather.describe(now.code, now.isDay) : null
     readonly property var today: Weather.daily[0] ?? null
-    readonly property real inner: width - 28
+    // inside a Panel's padding
+    readonly property real inner: width - Tokens.s(14) * 2
 
     implicitHeight: col.implicitHeight
 
@@ -34,7 +35,7 @@ Item {
         id: col
 
         width: root.width
-        spacing: 12
+        spacing: Tokens.s(12)
 
         Panel {
             id: env
@@ -46,13 +47,13 @@ Item {
 
             Item {
                 width: root.inner
-                height: 150
+                height: Tokens.s(150)
 
                 // ---- no data --------------------------------------------
                 Column {
                     visible: !root.now
                     anchors.centerIn: parent
-                    spacing: 12
+                    spacing: Tokens.s(12)
 
                     Txt {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -63,8 +64,8 @@ Item {
                     Key {
                         visible: !Weather.loading
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 120
-                        height: 34
+                        width: Tokens.s(120)
+                        height: Tokens.s(34)
                         text: "RETRY"
                         icon: "refresh"
                         onClicked: Weather.refresh()
@@ -75,10 +76,16 @@ Item {
                 Row {
                     visible: !!root.now
                     height: parent.height
-                    spacing: 26
+                    spacing: Tokens.s(26)
 
                     Item {
-                        width: 300
+                        id: reading
+
+                        // what the legends beside the icon may take: they
+                        // run on into the gap before the divider
+                        readonly property real room: width - bigIcon.width
+
+                        width: Tokens.s(300)
                         height: parent.height
 
                         Icon {
@@ -91,32 +98,34 @@ Item {
                         }
                         Column {
                             anchors.left: bigIcon.right
-                            anchors.leftMargin: 16
+                            anchors.leftMargin: Tokens.s(16)
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
+                            spacing: Tokens.s(6)
 
                             Display {
-                                padX: 10
-                                padY: 8
+                                padX: Tokens.s(10)
+                                padY: Tokens.s(8)
 
                                 SevenSegment {
-                                    height: 56
+                                    height: Tokens.s(56)
                                     width: implicitWidth
                                     text: root.now ? Math.round(root.now.temp) + "°" : ""
                                     color: Colours.displayHazard
-                                    glow: 10
+                                    glow: Tokens.s(10)
                                 }
                             }
-                            Txt {
+                            FitTxt {
+                                room: reading.room
                                 text: (root.desc?.text ?? "") + (root.now?.outlook ? " · " + root.now.outlook : "")
                                 label: true
                                 color: Colours.text
-                                font.pixelSize: Tokens.font.small
+                                px: Tokens.font.small
                             }
-                            Txt {
+                            FitTxt {
+                                room: reading.room
                                 text: root.now ? "FEELS " + Math.round(root.now.feels) + Weather.unit + (root.today ? "   H " + Math.round(root.today.max) + "°  L " + Math.round(root.today.min) + "°" : "") : ""
                                 label: true
-                                font.pixelSize: Tokens.font.tiny
+                                px: Tokens.font.tiny
                             }
                         }
                     }
@@ -131,8 +140,11 @@ Item {
                         id: vane
 
                         readonly property real dir: root.now?.windDir ?? 0
+                        // the bezel's centre: above the legend
+                        readonly property real cx: width / 2
+                        readonly property real cy: height / 2 - Tokens.s(8)
 
-                        width: 150
+                        width: Tokens.s(150)
                         height: parent.height
 
                         Shape {
@@ -144,7 +156,7 @@ Item {
                                 strokeWidth: 1
                                 fillColor: Colours.mantle
                                 PathPolyline {
-                                    path: Geom.hex(vane.width / 2, vane.height / 2 - 8, 62)
+                                    path: Geom.hex(vane.cx, vane.cy, Tokens.sf(62))
                                 }
                             }
                             ShapePath {
@@ -152,7 +164,7 @@ Item {
                                 strokeWidth: 1
                                 fillColor: "transparent"
                                 PathPolyline {
-                                    path: Geom.hex(vane.width / 2, vane.height / 2 - 8, 54)
+                                    path: Geom.hex(vane.cx, vane.cy, Tokens.sf(54))
                                 }
                             }
                         }
@@ -163,13 +175,13 @@ Item {
                             Rectangle {
                                 required property int index
                                 x: vane.width / 2 - width / 2
-                                y: vane.height / 2 - 8 - 50
+                                y: vane.cy - Tokens.s(50)
                                 width: index % 4 ? 1 : 2
-                                height: index % 4 ? 4 : 8
+                                height: index % 4 ? Tokens.s(4) : Tokens.s(8)
                                 color: index % 4 ? Colours.engraving : Colours.label
                                 transform: Rotation {
                                     origin.x: 1
-                                    origin.y: 50
+                                    origin.y: Tokens.s(50)
                                     angle: parent.index * 22.5
                                 }
                             }
@@ -182,8 +194,8 @@ Item {
                                 required property int index
                                 required property string modelData
                                 readonly property real a: index * Math.PI / 2
-                                x: vane.width / 2 + Math.sin(a) * 36 - width / 2
-                                y: vane.height / 2 - 8 - Math.cos(a) * 36 - height / 2
+                                x: vane.cx + Math.sin(a) * Tokens.sf(36) - width / 2
+                                y: vane.cy - Math.cos(a) * Tokens.sf(36) - height / 2
                                 text: modelData
                                 label: true
                                 color: index === 0 ? Colours.accent : Colours.engraving
@@ -195,10 +207,14 @@ Item {
                         Shape {
                             id: needle
 
-                            x: vane.width / 2 - 6
-                            y: vane.height / 2 - 8 - 46
-                            width: 12
-                            height: 92
+                            // (its pivot is its middle)
+                            readonly property real mx: width / 2
+                            readonly property real my: height / 2
+
+                            x: vane.cx - Tokens.s(6)
+                            y: vane.cy - Tokens.s(46)
+                            width: Tokens.s(6) * 2
+                            height: Tokens.s(46) * 2
                             rotation: vane.dir
                             preferredRendererType: Shape.CurveRenderer
 
@@ -213,7 +229,7 @@ Item {
                                 strokeColor: "transparent"
                                 fillColor: Colours.hazard
                                 PathPolyline {
-                                    path: [Qt.point(6, 0), Qt.point(11, 40), Qt.point(6, 46), Qt.point(1, 40), Qt.point(6, 0)]
+                                    path: [Qt.point(needle.mx, 0), Qt.point(needle.mx + Tokens.sf(5), needle.my - Tokens.sf(6)), Qt.point(needle.mx, needle.my), Qt.point(needle.mx - Tokens.sf(5), needle.my - Tokens.sf(6)), Qt.point(needle.mx, 0)]
                                 }
                             }
                             ShapePath {
@@ -221,16 +237,16 @@ Item {
                                 strokeColor: "transparent"
                                 fillColor: Colours.surface2
                                 PathPolyline {
-                                    path: [Qt.point(6, 46), Qt.point(10, 52), Qt.point(8, 92), Qt.point(4, 92), Qt.point(2, 52), Qt.point(6, 46)]
+                                    path: [Qt.point(needle.mx, needle.my), Qt.point(needle.mx + Tokens.sf(4), needle.my + Tokens.sf(6)), Qt.point(needle.mx + Tokens.sf(2), needle.height), Qt.point(needle.mx - Tokens.sf(2), needle.height), Qt.point(needle.mx - Tokens.sf(4), needle.my + Tokens.sf(6)), Qt.point(needle.mx, needle.my)]
                                 }
                             }
                         }
 
                         Rectangle {
-                            x: vane.width / 2 - 5
-                            y: vane.height / 2 - 8 - 5
-                            width: 10
-                            height: 10
+                            x: vane.cx - Tokens.s(5)
+                            y: vane.cy - Tokens.s(5)
+                            width: Tokens.s(5) * 2
+                            height: Tokens.s(5) * 2
                             rotation: 45
                             color: Colours.crust
                             border.color: Colours.edgeStrong
@@ -253,17 +269,17 @@ Item {
 
                     // gauges column
                     Column {
-                        width: root.inner - 300 - 150 - 26 * 4 - 2
+                        width: root.inner - Tokens.s(300) - Tokens.s(150) - Tokens.s(26) * 4 - 2
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 12
+                        spacing: Tokens.s(12)
 
                         Column {
                             width: parent.width
-                            spacing: 4
+                            spacing: Tokens.s(4)
 
                             Item {
                                 width: parent.width
-                                height: 12
+                                height: Tokens.s(12)
                                 Txt {
                                     text: "HUMIDITY"
                                     label: true
@@ -279,7 +295,7 @@ Item {
                             }
                             RodBar {
                                 width: parent.width
-                                height: 8
+                                height: Tokens.s(8)
                                 cells: 32
                                 value: (root.now?.humidity ?? 0) / 100
                                 colour: Colours.coolant
@@ -288,11 +304,11 @@ Item {
 
                         Column {
                             width: parent.width
-                            spacing: 4
+                            spacing: Tokens.s(4)
 
                             Item {
                                 width: parent.width
-                                height: 12
+                                height: Tokens.s(12)
                                 Txt {
                                     text: "BAROMETER"
                                     label: true
@@ -309,7 +325,7 @@ Item {
                             // 950..1050 hPa, with a nominal mark at 1013
                             Item {
                                 width: parent.width
-                                height: 8
+                                height: Tokens.s(8)
 
                                 RodBar {
                                     anchors.fill: parent
@@ -319,9 +335,9 @@ Item {
                                 }
                                 Rectangle {
                                     x: parent.width * 0.63 - 1
-                                    y: -3
+                                    y: -Tokens.s(3)
                                     width: 2
-                                    height: parent.height + 6
+                                    height: parent.height + Tokens.s(6)
                                     color: Colours.label
                                 }
                             }
@@ -340,11 +356,11 @@ Item {
                             }
 
                             width: parent.width
-                            spacing: 4
+                            spacing: Tokens.s(4)
 
                             Item {
                                 width: parent.width
-                                height: 12
+                                height: Tokens.s(12)
                                 Txt {
                                     text: "▲ " + root.hhmm(root.today?.sunrise)
                                     label: true
@@ -367,7 +383,7 @@ Item {
                             }
                             Item {
                                 width: parent.width
-                                height: 10
+                                height: Tokens.s(10)
 
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -388,7 +404,7 @@ Item {
                                         x: index * (parent.width - 1) / 8
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 1
-                                        height: index % 4 ? 4 : 8
+                                        height: index % 4 ? Tokens.s(4) : Tokens.s(8)
                                         color: Colours.engraving
                                     }
                                 }
@@ -396,8 +412,8 @@ Item {
                                     visible: day.t >= 0 && day.t <= 1
                                     x: parent.width * day.t - width / 2
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 10
-                                    height: 10
+                                    width: Tokens.s(10)
+                                    height: Tokens.s(10)
                                     rotation: 45
                                     color: Colours.hazard
                                     border.color: Colours.crust
@@ -423,17 +439,19 @@ Item {
                 readonly property real lo: temps.length ? Math.min(...temps) - 2 : 0
                 readonly property real hi: temps.length ? Math.max(...temps) + 2 : 1
                 readonly property real slot: width / 24
+                // the plot's height; the hour legends go under it
+                readonly property real plot: Tokens.s(88)
 
                 width: root.inner
-                height: 108
+                height: Tokens.s(108)
 
                 // the plot sits behind glass; the hour legends stay
                 // engraved on the plate below it
                 Display {
-                    x: -4
-                    y: -4
-                    width: parent.width + 8
-                    height: 88 + 5
+                    x: -Tokens.s(4)
+                    y: -Tokens.s(4)
+                    width: parent.width + Tokens.s(4) * 2
+                    height: rec.plot + Tokens.s(5)
                 }
 
                 Repeater {
@@ -443,9 +461,9 @@ Item {
                         required property var modelData
                         required property int index
                         x: index * rec.slot + 2
-                        y: 88 - height
+                        y: rec.plot - height
                         width: rec.slot - 4
-                        height: Math.max(1, 30 * modelData.rain / 100)
+                        height: Math.max(1, Tokens.sf(30) * modelData.rain / 100)
                         color: Colours.alpha(Colours.displayIon, modelData.rain > 50 ? 0.7 : 0.35)
                     }
                 }
@@ -453,7 +471,7 @@ Item {
                 StripChart {
                     x: rec.slot / 2
                     width: parent.width - rec.slot
-                    height: 88
+                    height: rec.plot
                     capacity: 24
                     lo: rec.lo
                     hi: rec.hi
@@ -477,7 +495,7 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
                 Txt {
-                    y: 76
+                    y: Tokens.s(76)
                     text: Math.round(rec.lo + 2) + "°"
                     label: true
                     color: Colours.displayLabel
@@ -492,7 +510,7 @@ Item {
                         required property int index
                         visible: index % 3 === 0
                         x: index * rec.slot + rec.slot / 2 - width / 2
-                        y: 94
+                        y: Tokens.s(94)
                         text: Qt.formatTime(modelData.time, Time.twentyFour ? "HH" : "h AP")
                         label: true
                         color: index === 0 ? Colours.hazard : Colours.engraving
@@ -504,7 +522,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: 1
-                    y: 88
+                    y: rec.plot
                     color: Colours.displayEdge
                 }
             }
@@ -512,7 +530,13 @@ Item {
 
         // ---- five day tiles --------------------------------------------------
         Row {
-            spacing: 10
+            id: tiles
+
+            readonly property real room: root.width - spacing * 4
+            readonly property int base: Math.floor(room / 5)
+            readonly property int over: room - base * 5
+
+            spacing: Tokens.s(10)
 
             Repeater {
                 model: Weather.daily.slice(1, 6)
@@ -524,35 +548,36 @@ Item {
                     required property int index
                     readonly property var d: Weather.describe(modelData.code, true)
 
-                    width: (root.width - 40) / 5
-                    height: 96
+                    // (whole px: the odd ones over go to the first tiles)
+                    width: tiles.base + (index < tiles.over ? 1 : 0)
+                    height: Tokens.s(96)
 
                     CutBox {
                         anchors.fill: parent
-                        tr: 12
-                        bl: 12
+                        tr: Tokens.s(12)
+                        bl: Tokens.s(12)
                         color: Colours.plate
                         borderColor: Colours.edge
                     }
                     Rectangle {
                         x: 0
-                        y: 10
-                        width: 3
-                        height: 20
+                        y: Tokens.s(10)
+                        width: Tokens.s(3)
+                        height: Tokens.s(20)
                         color: tile.modelData.rain > 50 ? Colours.ion : Colours.hazard
                     }
 
                     Txt {
-                        x: 12
-                        y: 10
+                        x: Tokens.s(12)
+                        y: Tokens.s(10)
                         text: Qt.formatDate(tile.modelData.date, "ddd").toUpperCase()
                         label: true
                         color: Colours.text
                         font.weight: Font.Bold
                     }
                     Txt {
-                        x: 12
-                        y: 24
+                        x: Tokens.s(12)
+                        y: Tokens.s(24)
                         text: Qt.formatDate(tile.modelData.date, "dd MMM").toUpperCase()
                         label: true
                         color: Colours.engraving
@@ -560,16 +585,16 @@ Item {
                     }
                     Icon {
                         anchors.right: parent.right
-                        anchors.rightMargin: 16
-                        y: 10
+                        anchors.rightMargin: Tokens.s(16)
+                        y: Tokens.s(10)
                         text: tile.d.icon
                         size: 30
                         color: Colours.hazard
                     }
                     Row {
-                        x: 12
-                        y: 52
-                        spacing: 8
+                        x: Tokens.s(12)
+                        y: Tokens.s(52)
+                        spacing: Tokens.s(8)
                         Txt {
                             text: Math.round(tile.modelData.max) + "°"
                             color: Colours.text
@@ -584,8 +609,8 @@ Item {
                         }
                     }
                     Txt {
-                        x: 12
-                        y: 76
+                        x: Tokens.s(12)
+                        y: Tokens.s(76)
                         text: "PRECIP " + tile.modelData.rain + "%"
                         label: true
                         color: tile.modelData.rain > 50 ? Colours.ion : Colours.engraving

@@ -25,7 +25,7 @@ Item {
     property bool focused: false
 
     readonly property int columns: Math.max(20, Math.min(300, Config.terminal.columns))
-    readonly property int rows: Math.max(4, Math.min(Config.terminal.rows, Math.floor((maxHeight - strip.height - 8 - glass.padY * 2) / term.cellSize.height)))
+    readonly property int rows: Math.max(4, Math.min(Config.terminal.rows, Math.floor((maxHeight - strip.height - Tokens.s(8) - glass.padY * 2) / term.cellSize.height)))
     readonly property alias running: term.running
 
     // a button went down on the screen
@@ -42,13 +42,13 @@ Item {
     }
 
     implicitWidth: glass.width
-    implicitHeight: strip.height + 8 + glass.height
+    implicitHeight: strip.height + Tokens.s(8) + glass.height
 
     Item {
         id: strip
 
         width: parent.width
-        height: 18
+        height: Tokens.s(18)
 
         Icon {
             id: mark
@@ -62,7 +62,7 @@ Item {
             id: legend
 
             anchors.left: mark.right
-            anchors.leftMargin: 8
+            anchors.leftMargin: Tokens.s(8)
             anchors.verticalCenter: parent.verticalCenter
             text: "Terminal"
             label: true
@@ -70,9 +70,9 @@ Item {
         }
         Txt {
             anchors.left: legend.right
-            anchors.leftMargin: 14
+            anchors.leftMargin: Tokens.s(14)
             anchors.right: readout.left
-            anchors.rightMargin: 14
+            anchors.rightMargin: Tokens.s(14)
             anchors.verticalCenter: parent.verticalCenter
             text: term.title
             color: Colours.engraving
@@ -93,9 +93,9 @@ Item {
     Display {
         id: glass
 
-        y: strip.height + 8
-        padX: 8
-        padY: 6
+        y: strip.height + Tokens.s(8)
+        padX: Tokens.s(8)
+        padY: Tokens.s(6)
         width: term.width + padX * 2
         height: term.height + padY * 2
 
