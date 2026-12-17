@@ -606,6 +606,7 @@ PanelWindow {
         thickness: win.thickness
         active: win.focused
         fullscreen: win.fullscreen
+        avoid: popouts.hitbox
     }
 
     Popups {

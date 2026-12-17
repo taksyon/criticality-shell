@@ -11,6 +11,10 @@ import qs.components
 // when their time's up. A lamp strip in the level's colour, the icon, the
 // title and the message, and a rod along the bottom running down. Hover
 // holds one; a click puts it away.
+//
+// A bar popout that is out down there (the battery's, the clock's) is not
+// covered: the stack stands to the right of it while it is, since a toast
+// over the panel hid it and took the pointer from it, which shut it.
 Item {
     id: root
 
@@ -20,6 +24,8 @@ Item {
     property bool active: true
     // under a fullscreen window only the alarms come through
     property bool fullscreen: false
+    // a drawer the stack keeps clear of (the bar popouts' hitbox)
+    property Item avoid: null
 
     readonly property alias hitbox: stack
     readonly property real toastWidth: 330
@@ -39,8 +45,14 @@ Item {
         ListView {
             id: stack
 
-            x: 12
+            // in the way: the drawer is out and reaches down to the stack
+            readonly property bool crowded: !!root.avoid && root.avoid.visible && root.avoid.width > 1 && root.avoid.y + root.avoid.height > root.thickness + y - 8 && root.avoid.x + root.avoid.width > root.leftEdge
+            x: crowded ? root.avoid.x + root.avoid.width - root.leftEdge + 12 : 12
             y: parent.height - height - 12
+
+            Behavior on x {
+                Anim {}
+            }
             width: root.toastWidth
             height: Math.min(contentHeight, parent.height - 24)
             interactive: false
