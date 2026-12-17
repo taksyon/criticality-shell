@@ -44,13 +44,14 @@ ShellRoot {
         Osk.enabled;
     }
 
-    // No fonts are bundled. The default font, DejaVu Sans Mono, is on
-    // nearly every system already. The Nix package points this at the
-    // directory holding its files; otherwise fontconfig finds it.
+    // The default font is Hack Nerd Font Propo: Hack's fixed-width letters
+    // and digits, with the Nerd Fonts icons at their own widths. Its files
+    // aren't in this tree (11 MB): the Nix package points this at the
+    // directory holding them; otherwise fontconfig finds it.
     Repeater {
         model: {
-            const dir = Quickshell.env("CRITICALITY_MONO_FONT_DIR") ?? "";
-            return dir ? ["", "-Bold", "-Oblique", "-BoldOblique"].map(w => dir + "/DejaVuSansMono" + w + ".ttf") : [];
+            const dir = Quickshell.env("CRITICALITY_FONT_DIR") ?? "";
+            return dir ? ["Regular", "Bold", "Italic", "BoldItalic"].map(w => dir + "/HackNerdFontPropo-" + w + ".ttf") : [];
         }
 
         FontLoader {
@@ -58,17 +59,18 @@ ShellRoot {
 
             source: "file://" + modelData
             onStatusChanged: if (status === FontLoader.Error)
-                console.warn("Couldn't load mono font from CRITICALITY_MONO_FONT_DIR:", modelData)
+                console.warn("Couldn't load font from CRITICALITY_FONT_DIR:", modelData)
         }
     }
-    // Nor is the sans (DejaVu Sans, on nearly every system already). The
-    // Nix package points this at its file; otherwise fontconfig finds it.
+    // DejaVu Sans draws the glyph register's symbols Hack has no glyph for
+    // (Hack is cut from DejaVu Sans Mono, with fewer of them). The Nix
+    // package points this at its file; otherwise fontconfig finds it.
     FontLoader {
-        readonly property string path: Quickshell.env("CRITICALITY_SANS_FONT") ?? ""
+        readonly property string path: Quickshell.env("CRITICALITY_SYMBOL_FONT") ?? ""
 
         source: path ? "file://" + path : ""
         onStatusChanged: if (status === FontLoader.Error)
-            console.warn("Couldn't load sans font from CRITICALITY_SANS_FONT:", path)
+            console.warn("Couldn't load symbol font from CRITICALITY_SYMBOL_FONT:", path)
     }
     // The icon font isn't bundled (it's ~10 MB). Packagers can point this at
     // MaterialSymbolsSharp*.ttf; otherwise it's found through fontconfig.

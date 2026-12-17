@@ -65,12 +65,16 @@ Singleton {
                 // assets/scheme/criticality-dark.txt. The launcher's :scheme
                 // picks one too, and that wins until changed there
                 property string scheme: "dark"
-                // DejaVu Sans Mono: monospace, so readouts don't shift as digits
-                // change
-                property string font: "DejaVu Sans Mono"
-                // app names in the launcher. DejaVu Sans is the proportional
-                // sibling of DejaVu Sans Mono, which Hack is drawn from
-                property string sansFont: "DejaVu Sans"
+                // the plates' finish: "scheme" for what the scheme asks
+                // (dark-grey is brushed metal, the rest flat paint), or
+                // "flat" or "brushed" for every scheme
+                property string finish: "scheme"
+                // Hack Nerd Font Propo: letters and digits of one width, so
+                // readouts don't shift as digits change, and the Nerd Fonts
+                // icons at their own widths
+                property string font: "Hack Nerd Font Propo"
+                // app names in the launcher: the same face unless changed
+                property string sansFont: "Hack Nerd Font Propo"
                 // multiplies every text size; 1.15 is 15% larger. From 0.85
                 // to 1.1 only the text changes; beyond, the whole shell is
                 // drawn larger or smaller with it (Tokens.ui)

@@ -121,3 +121,4 @@ displayTeal 3ab5ff
 displaySky a0dcff
 displayBlue 7b86ff
 displayMauve e46cff
+finish brushed

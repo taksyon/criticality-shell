@@ -85,8 +85,24 @@ QtObject {
                                     opts: Object.keys(Colours.builtins),
                                     free: true
                                 }),
-                                f("font", "appearance.font", "DejaVu Sans Mono", "Panel font", "The face of every legend and readout. Monospace, so readouts don't shift as their digits change."),
-                                f("font", "appearance.sansFont", "DejaVu Sans", "Launcher font", "App names in the launcher: a proportional face."),
+                                f("radio", "appearance.finish", "scheme", "Plate finish", "Flat paint, or bare brushed metal: grain, a band of sheen and bevelled edges on the plates and keys. The dark-grey scheme asks for brushed, the others for flat.", {
+                                    opts: [
+                                        {
+                                            v: "scheme",
+                                            l: "The scheme's"
+                                        },
+                                        {
+                                            v: "flat",
+                                            l: "Flat"
+                                        },
+                                        {
+                                            v: "brushed",
+                                            l: "Brushed"
+                                        }
+                                    ]
+                                }),
+                                f("font", "appearance.font", "Hack Nerd Font Propo", "Panel font", "The face of every legend and readout. Pick one with digits of one width, so readouts don't shift as they change."),
+                                f("font", "appearance.sansFont", "Hack Nerd Font Propo", "Launcher font", "App names in the launcher."),
                                 f("font", "appearance.iconFont", "Material Symbols Sharp", "Icon font", "The Material Symbols face the glyphs are drawn from."),
                                 sl("appearance.fontScale", 1, "Text size", "Multiplies every text size. From 0.85 to 1.1 only the text changes; beyond, the whole shell is drawn larger or smaller with it.", 0.5, 2, 0.05, false, {
                                     settle: true

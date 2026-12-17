@@ -354,6 +354,7 @@ Item {
                     height: Tokens.s(60)
 
                     CutBox {
+                        metal: true
                         anchors.fill: parent
                         tl: Tokens.s(8)
                         br: Tokens.s(8)
@@ -483,6 +484,7 @@ Item {
                     }
 
                     CutBox {
+                        metal: true
                         width: parent.width
                         height: awake.head
                         tl: Tokens.s(8)

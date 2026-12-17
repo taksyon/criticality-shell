@@ -160,6 +160,15 @@ Singleton {
     readonly property color uranium: success             // uranium glass green
     readonly property color ion: mauve                   // violet
 
+    // The finish of the plates: "flat" paint, or "brushed" bare metal
+    // (grain, a sheen, bevelled edges: see CutBox). A scheme asks for one
+    // with a `finish` line; appearance.finish overrides it.
+    readonly property string finish: {
+        const f = Config.appearance.finish;
+        return f === "flat" || f === "brushed" ? f : scheme.finish === "brushed" ? "brushed" : "flat";
+    }
+    readonly property bool metal: finish === "brushed"
+
     // a light scheme: pale plates, printed (dark) legends
     readonly property bool isLight: background.hslLightness > 0.5
 
@@ -207,6 +216,14 @@ Singleton {
         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
     }
 
+    // `c` lit (t above 0, towards white) or shaded (below, towards black),
+    // keeping its alpha
+    function shade(c: color, t: real): color {
+        const to = t > 0 ? 1 : 0;
+        const k = Math.abs(t);
+        return Qt.rgba(c.r + (to - c.r) * k, c.g + (to - c.g) * k, c.b + (to - c.b) * k, c.a);
+    }
+
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
@@ -241,6 +258,10 @@ Singleton {
                 const parts = line.trim().split(/\s+/);
                 if (parts.length < 2)
                     continue;
+                if (parts[0] === "finish") {
+                    out.finish = parts[1];
+                    continue;
+                }
                 const h = hex(parts[1]);
                 if (h)
                     out[parts[0]] = h;

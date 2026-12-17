@@ -1,8 +1,9 @@
 {
     "appearance": {
         "scheme": "dark",
-        "font": "DejaVu Sans Mono",
-        "sansFont": "DejaVu Sans",
+        "finish": "scheme",
+        "font": "Hack Nerd Font Propo",
+        "sansFont": "Hack Nerd Font Propo",
         "fontScale": 1,
         "iconFont": "Material Symbols Sharp",
         "animationSpeed": 1,

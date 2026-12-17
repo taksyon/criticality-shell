@@ -135,8 +135,8 @@ shortcuts yourself ([Keybinds](#keybinds-ipc)).
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 `crit-shell` command.
 
-The package bundles the plugin, and points the shell at DejaVu Sans Mono,
-DejaVu Sans and Material Symbols Sharp from nixpkgs, so you don't need any
+The package bundles the plugin, and points the shell at Hack Nerd Font,
+DejaVu Sans (for symbols Hack lacks) and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
 calculator's sums) and libvterm (the terminal tray's screen) for the shell to run, and for the tool rack `cliphist`,
@@ -150,7 +150,8 @@ You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client
 module), PipeWire, libxkbcommon, wayland and libvterm 0.3 (all with their
 development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 [Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
-and DejaVu fonts (DejaVu Sans Mono and DejaVu Sans). For the brightness gauge
+fonts, [Hack Nerd Font](https://www.nerdfonts.com/font-downloads) (the
+"Hack Nerd Font Propo" family) and DejaVu Sans. For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
 brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard). The screenshot editor is built in; an outside one
@@ -214,8 +215,9 @@ is the whole file at its defaults, to copy and start from (it is made from
 {
   "appearance": {
     "scheme": "dark",           // dark, light, dark-grey, light-grey, dark-high-contrast, light-high-contrast, or a scheme file
-    "font": "DejaVu Sans Mono",
-    "sansFont": "DejaVu Sans",  // app names in the launcher
+    "finish": "scheme",         // the plates: "flat" paint, "brushed" metal, or "scheme" for what the scheme asks (dark-grey is brushed)
+    "font": "Hack Nerd Font Propo",
+    "sansFont": "Hack Nerd Font Propo",  // app names in the launcher
     "iconFont": "Material Symbols Sharp",
     "fontScale": 1,             // multiplies every text size, e.g. 1.15; past 0.85-1.1 the whole shell scales with it
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
@@ -425,7 +427,7 @@ Six schemes come with it:
 |---|---|
 | `dark` | The default: the reactor hall at night, black plate and lit lamps. |
 | `light` | The day shift: pale instrument-grey paint, the same red, teal and amber deepened to read on it. |
-| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
+| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Its plates and keys are drawn as brushed metal, with grain, sheen and bevelled edges (`appearance.finish`). Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
 | `light-grey` | The radiochemistry lab: agate-grey cabinets, a shade darker than the usual enclosure grey, with legends printed in the bench's colours. Trefoil magenta (the radiation sign's original 1946 colour) for alarms, Sodium-fire orange for warnings, Heavy-water petrol blue for coolant, Trinitite green, Yellowcake mustard and Neptunium violet. |
 
 | `dark-high-contrast` | Emergency lighting: black plates, light-grey edges, white text and lamps bright enough to read at a glance, every one 7:1 or better against black. |

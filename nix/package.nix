@@ -19,6 +19,7 @@
   quickshell,
   material-symbols,
   dejavu_fonts,
+  nerd-fonts,
   noto-fonts-color-emoji,
   brightnessctl,
   bc,
@@ -116,8 +117,8 @@ stdenv.mkDerivation (finalAttrs: {
           bash
         ]
       } \
-      --set-default CRITICALITY_MONO_FONT_DIR "${dejavu_fonts}/share/fonts/truetype" \
-      --set-default CRITICALITY_SANS_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
+      --set-default CRITICALITY_FONT_DIR "${nerd-fonts.hack}/share/fonts/truetype/NerdFonts/Hack" \
+      --set-default CRITICALITY_SYMBOL_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
       --set-default CRITICALITY_EMOJI_FONT "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf" \
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"

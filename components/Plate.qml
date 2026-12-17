@@ -19,6 +19,7 @@ Item {
         anchors.fill: parent
         tr: root.cut
         bl: root.cut
+        metal: true
         color: root.color
         borderColor: Colours.edge
     }
