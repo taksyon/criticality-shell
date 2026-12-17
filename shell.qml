@@ -10,6 +10,7 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.config
+import qs.modules.annunciator
 import qs.modules.background
 import qs.modules.cheatsheet
 import qs.modules.drawers
@@ -38,6 +39,8 @@ ShellRoot {
         // the annunciator checks from here, and the safety record is settled
         Alarms.armed;
         Safety.days;
+        // a timer left running before a restart goes off from here
+        Chrono.armed;
         // whose sounds are heard is settled at the start (sounds.source)
         Sounds.on;
         // the on-screen keyboard's input method, bound from the start so it
@@ -124,6 +127,12 @@ ShellRoot {
         active: ShellState.bluetoothWindowOpen
 
         BluetoothWindow {}
+    }
+
+    LazyLoader {
+        active: ShellState.alarmHistoryOpen
+
+        AlarmHistory {}
     }
 
     LazyLoader {

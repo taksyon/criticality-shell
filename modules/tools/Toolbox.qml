@@ -18,12 +18,15 @@ import qs.components
 //   5 CLIPBOARD    the clipboard history (cliphist), on this plate
 //   6 CHEATSHEET   the keybind and gesture card
 //   7 CALCULATOR   the keypad in the right frame
-//   8 KEY TRACE    the key interrogator: what a key you press is called
+//   8 TIMER        the timer, out of the right frame under the calculator
+//   9 STOPWATCH    the stopwatch, on the same plate
+//   0 KEY TRACE    the key interrogator: what a key you press is called
 //                  (keysym, key code, modifiers, the text it types), on
 //                  this plate. Keys bound in the compositor never get
 //                  here. Escape twice goes back.
 //
-// Click a key, press its number, or pick one with the arrows and Enter;
+// Click a key, press its number (0 for the tenth), or pick one with the
+// arrows and Enter;
 // Escape or a click elsewhere puts it away. Any of them can be run by
 // itself: run(key), `ipc call tools run <key>`, the launcher's commands. The clipboard page: type to
 // search, arrows pick, Enter pastes the entry into the window you were in
@@ -49,7 +52,7 @@ Item {
     readonly property alias hitbox: hit
     readonly property bool onClipboard: page === "clipboard"
     readonly property bool onKeys: page === "keys"
-    readonly property int columns: 4
+    readonly property int columns: 5
 
     // the key interrogator: the last key event, and the keys before it
     property var lastKey: null
@@ -148,6 +151,20 @@ Item {
             lamp: Colours.coolant
         },
         {
+            key: "timer",
+            icon: "hourglass_top",
+            name: "TIMER",
+            detail: "COUNTDOWN · BELL",
+            lamp: Colours.sapphire
+        },
+        {
+            key: "stopwatch",
+            icon: "timer",
+            name: "STOPWATCH",
+            detail: "LAPS · SPLITS",
+            lamp: Colours.sky
+        },
+        {
             key: "keys",
             icon: "keyboard_keys",
             name: "KEY TRACE",
@@ -220,12 +237,14 @@ Item {
     function run(key: string, delay: int): void {
         // the settings window isn't on the rack (the launcher's :settings
         // comes this way), and doesn't wait on it being enabled
-        if (key === "settings" || key === "network" || key === "bluetooth") {
+        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms") {
             close();
             if (key === "settings")
                 ShellState.settingsOpen = true;
             else if (key === "network")
                 ShellState.networkWindowOpen = true;
+            else if (key === "alarms")
+                ShellState.alarmHistoryOpen = true;
             else
                 ShellState.bluetoothWindowOpen = true;
             return;
@@ -243,6 +262,11 @@ Item {
         case "calc":
             close();
             ShellState.calcRequested(false);
+            return;
+        case "timer":
+        case "stopwatch":
+            close();
+            ShellState.chronoRequested(false, key);
             return;
         case "emoji":
             close();
@@ -359,8 +383,10 @@ Item {
             const k = event.key;
             if (k === Qt.Key_Escape)
                 root.close();
-            else if (k >= Qt.Key_1 && k < Qt.Key_1 + root.tools.length)
+            else if (k >= Qt.Key_1 && k <= Qt.Key_9 && k < Qt.Key_1 + root.tools.length)
                 root.launch(k - Qt.Key_1);
+            else if (k === Qt.Key_0 && root.tools.length >= 10)
+                root.launch(9);
             else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
                 root.launch(root.current);
             else if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_Tab)
@@ -857,7 +883,7 @@ Item {
 
                 Txt {
                     anchors.centerIn: parent
-                    text: tk.index + 1
+                    text: (tk.index + 1) % 10
                     color: tk.selected ? Colours.bright : Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                     font.weight: Font.Bold

@@ -63,6 +63,8 @@ FloatingWindow {
         readonly property var here: all ? null : plan.sections[section]
         property string query: ""
         readonly property bool searching: query.trim() !== "" && !all
+        // a page with an editor of its own in place of fields (Schema)
+        readonly property string custom: all || searching ? "" : here.pages[Math.min(page, here.pages.length - 1)].custom ?? ""
         property bool details: true
 
         // (a page left behind no longer has the keyboard's setting on it)
@@ -723,10 +725,20 @@ FloatingWindow {
                     font.pixelSize: Tokens.font.small
                 }
 
+                Loader {
+                    active: desk.custom === "scheme"
+                    visible: active
+                    anchors.top: heading.bottom
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+
+                    sourceComponent: SchemeEditor {}
+                }
+
                 Flickable {
                     id: pane
 
-                    visible: !desk.all
+                    visible: !desk.all && !desk.custom
                     anchors.top: heading.bottom
                     anchors.bottom: parent.bottom
                     width: parent.width

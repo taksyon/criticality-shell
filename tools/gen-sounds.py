@@ -460,6 +460,28 @@ def _(rng):
     return x
 
 
+# ---- the timer ---------------------------------------------------------------
+
+@sound("timer", "the timer going off: a small bell under its striker, a burst and a rest, seamless; loops until stopped", 0.45)
+def _(rng):
+    x = canvas(1.4)
+    bell = 2350
+    for i in range(14):
+        strike = ring(rng, 0.3, [(bell, 0.2, 1.0), (bell * 2.02, 0.08, 0.45), (bell * 2.76, 0.05, 0.3), (bell * 4.1, 0.025, 0.15)])
+        put(x, fade(strike, 0.0005, 0.02), i / 16, 0.55 + 0.15 * rng.random())
+        put(x, snap(rng, 5200, 2400, 0.008), i / 16, 0.25)
+    return x
+
+
+@sound("lap", "a lap taken on the stopwatch: the crown pressed and let go", 0.3)
+def _(rng):
+    x = canvas(0.09)
+    put(x, click(rng, 900, 5200, 0.014, 0.3), 0.0)
+    put(x, ring(rng, 0.05, [(3100, 0.008, 1.0), (6900, 0.004, 0.4)]), 0.002, 0.25)
+    put(x, click(rng, 1100, 5600, 0.012, 0.2), 0.055, 0.6)
+    return x
+
+
 # ---- radiation --------------------------------------------------------------
 
 def geiger(rng, f):

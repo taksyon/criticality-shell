@@ -9,6 +9,7 @@ import qs.services
 import qs.components
 import qs.modules.bar
 import qs.modules.calculator
+import qs.modules.chrono
 import qs.modules.popouts
 import qs.modules.dashboard
 import qs.modules.osd
@@ -90,7 +91,7 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || planner.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || planner.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -151,6 +152,12 @@ PanelWindow {
             item: calc.handle
         }
         Region {
+            item: chrono.hitbox
+        }
+        Region {
+            item: chrono.handle
+        }
+        Region {
             item: tools.hitbox
         }
         Region {
@@ -180,6 +187,7 @@ PanelWindow {
             log.close();
             tools.close();
             calc.close(true);
+            chrono.close(true);
             planner.close();
         }
     }
@@ -212,6 +220,7 @@ PanelWindow {
             log.close();
             tools.close();
             calc.close();
+            chrono.close();
         }
     }
 
@@ -350,6 +359,7 @@ PanelWindow {
             popouts.close();
             controls.close();
             calc.close();
+            chrono.close();
             if (toggle)
                 log.toggle();
             else
@@ -368,7 +378,7 @@ PanelWindow {
                 ShellState.dismissed++;
                 return;
             }
-            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen))
+            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen))
                 return;
             popouts.close(true);
             dash.close(true);
@@ -378,6 +388,7 @@ PanelWindow {
             log.close();
             tools.close();
             calc.close(true);
+            chrono.close(true);
             ShellState.dismissed++;
         }
 
@@ -410,6 +421,7 @@ PanelWindow {
             emoji.close();
             log.close();
             tools.close();
+            chrono.close(true);
             if (toggle)
                 calc.toggle();
             else
@@ -418,6 +430,27 @@ PanelWindow {
 
         function onCalcCloseRequested(): void {
             calc.close(true);
+        }
+
+        function onChronoRequested(toggle: bool, mode: string): void {
+            if (!win.focused || win.fullscreen) {
+                chrono.close(true);
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            emoji.close();
+            log.close();
+            tools.close();
+            calc.close(true);
+            if (toggle)
+                chrono.toggle(mode);
+            else
+                chrono.open(mode);
+        }
+
+        function onChronoCloseRequested(): void {
+            chrono.close(true);
         }
 
         function onToolsRequested(toggle: bool, page: string): void {
@@ -468,7 +501,7 @@ PanelWindow {
         visible: win.frameShown
         leftEdge: win.barWidth
         thickness: win.thickness
-        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, log.tag, calc.tag]
+        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, chrono.hitbox, log.tag, calc.tag, chrono.tag]
     }
 
     // under the drawers: they come out over it
@@ -581,6 +614,15 @@ PanelWindow {
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
         handleY: osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
+    }
+
+    // the timer and stopwatch: their slot under the calculator's
+    Chronometer {
+        id: chrono
+
+        anchors.fill: parent
+        thickness: win.thickness
+        handleY: calc.handle.y + calc.handle.height + Tokens.s(10)
     }
 
     // over the drawers: it comes off the dashboard

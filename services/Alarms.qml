@@ -27,6 +27,12 @@ import qs.config
 // $XDG_STATE_HOME/criticality/alarms.json, so a restart doesn't ring
 // standing alarms again.
 //
+// Every turn of a window is written down (`history`, kept in
+// alarm-history.json beside it, the last alarms.history of them): a trip
+// with what it said and its whole report, ACK, the cause clearing, a
+// return inside the five minutes, RESET. The alarm history window
+// (modules/annunciator) reads it.
+//
 // The windows (`key`, for alarms.disabled):
 //   outlet     CPU over Plant.tempWarn (plant.tempWarn, or set by the sensor)
 //   pressure   memory over alarms.memoryPercent
@@ -45,7 +51,7 @@ import qs.config
 //   burnup     the flake.lock pin older than alarms.flakeDays
 //   restart    NixOS: the running kernel isn't the installed system's
 //
-//   crit-shell ipc call alarms ack | reset | test | list
+//   crit-shell ipc call alarms ack | reset | test | list | history [n]
 Singleton {
     id: root
 
@@ -144,8 +150,10 @@ Singleton {
         if (!ready)
             return;
         if (!t.on) {
-            if (edge && t.latched)
+            if (edge && t.latched) {
                 t.clearedAt = Date.now();
+                record(t, "clear");
+            }
             return;
         }
         if (!t.latched) {
@@ -163,6 +171,10 @@ Singleton {
             raise(t);
         } else if (t.acked && t.level > t.ackedLevel) {
             raise(t);
+        } else if (edge) {
+            // back before RESET (inside the five minutes, once
+            // acknowledged): not rung again
+            Qt.callLater(record, t, "back");
         }
     }
 
@@ -184,6 +196,7 @@ Singleton {
     }
 
     function announce(t: var): void {
+        record(t, "trip");
         const name = t.legend.replace("\n", " ");
         Logger.info("alarm", `${name}: ${t.what}${t.detail ? " (" + t.detail + ")" : ""}`);
         if (Config.alarms.toast)
@@ -195,6 +208,7 @@ Singleton {
         for (const t of tiles) {
             if (!t.latched || t.acked)
                 continue;
+            record(t, "ack");
             t.acked = true;
             t.firstOut = false;
             t.ackedLevel = t.level;
@@ -217,6 +231,7 @@ Singleton {
         for (const t of tiles) {
             if (!t.latched || !t.acked || t.on)
                 continue;
+            record(t, "reset");
             t.latched = false;
             t.acked = false;
             t.heldDetail = "";
@@ -274,6 +289,67 @@ Singleton {
 
         interval: 2500
         onTriggered: root.lampTest = false
+    }
+
+    // ---- the history ------------------------------------------------------
+
+    // oldest first: { at, key, legend, what, ev, warn, first, level,
+    // detail, report }. ev: trip, ack, clear, back, reset. A trip carries
+    // the window's report as it stood; the others only its detail.
+    property var history: []
+    readonly property string historyPath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/alarm-history.json"
+
+    function record(t: var, ev: string): void {
+        const keep = Math.max(0, Config.alarms.history);
+        if (keep === 0)
+            return;
+        const trip = ev === "trip";
+        // (long reports are cut: a journal flood mustn't bloat the file)
+        const report = trip ? t.pages.slice(0, 40).map(l => l.length > 400 ? l.slice(0, 399) + "…" : l) : [];
+        const entry = {
+            at: Date.now(),
+            key: t.key,
+            legend: t.legend.replace("\n", " "),
+            what: t.what,
+            ev: ev,
+            warn: t.warn,
+            first: trip && t.firstOut,
+            level: t.level,
+            detail: t.say,
+            report: report
+        };
+        const h = history.concat([entry]);
+        history = h.length > keep ? h.slice(h.length - keep) : h;
+        historySave.restart();
+    }
+
+    function clearHistory(): void {
+        history = [];
+        historySave.restart();
+    }
+
+    Timer {
+        id: historySave
+
+        interval: 1500
+        onTriggered: historyFile.setText(JSON.stringify(root.history))
+    }
+
+    FileView {
+        id: historyFile
+
+        path: root.historyPath
+        // read before the first window can trip, so nothing written down
+        // early is lost to the read
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const h = JSON.parse(text());
+                if (Array.isArray(h))
+                    root.history = h.concat(root.history);
+            } catch (err) {}
+        }
     }
 
     // ---- the windows ------------------------------------------------------
@@ -701,6 +777,13 @@ Singleton {
         function list(): string {
             const stages = ["clear", "ALARM (first out)", "ALARM", "standing", "cleared"];
             return root.tiles.map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.say}`).join("\n");
+        }
+        // the last n turns of the windows, oldest first
+        function history(count: int): string {
+            const h = root.history.slice(-Math.max(1, count > 0 ? count : 20));
+            if (h.length === 0)
+                return "nothing on record";
+            return h.map(e => `${Qt.formatDateTime(new Date(e.at), "yyyy-MM-dd HH:mm:ss")}  ${(e.first ? "FIRST OUT" : e.ev.toUpperCase()).padEnd(9)}  ${e.key.padEnd(10)} ${e.detail || e.what}`).join("\n");
         }
     }
 }

@@ -29,6 +29,8 @@ The sections:
 - [controls](#controls): the control panel from the bottom right
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
+- [calculator](#calculator): the keypad from the right edge
+- [timer](#timer): the timer and stopwatch from the right edge
 - [terminal](#terminal): the terminal tray under the dashboard
 - [toasts](#toasts): short status messages from the bottom edge
 - [battery](#battery): low-battery warnings and what happens at critical
@@ -44,7 +46,7 @@ The sections:
 
 | Key | Default | What it does |
 |---|---|---|
-| `scheme` | `"dark"` | The colour scheme: `"dark"`, `"light"`, `"dark-grey"` (gunmetal plates and chrome edges, lit like a hot cell: Corium, Yellowcake, Cherenkov, Tritium), `"light-grey"` (agate-grey cabinets with radiochemistry-lab legends: Trefoil magenta, Sodium-fire orange, Heavy water, Trinitite), `"dark-high-contrast"` and `"light-high-contrast"` (black or white plates, 7:1 lamps), the six that come with the shell, or a file of your own. A file can be a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`, and the shell recolours itself whenever you switch schemes there) or a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. The launcher's `:scheme` switches too; a scheme picked there wins over this one until you pick another. |
+| `scheme` | `"dark"` | The colour scheme: `"dark"`, `"light"`, `"dark-grey"` (gunmetal plates and chrome edges, lit like a hot cell: Corium, Yellowcake, Cherenkov, Tritium), `"light-grey"` (agate-grey cabinets with radiochemistry-lab legends: Trefoil magenta, Sodium-fire orange, Heavy water, Trinitite), `"dark-high-contrast"` and `"light-high-contrast"` (black or white plates, 7:1 lamps), the six that come with the shell, or a file of your own. A file can be a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`, and the shell recolours itself whenever you switch schemes there) or a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. The scheme editor (the settings window's Appearance › Colours page) saves schemes of that kind to `$XDG_CONFIG_HOME/criticality/schemes/`. The launcher's `:scheme` switches too, and lists the ones saved there; a scheme picked there wins over this one until you pick another. |
 | `font` | `"Hack Nerd Font Propo"` | The main font. Every label, readout and number uses it. A font with digits of one width keeps the readouts from jumping as they change. Any installed font works, such as `"JetBrains Mono"`. |
 | `sansFont` | `"Hack Nerd Font Propo"` | The font for app names in the launcher. |
 | `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
@@ -299,6 +301,20 @@ A keypad out of the right frame that works sums out with `bc -l`
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
 
+## timer
+
+A timer and a stopwatch on a plate out of the right frame, below the
+calculator (`criticality:timer`, `criticality:stopwatch`, or
+`crit-shell ipc call timer toggle`). See
+[Timer and stopwatch](../README.md#timer-and-stopwatch).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves it out: no slot, and the shortcuts, the IPC and the tool rack's keys for it do nothing. |
+| `handle` | `true` | A lit slot in the right frame, below the calculator's, that opens and closes it. It glows while the timer or the stopwatch runs and flashes red when the timer goes off. |
+| `ring` | `30` | Seconds the bell rings when the timer goes off. `0` rings no bell (the toast and the flashing slot only); `-1` rings until it is stopped. |
+| `presets` | `[1, 5, 10, 25]` | The preset keys over the keypad, in minutes; one starts the timer at once. Four fit. |
+
 ## calendar
 
 The full calendar: it grows out of the dashboard's month (the key in that
@@ -375,7 +391,8 @@ The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 
 The tool rack (`criticality:tools`, or `crit-shell ipc call tools toggle`):
 screenshot, text grab, colour pick, emoji, clipboard history, cheatsheet,
-calculator and key trace on one plate in the middle of the screen. The clipboard history
+calculator, timer, stopwatch and key trace on one plate in the middle of the
+screen. The clipboard history
 (`criticality:clipboard`) reads what cliphist keeps, so something has to
 run `wl-paste --watch cliphist store`.
 
@@ -485,6 +502,7 @@ behaves.
 | `flakeLock` | `""` | A `flake.lock` to watch for age. `""` tries `/etc/nixos/flake.lock`. `~` works. With no such file the `burnup` window is out of service. |
 | `flakeInput` | `"nixpkgs"` | The input in that lock file whose age counts. |
 | `flakeDays` | `30` | The input pinned this many days ago or more trips `burnup`. `0` turns the alarm off. |
+| `history` | `500` | How many turns of the windows (trips, ACK, clears, returns, RESET) the alarm history keeps, in `$XDG_STATE_HOME/criticality/alarm-history.json`; past that the oldest go. `0` keeps no record. The HISTORY key under the board opens it. |
 
 The windows:
 

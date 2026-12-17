@@ -63,11 +63,20 @@ COMMANDS
     tools toggle|open|close     the tool rack
     tools clipboard             the clipboard history
     tools run <tool>            one tool by itself: shot, text, colour,
-                                emoji, clipboard, cheatsheet, calc, keys
+                                emoji, clipboard, cheatsheet, calc,
+                                timer, stopwatch, keys
     emoji toggle|open|close     the emoji picker
     emoji symbols               the picker, on the Unicode symbols
     emoji nerd                  the picker, on the Nerd Fonts glyphs
     calc toggle|open|close      the calculator
+    timer toggle|open|close     the timer and stopwatch plate, on the timer
+    timer start [duration]      set it and start it: 90s, 5m, 1h30m, 1:30,
+                                or minutes; with none, start it as set
+    timer pause|resume|reset    as its keys do
+    timer stop                  stop the bell (and the timer)
+    timer status                running, paused or ringing, and how long
+    stopwatch toggle|open       the plate, on the stopwatch
+    stopwatch start|stop|lap|reset|status
     cheatsheet toggle|open|close  the keybind cheatsheet
     settings toggle|open|close  the settings window
     settings section <id>       open it on a tab: appearance, bar, plant,
@@ -75,6 +84,9 @@ COMMANDS
                                 lock, capture, osk, logging, all
     network-window toggle|open|close    network settings
     bluetooth-window toggle|open|close  Bluetooth settings
+    alarm-history toggle|open|close     the alarm history: the
+                                annunciator's record, the journal's
+                                errors and the shell's log
     osk toggle|open|close       the on-screen keyboard
     osk input touch|keys        say what is typing, so it shows itself
                                 for touch and stays away for keys
@@ -110,6 +122,8 @@ COMMANDS
     alarms reset                clear what has been acknowledged and is
                                 over
     alarms test                 the lamp test
+    alarms history <count>      the last turns of the windows (trips,
+                                ACK, clears, RESET), oldest first
     toast post <title> <message> <icon> <level>
                                 raise a toast; icon is a Material
                                 Symbols name, level one of info, ok,
@@ -149,8 +163,11 @@ FILES
     ~/.local/state/criticality/shell.log
         The log.
     ~/.local/state/criticality/
-        What the shell remembers: acknowledged alarms, the safety
-        record, the wallpaper and the like.
+        What the shell remembers: acknowledged alarms and the alarm
+        history, the safety record, the timer and stopwatch, the
+        wallpaper and the like.
+    ~/.config/criticality/schemes/
+        Colour schemes saved from the settings window's scheme editor.
 
 SEE ALSO
     The README and docs/config.md in the shell's source.

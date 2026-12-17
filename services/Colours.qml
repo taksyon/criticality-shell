@@ -20,7 +20,9 @@ Singleton {
     // The bundled schemes, by name. appearance.scheme names one of these or
     // points at a file of your own; a scheme picked in the launcher
     // (`:scheme`) is kept in $XDG_STATE_HOME/criticality/scheme.json and
-    // wins until another is picked.
+    // wins until another is picked. Schemes saved from the settings
+    // window's scheme editor go in $XDG_CONFIG_HOME/criticality/schemes
+    // (`saved`), and are offered beside the bundled ones.
     readonly property var builtins: ({
             dark: Quickshell.shellDir + "/assets/scheme/criticality-dark.txt",
             light: Quickshell.shellDir + "/assets/scheme/criticality-light.txt",
@@ -34,9 +36,91 @@ Singleton {
     readonly property string configured: Config.appearance.scheme || "dark"
     readonly property string current: picked || configured
     readonly property string schemePath: resolve(current)
-    // what `:scheme` offers: the bundled ones, and appearance.scheme when
-    // it's a file of your own
-    readonly property list<string> schemes: builtins[configured] ? Object.keys(builtins) : [...Object.keys(builtins), configured]
+    // what `:scheme` offers: the bundled ones, appearance.scheme when it's
+    // a file of your own, and the ones saved from the editor
+    readonly property list<string> schemes: {
+        const out = Object.keys(builtins);
+        for (const n of [configured, picked, ...saved])
+            if (n && !out.includes(n) && !builtins[n])
+                out.push(n);
+        return out;
+    }
+
+    // the scheme editor's own: where it saves, and what is there (paths)
+    readonly property string userDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/criticality/schemes"
+    property list<string> saved: []
+    // a scheme the editor may write over: one of its own
+    readonly property bool currentIsSaved: schemePath.startsWith(userDir + "/")
+
+    function findSaved(): void {
+        if (!savedProc.running)
+            savedProc.running = true;
+    }
+
+    // The editor's changes, previewed on everything until saved or
+    // dropped: { name: "#rrggbb" } over the scheme file's own. A scheme
+    // switched to drops them.
+    property var overrides: ({})
+    onSchemePathChanged: overrides = ({})
+
+    // set one colour (or "" to give it back to the scheme)
+    function override(name: string, hex: string): void {
+        const o = Object.assign({}, overrides);
+        if (hex)
+            o[name] = hex;
+        else
+            delete o[name];
+        overrides = o;
+    }
+
+    // Write `colours` ({ name: "#rrggbb" }) as a "name hex" scheme to
+    // `path` and switch to it; `done(ok)` after. Writing over the scheme
+    // that is on reloads it.
+    function writeScheme(path: string, colours: var, done: var): void {
+        const lines = ["# Criticality colour scheme, saved by the scheme editor " + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm")];
+        for (const k of Object.keys(colours).sort())
+            lines.push(k + " " + String(colours[k]).replace(/^#/, ""));
+        writer.done = done ?? null;
+        writer.target = path;
+        writer.command = ["sh", "-c", 'mkdir -p -- "$(dirname -- "$1")" && printf "%s\n" "$2" > "$1"', "sh", path, lines.join("\n")];
+        writer.running = true;
+    }
+
+    Process {
+        id: writer
+
+        property var done: null
+        property string target
+        onExited: code => {
+            const ok = code === 0;
+            if (ok) {
+                // (its swatches in the launcher are read again)
+                const p = Object.assign({}, root.previews);
+                delete p[writer.target];
+                root.previews = p;
+                if (writer.target === root.schemePath) {
+                    root.overrides = ({});
+                    schemeFile.reload();
+                } else {
+                    root.setScheme(writer.target);
+                }
+                root.findSaved();
+            } else {
+                Logger.warn("colours", "couldn't write the scheme to " + writer.target);
+            }
+            if (writer.done)
+                writer.done(ok);
+        }
+    }
+
+    Process {
+        id: savedProc
+
+        command: ["sh", "-c", 'for f in "$1"/*.txt "$1"/*.json; do [ -f "$f" ] && echo "$f"; done; true', "sh", root.userDir]
+        stdout: StdioCollector {
+            onStreamFinished: root.saved = text.split("\n").filter(l => l.length > 0)
+        }
+    }
 
     function resolve(name: string): string {
         if (builtins[name])
@@ -52,6 +136,7 @@ Singleton {
     }
 
     function setScheme(name: string): void {
+        overrides = ({});
         picked = name === configured ? "" : name;
         store.setText(JSON.stringify({
             scheme: picked
@@ -76,8 +161,10 @@ Singleton {
         previewProc.running = true;
     }
 
-    // name -> "#rrggbb", from the scheme file (re-parsed whenever it changes)
-    readonly property var scheme: parse(schemeFile.text())
+    // name -> "#rrggbb", from the scheme file (re-parsed whenever it
+    // changes), and with the editor's changes over it
+    readonly property var fileScheme: parse(schemeFile.text())
+    readonly property var scheme: Object.keys(overrides).length > 0 ? Object.assign({}, fileScheme, overrides) : fileScheme
 
     function pick(name: string, fallback: color): color {
         const v = scheme[name];
@@ -207,6 +294,18 @@ Singleton {
         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
     }
 
+    // WCAG 2's relative luminance, and the contrast ratio of two colours
+    // (1 to 21): 4.5 is AA for body text, 7 AAA, 3 for large text and
+    // the parts of a control
+    function luminance(c: color): real {
+        const lin = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    }
+    function contrast(a: color, b: color): real {
+        const la = luminance(a), lb = luminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
@@ -266,7 +365,10 @@ Singleton {
             } catch (err) {}
         }
     }
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
+    Component.onCompleted: {
+        Quickshell.execDetached(["mkdir", "-p", stateDir]);
+        findSaved();
+    }
 
     Process {
         id: previewProc

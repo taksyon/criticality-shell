@@ -6,6 +6,9 @@ import qs.services
 // to Config.qml needs a line here too (tools/check-settings.py compares the
 // two, defaults and all).
 //
+// A page with `custom` holds no fields: the window shows that page's own
+// editor ("scheme": SchemeEditor.qml) in their place.
+//
 // A field: { k: "appearance.fontScale", kind, d: default, label, tip } and,
 // by kind:
 //   switch, check       a bool
@@ -81,8 +84,8 @@ QtObject {
                         {
                             title: "Scheme and type",
                             fields: [
-                                f("combo", "appearance.scheme", "dark", "Colour scheme", "A bundled scheme, or the path of your own: a Caelestia scheme.json, or a \"name hex\" list. A scheme picked with the launcher's :scheme wins over this until another is picked there.", {
-                                    opts: Object.keys(Colours.builtins),
+                                f("combo", "appearance.scheme", "dark", "Colour scheme", "A bundled scheme, or the path of your own: a Caelestia scheme.json, or a \"name hex\" list (the Colours page saves those). A scheme picked with the launcher's :scheme wins over this until another is picked there.", {
+                                    opts: Object.keys(Colours.builtins).concat(Colours.saved),
                                     free: true
                                 }),
                                 f("font", "appearance.font", "Hack Nerd Font Propo", "Panel font", "The face of every legend and readout. Pick one with digits of one width, so readouts don't shift as they change."),
@@ -113,6 +116,13 @@ QtObject {
                             ]
                         }
                     ]
+                },
+                {
+                    // the scheme editor (SchemeEditor.qml): no settings of
+                    // its own, it writes scheme files
+                    title: "Colours",
+                    custom: "scheme",
+                    groups: []
                 },
                 {
                     title: "Frame and wallpaper",
@@ -299,6 +309,7 @@ QtObject {
                                 sw("alarms.enabled", true, "In service", "Off: nothing is checked and the board stays dark."),
                                 sp("alarms.interval", 60, "Check every", "Seconds between checks of the slow ones (units, journal, volumes, the restart check).", 10, 3600, 10, "s"),
                                 ck("alarms.toast", true, "Toast when an alarm trips", "A toast as well as the horn."),
+                                sp("alarms.history", 500, "Keep on record", "Turns of the windows (trips, ACK, clears, RESET) the alarm history keeps. 0 keeps none.", 0, 10000, 100, "events"),
                                 ls("alarms.disabled", [], "Windows left unfitted", "Alarm windows that are never checked, by key.", {
                                     opts: root.alarmKeys,
                                     ordered: false
@@ -466,6 +477,19 @@ QtObject {
                             fields: [
                                 sw("calculator.enabled", true, "Calculator", "A keypad out of the right frame; sums by bc."),
                                 ck("calculator.handle", true, "Handle", "The lit slot in the right frame, below the gauges, that brings it out.")
+                            ]
+                        },
+                        {
+                            title: "Timer and stopwatch",
+                            fields: [
+                                sw("timer.enabled", true, "Timer and stopwatch", "A plate out of the right frame, below the calculator: a timer with a bell, and a stopwatch with laps."),
+                                ck("timer.handle", true, "Handle", "The lit slot in the right frame, below the calculator's, that brings it out. It glows while one runs and flashes when the timer goes off."),
+                                sp("timer.ring", 30, "Bell rings for", "Seconds the bell rings when the timer goes off. 0: no bell (the toast and the flashing slot only); -1: until it is stopped.", -1, 600, 5, "s"),
+                                f("ints", "timer.presets", [1, 5, 10, 25], "Preset keys", "Minutes, a key each over the keypad: one starts the timer at once. Four fit.", {
+                                    min: 1,
+                                    max: 600,
+                                    unit: "min"
+                                })
                             ]
                         }
                     ]

@@ -27,6 +27,7 @@ Singleton {
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
     readonly property alias calculator: adapter.calculator
+    readonly property alias timer: adapter.timer
     readonly property alias calendar: adapter.calendar
     readonly property alias terminal: adapter.terminal
     readonly property alias battery: adapter.battery
@@ -229,6 +230,9 @@ Singleton {
                 property string flakeInput: "nixpkgs"
                 // older than this many days trips FUEL BURNUP HI; 0 never
                 property int flakeDays: 30
+                // turns of the windows kept on record (trips, ACK, clears,
+                // RESET) for the alarm history; 0 keeps none
+                property int history: 500
             }
 
             // the on-screen keyboard: it floats over the windows and types
@@ -404,6 +408,20 @@ Singleton {
                 // the lit slot in the right frame, below the gauges, that
                 // brings it out
                 property bool handle: true
+            }
+
+            // the timer and the stopwatch: a plate out of the right frame,
+            // below the calculator
+            property JsonObject timer: JsonObject {
+                property bool enabled: true
+                // the lit slot in the right frame, below the calculator's,
+                // that brings it out
+                property bool handle: true
+                // seconds the bell rings when the timer goes off; 0 for no
+                // bell, -1 until it is stopped
+                property int ring: 30
+                // the preset keys, in minutes: one starts the timer at once
+                property list<int> presets: [1, 5, 10, 25]
             }
 
             // the full calendar: a plate that grows out of the dashboard's

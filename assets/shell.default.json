@@ -93,7 +93,8 @@
         "chargerWatts": 0,
         "flakeLock": "",
         "flakeInput": "nixpkgs",
-        "flakeDays": 30
+        "flakeDays": 30,
+        "history": 500
     },
     "osk": {
         "enabled": false,
@@ -193,6 +194,17 @@
     "calculator": {
         "enabled": true,
         "handle": true
+    },
+    "timer": {
+        "enabled": true,
+        "handle": true,
+        "ring": 30,
+        "presets": [
+            1,
+            5,
+            10,
+            25
+        ]
     },
     "calendar": {
         "enabled": true,

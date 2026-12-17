@@ -14,6 +14,8 @@ import qs.components
 // Click one that is lit (flashing, steady or cleared) and a report tray
 // slides out to the right with the whole of what it has to say: every
 // journal message, every failed unit. Click it again to push the tray back.
+// HISTORY opens the alarm history (modules/annunciator): every trip, ACK,
+// clear and RESET on record, with the journal and the shell's log beside.
 Item {
     id: root
 
@@ -453,6 +455,16 @@ Item {
                     led: true
                     lit: Alarms.lampTest
                     lamp: Colours.uranium
+                }
+                // the record of the board's turns, and the logs behind
+                // them, in a window of their own
+                Key {
+                    Layout.fillWidth: true
+                    text: "HISTORY"
+                    led: true
+                    lit: ShellState.alarmHistoryOpen
+                    lamp: Colours.coolant
+                    onClicked: ShellState.alarmHistoryOpen = !ShellState.alarmHistoryOpen
                 }
             }
         }

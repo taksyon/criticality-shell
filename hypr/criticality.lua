@@ -42,6 +42,8 @@ M.keys = {
     clipboard        = "SUPER + V",       -- the clipboard history (cliphist)
     emoji            = "SUPER + Period",
     calculator       = "XF86Calculator",
+    timer            = false,             -- the timer and stopwatch plate
+    stopwatch        = false,
     terminal         = false,             -- the dashboard's terminal tray
     symbols          = "SUPER + SHIFT + Period",
     screenshot       = { "Print", "SUPER + SHIFT + ALT + S" },
@@ -190,7 +192,7 @@ function M.setup(opts)
     -- The settings windows are windows like any other: it floats, at the
     -- size it asks for, instead of taking a tile.
     hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings)$" },
+        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings|Alarm history)$" },
         float = true,
         center = true,
     })

@@ -13,9 +13,12 @@ import qs.components
 //                         offers that colour, and `:wallpaper colour`
 //                         (the PICK A COLOUR plate) is the colour selector
 //   :scheme [filter]      the colour schemes, with swatches
-//   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :keys
-//                         the tool rack's instruments, each by itself
+//   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
+//   :stopwatch :keys      the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
+//   :settings :network :bluetooth :alarms
+//                         the settings, network, Bluetooth and alarm
+//                         history windows
 // Enter on a command fills it in, or runs it if it is a tool (`tool`: its
 // key on the rack); on a wallpaper or a scheme, applies it (the launcher
 // stays out, so you can see it and pick again).
@@ -87,6 +90,18 @@ Item {
             tool: "calc"
         },
         {
+            name: "timer",
+            icon: "hourglass_top",
+            detail: "Timer: a countdown with a bell",
+            tool: "timer"
+        },
+        {
+            name: "stopwatch",
+            icon: "timer",
+            detail: "Stopwatch: laps and splits",
+            tool: "stopwatch"
+        },
+        {
             name: "keys",
             icon: "keyboard_keys",
             detail: "Key trace: identify the key you press",
@@ -109,6 +124,12 @@ Item {
             icon: "bluetooth",
             detail: "Bluetooth settings: adapters and every known device",
             tool: "bluetooth"
+        },
+        {
+            name: "alarms",
+            icon: "history",
+            detail: "Alarm history: the annunciator's record, the journal, the shell's log",
+            tool: "alarms"
         },
         {
             name: "term",

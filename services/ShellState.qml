@@ -18,6 +18,7 @@ import qs.config
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
+//   qs -c criticality ipc call timer toggle          (or open, close, start 5m; services/Chrono.qml)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call calendar toggle       (or open, close, add)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
@@ -46,6 +47,8 @@ Singleton {
     // their popouts
     property bool networkWindowOpen: false
     property bool bluetoothWindowOpen: false
+    // the alarm history (modules/annunciator), opened from the annunciator
+    property bool alarmHistoryOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {
@@ -124,6 +127,10 @@ Singleton {
     // the calculator on the focused monitor
     signal calcRequested(bool toggle)
     signal calcCloseRequested
+    // the timer and stopwatch on the focused monitor; mode "timer",
+    // "stopwatch", or "" for the one shown last (Chrono has their IPC)
+    signal chronoRequested(bool toggle, string mode)
+    signal chronoCloseRequested
     // the tool rack on the focused monitor; page "tools" or "clipboard"
     signal toolsRequested(bool toggle, string page)
     signal toolsCloseRequested
@@ -369,6 +376,20 @@ Singleton {
         onPressed: root.calcRequested(true)
     }
 
+    // bind with hl.dsp.global("criticality:timer") / ("criticality:stopwatch")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "timer"
+        description: "Toggle the timer"
+        onPressed: root.chronoRequested(true, "timer")
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "stopwatch"
+        description: "Toggle the stopwatch"
+        onPressed: root.chronoRequested(true, "stopwatch")
+    }
+
     // criticality-shell ipc call cheatsheet toggle | open | close
     IpcHandler {
         target: "cheatsheet"
@@ -433,6 +454,21 @@ Singleton {
         }
     }
 
+    // criticality-shell ipc call alarm-history toggle | open | close
+    IpcHandler {
+        target: "alarm-history"
+
+        function toggle(): void {
+            root.alarmHistoryOpen = !root.alarmHistoryOpen;
+        }
+        function open(): void {
+            root.alarmHistoryOpen = true;
+        }
+        function close(): void {
+            root.alarmHistoryOpen = false;
+        }
+    }
+
     // bind with hl.dsp.global("criticality:settings")
     GlobalShortcut {
         appid: "criticality"
@@ -464,7 +500,8 @@ Singleton {
             root.toolsRequested(true, "clipboard");
         }
         // one tool by itself: shot, text, colour, emoji, clipboard,
-        // cheatsheet, calc, keys; and term, the dashboard's terminal
+        // cheatsheet, calc, timer, stopwatch, keys; and term, the
+        // dashboard's terminal
         function run(key: string): void {
             root.toolRunRequested(key, 0);
         }

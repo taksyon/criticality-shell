@@ -338,6 +338,12 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // the keypad out of the right frame; sums by bc
     "handle": true              // the lit slot in the right frame, below the gauges
   },
+  "timer": {
+    "enabled": true,            // the timer and stopwatch out of the right frame
+    "handle": true,             // the lit slot in the right frame, below the calculator's
+    "ring": 30,                 // seconds the bell rings when it goes off; 0 none, -1 until stopped
+    "presets": [1, 5, 10, 25]   // the preset keys, in minutes
+  },
   "calendar": {
     "enabled": true,            // the full calendar, out of the dashboard's month
     "size": 0.5,                // the share of the screen's area it takes
@@ -418,7 +424,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "chargerWatts": 0,          // a USB-C charger offering less trips; 0 goes by the battery draining alone
     "flakeLock": "",            // a flake.lock to watch; "" tries /etc/nixos/flake.lock
     "flakeInput": "nixpkgs",    // the input whose age counts
-    "flakeDays": 30             // pinned this long ago trips; 0 never
+    "flakeDays": 30,            // pinned this long ago trips; 0 never
+    "history": 500              // turns of the windows kept for the alarm history; 0 none
   }
 }
 ```
@@ -466,6 +473,23 @@ and wins over `appearance.scheme` until you pick another.
 
 A file set there is offered in `:scheme` alongside dark and light.
 
+**The scheme editor**, on the [settings window](#settings)'s Appearance ›
+Colours page, makes a scheme of your own from the one that is on. Every
+colour the shell reads from a scheme is listed there in groups (plates,
+ink, lamps, containers, the display glass), each with its hex, the shell's
+own name for it where it has one (`accent`, `edge`, `engraving`, …) and
+its contrast ratio against what it is drawn on (WCAG 2: 4.5 is AA for text,
+7 AAA, 3 for large text and a control's edges), graded AAA, AA, LARGE or
+LOW. Pick one to set it on the colour wheel or by hex. A change shows on
+the whole shell at once, the window included, and stays a preview until it
+is saved. Beside the wheel the pairs that matter most are read out (body
+text, labels and engraving on a plate, each lamp on a plate, a legend on a
+lit annunciator window, each readout on the glass), over a specimen plate.
+**Save as** writes the whole scheme as a `name hex` list to
+`$XDG_CONFIG_HOME/criticality/schemes/<name>.txt` and switches to it;
+**Save** writes over one of those. Schemes there are offered in `:scheme`
+too. Switching scheme, or **Drop changes**, gives up what isn't saved.
+
 The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
@@ -498,6 +522,22 @@ trips afresh. What you've acknowledged is remembered across restarts. A
 window keeps what it had to say after ACK and after its cause clears (the
 journal's messages, the unit that failed), until RESET puts it out. Click a window that is lit (flashing, steady, or cleared and waiting for RESET) and a report tray slides out to the right with all of it: every journal message, every failed unit, each volume or drive, and since when. Click it again to push the tray back.
 
+**HISTORY**, the fourth key under the board, opens the alarm history in a
+window of its own (also `:alarms` in the launcher, or
+`crit-shell ipc call alarm-history toggle`). Every turn of every window is
+on record there: each trip (marked FIRST OUT where it started a round) with
+what it said and its whole report as it stood, ACK, the cause clearing, a
+return before RESET, and RESET, kept in
+`$XDG_STATE_HOME/criticality/alarm-history.json` (the last
+`alarms.history` of them). The entries run newest first, a day at a time;
+pick one to read it whole on the right with the rest of its episode, trip
+to RESET, and the time between each. With nothing picked it tallies the
+trips by window. Filter by window, by trips alone, or by any word. Beside
+the board's record are two logs to browse the same way: **JOURNAL**, the
+system journal's critical messages, errors or warnings a boot at a time,
+and **SHELL LOG**, the shell's own log (its errors, its warnings too, or
+all of it). Ctrl+C copies the entry picked; the arrows go up and down.
+
 | Window | Trips when |
 |---|---|
 | CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn` (by default, within 5 °C of the sensor's critical limit) |
@@ -524,6 +564,8 @@ The checks use `systemctl`, `journalctl`, `busctl` and GNU `df`.
 crit-shell ipc call alarms list         # every window and its state
 crit-shell ipc call alarms ack          # or reset
 crit-shell ipc call alarms test         # a 2.5 s lamp test
+crit-shell ipc call alarms history 20   # the last 20 turns of the windows
+crit-shell ipc call alarm-history toggle  # the alarm history window; or open, close
 ```
 
 ## Fuel channels
@@ -853,6 +895,39 @@ the keyboard from it, and a click on it gives the keyboard back.
 Its slot, like the event log's, puts out a tiny plate with its symbol while
 the pointer is on it, to say which is which.
 
+## Timer and stopwatch
+
+A plate out of the right side of the frame, from a lit slot below the
+calculator's: click the slot, use the tool rack's TIMER or STOPWATCH key
+(`:timer`, `:stopwatch` in the launcher), the global shortcuts
+`criticality:timer` and `criticality:stopwatch` (no keys by default), or
+`crit-shell ipc call timer toggle`. The hourglass and stopwatch keys in its
+header switch between the two. Both run on whether the plate is out or
+not, and through a restart of the shell; the slot glows while either runs.
+
+- **Timer**: a preset key (`timer.presets`, 1, 5, 10 and 25 minutes unless
+  you say otherwise) starts it at once. Or key a time in as on a microwave,
+  from the right (5 0 0 is 5:00, 1 3 0 0 0 is 1:30:00), and START. PAUSE
+  and RESUME; +1M adds a minute, running or not; RESET puts it back to what
+  it was set to. When it goes off a bell rings (for `timer.ring` seconds;
+  -1 until stopped), a toast says so and the slot flashes red until it is
+  stopped: STOP, any key, a click on the plate or the slot. +1M on a timer
+  that has gone off runs it a minute more.
+- **Stopwatch**: START and STOP; LAP while it runs keeps a split, and the
+  fastest and slowest laps are marked green and red; RESET while it is
+  stopped.
+
+On the keyboard: digits key a time in, Enter or Space start and stop, L
+laps, R or Delete resets, + adds a minute, Tab turns to the other, Backspace
+rubs a digit out, Escape clears what is keyed in and then puts it away. The
+lock key in its header keeps it out, as on the calculator.
+
+```bash
+crit-shell ipc call timer start 25m     # set it and start it: 90s, 5m, 1h30m, 1:30, or minutes
+crit-shell ipc call timer status        # or pause, resume, reset, stop (the bell), toggle, open, close
+crit-shell ipc call stopwatch toggle    # the plate on the stopwatch; or start, stop, lap, reset, status
+```
+
 ## Emoji picker
 
 The glyph register comes up out of the bottom frame where the launcher does,
@@ -891,8 +966,8 @@ it says how):
 The desk's small instruments on one plate, floating up in the middle of the
 screen with the global shortcut `criticality:tools` (Super+G in
 `criticality.lua`) or `crit-shell ipc call tools toggle`. Click a key,
-press its number, or pick one with the arrows and Enter; Escape or a click
-elsewhere puts it away.
+press its number (0 for the tenth), or pick one with the arrows and Enter;
+Escape or a click elsewhere puts it away.
 
 1. **Screenshot**: the shutter ([Screenshots](#screenshots)).
 2. **Text grab**: the shutter again, but the region you pick is read by
@@ -905,7 +980,8 @@ elsewhere puts it away.
 5. **Clipboard**: the clipboard history, on the rack's own plate.
 6. **Cheatsheet**: the [cheatsheet](#cheatsheet).
 7. **Calculator**: the [calculator](#calculator).
-8. **Key trace**: press a key and read what it is: its keysym and name, the
+8. **Timer** and 9. **Stopwatch**: the [timer and stopwatch](#timer-and-stopwatch).
+0. **Key trace**: press a key and read what it is: its keysym and name, the
    XKB and evdev key codes, Qt's name for it, the modifiers held and the text
    it types, with the last few keys along the bottom. Keys the compositor
    has bound never reach it. Escape twice goes back. A key the kernel has no
@@ -913,8 +989,8 @@ elsewhere puts it away.
    a name of your own.
 
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
-`text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `keys`), or as
-a [launcher command](#launcher).
+`text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
+`stopwatch`, `keys`), or as a [launcher command](#launcher).
 
 The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
 clipboard`) lists what `cliphist` has kept, newest first, with the one under
@@ -992,8 +1068,9 @@ the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
 chimes once; LAMP TEST buzzes. Toasts and notifications have a note each
 (none for held popups, unless critical), a USB device plugged in or pulled
 has two notes up or down, the terminal bell is a ping (Hyprland reports
-the bell and its own is turned off meanwhile), and the radiation monitor clicks
-at each count while the core monitor is open (`sounds.geiger`).
+the bell and its own is turned off meanwhile), the radiation monitor clicks
+at each count while the core monitor is open (`sounds.geiger`), and the
+timer's bell rings when it goes off (`timer.ring`).
 
 Nothing is kept awake for them: the stream is paused when the panels are
 quiet, and the speakers then sleep. Waking them can take most of a second,
@@ -1049,6 +1126,9 @@ global shortcut `criticality:settings` (no key by default: give
   pane more room; F9 puts the right one away.
 - **Find** (Ctrl+F) lists the settings whose name, key or description holds
   what you type.
+- **Appearance › Colours** is the [scheme editor](#colours): every colour
+  of the scheme that is on, with its contrast, set on a wheel and previewed
+  live, then saved as a scheme of your own.
 
 A change is written to `shell.json` at once and the shell follows it live.
 Ctrl+Z takes it back (Ctrl+Shift+Z redoes it), and the Edit menu resets a
@@ -1165,9 +1245,10 @@ A line that starts with `:` is a command (the empty command line says so).
 |---|---|
 | `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON, after a few flat colours: the scheme's background (it follows the scheme) and two more from the scheme. `:wallpaper #1a1b26` offers that colour, and the PICK A COLOUR plate (or `:wallpaper colour`) opens the [colour selector](#wallpaper). The arrows move a row, Tab a plate; Enter or a click puts it on. |
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
-| `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
+| `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:timer` `:stopwatch` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
 | `:settings` | The [settings window](#settings). |
 | `:network` `:bluetooth` | The [network](#network-settings) and [Bluetooth](#bluetooth) settings windows. |
+| `:alarms` | The [alarm history](#annunciator). |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
 
 The launcher stays out after applying one, so you can try another; Esc puts
@@ -1400,12 +1481,14 @@ crit-shell ipc call brightness up       # or down, set 40 (percent)
 crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, text, close
 crit-shell ipc call screenshot open ~/Pictures/x.png   # any picture, in the preview, to mark up
 crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboard
-crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, keys
+crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, timer, stopwatch, keys
 crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
+crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
+crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
 crit-shell ipc call panels dismiss      # put away what's out (cheatsheet first, then calendar, then panels, tool rack, screenshot preview); says closed or none
@@ -1415,9 +1498,10 @@ crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
 crit-shell ipc call network-window toggle    # network settings; or open, close
 crit-shell ipc call bluetooth-window toggle  # Bluetooth settings; or open, close
+crit-shell ipc call alarm-history toggle     # the alarm history; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
-crit-shell ipc call alarms ack          # the annunciator; or reset, test, list
+crit-shell ipc call alarms ack          # the annunciator; or reset, test, list, history [n]
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
 crit-shell ipc call sounds recent      # the last 30 sounds and when (keys and strokes left out); `sounds last 80` for more
 crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path
