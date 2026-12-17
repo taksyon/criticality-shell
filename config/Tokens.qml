@@ -16,13 +16,13 @@ Singleton {
     readonly property real uiHi: 1.1
     readonly property real uiNatural: font.scale / Math.max(uiLo, Math.min(uiHi, font.scale))
     // The most the shell may grow and its big panels still fit the smallest
-    // screen connected. The dashboard is the measure, as laid out at ui 1:
-    // 956 px across with its gussets, clear of a bar's width (52) either
-    // side of the screen's centre, and 710 down from the top with the
-    // frame (8) under its tallest page. In the screens' own (logical) px,
-    // as every length here is.
+    // screen connected, as laid out at ui 1. Across, the dashboard is the
+    // measure: 956 px with its gussets, clear of a bar's width (52) either
+    // side of the screen's centre. Down, the core monitor popout: the
+    // tallest panel, about 780 with the frame. In the screens' own
+    // (logical) px, as every length here is.
     readonly property real fitWidth: 1064
-    readonly property real fitHeight: 720
+    readonly property real fitHeight: 790
     readonly property real uiFit: {
         let fit = Infinity;
         for (const scr of Quickshell.screens)

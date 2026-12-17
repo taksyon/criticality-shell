@@ -56,7 +56,7 @@ Item {
 
         x: root.inline ? glyph.x + glyph.width + Tokens.s(14) : Tokens.s(14)
         y: root.inline ? (root.height - height) / 2 : root.height - height - Tokens.s(12)
-        width: lever.x - x - Tokens.s(10)
+        width: lever.x - x - Tokens.s(4)
         spacing: Tokens.s(4)
 
         Txt {
