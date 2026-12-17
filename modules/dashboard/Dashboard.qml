@@ -55,7 +55,9 @@ Item {
     readonly property alias trigger: trigger
     readonly property real gusset: Math.max(8, Config.border.rounding)
     readonly property real gap: 14
-    readonly property real centreX: Math.round(leftEdge + (width - leftEdge - thickness) / 2)
+    // the middle of the screen, as the launcher and the calendar are (and
+    // clear of the bar on a screen too narrow for that)
+    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 8))
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
     property real reveal: 0

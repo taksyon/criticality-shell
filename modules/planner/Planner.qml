@@ -73,7 +73,7 @@ Item {
         } else {
             // out of the top of the frame, where the dashboard lives
             const w = 270;
-            origin = Qt.rect(Math.round(leftEdge + (width - leftEdge - thickness - w) / 2), Math.max(0, thickness - 4), w, Math.round(w * faceH / faceW));
+            origin = Qt.rect(Math.round((width - w) / 2), Math.max(0, thickness - 4), w, Math.round(w * faceH / faceW));
         }
     }
 
@@ -424,7 +424,7 @@ Item {
                                     anchors.fill: parent
                                     tr: 8
                                     color: cell.picked ? Colours.lampFill(Colours.hazard) : cell.inMonth ? Colours.plateRaised : "transparent"
-                                    borderColor: cell.picked ? Colours.hazard : cell.isToday ? Colours.accent : cellMouse.containsMouse ? Colours.edgeStrong : cell.inMonth ? Colours.edge : Colours.alpha(Colours.edge, 0.45)
+                                    borderColor: cell.picked ? Colours.hazard : cellMouse.containsMouse ? Colours.alpha(Colours.hazard, 0.55) : cell.isToday ? Colours.accent : cell.inMonth ? Colours.edge : Colours.alpha(Colours.edge, 0.45)
                                 }
                                 Rectangle {
                                     visible: cell.isToday
@@ -506,6 +506,7 @@ Item {
 
                                     anchors.fill: parent
                                     hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         root.pick(cell.k);
                                         if (root.editing === "")

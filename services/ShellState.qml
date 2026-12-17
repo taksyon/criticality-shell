@@ -24,6 +24,7 @@ import qs.config
 //   qs -c criticality ipc call tools toggle          (or open, close, clipboard, run keys)
 //   qs -c criticality ipc call notifs toggle         (or open, close, clear, silence)
 //   qs -c criticality ipc call brightness up         (or down, set 40)
+//   qs -c criticality ipc call panels dismiss        (close what's out)
 Singleton {
     id: root
 
@@ -35,6 +36,34 @@ Singleton {
     // windows on the focused monitor listen for these
     signal openRequested(string name)
     signal closeRequested
+    // Put away whatever is out and has the keyboard: the calendar alone
+    // if it is (the dashboard stays), else the panels, the tool rack, the
+    // screenshot preview, the cheatsheet. Whoever closes something counts
+    // it in `dismissed`, so dismiss() can say whether anything was.
+    signal dismissRequested
+    property int dismissed: 0
+
+    function dismiss(): bool {
+        const before = dismissed;
+        if (cheatsheetOpen) {
+            cheatsheetOpen = false;
+            dismissed++;
+        }
+        dismissRequested();
+        return dismissed !== before;
+    }
+
+    // criticality-shell ipc call panels dismiss
+    // Answers "closed" or "none", so a compositor's close-window key can
+    // close a panel when one is out and the window otherwise (README).
+    IpcHandler {
+        target: "panels"
+
+        function dismiss(): string {
+            return root.dismiss() ? "closed" : "none";
+        }
+    }
+
     // the lock screen (modules/lock) listens for this
     signal lockRequested
     // the dashboard on the focused monitor listens for these; tab -1 keeps

@@ -158,6 +158,14 @@ Scope {
     Connections {
         target: ShellState
 
+        function onDismissRequested(): void {
+            if (!root.armed && !preview.showing)
+                return;
+            root.disarm();
+            preview.close();
+            ShellState.dismissed++;
+        }
+
         function onScreenshotRequested(purpose: string, auto: string): void {
             root.arm(purpose, auto);
         }

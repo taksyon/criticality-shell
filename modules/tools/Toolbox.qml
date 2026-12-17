@@ -407,7 +407,7 @@ Item {
     Panel {
         id: plate
 
-        x: Math.round(root.leftEdge + (root.width - root.leftEdge - width) / 2)
+        x: Math.round(Math.max(root.leftEdge + 8, (root.width - width) / 2))
         y: Math.round((root.height - height) / 2 - root.height * 0.04)
         visible: root.reveal > 0 || root.isOpen
         opacity: root.reveal

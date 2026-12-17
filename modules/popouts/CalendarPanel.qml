@@ -167,8 +167,19 @@ Panel {
                         height: 2
                         color: cell.isToday ? Colours.bright : Colours.hazard
                     }
-                    MouseArea {
+                    Rectangle {
                         anchors.fill: parent
+                        anchors.margins: 1
+                        visible: dayMouse.containsMouse && !cell.isToday
+                        color: Colours.alpha(Colours.hazard, 0.08)
+                        border.color: Colours.alpha(Colours.hazard, 0.6)
+                        border.width: 1
+                    }
+                    MouseArea {
+                        id: dayMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
                         enabled: cell.inMonth && Config.calendar.enabled
                         cursorShape: Qt.PointingHandCursor
                         onClicked: ShellState.calendarRequested(false, Agenda.key(new Date(root.shown.getFullYear(), root.shown.getMonth(), cell.day)))

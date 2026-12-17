@@ -356,6 +356,27 @@ PanelWindow {
             log.close();
         }
 
+        function onDismissRequested(): void {
+            if (!win.focused)
+                return;
+            if (planner.isOpen) {
+                planner.close();
+                ShellState.dismissed++;
+                return;
+            }
+            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen))
+                return;
+            popouts.close(true);
+            dash.close(true);
+            launcher.close();
+            controls.close();
+            emoji.close();
+            log.close();
+            tools.close();
+            calc.close(true);
+            ShellState.dismissed++;
+        }
+
         function onCalendarRequested(toggle: bool, day: string): void {
             if (!win.focused || win.fullscreen) {
                 planner.close();

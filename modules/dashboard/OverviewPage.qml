@@ -224,8 +224,20 @@ Item {
                                 height: 2
                                 color: cell.isToday ? Colours.bright : Colours.hazard
                             }
-                            MouseArea {
+                            // the day a click would open the calendar on
+                            CutBox {
                                 anchors.fill: parent
+                                visible: dayMouse.containsMouse && !cell.isToday
+                                tr: 5
+                                bl: 5
+                                color: Colours.alpha(Colours.hazard, 0.08)
+                                borderColor: Colours.alpha(Colours.hazard, 0.6)
+                            }
+                            MouseArea {
+                                id: dayMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
                                 enabled: cell.inMonth && Config.calendar.enabled
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: ShellState.calendarRequested(false, Agenda.key(new Date(cal.today.getFullYear(), cal.today.getMonth(), cell.day)))
