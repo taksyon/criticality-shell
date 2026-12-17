@@ -597,6 +597,9 @@ FloatingWindow {
 
                         x: Tokens.t(18)
                         height: parent.height
+                        // gives way to the page tabs in a narrow window
+                        width: pages.visible ? Math.min(implicitWidth, Math.max(0, pages.x - x - Tokens.t(12))) : implicitWidth
+                        elide: Text.ElideRight
                         text: desk.all ? "All settings" : desk.searching ? "Found" : desk.here.title
                         label: true
                         color: Colours.bright
@@ -657,6 +660,9 @@ FloatingWindow {
                                 required property var modelData
                                 required property int index
 
+                                // its own width: left to the bar, the tabs
+                                // share its width equally whatever they say
+                                width: implicitWidth
                                 text: modelData.title
                                 onClicked: desk.page = index
                             }

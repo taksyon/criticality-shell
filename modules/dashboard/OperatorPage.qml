@@ -193,6 +193,8 @@ Item {
         const out = [];
         // a model name in product_version (Lenovo), the code in product_name
         const model = !junk(h.product_version) && /[a-z]/i.test(h.product_version) && h.product_version !== h.product_name ? h.product_version + (junk(h.product_name) ? "" : " (" + h.product_name + ")") : h.product_name ?? "";
+        if (os.NAME || os.PRETTY_NAME)
+            out.push(["SYSTEM", osLogo + "  " + (os.PRETTY_NAME || os.NAME)]);
         if (!junk(model))
             out.push(["HOST", (junk(h.sys_vendor) || model.toLowerCase().startsWith(h.sys_vendor.toLowerCase()) ? "" : h.sys_vendor.charAt(0) + h.sys_vendor.slice(1).toLowerCase() + " ") + model]);
         if (h.cpu) {
@@ -218,6 +220,38 @@ Item {
             out.push(["BATTERY", h.battery.name, h.battery.health > 0 ? Math.round(h.battery.health * 100) + "% HEALTH" : "", h.battery.health > 0 ? root.useColour(1 - h.battery.health) : Colours.text]);
         (h.nets ?? []).forEach(n => out.push(["NETWORK", n]));
         return out;
+    }
+
+    // The system, from os-release: its name, and its logo where Nerd Fonts
+    // has one (the Font Logos set, drawn by the panel font when it's a Nerd
+    // Font, as the bundled one is).
+    FileView {
+        id: osFile
+
+        path: "/etc/os-release"
+        printErrors: false
+    }
+    readonly property var os: {
+        const out = {};
+        for (const line of osFile.text().split("\n")) {
+            const m = line.match(/^([A-Z_]+)=(.*)$/);
+            if (m)
+                out[m[1]] = m[2].replace(/^["']|["']$/g, "");
+        }
+        return out;
+    }
+    readonly property var osLogos: ({
+            nixos: 0xf313, arch: 0xf303, debian: 0xf306, ubuntu: 0xf31b, fedora: 0xf30a, opensuse: 0xf314, gentoo: 0xf30d,
+            alpine: 0xf300, void: 0xf32e, manjaro: 0xf312, linuxmint: 0xf30e, pop: 0xf32a, endeavouros: 0xf322, artix: 0xf31f,
+            kali: 0xf327, raspbian: 0xf315, rhel: 0xf316, centos: 0xf304, rocky: 0xf32b, almalinux: 0xf31d, garuda: 0xf337,
+            nobara: 0xf380, zorin: 0xf32f, elementary: 0xf309, slackware: 0xf318, freebsd: 0xf30c, openbsd: 0xf328,
+            guix: 0xf325, vanilla: 0xf366, solus: 0xf32d, mx: 0xf33f, devuan: 0xf307, qubes: 0xf342, tails: 0xf343
+        })
+    // the system's own logo, else the one of what it's built on, else Tux
+    readonly property string osLogo: {
+        const ids = [os.ID ?? "", ...(os.ID_LIKE ?? "").split(/\s+/)].map(i => i.toLowerCase().replace(/^opensuse.*/, "opensuse"));
+        const hit = ids.find(i => osLogos[i]);
+        return String.fromCodePoint(hit ? osLogos[hit] : 0xf31a);
     }
 
     FileView {
