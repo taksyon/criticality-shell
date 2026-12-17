@@ -58,7 +58,8 @@ COMMANDS
   Launcher and tools
     launcher toggle|open|close  the launcher
     launcher command <text>     open it with that text typed, such as
-                                ":term" or ":scheme"
+                                ":term" or ":scheme"; "wallpaper colour"
+                                is the wallpaper's colour selector
     tools toggle|open|close     the tool rack
     tools clipboard             the clipboard history
     tools run <tool>            one tool by itself: shot, text, colour,

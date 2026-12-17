@@ -1062,7 +1062,7 @@ A line that starts with `:` is a command (the empty command line says so).
 
 | Command | What it does |
 |---|---|
-| `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON, after a few flat colours: the scheme's background (it follows the scheme) and two more from the scheme. `:wallpaper #1a1b26` offers that colour. The arrows move a row, Tab a plate; Enter or a click puts it on. |
+| `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON, after a few flat colours: the scheme's background (it follows the scheme) and two more from the scheme. `:wallpaper #1a1b26` offers that colour, and the PICK A COLOUR plate (or `:wallpaper colour`) opens the [colour selector](#wallpaper). The arrows move a row, Tab a plate; Enter or a click puts it on. |
 | `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
 | `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
@@ -1088,6 +1088,19 @@ of the images in `:wallpaper`, type one (`:wallpaper #1a1b26`), call
 scheme. Picking an image puts the image back. Between `wallpaper.colour` and
 a pick, whichever was set last is on: a pick wins over the key until the key
 changes.
+
+For any other colour there is the colour selector: the PICK A COLOUR plate
+in `:wallpaper`, or `:wallpaper colour`. It is a wheel with the hue round
+it and the saturation out from the hub, a rod beside it for the level
+(brightness), and the result next to the colour that is on, with its hex.
+Drag on the wheel and the rod, or turn the mouse wheel for the level; a
+click on the colour that is on goes back to it. On the keys, Left and Right
+turn the hue, Up and Down run the saturation, Shift with Up and Down (or
+Page Up and Down) sets the level, and Ctrl makes any of them a fine step;
+with `launcher.vimKeys`, `h j k l` do the same in normal mode. A hex typed
+after the command (`:wallpaper colour #1a1b26`) moves it there. The
+wallpaper shows the colour while you choose, and nothing is kept until
+Enter; Esc goes back to the plates and leaves the wallpaper as it was.
 
 A click or touch on the bare wallpaper lands on it and does nothing, where
 on nothing at all Hyprland would take the keyboard from the focused window.
@@ -1263,6 +1276,7 @@ crit-shell ipc call dashboard next           # or prev
 ```bash
 crit-shell ipc call launcher toggle     # or open, close
 crit-shell ipc call launcher command wallpaper   # open it on :wallpaper (or scheme)
+crit-shell ipc call launcher command 'wallpaper colour'   # the colour selector
 crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get
 crit-shell ipc call wallpaper colour '#1a1b26'  # one flat colour; or scheme
 crit-shell ipc call osd open            # bring out the level gauges
