@@ -17,9 +17,12 @@ Singleton {
     property real lat: NaN
     property real lon: NaN
 
-    // { temp, feels, humidity, pressure, wind, windDir, code, isDay }
+    // { temp, feels, humidity, pressure, wind, windDir, code, isDay, outlook }
+    // `code` is what is falling now, if anything is: see falling().
+    // `outlook` is what the code alone leaves out on a dry spell in a wet
+    // day ("RAIN BY 3 PM", "RAIN EARLIER"), or "".
     property var current: null
-    // next 24 hours: [{ time, temp, rain }]  (rain: chance, %)
+    // next 24 hours: [{ time, temp, rain, code }]  (rain: chance, %)
     property var hourly: []
     // today and the next five days: [{ date, code, max, min, rain, sunrise, sunset }]
     property var daily: []
@@ -108,9 +111,12 @@ Singleton {
     }
 
     function forecast(gen: int): void {
-        const url = "https://api.open-meteo.com/v1/forecast" + `?latitude=${lat}&longitude=${lon}` + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,weather_code,is_day" + "&hourly=temperature_2m,precipitation_probability&forecast_hours=24" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=6" + "&timezone=auto" + (fahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
+        const url = "https://api.open-meteo.com/v1/forecast" + `?latitude=${lat}&longitude=${lon}` + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,weather_code,is_day,rain,showers,snowfall" + "&hourly=temperature_2m,precipitation_probability,weather_code&forecast_hours=24" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=6" + "&timezone=auto" + (fahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
         get(url, gen, r => {
             const c = r.current;
+            const h = r.hourly;
+            const d = r.daily;
+            const code = root.falling(c);
             root.current = {
                 temp: c.temperature_2m,
                 feels: c.apparent_temperature,
@@ -118,16 +124,16 @@ Singleton {
                 pressure: c.pressure_msl, // sea level, as barometers read
                 wind: c.wind_speed_10m,
                 windDir: c.wind_direction_10m,
-                code: c.weather_code,
-                isDay: c.is_day === 1
+                code: code,
+                isDay: c.is_day === 1,
+                outlook: root.outlook(code, h.time, h.weather_code ?? [], d.weather_code?.[0] ?? 0)
             };
-            const h = r.hourly;
             root.hourly = h.time.map((t, i) => ({
                         time: new Date(t),
                         temp: h.temperature_2m[i],
-                        rain: h.precipitation_probability?.[i] ?? 0
+                        rain: h.precipitation_probability?.[i] ?? 0,
+                        code: h.weather_code?.[i] ?? 0
                     }));
-            const d = r.daily;
             // date-only strings parse as UTC midnight; pin them to local
             root.daily = d.time.map((t, i) => ({
                         date: new Date(t + "T00:00"),
@@ -141,6 +147,39 @@ Singleton {
             root.updated = new Date();
             root.loading = false;
         });
+    }
+
+    // rain, snow, a storm: something falling (fog and cloud are not)
+    function wet(code: int): bool {
+        return code >= 51;
+    }
+
+    // The code for now. Open-Meteo's own is the model's sky for this
+    // quarter hour, and between bursts of a wet day it reads "overcast"
+    // even while its own gauges for the same quarter hour show rain or
+    // snow coming down: then the gauges are believed.
+    function falling(c: var): int {
+        if (wet(c.weather_code))
+            return c.weather_code;
+        if (c.snowfall > 0)
+            return 71;
+        if (c.showers > 0)
+            return 80;
+        if (c.rain > 0)
+            return c.rain < 0.3 ? 51 : 61;
+        return c.weather_code;
+    }
+
+    // What a dry "now" leaves out: the next wet hour of the coming twelve,
+    // or that the day has been a wet one.
+    function outlook(code: int, times: var, codes: var, day: int): string {
+        if (wet(code))
+            return "";
+        for (let i = 1; i < Math.min(13, codes.length); i++) {
+            if (wet(codes[i]))
+                return describe(codes[i], true).text + " BY " + Qt.formatTime(new Date(times[i]), Config.bar.clock.twentyFourHour ? "HH:mm" : "h AP");
+        }
+        return wet(day) ? describe(day, true).text + " EARLIER" : "";
     }
 
     // WMO weather code -> control-room legend and a Material Symbols icon

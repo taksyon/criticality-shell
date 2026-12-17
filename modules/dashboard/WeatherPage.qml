@@ -108,7 +108,7 @@ Item {
                                 }
                             }
                             Txt {
-                                text: root.desc?.text ?? ""
+                                text: (root.desc?.text ?? "") + (root.now?.outlook ? " · " + root.now.outlook : "")
                                 label: true
                                 color: Colours.text
                                 font.pixelSize: Tokens.font.small

@@ -13,6 +13,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
+#include <QQuickWindow>
 #include <QtMath>
 
 #include <algorithm>
@@ -601,6 +602,7 @@ void Retouch::apply(const Mark &m)
             m_crop = box;
         return;
     }
+    ++m_flatRevision;
     if (m.kind == Spotlight) {
         const QRect box = QRectF(m.points.first(), m.points.last()).normalized().toAlignedRect() & m_flat.rect();
         if (box.isEmpty())
@@ -643,6 +645,7 @@ void Retouch::rebuild()
 {
     const QSize before = m_crop.size();
     m_flat = m_base;
+    ++m_flatRevision;
     m_lit = {};
     m_crop = m_base.rect();
     for (const Mark &m : std::as_const(m_marks))
@@ -988,7 +991,18 @@ void Retouch::paint(QPainter *painter)
         return;
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setRenderHint(QPainter::SmoothPixmapTransform);
-    painter->drawImage(QRectF(0, 0, width(), height()), m_flat, QRectF(m_crop));
+    // The picture is far bigger than it is shown, and fitting it is the
+    // dear part of a repaint (a 5 megapixel shot, smoothed down). So it is
+    // fitted once for each change to it, not once for each repaint: while
+    // a line is being drawn the picture under it is the same every time.
+    const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
+    const QSize shown = (QSizeF(width(), height()) * dpr).toSize().expandedTo(QSize(1, 1));
+    if (m_fitRevision != m_flatRevision || m_fitCrop != m_crop || m_fit.size() != shown) {
+        m_fit = m_flat.copy(m_crop).scaled(shown, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        m_fitRevision = m_flatRevision;
+        m_fitCrop = m_crop;
+    }
+    painter->drawImage(QRectF(0, 0, width(), height()), m_fit);
     if (m_selected >= 0 && m_selected < m_marks.size()) {
         // the mark picked up: boxed, in dashes that show on anything (a
         // line is its own box), with its handles

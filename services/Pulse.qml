@@ -16,8 +16,11 @@ import qs.config
 //
 // appearance.ambientFps is the most it ticks. The rate follows the core:
 // at idle its rings creep round, a fraction of a pixel a tick even at a
-// few frames a second, so the tick slows to `floor` and climbs to the full
-// rate as the load (and the rings' speed) does. The battery's charge sweep
+// few frames a second (and its own frames change three times a second),
+// so the tick slows to `floor` and climbs to the full rate as the load
+// (and the rings' speed) does. Whatever else steps on it has to be slow
+// enough to look smooth at the floor: the launcher slot breathes over five
+// seconds for that. The battery's charge sweep
 // is quick, so it holds the full rate while it runs.
 Singleton {
     id: root
@@ -25,7 +28,7 @@ Singleton {
     // seconds since the shell started, advanced once a tick
     property real time: 0
     readonly property int cap: Math.max(0, Math.min(60, Config.appearance.ambientFps))
-    readonly property int floor: 8
+    readonly property int floor: 5
     readonly property UPowerDevice battery: UPower.displayDevice
     readonly property bool sweeping: !!battery?.isLaptopBattery && (battery.state === UPowerDeviceState.Charging || battery.state === UPowerDeviceState.PendingCharge)
     // in steps of two, so the timer isn't reset at every sample

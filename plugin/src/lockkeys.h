@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 // Caps Lock and Num Lock state, read from the keyboard LEDs in sysfs.
-// (Shared with the Criticality SDDM theme's Criticality.Input module.)
+// (The Criticality SDDM theme's Criticality.Input module has a copy.)
 // SDDM's keyboard model only tracks them under X11 (its Wayland backend is
 // a stub), but the compositor still drives every keyboard's lock LEDs, and
 // /sys/class/leds/<input>::capslock|numlock/brightness is world-readable.
@@ -25,6 +26,7 @@ class LockKeys : public QObject
 
 public:
     explicit LockKeys(QObject *parent = nullptr);
+    ~LockKeys() override;
 
     bool available() const { return !m_caps.isEmpty() || !m_num.isEmpty(); }
     bool capsLock() const { return m_capsOn; }
@@ -43,6 +45,9 @@ private:
     QString m_path = QStringLiteral("/sys/class/leds");
     QStringList m_caps;
     QStringList m_num;
+    // their brightness files, held open
+    QList<int> m_capsFds;
+    QList<int> m_numFds;
     bool m_capsOn = false;
     bool m_numOn = false;
     int m_sinceScan = 0;

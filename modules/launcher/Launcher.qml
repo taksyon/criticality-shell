@@ -674,7 +674,7 @@ Item {
         // a touch, a hover or the open plate holds it at a fixed level. Only
         // the hand-over between the two eases: an animation fed by the
         // breath itself would never settle, and redraw every frame.
-        readonly property real breath: on && !root.isOpen && Pulse.running ? Pulse.wave(3.5, 0.4, 0.75) : 0.55
+        readonly property real breath: on && !root.isOpen && Pulse.running ? Pulse.wave(5, 0.4, 0.75) : 0.55
         readonly property bool holding: grip.pressed || root.dragging || grip.containsMouse || root.isOpen
         property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : 0.55
         property real hold: holding ? 1 : 0

@@ -198,6 +198,12 @@ private:
     QImage m_flat;  // the file with every mark but a crop drawn on it
     QImage m_lit;   // the same without the spotlights' dimming, once there is one
     QRect m_crop;   // what of it is kept
+    // what paint() shows of m_flat: the kept part at the size it is shown,
+    // made again only when the picture has changed (m_flatRevision)
+    QImage m_fit;
+    QRect m_fitCrop;
+    quint64 m_fitRevision = 0;
+    quint64 m_flatRevision = 1;
     QList<Mark> m_marks;
     QList<QList<Mark>> m_past;   // the list before each change, for undo
     QList<QList<Mark>> m_future; // and what undo took back, for redo
