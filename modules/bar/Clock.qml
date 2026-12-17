@@ -13,6 +13,11 @@ Item {
     required property Item popouts
     readonly property string popoutName: "clock"
     readonly property bool shown: true
+    // set by the bar when it is out of length: the date goes (the popout
+    // has it); looseHeight is the height with it, whichever way tight is
+    property bool tight: false
+    readonly property bool dated: Config.bar.clock.showDate && !tight
+    readonly property real looseHeight: glass.height + (Config.bar.clock.showDate ? date.implicitHeight + column.spacing : 0) + Tokens.s(8) * 2
 
     implicitWidth: Tokens.bar.inner
     implicitHeight: column.implicitHeight + Tokens.s(8) * 2
@@ -79,44 +84,46 @@ Item {
             }
         }
 
-        Item {
-            visible: Config.bar.clock.showDate
-            width: 1
-            height: Tokens.s(6)
-        }
-        Rectangle {
-            visible: Config.bar.clock.showDate
+        Column {
+            id: date
+
+            visible: root.dated
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.bar.inner - Tokens.s(6) * 2
-            height: 1
-            color: Colours.edge
-        }
-        Item {
-            visible: Config.bar.clock.showDate
-            width: 1
-            height: Tokens.s(4)
-        }
-        FitTxt {
-            visible: Config.bar.clock.showDate
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Time.format("ddd").toUpperCase()
-            label: true
-            tracking: 1.5
-        }
-        FitTxt {
-            visible: Config.bar.clock.showDate
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Time.format("dd")
-            color: Colours.bright
-            size: Tokens.font.body + 1
-            weight: Font.Bold
-        }
-        FitTxt {
-            visible: Config.bar.clock.showDate
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Time.format("MMM").toUpperCase()
-            label: true
-            tracking: 1.5
+            spacing: column.spacing
+
+            Item {
+                width: 1
+                height: Tokens.s(6)
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Tokens.bar.inner - Tokens.s(6) * 2
+                height: 1
+                color: Colours.edge
+            }
+            Item {
+                width: 1
+                height: Tokens.s(4)
+            }
+            FitTxt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Time.format("ddd").toUpperCase()
+                label: true
+                tracking: 1.5
+            }
+            FitTxt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Time.format("dd")
+                color: Colours.bright
+                size: Tokens.font.body + 1
+                weight: Font.Bold
+            }
+            FitTxt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Time.format("MMM").toUpperCase()
+                label: true
+                tracking: 1.5
+            }
         }
     }
 

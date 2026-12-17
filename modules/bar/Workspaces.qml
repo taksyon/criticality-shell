@@ -195,6 +195,8 @@ Item {
             const targetBottom = targetTop + root.cellSize - Tokens.s(4) * 2;
             if (!placed) {
                 // first placement: no slide in from the top of the plate
+                topAnim.stop();
+                bottomAnim.stop();
                 railTop = targetTop;
                 railBottom = targetBottom;
                 placed = true;
@@ -212,6 +214,22 @@ Item {
 
         onTargetTopChanged: move()
         Component.onCompleted: move()
+
+        // A scale change can leave the top where it was (the first cell)
+        // and still change the cell's length. The cells jump, so the rail
+        // does too: placed afresh once the change has reached everything.
+        function replace(): void {
+            placed = false;
+            move();
+        }
+
+        Connections {
+            target: root
+
+            function onCellSizeChanged(): void {
+                Qt.callLater(rail.replace);
+            }
+        }
 
         Anim {
             id: topAnim
