@@ -21,7 +21,8 @@ import qs.config
 //
 // REBUILD and UPDATE on the panel open a terminal (launcher.terminal) on
 // updates.rebuild and updates.update, with {flake} put in for the flake's
-// directory; it is checked again once that terminal closes.
+// directory (under Hyprland, floating in the middle of the screen); it is
+// checked again once that terminal closes.
 //   crit-shell ipc call updates status | check | rebuild | update
 Singleton {
     id: root
@@ -90,22 +91,57 @@ Singleton {
         lock.reload();
     }
 
-    // a terminal on one of the commands; checked again when it closes
+    // a terminal on one of the commands; checked again when it closes.
+    // Under Hyprland it is a window floating in the middle of the screen
+    // (Hyprland starts it, with the rules); elsewhere, or if that fails, it
+    // is started here and goes wherever the compositor puts a window.
     function run(which: string): void {
-        const cmd = (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join("'" + flake.replace(/'/g, "'\\''") + "'");
+        const cmd = (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join(quote(flake));
         if (!cmd.trim())
             return;
-        const script = cmd + "\nst=$?\necho\nif [ $st -eq 0 ]; then echo '[ DONE ]  Enter closes this window.'; else echo \"[ FAILED: $st ]  Enter closes this window.\"; fi\nread -r _";
-        const argv = [...Config.launcher.prefix, ...Config.launcher.terminal, "sh", "-c", script];
         Logger.info("updates", `${which}: ${cmd}`);
-        term.command = argv;
+        const tail = "\nst=$?\necho\nif [ $st -eq 0 ]; then echo '[ DONE ]  Enter closes this window.'; else echo \"[ FAILED: $st ]  Enter closes this window.\"; fi\nread -r _";
+        const hypr = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? Quickshell.env("XDG_RUNTIME_DIR") : "";
+        if (hypr) {
+            // Hyprland's child, not the shell's: the terminal leaves a mark
+            // when it goes (Enter, or the window closed), and the waiter
+            // here ends on it, so the check after it still happens
+            const mark = `${hypr}/criticality-updates-${Date.now()}`;
+            const script = `trap 'touch "${mark}"' EXIT\ntrap 'exit 129' HUP TERM\n` + cmd + tail;
+            const line = [...Config.launcher.prefix, ...Config.launcher.terminal, "sh", "-c", script].map(quote).join(" ");
+            if (!line.includes("]==]")) {
+                fallback = [...Config.launcher.prefix, ...Config.launcher.terminal, "sh", "-c", cmd + tail];
+                term.command = ["sh", "-c", `rm -f "$1"
+[ "$(hyprctl eval "$2" 2>/dev/null)" = ok ] || exit 3
+while [ ! -e "$1" ]; do sleep 1; done
+rm -f "$1"`, "sh", mark, `hl.exec_cmd([==[${line}]==], { float = true, center = true, size = "monitor_w*0.6 monitor_h*0.6" })`];
+                term.running = true;
+                return;
+            }
+        }
+        term.command = [...Config.launcher.prefix, ...Config.launcher.terminal, "sh", "-c", cmd + tail];
         term.running = true;
+    }
+    // the plain terminal, for when Hyprland wouldn't start it
+    property var fallback: []
+
+    function quote(s: string): string {
+        return "'" + s.replace(/'/g, "'\\''") + "'";
     }
 
     Process {
         id: term
 
-        onExited: root.check()
+        onExited: code => {
+            if (code === 3 && root.fallback.length > 0) {
+                command = root.fallback;
+                root.fallback = [];
+                running = true;
+                return;
+            }
+            root.fallback = [];
+            root.check();
+        }
     }
 
     Timer {
