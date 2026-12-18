@@ -82,6 +82,17 @@ ShellRoot {
         onStatusChanged: if (status === FontLoader.Error)
             console.warn("Couldn't load symbol font from CRITICALITY_SYMBOL_FONT:", path)
     }
+    // The graphing calculator's mathematics is set in STIX Two Math, which
+    // has the italic letters of mathematics (𝑥, 𝜃) of its own. Not bundled:
+    // packagers point this at STIXTwoMath-Regular.otf; otherwise fontconfig
+    // finds it, and without it the grapher makes do with a slanted serif.
+    FontLoader {
+        readonly property string path: Quickshell.env("CRITICALITY_MATH_FONT") ?? ""
+
+        source: path ? "file://" + path : ""
+        onStatusChanged: if (status === FontLoader.Error)
+            console.warn("Couldn't load mathematics font from CRITICALITY_MATH_FONT:", path)
+    }
     // The icon font isn't bundled (it's ~10 MB). Packagers can point this at
     // MaterialSymbolsSharp*.ttf; otherwise it's found through fontconfig.
     FontLoader {

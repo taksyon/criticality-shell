@@ -400,7 +400,13 @@ Item {
                         latch: true
                         lit: ShellState.grapherOpen
                         lamp: Colours.coolant
-                        onClicked: ShellState.grapherOpen = !ShellState.grapherOpen
+                        // (and the plate away, unless locked out: the
+                        // window wants the keyboard)
+                        onClicked: {
+                            ShellState.grapherOpen = !ShellState.grapherOpen;
+                            if (ShellState.grapherOpen)
+                                root.close();
+                        }
                     }
                 }
 

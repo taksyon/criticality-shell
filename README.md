@@ -136,7 +136,7 @@ Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 `crit-shell` command.
 
 The package bundles the plugin, and points the shell at Hack Nerd Font,
-DejaVu Sans (for symbols Hack lacks) and Material Symbols Sharp from nixpkgs, so you don't need any
+DejaVu Sans (for symbols Hack lacks), STIX Two Math (the graphing calculator's) and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
 calculator's sums) and libvterm (the terminal tray's screen) for the shell to run, and for the tool rack `cliphist`,
@@ -151,7 +151,8 @@ module), PipeWire, libxkbcommon, wayland and libvterm 0.3 (all with their
 development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 [Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
 fonts, [Hack Nerd Font](https://www.nerdfonts.com/font-downloads) (the
-"Hack Nerd Font Propo" family) and DejaVu Sans. For the brightness gauge
+"Hack Nerd Font Propo" family), DejaVu Sans and, for the graphing
+calculator, [STIX Two Math](https://github.com/stipub/stixfonts). For the brightness gauge
 to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
 brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard). The screenshot editor is built in; an outside one
@@ -1005,10 +1006,21 @@ the pointer is on it, to say which is which.
 ### Graphing calculator
 
 The graph key beside f(x) (or `crit-shell ipc call grapher toggle`) opens
-graph paper in a floating window of its own: a sheet of lines down the
-left, the paper on the right. A line is typed the way it is said, and is
-set above its text the way it is written, with fractions stacked, roots
-under their bar and powers raised:
+graph paper in a floating window of its own, with the keyboard: a sheet of
+lines down the left, the paper on the right.
+
+A line is typed where it is set, as it is written on paper. `/` puts what
+is before it over a new bottom (`1/2` is a half, and the cursor is under
+the bar), `^` opens a power, `_` a subscript, `sqrt` a root, and brackets
+come in pairs. **Tab** (or Right at the end) steps out of the part the
+cursor is in, so `1/2` Tab `x` is ½x and `1/2x` is 1 over 2x; Shift+Tab
+steps back, Up and Down go between a fraction's top and bottom. Words turn
+to symbols as they are typed: `pi` π, `tau` τ, `theta` θ, `phi`, `alpha`,
+`beta`, `gamma`, `delta`, `lambda`, `sigma`, `rho`, `omega`, `infinity` ∞,
+`<=` ≤, `>=` ≥, `*` ·, and `sum`, `prod` and `int` their signs with places
+for their ends. Shift and the arrows pick out a stretch (which `/` then
+puts on top, and a bracket goes round); Ctrl+C, X and V copy, cut and
+paste a line as text.
 
 | Line | What it is |
 | --- | --- |
@@ -1016,27 +1028,38 @@ under their bar and powers raised:
 | `x = y^2` | a curve along the other axis |
 | `x^2 + y^2 = 9` | any equation in x and y |
 | `y < x/2`, `x^2 + y^2 >= 4` | an inequality: its side shaded, the edge dashed when strict |
-| `f(x) = x^3 - ax` | a function, drawn and usable on other lines (`y = f(x) + 1`) |
+| `(cos 3t, sin 2t)` | a curve drawn by t (0 to 2π unless set) |
+| `r = 1 + cos theta` | a polar curve (θ from 0 to 12π unless set) |
+| `y = x^2 {x > 0}`, `{x < 0: -x, x^2}` | a condition on a curve, or a value by cases |
+| `f(x) = x^3 - ax`, `g(x, y) = x^2 + y` | a function, usable on other lines; one of x alone is drawn |
+| `f'(x)`, `d/dx sin x` | a slope (typed `d/dx`, then Tab) |
+| `int` 0 Tab x Tab `t^2 dt`, `sum`, `prod` | an integral, a sum, a product |
 | `a = 2` | a value with a slider; `b = a + 1` follows it |
+| `L = [1, 2, 3]`, `[1...10]`, `[0, 0.5...3]` | a list: `y = Lx` draws a curve for each, `(L, L^2)` a point for each, `L[2]` is its second |
 | `(1, a)` | a point |
-| `2 + 2`, `3!`, `log(100)` | a sum, worked out |
+| `2 + 2`, `3!`, `nCr(5, 2)`, `total(L)` | a sum, worked out |
 
-Words turn to symbols as they are typed: `pi` π, `tau` τ, `theta` θ,
-`phi` φ, `alpha`, `beta`, `gamma`, `lambda`, `omega`, `sqrt` √, `<=` ≤,
-`>=` ≥, `*` ·. Multiplication needs no sign (`2x`, `x(x+1)`, `3sin x`),
-`sin 2x` is sin(2x), `sin^2 x` is a power of the sine, `|x|` is abs(x),
-and names are single letters, with a subscript if wanted (`a_1`). The
-functions are sin, cos, tan, sec, csc, cot, their arc- and hyperbolic
-forms, ln, log, exp, sqrt, cbrt, abs, floor, ceil, round, sign, min, max
-and mod; the constants π, τ and e. A name nothing defines gets a key that
-adds its slider.
+Multiplication needs no sign (`2x`, `x(x+1)`, `3sin x`), `sin 2x` is
+sin(2x), `|x|` is abs(x), and names are single letters, with a subscript if
+wanted (`a_1`). The functions are sin, cos, tan, sec, csc, cot, their arc-
+and hyperbolic forms, ln, log, exp, sqrt, cbrt, abs, floor, ceil, round,
+sign, mod, nCr and nPr, and of a list total, length, mean, median, min,
+max and sort; the constants π, τ, e and ∞. Slopes and integrals are worked
+out by number, not by algebra. A name nothing defines gets a key that adds
+its slider.
 
 Enter adds a line, Backspace on an empty one takes it away, Up and Down
-move between them; the lamp beside a line hides it. Drag the paper to
-move it, scroll (or pinch) to zoom about the pointer, double click to go
-back to the origin. Near a curve y = f(x) the pointer reads its
-coordinates off. The sheet and the view are kept in
+move between them; the lamp beside a line hides it. The key at a line's
+end opens how it is drawn: its colour, three weights, solid, dashed or
+dotted, the span of t or θ, and a slider's ends (sums will do: `2pi`).
+Drag the paper to move it, scroll (or pinch) to zoom about the pointer,
+double click to go back to the origin. Near a curve y = f(x) the pointer
+reads its coordinates off. The sheet and the view are kept in
 `$XDG_STATE_HOME/criticality/grapher.json`.
+
+The mathematics is set in STIX Two Math, which the Nix package brings
+(`CRITICALITY_MATH_FONT` points at `STIXTwoMath-Regular.otf`; elsewhere
+install the font, or the grapher falls back to a slanted serif).
 
 ## Timer and stopwatch
 

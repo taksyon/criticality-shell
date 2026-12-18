@@ -3,25 +3,31 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
 import qs.modules.settings
 import "Maths.js" as Maths
+import "Editor.js" as Editor
 
 // GRAPHING CALCULATOR: the calculator's graph paper, in a window of its
 // own (the graph key in the calculator's header, or
 // `criticality-shell ipc call grapher toggle | open | close`).
 //
 // A sheet of lines down the left, the paper on the right. A line is typed
-// as it would be said and set above its text as it would be written:
-//   y = sin 2x      x^2 + y^2 = 9      y < x/2       x = y^2
-//   f(x) = x^3 - ax    a = 2 (a slider)    (1, a) (a point)    2 + 2
-// Words turn to symbols as they are typed: pi π, theta θ, tau τ, sqrt √,
-// <= ≤, >= ≥, * ·. Enter adds a line, Backspace on an empty one takes it
-// away, Up and Down move between them. The sheet and the view are kept in
-// $XDG_STATE_HOME/criticality/grapher.json.
+// where it is set, as it is written on paper (MathField): / makes a
+// fraction of what is before it, ^ a power, sqrt a root, and Tab steps out
+// of the part the cursor is in.
+//   y = sin 2x      x^2 + y^2 = 9      y < x/2      x = y^2
+//   (cos t, sin 3t)     r = 1 + cos theta     y = x^2 {x > 0}
+//   f(x) = x^3 - ax     f'(x)     d/dx sin x     int, sum, prod
+//   a = 2 (a slider)    L = [1...5]    y = Lx (a family)    (1, a)
+// Enter adds a line, Backspace on an empty one takes it away, Up and Down
+// move between them. The key at a line's end opens how it is drawn: its
+// colour, weight and dashes, the span of t, a slider's ends. The sheet and
+// the view are kept in $XDG_STATE_HOME/criticality/grapher.json.
 FloatingWindow {
     id: win
 
@@ -34,29 +40,66 @@ FloatingWindow {
     onClosed: ShellState.grapherOpen = false
 
     readonly property var palette: [Colours.displayAccent, Colours.displayCoolant, Colours.displayHazard, Colours.displayUranium, Colours.displayIon, Colours.displayBlue, Colours.displayPeach, Colours.displaySky]
-    // the lines worked out together (Maths.sheet), and what the paper
-    // needs of each
+    // the face the mathematics is set in: STIX Two Math where the shell
+    // has it (CRITICALITY_MATH_FONT, or installed), which has the italic
+    // letters of mathematics of its own; else a serif, slanted
+    readonly property bool mathFace: Qt.fontFamilies().includes("STIX Two Math")
+    readonly property string mathFamily: mathFace ? "STIX Two Math" : "DejaVu Serif"
+    // the lines worked out together (Maths.sheet), and how the paper is to
+    // draw each
     property var sheet: Maths.sheet([])
-    property var tones: []
-    property var hides: []
+    property var looks: []
     property bool loaded: false
 
     function work(): void {
-        const texts = [], t = [], h = [];
+        const texts = [];
+        for (let i = 0; i < rows.count; i++)
+            texts.push(rows.get(i).expr);
+        const worked = Maths.sheet(texts), out = [];
         for (let i = 0; i < rows.count; i++) {
-            const r = rows.get(i);
-            texts.push(r.expr);
-            t.push(palette[r.tone % palette.length]);
-            h.push(r.hide);
+            const r = rows.get(i), polar = worked.lines[i].kind === "polar";
+            const from = Maths.constant(r.tmin || "0", worked.env), to = Maths.constant(r.tmax || (polar ? "12pi" : "2pi"), worked.env);
+            out.push({
+                colour: palette[r.tone % palette.length],
+                hidden: r.hide,
+                width: r.weight,
+                dash: r.dash,
+                from: from,
+                to: to
+            });
         }
-        tones = t;
-        hides = h;
-        sheet = Maths.sheet(texts);
+        looks = out;
+        sheet = worked;
         if (loaded)
             keep.restart();
     }
     onPaletteChanged: work()
 
+    // a line as text, as if typed: {math, expr}
+    function typed(text: string): var {
+        const st = Editor.create(Maths.names());
+        Editor.typeText(st, text);
+        return {
+            math: Editor.dump(st),
+            expr: Editor.toExpr(st.root)
+        };
+    }
+    function blankRow(text: string, tone: int): var {
+        const t = typed(text);
+        return {
+            math: t.math,
+            expr: t.expr,
+            tone: tone,
+            hide: false,
+            lo: -10,
+            hi: 10,
+            weight: 1,
+            dash: 0,
+            tmin: "",
+            tmax: "",
+            tuned: false
+        };
+    }
     function nextTone(): int {
         let n = 0;
         for (let i = 0; i < rows.count; i++)
@@ -64,27 +107,34 @@ FloatingWindow {
         return n;
     }
     function add(at: int, text: string): void {
-        rows.insert(at, {
-            expr: text,
-            tone: nextTone(),
-            hide: false,
-            lo: -10,
-            hi: 10
-        });
+        rows.insert(at, blankRow(text, nextTone()));
         work();
         focusRow(at);
     }
     function drop(at: int): void {
         if (rows.count <= 1) {
-            rows.setProperty(0, "expr", "");
+            rows.set(0, blankRow("", rows.get(0).tone));
             work();
+            focusRow(0);
             return;
         }
         rows.remove(at);
         work();
         focusRow(Math.max(0, at - 1));
     }
+    function retype(at: int, text: string): void {
+        const t = typed(text);
+        rows.setProperty(at, "math", t.math);
+        rows.setProperty(at, "expr", t.expr);
+        work();
+    }
+    function tune(at: int, role: string, value: var): void {
+        rows.setProperty(at, role, value);
+        work();
+    }
     function focusRow(at: int): void {
+        if (at < 0 || at >= rows.count)
+            return;
         list.currentIndex = at;
         Qt.callLater(() => {
             list.positionViewAtIndex(at, ListView.Contain);
@@ -102,11 +152,16 @@ FloatingWindow {
         for (let i = 0; i < rows.count; i++) {
             const r = rows.get(i);
             out.push({
+                math: JSON.parse(r.math),
                 expr: r.expr,
                 tone: r.tone,
                 hide: r.hide,
                 lo: r.lo,
-                hi: r.hi
+                hi: r.hi,
+                weight: r.weight,
+                dash: r.dash,
+                tmin: r.tmin,
+                tmax: r.tmax
             });
         }
         store.setText(JSON.stringify({
@@ -116,29 +171,33 @@ FloatingWindow {
                 y: plot.oy,
                 scale: plot.ppu
             }
-        }, null, 1) + "\n");
+        }) + "\n");
     }
     function begin(kept: var): void {
-        const list = Array.isArray(kept?.rows) ? kept.rows : [];
-        for (const r of list) {
+        const had = Array.isArray(kept?.rows) ? kept.rows : [];
+        for (const r of had) {
             if (typeof r?.expr !== "string")
                 continue;
-            rows.append({
-                expr: r.expr,
-                tone: Number(r.tone) || 0,
-                hide: r.hide === true,
-                lo: isFinite(r.lo) ? Number(r.lo) : -10,
-                hi: isFinite(r.hi) ? Number(r.hi) : 10
-            });
+            // (a sheet from before lines were kept as written has only
+            // their text)
+            const row = blankRow(Array.isArray(r.math) ? "" : r.expr, Number(r.tone) || 0);
+            if (Array.isArray(r.math)) {
+                const st = Editor.create(Maths.names());
+                Editor.load(st, JSON.stringify(r.math));
+                row.math = Editor.dump(st);
+                row.expr = Editor.toExpr(st.root);
+            }
+            row.hide = r.hide === true;
+            row.lo = isFinite(r.lo) ? Number(r.lo) : -10;
+            row.hi = isFinite(r.hi) ? Number(r.hi) : 10;
+            row.weight = [0, 1, 2].includes(r.weight) ? r.weight : 1;
+            row.dash = [0, 1, 2].includes(r.dash) ? r.dash : 0;
+            row.tmin = typeof r.tmin === "string" ? r.tmin : "";
+            row.tmax = typeof r.tmax === "string" ? r.tmax : "";
+            rows.append(row);
         }
         if (rows.count === 0)
-            rows.append({
-                expr: "",
-                tone: 0,
-                hide: false,
-                lo: -10,
-                hi: 10
-            });
+            rows.append(blankRow("", 0));
         const v = kept?.view;
         if (v && isFinite(v.x) && isFinite(v.y) && v.scale > 0) {
             plot.ox = v.x;
@@ -147,7 +206,7 @@ FloatingWindow {
         }
         work();
         loaded = true;
-        focusRow(0);
+        focusRow(rows.count - 1);
     }
 
     ListModel {
@@ -159,6 +218,28 @@ FloatingWindow {
 
         interval: 700
         onTriggered: win.save()
+    }
+
+    // The keyboard, as soon as the window is up: opened from the
+    // calculator's plate the compositor leaves the focus where it was.
+    Timer {
+        id: grab
+
+        property int tries: 0
+
+        interval: 70
+        repeat: true
+        running: true
+        onTriggered: {
+            const mine = Hyprland.toplevels.values.find(t => t.title === win.title);
+            if (mine) {
+                if (!mine.activated)
+                    Hypr.focusWindow(mine.address);
+                stop();
+            } else if (++tries > 30) {
+                stop();
+            }
+        }
     }
 
     FileView {
@@ -180,12 +261,76 @@ FloatingWindow {
             win.begin(null)
     }
 
+    // a small key in a line's style strip
+    component Chip: Rectangle {
+        id: chip
+
+        property bool on: false
+        signal picked
+
+        width: Tokens.t(30)
+        height: Tokens.t(20)
+        color: chipMouse.containsMouse ? Colours.surface1 : Colours.base
+        border.width: 1
+        border.color: on ? Colours.coolant : Colours.edgeStrong
+
+        MouseArea {
+            id: chipMouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: chip.picked()
+        }
+    }
+    // a box for a number in it (a sum will do: 2pi)
+    component Field: Rectangle {
+        id: field
+
+        property string value: ""
+        property string hint: ""
+        signal given(string text)
+
+        width: Tokens.t(62)
+        height: Tokens.t(20)
+        color: Colours.crust
+        border.width: 1
+        border.color: box.activeFocus ? Colours.coolant : Colours.edge
+
+        TextInput {
+            id: box
+
+            anchors.fill: parent
+            anchors.leftMargin: Tokens.t(5)
+            anchors.rightMargin: Tokens.t(5)
+            text: field.value
+            color: Colours.text
+            selectionColor: Colours.coolant
+            selectedTextColor: Colours.crust
+            selectByMouse: true
+            verticalAlignment: TextInput.AlignVCenter
+            font.family: Tokens.font.mono
+            font.pixelSize: Tokens.font.tiny
+            renderType: Text.NativeRendering
+            clip: true
+            onEditingFinished: field.given(text.trim())
+
+            Txt {
+                visible: box.text === ""
+                anchors.verticalCenter: parent.verticalCenter
+                text: field.hint
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+        }
+    }
+
     // ---- the sheet -------------------------------------------------------
 
     Item {
         id: side
 
-        width: Math.max(Tokens.t(280), Math.min(Tokens.t(380), Math.round(parent.width * 0.36)))
+        width: Math.max(Tokens.t(300), Math.min(Tokens.t(420), Math.round(parent.width * 0.36)))
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -274,34 +419,40 @@ FloatingWindow {
             spacing: Tokens.t(6)
             boundsBehavior: Flickable.StopAtBounds
             highlightFollowsCurrentItem: false
+            // every line kept, so none loses its cursor off the edge
+            cacheBuffer: 100000
             T.ScrollBar.vertical: SetScrollBar {}
 
             delegate: Item {
                 id: row
 
                 required property int index
-                required property string expr
+                required property string math
                 required property int tone
                 required property bool hide
                 required property real lo
                 required property real hi
+                required property int weight
+                required property int dash
+                required property string tmin
+                required property string tmax
+                required property bool tuned
 
                 readonly property var line: win.sheet.lines[index] ?? null
                 readonly property string kind: line?.kind ?? "empty"
                 readonly property var missing: line?.missing ?? []
-                readonly property bool draws: missing.length === 0 && (kind === "curve" || kind === "implicit" || kind === "point" || (kind === "def" && line.param === "x"))
+                readonly property bool byLetter: kind === "parametric" || kind === "polar"
+                readonly property bool draws: missing.length === 0 && (kind === "curve" || kind === "implicit" || kind === "point" || byLetter || (kind === "def" && line.params.length === 1 && line.params[0] === "x"))
                 readonly property color colour: win.palette[tone % win.palette.length]
                 readonly property bool slides: kind === "param" && line.literal !== null && line.literal !== undefined
-                readonly property bool current: input.activeFocus
+                readonly property bool current: field.activeFocus
 
                 function take(): void {
-                    input.forceActiveFocus();
+                    field.take(true);
                 }
-                onExprChanged: if (input.text !== expr)
-                    input.text = expr
 
                 width: list.width - Tokens.t(10)
-                height: body.height + Tokens.t(12)
+                height: body.height + Tokens.t(10)
 
                 Rectangle {
                     anchors.fill: parent
@@ -320,7 +471,7 @@ FloatingWindow {
                     id: lamp
 
                     x: Tokens.t(12)
-                    y: Tokens.t(10)
+                    y: Tokens.t(14)
                     width: Tokens.t(18)
                     height: width
                     radius: width / 2
@@ -333,88 +484,38 @@ FloatingWindow {
                         anchors.margins: -Tokens.t(5)
                         enabled: row.draws
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            rows.setProperty(row.index, "hide", !row.hide);
-                            win.work();
-                        }
+                        onClicked: win.tune(row.index, "hide", !row.hide)
                     }
                 }
 
                 Column {
                     id: body
 
-                    x: Tokens.t(40)
-                    y: Tokens.t(6)
-                    width: parent.width - x - Tokens.t(30)
+                    x: Tokens.t(38)
+                    y: Tokens.t(5)
+                    width: parent.width - x - Tokens.t(50)
                     spacing: Tokens.t(3)
 
-                    // the line as it is written
-                    Item {
-                        visible: formula.box !== null
-                        width: parent.width
-                        height: formula.implicitHeight * formula.scale
-
-                        Formula {
-                            id: formula
-
-                            line: row.kind === "error" || row.kind === "empty" ? null : row.line
-                            transformOrigin: Item.TopLeft
-                            scale: implicitWidth > parent.width ? parent.width / implicitWidth : 1
-                            opacity: row.hide ? 0.5 : 1
-                        }
-                    }
-
-                    TextInput {
-                        id: input
+                    MathField {
+                        id: field
 
                         width: parent.width
-                        height: Tokens.t(22)
-                        text: row.expr
-                        color: formula.box !== null ? Colours.label : Colours.text
-                        selectionColor: Colours.coolant
-                        selectedTextColor: Colours.crust
-                        selectByMouse: true
-                        verticalAlignment: TextInput.AlignVCenter
-                        font.family: Tokens.font.mono
-                        font.pixelSize: Tokens.font.small
-                        renderType: Text.NativeRendering
-                        clip: true
-
+                        math: row.math
+                        family: win.mathFamily
+                        italicFace: win.mathFace
+                        opacity: row.hide ? 0.55 : 1
+                        hint: rows.count === 1 ? "y = sin x   x^2 + y^2 = 9   a = 2" : ""
                         onActiveFocusChanged: if (activeFocus)
                             list.currentIndex = row.index
-                        onTextEdited: {
-                            // words to symbols as they are typed
-                            const smart = Maths.smarten(text, cursorPosition);
-                            if (smart.text !== text) {
-                                text = smart.text;
-                                cursorPosition = smart.cursor;
-                            }
-                            rows.setProperty(row.index, "expr", text);
+                        onEdited: (math, expr) => {
+                            rows.setProperty(row.index, "math", math);
+                            rows.setProperty(row.index, "expr", expr);
                             win.work();
                         }
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                win.add(row.index + 1, "");
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_Backspace && text === "" && rows.count > 1) {
-                                win.drop(row.index);
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_Up && row.index > 0) {
-                                win.focusRow(row.index - 1);
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_Down && row.index < rows.count - 1) {
-                                win.focusRow(row.index + 1);
-                                event.accepted = true;
-                            }
-                        }
-
-                        Txt {
-                            visible: input.text === "" && rows.count === 1
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "y = sin x,  x^2 + y^2 = 9,  a = 2,  (1, 2)"
-                            color: Colours.engraving
-                            font.pixelSize: Tokens.font.small
-                        }
+                        onEntered: win.add(row.index + 1, "")
+                        onEmptied: if (rows.count > 1)
+                            win.drop(row.index)
+                        onStepped: by => win.focusRow(row.index + by)
                     }
 
                     // what is wrong with it
@@ -430,9 +531,11 @@ FloatingWindow {
                     // what it comes to
                     Txt {
                         visible: row.missing.length === 0 && (row.kind === "value" || (row.kind === "param" && !row.slides))
+                        width: parent.width
                         text: "= " + Maths.show(row.line?.value)
                         color: Colours.coolant
                         font.pixelSize: Tokens.font.body
+                        elide: Text.ElideRight
                     }
 
                     // a name nothing gives a value: a slider for the asking
@@ -508,10 +611,7 @@ FloatingWindow {
                             stepSize: (to - from) / 200
                             number: row.slides ? row.line.literal : 0
                             tone: row.colour
-                            onPicked: n => {
-                                rows.setProperty(row.index, "expr", row.line.name + "=" + win.number(n));
-                                win.work();
-                            }
+                            onPicked: n => win.retype(row.index, row.line.name + "=" + win.number(n))
                         }
                         Txt {
                             id: high
@@ -522,22 +622,160 @@ FloatingWindow {
                             font.pixelSize: Tokens.font.tiny
                         }
                     }
+
+                    // how it is drawn
+                    Flow {
+                        visible: row.tuned
+                        width: parent.width
+                        spacing: Tokens.t(5)
+                        topPadding: Tokens.t(2)
+                        bottomPadding: Tokens.t(3)
+
+                        Repeater {
+                            model: win.palette
+
+                            Rectangle {
+                                id: dab
+
+                                required property int index
+                                required property color modelData
+
+                                width: Tokens.t(20)
+                                height: width
+                                radius: width / 2
+                                color: modelData
+                                border.width: 2
+                                border.color: row.tone % win.palette.length === index ? Colours.bright : Colours.crust
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: win.tune(row.index, "tone", dab.index)
+                                }
+                            }
+                        }
+                        Item {
+                            width: Tokens.t(4)
+                            height: 1
+                        }
+                        Repeater {
+                            model: 3
+
+                            Chip {
+                                id: heft
+
+                                required property int index
+
+                                on: row.weight === index
+                                visible: row.draws && row.kind !== "point"
+                                onPicked: win.tune(row.index, "weight", index)
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: parent.width - Tokens.t(10)
+                                    height: [1, 2, 4][heft.index]
+                                    color: Colours.text
+                                }
+                            }
+                        }
+                        Repeater {
+                            model: 3
+
+                            Chip {
+                                id: cut
+
+                                required property int index
+
+                                on: row.dash === index
+                                visible: row.draws && row.kind !== "point"
+                                onPicked: win.tune(row.index, "dash", index)
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: [0, 3, 3][cut.index]
+
+                                    Repeater {
+                                        model: [1, 3, 5][cut.index]
+
+                                        Rectangle {
+                                            width: [Tokens.t(20), 5, 2][cut.index]
+                                            height: 2
+                                            color: Colours.text
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // the span of t (or θ), a slider's ends
+                        Row {
+                            visible: row.byLetter || row.slides
+                            spacing: Tokens.t(5)
+
+                            Field {
+                                value: row.byLetter ? row.tmin : win.number(row.lo)
+                                hint: "0"
+                                onGiven: text => {
+                                    if (row.byLetter)
+                                        win.tune(row.index, "tmin", text);
+                                    else if (isFinite(Maths.constant(text, win.sheet.env)))
+                                        win.tune(row.index, "lo", Maths.constant(text, win.sheet.env));
+                                }
+                            }
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: row.kind === "polar" ? "≤ θ ≤" : row.byLetter ? "≤ t ≤" : "to"
+                                color: Colours.label
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Field {
+                                value: row.byLetter ? row.tmax : win.number(row.hi)
+                                hint: row.kind === "polar" ? "12pi" : "2pi"
+                                onGiven: text => {
+                                    if (row.byLetter)
+                                        win.tune(row.index, "tmax", text);
+                                    else if (isFinite(Maths.constant(text, win.sheet.env)))
+                                        win.tune(row.index, "hi", Maths.constant(text, win.sheet.env));
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // takes the line away
+                // how it is drawn, opened and shut
                 Icon {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Tokens.t(8)
-                    y: Tokens.t(9)
-                    text: "close"
+                    anchors.right: cross.left
+                    anchors.rightMargin: Tokens.t(7)
+                    y: Tokens.t(13)
+                    text: "tune"
                     size: Tokens.ti(16)
-                    color: cross.containsMouse ? Colours.accent : Colours.engraving
+                    color: row.tuned ? Colours.coolant : tuneMouse.containsMouse ? Colours.text : Colours.engraving
 
                     MouseArea {
-                        id: cross
+                        id: tuneMouse
 
                         anchors.fill: parent
-                        anchors.margins: -Tokens.t(5)
+                        anchors.margins: -Tokens.t(4)
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: rows.setProperty(row.index, "tuned", !row.tuned)
+                    }
+                }
+                // takes the line away
+                Icon {
+                    id: cross
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.t(8)
+                    y: Tokens.t(13)
+                    text: "close"
+                    size: Tokens.ti(16)
+                    color: crossMouse.containsMouse ? Colours.accent : Colours.engraving
+
+                    MouseArea {
+                        id: crossMouse
+
+                        anchors.fill: parent
+                        anchors.margins: -Tokens.t(4)
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: win.drop(row.index)
@@ -553,7 +791,7 @@ FloatingWindow {
             width: parent.width - Tokens.t(24)
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Tokens.t(8)
-            text: "pi π · theta θ · sqrt √ · <= ≤ · Enter adds a line"
+            text: "/ fraction · ^ power · Tab steps out"
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
             elide: Text.ElideRight
@@ -572,8 +810,7 @@ FloatingWindow {
         anchors.margins: Tokens.t(10)
         anchors.leftMargin: 0
         sheet: win.sheet
-        colours: win.tones
-        hidden: win.hides
+        looks: win.looks
         onMoved: if (win.loaded)
             keep.restart()
     }

@@ -13,10 +13,11 @@ import "Maths.js" as Maths
 Item {
     id: root
 
-    // Maths.sheet()'s result, and a colour and a `hidden` for each line
+    // Maths.sheet()'s result, and for each line how it is drawn:
+    // {colour, hidden, width (0 thin, 1, 2 thick), dash (0 solid, 1
+    // dashed, 2 dotted), from, to (the span of t or θ)}
     property var sheet: null
-    property var colours: []
-    property var hidden: []
+    property var looks: []
     // the middle of the paper, in units, and pixels to the unit
     property real ox: 0
     property real oy: 0
@@ -53,18 +54,18 @@ Item {
     function fromY(y: real): real {
         return (oy - y) * ppu + height / 2;
     }
-    function tone(i: int): color {
-        return colours[i] ?? Colours.displayText;
-    }
     function label(v: real): string {
         return String(Number(v.toPrecision(10))).replace("-", "−");
+    }
+    function shown(i: int): bool {
+        const l = sheet?.lines[i];
+        return !!l && !(looks[i]?.hidden ?? false) && (l.missing ?? []).length === 0;
     }
 
     onWidthChanged: if (ppu <= 0 && width > 0)
         ppu = homePpu
     onSheetChanged: canvas.requestPaint()
-    onColoursChanged: canvas.requestPaint()
-    onHiddenChanged: canvas.requestPaint()
+    onLooksChanged: canvas.requestPaint()
     onOxChanged: canvas.requestPaint()
     onOyChanged: canvas.requestPaint()
     onPpuChanged: canvas.requestPaint()
@@ -90,11 +91,31 @@ Item {
             function env(): var {
                 return Object.create(root.sheet.env);
             }
+            // the pen for a line: its weight and its dashes
+            function pen(ctx: var, look: var, strict: bool): void {
+                const w = Tokens.sf([1.2, 2.2, 4][look.width] ?? 2.2);
+                ctx.strokeStyle = look.colour;
+                ctx.lineWidth = w;
+                ctx.setLineDash(strict || look.dash === 1 ? [7, 5] : look.dash === 2 ? [0.5, Math.max(4, w * 2.2)] : []);
+            }
+            // the kth of a value that may be a list (a family of curves)
+            function kth(v: var, k: int): real {
+                if (typeof v === "number")
+                    return v;
+                return Array.isArray(v) && typeof v[k] === "number" ? v[k] : NaN;
+            }
+            function count(values: var): int {
+                let n = 1;
+                for (const v of values)
+                    if (Array.isArray(v))
+                        n = Math.max(n, v.length);
+                return Math.min(n, 60);
+            }
 
             // y = f(x), or x = f(y) with the paper turned: one sample to
             // the pixel, the pen lifted where the function is undefined
             // or leaps the whole paper (an asymptote)
-            function curve(ctx: var, line: var, colour: color): void {
+            function curve(ctx: var, line: var, look: var): void {
                 const upright = line.axis === "y";
                 const n = Math.ceil(upright ? width : height);
                 const span = upright ? height : width;
@@ -103,73 +124,114 @@ Item {
                 const fill = line.rel !== "=";
                 // the side an inequality shades: towards the far edge
                 const far = (line.rel === "<" || line.rel === "≤") === upright ? span : 0;
-                const pts = [];
+                const values = [];
                 for (let i = 0; i <= n; i++) {
-                    let v;
-                    if (upright) {
+                    if (upright)
                         e.x = root.toX(i);
-                        v = line.fn(e);
-                    } else {
+                    else
                         e.y = root.toY(i);
-                        v = line.fn(e);
-                    }
-                    if (typeof v !== "number" || isNaN(v)) {
-                        pts.push(NaN);
-                        continue;
-                    }
-                    const p = upright ? root.fromY(v) : root.fromX(v);
-                    pts.push(Math.max(-1e4, Math.min(1e4, p)));
+                    values.push(line.fn(e));
                 }
-                if (fill) {
-                    ctx.fillStyle = Qt.alpha(colour, 0.16);
+                const many = count(values);
+                for (let k = 0; k < many; k++) {
+                    const pts = [];
                     for (let i = 0; i <= n; i++) {
-                        const p = pts[i];
-                        if (isNaN(p))
-                            continue;
-                        const a = Math.max(0, Math.min(span, Math.min(p, far))), b = Math.max(0, Math.min(span, Math.max(p, far)));
-                        if (b > a) {
-                            if (upright)
-                                ctx.fillRect(i, a, 1, b - a);
-                            else
-                                ctx.fillRect(a, i, b - a, 1);
+                        const v = kth(values[i], k);
+                        pts.push(isNaN(v) ? NaN : Math.max(-1e4, Math.min(1e4, upright ? root.fromY(v) : root.fromX(v))));
+                    }
+                    if (fill) {
+                        ctx.fillStyle = Qt.alpha(look.colour, 0.16);
+                        for (let i = 0; i <= n; i++) {
+                            const p = pts[i];
+                            if (isNaN(p))
+                                continue;
+                            const a = Math.max(0, Math.min(span, Math.min(p, far))), b = Math.max(0, Math.min(span, Math.max(p, far)));
+                            if (b > a) {
+                                if (upright)
+                                    ctx.fillRect(i, a, 1, b - a);
+                                else
+                                    ctx.fillRect(a, i, b - a, 1);
+                            }
                         }
                     }
-                }
-                ctx.strokeStyle = colour;
-                ctx.lineWidth = Tokens.sf(2.2);
-                ctx.setLineDash(strict ? [4, 3] : []);
-                ctx.beginPath();
-                let pen = false, last = 0;
-                for (let i = 0; i <= n; i++) {
-                    const p = pts[i];
-                    if (isNaN(p)) {
-                        pen = false;
-                        continue;
+                    pen(ctx, look, strict);
+                    ctx.beginPath();
+                    let down = false, last = 0;
+                    for (let i = 0; i <= n; i++) {
+                        const p = pts[i];
+                        if (isNaN(p)) {
+                            down = false;
+                            continue;
+                        }
+                        if (down && ((p < 0 && last > span) || (p > span && last < 0)))
+                            down = false;
+                        if (upright) {
+                            if (down)
+                                ctx.lineTo(i, p);
+                            else
+                                ctx.moveTo(i, p);
+                        } else {
+                            if (down)
+                                ctx.lineTo(p, i);
+                            else
+                                ctx.moveTo(p, i);
+                        }
+                        down = true;
+                        last = p;
                     }
-                    if (pen && ((p < 0 && last > span) || (p > span && last < 0)))
-                        pen = false;
-                    if (upright) {
-                        if (pen)
-                            ctx.lineTo(i, p);
-                        else
-                            ctx.moveTo(i, p);
-                    } else {
-                        if (pen)
-                            ctx.lineTo(p, i);
-                        else
-                            ctx.moveTo(p, i);
-                    }
-                    pen = true;
-                    last = p;
+                    ctx.stroke();
                 }
-                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // a curve drawn by a letter of its own: (x(t), y(t)), or
+            // r(θ) about the origin. `at(u)` gives [x, y], each perhaps a
+            // list, or null where the curve isn't
+            function trail(ctx: var, look: var, from: real, to: real, steps: int, at: var): void {
+                if (!isFinite(from) || !isFinite(to) || from === to)
+                    return;
+                const got = [], flat = [];
+                for (let i = 0; i <= steps; i++) {
+                    const p = at(from + (to - from) * i / steps);
+                    got.push(p);
+                    if (p) {
+                        flat.push(p[0]);
+                        flat.push(p[1]);
+                    }
+                }
+                const many = count(flat), reach = Math.max(width, height);
+                pen(ctx, look, false);
+                for (let k = 0; k < many; k++) {
+                    ctx.beginPath();
+                    let down = false, lx = 0, ly = 0;
+                    for (let i = 0; i <= steps; i++) {
+                        const p = got[i];
+                        const x = p ? kth(p[0], k) : NaN, y = p ? kth(p[1], k) : NaN;
+                        if (!isFinite(x) || !isFinite(y)) {
+                            down = false;
+                            continue;
+                        }
+                        const px = Math.max(-1e5, Math.min(1e5, root.fromX(x))), py = Math.max(-1e5, Math.min(1e5, root.fromY(y)));
+                        // a leap across the paper from off it is a break
+                        if (down && Math.abs(px - lx) + Math.abs(py - ly) > reach * 2)
+                            down = false;
+                        if (down)
+                            ctx.lineTo(px, py);
+                        else
+                            ctx.moveTo(px, py);
+                        down = true;
+                        lx = px;
+                        ly = py;
+                    }
+                    ctx.stroke();
+                }
                 ctx.setLineDash([]);
             }
 
             // F(x, y) = 0 by marching squares: F at the corners of a grid
             // of small cells, and in each cell a stroke between the edges
             // it changes sign across
-            function implicit(ctx: var, line: var, colour: color): void {
+            function implicit(ctx: var, line: var, look: var): void {
                 const cell = 5;
                 const nx = Math.ceil(width / cell), ny = Math.ceil(height / cell);
                 const e = env();
@@ -178,12 +240,13 @@ Item {
                     e.y = root.toY(j * cell);
                     for (let i = 0; i <= nx; i++) {
                         e.x = root.toX(i * cell);
-                        f[j * (nx + 1) + i] = line.fn(e);
+                        const v = line.fn(e);
+                        f[j * (nx + 1) + i] = typeof v === "number" ? v : NaN;
                     }
                 }
                 if (line.rel !== "=") {
                     const below = line.rel === "<" || line.rel === "≤";
-                    ctx.fillStyle = Qt.alpha(colour, 0.16);
+                    ctx.fillStyle = Qt.alpha(look.colour, 0.16);
                     for (let j = 0; j < ny; j++) {
                         let from = -1;
                         for (let i = 0; i <= nx; i++) {
@@ -198,9 +261,7 @@ Item {
                         }
                     }
                 }
-                ctx.strokeStyle = colour;
-                ctx.lineWidth = Tokens.sf(2.2);
-                ctx.setLineDash(line.rel === "<" || line.rel === ">" ? [4, 3] : []);
+                pen(ctx, look, line.rel === "<" || line.rel === ">");
                 ctx.beginPath();
                 // where F crosses nought between two corners
                 const cut = (a, b) => a / (a - b);
@@ -308,34 +369,54 @@ Item {
                 paper(ctx);
                 const lines = root.sheet?.lines ?? [];
                 for (let i = 0; i < lines.length; i++) {
-                    const l = lines[i];
-                    if (root.hidden[i] || (l.missing ?? []).length > 0)
+                    const l = lines[i], look = root.looks[i];
+                    if (!look || !root.shown(i))
                         continue;
-                    const colour = root.tone(i);
                     try {
-                        if (l.kind === "curve")
-                            curve(ctx, l, colour);
-                        else if (l.kind === "def" && l.param === "x")
-                            curve(ctx, { axis: "y", rel: "=", fn: l.fn }, colour);
-                        else if (l.kind === "implicit")
-                            implicit(ctx, l, colour);
+                        if (l.kind === "curve") {
+                            curve(ctx, l, look);
+                        } else if (l.kind === "def" && l.params.length === 1 && l.params[0] === "x") {
+                            curve(ctx, { axis: "y", rel: "=", fn: l.fn }, look);
+                        } else if (l.kind === "implicit") {
+                            implicit(ctx, l, look);
+                        } else if (l.kind === "parametric") {
+                            const e = env();
+                            trail(ctx, look, look.from, look.to, 1500, t => {
+                                e.t = t;
+                                if (l.ok && isNaN(l.ok(e)))
+                                    return null;
+                                return [l.fx(e), l.fy(e)];
+                            });
+                        } else if (l.kind === "polar") {
+                            const e = env();
+                            trail(ctx, look, look.from, look.to, Math.min(6000, Math.max(1500, Math.round(Math.abs(look.to - look.from) * 120))), th => {
+                                e["θ"] = th;
+                                const r = l.fn(e), c = Math.cos(th), s = Math.sin(th);
+                                return Array.isArray(r) ? [r.map(v => v * c), r.map(v => v * s)] : [r * c, r * s];
+                            });
+                        }
                     } catch (e) {
                         // a line that can't be worked out isn't drawn
                     }
                 }
                 // the points over the curves
                 for (let i = 0; i < lines.length; i++) {
-                    const l = lines[i];
-                    if (l.kind !== "point" || root.hidden[i] || !l.value || !isFinite(l.value[0]) || !isFinite(l.value[1]))
+                    const l = lines[i], look = root.looks[i];
+                    if (l.kind !== "point" || !look || !root.shown(i) || !Array.isArray(l.value))
                         continue;
-                    const px = root.fromX(l.value[0]), py = root.fromY(l.value[1]);
-                    ctx.fillStyle = root.tone(i);
-                    ctx.beginPath();
-                    ctx.arc(px, py, Tokens.sf(4.5), 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.font = Tokens.font.small + "px \"" + Tokens.font.mono + "\"";
-                    ctx.textBaseline = "bottom";
-                    ctx.fillText("(" + Maths.show(l.value[0]) + ", " + Maths.show(l.value[1]) + ")", px + 8, py - 6);
+                    ctx.fillStyle = look.colour;
+                    const r = Tokens.sf([3.2, 4.5, 6.5][look.width] ?? 4.5);
+                    for (const p of l.value) {
+                        ctx.beginPath();
+                        ctx.arc(root.fromX(p[0]), root.fromY(p[1]), r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    if (l.value.length === 1) {
+                        const p = l.value[0];
+                        ctx.font = Tokens.font.small + "px \"" + Tokens.font.mono + "\"";
+                        ctx.textBaseline = "bottom";
+                        ctx.fillText("(" + Maths.show(p[0]) + ", " + Maths.show(p[1]) + ")", root.fromX(p[0]) + 8, root.fromY(p[1]) - 6);
+                    }
                 }
             }
         }
@@ -390,17 +471,20 @@ Item {
                 e.x = root.toX(mx);
                 for (let i = 0; i < lines.length; i++) {
                     const l = lines[i];
-                    const plain = (l.kind === "curve" && l.axis === "y") || (l.kind === "def" && l.param === "x");
-                    if (!plain || root.hidden[i] || (l.missing ?? []).length > 0)
+                    const plain = (l.kind === "curve" && l.axis === "y") || (l.kind === "def" && l.params.length === 1 && l.params[0] === "x");
+                    if (!plain || !root.shown(i))
                         continue;
-                    let v = NaN;
+                    let got = NaN;
                     try {
-                        v = l.fn(e);
+                        got = l.fn(e);
                     } catch (err) {}
-                    const d = Math.abs(root.fromY(v) - my);
-                    if (isFinite(v) && d < least) {
-                        least = d;
-                        best = { px: mx, py: root.fromY(v), x: e.x, y: v, colour: root.tone(i) };
+                    // each of a family, if the line is one
+                    for (const v of Array.isArray(got) ? got : [got]) {
+                        const d = Math.abs(root.fromY(v) - my);
+                        if (typeof v === "number" && isFinite(v) && d < least) {
+                            least = d;
+                            best = { px: mx, py: root.fromY(v), x: e.x, y: v, colour: root.looks[i]?.colour ?? Colours.displayText };
+                        }
                     }
                 }
                 root.trace = best;
