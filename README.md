@@ -485,6 +485,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // panel sounds: switches, drawers, the horn
     "source": "shell",          // "shell": these, and the desktop's event sounds stand down; "system": the reverse
     "volume": 0.5,              // 0..1, on top of the output's volume
+    "speed": 1,                 // playback rate of the sounds, 0.25..4
+    "followAnimation": false,   // rate follows appearance.animationSpeed instead
     "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
     "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
     "geiger": true,             // the radiation monitor clicks while the core monitor is open

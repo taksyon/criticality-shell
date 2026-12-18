@@ -9,6 +9,8 @@ import qs.components
 T.TextField {
     id: root
 
+    TextScroll {}
+
     property string value: ""
     property string hint: ""
     // a field to type into, not one that shows a setting: nothing is

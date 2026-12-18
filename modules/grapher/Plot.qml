@@ -120,14 +120,21 @@ Item {
         Canvas {
             id: canvas
 
-            // The bitmap reaches a quarter of the paper past each edge, so a
+            // The bitmap reaches a little of the paper past each edge, so a
             // drag or a zoom can move it about on the GPU (its transform)
-            // for a good while before anything must be drawn afresh. QML's
+            // for a while before anything must be drawn afresh. QML's
             // Canvas paints on the CPU at every device pixel, too slow on
             // a big sheet to redraw each frame, but moving a finished
-            // bitmap is nearly free.
-            readonly property int padX: Math.round(root.width * 0.25)
-            readonly property int padY: Math.round(root.height * 0.25)
+            // bitmap is nearly free. The margin is a trade: a quarter a side
+            // drew 2.25 times the window's pixels on every fresh drawing and
+            // stuttered; 12% a side is about 1.5 times.
+            readonly property real margin: 0.12
+            readonly property int padX: Math.round(root.width * margin)
+            readonly property int padY: Math.round(root.height * margin)
+            // how much margin must be left before a fresh drawing starts,
+            // so it is begun a little before the edge would show rather
+            // than once it has
+            readonly property real lead: Math.min(padX, padY) * 0.35
             x: -padX
             y: -padY
             width: parent.width + 2 * padX
@@ -148,7 +155,8 @@ Item {
                 return root.toY(py - padY);
             }
             // whether the bitmap, as it is moved now, still covers the
-            // whole window and isn't blown up past sharpness
+            // whole window, with the lead to spare, and isn't blown up past
+            // sharpness
             function covers(): bool {
                 if (drawnPpu <= 0)
                     return false;
@@ -156,7 +164,7 @@ Item {
                 if (g > 1.6 || g < 0.55)
                     return false;
                 const dx = Math.abs((drawnX - root.ox) * root.ppu), dy = Math.abs((root.oy - drawnY) * root.ppu);
-                return width * g / 2 - dx >= root.width / 2 + 1 && height * g / 2 - dy >= root.height / 2 + 1;
+                return width * g / 2 - dx >= root.width / 2 + lead && height * g / 2 - dy >= root.height / 2 + lead;
             }
 
             // the view the bitmap was last drawn at; until it is drawn again

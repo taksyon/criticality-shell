@@ -1,0 +1,113 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.config
+import qs.services
+import qs.modules.dashboard
+
+// The terminal docked under the directories, Dolphin's way: F4 (or
+// Ctrl+`, VS Code's key, or Ctrl+T) slides it up, started in the folder
+// the active pane is in, and it follows that pane about (a cd typed for
+// you) whenever the shell is at its prompt; a program running in it is
+// left alone. Drag the bar along its top to size it. The shell only lives
+// while the dock is up: closing it, or the shell exiting, hangs it up.
+Item {
+    id: root
+
+    // up or down
+    property bool open: false
+    // where it starts, and where it follows to
+    property string directory: ""
+    // the height it is dragged to, kept for the next time it comes up
+    property real dockHeight: Tokens.t(260)
+    // the most it may take of the room it sits in
+    property real maxHeight: Tokens.t(600)
+
+    readonly property real minHeight: Tokens.t(120)
+    readonly property real upHeight: Math.max(minHeight, Math.min(dockHeight, maxHeight))
+
+    function grabKeys(): void {
+        tray.item?.grabKeys();
+    }
+
+    implicitHeight: open ? upHeight : 0
+    clip: true
+    visible: height > 0
+
+    Behavior on implicitHeight {
+        enabled: !splitter.pressed
+        NumberAnimation {
+            duration: Tokens.anim.normal
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    onOpenChanged: {
+        Sounds.play(open ? "lift" : "dismiss");
+        if (open) {
+            // reopened mid-slide: the old tray is reused, its shell may have exited
+            if (tray.item && !tray.item.running)
+                tray.item.start();
+            Qt.callLater(root.grabKeys);
+        }
+    }
+    onDirectoryChanged: if (open)
+        tray.item?.cd(directory)
+
+    // the splitter: drag up for more terminal
+    Rectangle {
+        id: bar
+
+        width: parent.width
+        height: Tokens.t(8)
+        color: splitter.pressed || splitter.containsMouse ? Colours.alpha(Colours.coolant, 0.3) : "transparent"
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Tokens.t(48)
+            height: Tokens.t(2)
+            color: splitter.pressed ? Colours.coolant : Colours.edgeStrong
+        }
+        MouseArea {
+            id: splitter
+
+            property real fromY
+            property real fromH
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.SizeVerCursor
+            onPressed: mouse => {
+                fromY = mapToItem(null, mouse.x, mouse.y).y;
+                fromH = root.height;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed)
+                    return;
+                const y = mapToItem(null, mouse.x, mouse.y).y;
+                root.dockHeight = Math.max(root.minHeight, Math.min(root.maxHeight, fromH + fromY - y));
+            }
+        }
+    }
+
+    // loaded only while up (or sliding down): no shell behind a closed dock
+    Loader {
+        id: tray
+
+        y: bar.height
+        width: parent.width
+        // the full height even while sliding, so the shell isn't resized
+        // on the way
+        height: root.upHeight - bar.height
+        active: root.open || root.height > 0
+
+        sourceComponent: TerminalTray {
+            fill: true
+            directory: root.directory
+            focused: hasKeys
+            onPressed: grabKeys()
+            onEnded: root.open = false
+            Component.onCompleted: start()
+        }
+    }
+}

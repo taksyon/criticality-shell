@@ -19,6 +19,7 @@ FloatingWindow {
 
     FilesPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
+        // unloaded, not hidden: the docked terminal's shell goes with it
+        onDismissed: Files.windowOpen = false
     }
 }

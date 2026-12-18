@@ -75,7 +75,10 @@ Item {
             x: Tokens.t(20)
             y: Tokens.t(16)
             width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            // the keys sit beside the title when they fit, under it when
+            // the window is narrow or the text large; the height follows
+            readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.implicitWidth > width
+            height: stacked ? titles.y + titles.implicitHeight + Tokens.t(8) + nav.implicitHeight : Math.max(Tokens.t(44), titles.implicitHeight, nav.implicitHeight)
 
             Rectangle {
                 width: Tokens.t(4)
@@ -83,11 +86,16 @@ Item {
                 color: Colours.hazard
             }
             Column {
+                id: titles
+
                 x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
+                y: header.stacked ? 0 : (header.height - implicitHeight) / 2
+                width: header.stacked ? parent.width - x : nav.x - Tokens.t(16) - x
                 spacing: Tokens.t(3)
 
                 Txt {
+                    id: titleTxt
+
                     text: "SHIFT LOG"
                     color: Colours.bright
                     font.pixelSize: Tokens.font.large
@@ -95,6 +103,10 @@ Item {
                     font.letterSpacing: Tokens.font.trackingWide
                 }
                 Txt {
+                    id: subTxt
+
+                    width: parent.width
+                    elide: Text.ElideRight
                     text: [Qt.formatDate(win.pageDate, "dddd d MMMM yyyy").toUpperCase(), win.notes.length + (win.notes.length === 1 ? " ENTRY" : " ENTRIES"), ShiftLog.openCount + " OPEN ORDERS"].join("  ·  ")
                     label: true
                     color: Colours.engraving
@@ -102,8 +114,10 @@ Item {
                 }
             }
             Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                id: nav
+
+                x: header.stacked ? titles.x : parent.width - width
+                y: header.stacked ? titles.y + titles.implicitHeight + Tokens.t(8) : (header.height - height) / 2
                 spacing: Tokens.t(8)
 
                 SetButton {
@@ -331,10 +345,12 @@ Item {
                     text = "";
                 }
             }
-            Row {
+            // wraps onto a second line when the column is narrow
+            Flow {
                 id: prios
 
                 y: order.y + order.height + Tokens.t(6)
+                width: parent.width
                 spacing: Tokens.t(6)
 
                 Repeater {
@@ -381,15 +397,16 @@ Item {
                         Card {}
                     }
                 }
-
-                Txt {
-                    anchors.centerIn: parent
-                    visible: win.cards.length === 0
-                    text: "NO WORK ORDERS"
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.small
-                }
+            }
+            // in the list area, outside the Flickable: its content is empty
+            Txt {
+                x: (rack.width - width) / 2
+                y: rack.y + Tokens.t(24)
+                visible: win.cards.length === 0
+                text: "NO WORK ORDERS"
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.small
             }
         }
     }

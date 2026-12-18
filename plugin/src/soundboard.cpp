@@ -176,6 +176,15 @@ void SoundBoard::setVolume(qreal volume)
     Q_EMIT volumeChanged();
 }
 
+void SoundBoard::setSpeed(qreal speed)
+{
+    const auto v = float(std::clamp(speed, 0.25, 4.0));
+    if (v == m_speed.load())
+        return;
+    m_speed = v;
+    Q_EMIT speedChanged();
+}
+
 SoundBoard::Clip SoundBoard::clip(const QString &name, bool expected)
 {
     // a name, not a path: nothing outside the directory
@@ -203,7 +212,7 @@ bool SoundBoard::has(const QString &name)
 qreal SoundBoard::duration(const QString &name)
 {
     const Clip c = clip(name);
-    return c ? qreal(c->size()) / Rate : 0;
+    return c ? qreal(c->size()) / Rate / m_speed.load() : 0;
 }
 
 bool SoundBoard::play(const QString &name, qreal gain, int delayMs, bool patient)
@@ -246,7 +255,7 @@ bool SoundBoard::add(const QString &name, qreal gain, int delayMs, bool looping,
     Voice v;
     v.clip = c;
     v.id = id;
-    v.pos = -qint64(std::clamp(delayMs, 0, 10000)) * Rate / 1000;
+    v.pos = -double(qint64(std::clamp(delayMs, 0, 10000)) * Rate / 1000);
     v.gain = float(std::min(gain, 4.0));
     v.looping = looping;
     v.patient = patient;
@@ -291,35 +300,46 @@ void SoundBoard::mix(float *out, int frames)
     const float volume = m_volume.load();
     const qint64 now = nowMs();
 
+    const double speed = m_speed.load();
+
     std::lock_guard g(m_lock);
     for (Voice &v : m_voices) {
         const auto &s = *v.clip;
         const auto len = qint64(s.size());
+        const auto end = double(len);
         if (!v.started) {
             v.started = true;
             // waited too long for the output to wake: let it go
-            if (!v.looping && !v.patient && now - v.queuedAt > StaleMs - v.pos * 1000 / Rate) {
-                v.pos = len;
+            if (!v.looping && !v.patient && now - v.queuedAt > StaleMs - qint64(v.pos * 1000 / Rate)) {
+                v.pos = end;
                 continue;
             }
         }
         for (int i = 0; i < frames; ++i) {
+            // a delay is waited out in real time, whatever the speed
             if (v.pos < 0) {
-                ++v.pos;
+                v.pos = std::min(v.pos + 1, 0.0);
                 continue;
             }
-            if (v.pos >= len) {
+            if (v.pos >= end) {
                 if (!v.looping)
                     break;
-                v.pos = 0;
+                v.pos = std::fmod(v.pos, end);
             }
-            float a = s[size_t(v.pos++)] * v.gain * volume;
+            // between two of the clip's samples: drawn from both
+            const auto at = qint64(v.pos);
+            const auto t = float(v.pos - double(at));
+            const float x0 = s[size_t(at)];
+            const float x1 = at + 1 < len ? s[size_t(at + 1)] : (v.looping ? s[0] : 0.0f);
+            float a = (x0 + (x1 - x0) * t) * v.gain * volume;
+            v.pos += speed;
+            // the fade is real time too (30 ms at any speed)
             if (v.fade >= 0) {
                 a *= float(v.fade) / FadeFrames;
                 if (--v.fade < 0) {
                     v.fade = 0;
                     v.looping = false;
-                    v.pos = len;
+                    v.pos = end;
                     break;
                 }
             }
@@ -327,7 +347,7 @@ void SoundBoard::mix(float *out, int frames)
             out[i * 2 + 1] += a;
         }
     }
-    std::erase_if(m_voices, [](const Voice &v) { return !v.looping && v.pos >= qint64(v.clip->size()); });
+    std::erase_if(m_voices, [](const Voice &v) { return !v.looping && v.pos >= double(v.clip->size()); });
 
     // several at once can pass full scale: fold the top over softly
     for (int i = 0; i < frames * 2; ++i) {

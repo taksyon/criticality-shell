@@ -22,7 +22,8 @@ Item {
         acked = false
 
     implicitWidth: Tokens.s(132)
-    implicitHeight: Tokens.s(36)
+    // two lines of its legend, at any font scale
+    implicitHeight: Math.max(Tokens.s(36), Math.ceil(legend.implicitHeight) + Tokens.s(8))
 
     CutBox {
         anchors.fill: parent
@@ -33,6 +34,8 @@ Item {
     }
 
     Txt {
+        id: legend
+
         anchors.fill: parent
         anchors.margins: Tokens.s(4)
         horizontalAlignment: Text.AlignHCenter

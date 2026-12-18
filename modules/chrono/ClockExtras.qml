@@ -229,13 +229,16 @@ ColumnLayout {
                         required property int index
                         readonly property bool on: row.modelData.days.length === 0 || row.modelData.days.includes(index)
 
-                        width: Tokens.s(14)
-                        height: Tokens.s(16)
+                        // the letter's own size, at any font scale
+                        width: Math.max(Tokens.s(14), Math.ceil(dayLetter.implicitWidth) + Tokens.s(5))
+                        height: Math.max(Tokens.s(16), Math.ceil(dayLetter.implicitHeight) + 2)
                         color: on ? Colours.lampFill(Colours.accent) : "transparent"
                         border.color: on ? Colours.accent : Colours.edgeStrong
                         border.width: 1
 
                         Txt {
+                            id: dayLetter
+
                             anchors.centerIn: parent
                             text: "MTWTFSS"[day.index]
                             color: day.on ? Colours.bright : Colours.engraving

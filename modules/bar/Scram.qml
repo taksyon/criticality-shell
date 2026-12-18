@@ -27,7 +27,12 @@ Item {
     property real progress: 0
     readonly property int holdMs: 1000
 
-    readonly property real w: Tokens.bar.inner
+    // The bar's length left for it (set by the bar). The button keeps its
+    // shape: on a bar out of length (large text, a wide bar on a short
+    // screen) it is drawn smaller, and never past the bottom of the screen.
+    property real maxLength: Infinity
+    readonly property real looseHeight: Math.round(Tokens.bar.inner * 1.28)
+    readonly property real w: Math.max(Tokens.s(28), Math.min(Tokens.bar.inner, Math.floor(maxLength / 1.28)))
     // room above the plate for the lifted guard
     readonly property real headroom: Math.round(w * 0.28)
 

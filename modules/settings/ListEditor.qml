@@ -149,6 +149,7 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
                 TextInput {
+                    TextScroll {}
                     id: word
 
                     anchors.left: number.right

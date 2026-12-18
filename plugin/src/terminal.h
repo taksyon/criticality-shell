@@ -50,6 +50,8 @@ class Terminal : public LazyPaintedItem
     Q_PROPERTY(QVariantList palette READ palette WRITE setPalette NOTIFY coloursChanged)
     // what to run: "" is $SHELL
     Q_PROPERTY(QString program READ program WRITE setProgram NOTIFY programChanged)
+    // where the program starts (empty: home); read at start()
+    Q_PROPERTY(QString workingDirectory READ workingDirectory WRITE setWorkingDirectory NOTIFY workingDirectoryChanged)
     Q_PROPERTY(int scrollback READ scrollback WRITE setScrollback NOTIFY scrollbackChanged)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
@@ -79,6 +81,8 @@ public:
     void setPalette(const QVariantList &p);
     QString program() const { return m_program; }
     void setProgram(const QString &p);
+    QString workingDirectory() const { return m_workDir; }
+    void setWorkingDirectory(const QString &d);
     int scrollback() const { return m_limit; }
     void setScrollback(int lines);
     bool running() const { return m_pid > 0; }
@@ -97,11 +101,15 @@ public:
     Q_INVOKABLE void clearSelection();
     Q_INVOKABLE void scrollBy(int lines);
     Q_INVOKABLE void scrollToBottom();
+    // the shell itself is in the foreground (at its prompt, nothing it
+    // started running): safe to type a command into
+    Q_INVOKABLE bool idle() const;
 
 Q_SIGNALS:
     void fontChanged();
     void coloursChanged();
     void programChanged();
+    void workingDirectoryChanged();
     void scrollbackChanged();
     void runningChanged();
     void titleChanged();
@@ -179,6 +187,7 @@ private:
     QColor m_selection = QColor(0x4f, 0xd8, 0xc4, 0x60);
     QVariantList m_palette;
     QString m_program;
+    QString m_workDir;
     QString m_title;
     QByteArray m_titleBuf;
 

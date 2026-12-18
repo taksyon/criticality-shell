@@ -25,6 +25,8 @@ import qs.services
 //                       anything), ordered (false: no up and down keys)
 //   ints                a list of ints
 //   map                 an object of strings: keyLabel, valueLabel
+//   records             a list of objects, a row of fields to each: columns
+//                       ([{ k, l: heading, hint, kind: "colour" }])
 //   json                anything else (a list of objects), typed as JSON:
 //                       hint
 QtObject {
@@ -466,6 +468,12 @@ QtObject {
                                     step: 0.01,
                                     percent: true
                                 }),
+                                f("dial", "sounds.speed", 1, "Sound speed", "Plays every sound faster or slower: 2 is twice as fast (and higher), 0.5 half.", {
+                                    min: 0.25,
+                                    max: 4,
+                                    step: 0.05
+                                }),
+                                ck("sounds.followAnimation", false, "Follow animation time", "Sounds speed up and slow down with the animations, so motion sounds stay with their strokes. Overrides Sound speed."),
                                 sp("sounds.horn", 6, "Horn", "Seconds the horn sounds for an alarm nobody acknowledges. 0: no horn. -1: until it is acknowledged.", -1, 600, 1, "s"),
                                 ck("sounds.geiger", true, "Geiger clicks", "The radiation monitor clicks at each count while the core monitor is open."),
                                 ls("sounds.muted", [], "Muted sounds", "Sounds left out, by name or the start of one: \"geiger\" silences geiger-1..3, \"toast\" every toast. The names are the files in assets/sounds.", {
@@ -540,8 +548,12 @@ QtObject {
                                 sw("calendar.enabled", true, "Full calendar", "A plate that grows out of the dashboard's month, with entries and their reminders."),
                                 sl("calendar.size", 0.5, "Size", "The share of the screen's area it takes.", 0.2, 0.9, 0.05, true),
                                 ck("calendar.reminders", true, "Reminders", "Notify when an entry's reminder falls due."),
-                                f("json", "calendar.subscriptions", [], "Subscriptions", "Read-only ICS feeds shown beside your own entries, as JSON: [{ \"name\": \"Work\", \"url\": \"https://…/basic.ics\", \"colour\": \"#4fd8c4\" }]. webcal:// is read as https://; CalDAV through its ICS export URL.", {
-                                    hint: "[{ \"name\": …, \"url\": … }]"
+                                f("records", "calendar.subscriptions", [], "Subscriptions", "Read-only ICS feeds shown beside your own entries: a name, the feed's URL and the colour its entries take. webcal:// is read as https://; CalDAV through its ICS export URL.", {
+                                    columns: [
+                                        { k: "name", l: "Name", hint: "Work" },
+                                        { k: "url", l: "URL", hint: "https://… .ics" },
+                                        { k: "colour", l: "Colour", kind: "colour", hint: "#4fd8c4" }
+                                    ]
                                 }),
                                 sp("calendar.refresh", 30, "Subscription refresh", "Minutes between fetches of the subscriptions.", 5, 1440, 5, "min"),
                                 f("json", "clock.zones", [], "World clocks", "Zones on the clock panel, as JSON: [{ \"label\": \"Tokyo\", \"tz\": \"Asia/Tokyo\" }], tz from the TZ database.", {

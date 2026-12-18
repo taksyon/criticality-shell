@@ -87,7 +87,9 @@ Singleton {
             try {
                 const l = JSON.parse(text());
                 if (Array.isArray(l))
-                    root.lamps = l.filter(x => x && x.key);
+                    root.lamps = l.filter(x => x && x.key).map(x => Object.assign({}, x, {
+                        icon: root.isGlyph(x.icon ?? "") ? x.icon : "lightbulb"
+                    }));
             } catch (err) {}
         }
     }

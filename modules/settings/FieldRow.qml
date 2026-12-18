@@ -26,7 +26,7 @@ FocusScope {
     readonly property bool locked: store.readOnly || store.broken !== ""
     // a tick box carries its own name; the rest get the name column
     readonly property bool selfNamed: fd.kind === "check"
-    readonly property bool tall: ["list", "ints", "map", "dial"].includes(fd.kind)
+    readonly property bool tall: ["list", "ints", "map", "dial", "records"].includes(fd.kind)
     readonly property real nameWidth: selfNamed ? 0 : Math.min(Tokens.t(190), Math.round(width * 0.4))
     readonly property real gutter: Tokens.t(14)
 
@@ -140,7 +140,8 @@ FocusScope {
                 radio: aRadio,
                 list: aList,
                 ints: aList,
-                map: aMap
+                map: aMap,
+                records: aRecords
             })[root.fd.kind]
     }
 
@@ -438,6 +439,25 @@ FocusScope {
             locked: root.locked
             onPicked: map => root.set(map)
         }
+        }
+    }
+    // a list of objects, a row of fields to each (calendar.subscriptions)
+    Component {
+        id: aRecords
+
+        Item {
+            implicitHeight: rows.implicitHeight
+
+            RecordsEditor {
+                id: rows
+
+                focus: true
+                width: Math.min(Tokens.t(620), parent.width)
+                records: Array.isArray(root.value) ? root.value : []
+                columns: root.fd.columns ?? []
+                locked: root.locked
+                onPicked: records => root.set(records)
+            }
         }
     }
 }

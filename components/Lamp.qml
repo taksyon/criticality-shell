@@ -58,6 +58,11 @@ Item {
     Txt {
         anchors.centerIn: parent
         visible: root.text.length > 0
+        // never wider than the window: large text shrinks to fit
+        width: Math.min(implicitWidth, root.width - Tokens.s(4))
+        horizontalAlignment: Text.AlignHCenter
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 6
         text: root.text
         color: root.glowing ? Qt.lighter(root.lampColour, 1.2) : root.colour
         font.pixelSize: Tokens.font.tiny

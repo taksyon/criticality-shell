@@ -25,8 +25,10 @@ import qs.components
 // cells, which slides out while a special workspace is open and back in
 // when you leave it.
 // On a wide bar (bar.width, `wide` from the bar) the cells grow with it and
-// sit two to a row, an odd last one centred under the pair; the rail runs
-// down the left of the active cell.
+// sit two to a row, an odd last one centred under the pair; the rail stands
+// at the left of the active cell. A switch there sends a spark of current
+// from the old cell to the new along the gutters between the hexes, as on a
+// circuit board, and the rail lights where it lands.
 Item {
     id: root
 
@@ -68,7 +70,8 @@ Item {
     property bool wide: false
     readonly property int cellGap: wide ? Tokens.s(5) : 1
     // two abreast, clear of the rail at the plate's edge and between them
-    readonly property int cellSize: wide ? Math.max(Tokens.s(34), Math.floor((Tokens.bar.inner - Tokens.s(6) * 2 - cellGap) / 2)) : Tokens.s(34)
+    // capped like the lamps, so a very wide bar leaves the SCRAM room
+    readonly property int cellSize: wide ? Math.max(Tokens.s(34), Math.min(Tokens.s(52), Math.floor((Tokens.bar.inner - Tokens.s(6) * 2 - cellGap) / 2))) : Tokens.s(34)
     readonly property int perRow: wide ? 2 : 1
     readonly property real gridWidth: perRow * cellSize + (perRow - 1) * cellGap
     function gridHeight(n: int): real {
@@ -171,7 +174,7 @@ Item {
         property real noise: 0
         property real noise2: 0
 
-        visible: root.inSpecial || (root.activeIndex >= 0 && !root.special)
+        visible: (root.inSpecial || (root.activeIndex >= 0 && !root.special)) && !spark.running
         x: targetX
         y: shownTop
         width: 2
@@ -223,7 +226,18 @@ Item {
                 bottomAnim.stop();
                 railTop = targetTop;
                 railBottom = targetBottom;
+                fromX = targetX;
                 placed = true;
+                return;
+            }
+            if (root.wide) {
+                // the rail goes straight there; the spark is the motion
+                topAnim.stop();
+                bottomAnim.stop();
+                spark.travel(fromX, railTop, railBottom, targetX, targetTop, targetBottom);
+                railTop = targetTop;
+                railBottom = targetBottom;
+                fromX = targetX;
                 return;
             }
             const down = targetTop > railTop;
@@ -236,7 +250,14 @@ Item {
             bottomAnim.restart();
         }
 
-        onTargetTopChanged: move()
+        // where the rail last stood across, for the spark's start
+        property real fromX: 0
+
+        // on a wide bar a switch along a row moves only x, and one across
+        // rows moves both: taken once, when both have settled
+        onTargetTopChanged: root.wide ? Qt.callLater(rail.move) : move()
+        onTargetXChanged: if (root.wide)
+            Qt.callLater(rail.move)
         Component.onCompleted: move()
 
         // A scale change can leave the top where it was (the first cell)
@@ -266,6 +287,128 @@ Item {
 
             target: rail
             property: "railBottom"
+        }
+    }
+
+    // Wide bar: the switch as a pulse of current. From the side of the old
+    // cell it runs up or down to the gutter between the rows, along it to
+    // the new cell's column, and down that cell's side, where the rail
+    // lights. Three hairline traces lit up behind a bright head; nothing
+    // here is made visible or animated outside a switch.
+    Item {
+        id: spark
+
+        // the route: up to four corners, root's coordinates
+        property var pts: []
+        property var lens: []
+        property real total: 1
+        property real progress: 0
+        // the traces fade once the head has landed
+        property real glow: 1
+        readonly property bool running: run.running
+
+        anchors.fill: parent
+        visible: running
+
+        function travel(x0: real, top0: real, bottom0: real, x1: real, top1: real, bottom1: real): void {
+            const y0 = (top0 + bottom0) / 2;
+            const y1 = (top1 + bottom1) / 2;
+            const half = Math.max(1, root.cellGap / 2);
+            const pad = Tokens.s(4);
+            // the gutter it crosses in: just past the old cell, toward the new
+            // (the row's top edge when both are in one row)
+            const gy = top1 > top0 ? bottom0 + pad + half : top0 - pad - half;
+            const p = [Qt.point(x0, y0), Qt.point(x0, gy), Qt.point(x1, gy), Qt.point(x1, y1)];
+            const l = [];
+            let t = 0;
+            for (let i = 1; i < p.length; i++) {
+                const d = Math.abs(p[i].x - p[i - 1].x) + Math.abs(p[i].y - p[i - 1].y);
+                l.push(d);
+                t += d;
+            }
+            if (t < 1)
+                return;
+            pts = p;
+            lens = l;
+            total = t;
+            run.restart();
+        }
+        // the head's place at a distance along the route
+        function at(d: real): point {
+            let left = d;
+            for (let i = 0; i < lens.length; i++) {
+                if (left <= lens[i] || i === lens.length - 1) {
+                    const f = lens[i] > 0 ? Math.min(1, left / lens[i]) : 1;
+                    const a = pts[i], b = pts[i + 1];
+                    return Qt.point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f);
+                }
+                left -= lens[i];
+            }
+            return Qt.point(0, 0);
+        }
+
+        SequentialAnimation {
+            id: run
+
+            PropertyAction { target: spark; property: "glow"; value: 1 }
+            NumberAnimation {
+                target: spark
+                property: "progress"
+                from: 0
+                to: 1
+                duration: Tokens.anim.spatial * 1.4
+                easing.type: Easing.InOutQuad
+            }
+            NumberAnimation {
+                target: spark
+                property: "glow"
+                to: 0
+                duration: Tokens.anim.fast
+            }
+            ScriptAction { script: lockOn.restart() }
+        }
+
+        // the traces, lit as far as the head has gone
+        Repeater {
+            model: spark.running ? spark.lens.length : 0
+
+            Rectangle {
+                required property int index
+
+                readonly property point a: spark.pts[index]
+                readonly property point b: spark.pts[index + 1]
+                readonly property real before: spark.lens.slice(0, index).reduce((x, y) => x + y, 0)
+                readonly property real lit: Math.max(0, Math.min(spark.lens[index], spark.progress * spark.total - before))
+                readonly property bool across: a.y === b.y
+
+                visible: lit > 0
+                x: across ? (b.x >= a.x ? a.x : a.x - lit) : a.x
+                y: across ? a.y : (b.y >= a.y ? a.y : a.y - lit)
+                width: across ? lit + 2 : 2
+                height: across ? 2 : lit
+                color: Colours.alpha(root.railTone, 0.55 * spark.glow)
+            }
+        }
+        // the head: a bright block with a teal echo, stepping on the rail's grid
+        Rectangle {
+            readonly property point p: spark.at(spark.progress * spark.total)
+
+            x: Math.round(p.x / 2) * 2 - 2
+            y: Math.round(p.y / 2) * 2 - 2
+            width: 6
+            height: 6
+            color: Colours.bright
+            opacity: spark.progress < 1 ? 1 : 0
+        }
+        Rectangle {
+            readonly property point p: spark.at(Math.max(0, spark.progress * spark.total - Tokens.s(10)))
+
+            x: p.x - 1
+            y: p.y - 1
+            width: 4
+            height: 4
+            color: Colours.alpha(Colours.coolant, 0.75)
+            opacity: spark.progress < 1 ? 1 : 0
         }
     }
 

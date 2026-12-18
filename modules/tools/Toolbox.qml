@@ -725,6 +725,7 @@ Item {
                         font.weight: Font.Bold
                     }
                     TextInput {
+                        TextScroll {}
                         id: search
 
                         anchors.left: prompt.right

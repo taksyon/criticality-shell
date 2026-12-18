@@ -42,6 +42,8 @@ class SoundBoard : public QObject
     QML_ELEMENT
     Q_PROPERTY(QString directory READ directory WRITE setDirectory NOTIFY directoryChanged)
     Q_PROPERTY(qreal volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    // playback rate: 2 plays every sound twice as fast (and an octave up)
+    Q_PROPERTY(qreal speed READ speed WRITE setSpeed NOTIFY speedChanged)
 
 public:
     struct Listener;
@@ -54,6 +56,8 @@ public:
     void setDirectory(const QString &directory);
     qreal volume() const { return m_volume.load(); }
     void setVolume(qreal volume);
+    qreal speed() const { return m_speed.load(); }
+    void setSpeed(qreal speed);
 
     Q_INVOKABLE bool play(const QString &name, qreal gain = 1, int delayMs = 0, bool patient = false);
     Q_INVOKABLE void prime();
@@ -62,7 +66,7 @@ public:
     Q_INVOKABLE void stopAll();
     // whether the directory holds that sound (asked quietly)
     Q_INVOKABLE bool has(const QString &name);
-    // seconds; 0 for a sound that isn't there
+    // seconds as heard at the current speed; 0 for a sound that isn't there
     Q_INVOKABLE qreal duration(const QString &name);
 
     // called on PipeWire's thread
@@ -72,12 +76,15 @@ public:
 Q_SIGNALS:
     void directoryChanged();
     void volumeChanged();
+    void speedChanged();
 
 private:
     struct Voice {
         Clip clip;
         uint id = 0;
-        qint64 pos = 0; // negative: frames still to wait
+        // in the clip's frames, fractional when the speed isn't 1;
+        // negative: output frames still to wait
+        double pos = 0;
         float gain = 1;
         bool looping = false;
         int fade = -1; // frames of fade-out left, -1 when not fading
@@ -95,6 +102,7 @@ private:
 
     QString m_directory;
     std::atomic<float> m_volume{1.0f};
+    std::atomic<float> m_speed{1.0f};
     QHash<QString, Clip> m_clips;
     QHash<QString, uint> m_ids;
     QHash<uint, qint64> m_lastPlayed;

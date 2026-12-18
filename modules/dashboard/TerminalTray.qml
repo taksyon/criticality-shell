@@ -16,6 +16,10 @@ import qs.components
 // Ctrl+Shift+C copies the selection and Ctrl+Shift+V pastes; a selection
 // made with the mouse is the primary one (middle click, Shift+Insert).
 // Shift+PageUp/PageDown and the wheel run through the scrollback.
+//
+// The file manager docks one too (modules/files/FilesTerminal): fill sizes
+// the screen from the room it is given instead of terminal.columns/rows,
+// and directory is where the shell starts.
 Item {
     id: root
 
@@ -23,10 +27,19 @@ Item {
     property real maxHeight: 10000
     // the keyboard is the terminal's
     property bool focused: false
+    // the screen from the width and height given, not the config's grid
+    property bool fill: false
+    // where the shell starts ("": home)
+    property string directory: ""
+    // what the strip calls it
+    property string name: "Terminal"
 
-    readonly property int columns: Math.max(20, Math.min(300, Config.terminal.columns))
-    readonly property int rows: Math.max(4, Math.min(Config.terminal.rows, Math.floor((maxHeight - strip.height - Tokens.s(8) - glass.padY * 2) / term.cellSize.height)))
+    readonly property real roomRows: ((fill ? height : maxHeight) - strip.height - Tokens.s(8) - glass.padY * 2) / term.cellSize.height
+    readonly property int columns: fill ? Math.max(20, Math.floor((width - glass.padX * 2) / term.cellSize.width)) : Math.max(20, Math.min(300, Config.terminal.columns))
+    readonly property int rows: fill ? Math.max(2, Math.floor(roomRows)) : Math.max(4, Math.min(Config.terminal.rows, Math.floor(roomRows)))
     readonly property alias running: term.running
+    // the keyboard is with the screen
+    readonly property bool hasKeys: term.activeFocus
 
     // a button went down on the screen
     signal pressed
@@ -37,8 +50,22 @@ Item {
         term.start();
     }
 
+    function stop(): void {
+        term.stop();
+    }
+
     function grabKeys(): void {
         term.forceActiveFocus();
+    }
+
+    // the shell to dir, if it is at its prompt; false if it is busy
+    function cd(dir: string): bool {
+        if (!term.running || !term.idle())
+            return false;
+        // a leading space keeps it out of most shells' history; Ctrl+E Ctrl+U
+        // clears whatever was half typed first
+        term.send("\x05\x15 cd -- '" + dir.replace(/'/g, "'\\''") + "'\r");
+        return true;
     }
 
     implicitWidth: glass.width
@@ -48,7 +75,7 @@ Item {
         id: strip
 
         width: parent.width
-        height: Tokens.s(18)
+        height: Math.max(Tokens.s(18), legend.implicitHeight)
 
         Icon {
             id: mark
@@ -64,7 +91,7 @@ Item {
             anchors.left: mark.right
             anchors.leftMargin: Tokens.s(8)
             anchors.verticalCenter: parent.verticalCenter
-            text: "Terminal"
+            text: root.name
             label: true
             color: Colours.text
         }
@@ -107,6 +134,7 @@ Item {
             font.family: Tokens.font.mono
             font.pixelSize: Math.max(6, Math.round(Config.terminal.fontSize * Tokens.font.scale))
             program: Config.terminal.shell
+            workingDirectory: root.directory
             scrollback: Config.terminal.scrollback
             foreground: Colours.displayText
             cursorColor: Colours.displayCoolant

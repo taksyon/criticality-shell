@@ -48,7 +48,8 @@ Item {
     property var forward: []
 
     signal activated
-    // the window's prompts: rename, new folder, delete for good
+    // the window's prompts: rename, new folder, delete for good; and
+    // "terminal", the docked terminal up or down
     signal ask(string what)
 
     readonly property var rows: {
@@ -247,8 +248,10 @@ Item {
             pathField.forceActiveFocus();
         else if (ctrl && k === Qt.Key_F)
             searchField.forceActiveFocus();
-        else if (ctrl && k === Qt.Key_T)
+        else if (ctrl && shift && k === Qt.Key_T)
             Files.terminal(path);
+        else if (ctrl && k === Qt.Key_T)
+            ask("terminal");
         else if (ctrl && k === Qt.Key_G) {
             grid = !grid;
             Sounds.play("tick");

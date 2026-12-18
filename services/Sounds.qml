@@ -113,6 +113,12 @@ Singleton {
     // there is no stroke to go with
     readonly property bool moving: Tokens.anim.speed > 0
 
+    // Config.sounds.speed: the playback rate of every sound. With
+    // Config.sounds.followAnimation they keep step with the strokes instead:
+    // animation time is a duration (2 is twice as slow), so its inverse;
+    // with animations off there is no stroke to follow
+    readonly property real speed: Config.sounds.followAnimation && Tokens.anim.speed > 0 ? Math.max(0.25, Math.min(4, 1 / Tokens.anim.speed)) : Config.sounds.speed
+
     function allowed(name: string): bool {
         if (!on || !armed)
             return false;
@@ -305,6 +311,7 @@ Singleton {
 
         directory: Assets.dir + "/sounds"
         volume: root.on ? Config.sounds.volume : 0
+        speed: root.speed
     }
 
     SoundBoard {
@@ -312,6 +319,7 @@ Singleton {
 
         directory: Config.sounds.directory.replace(/^~(?=\/|$)/, Quickshell.env("HOME"))
         volume: root.on ? Config.sounds.volume : 0
+        speed: root.speed
     }
 
     Timer {

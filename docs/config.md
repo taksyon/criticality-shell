@@ -626,6 +626,8 @@ what each is for.
 |---|---|---|
 | `enabled` | `true` | Play them. |
 | `source` | `"shell"` | Whose sounds are heard. `"shell"`: the panel sounds, and the desktop's event sounds stand down while the shell runs (GTK's `org.gnome.desktop.sound event-sounds` is turned off, and `$XDG_RUNTIME_DIR/criticality-sounds` reads `shell <pid>` for scripts to check). `"system"`: the shell is silent and the desktop's are back on. |
+| `speed` | `1` | Playback rate of the shell's sounds, 0.25 to 4: `2` twice as fast (and higher), `0.5` half. |
+| `followAnimation` | `false` | The sounds' rate follows `appearance.animationSpeed` (its inverse: slower animations, slower sounds), overriding `speed` while animations are on. |
 | `volume` | `0.5` | How loud, 0 to 1, on top of the output's own volume. |
 | `muted` | `[]` | Sounds left out, by name or the start of one: `"geiger"` silences `geiger-1` to `geiger-3`, `"toast"` every toast, `"key"` the keys. |
 | `horn` | `6` | Seconds the horn sounds for an alarm nobody acknowledges. `0` is no horn, `-1` until it is acknowledged. Warnings only chime, once. |

@@ -16,6 +16,7 @@
 #include <pty.h>
 #include <string>
 #include <sys/ioctl.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -516,6 +517,19 @@ void Terminal::onOutput(const char *bytes, size_t len, void *user)
 
 // ---- the program ---------------------------------------------------------
 
+void Terminal::setWorkingDirectory(const QString &d)
+{
+    if (d == m_workDir)
+        return;
+    m_workDir = d;
+    Q_EMIT workingDirectoryChanged();
+}
+
+bool Terminal::idle() const
+{
+    return m_pid > 0 && m_fd >= 0 && tcgetpgrp(m_fd) == m_pid;
+}
+
 void Terminal::start()
 {
     if (m_pid > 0)
@@ -527,6 +541,7 @@ void Terminal::start()
     if (shell.isEmpty())
         shell = "/bin/sh";
     const QByteArray home = qgetenv("HOME");
+    const QByteArray dir = m_workDir.toLocal8Bit();
     const QByteArray name = shell.mid(shell.lastIndexOf('/') + 1);
 
     // everything the child needs, made before the fork: after it, only
@@ -564,7 +579,9 @@ void Terminal::start()
         sigset_t none;
         sigemptyset(&none);
         sigprocmask(SIG_SETMASK, &none, nullptr);
-        if (home.isEmpty() || chdir(home.constData()) != 0) {
+        // hung up if the shell dies without reaping it
+        prctl(PR_SET_PDEATHSIG, SIGHUP);
+        if ((dir.isEmpty() || chdir(dir.constData()) != 0) && (home.isEmpty() || chdir(home.constData()) != 0)) {
             if (chdir("/") != 0)
                 _exit(126);
         }

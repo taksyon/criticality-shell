@@ -876,6 +876,7 @@ Item {
             font.letterSpacing: 1.5
         }
         TextInput {
+            TextScroll {}
             id: input
 
             anchors.left: promptText.right

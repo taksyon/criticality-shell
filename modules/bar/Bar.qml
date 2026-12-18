@@ -72,6 +72,19 @@ Item {
     }
     readonly property bool tight: height > 0 && taken(true) + gaps * minGap > room
     readonly property real over: taken(false) + gaps * gap - room
+    // Then the entries that can be drawn smaller (`maxLength`: the SCRAM
+    // button) are given what the rest leave, at the least gaps: so the
+    // spacer goes first, then the gaps, then the clock's date, then these.
+    // What they take themselves is left out, so it can't chase itself.
+    function lengthFor(skip: Item): real {
+        let length = 0;
+        for (let i = 0; i < entries.count; i++) {
+            const e = entries.itemAt(i);
+            if (e && e !== skip && e.fitted && !e.fills)
+                length += e.length;
+        }
+        return room - length - gaps * minGap;
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -107,6 +120,13 @@ Item {
                     target: entry.item
                     property: "tight"
                     value: root.tight
+                }
+
+                Binding {
+                    when: entry.modelData === "power" && root.height > 0
+                    target: entry.item
+                    property: "maxLength"
+                    value: root.lengthFor(entry)
                 }
 
                 Binding {

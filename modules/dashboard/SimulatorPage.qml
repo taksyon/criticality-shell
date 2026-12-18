@@ -244,6 +244,9 @@ Item {
                         SimWindow {
                             required property var modelData
 
+                            // the five across share what the keys leave
+                            width: Math.min(implicitWidth, Math.floor((root.inner - Tokens.s(14) - simKeys.width - wins.spacing * (wins.columns - 1)) / wins.columns))
+
                             text: modelData[0]
                             on: modelData[1]
                             colour: modelData[2]
@@ -255,11 +258,16 @@ Item {
                 }
 
                 Grid {
+                    id: simKeys
+
+                    // the four keys share one width: the widest legend's
+                    readonly property real keyWidth: Math.max(Tokens.s(78), ...Array.from(children).map(c => c.implicitWidth ?? 0))
+
                     columns: 2
                     spacing: Tokens.s(6)
 
                     Key {
-                        width: Tokens.s(78)
+                        width: simKeys.keyWidth
                         text: root.running ? "SCRAM" : "START"
                         lamp: root.running ? Colours.accent : Colours.coolant
                         led: true
@@ -275,7 +283,7 @@ Item {
                         }
                     }
                     Key {
-                        width: Tokens.s(78)
+                        width: simKeys.keyWidth
                         text: "ACK"
                         onClicked: {
                             Sounds.play("ack");
@@ -287,7 +295,7 @@ Item {
                         }
                     }
                     Key {
-                        width: Tokens.s(78)
+                        width: simKeys.keyWidth
                         text: "PUMP RST"
                         enabled: root.running && root.faults["PUMP TRIP"] !== undefined
                         onClicked: {
@@ -296,7 +304,7 @@ Item {
                         }
                     }
                     Key {
-                        width: Tokens.s(78)
+                        width: simKeys.keyWidth
                         text: "RECAL"
                         enabled: root.running && root.faults["SENSOR DRIFT"] !== undefined
                         onClicked: {

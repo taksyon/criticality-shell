@@ -52,6 +52,7 @@ T.SpinBox {
 
     contentItem: Item {
         TextInput {
+            TextScroll {}
             id: input
 
             anchors.left: parent.left

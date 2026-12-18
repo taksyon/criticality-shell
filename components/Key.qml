@@ -26,10 +26,14 @@ Item {
     readonly property real skirt: Tokens.s(3)
     readonly property real travel: !enabled ? 0 : pressed ? skirt : (latch && lit) ? Math.round(skirt * 2 / 3) : 0
 
+    readonly property bool both: icon.length > 0 && text.length > 0
+    readonly property real glyphGap: Tokens.s(6)
+
     signal clicked
 
-    implicitWidth: Tokens.s(48)
-    implicitHeight: Tokens.s(40)
+    // a text key is as wide and tall as its legend needs, at any font scale
+    implicitWidth: text.length > 0 ? Math.max(Tokens.s(48), Math.ceil(legend.implicitWidth) + Tokens.s(16) + (both ? glyph.width + glyphGap : 0)) : Tokens.s(48)
+    implicitHeight: text.length > 0 ? Math.max(Tokens.s(40), Math.ceil(legend.implicitHeight) + Tokens.s(14) + skirt) : Tokens.s(40)
     opacity: enabled ? 1 : 0.35
 
     // the skirt the cap sits on
@@ -76,8 +80,12 @@ Item {
         }
 
         Icon {
+            id: glyph
+
             anchors.centerIn: parent
             anchors.verticalCenterOffset: root.led ? 2 : 0
+            // with a legend too: the two side by side, centred together
+            anchors.horizontalCenterOffset: root.both ? -(legend.width + root.glyphGap) / 2 : 0
             visible: root.icon.length > 0
             text: root.icon
             size: root.iconSize
@@ -86,8 +94,16 @@ Item {
         }
 
         Txt {
+            id: legend
+
             anchors.centerIn: parent
             anchors.verticalCenterOffset: root.led ? 2 : 0
+            anchors.horizontalCenterOffset: root.both ? (glyph.width + root.glyphGap) / 2 : 0
+            // a key set narrower than its legend: elided inside the cap,
+            // not spilling over its edges
+            width: Math.min(implicitWidth, Math.max(0, cap.width - Tokens.s(6) - (root.both ? glyph.width + root.glyphGap : 0)))
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignHCenter
             visible: root.text.length > 0
             text: root.text
             label: true

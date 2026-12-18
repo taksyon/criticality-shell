@@ -36,7 +36,8 @@ Item {
     // 0 in the frame .. 1 up; driven by `Drive`, never bound
     property real reveal: 0
     readonly property real bodyWidth: content.implicitWidth + gap * 2
-    readonly property real bodyHeight: content.implicitHeight + gap * 2
+    // no taller than the screen leaves above the frame
+    readonly property real bodyHeight: Math.min(content.implicitHeight + gap * 2, frameEdge - Tokens.s(24))
 
     // the clock for the record timer and keep-awake countdown
     property real now: Date.now()
@@ -254,626 +255,638 @@ Item {
                 accent: Colours.coolant
             }
 
-            Column {
-                id: content
-
+            // taller than the screen (a large font scale on a short
+            // screen): the plate stops at the top and its rows scroll
+            Flickable {
                 x: root.gusset + root.gap
                 y: root.gap
-                spacing: Tokens.s(8)
+                width: content.implicitWidth
+                height: root.bodyHeight - root.gap * 2
+                contentWidth: content.implicitWidth
+                contentHeight: content.implicitHeight
+                clip: contentHeight > height
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
 
-                Item {
-                    width: root.rowWidth
-                    height: gear.height
+                Column {
+                    id: content
 
-                    Row {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.s(8)
-
-                        Txt {
-                            text: "CONTROL"
-                            label: true
-                            color: Colours.text
-                            font.letterSpacing: Tokens.font.trackingWide
-                        }
-                        Txt {
-                            text: "AUX BUS"
-                            label: true
-                            color: Colours.engraving
-                        }
-                    }
-                    // the settings window (modules/settings)
-                    Key {
-                        id: gear
-
-                        anchors.right: parent.right
-                        width: Tokens.s(34)
-                        height: Tokens.s(28)
-                        cut: Tokens.s(4)
-                        icon: "settings"
-                        iconSize: 16
-                        onClicked: {
-                            root.close();
-                            ShellState.settingsOpen = true;
-                        }
-                    }
-                }
-
-                Grid {
-                    columns: 2
                     spacing: Tokens.s(8)
 
-                    LeverSwitch {
-                        icon: Network.wifiEnabled ? "wifi" : "wifi_off"
-                        label: "WI-FI"
-                        checked: Network.wifiEnabled
-                        onText: (Network.activeWifi?.name ?? "NO LINK").toUpperCase().slice(0, 14)
-                        onToggled: c => Network.setWifiEnabled(c)
-                    }
-                    LeverSwitch {
-                        visible: Network.vpns.length > 0
-                        icon: checked ? "vpn_lock" : "vpn_key_off"
-                        label: "VPN"
-                        checked: Network.vpnUp
-                        busy: Network.vpnBusy
-                        colour: Network.vpnDropped ? Colours.accent : Colours.coolant
-                        onText: Network.vpnName.toUpperCase().slice(0, 14)
-                        offText: Network.vpnDropped ? "DROPPED" : "OFF"
-                        onToggled: c => Network.setVpn(c, "")
-                    }
-                    LeverSwitch {
-                        readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
-                        readonly property int linked: Bluetooth.devices.values.filter(d => d.connected).length
-
-                        enabled: !!adapter
-                        icon: checked ? "bluetooth" : "bluetooth_disabled"
-                        label: "BLUETOOTH"
-                        checked: !!adapter?.enabled
-                        onText: linked > 0 ? linked + " LINKED" : "ON"
-                        onToggled: c => Radios.setBluetooth(c)
-                    }
-                    LeverSwitch {
-                        icon: checked ? "mic" : "mic_off"
-                        label: "MICROPHONE"
-                        checked: !Audio.sourceMuted
-                        onText: "LIVE"
-                        offText: "MUTED"
-                        onToggled: Audio.toggleSourceMute()
-                    }
-                    LeverSwitch {
-                        icon: "flight"
-                        label: "AIRPLANE"
-                        checked: radios.silent
-                        colour: Colours.hazard
-                        onText: "RADIO SILENT"
-                        onToggled: c => radios.set(c)
-                    }
-                }
-
-                // notification popups on or held back (the log keeps them)
-                LeverSwitch {
-                    visible: Notifs.serving
-                    width: root.rowWidth
-                    inline: true
-                    icon: checked ? "notifications_active" : "notifications_off"
-                    label: "ALERTS"
-                    checked: !Notifs.silenced
-                    onText: Notifs.unread > 0 ? Notifs.unread + " UNREAD" : "SOUNDING"
-                    offText: "SILENCED · CRITICAL ONLY"
-                    onToggled: c => Notifs.setSilenced(!c)
-                }
-
-                // a convertible's screen turning with it (services/Tablet)
-                LeverSwitch {
-                    visible: Tablet.enabled && Tablet.hasAccel
-                    width: root.rowWidth
-                    inline: true
-                    icon: checked ? "screen_lock_rotation" : "screen_rotation"
-                    label: "ROTATION LOCK"
-                    checked: Tablet.locked
-                    colour: Colours.hazard
-                    onText: "HELD · " + (Tablet.orientation || "normal").toUpperCase()
-                    offText: Config.tablet.autoRotate === "always" || Tablet.tabletMode ? "TURNS WITH THE MACHINE" : "TURNS IN TABLET MODE"
-                    onToggled: c => Tablet.setLocked(c)
-                }
-
-                // no accelerometer to turn it: the screen is turned by hand
-                // while folded into tablet mode
-                Item {
-                    visible: Tablet.enabled && !Tablet.hasAccel && Tablet.tabletMode && Tablet.output !== ""
-                    width: root.rowWidth
-                    height: Tokens.s(48)
-
-                    CutBox {
-                        anchors.fill: parent
-                        tl: Tokens.s(8)
-                        br: Tokens.s(8)
-                        color: Colours.plate
-                        borderColor: Colours.edgeStrong
-                    }
-                    Icon {
-                        id: turnIcon
-
-                        x: Tokens.s(14)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "screen_rotation"
-                        size: 22
-                        color: Colours.label
-                    }
-                    Txt {
-                        x: turnIcon.x + turnIcon.width + Tokens.s(12)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "ROTATE"
-                        label: true
-                        color: Colours.text
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.s(6)
-
-                        Key {
-                            width: Tokens.s(40)
-                            height: Tokens.s(30)
-                            icon: "rotate_left"
-                            onClicked: Tablet.turnBy(1)
-                        }
-                        Key {
-                            width: Tokens.s(40)
-                            height: Tokens.s(30)
-                            icon: "screenshot_monitor"
-                            lit: Tablet.turned === 0
-                            onClicked: Tablet.turnTo(0)
-                        }
-                        Key {
-                            width: Tokens.s(40)
-                            height: Tokens.s(30)
-                            icon: "rotate_right"
-                            onClicked: Tablet.turnBy(3)
-                        }
-                    }
-                }
-
-                // ---- record ----
-                Item {
-                    width: root.rowWidth
-                    height: Tokens.s(60)
-
-                    CutBox {
-                        anchors.fill: parent
-                        tl: Tokens.s(8)
-                        br: Tokens.s(8)
-                        color: Recorder.running ? Colours.lampFill(Colours.accent) : Colours.plate
-                        borderColor: Recorder.running ? Colours.alpha(Colours.accent, 0.6) : Colours.edgeStrong
-                    }
-
-                    // the record key: a red cap in a bezel
                     Item {
-                        id: recKey
+                        width: root.rowWidth
+                        height: gear.height
 
-                        x: Tokens.s(12)
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Tokens.s(40)
-                        height: Tokens.s(40)
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Tokens.s(8)
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: Colours.crust
-                            border.color: recMouse.containsMouse ? Colours.overlay1 : Colours.edgeStrong
-                            border.width: 1
+                            Txt {
+                                text: "CONTROL"
+                                label: true
+                                color: Colours.text
+                                font.letterSpacing: Tokens.font.trackingWide
+                            }
+                            Txt {
+                                text: "AUX BUS"
+                                label: true
+                                color: Colours.engraving
+                            }
                         }
-                        Rectangle {
-                            anchors.centerIn: parent
-                            // a square stop while recording, a round cap to start
-                            width: Recorder.running ? Tokens.s(14) : Tokens.s(22)
-                            height: width
-                            radius: Recorder.running ? 2 : width / 2
-                            color: Colours.accent
-                            opacity: recMouse.pressed ? 0.7 : 1
-                        }
-                        MouseArea {
-                            id: recMouse
+                        // the settings window (modules/settings)
+                        Key {
+                            id: gear
 
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            anchors.right: parent.right
+                            width: Tokens.s(34)
+                            height: Tokens.s(28)
+                            cut: Tokens.s(4)
+                            icon: "settings"
+                            iconSize: 16
                             onClicked: {
-                                if (!Recorder.running && Recorder.region)
-                                    root.close();
-                                Recorder.toggle();
+                                root.close();
+                                ShellState.settingsOpen = true;
                             }
                         }
                     }
-                    Column {
-                        x: recKey.x + recKey.width + Tokens.s(12)
-                        anchors.verticalCenter: parent.verticalCenter
-                        // up to the option keys: the text at 1.1 needs it
-                        width: recOptions.x - x - 2
-                        spacing: Tokens.s(4)
 
-                        Txt {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: Recorder.recording ? "RECORDING" : Recorder.running ? "PICK A REGION" : "RECORD SCREEN"
-                            label: true
-                            color: Recorder.running ? Colours.accent : Colours.text
-                            font.pixelSize: Tokens.font.tiny
-                        }
-                        Txt {
-                            readonly property int secs: Recorder.recording ? Math.max(0, Math.floor((root.now - Recorder.startedAt) / 1000)) : 0
+                    Grid {
+                        columns: 2
+                        spacing: Tokens.s(8)
 
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: Recorder.recording ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : Recorder.region ? "REGION" : "FOCUSED SCREEN"
-                            color: Recorder.recording ? Colours.bright : Colours.engraving
-                            font.pixelSize: Tokens.font.small
-                            font.weight: Font.Bold
+                        LeverSwitch {
+                            icon: Network.wifiEnabled ? "wifi" : "wifi_off"
+                            label: "WI-FI"
+                            checked: Network.wifiEnabled
+                            onText: (Network.activeWifi?.name ?? "NO LINK").toUpperCase().slice(0, 14)
+                            onToggled: c => Network.setWifiEnabled(c)
                         }
-                    }
-                    Row {
-                        id: recOptions
+                        LeverSwitch {
+                            visible: Network.vpns.length > 0
+                            icon: checked ? "vpn_lock" : "vpn_key_off"
+                            label: "VPN"
+                            checked: Network.vpnUp
+                            busy: Network.vpnBusy
+                            colour: Network.vpnDropped ? Colours.accent : Colours.coolant
+                            onText: Network.vpnName.toUpperCase().slice(0, 14)
+                            offText: Network.vpnDropped ? "DROPPED" : "OFF"
+                            onToggled: c => Network.setVpn(c, "")
+                        }
+                        LeverSwitch {
+                            readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+                            readonly property int linked: Bluetooth.devices.values.filter(d => d.connected).length
 
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.s(6)
-
-                        Key {
-                            width: Tokens.s(44)
-                            height: Tokens.s(38)
-                            icon: "crop"
-                            iconSize: 18
-                            latch: true
-                            lit: Recorder.region
-                            enabled: !Recorder.running
-                            onClicked: Recorder.region = !Recorder.region
+                            enabled: !!adapter
+                            icon: checked ? "bluetooth" : "bluetooth_disabled"
+                            label: "BLUETOOTH"
+                            checked: !!adapter?.enabled
+                            onText: linked > 0 ? linked + " LINKED" : "ON"
+                            onToggled: c => Radios.setBluetooth(c)
                         }
-                        Key {
-                            width: Tokens.s(44)
-                            height: Tokens.s(38)
-                            icon: Recorder.sound ? "volume_up" : "volume_off"
-                            iconSize: 18
-                            latch: true
-                            lit: Recorder.sound
-                            enabled: !Recorder.running
-                            onClicked: Recorder.sound = !Recorder.sound
+                        LeverSwitch {
+                            icon: checked ? "mic" : "mic_off"
+                            label: "MICROPHONE"
+                            checked: !Audio.sourceMuted
+                            onText: "LIVE"
+                            offText: "MUTED"
+                            onToggled: Audio.toggleSourceMute()
                         }
-                        Key {
-                            width: Tokens.s(44)
-                            height: Tokens.s(38)
-                            icon: Recorder.mic ? "mic" : "mic_off"
-                            iconSize: 18
-                            latch: true
-                            lit: Recorder.mic
-                            enabled: !Recorder.running
-                            onClicked: Recorder.mic = !Recorder.mic
+                        LeverSwitch {
+                            icon: "flight"
+                            label: "AIRPLANE"
+                            checked: radios.silent
+                            colour: Colours.hazard
+                            onText: "RADIO SILENT"
+                            onToggled: c => radios.set(c)
                         }
                     }
-                }
 
-                // ---- keep awake: a drop-down of how long ----
-                Item {
-                    id: awake
-
-                    property bool expanded: false
-                    // the bar that is always there; the choices hang under it
-                    readonly property real head: Tokens.s(48)
-
-                    width: root.rowWidth
-                    height: head + (expanded ? choices.height + Tokens.s(8) : 0)
-                    clip: true
-
-                    Behavior on height {
-                        Anim { duration: Tokens.anim.fast }
+                    // notification popups on or held back (the log keeps them)
+                    LeverSwitch {
+                        visible: Notifs.serving
+                        width: root.rowWidth
+                        inline: true
+                        icon: checked ? "notifications_active" : "notifications_off"
+                        label: "ALERTS"
+                        checked: !Notifs.silenced
+                        onText: Notifs.unread > 0 ? Notifs.unread + " UNREAD" : "SOUNDING"
+                        offText: "SILENCED · CRITICAL ONLY"
+                        onToggled: c => Notifs.setSilenced(!c)
                     }
 
-                    CutBox {
-                        width: parent.width
-                        height: awake.head
-                        tl: Tokens.s(8)
-                        br: awake.expanded ? 0 : Tokens.s(8)
-                        color: KeepAwake.active ? Colours.lampFill(Colours.hazard) : awakeMouse.containsMouse ? Colours.plateRaised : Colours.plate
-                        borderColor: KeepAwake.active ? Colours.alpha(Colours.hazard, 0.6) : Colours.edgeStrong
+                    // a convertible's screen turning with it (services/Tablet)
+                    LeverSwitch {
+                        visible: Tablet.enabled && Tablet.hasAccel
+                        width: root.rowWidth
+                        inline: true
+                        icon: checked ? "screen_lock_rotation" : "screen_rotation"
+                        label: "ROTATION LOCK"
+                        checked: Tablet.locked
+                        colour: Colours.hazard
+                        onText: "HELD · " + (Tablet.orientation || "normal").toUpperCase()
+                        offText: Config.tablet.autoRotate === "always" || Tablet.tabletMode ? "TURNS WITH THE MACHINE" : "TURNS IN TABLET MODE"
+                        onToggled: c => Tablet.setLocked(c)
                     }
-                    Icon {
-                        id: awakeIcon
 
-                        x: Tokens.s(14)
-                        y: (awake.head - height) / 2
-                        text: "coffee"
-                        size: 22
-                        fill: KeepAwake.active ? 1 : 0
-                        color: KeepAwake.active ? Colours.hazard : Colours.label
-                    }
-                    Txt {
-                        x: awakeIcon.x + awakeIcon.width + Tokens.s(12)
-                        y: (awake.head - height) / 2
-                        text: "KEEP AWAKE"
-                        label: true
-                        color: KeepAwake.active ? Colours.bright : Colours.text
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(12)
-                        y: (awake.head - height) / 2
-                        spacing: Tokens.s(6)
+                    // no accelerometer to turn it: the screen is turned by hand
+                    // while folded into tablet mode
+                    Item {
+                        visible: Tablet.enabled && !Tablet.hasAccel && Tablet.tabletMode && Tablet.output !== ""
+                        width: root.rowWidth
+                        height: Tokens.s(48)
 
-                        Txt {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: KeepAwake.remaining(root.now)
-                            label: true
-                            color: KeepAwake.active ? Colours.hazard : Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.s(8)
+                            br: Tokens.s(8)
+                            color: Colours.plate
+                            borderColor: Colours.edgeStrong
                         }
                         Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "expand_more"
-                            size: 18
-                            color: Colours.label
-                            rotation: awake.expanded ? 180 : 0
+                            id: turnIcon
 
-                            Behavior on rotation {
-                                Anim { duration: Tokens.anim.fast }
+                            x: Tokens.s(14)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "screen_rotation"
+                            size: 22
+                            color: Colours.label
+                        }
+                        Txt {
+                            x: turnIcon.x + turnIcon.width + Tokens.s(12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "ROTATE"
+                            label: true
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Row {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Tokens.s(6)
+
+                            Key {
+                                width: Tokens.s(40)
+                                height: Tokens.s(30)
+                                icon: "rotate_left"
+                                onClicked: Tablet.turnBy(1)
+                            }
+                            Key {
+                                width: Tokens.s(40)
+                                height: Tokens.s(30)
+                                icon: "screenshot_monitor"
+                                lit: Tablet.turned === 0
+                                onClicked: Tablet.turnTo(0)
+                            }
+                            Key {
+                                width: Tokens.s(40)
+                                height: Tokens.s(30)
+                                icon: "rotate_right"
+                                onClicked: Tablet.turnBy(3)
                             }
                         }
                     }
-                    MouseArea {
-                        id: awakeMouse
 
-                        width: parent.width
-                        height: awake.head
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: awake.expanded = !awake.expanded
-                    }
+                    // ---- record ----
+                    Item {
+                        width: root.rowWidth
+                        height: Tokens.s(60)
 
-                    Row {
-                        id: choices
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.s(8)
+                            br: Tokens.s(8)
+                            color: Recorder.running ? Colours.lampFill(Colours.accent) : Colours.plate
+                            borderColor: Recorder.running ? Colours.alpha(Colours.accent, 0.6) : Colours.edgeStrong
+                        }
 
-                        y: awake.head + Tokens.s(8)
-                        spacing: Tokens.s(6)
+                        // the record key: a red cap in a bezel
+                        Item {
+                            id: recKey
 
-                        Repeater {
-                            model: KeepAwake.choices
+                            x: Tokens.s(12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Tokens.s(40)
+                            height: Tokens.s(40)
 
-                            Key {
-                                required property int modelData
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: Colours.crust
+                                border.color: recMouse.containsMouse ? Colours.overlay1 : Colours.edgeStrong
+                                border.width: 1
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                // a square stop while recording, a round cap to start
+                                width: Recorder.running ? Tokens.s(14) : Tokens.s(22)
+                                height: width
+                                radius: Recorder.running ? 2 : width / 2
+                                color: Colours.accent
+                                opacity: recMouse.pressed ? 0.7 : 1
+                            }
+                            MouseArea {
+                                id: recMouse
 
-                                width: (root.rowWidth - Tokens.s(6) * 5) / 6
-                                height: Tokens.s(32)
-                                text: KeepAwake.label(modelData)
-                                latch: true
-                                lit: KeepAwake.minutes === modelData
-                                lamp: Colours.hazard
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    KeepAwake.set(modelData);
-                                    root.now = Date.now();
-                                    awake.expanded = false;
+                                    if (!Recorder.running && Recorder.region)
+                                        root.close();
+                                    Recorder.toggle();
                                 }
                             }
                         }
-                    }
-                }
-
-                // ---- night light: a drop-down of the mode and the warmth ----
-                Item {
-                    id: night
-
-                    property bool expanded: false
-                    readonly property bool warm: NightLight.warm
-                    readonly property color tint: Colours.peach
-                    readonly property real head: Tokens.s(48)
-
-                    function clock(t: real): string {
-                        return Qt.formatTime(new Date(t), Time.twentyFour ? "HH:mm" : "h:mm AP");
-                    }
-
-                    visible: NightLight.enabled
-                    width: root.rowWidth
-                    height: head + (expanded ? nightBody.height + Tokens.s(8) : 0)
-                    clip: true
-
-                    Behavior on height {
-                        Anim { duration: Tokens.anim.fast }
-                    }
-
-                    CutBox {
-                        width: parent.width
-                        height: night.head
-                        tl: Tokens.s(8)
-                        br: night.expanded ? 0 : Tokens.s(8)
-                        color: night.warm ? Colours.lampFill(night.tint) : nightMouse.containsMouse ? Colours.plateRaised : Colours.plate
-                        borderColor: night.warm ? Colours.alpha(night.tint, 0.6) : Colours.edgeStrong
-                    }
-                    Icon {
-                        id: nightIcon
-
-                        x: Tokens.s(14)
-                        y: (night.head - height) / 2
-                        text: "nightlight"
-                        size: 22
-                        fill: night.warm ? 1 : 0
-                        color: night.warm ? night.tint : Colours.label
-                    }
-                    Txt {
-                        x: nightIcon.x + nightIcon.width + Tokens.s(12)
-                        y: (night.head - height) / 2
-                        text: "NIGHT LIGHT"
-                        label: true
-                        color: night.warm ? Colours.bright : Colours.text
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(12)
-                        y: (night.head - height) / 2
-                        spacing: Tokens.s(6)
-
-                        Txt {
+                        Column {
+                            x: recKey.x + recKey.width + Tokens.s(12)
                             anchors.verticalCenter: parent.verticalCenter
-                            // AUTO and what it is at, or a hold and when it ends
-                            text: NightLight.mode === "auto" ? (night.warm ? "AUTO · " + NightLight.temperature + "K" : "AUTO") : (NightLight.mode === "on" ? "ON" : "OFF") + " TILL " + night.clock(NightLight.holdUntil)
-                            label: true
-                            color: night.warm ? night.tint : Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
+                            // up to the option keys: the text at 1.1 needs it
+                            width: recOptions.x - x - 2
+                            spacing: Tokens.s(4)
+
+                            Txt {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: Recorder.recording ? "RECORDING" : Recorder.running ? "PICK A REGION" : "RECORD SCREEN"
+                                label: true
+                                color: Recorder.running ? Colours.accent : Colours.text
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Txt {
+                                readonly property int secs: Recorder.recording ? Math.max(0, Math.floor((root.now - Recorder.startedAt) / 1000)) : 0
+
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: Recorder.recording ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : Recorder.region ? "REGION" : "FOCUSED SCREEN"
+                                color: Recorder.recording ? Colours.bright : Colours.engraving
+                                font.pixelSize: Tokens.font.small
+                                font.weight: Font.Bold
+                            }
                         }
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "expand_more"
-                            size: 18
-                            color: Colours.label
-                            rotation: night.expanded ? 180 : 0
+                        Row {
+                            id: recOptions
 
-                            Behavior on rotation {
-                                Anim { duration: Tokens.anim.fast }
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Tokens.s(6)
+
+                            Key {
+                                width: Tokens.s(44)
+                                height: Tokens.s(38)
+                                icon: "crop"
+                                iconSize: 18
+                                latch: true
+                                lit: Recorder.region
+                                enabled: !Recorder.running
+                                onClicked: Recorder.region = !Recorder.region
+                            }
+                            Key {
+                                width: Tokens.s(44)
+                                height: Tokens.s(38)
+                                icon: Recorder.sound ? "volume_up" : "volume_off"
+                                iconSize: 18
+                                latch: true
+                                lit: Recorder.sound
+                                enabled: !Recorder.running
+                                onClicked: Recorder.sound = !Recorder.sound
+                            }
+                            Key {
+                                width: Tokens.s(44)
+                                height: Tokens.s(38)
+                                icon: Recorder.mic ? "mic" : "mic_off"
+                                iconSize: 18
+                                latch: true
+                                lit: Recorder.mic
+                                enabled: !Recorder.running
+                                onClicked: Recorder.mic = !Recorder.mic
                             }
                         }
                     }
-                    MouseArea {
-                        id: nightMouse
 
-                        width: parent.width
-                        height: night.head
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: night.expanded = !night.expanded
-                    }
+                    // ---- keep awake: a drop-down of how long ----
+                    Item {
+                        id: awake
 
-                    Column {
-                        id: nightBody
+                        property bool expanded: false
+                        // the bar that is always there; the choices hang under it
+                        readonly property real head: Tokens.s(48)
 
-                        y: night.head + Tokens.s(8)
-                        width: parent.width
-                        spacing: Tokens.s(8)
+                        width: root.rowWidth
+                        height: head + (expanded ? choices.height + Tokens.s(8) : 0)
+                        clip: true
 
-                        // AUTO follows the sun; ON and OFF hold till it next turns
+                        Behavior on height {
+                            Anim { duration: Tokens.anim.fast }
+                        }
+
+                        CutBox {
+                            width: parent.width
+                            height: awake.head
+                            tl: Tokens.s(8)
+                            br: awake.expanded ? 0 : Tokens.s(8)
+                            color: KeepAwake.active ? Colours.lampFill(Colours.hazard) : awakeMouse.containsMouse ? Colours.plateRaised : Colours.plate
+                            borderColor: KeepAwake.active ? Colours.alpha(Colours.hazard, 0.6) : Colours.edgeStrong
+                        }
+                        Icon {
+                            id: awakeIcon
+
+                            x: Tokens.s(14)
+                            y: (awake.head - height) / 2
+                            text: "coffee"
+                            size: 22
+                            fill: KeepAwake.active ? 1 : 0
+                            color: KeepAwake.active ? Colours.hazard : Colours.label
+                        }
+                        Txt {
+                            x: awakeIcon.x + awakeIcon.width + Tokens.s(12)
+                            y: (awake.head - height) / 2
+                            text: "KEEP AWAKE"
+                            label: true
+                            color: KeepAwake.active ? Colours.bright : Colours.text
+                            font.pixelSize: Tokens.font.tiny
+                        }
                         Row {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(12)
+                            y: (awake.head - height) / 2
+                            spacing: Tokens.s(6)
+
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: KeepAwake.remaining(root.now)
+                                label: true
+                                color: KeepAwake.active ? Colours.hazard : Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "expand_more"
+                                size: 18
+                                color: Colours.label
+                                rotation: awake.expanded ? 180 : 0
+
+                                Behavior on rotation {
+                                    Anim { duration: Tokens.anim.fast }
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: awakeMouse
+
+                            width: parent.width
+                            height: awake.head
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: awake.expanded = !awake.expanded
+                        }
+
+                        Row {
+                            id: choices
+
+                            y: awake.head + Tokens.s(8)
                             spacing: Tokens.s(6)
 
                             Repeater {
-                                model: [["auto", "AUTO"], ["on", "ON"], ["off", "OFF"]]
+                                model: KeepAwake.choices
 
                                 Key {
-                                    required property var modelData
+                                    required property int modelData
 
-                                    width: (root.rowWidth - Tokens.s(6) * 2) / 3
+                                    width: (root.rowWidth - Tokens.s(6) * 5) / 6
                                     height: Tokens.s(32)
-                                    text: modelData[1]
+                                    text: KeepAwake.label(modelData)
                                     latch: true
-                                    lit: NightLight.mode === modelData[0]
-                                    lamp: night.tint
-                                    onClicked: NightLight.setMode(modelData[0])
+                                    lit: KeepAwake.minutes === modelData
+                                    lamp: Colours.hazard
+                                    onClicked: {
+                                        KeepAwake.set(modelData);
+                                        root.now = Date.now();
+                                        awake.expanded = false;
+                                    }
                                 }
                             }
                         }
-                        // the night's warmth: further right is warmer
+                    }
+
+                    // ---- night light: a drop-down of the mode and the warmth ----
+                    Item {
+                        id: night
+
+                        property bool expanded: false
+                        readonly property bool warm: NightLight.warm
+                        readonly property color tint: Colours.peach
+                        readonly property real head: Tokens.s(48)
+
+                        function clock(t: real): string {
+                            return Qt.formatTime(new Date(t), Time.twentyFour ? "HH:mm" : "h:mm AP");
+                        }
+
+                        visible: NightLight.enabled
+                        width: root.rowWidth
+                        height: head + (expanded ? nightBody.height + Tokens.s(8) : 0)
+                        clip: true
+
+                        Behavior on height {
+                            Anim { duration: Tokens.anim.fast }
+                        }
+
+                        CutBox {
+                            width: parent.width
+                            height: night.head
+                            tl: Tokens.s(8)
+                            br: night.expanded ? 0 : Tokens.s(8)
+                            color: night.warm ? Colours.lampFill(night.tint) : nightMouse.containsMouse ? Colours.plateRaised : Colours.plate
+                            borderColor: night.warm ? Colours.alpha(night.tint, 0.6) : Colours.edgeStrong
+                        }
+                        Icon {
+                            id: nightIcon
+
+                            x: Tokens.s(14)
+                            y: (night.head - height) / 2
+                            text: "nightlight"
+                            size: 22
+                            fill: night.warm ? 1 : 0
+                            color: night.warm ? night.tint : Colours.label
+                        }
+                        Txt {
+                            x: nightIcon.x + nightIcon.width + Tokens.s(12)
+                            y: (night.head - height) / 2
+                            text: "NIGHT LIGHT"
+                            label: true
+                            color: night.warm ? Colours.bright : Colours.text
+                            font.pixelSize: Tokens.font.tiny
+                        }
                         Row {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(12)
+                            y: (night.head - height) / 2
+                            spacing: Tokens.s(6)
+
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                // AUTO and what it is at, or a hold and when it ends
+                                text: NightLight.mode === "auto" ? (night.warm ? "AUTO · " + NightLight.temperature + "K" : "AUTO") : (NightLight.mode === "on" ? "ON" : "OFF") + " TILL " + night.clock(NightLight.holdUntil)
+                                label: true
+                                color: night.warm ? night.tint : Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "expand_more"
+                                size: 18
+                                color: Colours.label
+                                rotation: night.expanded ? 180 : 0
+
+                                Behavior on rotation {
+                                    Anim { duration: Tokens.anim.fast }
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: nightMouse
+
+                            width: parent.width
+                            height: night.head
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: night.expanded = !night.expanded
+                        }
+
+                        Column {
+                            id: nightBody
+
+                            y: night.head + Tokens.s(8)
+                            width: parent.width
+                            spacing: Tokens.s(8)
+
+                            // AUTO follows the sun; ON and OFF hold till it next turns
+                            Row {
+                                spacing: Tokens.s(6)
+
+                                Repeater {
+                                    model: [["auto", "AUTO"], ["on", "ON"], ["off", "OFF"]]
+
+                                    Key {
+                                        required property var modelData
+
+                                        width: (root.rowWidth - Tokens.s(6) * 2) / 3
+                                        height: Tokens.s(32)
+                                        text: modelData[1]
+                                        latch: true
+                                        lit: NightLight.mode === modelData[0]
+                                        lamp: night.tint
+                                        onClicked: NightLight.setMode(modelData[0])
+                                    }
+                                }
+                            }
+                            // the night's warmth: further right is warmer
+                            Row {
+                                spacing: Tokens.s(10)
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "thermostat"
+                                    size: 20
+                                    color: Colours.label
+                                }
+                                RodBar {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - kelvin.width
+                                    height: Tokens.s(14)
+                                    cells: 30
+                                    interactive: true
+                                    marker: true
+                                    step: 0.02
+                                    value: (NightLight.day - NightLight.night) / Math.max(1, NightLight.day - 1500)
+                                    colour: night.tint
+                                    onMoved: v => NightLight.setNight(NightLight.day - v * (NightLight.day - 1500))
+                                }
+                                Txt {
+                                    id: kelvin
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(Tokens.s(46), implicitWidth)
+                                    horizontalAlignment: Text.AlignRight
+                                    text: NightLight.night + "K"
+                                    label: true
+                                    color: Colours.text
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                            }
+                            // when
+                            Txt {
+                                width: parent.width
+                                text: NightLight.fixed ? "WARM " + Config.nightLight.schedule.replace("-", " – ") : (NightLight.located ? "" : "NO PLACE YET · ") + "SUNRISE " + night.clock(NightLight.sun.rise) + " · SUNSET " + night.clock(NightLight.sun.set)
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    // ---- levels ----
+                    Repeater {
+                        model: Brightness.available ? 2 : 1
+
+                        Row {
+                            id: level
+
+                            required property int index
+                            readonly property bool volume: index === 0
+
                             spacing: Tokens.s(10)
 
                             Icon {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "thermostat"
+                                text: level.volume ? Audio.volumeIcon(Audio.volume, Audio.muted) : "brightness_medium"
                                 size: 20
-                                color: Colours.label
+                                color: level.volume && Audio.muted ? Colours.accent : Colours.label
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: level.volume
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Audio.toggleMute()
+                                }
                             }
                             RodBar {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - kelvin.width
+                                width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - pct.width
                                 height: Tokens.s(14)
                                 cells: 30
                                 interactive: true
                                 marker: true
-                                step: 0.02
-                                value: (NightLight.day - NightLight.night) / Math.max(1, NightLight.day - 1500)
-                                colour: night.tint
-                                onMoved: v => NightLight.setNight(NightLight.day - v * (NightLight.day - 1500))
+                                // volume runs to 150%, the last third in amber
+                                value: level.volume ? Audio.volume / 1.5 : Brightness.value
+                                overFrom: level.volume ? 1 / 1.5 : 1.01
+                                colour: level.volume ? (Audio.muted ? Colours.overlay0 : Colours.coolant) : Colours.hazard
+                                onMoved: v => level.volume ? Audio.setVolume(v * 1.5) : Brightness.set(v)
                             }
                             Txt {
-                                id: kelvin
+                                id: pct
 
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(Tokens.s(46), implicitWidth)
+                                // wide enough for three digits when the text outgrows the UI scale:
+                                // measured on a fixed string, less its trailing tracking, so the rod
+                                // keeps its width as the value moves
+                                width: Math.max(Tokens.s(34), Math.ceil(widest.implicitWidth - font.letterSpacing))
                                 horizontalAlignment: Text.AlignRight
-                                text: NightLight.night + "K"
+                                text: Math.round((level.volume ? Audio.volume : Brightness.value) * 100) + "%"
                                 label: true
                                 color: Colours.text
                                 font.pixelSize: Tokens.font.tiny
-                            }
-                        }
-                        // when
-                        Txt {
-                            width: parent.width
-                            text: NightLight.fixed ? "WARM " + Config.nightLight.schedule.replace("-", " – ") : (NightLight.located ? "" : "NO PLACE YET · ") + "SUNRISE " + night.clock(NightLight.sun.rise) + " · SUNSET " + night.clock(NightLight.sun.set)
-                            label: true
-                            color: Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
 
-                // ---- levels ----
-                Repeater {
-                    model: Brightness.available ? 2 : 1
+                                Txt {
+                                    id: widest
 
-                    Row {
-                        id: level
-
-                        required property int index
-                        readonly property bool volume: index === 0
-
-                        spacing: Tokens.s(10)
-
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: level.volume ? Audio.volumeIcon(Audio.volume, Audio.muted) : "brightness_medium"
-                            size: 20
-                            color: level.volume && Audio.muted ? Colours.accent : Colours.label
-
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: level.volume
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Audio.toggleMute()
-                            }
-                        }
-                        RodBar {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: root.rowWidth - Tokens.s(28) - Tokens.s(18) - pct.width
-                            height: Tokens.s(14)
-                            cells: 30
-                            interactive: true
-                            marker: true
-                            // volume runs to 150%, the last third in amber
-                            value: level.volume ? Audio.volume / 1.5 : Brightness.value
-                            overFrom: level.volume ? 1 / 1.5 : 1.01
-                            colour: level.volume ? (Audio.muted ? Colours.overlay0 : Colours.coolant) : Colours.hazard
-                            onMoved: v => level.volume ? Audio.setVolume(v * 1.5) : Brightness.set(v)
-                        }
-                        Txt {
-                            id: pct
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            // wide enough for three digits when the text outgrows the UI scale:
-                            // measured on a fixed string, less its trailing tracking, so the rod
-                            // keeps its width as the value moves
-                            width: Math.max(Tokens.s(34), Math.ceil(widest.implicitWidth - font.letterSpacing))
-                            horizontalAlignment: Text.AlignRight
-                            text: Math.round((level.volume ? Audio.volume : Brightness.value) * 100) + "%"
-                            label: true
-                            color: Colours.text
-                            font.pixelSize: Tokens.font.tiny
-
-                            Txt {
-                                id: widest
-
-                                visible: false
-                                text: "100%"
-                                label: true
-                                font.pixelSize: Tokens.font.tiny
+                                    visible: false
+                                    text: "100%"
+                                    label: true
+                                    font.pixelSize: Tokens.font.tiny
+                                }
                             }
                         }
                     }

@@ -191,7 +191,8 @@ Item {
     readonly property real contentWidth: Math.max(Tokens.s(60), loader.item?.implicitWidth ?? 0)
     readonly property real contentHeight: Math.max(Tokens.s(40), loader.item?.implicitHeight ?? 0)
     property real bodyWidth: contentWidth + gap * 2
-    property real bodyHeight: contentHeight + gap * 2
+    // no taller than the screen between the frame's edges
+    property real bodyHeight: Math.min(contentHeight + gap * 2, height - thickness * 2 - rounding * 2)
 
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99
@@ -305,60 +306,74 @@ Item {
                 onTicked: root.sample()
             }
 
-            Loader {
-                id: loader
+            // a panel taller than the screen (a large font scale on a
+            // short screen) stops at the frame and scrolls
+            Flickable {
+                id: scroller
 
                 x: root.gap
                 y: root.rounding + root.gap
-                active: root.current !== "" || root.reveal > 0
-                opacity: switching ? 0 : 1
-                property bool switching: false
-                property string shown: ""
+                width: root.contentWidth
+                height: root.bodyHeight - root.gap * 2
+                contentWidth: root.contentWidth
+                contentHeight: root.contentHeight
+                clip: contentHeight > height + 1
+                interactive: contentHeight > height + 1
+                boundsBehavior: Flickable.StopAtBounds
 
-                // each new panel strikes up like a display
-                onLoaded: strike.restart()
+                Loader {
+                    id: loader
 
-                sourceComponent: {
-                    switch (shown) {
-                    case "core":
-                        return coreComp;
-                    case "audio":
-                        return audioComp;
-                    case "network":
-                        return networkComp;
-                    case "bluetooth":
-                        return bluetoothComp;
-                    case "battery":
-                        return batteryComp;
-                    case "clock":
-                        return clockComp;
-                    case "session":
-                        return sessionComp;
-                    case "traymenu":
-                        return trayComp;
-                    case "window":
-                        return windowComp;
-                    case "kblayout":
-                        return kbComp;
-                    case "alarms":
-                        return alarmComp;
-                    case "notifs":
-                        return notifComp;
-                    case "channels":
-                        return channelsComp;
-                    case "updates":
-                        return updatesComp;
-                    case "drives":
-                        return drivesComp;
-                    case "lamps":
-                        return lampsComp;
+                    active: root.current !== "" || root.reveal > 0
+                    opacity: switching ? 0 : 1
+                    property bool switching: false
+                    property string shown: ""
+
+                    // each new panel strikes up like a display
+                    onLoaded: strike.restart()
+
+                    sourceComponent: {
+                        switch (shown) {
+                        case "core":
+                            return coreComp;
+                        case "audio":
+                            return audioComp;
+                        case "network":
+                            return networkComp;
+                        case "bluetooth":
+                            return bluetoothComp;
+                        case "battery":
+                            return batteryComp;
+                        case "clock":
+                            return clockComp;
+                        case "session":
+                            return sessionComp;
+                        case "traymenu":
+                            return trayComp;
+                        case "window":
+                            return windowComp;
+                        case "kblayout":
+                            return kbComp;
+                        case "alarms":
+                            return alarmComp;
+                        case "notifs":
+                            return notifComp;
+                        case "channels":
+                            return channelsComp;
+                        case "updates":
+                            return updatesComp;
+                        case "drives":
+                            return drivesComp;
+                        case "lamps":
+                            return lampsComp;
+                        }
+                        return null;
                     }
-                    return null;
-                }
 
-                Behavior on opacity {
-                    enabled: !strike.running
-                    NumberAnimation { duration: Tokens.anim.fast }
+                    Behavior on opacity {
+                        enabled: !strike.running
+                        NumberAnimation { duration: Tokens.anim.fast }
+                    }
                 }
             }
 

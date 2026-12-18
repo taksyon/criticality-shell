@@ -331,7 +331,7 @@ Item {
 
                 Item {
                     width: parent.width
-                    height: Tokens.s(20)
+                    height: Tokens.s(22)
 
                     Rectangle {
                         width: Tokens.s(3)
@@ -340,11 +340,24 @@ Item {
                     }
                     Txt {
                         x: Tokens.s(12)
+                        // clear of the keys on the right: at a large font
+                        // scale the title steps down rather than run under them
+                        width: Math.max(0, graphKey.x - x - Tokens.s(6))
+                        elide: Text.ElideRight
                         anchors.verticalCenter: parent.verticalCenter
                         text: "CALCULATOR"
                         color: Colours.text
                         font.pixelSize: Tokens.font.body
-                        font.letterSpacing: Tokens.font.trackingWide
+                        // its tracking closes up where the room is short
+                        font.letterSpacing: Math.max(0.5, Math.min(Tokens.font.trackingWide, (width - calcTitle.advanceWidth) / text.length))
+
+                        TextMetrics {
+                            id: calcTitle
+
+                            text: "CALCULATOR"
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.body
+                        }
                     }
                     // the lock: a latching key that keeps the plate out
                     Key {
@@ -373,7 +386,7 @@ Item {
                         anchors.rightMargin: Tokens.s(6)
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: -1
-                        width: Tokens.s(40)
+                        width: Math.max(Tokens.s(40), implicitWidth - Tokens.s(6))
                         height: Tokens.s(22)
                         cut: Tokens.s(4)
                         text: "f(x)"
@@ -389,6 +402,8 @@ Item {
                     }
                     // the graphing calculator, in a window of its own
                     Key {
+                        id: graphKey
+
                         anchors.right: bankKey.left
                         anchors.rightMargin: Tokens.s(6)
                         anchors.verticalCenter: parent.verticalCenter

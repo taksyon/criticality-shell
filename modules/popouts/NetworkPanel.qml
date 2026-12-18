@@ -149,8 +149,9 @@ Panel {
             active: Network.ethernet
         }
 
-        // the VPN: a lamp for its state, a lever for the one picked, and
-        // with more than one profile, the profiles to pick from
+        // the VPN: a lamp and its state over the profile's name, then the
+        // lever on a row of its own, so neither squeezes the other at a
+        // large text size; with more than one profile, the profiles follow
         Divider {
             Layout.fillWidth: true
             visible: Network.vpns.length > 0
@@ -160,42 +161,51 @@ Panel {
             visible: Network.vpns.length > 0
             spacing: Tokens.s(10)
 
+            // icon only and square: the Lamp's own width is the bar's
             Lamp {
+                Layout.preferredWidth: Tokens.s(28)
+                Layout.preferredHeight: Tokens.s(28)
+                Layout.alignment: Qt.AlignTop
                 icon: Network.vpnUp ? "vpn_lock" : "vpn_key_off"
-                text: "VPN"
                 lit: Network.vpnUp || Network.vpnDropped
                 alarm: Network.vpnDropped
                 lampColour: Network.vpnDropped ? Colours.accent : Colours.coolant
             }
-            Column {
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 0
 
                 Txt {
-                    text: Network.vpnDropped ? "CONTAINMENT LOST" : Network.vpnBusy ? "SWITCHING…" : Network.vpnUp ? "CONTAINED" : "OPEN"
+                    Layout.fillWidth: true
+                    text: "VPN  ·  " + (Network.vpnDropped ? "CONTAINMENT LOST" : Network.vpnBusy ? "SWITCHING…" : Network.vpnUp ? "CONTAINED" : "OPEN")
                     color: Network.vpnDropped ? Colours.accent : Network.vpnUp ? Colours.coolant : Colours.engraving
+                    elide: Text.ElideRight
                     font.pixelSize: Tokens.font.small
                     font.weight: Font.Bold
                     font.letterSpacing: Tokens.font.tracking
                 }
                 Txt {
-                    width: parent.width
+                    Layout.fillWidth: true
+                    visible: text.length > 0
                     text: Network.vpnDropped ? Network.vpnDroppedName + " dropped" : Network.vpnName + (Network.vpnActive?.device ? " · " + Network.vpnActive.device : "")
                     elide: Text.ElideRight
                     label: true
                     font.pixelSize: Tokens.font.tiny
                 }
             }
-            LeverSwitch {
-                Layout.preferredWidth: Tokens.s(150)
-                inline: true
-                icon: "vpn_lock"
-                label: "VPN"
-                checked: Network.vpnUp
-                busy: Network.vpnBusy
-                onText: "UP"
-                offText: "DOWN"
-                onToggled: c => Network.setVpn(c, "")
-            }
+        }
+        LeverSwitch {
+            Layout.alignment: Qt.AlignRight
+            Layout.maximumWidth: parent.width
+            visible: Network.vpns.length > 0
+            inline: true
+            icon: "vpn_lock"
+            label: "VPN"
+            checked: Network.vpnUp
+            busy: Network.vpnBusy
+            onText: "UP"
+            offText: "DOWN"
+            onToggled: c => Network.setVpn(c, "")
         }
         Repeater {
             model: Network.vpns.length > 1 ? Network.vpns : []
@@ -312,6 +322,8 @@ Panel {
                                     }
                                     TextInput {
                                         id: keyInput
+
+                                        TextScroll {}
 
                                         anchors.left: keyIcon.right
                                         anchors.leftMargin: Tokens.s(8)

@@ -400,6 +400,7 @@ FloatingWindow {
         border.color: box.activeFocus ? Colours.coolant : Colours.edge
 
         TextInput {
+            TextScroll {}
             id: box
 
             anchors.fill: parent

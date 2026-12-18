@@ -309,6 +309,10 @@ Singleton {
                 property string source: "shell"
                 // 0..1, on top of the output's own volume
                 property real volume: 0.5
+                // playback rate of the shell's sounds: 2 twice as fast, 0.5 half (0.25..4)
+                property real speed: 1
+                // sounds keep step with the strokes: their rate follows appearance.animationSpeed (its inverse) instead of speed
+                property bool followAnimation: false
                 // sounds left out, by name or the start of one: "geiger"
                 // silences geiger-1..3, "toast" every toast. The names are
                 // the files in assets/sounds

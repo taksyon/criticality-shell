@@ -19,7 +19,11 @@ import qs.modules.settings
 // Alt+Left/Right back and forward, Space to pick, Ctrl+A all, Ctrl+C/X/V,
 // F2 rename, Ctrl+Shift+N new folder, Delete to the trash, Shift+Delete
 // for good (held), Ctrl+H hidden files, Ctrl+G grid, Ctrl+L the path,
-// Ctrl+F or just typing to search, Ctrl+T a terminal there.
+// Ctrl+F or just typing to search.
+// The TERMINAL docks under the directories (FilesTerminal.qml): F4, Ctrl+`
+// bring it up and put it away from anywhere in the window (Ctrl+T too,
+// from the panes); it follows the pane keys go to. Ctrl+Shift+T (or a middle click on a
+// folder) opens the launcher's terminal there instead, in a window.
 //   crit-shell ipc call files toggle | open [dir] | close
 Item {
     id: root
@@ -37,6 +41,10 @@ Item {
     property var askPaths: []
 
     function ask(what: string): void {
+        if (what === "terminal") {
+            toggleTerminal();
+            return;
+        }
         askPaths = here.picked;
         if (what !== "mkdir" && askPaths.length === 0)
             return;
@@ -60,6 +68,9 @@ Item {
         else if (asking === "mkdir")
             Files.mkdir(here.path, t);
         unask();
+    }
+    function toggleTerminal(): void {
+        dock.open = !dock.open;
     }
     function unask(): void {
         asking = "";
@@ -242,7 +253,7 @@ Item {
                 SetButton {
                     glyph: "terminal"
                     text: "TERMINAL"
-                    onClicked: Files.terminal(root.here.path)
+                    onClicked: root.toggleTerminal()
                 }
                 SetButton {
                     glyph: root.here.showHidden ? "visibility" : "visibility_off"
@@ -272,7 +283,7 @@ Item {
             x: Tokens.t(20)
             y: header.y + header.height + Tokens.t(16)
             width: Tokens.t(190)
-            height: parent.height - y - prompt.height - Tokens.t(20)
+            height: parent.height - y - prompt.height - dock.height - Tokens.t(20)
             color: Colours.display
             border.color: Colours.displayEdge
             border.width: 1
@@ -400,6 +411,25 @@ Item {
             active: root.activeSide === 1
             onActivated: root.activeSide = 1
             onAsk: what => root.ask(what)
+        }
+
+        // ---- the terminal, docked ------------------------------------------
+        FilesTerminal {
+            id: dock
+
+            x: left.x
+            y: side.y + side.height
+            width: right.x + right.width - x
+            height: implicitHeight
+            directory: root.here.path
+            // the directories keep a few rows at least
+            maxHeight: Math.max(minHeight, parent.height - side.y - prompt.height - Tokens.t(20) - Tokens.t(160))
+            onOpenChanged: if (!open)
+                root.here.focusView()
+        }
+        Shortcut {
+            sequences: ["F4", "Ctrl+`"]
+            onActivated: root.toggleTerminal()
         }
 
         // ---- the prompt: a name to give, or a delete to hold ----------------

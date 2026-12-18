@@ -270,6 +270,7 @@ PanelWindow {
                         font.letterSpacing: 1.5
                     }
                     TextInput {
+                        TextScroll {}
                         id: search
 
                         anchors.left: prompt.right

@@ -371,6 +371,7 @@ Item {
                     }
 
                     TextInput {
+                        TextScroll {}
                         id: search
 
                         anchors.left: prompt.right

@@ -84,7 +84,8 @@ Item {
     readonly property int cellGap: Tokens.s(3)
     readonly property real lampWidth: columns === 2 ? Math.floor((Tokens.bar.inner - cellGap * 3) / 2) : Tokens.bar.inner - cellGap * 2
     // the lamps keep the usual one's proportions as they grow
-    readonly property real lampHeight: wide ? Math.max(Tokens.s(28), Math.round(lampWidth * 28 / 34)) : Tokens.s(28)
+    // capped, so a very wide bar leaves room for the SCRAM below
+    readonly property real lampHeight: wide ? Math.max(Tokens.s(28), Math.min(Tokens.s(38), Math.round(lampWidth * 28 / 34))) : Tokens.s(28)
     readonly property int lampIcon: Math.round(17 * lampHeight / Tokens.s(28))
     // which fixed lamps are fitted, in order; each takes the next slot
     readonly property list<bool> fitted: [alarmsOn, capsOn, numOn, layerOn, kbOn, audioOn || micOn, netOn, vpnOn, btOn, notifsOn, updatesOn, drivesOn]
