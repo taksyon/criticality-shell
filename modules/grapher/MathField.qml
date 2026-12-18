@@ -83,8 +83,9 @@ Item {
             shift = cx - width + pad * 2;
         else if (cx - shift < pad)
             shift = Math.max(0, cx - pad);
-        if (inkW + pad * 2 <= width)
-            shift = 0;
+        // (and no further along than its end; from its start when nobody
+        // is typing in it)
+        shift = activeFocus ? Math.max(0, Math.min(shift, inkW + pad * 2 - width)) : 0;
         blink.restart();
         bar.on = true;
         canvas.requestPaint();
