@@ -25,6 +25,10 @@ Item {
     readonly property real homePpu: Math.max(8, width / 20)
     // the point read off a curve: {px, py, x, y, colour}
     property var trace: null
+    // while the paper is dragged or zoomed it is drawn coarser (a sample
+    // every other pixel, wider cells for F(x, y) = 0), and finely again
+    // once it comes to rest
+    property bool busy: false
 
     signal moved
 
@@ -34,7 +38,13 @@ Item {
         ppu = homePpu;
         moved();
     }
+    // the paper is moving: draw it coarse until it stops
+    function stir(): void {
+        busy = true;
+        settle.restart();
+    }
     function zoom(factor: real, px: real, py: real): void {
+        stir();
         const next = Math.max(1e-4, Math.min(1e7, ppu * factor));
         const ux = toX(px), uy = toY(py);
         ppu = next;
@@ -64,11 +74,24 @@ Item {
 
     onWidthChanged: if (ppu <= 0 && width > 0)
         ppu = homePpu
-    onSheetChanged: canvas.requestPaint()
+    onSheetChanged: {
+        canvas.memo = {};
+        canvas.requestPaint();
+    }
     onLooksChanged: canvas.requestPaint()
     onOxChanged: canvas.requestPaint()
     onOyChanged: canvas.requestPaint()
     onPpuChanged: canvas.requestPaint()
+
+    Timer {
+        id: settle
+
+        interval: 140
+        onTriggered: {
+            root.busy = false;
+            canvas.requestPaint();
+        }
+    }
 
     // the glass the paper is behind: dark in every scheme
     Rectangle {
@@ -112,52 +135,97 @@ Item {
                 return Math.min(n, 60);
             }
 
-            // y = f(x), or x = f(y) with the paper turned: one sample to
-            // the pixel, the pen lifted where the function is undefined
-            // or leaps the whole paper (an asymptote)
-            function curve(ctx: var, line: var, look: var): void {
+            // What each line worked out to last time it was drawn, by its
+            // index: a curve's values and F's grid are kept at points fixed
+            // on the paper (whole multiples of a step in units), so a drag
+            // works out only the strip that comes into view, and the fine
+            // drawing once it stops only the points the coarse one skipped;
+            // a trail's points don't move with the paper at all. Emptied
+            // when the sheet changes.
+            property var memo: ({})
+
+            // y = f(x), or x = f(y) with the paper turned: a sample to the
+            // pixel (every other while it moves), the pen lifted where the
+            // function is undefined or leaps the whole paper (an asymptote)
+            function curve(ctx: var, at: int, line: var, look: var): void {
                 const upright = line.axis === "y";
-                const n = Math.ceil(upright ? width : height);
+                // samples a pixel apart, kept; drawn every step-th of them
+                const step = root.busy ? 2 : 1;
+                const du = 1 / root.ppu;
                 const span = upright ? height : width;
+                const lo = upright ? root.toX(0) : root.toY(height), hi = upright ? root.toX(width) : root.toY(0);
+                const k0 = Math.floor(lo / du / step) * step, k1 = Math.ceil(hi / du / step) * step;
+                const old = memo[at];
+                const same = old && old.fn === line.fn && old.du === du;
+                const kept = new Array(k1 - k0 + 1);
+                if (same) {
+                    const from = Math.max(k0, old.k0), to = Math.min(k1, old.k0 + old.kept.length - 1);
+                    for (let k = from; k <= to; k++)
+                        kept[k - k0] = old.kept[k - old.k0];
+                }
                 const e = env();
+                const values = [];
+                for (let k = k0; k <= k1; k += step) {
+                    let v = kept[k - k0];
+                    if (v === undefined) {
+                        if (upright)
+                            e.x = k * du;
+                        else
+                            e.y = k * du;
+                        v = line.fn(e);
+                        kept[k - k0] = v === undefined ? NaN : v;
+                    }
+                    values.push(v);
+                }
+                memo[at] = {
+                    fn: line.fn,
+                    du: du,
+                    k0: k0,
+                    kept: kept
+                };
                 const strict = line.rel === "<" || line.rel === ">";
                 const fill = line.rel !== "=";
                 // the side an inequality shades: towards the far edge
                 const far = (line.rel === "<" || line.rel === "≤") === upright ? span : 0;
-                const values = [];
-                for (let i = 0; i <= n; i++) {
-                    if (upright)
-                        e.x = root.toX(i);
-                    else
-                        e.y = root.toY(i);
-                    values.push(line.fn(e));
-                }
+                const along = k => upright ? root.fromX(k * du) : root.fromY(k * du);
+                const across = v => Math.max(-1e4, Math.min(1e4, upright ? root.fromY(v) : root.fromX(v)));
+                const point = (q, p) => upright ? [q, p] : [p, q];
                 const many = count(values);
-                for (let k = 0; k < many; k++) {
-                    const pts = [];
-                    for (let i = 0; i <= n; i++) {
-                        const v = kth(values[i], k);
-                        pts.push(isNaN(v) ? NaN : Math.max(-1e4, Math.min(1e4, upright ? root.fromY(v) : root.fromX(v))));
-                    }
+                for (let m = 0; m < many; m++) {
+                    const pts = values.map(v => {
+                        const w = kth(v, m);
+                        return isNaN(w) ? NaN : across(w);
+                    });
                     if (fill) {
+                        // the shading: for each stretch where the curve is,
+                        // one shape from it to the far edge
                         ctx.fillStyle = Qt.alpha(look.colour, 0.16);
-                        for (let i = 0; i <= n; i++) {
-                            const p = pts[i];
-                            if (isNaN(p))
-                                continue;
-                            const a = Math.max(0, Math.min(span, Math.min(p, far))), b = Math.max(0, Math.min(span, Math.max(p, far)));
-                            if (b > a) {
-                                if (upright)
-                                    ctx.fillRect(i, a, 1, b - a);
-                                else
-                                    ctx.fillRect(a, i, b - a, 1);
+                        ctx.beginPath();
+                        let open = -1;
+                        for (let i = 0; i <= pts.length; i++) {
+                            const p = i < pts.length ? pts[i] : NaN;
+                            if (!isNaN(p)) {
+                                const q = along(k0 + i * step), c = Math.max(0, Math.min(span, p));
+                                if (open < 0) {
+                                    const f = point(q, far);
+                                    ctx.moveTo(f[0], f[1]);
+                                    open = q;
+                                }
+                                const t = point(q, c);
+                                ctx.lineTo(t[0], t[1]);
+                            } else if (open >= 0) {
+                                const f = point(along(k0 + (i - 1) * step), far);
+                                ctx.lineTo(f[0], f[1]);
+                                ctx.closePath();
+                                open = -1;
                             }
                         }
+                        ctx.fill();
                     }
                     pen(ctx, look, strict);
                     ctx.beginPath();
                     let down = false, last = 0;
-                    for (let i = 0; i <= n; i++) {
+                    for (let i = 0; i < pts.length; i++) {
                         const p = pts[i];
                         if (isNaN(p)) {
                             down = false;
@@ -165,17 +233,11 @@ Item {
                         }
                         if (down && ((p < 0 && last > span) || (p > span && last < 0)))
                             down = false;
-                        if (upright) {
-                            if (down)
-                                ctx.lineTo(i, p);
-                            else
-                                ctx.moveTo(i, p);
-                        } else {
-                            if (down)
-                                ctx.lineTo(p, i);
-                            else
-                                ctx.moveTo(p, i);
-                        }
+                        const t = point(along(k0 + i * step), p);
+                        if (down)
+                            ctx.lineTo(t[0], t[1]);
+                        else
+                            ctx.moveTo(t[0], t[1]);
                         down = true;
                         last = p;
                     }
@@ -187,19 +249,36 @@ Item {
             // a curve drawn by a letter of its own: (x(t), y(t)), or
             // r(θ) about the origin. `at(u)` gives [x, y], each perhaps a
             // list, or null where the curve isn't
-            function trail(ctx: var, look: var, from: real, to: real, steps: int, at: var): void {
+            function trail(ctx: var, which: int, line: var, look: var, from: real, to: real, steps: int, at: var): void {
                 if (!isFinite(from) || !isFinite(to) || from === to)
                     return;
-                const got = [], flat = [];
-                for (let i = 0; i <= steps; i++) {
-                    const p = at(from + (to - from) * i / steps);
-                    got.push(p);
-                    if (p) {
-                        flat.push(p[0]);
-                        flat.push(p[1]);
+                const old = memo[which];
+                let got, many;
+                if (old && old.line === line && old.from === from && old.to === to && old.steps === steps) {
+                    got = old.got;
+                    many = old.many;
+                } else {
+                    got = [];
+                    const flat = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const p = at(from + (to - from) * i / steps);
+                        got.push(p);
+                        if (p) {
+                            flat.push(p[0]);
+                            flat.push(p[1]);
+                        }
                     }
+                    many = count(flat);
+                    memo[which] = {
+                        line: line,
+                        from: from,
+                        to: to,
+                        steps: steps,
+                        got: got,
+                        many: many
+                    };
                 }
-                const many = count(flat), reach = Math.max(width, height);
+                const reach = Math.max(width, height);
                 pen(ctx, look, false);
                 for (let k = 0; k < many; k++) {
                     ctx.beginPath();
@@ -231,22 +310,63 @@ Item {
             // F(x, y) = 0 by marching squares: F at the corners of a grid
             // of small cells, and in each cell a stroke between the edges
             // it changes sign across
-            function implicit(ctx: var, line: var, look: var): void {
-                const cell = 5;
-                const nx = Math.ceil(width / cell), ny = Math.ceil(height / cell);
-                const e = env();
-                const f = new Array((nx + 1) * (ny + 1));
-                for (let j = 0; j <= ny; j++) {
-                    e.y = root.toY(j * cell);
-                    for (let i = 0; i <= nx; i++) {
-                        e.x = root.toX(i * cell);
-                        const v = line.fn(e);
-                        f[j * (nx + 1) + i] = typeof v === "number" ? v : NaN;
+            function implicit(ctx: var, at: int, line: var, look: var): void {
+                // the grid's corners sit at whole multiples of du on the
+                // paper, 5 px apart, and are kept; while the paper moves
+                // every other one is used (cells of 10). c counts columns
+                // from the left, r rows from the top
+                const fine = 5, step = root.busy ? 2 : 1, cell = fine * step;
+                const du = fine / root.ppu;
+                const i0 = Math.floor(root.toX(0) / du / step) * step, jTop = Math.ceil(root.toY(0) / du / step) * step;
+                const nx = Math.ceil((root.toX(width) / du - i0) / step), ny = Math.ceil((jTop - root.toY(height) / du) / step);
+                const ox = root.fromX(i0 * du), oy = root.fromY(jTop * du);
+                // the kept grid, at the fine spacing, over this view
+                const W = nx * step + 1, H = ny * step + 1;
+                // (and which of its corners are worked out)
+                const kept = new Float64Array(W * H), done = new Uint8Array(W * H);
+                const old = memo[at];
+                if (old && old.fn === line.fn && old.du === du) {
+                    const c0 = Math.max(0, old.i0 - i0), c1 = Math.min(W, old.i0 + old.W - i0);
+                    for (let r = 0; c1 > c0 && r < H; r++) {
+                        const wr = old.jTop - (jTop - r);
+                        if (wr < 0 || wr >= old.H)
+                            continue;
+                        const from = wr * old.W + c0 + i0 - old.i0;
+                        kept.set(old.kept.subarray(from, from + c1 - c0), r * W + c0);
+                        done.set(old.done.subarray(from, from + c1 - c0), r * W + c0);
                     }
                 }
+                const e = env();
+                const f = new Array((nx + 1) * (ny + 1));
+                for (let r = 0; r <= ny; r++) {
+                    e.y = (jTop - r * step) * du;
+                    for (let c = 0; c <= nx; c++) {
+                        const at2 = r * step * W + c * step;
+                        let v = kept[at2];
+                        if (!done[at2]) {
+                            e.x = (i0 + c * step) * du;
+                            const got = line.fn(e);
+                            v = typeof got === "number" ? got : NaN;
+                            kept[at2] = v;
+                            done[at2] = 1;
+                        }
+                        f[r * (nx + 1) + c] = v;
+                    }
+                }
+                memo[at] = {
+                    fn: line.fn,
+                    du: du,
+                    i0: i0,
+                    jTop: jTop,
+                    W: W,
+                    H: H,
+                    kept: kept,
+                    done: done
+                };
                 if (line.rel !== "=") {
                     const below = line.rel === "<" || line.rel === "≤";
                     ctx.fillStyle = Qt.alpha(look.colour, 0.16);
+                    ctx.beginPath();
                     for (let j = 0; j < ny; j++) {
                         let from = -1;
                         for (let i = 0; i <= nx; i++) {
@@ -255,11 +375,12 @@ Item {
                             if (inside && from < 0)
                                 from = i;
                             if (!inside && from >= 0) {
-                                ctx.fillRect(from * cell, j * cell, (i - from) * cell, cell);
+                                ctx.rect(ox + from * cell, oy + j * cell, (i - from) * cell, cell);
                                 from = -1;
                             }
                         }
                     }
+                    ctx.fill();
                 }
                 pen(ctx, look, line.rel === "<" || line.rel === ">");
                 ctx.beginPath();
@@ -278,7 +399,7 @@ Item {
                         const big = Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d)), small = Math.min(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d));
                         if (big > 1e6 * Math.max(1e-9, small) && big > 1e3)
                             continue;
-                        const x = i * cell, y = j * cell;
+                        const x = ox + i * cell, y = oy + j * cell;
                         const top = [x + cut(a, b) * cell, y], right = [x + cell, y + cut(b, c) * cell];
                         const bottom = [x + cut(d, c) * cell, y + cell], left = [x, y + cut(a, d) * cell];
                         const seg = (p, q) => {
@@ -374,14 +495,14 @@ Item {
                         continue;
                     try {
                         if (l.kind === "curve") {
-                            curve(ctx, l, look);
+                            curve(ctx, i, l, look);
                         } else if (l.kind === "def" && l.params.length === 1 && l.params[0] === "x") {
-                            curve(ctx, { axis: "y", rel: "=", fn: l.fn }, look);
+                            curve(ctx, i, { axis: "y", rel: "=", fn: l.fn }, look);
                         } else if (l.kind === "implicit") {
-                            implicit(ctx, l, look);
+                            implicit(ctx, i, l, look);
                         } else if (l.kind === "parametric") {
                             const e = env();
-                            trail(ctx, look, look.from, look.to, 1500, t => {
+                            trail(ctx, i, l, look, look.from, look.to, 1500, t => {
                                 e.t = t;
                                 if (l.ok && isNaN(l.ok(e)))
                                     return null;
@@ -389,7 +510,7 @@ Item {
                             });
                         } else if (l.kind === "polar") {
                             const e = env();
-                            trail(ctx, look, look.from, look.to, Math.min(6000, Math.max(1500, Math.round(Math.abs(look.to - look.from) * 120))), th => {
+                            trail(ctx, i, l, look, look.from, look.to, Math.min(6000, Math.max(1500, Math.round(Math.abs(look.to - look.from) * 120))), th => {
                                 e["θ"] = th;
                                 const r = l.fn(e), c = Math.cos(th), s = Math.sin(th);
                                 return Array.isArray(r) ? [r.map(v => v * c), r.map(v => v * s)] : [r * c, r * s];
@@ -497,6 +618,7 @@ Item {
             }
             onPositionChanged: event => {
                 if (pressed) {
+                    root.stir();
                     root.ox -= (event.x - lastX) / root.ppu;
                     root.oy += (event.y - lastY) / root.ppu;
                     lastX = event.x;

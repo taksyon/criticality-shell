@@ -96,6 +96,7 @@ Item {
 
     Drive {
         target: root
+        sound: "osd"
         open: root.isOpen
         stroke: Tokens.anim.osdStroke
         // a panel's own pair of sounds, not the drawers'

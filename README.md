@@ -1271,6 +1271,13 @@ of the same name in `sounds.directory` to replace one. They are mixed into
 one PipeWire stream, opened at the first sound and paused when it's quiet,
 so they wake the output no more than a notification would.
 
+Some panels share a sound in the bundled set but look for one of their own
+in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,
+`calculator-`, `chrono-` (the timer and stopwatch) and `osd-` (the volume
+and brightness gauges) are played in place of the shared `servo`,
+`panel-out`, `panel-in` and `drawer-in` where that directory has them.
+`sounds.muted` goes by the name played, so muting `"panel"` leaves those.
+
 `sounds.source` says whose sounds you hear. `"shell"` (the default) is the
 panel sounds, and the desktop's own event sounds stand down while the
 shell runs, so a charger or a volume step doesn't sound twice: GTK's are

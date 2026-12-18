@@ -557,6 +557,7 @@ Item {
         id: driver
 
         target: root
+        sound: "launcher"
         open: root.isOpen
         stroke: Tokens.anim.launcherStroke
         kick: kick

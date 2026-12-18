@@ -154,7 +154,7 @@ Singleton {
     // The keys, detents and strokes under the pointer are left out: they
     // come by the hundred and you know what made them.
     property var heard: []
-    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "drop", "lift", "ram", "glitch", "geiger-"]
+    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-"]
 
     function note(name: string): void {
         if (unremarkable.some(u => name.startsWith(u)))
@@ -212,6 +212,11 @@ Singleton {
                 return "nothing yet";
             return root.heard.slice(-Math.max(1, count)).map(h => `${Qt.formatDateTime(new Date(h.at), "HH:mm:ss")}  ${h.name}${h.times > 1 ? " ×" + h.times : ""}${h.own ? "  (your file)" : ""}`).join("\n");
         }
+    }
+
+    // `name` where a sound of that name is kept, else `fallback`
+    function pick(name: string, fallback: string): string {
+        return name && ((own.directory && own.has(name)) || bundled.has(name)) ? name : fallback;
     }
 
     function stop(name: string): void {

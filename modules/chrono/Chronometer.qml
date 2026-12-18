@@ -150,6 +150,7 @@ Item {
 
     Drive {
         target: root
+        sound: "chrono"
         open: root.isOpen
         stroke: Tokens.anim.osdStroke
         soundOut: "panel-out"

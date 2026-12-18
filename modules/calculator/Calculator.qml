@@ -262,6 +262,7 @@ Item {
 
     Drive {
         target: root
+        sound: "calculator"
         open: root.isOpen
         stroke: Tokens.anim.osdStroke
         soundOut: "panel-out"

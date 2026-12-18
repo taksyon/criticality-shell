@@ -23,6 +23,9 @@ Item {
             ram: "ram"
         })[stroke] ?? "slide"
     property string soundIn: "drawer-in"
+    // the panel's own pair, if the sounds directory has them: "<sound>-out"
+    // and "<sound>-in" are played in place of soundOut and soundIn
+    property string sound: ""
     // how loud the way out is, against the sound as made
     property real soundOutGain: 1
     property QtObject kick: null
@@ -56,8 +59,9 @@ Item {
         knocked = false;
         // the sounds are cut to a whole stroke: a short correction is silent
         if (distance > 0.5) {
-            Sounds.stop(open ? soundIn : soundOut);
-            Sounds.move(open ? soundOut : soundIn, open ? soundOutGain : 1);
+            const out = Sounds.pick(sound && sound + "-out", soundOut), back = Sounds.pick(sound && sound + "-in", soundIn);
+            Sounds.stop(open ? back : out);
+            Sounds.move(open ? out : back, open && out === soundOut ? soundOutGain : 1);
         }
         anim.start();
     }
