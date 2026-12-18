@@ -320,13 +320,16 @@ def _(rng):
     return x
 
 
-@sound("drop", "the dashboard dropped from overhead (strokes.drop): off the latch, falling, onto the chock", 0.5)
+@sound("drop", "the dashboard dropped from overhead (strokes.drop): off the latch, run out as a disc tray is, onto the chock", 0.5)
 def _(rng):
     T = STROKES["drop"]
     x = canvas(T + 0.28)
     put(x, click(rng, 600, 3600), 0.0, 0.4)
-    put(x, rub(rng, profile(T, "accel"), lo=(200, 900), hi=(900, 4600)), 0.0, 0.3)
-    put(x, 0.2 * static(rng, T, 16, 1600, 7000) * profile(T, "accel"), 0.0)
+    # the run itself is tray-out's (the motor and its whirr), over this
+    # stroke, without the tray's click at the end: the chock is what it
+    # lands on
+    v = profile(T, "bell")
+    put(x, 0.6 * rub(rng, v, lo=(400, 1500), hi=(1500, 6000)) + 0.6 * static(rng, T, 12, 2000, 9000) * v, 0.0, 0.55)
     put(x, chock(rng), T)
     return x
 

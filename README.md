@@ -1066,6 +1066,13 @@ double click to go back to the origin. Near a curve y = f(x) the pointer
 reads its coordinates off. The sheet and the view are kept in
 `$XDG_STATE_HOME/criticality/grapher.json`.
 
+The folder key in the header opens the shelf. Type a name and press Enter
+(or the save key) to keep the sheet, its styles and its view as
+`Graphs/<name>.json` in your documents folder (`$XDG_DOCUMENTS_DIR`, else
+`~/Documents`); the picture key beside it writes the paper as it stands to
+`Graphs/<name>.png`. The sheets kept are listed underneath, newest first:
+click one to open it in place of the sheet you have.
+
 The mathematics is set in STIX Two Math, which the Nix package brings
 (`CRITICALITY_MATH_FONT` points at `STIXTwoMath-Regular.otf`; elsewhere
 install the font, or the grapher falls back to a slanted serif).

@@ -27,7 +27,10 @@ import "Editor.js" as Editor
 // Enter adds a line, Backspace on an empty one takes it away, Up and Down
 // move between them. The key at a line's end opens how it is drawn: its
 // colour, weight and dashes, the span of t, a slider's ends. The sheet and
-// the view are kept in $XDG_STATE_HOME/criticality/grapher.json.
+// the view are kept in $XDG_STATE_HOME/criticality/grapher.json. The folder
+// key opens the shelf: the sheet kept under a name as a file in the Graphs
+// folder of the documents (and opened from there again), the paper as a
+// picture beside it.
 FloatingWindow {
     id: win
 
@@ -50,6 +53,13 @@ FloatingWindow {
     property var sheet: Maths.sheet([])
     property var looks: []
     property bool loaded: false
+    // the shelf: sheets kept as files, by name
+    readonly property string home: Quickshell.env("HOME") ?? ""
+    readonly property string shelfDir: (Quickshell.env("XDG_DOCUMENTS_DIR") || home + "/Documents") + "/Graphs"
+    property bool shelfOpen: false
+    property string sheetName: ""
+    property var shelved: []
+    property string said: ""
 
     function work(): void {
         const texts = [];
@@ -147,7 +157,7 @@ FloatingWindow {
         return String(Number(v.toFixed(4)));
     }
 
-    function save(): void {
+    function pack(): var {
         const out = [];
         for (let i = 0; i < rows.count; i++) {
             const r = rows.get(i);
@@ -164,14 +174,47 @@ FloatingWindow {
                 tmax: r.tmax
             });
         }
-        store.setText(JSON.stringify({
+        return {
+            name: sheetName,
             rows: out,
             view: {
                 x: plot.ox,
                 y: plot.oy,
                 scale: plot.ppu
             }
-        }) + "\n");
+        };
+    }
+    function save(): void {
+        store.setText(JSON.stringify(pack()) + "\n");
+    }
+    // a name a file can have
+    function clean(name: string): string {
+        return name.replace(/[\/\x00-\x1f]/g, " ").replace(/^\.+/, "").trim() || "graph";
+    }
+    function short(path: string): string {
+        return home !== "" && path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+    }
+    function keepAs(name: string): void {
+        if (writer.running)
+            return;
+        sheetName = clean(name);
+        writer.command = ["sh", "-c", 'mkdir -p -- "$1" && printf "%s\\n" "$3" > "$1/$2.json"', "sh", shelfDir, sheetName, JSON.stringify(pack(), null, 1)];
+        writer.running = true;
+        keep.restart();
+    }
+    function picture(name: string): void {
+        if (painter.running)
+            return;
+        sheetName = clean(name);
+        painter.running = true;
+        keep.restart();
+    }
+    function open(name: string): void {
+        if (reader.running)
+            return;
+        reader.name = name;
+        reader.command = ["cat", "--", `${shelfDir}/${name}.json`];
+        reader.running = true;
     }
     function begin(kept: var): void {
         const had = Array.isArray(kept?.rows) ? kept.rows : [];
@@ -198,6 +241,8 @@ FloatingWindow {
         }
         if (rows.count === 0)
             rows.append(blankRow("", 0));
+        if (typeof kept?.name === "string")
+            sheetName = kept.name;
         const v = kept?.view;
         if (v && isFinite(v.x) && isFinite(v.y) && v.scale > 0) {
             plot.ox = v.x;
@@ -261,6 +306,61 @@ FloatingWindow {
             win.begin(null)
     }
 
+    Process {
+        id: writer
+
+        onExited: code => {
+            win.said = code === 0 ? `kept as ${win.short(win.shelfDir)}/${win.sheetName}.json` : `can't write to ${win.short(win.shelfDir)}`;
+            lister.running = true;
+        }
+    }
+    // the folder first, then the paper as it stands into it
+    Process {
+        id: painter
+
+        command: ["mkdir", "-p", "--", win.shelfDir]
+        onExited: code => {
+            const to = `${win.shelfDir}/${win.sheetName}.png`;
+            const ok = code === 0 && plot.grabToImage(shot => {
+                win.said = shot.saveToFile(to) ? `drawn to ${win.short(to)}` : `can't write ${win.short(to)}`;
+            });
+            if (!ok)
+                win.said = `can't write to ${win.short(win.shelfDir)}`;
+        }
+    }
+    Process {
+        id: lister
+
+        command: ["ls", "-1t", "--", win.shelfDir]
+        stdout: StdioCollector {
+            onStreamFinished: win.shelved = text.split("\n").filter(f => f.endsWith(".json")).map(f => f.slice(0, -5))
+        }
+    }
+    Process {
+        id: reader
+
+        property string name: ""
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let kept = null;
+                try {
+                    kept = JSON.parse(text);
+                } catch (err) {}
+                if (!Array.isArray(kept?.rows)) {
+                    win.said = `${reader.name}.json is not a sheet`;
+                    return;
+                }
+                rows.clear();
+                win.loaded = false;
+                win.begin(kept);
+                win.sheetName = reader.name;
+                win.said = `opened ${reader.name}`;
+                keep.restart();
+            }
+        }
+    }
+
     // a small key in a line's style strip
     component Chip: Rectangle {
         id: chip
@@ -289,7 +389,9 @@ FloatingWindow {
 
         property string value: ""
         property string hint: ""
+        readonly property alias typed: box.text
         signal given(string text)
+        signal entered(string text)
 
         width: Tokens.t(62)
         height: Tokens.t(20)
@@ -314,6 +416,7 @@ FloatingWindow {
             renderType: Text.NativeRendering
             clip: true
             onEditingFinished: field.given(text.trim())
+            onAccepted: field.entered(text.trim())
 
             Txt {
                 visible: box.text === ""
@@ -369,6 +472,16 @@ FloatingWindow {
                 }
                 SetButton {
                     implicitWidth: Tokens.t(36)
+                    glyph: win.shelfOpen ? "folder_open" : "folder"
+                    tip: "Keep the sheet as a file, or open one kept"
+                    onClicked: {
+                        win.shelfOpen = !win.shelfOpen;
+                        if (win.shelfOpen)
+                            lister.running = true;
+                    }
+                }
+                SetButton {
+                    implicitWidth: Tokens.t(36)
                     glyph: "center_focus_weak"
                     tip: "The paper back to the origin"
                     onClicked: plot.home()
@@ -405,10 +518,106 @@ FloatingWindow {
             }
         }
 
+        // the shelf: a name to keep the sheet under, and the sheets kept
+        Column {
+            id: shelf
+
+            visible: win.shelfOpen
+            x: Tokens.t(12)
+            width: parent.width - Tokens.t(24)
+            height: visible ? implicitHeight : 0
+            anchors.top: head.bottom
+            anchors.topMargin: visible ? Tokens.t(10) : 0
+            spacing: Tokens.t(6)
+
+            Row {
+                width: parent.width
+                spacing: Tokens.t(6)
+
+                Field {
+                    id: named
+
+                    width: parent.width - Tokens.t(84)
+                    height: Tokens.t(28)
+                    value: win.sheetName
+                    hint: "a name to keep it under"
+                    onEntered: text => win.keepAs(text)
+                }
+                SetButton {
+                    implicitWidth: Tokens.t(36)
+                    glyph: "save"
+                    tip: "Keep the sheet under this name"
+                    onClicked: win.keepAs(named.typed)
+                }
+                SetButton {
+                    implicitWidth: Tokens.t(36)
+                    glyph: "image"
+                    tip: "The paper as a picture, under this name"
+                    onClicked: win.picture(named.typed)
+                }
+            }
+            Txt {
+                width: parent.width
+                text: win.said !== "" ? win.said : `in ${win.short(win.shelfDir)}`
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+                elide: Text.ElideMiddle
+            }
+            ListView {
+                width: parent.width
+                height: Math.min(contentHeight, Tokens.t(22) * 5)
+                visible: count > 0
+                clip: true
+                model: win.shelved
+                boundsBehavior: Flickable.StopAtBounds
+                T.ScrollBar.vertical: SetScrollBar {}
+
+                delegate: Rectangle {
+                    id: kept
+
+                    required property string modelData
+
+                    width: ListView.view.width
+                    height: Tokens.t(22)
+                    color: keptMouse.containsMouse ? Colours.surface1 : "transparent"
+
+                    Icon {
+                        x: Tokens.t(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "show_chart"
+                        size: Tokens.ti(14)
+                        color: kept.modelData === win.sheetName ? Colours.coolant : Colours.engraving
+                    }
+                    Txt {
+                        x: Tokens.t(24)
+                        width: parent.width - Tokens.t(30)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: kept.modelData
+                        color: Colours.text
+                        font.pixelSize: Tokens.font.small
+                        elide: Text.ElideRight
+                    }
+                    MouseArea {
+                        id: keptMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.open(kept.modelData)
+                    }
+                }
+            }
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Colours.edge
+            }
+        }
+
         ListView {
             id: list
 
-            anchors.top: head.bottom
+            anchors.top: shelf.bottom
             anchors.topMargin: Tokens.t(10)
             anchors.bottom: hint.top
             anchors.bottomMargin: Tokens.t(6)
