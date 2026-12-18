@@ -145,7 +145,9 @@ Item {
             "dark-grey": "HOT CELL: GUNMETAL AND CHROME, CORIUM AND CHERENKOV LAMPS",
             "light-grey": "RADIOCHEMISTRY LAB: AGATE GREY, TREFOIL AND HEAVY-WATER INKS",
             "dark-high-contrast": "EMERGENCY LIGHTING: BLACK PLATE, WHITE LEGENDS, 7:1 LAMPS",
-            "light-high-contrast": "SURVEY SHEET: WHITE PLATE, BLACK INK, 7:1 LEGENDS"
+            "light-high-contrast": "SURVEY SHEET: WHITE PLATE, BLACK INK, 7:1 LEGENDS",
+            "dark-sanrio": "SLEEPOVER: PLUM-BLACK PLATE, BOW PINK, CUSTARD AND CLOUD-BLUE LAMPS",
+            "light-sanrio": "STRAWBERRY MILK: PINK PLATE, PLUM INK, RIBBON-RED LEGENDS"
         })
 
     // ":wall paper" -> word "wall", arg "paper"

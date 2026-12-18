@@ -65,7 +65,8 @@ Singleton {
             property JsonObject appearance: JsonObject {
                 // a bundled scheme ("dark", "light", "dark-grey",
                 // "light-grey", "dark-high-contrast",
-                // "light-high-contrast"), or a file: a Caelestia
+                // "light-high-contrast", "dark-sanrio",
+                // "light-sanrio"), or a file: a Caelestia
                 // scheme.json, or a "name hex" list like
                 // assets/scheme/criticality-dark.txt. The launcher's :scheme
                 // picks one too, and that wins until changed there

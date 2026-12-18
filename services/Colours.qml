@@ -29,7 +29,9 @@ Singleton {
             "dark-grey": Quickshell.shellDir + "/assets/scheme/criticality-dark-grey.txt",
             "light-grey": Quickshell.shellDir + "/assets/scheme/criticality-light-grey.txt",
             "dark-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-dark-high-contrast.txt",
-            "light-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-light-high-contrast.txt"
+            "light-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-light-high-contrast.txt",
+            "dark-sanrio": Quickshell.shellDir + "/assets/scheme/criticality-dark-sanrio.txt",
+            "light-sanrio": Quickshell.shellDir + "/assets/scheme/criticality-light-sanrio.txt"
         })
     readonly property string defaultScheme: builtins.dark
     property string picked: ""

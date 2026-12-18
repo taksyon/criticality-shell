@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the grey and high-contrast schemes:
-assets/scheme/criticality-{dark,light}-{grey,high-contrast}.txt.
+"""Generate the grey, high-contrast and sanrio schemes:
+assets/scheme/criticality-{dark,light}-{grey,high-contrast,sanrio}.txt.
 
 Both are painted in real control-panel greys. Their lamps are not the
 default scheme's red, teal and amber lightened or darkened: each grey scheme
@@ -53,6 +53,21 @@ so every gauge still reads the same way.
   light high contrast  "Containment, survey sheet". White plates, black
                        edges and text, lamps deep enough to read like
                        print (6.7:1 or better on white).
+
+  light sanrio  "Strawberry milk". The control room repainted by someone
+                with a bow in her hair: strawberry-milk plates in a
+                whipped-cream frame, ribbon-pink edges, legends in plum
+                ink. The lamps are a sticker sheet, deepened to print:
+                  accent    Ribbon         the red bow, gone raspberry
+                  hazard    Custard        pudding yellow
+                  coolant   Cloud          the sky-blue of a puppy who flies
+                  uranium   Clover         a frog's green
+                  ion       Jolly Roger    the purple of a rival's hood
+                The glass is plum, not black, and lit in candy.
+  dark sanrio   "Sleepover". The same room with the lights off: plum-black
+                plates, lilac edges, pink-white type, and the sticker
+                sheet lit as it is: bow pink, custard, cloud blue, mint
+                and lilac.
 
 Every scheme also has a display: the smoked glass in front of a clock's
 digits, a counter or a chart. It stays dark in every scheme, as it does in
@@ -294,6 +309,94 @@ PALETTES = {
             "blue": "80a8ff",
             "mauve": "d98cff",
         },
+    },
+    "light-sanrio": {
+        "dark": False,
+        "crust": "fff0f5",      # whipped cream: the frame
+        "mantle": "ffe7ef",
+        "base": "ffdce8",       # strawberry milk: the plates
+        "surface0": "fbcddd",
+        "container": "fac8d9",
+        "containerHigh": "f7bdd2",
+        "surface1": "ea97b7",   # ribbon pink: the 1 px edges
+        "surface2": "d26c98",
+        "overlay0": "a04a74",   # plum ink, thinned
+        "overlay1": "92416a",
+        "overlay2": "853961",
+        "subtext0": "722e57",
+        "subtext1": "61254d",
+        "text": "4f1d42",       # plum ink
+        "bright": "36102e",
+        # the sticker sheet, deep enough to print on pink
+        "red": "c4003f",        # Ribbon
+        "maroon": "8f0f3d",
+        "pink": "b5126a",       # Bubblegum
+        "peach": "a8481c",      # Apple pie
+        "yellow": "8a5a00",     # Custard
+        "green": "1f7045",      # Clover
+        "teal": "1565a8",       # Cloud
+        "sky": "205a94",
+        "blue": "4048b8",       # Twin stars
+        "sapphire": "4f58c4",
+        "mauve": "7d35b8",      # Jolly Roger
+        "lavender": "8c4fc4",
+        "rosewater": "96506a",
+        "flamingo": "a8406f",
+        # the display: plum glass in a deeper bezel, lit in candy
+        "display": glass("2b1027", "fff0f5"),
+        "displayEdge": glass("6a2f5a", "fff0f5"),
+        "displayGrid": glass("451b3c", "fff0f5"),
+        "displayText": "ffe6f0",
+        "displayLabel": "dba6c2",
+        "lit": {
+            "red": "ff85b5",
+            "peach": "ffab8f",
+            "yellow": "ffe066",
+            "green": "8ff0b5",
+            "teal": "7fd4ff",
+            "sky": "c4e8ff",
+            "blue": "9aa5ff",
+            "mauve": "d59bff",
+        },
+    },
+    "dark-sanrio": {
+        "dark": True,
+        "crust": "1b0f1c",      # the room with the lights off
+        "mantle": "211323",
+        "base": "29182c",       # plum-black plates
+        "surface0": "332037",
+        "container": "39243e",
+        "containerHigh": "412946",
+        "surface1": "66406b",   # lilac edges
+        "surface2": "8e5c90",
+        "overlay0": "ac7aab",
+        "overlay1": "b888b6",
+        "overlay2": "c396c0",
+        "subtext0": "d6aed0",
+        "subtext1": "e8c7e1",
+        "text": "fde3f1",       # pink-white type
+        "bright": "fff6fa",
+        # the sticker sheet, lit
+        "red": "ff5c9d",        # Ribbon
+        "maroon": "b83a6e",
+        "pink": "ff8fbb",       # Bubblegum
+        "peach": "ffb08a",      # Apple pie
+        "yellow": "ffe27a",     # Custard
+        "green": "8ff0b5",      # Clover, gone mint
+        "teal": "8fd3ff",       # Cloud
+        "sky": "c4e8ff",
+        "blue": "9aa5ff",       # Twin stars
+        "sapphire": "bcc3ff",
+        "mauve": "d59bff",      # Jolly Roger
+        "lavender": "e8c4ff",
+        "rosewater": "ffd6e0",
+        "flamingo": "ffb3cf",
+        "display": "110912",
+        "displayEdge": "8e5c90",
+        "displayGrid": "29182c",
+        "displayText": "ffeaf4",
+        "displayLabel": "b888b6",
+        "lit": {},
     },
 }
 
