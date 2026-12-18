@@ -590,17 +590,20 @@ FloatingWindow {
                 Item {
                     id: heading
 
+                    // too narrow for the title and the page tabs side by
+                    // side: the tabs go on a row of their own under it
+                    readonly property bool stacked: pages.visible && headline.x + headline.implicitWidth + Tokens.t(12) + pages.width + Tokens.t(16) > width
+
                     y: banner.height
                     width: parent.width
-                    height: Tokens.t(44)
+                    height: Tokens.t(44) + (stacked ? pages.height + Tokens.t(4) : 0)
 
                     Txt {
                         id: headline
 
                         x: Tokens.t(18)
-                        height: parent.height
-                        // gives way to the page tabs in a narrow window
-                        width: pages.visible ? Math.min(implicitWidth, Math.max(0, pages.x - x - Tokens.t(12))) : implicitWidth
+                        height: Tokens.t(44)
+                        width: Math.min(implicitWidth, parent.width - x - Tokens.t(16))
                         elide: Text.ElideRight
                         text: desk.all ? "All settings" : desk.searching ? "Found" : desk.here.title
                         label: true
@@ -623,8 +626,8 @@ FloatingWindow {
                         id: pages
 
                         visible: !desk.all && !desk.searching && desk.here.pages.length > 1
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(16)
+                        // (stacked, under the title's left edge)
+                        x: heading.stacked ? Tokens.t(8) : parent.width - width - Tokens.t(16)
                         anchors.bottom: parent.bottom
                         // (worked out from the titles: the template's own
                         // content width follows the width the bar is given)

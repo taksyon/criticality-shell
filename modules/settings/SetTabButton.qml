@@ -29,6 +29,8 @@ T.TabButton {
             spacing: Tokens.t(8)
 
             Icon {
+                id: glyphIcon
+
                 visible: root.glyph !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.glyph
@@ -38,6 +40,9 @@ T.TabButton {
             }
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
+                // down the side, it stops short of the note
+                width: root.vertical ? Math.min(implicitWidth, Math.max(0, root.width - face.x - (glyphIcon.visible ? glyphIcon.width + face.spacing : 0) - (noteText.visible ? noteText.width + Tokens.t(8) * 2 : Tokens.t(8)))) : implicitWidth
+                elide: Text.ElideRight
                 text: root.text
                 label: true
                 color: root.checked ? Colours.bright : root.hovered ? Colours.text : Colours.label
@@ -47,6 +52,8 @@ T.TabButton {
             }
         }
         Txt {
+            id: noteText
+
             visible: root.vertical && root.note !== ""
             anchors.right: parent.right
             anchors.rightMargin: Tokens.t(8)

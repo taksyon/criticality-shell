@@ -98,7 +98,9 @@ T.ComboBox {
         text: root.editable ? root.editText : root.displayText
         readOnly: !root.editable
         enabled: root.editable
-        autoScroll: root.editable
+        // (scrolled to the cursor only while typing: left, a long name
+        // shows its start, not its tail)
+        autoScroll: root.editable && activeFocus
         inputMethodHints: root.inputMethodHints
         validator: root.validator
         selectByMouse: root.editable
