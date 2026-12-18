@@ -688,11 +688,20 @@ has its name, whether it connects by itself and at what priority, metering,
 a Wi-Fi network's hidden flag and MAC address, and for IPv4 and IPv6 the
 addressing (automatic, fixed, link-local, shared, off), fixed addresses and
 gateway, DNS servers (and whether only those are used) and search domains.
+Those are its COMMON tab; beside it is a tab to each section of the
+profile (CONNECTION, WI-FI, SECURITY, IPV4, IPV6, PROXY, and whatever else
+its kind has: WireGuard, 802.1X, a bridge), holding every setting nmcli
+has there under nmcli's own name (`man nm-settings-nmcli` says what each
+does). A setting nmcli lists choices for is a box of them, in which
+anything else can still be typed; yes or no is a switch; the rest are
+fields, where an empty one clears the setting and a secret stays hidden
+until replaced. A tab counts its unapplied changes, and LIVE shows what
+the connection has now (addresses, routes, DHCP options) to read and copy.
 Changes wait for APPLY, which also brings an active connection up again to
 take them; FORGET, pressed twice, deletes the profile. The header switches
 networking and Wi-Fi, joins a hidden network, and opens
-`nm-connection-editor` (where installed) for what this leaves out: VPNs,
-802.1X, bonds and the like.
+`nm-connection-editor` (where installed), which is still the place to
+make a new VPN, 802.1X or bonded profile.
 
 ## Safety record
 

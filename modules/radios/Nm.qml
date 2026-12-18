@@ -19,6 +19,11 @@ QtObject {
     // the profile the editor shows, read in full (`load`)
     property var detail: null
     property bool busy: actor.running || queue.length > 0
+    // what each of the profile's settings may be set to, where nmcli says
+    // (its own completion): {"ipv4.method": ["auto", "manual", ...]}.
+    // Learnt once for the profile shown.
+    property var choices: ({})
+    property string choicesFor: ""
 
     property var queue: []
 
@@ -68,6 +73,35 @@ QtObject {
         detailReader.uuid = uuid;
         detailReader.command = ["nmcli", "-t", "connection", "show", "uuid", uuid];
         detailReader.running = true;
+    }
+
+    function learn(uuid: string, keys: var): void {
+        if (chooser.running || choicesFor === uuid || keys.length === 0)
+            return;
+        chooser.uuid = uuid;
+        // (in an empty directory: for a setting that is a file, nmcli
+        // completes file names)
+        chooser.command = ["sh", "-c", "d=$(mktemp -d) && cd \"$d\" || exit 1; u=$1; shift; for k; do printf '%s\\t' \"$k\"; nmcli --complete-args connection modify uuid \"$u\" \"$k\" '' 2>/dev/null | tr '\\n' ' '; echo; done; cd /; rmdir \"$d\"", "sh", uuid].concat(keys);
+        chooser.running = true;
+    }
+
+    property Process chooser: Process {
+        property string uuid
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = {};
+                for (const l of text.split("\n")) {
+                    const i = l.indexOf("\t");
+                    if (i <= 0)
+                        continue;
+                    const list = l.slice(i + 1).trim().split(/\s+/).filter(v => v.length > 0);
+                    if (list.length > 0 && list.length <= 24)
+                        out[l.slice(0, i)] = list;
+                }
+                root.choices = out;
+                root.choicesFor = root.chooser.uuid;
+            }
+        }
     }
 
     property Timer ticker: Timer {
@@ -175,6 +209,7 @@ QtObject {
                         out[l.slice(0, i)] = l.slice(i + 1).replace(/\\(.)/g, "$1");
                 }
                 root.detail = out;
+                root.learn(out.uuid, Object.keys(out).filter(k => /^[a-z0-9]/.test(k) && k !== "uuid"));
             }
         }
     }

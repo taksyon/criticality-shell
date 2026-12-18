@@ -13,8 +13,9 @@ import qs.modules.settings
 // own. The devices with their addresses down the left; the saved
 // connection profiles on the right, and under them the one picked, to
 // edit: its addressing (DHCP or fixed), DNS, priority, metering and the
-// like. Changes go through nmcli and are applied with APPLY (an active
-// profile is brought up again to take them). A hidden network can be
+// like under COMMON, and beside that a tab to each section of the profile
+// with every setting nmcli has in it. Changes go through nmcli and are
+// applied with APPLY (an active profile is brought up again to take them). A hidden network can be
 // joined from the header, and NetworkManager's own editor opened for
 // anything this doesn't cover (VPNs, 802.1X).
 //
@@ -44,8 +45,43 @@ FloatingWindow {
     property bool forgetArmed: false
     property bool hiddenOpen: false
     property bool editorAvailable: false
+    // the editor's tab: "common" (the settings most often wanted, laid out
+    // by hand), one of the profile's own sections ("ipv4",
+    // "802-11-wireless": every setting nmcli has for it), or "live" (what
+    // the connection has now, to read)
+    property string tab: "common"
+    // the sections the profile has, in nmcli's order
+    readonly property var sections: {
+        const out = [];
+        for (const k of Object.keys(nm.detail ?? {})) {
+            const s = k.slice(0, k.indexOf("."));
+            if (/^[a-z0-9]/.test(k) && k.includes(".") && !out.includes(s))
+                out.push(s);
+        }
+        return out;
+    }
+    readonly property var liveKeys: Object.keys(nm.detail ?? {}).filter(k => /^[A-Z]/.test(k))
+    // settings NetworkManager keeps itself
+    readonly property var fixed: ["connection.uuid", "connection.type", "connection.timestamp", "802-11-wireless.seen-bssids"]
+
+    function sectionName(s: string): string {
+        return ({
+                "connection": "CONNECTION",
+                "802-11-wireless": "WI-FI",
+                "802-11-wireless-security": "SECURITY",
+                "802-3-ethernet": "WIRED",
+                "802-1x": "802.1X",
+                "ipv4": "IPV4",
+                "ipv6": "IPV6",
+                "proxy": "PROXY"
+            })[s] ?? s.toUpperCase();
+    }
+    function editsIn(s: string): int {
+        return Object.keys(edits).filter(k => k.startsWith(s + ".")).length;
+    }
 
     onPickedChanged: {
+        tab = "common";
         edits = {};
         forgetArmed = false;
         nm.detail = null;
@@ -570,7 +606,39 @@ FloatingWindow {
                         }
                     }
 
+                    // COMMON, then a tab to each of the profile's sections
+                    SetTabBar {
+                        id: tabs
+
+                        readonly property var names: ["common"].concat(win.sections).concat(win.liveKeys.length > 0 ? ["live"] : [])
+
+                        // (set from win.tab, which a click sets: picking
+                        // another profile goes back to COMMON)
+                        readonly property int want: Math.max(0, names.indexOf(win.tab))
+
+                        width: parent.width
+                        onWantChanged: currentIndex = want
+                        onCurrentIndexChanged: if (currentIndex !== want)
+                            currentIndex = want
+
+                        Repeater {
+                            model: tabs.names
+
+                            SetTabButton {
+                                required property string modelData
+                                required property int index
+                                readonly property int off: modelData === "common" || modelData === "live" ? 0 : win.editsIn(modelData)
+
+                                width: implicitWidth
+                                text: modelData === "common" ? "COMMON" : modelData === "live" ? "LIVE" : win.sectionName(modelData)
+                                note: off > 0 ? String(off) : ""
+                                onClicked: win.tab = modelData
+                            }
+                        }
+                    }
+
                     SetGroup {
+                        visible: win.tab === "common"
                         width: parent.width
                         title: "PROFILE"
 
@@ -641,6 +709,7 @@ FloatingWindow {
                             readonly property string p: modelData
                             readonly property bool manual: win.val(p + ".method") === "manual"
 
+                            visible: win.tab === "common"
                             width: edCol.width
                             title: p === "ipv4" ? "IPv4" : "IPv6"
 
@@ -703,10 +772,128 @@ FloatingWindow {
                         }
                     }
 
+                    // a section whole: every setting nmcli has in it, by the
+                    // name nmcli gives it. One it lists choices for is a
+                    // box of them (anything else can still be typed), yes
+                    // or no a switch, the rest a field.
+                    Column {
+                        id: whole
+
+                        readonly property var keys: Object.keys(nm.detail ?? {}).filter(k => k.startsWith(win.tab + "."))
+
+                        visible: win.tab !== "common" && win.tab !== "live"
+                        width: parent.width
+                        spacing: Tokens.t(6)
+
+                        Repeater {
+                            model: whole.visible ? whole.keys : []
+
+                            Line {
+                                id: setting
+
+                                required property string modelData
+                                readonly property string key: modelData
+                                readonly property string raw: nm.detail?.[key] ?? ""
+                                readonly property var choices: nm.choices[key] ?? null
+                                readonly property bool yesNo: !!choices && choices.length === 2 && choices.includes("yes") && choices.includes("no")
+                                readonly property bool secret: raw === "<hidden>"
+                                readonly property bool changed: win.edits[key] !== undefined
+
+                                labelWidth: Math.min(Tokens.t(250), Math.round(edCol.width * 0.42))
+                                text: key.slice(win.tab.length + 1)
+                                tone: changed ? Colours.hazard : Colours.text
+
+                                Loader {
+                                    sourceComponent: win.fixed.includes(setting.key) ? fixedBox : setting.yesNo ? switchBox : setting.choices ? choiceBox : fieldBox
+                                }
+                                Component {
+                                    id: fixedBox
+
+                                    Txt {
+                                        height: Tokens.t(26)
+                                        text: setting.raw || "—"
+                                        color: Colours.label
+                                        font.pixelSize: Tokens.font.small
+                                    }
+                                }
+                                Component {
+                                    id: switchBox
+
+                                    SetSwitch {
+                                        checked: win.val(setting.key) === "yes"
+                                        onToggled: win.edit(setting.key, checked ? "yes" : "no")
+                                    }
+                                }
+                                Component {
+                                    id: choiceBox
+
+                                    SetCombo {
+                                        width: Math.max(Tokens.t(100), Math.min(Tokens.t(280), edCol.width - setting.labelWidth - Tokens.t(40)))
+                                        free: true
+                                        // (what it is now, too: nmcli shows
+                                        // some as a number its list doesn't)
+                                        options: setting.choices.includes(win.val(setting.key)) ? setting.choices : [win.val(setting.key)].concat(setting.choices)
+                                        value: win.val(setting.key)
+                                        onPicked: v => win.edit(setting.key, v)
+                                    }
+                                }
+                                Component {
+                                    id: fieldBox
+
+                                    SetField {
+                                        width: Math.max(Tokens.t(100), edCol.width - setting.labelWidth - Tokens.t(40))
+                                        hint: setting.secret ? "kept hidden: type to replace it" : ""
+                                        value: setting.secret && !setting.changed ? "" : win.val(setting.key)
+                                        onPicked: t => win.edit(setting.key, t)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // what the connection has now
+                    Column {
+                        visible: win.tab === "live"
+                        width: parent.width
+                        spacing: Tokens.t(4)
+
+                        Repeater {
+                            model: win.tab === "live" ? win.liveKeys : []
+
+                            Row {
+                                id: fact
+
+                                required property string modelData
+
+                                spacing: Tokens.t(12)
+
+                                Txt {
+                                    width: Math.min(Tokens.t(250), Math.round(edCol.width * 0.42))
+                                    text: fact.modelData
+                                    color: Colours.label
+                                    font.pixelSize: Tokens.font.small
+                                    elide: Text.ElideRight
+                                }
+                                TextEdit {
+                                    width: edCol.width - Math.min(Tokens.t(250), Math.round(edCol.width * 0.42)) - Tokens.t(20)
+                                    readOnly: true
+                                    selectByMouse: true
+                                    wrapMode: TextEdit.WrapAnywhere
+                                    text: nm.detail?.[fact.modelData] ?? ""
+                                    color: Colours.text
+                                    selectionColor: Colours.coolant
+                                    selectedTextColor: Colours.crust
+                                    font.family: Tokens.font.mono
+                                    font.pixelSize: Tokens.font.small
+                                }
+                            }
+                        }
+                    }
+
                     Txt {
                         width: parent.width
                         wrapMode: Text.WordWrap
-                        text: "Double-click a connection to bring it up or down. Changes wait for APPLY; a field takes its text on Enter."
+                        text: win.tab === "common" || win.tab === "live" ? "Double-click a connection to bring it up or down. Changes wait for APPLY; a field takes its text on Enter." : "Every setting nmcli has for this part of the profile, by nmcli's name for it (man nm-settings-nmcli says what each does). An empty field clears a setting. Changes wait for APPLY."
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
@@ -732,6 +919,8 @@ FloatingWindow {
     // a setting's row: its name, then its control
     component Line: Row {
         property alias text: name.text
+        property alias tone: name.color
+        property real labelWidth: Tokens.t(190)
         default property alias control: holder.data
 
         spacing: Tokens.t(12)
@@ -739,7 +928,7 @@ FloatingWindow {
         Txt {
             id: name
 
-            width: Tokens.t(190)
+            width: parent.labelWidth
             anchors.verticalCenter: parent.verticalCenter
             color: Colours.text
             font.pixelSize: Tokens.font.small
