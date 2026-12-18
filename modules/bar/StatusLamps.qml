@@ -27,6 +27,9 @@ import qs.components
 //   updates      NixOS: lit amber while a rebuild (or a restart for a new
 //                kernel) is pending. Hover for the flake's inputs and the
 //                rebuild key; click pins it, right-click checks again
+//   drives       a removable drive is in: lit teal while one is mounted.
+//                Hover for cask handling (mount, unmount, eject); click
+//                pins it
 //   battery      a vertical rod; flashes red when low and discharging
 //   notifications  lit amber while some wait unread, flashing red for a
 //                critical one; a struck-out bell while silenced. Hover
@@ -54,10 +57,11 @@ Item {
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
     readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
     readonly property bool updatesOn: Config.bar.status.updates && Updates.available
-    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn || updatesOn
+    readonly property bool drivesOn: Config.bar.status.drives && Drives.enabled && Drives.drives.length > 0
+    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn || updatesOn || drivesOn
 
     function anchorFor(name: string): Item {
-        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp })[name] ?? null;
+        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp })[name] ?? null;
     }
 
     implicitWidth: Tokens.bar.inner
@@ -255,6 +259,36 @@ Item {
             }
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen("updates", updLamp)
+        }
+        Lamp {
+            id: drivesLamp
+
+            visible: root.drivesOn
+            icon: Drives.drives.some(d => d.bus === "usb") ? "usb" : "sd_card"
+            iconFill: Drives.mounted > 0 ? 1 : 0
+            colour: Colours.label
+            lit: Drives.mounted > 0
+            lampColour: Colours.coolant
+            onClicked: m => {
+                if (m.button === Qt.LeftButton)
+                    root.popouts.openPinned("drives", drivesLamp);
+                else
+                    Drives.refresh();
+            }
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen("drives", drivesLamp)
+
+            // how many drives, in the corner
+            Txt {
+                visible: Drives.drives.length > 1
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 2
+                text: Drives.drives.length
+                color: Colours.bright
+                font.pixelSize: Tokens.font.px(9)
+                font.weight: Font.Bold
+            }
         }
         BatteryRod {
             id: battery

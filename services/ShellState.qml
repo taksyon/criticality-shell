@@ -51,6 +51,8 @@ Singleton {
     property bool alarmHistoryOpen: false
     // the graphing calculator (modules/grapher), opened from the calculator
     property bool grapherOpen: false
+    // the plant room (modules/plantroom), opened from the updates panel
+    property bool plantRoomOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {
@@ -535,6 +537,21 @@ Singleton {
         }
         function close(): void {
             root.alarmHistoryOpen = false;
+        }
+    }
+
+    // criticality-shell ipc call plant-room toggle | open | close
+    IpcHandler {
+        target: "plant-room"
+
+        function toggle(): void {
+            root.plantRoomOpen = !root.plantRoomOpen;
+        }
+        function open(): void {
+            root.plantRoomOpen = true;
+        }
+        function close(): void {
+            root.plantRoomOpen = false;
         }
     }
 

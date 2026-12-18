@@ -19,6 +19,8 @@ Singleton {
     readonly property alias plant: adapter.plant
     readonly property alias session: adapter.session
     readonly property alias lock: adapter.lock
+    readonly property alias polkit: adapter.polkit
+    readonly property alias drives: adapter.drives
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
@@ -186,6 +188,8 @@ Singleton {
                     // NixOS: lit while a rebuild is pending (see updates);
                     // hover for the flake's inputs and the rebuild key
                     property bool updates: true
+                    // a removable drive is in (lit while one is mounted)
+                    property bool drives: true
                 }
 
                 property JsonObject clock: JsonObject {
@@ -333,6 +337,22 @@ Singleton {
                     property bool fahrenheit: false
                     property int refreshMinutes: 20
                 }
+                // the tape deck's sources (MPRIS players)
+                property JsonObject media: JsonObject {
+                    // players by name, first wins: with none picked, the
+                    // first of these playing (or else running) takes the
+                    // deck. A name matches any part of a player's name,
+                    // desktop entry or bus name: ["cider", "spotify"]
+                    property list<string> preferred: []
+                    // the music apps the source selector offers to start
+                    // when they aren't running, by desktop entry id or
+                    // name; [] finds them (Music, audio players, the
+                    // usual names)
+                    property list<string> apps: []
+                    // players left off the deck altogether, matched as for
+                    // preferred: ["chromium"] for a browser's tabs
+                    property list<string> hidden: []
+                }
             }
 
             // the level gauges out of the right side of the frame
@@ -384,6 +404,25 @@ Singleton {
                 // Vim keys: Escape goes to normal mode (j/k into the
                 // results, i/a to type again) instead of closing
                 property bool vimKeys: false
+                // the flake :nix searches; "" is the pinned nixpkgs of the
+                // flake the update status watches (else "nixpkgs")
+                property string nixpkgs: ""
+                // also search your files (plocate's database, else fd),
+                // from the third letter typed
+                property bool files: true
+                // convert currencies too ("20 usd in eur"): the ECB's rates,
+                // fetched from frankfurter.app once a day when first asked
+                property bool currency: true
+                // the last row on every search: {} is where the words go;
+                // "" leaves it off
+                property string webSearch: "https://duckduckgo.com/?q={}"
+                // the password manager :pass looks in: "rbw", "pass",
+                // "gopass" or "op" (1Password's CLI); "" is the first of
+                // those installed
+                property string passwords: ""
+                // a copied password is wiped from the clipboard after this
+                // many seconds (0: left there)
+                property int clearAfter: 45
             }
 
             // the control panel out of the bottom frame, near the right corner
@@ -478,6 +517,16 @@ Singleton {
                 property string update: "nix flake update --flake {flake}"
                 // minutes between checks
                 property int interval: 10
+                // the plant room's keys, in the same terminal: {input} is
+                // a flake input's name, {generation} a system generation,
+                // {generations} one or more, {days} keepDays below
+                property string updateInput: "nix flake update {input} --flake {flake}"
+                property string switchGeneration: "sudo nix-env -p /nix/var/nix/profiles/system --switch-generation {generation} && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch"
+                property string deleteGenerations: "sudo nix-env -p /nix/var/nix/profiles/system --delete-generations {generations} && sudo /run/current-system/bin/switch-to-configuration boot"
+                property string collect: "nix-store --gc"
+                property string purge: "sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot"
+                // PURGE keeps the generations younger than this
+                property int keepDays: 14
             }
 
             property JsonObject calendar: JsonObject {
@@ -588,6 +637,26 @@ Singleton {
                 // seconds the shell's main thread may hang before the
                 // watchdog writes it down (while it hangs); 0 off
                 property int stallSeconds: 5
+            }
+
+            // removable drives (UDisks): the bar's drive lamp and its panel
+            property JsonObject drives: JsonObject {
+                property bool enabled: true
+                // mount what's on a drive as it is plugged in (not an
+                // encrypted one: that waits for its passphrase)
+                property bool automount: false
+                // open the file manager on a volume once mounted
+                property bool openOnMount: false
+                // a toast as a drive comes in and once it is safe to pull
+                property bool toast: true
+            }
+
+            // the polkit authentication agent: the plate that asks for a
+            // password when a program needs the system's leave
+            property JsonObject polkit: JsonObject {
+                // false: leave it to another agent (hyprpolkitagent,
+                // polkit-gnome, ...); only one can serve a session
+                property bool enabled: true
             }
 
             property JsonObject lock: JsonObject {

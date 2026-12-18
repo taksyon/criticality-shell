@@ -43,6 +43,7 @@
   procps,
   gawk,
   gnugrep,
+  udisks,
   runtimeShell,
 }:
 stdenv.mkDerivation (finalAttrs: {
@@ -118,6 +119,8 @@ stdenv.mkDerivation (finalAttrs: {
           coreutils
           findutils
           bash
+          # the drive panel's passphrase unlock (the rest is busctl)
+          udisks
           # the night light; the update status (git, pgrep, awk)
           hyprsunset
           git

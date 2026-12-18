@@ -13,6 +13,13 @@ import qs.components
 //                         offers that colour, and `:wallpaper colour`
 //                         (the PICK A COLOUR plate) is the colour selector
 //   :scheme [filter]      the colour schemes, with swatches
+//   :nix <words>          the package catalogue (NixStore): Enter opens a
+//                         terminal in a shell that has the package,
+//                         Shift+Enter runs it
+//   :pass <words>         the password manager (Vault): Enter copies the
+//                         password, Shift+Enter the user name, Ctrl+Enter
+//                         the one-time code
+//   :plant                the plant room: generations, inputs, the store
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
 //   :stopwatch :keys      the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
@@ -35,6 +42,8 @@ Item {
     signal complete(string text)
     // run one of the tool rack's tools, by its key there
     signal tool(string key)
+    // done with the launcher (a package started, a password copied)
+    signal finished
 
     readonly property var commands: [
         {
@@ -46,6 +55,22 @@ Item {
             name: "scheme",
             icon: "palette",
             detail: "Change the colour scheme"
+        },
+        {
+            name: "nix",
+            icon: "deployed_code",
+            detail: "Packages: search nixpkgs, try one in a shell"
+        },
+        {
+            name: "pass",
+            icon: "key",
+            detail: "Passwords: copy one from your password manager"
+        },
+        {
+            name: "plant",
+            icon: "factory",
+            detail: "Plant room: generations, flake inputs, the store's waste",
+            tool: "plant"
         },
         {
             name: "screenshot",
@@ -203,6 +228,10 @@ Item {
             return [...flats.filter(c => !arg || flatLabel(c).toLowerCase().includes(arg)), ...Wallpapers.files.filter(f => !arg || f.slice(Wallpapers.directory.length).toLowerCase().includes(arg))];
         if (view === "scheme")
             return Colours.schemes.filter(s => !arg || Colours.schemeLabel(s).toLowerCase().includes(arg));
+        if (view === "nix")
+            return arg.length < 2 ? [] : NixStore.found;
+        if (view === "pass")
+            return Vault.query(arg);
         return commands.filter(c => c.name.startsWith(word));
     }
     // The flat colours :wallpaper offers ahead of the images: "pick" (the
@@ -226,15 +255,29 @@ Item {
     readonly property int count: results.length
     property int currentIndex: 0
 
-    readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : "COMMAND LINE"
-    readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : count + (count === 1 ? " COMMAND" : " COMMANDS")
-    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
+    readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : view === "nix" ? "PACKAGE CATALOGUE" : view === "pass" ? "KEY CABINET" + (Vault.managerName ? " · " + Vault.managerName : "") : "COMMAND LINE"
+    readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : view === "nix" ? (NixStore.searching ? "SEARCHING…" : count + (count === 1 ? " PACKAGE" : " PACKAGES")) : view === "pass" ? (Vault.loading ? "READING…" : count + (count === 1 ? " KEY" : " KEYS")) : count + (count === 1 ? " COMMAND" : " COMMANDS")
+    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : view === "nix" ? "↑↓ SELECT   ↵ SHELL   ⇧↵ RUN   ESC ABORT" : view === "pass" ? "↵ PASSWORD   ⇧↵ USER   ^↵ CODE   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
+
+    // the package search goes as the words are typed (debounced there)
+    onArgChanged: if (view === "nix")
+        NixStore.search(arg)
+    // the password list is read when :pass opens, and let go with the
+    // launcher
+    onActiveChanged: if (!active)
+        Vault.forget()
 
     onViewChanged: {
         if (view === "wallpaper")
             Wallpapers.refresh();
         else if (view === "scheme")
             Colours.loadPreviews();
+        else if (view === "nix")
+            NixStore.search(arg);
+        else if (view === "pass")
+            Vault.want();
+        if (view !== "nix")
+            NixStore.search("");
         currentIndex = 0;
         reset();
     }
@@ -266,7 +309,8 @@ Item {
         reset();
     }
 
-    function activate(index: int): void {
+    // how: 0 Enter, 1 Shift+Enter, 2 Ctrl+Enter
+    function activate(index: int, how: int): void {
         if (picking) {
             // stored while the wallpaper still shows it tried on, so the
             // one takes over from the other with nothing in between
@@ -289,7 +333,16 @@ Item {
             Wallpapers.set(r);
         else if (view === "scheme")
             Colours.setScheme(r);
-        else if (r.tool)
+        else if (view === "nix") {
+            if (how === 1)
+                NixStore.runPackage(r.attr);
+            else
+                NixStore.shellWith(r.attr);
+            finished();
+        } else if (view === "pass") {
+            Vault.copy(r, how === 1 ? "user" : how === 2 ? "otp" : "password");
+            finished();
+        } else if (r.tool)
             tool(r.tool);
         else
             complete(":" + r.name + " ");
@@ -313,6 +366,8 @@ Item {
             required property int index
             readonly property bool current: index === root.currentIndex
             readonly property bool isScheme: root.view === "scheme"
+            readonly property bool isPackage: root.view === "nix"
+            readonly property bool isKey: root.view === "pass"
             readonly property var swatch: isScheme ? Colours.peek(modelData) : ({})
 
             width: ListView.view.width
@@ -336,7 +391,7 @@ Item {
                 visible: !row.isScheme
                 x: Tokens.s(16)
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.isScheme ? "" : row.modelData.icon
+                text: row.isScheme ? "" : row.isPackage ? "deployed_code" : row.isKey ? "key" : row.modelData.icon
                 size: 22
                 color: row.current ? Colours.hazard : Colours.label
             }
@@ -375,14 +430,15 @@ Item {
 
                 Txt {
                     width: parent.width
-                    text: row.isScheme ? Colours.schemeLabel(row.modelData).toUpperCase() : ":" + row.modelData.name
+                    text: row.isScheme ? Colours.schemeLabel(row.modelData).toUpperCase() : row.isPackage ? row.modelData.attr + (row.modelData.version ? "  " + row.modelData.version : "") : row.isKey ? row.modelData.name : ":" + row.modelData.name
                     elide: Text.ElideRight
                     font.pixelSize: Tokens.font.px(15)
                     color: row.current ? Colours.bright : Colours.text
                 }
                 Txt {
                     width: parent.width
-                    text: !row.isScheme ? row.modelData.detail : root.schemeNotes[row.modelData] ?? row.modelData
+                    visible: text.length > 0
+                    text: row.isPackage ? row.modelData.description : row.isKey ? [row.modelData.user, row.modelData.folder].filter(t => t).join(" · ") : !row.isScheme ? row.modelData.detail : root.schemeNotes[row.modelData] ?? row.modelData
                     elide: Text.ElideMiddle
                     label: true
                     font.pixelSize: Tokens.font.tiny
@@ -396,7 +452,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: Tokens.s(16)
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.isScheme && Colours.current === row.modelData ? "ACTIVE" : row.current ? (row.isScheme ? "APPLY ↵" : "↵") : ""
+                text: row.isScheme && Colours.current === row.modelData ? "ACTIVE" : !row.current ? "" : row.isScheme ? "APPLY ↵" : row.isPackage ? "SHELL ↵" : row.isKey ? "COPY ↵" : "↵"
                 label: true
                 font.pixelSize: Tokens.font.tiny
                 color: row.isScheme && Colours.current === row.modelData ? Colours.uranium : Colours.hazard
@@ -406,7 +462,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.activate(row.index)
+                onClicked: m => root.activate(row.index, (m.modifiers & Qt.ShiftModifier) ? 1 : (m.modifiers & Qt.ControlModifier) ? 2 : 0)
             }
         }
 
@@ -530,7 +586,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.activate(plate.index)
+                onClicked: root.activate(plate.index, 0)
             }
         }
 
@@ -558,6 +614,9 @@ Item {
         }
     }
 
+    readonly property string nixNote: arg.length < 2 ? "NAME A PACKAGE: :nix ripgrep" : NixStore.searching ? (NixStore.warm ? "SEARCHING " : "READING THE CATALOGUE (A MINUTE THE FIRST TIME): ") + NixStore.catalogue.toUpperCase() : NixStore.searchError ? NixStore.searchError.toUpperCase() : "NO SUCH PACKAGE"
+    readonly property string passNote: Vault.error || (Vault.loading || !Vault.probed ? "OPENING THE CABINET… (YOUR MANAGER MAY ASK TO UNLOCK)" : "NO SUCH KEY")
+
     // a rod at the right edge: how far down you are
     Rectangle {
         readonly property Flickable view: root.view === "wallpaper" ? grid : list
@@ -578,7 +637,7 @@ Item {
         width: parent.width - Tokens.s(40)
         horizontalAlignment: Text.AlignHCenter
         visible: (root.count === 0 || bare) && !(root.view === "wallpaper" && Wallpapers.scanning) && !root.picking
-        text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : "NO SUCH COMMAND"
+        text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : root.view === "nix" ? root.nixNote : root.view === "pass" ? root.passNote : "NO SUCH COMMAND"
         wrapMode: Text.Wrap
         label: true
         font.pixelSize: Tokens.font.small

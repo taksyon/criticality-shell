@@ -346,6 +346,8 @@ Item {
                         return channelsComp;
                     case "updates":
                         return updatesComp;
+                    case "drives":
+                        return drivesComp;
                     }
                     return null;
                 }
@@ -473,6 +475,17 @@ Item {
 
         UpdatePanel {
             onDone: root.close(true)
+        }
+    }
+    Component {
+        id: drivesComp
+
+        DrivesPanel {
+            // typing a passphrase: keep the popout, and give it the keyboard
+            onPin: {
+                root.locked = false;
+                root.pinned = true;
+            }
         }
     }
     Component {

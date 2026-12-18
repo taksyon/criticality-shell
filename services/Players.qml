@@ -2,19 +2,248 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
+import qs.config
 
 // Media players (MPRIS). `active` is the one the deck shows: the one you
-// picked with select(), while it's still around, else whichever is playing,
-// else the first.
+// picked (select(), or a source on the deck's selector), while it's still
+// around; else whichever is playing (the first of dashboard.media.preferred
+// among several); else the first of those preferred that is running; else
+// the first. The pick is kept by app, across restarts
+// ($XDG_STATE_HOME/criticality/media.json), so a choice of Cider over
+// Spotify holds while Cider is running.
+//
+// `sources` is what the deck's SOURCE selector lists: every player (less
+// dashboard.media.hidden), then the music apps that aren't running
+// (dashboard.media.apps, or the installed ones that look like music
+// players), which start when picked and take the deck once they appear.
+//   crit-shell ipc call media sources | source <name> | next | prev
 Singleton {
     id: root
 
-    readonly property var list: Mpris.players.values
+    readonly property var all: Mpris.players.values
+    // the players on offer, less the hidden ones (a browser tab, VS Code)
+    readonly property var list: all.filter(p => !matchesAny(p, Config.dashboard.media.hidden))
     property MprisPlayer picked: null
-    readonly property MprisPlayer active: (picked && list.includes(picked)) ? picked : (list.find(p => p.isPlaying) ?? list[0] ?? null)
+    // the app picked, by key: the player for it is picked once it appears
+    property string pickedApp: ""
+    readonly property MprisPlayer active: {
+        if (picked && list.includes(picked))
+            return picked;
+        if (pickedApp) {
+            const p = list.find(q => appKey(q) === pickedApp);
+            if (p)
+                return p;
+        }
+        const pref = Config.dashboard.media.preferred;
+        const playing = list.filter(p => p.isPlaying);
+        if (playing.length > 0)
+            return byPreference(playing, pref);
+        return list.length > 0 ? byPreference(list, pref) : null;
+    }
     readonly property int index: active ? list.indexOf(active) : -1
     readonly property bool playing: !!active?.isPlaying
+
+    // the app a player belongs to: its desktop entry, else its name
+    function appKey(p: MprisPlayer): string {
+        return String(p?.desktopEntry || p?.identity || p?.dbusName || "").toLowerCase();
+    }
+    // a player against a name from the settings: its name, its desktop
+    // entry or its bus name, any part of it, any case
+    function matches(p: MprisPlayer, name: string): bool {
+        const n = String(name).toLowerCase().trim();
+        if (!n || !p)
+            return false;
+        return [p.identity, p.desktopEntry, p.dbusName].some(s => String(s ?? "").toLowerCase().includes(n));
+    }
+    function matchesAny(p: MprisPlayer, names: var): bool {
+        for (const n of names ?? [])
+            if (matches(p, n))
+                return true;
+        return false;
+    }
+    // the first player that the earliest name in `pref` fits; else the first
+    function byPreference(players: var, pref: var): MprisPlayer {
+        for (const n of pref ?? []) {
+            const p = players.find(q => matches(q, n));
+            if (p)
+                return p;
+        }
+        return players[0] ?? null;
+    }
+
+    // ---- the selector's sources ------------------------------------------
+
+    // Music apps that look like players: in the Music category, or Audio
+    // players that aren't for video, or one of the usual names (Cider and
+    // Spotify file themselves as Audio alone)
+    readonly property var knownApps: /cider|spotify|tidal|deezer|qobuz|amberol|rhythmbox|lollypop|elisa|strawberry|clementine|audacious|quodlibet|feishin|sublime-music|youtube-?music|nuclear|g4music|gapless|cmus|ncspot|psst|spot\b|harmonoid|musikcube|euphonica|tauon|mousai|plexamp|jellyfin.*(music|media)|navidrome|supersonic/i
+    function isMusicApp(e: DesktopEntry): bool {
+        if (!e || e.noDisplay)
+            return false;
+        const c = e.categories ?? [];
+        if (c.includes("Music"))
+            return true;
+        if (c.includes("Audio") && c.includes("Player") && !c.includes("Video"))
+            return true;
+        return knownApps.test(e.id ?? "") || knownApps.test(e.name ?? "");
+    }
+    readonly property var apps: {
+        const named = Config.dashboard.media.apps;
+        if (named.length > 0)
+            return named.map(n => DesktopEntries.byId(n) ?? DesktopEntries.heuristicLookup(n)).filter(e => !!e);
+        return DesktopEntries.applications.values.filter(e => isMusicApp(e)).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    // a desktop entry against a player: the same app?
+    function sameApp(e: DesktopEntry, p: MprisPlayer): bool {
+        const id = String(e?.id ?? "").toLowerCase().replace(/\.desktop$/, "");
+        const name = String(e?.name ?? "").toLowerCase();
+        const de = String(p?.desktopEntry ?? "").toLowerCase();
+        const who = String(p?.identity ?? "").toLowerCase();
+        return (de !== "" && (de === id || id.endsWith("." + de) || de.endsWith("." + id))) || (who !== "" && who === name);
+    }
+    function entryFor(p: MprisPlayer): DesktopEntry {
+        if (!p)
+            return null;
+        if (p.desktopEntry) {
+            const e = DesktopEntries.byId(p.desktopEntry);
+            if (e)
+                return e;
+        }
+        return DesktopEntries.heuristicLookup(p.identity ?? "") ?? null;
+    }
+    // [{ key, name, icon, player, entry, running }]: the players first (by
+    // preference), then the apps that could be started
+    readonly property var sources: {
+        const pref = Config.dashboard.media.preferred;
+        const rank = p => {
+            const i = pref.findIndex(n => matches(p, n));
+            return i < 0 ? pref.length : i;
+        };
+        const players = list.slice().sort((a, b) => rank(a) - rank(b)).map(p => {
+            const e = entryFor(p);
+            return {
+                key: appKey(p),
+                name: String(p.identity || e?.name || p.dbusName),
+                icon: e?.icon ?? "",
+                player: p,
+                entry: e,
+                running: true
+            };
+        });
+        const offline = apps.filter(e => !list.some(p => sameApp(e, p))).map(e => ({
+                    key: String(e.id).toLowerCase(),
+                    name: e.name,
+                    icon: e.icon ?? "",
+                    player: null,
+                    entry: e,
+                    running: false
+                }));
+        return players.concat(offline);
+    }
+    // an app being started from the selector: its name, until it appears
+    property string starting: ""
+
+    // Put a source on the deck: a running player at once; an app that
+    // isn't running is started, and taken once its player appears.
+    function choose(src: var): void {
+        if (!src)
+            return;
+        if (src.player) {
+            picked = src.player;
+            pickedApp = appKey(src.player);
+            starting = "";
+        } else if (src.entry) {
+            picked = null;
+            pickedApp = String(src.entry.id ?? "").toLowerCase().replace(/\.desktop$/, "");
+            starting = src.entry.name;
+            startTimeout.restart();
+            Apps.launch(src.entry);
+        }
+        save();
+    }
+
+    // a source by name, for IPC: the first whose name or app fits
+    function sourceNamed(name: string): var {
+        const n = String(name).toLowerCase();
+        return sources.find(s => s.name.toLowerCase() === n || s.key === n) ?? sources.find(s => s.name.toLowerCase().includes(n) || s.key.includes(n)) ?? null;
+    }
+
+    function select(step: int): void {
+        if (list.length === 0)
+            return;
+        picked = list[(Math.max(0, index) + step + list.length) % list.length];
+        pickedApp = appKey(picked);
+        save();
+    }
+
+    // an app started from the selector: once its player turns up, it is
+    // the pick (its key may differ from the desktop entry's id)
+    onListChanged: {
+        if (!starting)
+            return;
+        const e = DesktopEntries.heuristicLookup(starting);
+        const p = list.find(q => (e && sameApp(e, q)) || String(q.identity).toLowerCase() === starting.toLowerCase());
+        if (p) {
+            picked = p;
+            pickedApp = appKey(p);
+            starting = "";
+            save();
+        }
+    }
+    Timer {
+        id: startTimeout
+
+        // an app that never shows a player (or failed to start)
+        interval: 30000
+        onTriggered: root.starting = ""
+    }
+
+    function save(): void {
+        store.setText(JSON.stringify({
+            source: root.pickedApp
+        }));
+    }
+
+    FileView {
+        id: store
+
+        path: Apps.stateDir + "/media.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                root.pickedApp = String(JSON.parse(text()).source ?? "");
+            } catch (e) {
+                root.pickedApp = "";
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "media"
+
+        // every source, the one on the deck marked
+        function sources(): string {
+            return root.sources.map(s => (s.player && s.player === root.active ? "* " : "  ") + s.name + (s.player ? (s.player.isPlaying ? "  playing" : "  " + (s.player.playbackState === MprisPlaybackState.Paused ? "paused" : "stopped")) : "  not running") + "  [" + s.key + "]").join("\n") || "no players and no music apps";
+        }
+        function source(name: string): string {
+            const s = root.sourceNamed(name);
+            if (!s)
+                return "no source called " + name;
+            root.choose(s);
+            return s.player ? "on the deck: " + s.name : "starting " + s.name;
+        }
+        function next(): void {
+            root.select(1);
+        }
+        function prev(): void {
+            root.select(-1);
+        }
+        function toggle(): void {
+            root.active?.togglePlaying();
+        }
+    }
 
     // The source's own clock, in seconds. Quickshell only re-reads the
     // position when asked to (the timer below).
@@ -37,12 +266,6 @@ Singleton {
     readonly property bool timecode: length > 0 && !!active?.positionSupported
     readonly property bool seekable: timecode && !!active?.canSeek
     readonly property real progress: timecode ? Math.max(0, Math.min(1, position / length)) : 0
-
-    function select(step: int): void {
-        if (list.length === 0)
-            return;
-        picked = list[(Math.max(0, index) + step + list.length) % list.length];
-    }
 
     function seekTo(fraction: real): void {
         if (seekable)

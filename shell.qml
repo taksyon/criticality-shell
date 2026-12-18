@@ -17,6 +17,8 @@ import qs.modules.drawers
 import qs.modules.grapher
 import qs.modules.lock
 import qs.modules.osk
+import qs.modules.plantroom
+import qs.modules.polkit
 import qs.modules.radios
 import qs.modules.settings
 import qs.modules.shutter
@@ -52,6 +54,8 @@ ShellRoot {
         // the on-screen keyboard's input method, bound from the start so it
         // hears of the first text field
         Osk.enabled;
+        // the polkit agent registers from the start (polkit.enabled)
+        Polkit.enabled;
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters
@@ -165,9 +169,22 @@ ShellRoot {
     }
 
     LazyLoader {
+        active: ShellState.plantRoomOpen
+
+        PlantRoom {}
+    }
+
+    LazyLoader {
         active: Config.osk.enabled
 
         Keyboard {}
+    }
+
+    // a program asking polkit for a password
+    LazyLoader {
+        active: Polkit.shown
+
+        AuthPlate {}
     }
 
     LazyLoader {

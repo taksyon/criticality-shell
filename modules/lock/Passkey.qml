@@ -4,11 +4,13 @@ import qs.services
 import qs.components
 
 // The passkey field from the greeter: every character loads one fuel rod.
-// It only draws; the keys go to Auth (see LockSurface).
+// It only draws; the keys go to Auth (see LockSurface). The polkit plate
+// hands it services/Polkit.qml in place of an Auth: anything with buffer,
+// phase, fault, busy, scanning, looking and a `rejected` signal will do.
 Item {
     id: root
 
-    required property Auth auth
+    required property QtObject auth
     // the keyboard is on this screen: show the blinking slot
     property bool focused: true
     // 1 on the console, smaller on the other screens

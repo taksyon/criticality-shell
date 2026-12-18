@@ -1,0 +1,496 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Criticality
+import qs.config
+
+// Removable drives ("cask handling"): USB sticks, card readers, external
+// disks, as UDisks sees them, less the system's own disks (UDisks' system
+// hint) and what it says to ignore. Each drive with its volumes: label,
+// filesystem, size, where it is mounted and how full; an encrypted one
+// (LUKS) with whether it is unlocked.
+//
+// Mounting, unmounting, unlocking and powering a drive off go through
+// UDisks, as a file manager's do: it mounts under /run/media/$USER, and for
+// a removable drive the session's user needs no password (polkit's
+// allow_active); where polkit does ask, the shell's agent puts the question
+// (Polkit.qml). UDisks is read again whenever udev sees a block device come,
+// go or change, after each action, and every few seconds while the panel is
+// open (a mount by another program makes no udev event).
+//   crit-shell ipc call drives list | mount <dev> | unmount <dev> | eject <dev>
+Singleton {
+    id: root
+
+    readonly property bool enabled: Config.drives.enabled
+    // [{ path, model, vendor, bus, size, removable, ejectable, canPowerOff,
+    //    volumes: [{ path, device, label, fsType, size, readOnly,
+    //                mountPoints, encrypted, unlocked, clear (the unlocked
+    //                volume's own path), used, total }] }]
+    property var drives: []
+    readonly property int mounted: drives.reduce((n, d) => n + d.volumes.filter(v => v.mountPoints.length > 0).length, 0)
+    // the panel is out: read UDisks more often
+    property bool watching: false
+    // an action under way, by device: "mount", "unmount", "unlock", ...
+    property var busy: ({})
+    property bool scanned: false
+    // a volume just unlocked, to mount once it shows unlocked
+    property string mountAfterUnlock: ""
+
+    readonly property string udisks: "org.freedesktop.UDisks2"
+
+    // a D-Bus byte string (with its NUL), as text
+    function bytes(a: var): string {
+        if (!Array.isArray(a))
+            return "";
+        let s = "";
+        for (const b of a) {
+            if (b === 0)
+                break;
+            s += "%" + (b < 16 ? "0" : "") + b.toString(16);
+        }
+        try {
+            return decodeURIComponent(s);
+        } catch (e) {
+            return s.replace(/%([0-9a-f]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+        }
+    }
+
+    function size(n: real): string {
+        if (!(n > 0))
+            return "";
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        let i = 0;
+        while (n >= 1000 && i < units.length - 1) {
+            n /= 1000;
+            i++;
+        }
+        return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
+    }
+
+    function refresh(): void {
+        if (!enabled)
+            return;
+        if (probe.running)
+            again = true;
+        else
+            probe.running = true;
+    }
+    property bool again: false
+
+    function take(text: string): void {
+        let objects;
+        try {
+            objects = JSON.parse(text).data[0];
+        } catch (e) {
+            return;
+        }
+        const B = udisks + ".Block", D = udisks + ".Drive", F = udisks + ".Filesystem", E = udisks + ".Encrypted";
+        const byDrive = {};
+        const cleartext = {};
+        // unlocked volumes first: they hang off the encrypted one
+        for (const path in objects) {
+            const b = objects[path][B];
+            const backing = b?.CryptoBackingDevice?.data;
+            if (b && backing && backing !== "/")
+                cleartext[backing] = path;
+        }
+        for (const path in objects) {
+            const o = objects[path];
+            const b = o[B];
+            if (!b || b.HintIgnore?.data || b.HintSystem?.data)
+                continue;
+            const drivePath = b.Drive?.data;
+            if (!drivePath || drivePath === "/" || !objects[drivePath]?.[D])
+                continue;
+            // a volume unlocked from another is shown with that one
+            if ((b.CryptoBackingDevice?.data ?? "/") !== "/")
+                continue;
+            const fs = o[F];
+            const enc = o[E];
+            if (!fs && !enc)
+                continue;
+            const clearPath = enc ? cleartext[path] ?? "" : "";
+            const clear = clearPath ? objects[clearPath] : null;
+            const mounts = ((clear ?? o)[F]?.MountPoints?.data ?? []).map(m => bytes(m)).filter(m => !!m);
+            const cb = clear?.[B];
+            const vol = {
+                path: path,
+                device: bytes(b.PreferredDevice?.data) || bytes(b.Device?.data),
+                label: (cb?.IdLabel?.data || b.IdLabel?.data || ""),
+                fsType: enc ? (cb?.IdType?.data ? "luks · " + cb.IdType.data : "luks") : (b.IdType?.data ?? ""),
+                size: b.Size?.data ?? 0,
+                readOnly: !!b.ReadOnly?.data,
+                mountPoints: mounts,
+                encrypted: !!enc,
+                unlocked: !!clearPath,
+                clear: clearPath,
+                // a filesystem in it to mount (an unlocked volume's)
+                mountable: enc ? !!clear?.[F] : true,
+                used: 0,
+                total: 0
+            };
+            (byDrive[drivePath] = byDrive[drivePath] ?? []).push(vol);
+        }
+        const out = [];
+        for (const dp in byDrive) {
+            const d = objects[dp][D];
+            out.push({
+                path: dp,
+                model: d.Model?.data || "",
+                vendor: d.Vendor?.data || "",
+                bus: d.ConnectionBus?.data || "",
+                size: d.Size?.data ?? 0,
+                removable: !!d.Removable?.data || !!d.MediaRemovable?.data,
+                ejectable: !!d.Ejectable?.data,
+                canPowerOff: !!d.CanPowerOff?.data,
+                volumes: byDrive[dp].sort((a, b) => a.device.localeCompare(b.device))
+            });
+        }
+        out.sort((a, b) => a.path.localeCompare(b.path));
+        // new since the last look: say so (and mount, with drives.automount)
+        if (scanned) {
+            const was = new Set(drives.map(d => d.path));
+            for (const d of out)
+                if (!was.has(d.path))
+                    arrived(d);
+            const now = new Set(out.map(d => d.path));
+            for (const d of drives)
+                if (!now.has(d.path))
+                    Logger.info("drives", `gone: ${name(d)}`);
+        }
+        scanned = true;
+        // keep the fill readings from before until df has been again
+        const before = {};
+        for (const d of drives)
+            for (const v of d.volumes)
+                before[v.path] = v;
+        for (const d of out)
+            for (const v of d.volumes) {
+                v.used = before[v.path]?.used ?? 0;
+                v.total = before[v.path]?.total ?? 0;
+            }
+        drives = out;
+        measure();
+        if (mountAfterUnlock) {
+            const v = find(mountAfterUnlock);
+            if (v?.unlocked) {
+                mountAfterUnlock = "";
+                if (v.mountable && v.mountPoints.length === 0)
+                    mount(v);
+            }
+        }
+    }
+
+    function name(d: var): string {
+        const s = [d.vendor, d.model].filter(x => !!x).join(" ").trim();
+        return s || "Drive";
+    }
+    function volumeName(v: var): string {
+        return v.label || v.device.replace(/^\/dev\//, "") || "Volume";
+    }
+
+    function arrived(d: var): void {
+        Logger.info("drives", `in: ${name(d)} (${d.volumes.map(v => v.device).join(", ")})`);
+        if (Config.drives.toast)
+            Toasts.show("Cask received", name(d) + (d.size ? " · " + size(d.size) : ""), "usb", "info", -1);
+        if (!Config.drives.automount)
+            return;
+        for (const v of d.volumes)
+            if (!v.encrypted && v.mountPoints.length === 0)
+                mount(v);
+    }
+
+    // how full each mounted volume is, by df
+    function measure(): void {
+        const points = [];
+        for (const d of drives)
+            for (const v of d.volumes)
+                if (v.mountPoints.length > 0)
+                    points.push(v.mountPoints[0]);
+        if (points.length === 0 || df.running)
+            return;
+        df.command = ["df", "-B1", "--output=target,size,used", ...points];
+        df.running = true;
+    }
+
+    // ---- actions ----------------------------------------------------------
+
+    function find(dev: string): var {
+        for (const d of drives)
+            for (const v of d.volumes)
+                if (v.device === dev || v.path === dev || v.device.replace(/^\/dev\//, "") === dev)
+                    return v;
+        return null;
+    }
+    function findDrive(dev: string): var {
+        for (const d of drives)
+            if (d.path === dev || d.volumes.some(v => v.device === dev || v.device.replace(/^\/dev\//, "") === dev))
+                return d;
+        return null;
+    }
+    function setBusy(key: string, what: string): void {
+        const b = Object.assign({}, busy);
+        if (what)
+            b[key] = what;
+        else
+            delete b[key];
+        busy = b;
+    }
+
+    // a UDisks method, by busctl: `then` gets the output on success; a
+    // failure is a toast
+    function call(key: string, what: string, path: string, iface: string, method: string, sig: string, args: var, then: var): void {
+        setBusy(key, what);
+        const p = actionComp.createObject(root, {
+            command: ["busctl", "--system", "call", "--timeout=120", udisks, path, udisks + "." + iface, method, sig, ...args],
+            key: key,
+            what: what,
+            then: then ?? null
+        });
+        p.running = true;
+    }
+
+    function mount(v: var): void {
+        if (!v || !v.mountable)
+            return;
+        call(v.device, "mount", v.unlocked ? v.clear : v.path, "Filesystem", "Mount", "a{sv}", ["0"], out => {
+            const at = (out.match(/"(.*)"/) ?? [])[1] ?? "";
+            Logger.info("drives", `mounted ${v.device} at ${at}`);
+            if (at && Config.drives.openOnMount)
+                open(at);
+        });
+    }
+    function unmount(v: var): void {
+        if (!v)
+            return;
+        call(v.device, "unmount", v.unlocked ? v.clear : v.path, "Filesystem", "Unmount", "a{sv}", ["0"], () => Logger.info("drives", `unmounted ${v.device}`));
+    }
+    // a LUKS volume: the passphrase goes on udisksctl's stdin, never on a
+    // command line (anyone can read those)
+    function unlock(v: var, passphrase: string): void {
+        if (!v || !v.encrypted || v.unlocked)
+            return;
+        setBusy(v.device, "unlock");
+        const p = actionComp.createObject(root, {
+            command: ["udisksctl", "unlock", "-b", v.device, "--key-file", "/dev/stdin"],
+            key: v.device,
+            what: "unlock",
+            secret: passphrase,
+            // and mount what it opens, once UDisks shows it
+            then: () => root.mountAfterUnlock = v.device
+        });
+        p.running = true;
+    }
+    function lock(v: var): void {
+        if (!v || !v.unlocked)
+            return;
+        const go = () => call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], null);
+        if (v.mountPoints.length > 0)
+            call(v.device, "unmount", v.clear, "Filesystem", "Unmount", "a{sv}", ["0"], go);
+        else
+            go();
+    }
+    // Everything on the drive unmounted (and locked), then the drive powered
+    // off (or the media ejected): safe to pull. One step at a time, so a
+    // busy volume stops it before the power goes.
+    function eject(d: var): void {
+        if (!d)
+            return;
+        const steps = [];
+        for (const v of d.volumes) {
+            if (v.mountPoints.length > 0)
+                steps.push(next => call(v.device, "unmount", v.unlocked ? v.clear : v.path, "Filesystem", "Unmount", "a{sv}", ["0"], next));
+            if (v.unlocked)
+                steps.push(next => call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], next));
+        }
+        if (d.canPowerOff)
+            steps.push(next => call(d.path, "eject", d.path, "Drive", "PowerOff", "a{sv}", ["0"], next));
+        else if (d.ejectable)
+            steps.push(next => call(d.path, "eject", d.path, "Drive", "Eject", "a{sv}", ["0"], next));
+        const run = i => {
+            if (i >= steps.length) {
+                Logger.info("drives", `ejected: ${name(d)}`);
+                if (Config.drives.toast)
+                    Toasts.show("Cask released", name(d) + " · safe to remove", "eject", "ok", -1);
+                return;
+            }
+            steps[i](() => run(i + 1));
+        };
+        run(0);
+    }
+    function open(dir: string): void {
+        if (dir)
+            Quickshell.execDetached(["xdg-open", dir]);
+    }
+
+    Component {
+        id: actionComp
+
+        // one call; done once it has exited and both its streams are read
+        // (the output may come in after the exit)
+        Process {
+            id: act
+
+            property string key
+            property string what
+            property string secret: ""
+            property var then
+            property int code: -1
+            property int streams: 0
+
+            function finish(): void {
+                if (code < 0 || streams < 2)
+                    return;
+                root.setBusy(key, "");
+                if (code === 0) {
+                    if (then)
+                        then(actOut.text);
+                } else {
+                    // busctl says "Call failed: <why>"; udisksctl "Error ...: <why>"
+                    const why = actErr.text.trim().split("\n").pop().replace(/^Call failed:\s*/, "").replace(/^Error [^:]*:\s*/, "").replace(/^GDBus\.Error:[\w.]+:\s*/, "") || "exit " + code;
+                    Logger.warn("drives", `${what} ${key}: ${why}`);
+                    Toasts.show(what.charAt(0).toUpperCase() + what.slice(1) + " failed", why, "usb_off", "error", -1);
+                }
+                root.refresh();
+                destroy();
+            }
+
+            stdinEnabled: secret !== ""
+            stdout: StdioCollector {
+                id: actOut
+
+                onStreamFinished: {
+                    act.streams++;
+                    act.finish();
+                }
+            }
+            stderr: StdioCollector {
+                id: actErr
+
+                onStreamFinished: {
+                    act.streams++;
+                    act.finish();
+                }
+            }
+            onStarted: if (secret !== "") {
+                write(secret);
+                secret = "";
+                stdinEnabled = false;
+            }
+            onExited: c => {
+                code = c;
+                finish();
+            }
+        }
+    }
+
+    // ---- reading UDisks ---------------------------------------------------
+
+    Process {
+        id: probe
+
+        command: ["busctl", "--system", "--json=short", "call", root.udisks, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"]
+        stdout: StdioCollector {
+            onStreamFinished: root.take(text)
+        }
+        onExited: if (root.again) {
+            root.again = false;
+            running = true;
+        }
+    }
+
+    Process {
+        id: df
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const fill = {};
+                for (const line of text.split("\n").slice(1)) {
+                    const m = line.trim().match(/^(.*\S)\s+(\d+)\s+(\d+)$/);
+                    if (m)
+                        fill[m[1]] = {
+                            total: Number(m[2]),
+                            used: Number(m[3])
+                        };
+                }
+                const out = root.drives.map(d => Object.assign({}, d, {
+                        volumes: d.volumes.map(v => {
+                            const f = fill[v.mountPoints[0]];
+                            return f ? Object.assign({}, v, f) : v;
+                        })
+                    }));
+                root.drives = out;
+            }
+        }
+    }
+
+    // block devices coming, going and changing (media in a card reader)
+    Process {
+        running: root.enabled
+        command: ["sh", "-c", "command -v udevadm >/dev/null || exit 0; exec udevadm monitor --udev --subsystem-match=block"]
+        stdout: SplitParser {
+            onRead: line => {
+                if (/\b(add|remove|change)\b/.test(line))
+                    settle.restart();
+            }
+        }
+    }
+    // (a drive comes with a burst of events: once they have stopped)
+    Timer {
+        id: settle
+
+        interval: 600
+        onTriggered: root.refresh()
+    }
+    Timer {
+        running: root.enabled && root.watching
+        interval: 3000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.refresh()
+    }
+    onEnabledChanged: refresh()
+    Component.onCompleted: refresh()
+
+    IpcHandler {
+        target: "drives"
+
+        function list(): string {
+            if (root.drives.length === 0)
+                return "no removable drives";
+            const lines = [];
+            for (const d of root.drives) {
+                lines.push(`${root.name(d)}  ${root.size(d.size)}  ${d.bus}${d.canPowerOff || d.ejectable ? "" : "  (can't be ejected)"}`);
+                for (const v of d.volumes)
+                    lines.push(`  ${v.device}  ${v.label || "-"}  ${v.fsType}  ${root.size(v.size)}  ${v.encrypted ? (v.unlocked ? "unlocked" : "locked") + "  " : ""}${v.mountPoints.join(", ") || "not mounted"}`);
+            }
+            return lines.join("\n");
+        }
+        function mount(dev: string): string {
+            const v = root.find(dev);
+            if (!v)
+                return "no such volume: " + dev;
+            root.mount(v);
+            return "mounting " + v.device;
+        }
+        function unmount(dev: string): string {
+            const v = root.find(dev);
+            if (!v)
+                return "no such volume: " + dev;
+            root.unmount(v);
+            return "unmounting " + v.device;
+        }
+        function eject(dev: string): string {
+            const d = root.findDrive(dev);
+            if (!d)
+                return "no such drive: " + dev;
+            root.eject(d);
+            return "ejecting " + root.name(d);
+        }
+        function refresh(): void {
+            root.refresh();
+        }
+    }
+}

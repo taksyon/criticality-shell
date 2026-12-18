@@ -10,7 +10,8 @@ import qs.components
 // old the flake's inputs are (services/Updates.qml). The status says why a
 // rebuild or a restart is pending; the inputs run oldest first, amber past
 // half of alarms.flakeDays and red past it. REBUILD and UPDATE open a
-// terminal on the commands (updates.rebuild, updates.update).
+// terminal on the commands (updates.rebuild, updates.update); the plant
+// room (modules/plantroom) has the rest.
 Panel {
     id: root
 
@@ -214,6 +215,21 @@ Panel {
                 icon: "refresh"
                 enabled: !Updates.checking
                 onClicked: Updates.check()
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+        ListRow {
+            Layout.fillWidth: true
+            icon: "factory"
+            text: "Plant room…"
+            detail: "GENERATIONS · INPUTS · GARBAGE"
+            accent: root.tone
+            onClicked: {
+                ShellState.plantRoomOpen = true;
+                root.done();
             }
         }
     }

@@ -7,6 +7,7 @@ import Quickshell.Widgets
 import qs.config
 import qs.services
 import qs.components
+import "Convert.js" as Convert
 
 // Launch control: a plate driven up out of the bottom of the frame with a
 // search line and the installed applications. Type to search; arrows, Tab
@@ -30,6 +31,17 @@ import qs.components
 // line h l w b e 0 ^ $ move, x X D C s S dd cc edit and u undoes (counts
 // work: 3j, 2x). i a I A type again, from wherever the cursor is; / starts
 // a new search and : a command. Enter launches in either mode.
+//
+// Besides the apps a search finds (its providers, kinds of row):
+//   calc      a sum worked out ("2^10", "15% of 80"); Enter copies it
+//   convert   units and currencies ("10 km in mi", "$20 in eur"); Enter
+//             copies the answer
+//   app       the applications, at most 8 once something is typed
+//   window    the open windows with each word in their title, class or
+//             workspace; Enter goes to it
+//   file      files in your home (launcher.files); Enter opens, Shift+Enter
+//             opens its folder
+//   web       the words in launcher.webSearch, last
 Item {
     id: root
 
@@ -70,7 +82,13 @@ Item {
     readonly property int rowHeight: Tokens.s(46)
     readonly property int shown: Math.max(3, Config.launcher.shown)
 
+    // [{ kind, ... }]: see above
     property var results: []
+    // what Enter does to the row picked, for the footer
+    readonly property string action: currentKind === "calc" || currentKind === "convert" ? "↵ COPY" : currentKind === "window" ? "↵ GO TO" : currentKind === "file" ? "↵ OPEN   ⇧↵ FOLDER" : currentKind === "web" ? "↵ SEARCH" : "↵ LAUNCH"
+    // what was found, the web search left out
+    readonly property int hits: results.filter(r => r.kind !== "web").length
+    readonly property string currentKind: commanding ? "" : results[list.currentIndex]?.kind ?? ""
     // a line starting with ":" is a command (CommandDeck)
     readonly property bool commanding: search.text.startsWith(":")
 
@@ -196,23 +214,100 @@ Item {
             open();
     }
 
+    // a new line: start the file search for it, and list what's found
     function refresh(): void {
+        Finder.findFiles(commanding ? "" : search.text);
+        build(false);
+    }
+
+    // `keep`: the same line, more come in (files, exchange rates): stay on
+    // the row that was picked
+    function build(keep: bool): void {
         if (commanding) {
             results = [];
             return;
         }
-        results = Apps.query(search.text);
-        list.currentIndex = results.length > 0 ? 0 : -1;
-        list.positionViewAtBeginning();
+        // (picked by hand: the first row stays the first, whatever it is)
+        const was = keep && list.currentIndex > 0 ? results[list.currentIndex] : null;
+        const text = search.text, q = text.trim();
+        const out = [];
+        if (q) {
+            const c = Convert.convert(q, Finder.rates);
+            if (c) {
+                out.push({
+                    kind: "convert",
+                    key: "convert",
+                    title: c.text,
+                    detail: c.from + " → " + c.to + (c.kind === "currency" && Finder.ratesDate ? "   ECB RATE " + Finder.ratesDate : ""),
+                    icon: c.kind === "currency" ? "currency_exchange" : "straighten",
+                    copy: c.kind === "currency" ? c.value.toFixed(2) : String(Number(c.value.toPrecision(12)))
+                });
+            } else if (Config.launcher.currency && Convert.wantsRates(q)) {
+                Finder.wantRates();
+                out.push({
+                    kind: "convert",
+                    key: "convert",
+                    title: Finder.ratesError ? "NO RATES: " + Finder.ratesError : "FETCHING RATES…",
+                    detail: "THE ECB'S REFERENCE RATES, FROM FRANKFURTER.APP",
+                    icon: "currency_exchange",
+                    copy: ""
+                });
+            } else {
+                const m = Convert.sum(q);
+                if (m)
+                    out.push({
+                        kind: "calc",
+                        key: "calc",
+                        title: "= " + m.text,
+                        detail: q,
+                        icon: "calculate",
+                        copy: String(Number(m.value.toPrecision(12)))
+                    });
+            }
+        }
+        const apps = Apps.query(text);
+        for (const e of q ? apps.slice(0, 8) : apps)
+            out.push({
+                kind: "app",
+                key: "app:" + e.id,
+                entry: e
+            });
+        if (q) {
+            for (const w of Finder.windows(q))
+                out.push(Object.assign({
+                    key: "window:" + w.address
+                }, w));
+            if (Finder.filesFor === q)
+                for (const f of Finder.files)
+                    out.push(Object.assign({
+                        key: "file:" + f.path
+                    }, f));
+            if (Config.launcher.webSearch)
+                out.push({
+                    kind: "web",
+                    key: "web",
+                    query: q
+                });
+        }
+        results = out;
+        const again = was ? out.findIndex(r => r.key === was.key) : -1;
+        if (again >= 0) {
+            list.currentIndex = again;
+        } else {
+            list.currentIndex = out.length > 0 ? 0 : -1;
+            list.positionViewAtBeginning();
+        }
     }
 
-    function launch(index: int): void {
+    // how: 0 Enter, 1 Shift+Enter, 2 Ctrl+Enter
+    function launch(index: int, how: int): void {
         if (commanding) {
-            deck.activate(-1);
+            deck.activate(-1, how);
             return;
         }
-        const e = results[index];
-        if (!e)
+        const r = results[index];
+        // a conversion still waiting on its rates does nothing yet
+        if (!r || ((r.kind === "calc" || r.kind === "convert") && !r.copy))
             return;
         if (locked) {
             // stays up, ready for the next
@@ -221,7 +316,28 @@ Item {
         } else {
             close();
         }
-        Apps.launch(e);
+        switch (r.kind) {
+        case "app":
+            Apps.launch(r.entry);
+            break;
+        case "calc":
+        case "convert":
+            Finder.copy(r.copy);
+            Toasts.show("Copied", r.title.replace(/^= /, ""), "content_copy", "info", -1);
+            break;
+        case "window":
+            Finder.focus(r.address);
+            break;
+        case "file":
+            Finder.openFile(r.path, how === 1);
+            break;
+        case "web":
+            Finder.web(r.query);
+            break;
+        }
+    }
+    function how(mods: int): int {
+        return (mods & Qt.ShiftModifier) ? 1 : (mods & Qt.ControlModifier) ? 2 : 0;
     }
 
     function move(by: int): void {
@@ -372,7 +488,7 @@ Item {
             return;
         }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) {
-            launch(list.currentIndex);
+            launch(list.currentIndex, how(event.modifiers));
             return;
         }
         if (ctrl) {
@@ -485,7 +601,7 @@ Item {
             if (deck.view === "wallpaper")
                 deck.move(t === "l" ? count : -count, 0);
             else if (k === Qt.Key_L)
-                launch(list.currentIndex);
+                launch(list.currentIndex, 0);
             return;
         }
         // the rest edit or move on the line
@@ -549,7 +665,24 @@ Item {
 
         function onEntriesChanged(): void {
             if (root.isOpen)
-                root.refresh();
+                root.build(true);
+        }
+    }
+    // the files found and the exchange rates come in after the line
+    Connections {
+        target: Finder
+
+        function onFilesChanged(): void {
+            if (root.isOpen)
+                root.build(true);
+        }
+        function onRatesChanged(): void {
+            if (root.isOpen)
+                root.build(true);
+        }
+        function onRatesErrorChanged(): void {
+            if (root.isOpen)
+                root.build(true);
         }
     }
 
@@ -998,7 +1131,7 @@ Item {
                             else if (event.key === Qt.Key_Escape)
                                 root.close();
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                                root.launch(list.currentIndex);
+                                root.launch(list.currentIndex, root.how(event.modifiers));
                             else if (root.commanding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
                                 deck.move(event.key === Qt.Key_Tab ? 1 : -1, 0);
                             else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N)))
@@ -1047,9 +1180,9 @@ Item {
                         anchors.rightMargin: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         // empty, it says how to reach the commands
-                        text: search.text.length === 0 ? "TYPE : FOR COMMANDS" : root.commanding ? "" : root.results.length === 0 ? "NO MATCH" : root.results.length + " FOUND"
+                        text: search.text.length === 0 ? "TYPE : FOR COMMANDS" : root.commanding ? "" : root.hits === 0 ? (Finder.fileSearching ? "SEARCHING…" : "NO MATCH") : root.hits + " FOUND"
                         label: true
-                        color: search.text.length === 0 ? Colours.alpha(Colours.engraving, 0.75) : root.results.length === 0 ? Colours.accent : Colours.engraving
+                        color: search.text.length === 0 ? Colours.alpha(Colours.engraving, 0.75) : root.hits === 0 ? Colours.accent : Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
@@ -1079,6 +1212,7 @@ Item {
                             root.close(true);
                             ShellState.toolRunRequested(key, Tokens.anim.retract + 120);
                         }
+                        onFinished: root.close()
                     }
 
                     ListView {
@@ -1149,7 +1283,7 @@ Item {
                             font.weight: Font.Bold
                         }
                         Txt {
-                            text: root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   ↵ LAUNCH") + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : root.vimKeys ? "↑↓ SELECT   ↵ LAUNCH   ESC NORMAL" : "↑↓ SELECT   ↵ LAUNCH   ESC ABORT"
+                            text: root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   " + root.action) + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : "↑↓ SELECT   " + root.action + (root.vimKeys ? "   ESC NORMAL" : "   ESC ABORT")
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny
@@ -1173,10 +1307,20 @@ Item {
     component Row_: Item {
         id: row
 
-        required property DesktopEntry modelData
+        required property var modelData
         required property int index
         readonly property bool current: ListView.isCurrentItem
-        readonly property string iconPath: Quickshell.iconPath(modelData?.icon ?? "", true)
+        readonly property string kind: modelData?.kind ?? ""
+        readonly property DesktopEntry entry: kind === "app" ? modelData.entry : null
+        // a theme icon: the app's, or the window's app's
+        readonly property string iconPath: kind === "app" ? Quickshell.iconPath(entry?.icon ?? "", true) : kind === "window" ? Quickshell.iconPath(modelData.icon ?? "", true) : ""
+        // else one of the shell's own
+        readonly property string glyph: kind === "app" ? "apps" : kind === "window" ? "select_window" : kind === "file" ? "description" : kind === "web" ? "travel_explore" : modelData?.icon ?? "apps"
+        readonly property bool answer: kind === "calc" || kind === "convert"
+        readonly property string title: kind === "app" ? entry?.name ?? "" : kind === "window" ? modelData.title : kind === "file" ? modelData.name : kind === "web" ? modelData.query : modelData?.title ?? ""
+        readonly property string detail: kind === "app" ? entry?.genericName || entry?.comment || "" : kind === "window" ? [modelData.cls, modelData.ws ? "WORKSPACE " + modelData.ws : ""].filter(t => t).join(" · ") : kind === "file" ? modelData.dir : kind === "web" ? "SEARCH " + Finder.webName : modelData?.detail ?? ""
+        readonly property string badge: kind === "calc" ? "SUM" : kind === "convert" ? "CONVERT" : kind === "window" ? "WINDOW" : kind === "file" ? "FILE" : kind === "web" ? "WEB" : (entry?.runInTerminal ?? false) ? "TERM" : ""
+        readonly property string act: kind === "app" ? "EXEC ↵" : answer ? (modelData.copy ? "COPY ↵" : "") : kind === "window" ? "GO ↵" : kind === "file" ? "OPEN ↵" : "SEARCH ↵"
 
         width: ListView.view.width
         height: root.rowHeight
@@ -1225,9 +1369,9 @@ Item {
             Icon {
                 anchors.centerIn: parent
                 visible: row.iconPath.length === 0
-                text: "apps"
+                text: row.glyph
                 size: 22
-                color: Colours.label
+                color: row.answer ? Colours.uranium : Colours.label
             }
         }
 
@@ -1241,18 +1385,19 @@ Item {
 
             Txt {
                 width: parent.width
-                text: row.modelData?.name ?? ""
-                elide: Text.ElideRight
-                font.family: Tokens.font.sans
-                font.weight: Font.Normal
+                text: row.title
+                elide: row.kind === "file" ? Text.ElideMiddle : Text.ElideRight
+                // an answer in the panel's own digits; the rest in sans
+                font.family: row.answer ? Tokens.font.mono : Tokens.font.sans
+                font.weight: row.answer ? Font.Bold : Font.Normal
                 font.pixelSize: Tokens.font.px(15)
-                color: row.current ? Colours.bright : Colours.text
+                color: row.answer ? Colours.uranium : row.current ? Colours.bright : Colours.text
             }
             Txt {
                 width: parent.width
                 visible: text.length > 0
-                text: row.modelData?.genericName || row.modelData?.comment || ""
-                elide: Text.ElideRight
+                text: row.detail
+                elide: row.kind === "file" ? Text.ElideMiddle : Text.ElideRight
                 label: true
                 font.pixelSize: Tokens.font.tiny
                 color: row.current ? Colours.alpha(Colours.accent, 0.9) : Colours.engraving
@@ -1268,15 +1413,15 @@ Item {
             spacing: Tokens.s(8)
 
             Txt {
-                visible: row.modelData?.runInTerminal ?? false
-                text: "TERM"
+                visible: text.length > 0
+                text: row.badge
                 label: true
                 font.pixelSize: Tokens.font.tiny
                 color: Colours.coolant
             }
             Txt {
-                visible: row.current
-                text: "EXEC ↵"
+                visible: row.current && text.length > 0
+                text: row.act
                 label: true
                 font.pixelSize: Tokens.font.tiny
                 color: Colours.accent
@@ -1293,7 +1438,7 @@ Item {
                 if (root.pointerMoved(mapToItem(root, m.x, m.y)))
                     list.currentIndex = row.index;
             }
-            onClicked: root.launch(row.index)
+            onClicked: m => root.launch(row.index, root.how(m.modifiers))
         }
     }
 }

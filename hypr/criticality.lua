@@ -210,13 +210,13 @@ function M.setup(opts)
     -- there at once; the exclusion zones are 1 px and never seen; the
     -- on-screen keyboard rises by itself, and the doors of a shutdown or a
     -- logout shut by themselves.
-    hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher)$" }, animation = "fade" })
+    hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher|polkit)$" }, animation = "fade" })
     hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors)$" }, no_anim = true })
 
     -- The settings windows are windows like any other: it floats, at the
     -- size it asks for, instead of taking a tile.
     hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings|Alarm history|Graphing calculator)$" },
+        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings|Alarm history|Graphing calculator|Plant room)$" },
         float = true,
         center = true,
     })

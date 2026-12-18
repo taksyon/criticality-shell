@@ -26,10 +26,12 @@ The sections:
 - [dashboard](#dashboard): the panel from the top edge
 - [osd](#osd): the level gauges from the right edge
 - [launcher](#launcher): the app launcher from the bottom edge
+- [drives](#drives): removable drives (the bar's drive lamp)
+- [polkit](#polkit): the polkit authentication agent
 - [lock](#lock): the lock screen
 - [screenshot](#screenshot): the screenshot tool and preview
 - [controls](#controls): the control panel from the bottom right
-- [updates](#updates): NixOS update status (the bar's updates lamp)
+- [updates](#updates): NixOS update status (the bar's updates lamp) and the plant room
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
 - [calculator](#calculator): the keypad from the right edge
@@ -178,6 +180,7 @@ Each key turns one status lamp on or off.
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
 | `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest few, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
 | `updates` | `true` | NixOS [update status](#updates): lit amber while a rebuild (or a restart for a new kernel) is pending. Hover for the flake's inputs and the REBUILD key, click to pin it, right-click to check again. Hidden off NixOS, and when `updates.enabled` is `false`. |
+| `drives` | `true` | [Removable drives](#drives): shown while one is in, lit while one of its volumes is mounted, with the count. Hover for the panel (mount, unmount, unlock, open, eject), click to pin it, right-click to read the drives again. Hidden when `drives.enabled` is `false`. |
 
 ### bar.clock
 
@@ -244,6 +247,18 @@ weather pages.
 | `fahrenheit` | `false` | Weather temperatures in °F. The performance page stays in °C. |
 | `refreshMinutes` | `20` | The most often weather is fetched, in minutes, while the dashboard is in use. The smallest allowed is 5. Nothing is fetched until the dashboard first opens. |
 
+### dashboard.media
+
+The media page's tape deck and its sources (MPRIS players). A name in these
+lists matches any part of a player's name, desktop entry or D-Bus name, case
+ignored.
+
+| Key | Default | What it does |
+|---|---|---|
+| `preferred` | `[]` | Players in order of preference, as `["cider", "spotify"]`. Until you pick a source on the deck (the pick is kept across restarts), the first of these that is playing takes the deck, else the first running. |
+| `apps` | `[]` | The music apps the SOURCE list offers to start when they aren't running, by desktop entry id or name. `[]` finds them: apps in the Music category, audio players that aren't video players, and the usual names (Cider, Spotify, Tidal, Strawberry, Rhythmbox, ...). |
+| `hidden` | `[]` | Players left off the deck altogether, as `["chromium"]` for a browser's tabs. |
+
 ## osd
 
 The level gauges (volume, and brightness where there is a backlight) that slide
@@ -271,6 +286,30 @@ The app launcher, which rises from the bottom edge.
 | `terminal` | `["xdg-terminal-exec"]` | The terminal that runs apps marked `Terminal=true`. The app's command is appended. |
 | `prefix` | `[]` | A command put in front of every launch. `["app2unit", "--"]` or `["uwsm", "app", "--"]` give each app its own systemd unit instead of running it under the shell's process. |
 | `vimKeys` | `false` | Vim keys. Escape goes to normal mode instead of closing (Escape again closes): `j` goes down into the results and `k` back up, past the first onto the search line; `gg`/`G` the first and last; `h l w b e 0 ^ $` move and `x X D C s S dd cc dw cw` edit the line, `u` undoes, and counts work (`3j`). `i a I A` type again, `/` starts a new search, `:` a command. Enter launches in either mode; the mode shows in the corner, as in Vim. Down in a command's results, `h` and `l` step left and right through the wallpapers, and in the lists of commands and schemes `l` chooses the row, as Enter does. |
+| `nixpkgs` | `""` | The flake `:nix` searches, as `"nixpkgs"` or `"github:NixOS/nixpkgs/nixos-unstable"`. `""` is the nixpkgs pinned by the flake `updates` watches, which is already fetched (and quick after the first search), else the registry's `nixpkgs`. |
+| `files` | `true` | Search your files as well, from the third letter typed: plocate's database where it can be read, else fd. Only under your home, and not in hidden folders unless a word you typed is in the folder's name. |
+| `currency` | `true` | Convert currencies too (`20 usd in eur`, `$20 to gbp`), at the European Central Bank's reference rates. They are fetched from frankfurter.app (no account) the first time a conversion asks for them, and kept for a day. With `false` nothing is fetched. |
+| `webSearch` | `"https://duckduckgo.com/?q={}"` | The last row of every search: the words, searched on the web. `{}` is where they go. `""` leaves the row off. |
+| `passwords` | `""` | The password manager `:pass` looks in: `"rbw"` (Bitwarden), `"pass"`, `"gopass"` or `"op"` (1Password's CLI). `""` takes the first of those installed. |
+| `clearAfter` | `45` | Seconds before a password or code that `:pass` copied is cleared from the clipboard, unless something else was copied since. `0` leaves it there. |
+
+## drives
+
+Removable drives, through UDisks: the bar's drive lamp (`bar.status.drives`)
+and its panel. See [Removable drives](../README.md#removable-drives).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` stops watching drives and hides the lamp. |
+| `automount` | `false` | Mount what's on a drive as it is plugged in. An encrypted volume still waits for its passphrase in the panel. |
+| `openOnMount` | `false` | Open the file manager (`xdg-open`) on a volume once it is mounted. |
+| `toast` | `true` | A toast when a drive comes in, and when an ejected one is safe to pull. |
+
+## polkit
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | The shell is the session's polkit authentication agent: the plate that asks for your password when a program needs the system's leave. Only one agent can serve a session, so turn others off (hyprpolkitagent, polkit-gnome), or set this to `false` to keep one of them. |
 
 ## lock
 
@@ -329,6 +368,20 @@ lists the flake's inputs oldest first, amber past half of
 | `rebuild` | `"sudo nixos-rebuild switch --flake {flake}"` | The panel's REBUILD key runs this in a terminal (`launcher.terminal`, after `launcher.prefix`); `{flake}` is the directory above. The terminal stays open until Enter, and the status is checked again when it closes. |
 | `update` | `"nix flake update --flake {flake}"` | The UPDATE INPUTS key's command, run the same way. |
 | `interval` | `10` | Minutes between checks. It also checks when `flake.lock` changes and when the panel opens. |
+
+The [plant room](../README.md#plant-room)'s keys run these the same way, in
+a terminal. `{flake}` is as above, `{input}` a flake input's name,
+`{generation}` a system generation's number, `{generations}` one or more of
+them, and `{days}` is `keepDays`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `updateInput` | `"nix flake update {input} --flake {flake}"` | An input's UPDATE key. |
+| `switchGeneration` | `"sudo nix-env -p /nix/var/nix/profiles/system --switch-generation {generation} && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch"` | SWITCH TO: rolls the system to the generation picked. |
+| `deleteGenerations` | `"sudo nix-env -p /nix/var/nix/profiles/system --delete-generations {generations} && sudo /run/current-system/bin/switch-to-configuration boot"` | DELETE: deletes the generation picked (never the running one) and rewrites the boot menu. |
+| `collect` | `"nix-store --gc"` | COLLECT: garbage-collects the store. |
+| `purge` | `"sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot"` | PURGE: deletes the generations older than `keepDays` days, collects, and rewrites the boot menu. |
+| `keepDays` | `14` | How many days of generations PURGE keeps. |
 
 ## recording
 

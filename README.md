@@ -37,7 +37,7 @@ From top to bottom:
 | `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
-| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
+| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. | Plant power control |
 
@@ -261,7 +261,8 @@ is the whole file at its defaults, to copy and start from (it is made from
       "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true,
       "notifications": true,    // lit while notifications wait unread
-      "updates": true           // NixOS: lit while a rebuild is pending
+      "updates": true,          // NixOS: lit while a rebuild is pending
+      "drives": true            // shown while a removable drive is in, lit while one is mounted
     },
     "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
     "scroll": { "workspaces": true, "volume": true }
@@ -292,6 +293,11 @@ is the whole file at its defaults, to copy and start from (it is made from
       "location": "",           // "" locates by IP; "lat,lon"; or a place name
       "fahrenheit": false,      // weather only; the performance page stays in °C
       "refreshMinutes": 20
+    },
+    "media": {
+      "preferred": [],          // players by name, first wins: ["cider", "spotify"]
+      "apps": [],               // music apps the source selector can start; [] finds them
+      "hidden": []              // players left off the deck: ["chromium"]
     }
   },
   "osd": {
@@ -309,7 +315,22 @@ is the whole file at its defaults, to copy and start from (it is made from
     "width": 640,               // px, before the shell's own scaling
     "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
     "prefix": [],               // before every launch, e.g. ["app2unit", "--"]
-    "vimKeys": false            // Esc to normal mode: j/k through the results, i/a to type
+    "vimKeys": false,           // Esc to normal mode: j/k through the results, i/a to type
+    "nixpkgs": "",              // the flake :nix searches; "" is the pinned nixpkgs of updates' flake
+    "files": true,              // search your files too (plocate, else fd)
+    "currency": true,           // convert currencies (ECB rates from frankfurter.app, daily)
+    "webSearch": "https://duckduckgo.com/?q={}",  // the last row; "" leaves it off
+    "passwords": "",            // :pass looks in rbw, pass, gopass or op; "" the first installed
+    "clearAfter": 45            // seconds before a copied password is cleared; 0 never
+  },
+  "drives": {
+    "enabled": true,            // removable drives: the bar's drive lamp and its panel (UDisks)
+    "automount": false,         // mount a drive as it's plugged in
+    "openOnMount": false,       // open the file manager on it once mounted
+    "toast": true               // a toast as one comes in and once it's safe to pull
+  },
+  "polkit": {
+    "enabled": true             // the shell is the polkit agent; false leaves it to another
   },
   "lock": {
     "enabled": true,            // false: no lock screen; session.lock runs instead
@@ -341,7 +362,14 @@ is the whole file at its defaults, to copy and start from (it is made from
     "flake": "",                // the flake's directory; "" is alarms.flakeLock's
     "rebuild": "sudo nixos-rebuild switch --flake {flake}",  // the REBUILD key, in a terminal
     "update": "nix flake update --flake {flake}",            // the UPDATE INPUTS key
-    "interval": 10              // minutes between checks
+    "interval": 10,             // minutes between checks
+    // the plant room's keys: {input}, {generation}, {generations}, {days}
+    "updateInput": "nix flake update {input} --flake {flake}",
+    "switchGeneration": "sudo nix-env -p /nix/var/nix/profiles/system --switch-generation {generation} && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch",
+    "deleteGenerations": "sudo nix-env -p /nix/var/nix/profiles/system --delete-generations {generations} && sudo /run/current-system/bin/switch-to-configuration boot",
+    "collect": "nix-store --gc",
+    "purge": "sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot",
+    "keepDays": 14              // PURGE keeps generations younger than this
   },
   "recording": {
     "directory": "",            // "" is Recordings/ in your XDG videos directory
@@ -733,7 +761,7 @@ its own:
 | Page | What's on it |
 |---|---|
 | **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages, and the month the full [calendar](#calendar). |
-| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys, shuffle and source select for multiple players (MPRIS). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
+| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys and shuffle. The chevrons beside them step through the players (MPRIS), and the SOURCE key lists every source: the players running, each with its state and track, and the music apps installed but not running (Cider, Spotify, Tidal, Strawberry and the like, or `dashboard.media.apps`). A click puts a player on the deck, or starts the app and puts it on once its player appears. The pick is kept across restarts; with none, the first of `dashboard.media.preferred` that is playing takes the deck, else whatever plays. `dashboard.media.hidden` leaves players off altogether (a browser's tabs). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
 | **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out with the link (its name, signal, the traffic since boot and the peak), storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and the GPUs in two bays, PRIMARY and SECONDARY, with VRAM and a load recorder: a dedicated card takes the first bay and the integrated one the second, and with a single GPU the second bay is marked OFFLINE. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage white, and each section's title is in its colour. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. An Intel (xe) GPU's load is the share of the time its busiest GT was awake, from its idle time in sysfs (no privilege; reading it never wakes the GPU; awake isn't quite working, so it reads a little high). With the GPU sampler installed ([above](#nixos-with-home-manager)) its bay also shows render, video and compute each, its clock, and the chip's power less its cores and memory (the GPU with the rest of the chip; there is no GPU power counter on these chips). The engine counters hold the GPU awake while open, so the sampler leaves a sleeping GT alone and gives an awake one a 100 ms glance per sample. The dials follow the first bay that reads, so a dedicated card's load wins over the integrated one. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
 | **Operator** | The personnel record. Credentials: your photo, name and login, a badge number, clearance (supervisor if you're in `wheel`), station, session, shell, kernel and time on shift. Station equipment: the machine's hardware, listed the way fastfetch does (model, CPU, GPUs, memory, swap, disks, displays, battery health, network adapters), signed off with the scheme's colours. Dosimetry: days to the quarterly TLD badge change on a seven-segment display, the badge serial and dates, the shift dose from the area radiation monitor and year-to-date dose against the 20 mSv administrative limit. Zone access: a keycard lamp per area, lit for each Unix group you're in (`wheel` opens containment, `docker` the hot cell, `video` the CCTV...), then a key to lock the console and a hold-to-confirm END SHIFT that logs out. The dose, serials and due dates are a mock, steady for a given user. |
@@ -908,6 +936,8 @@ running system is behind its flake. Hover it for the panel:
   The terminal waits for Enter when it's done, and the status is checked
   again once it closes. The last key checks again now.
 
+- **Plant room…** opens the plant room (below).
+
 It checks every `updates.interval` minutes (10), when `flake.lock` changes,
 and when the panel opens. The check counts files by when they were last
 written, so a file Home Manager links live (a `mkOutOfStoreSymlink`, like
@@ -917,6 +947,35 @@ shell.json can be) shows as a change too, though it needs no rebuild.
 crit-shell ipc call updates status      # the verdict, the changed files, the inputs
 crit-shell ipc call updates check
 crit-shell ipc call updates rebuild     # or update: the terminal, as the keys do
+```
+
+### Plant room
+
+A window for the system's generations and the store, from the update panel,
+the launcher's `:plant` or `crit-shell ipc call plant-room toggle`:
+
+- **Generations**, newest first, with when each was built, its NixOS version
+  and kernel, and which is RUNNING and which BOOTED. Pick one (a click, or
+  the arrow keys) to see what changed between it and the running one
+  (`nix store diff-closures`: packages added, removed, their versions and
+  the size each change makes); on the running one, what it changed from the
+  one before. SWITCH TO rolls the system to it (`updates.switchGeneration`),
+  and DELETE, pressed twice, deletes it (`updates.deleteGenerations`; never
+  the running one).
+- **Flake inputs**, each with an UPDATE key that updates that input alone
+  (`updates.updateInput`), beside REBUILD and UPDATE INPUTS for all of them.
+- **Waste disposal**: the store's size and how full its disk is, SURVEY to
+  count what a garbage collection would free (`nix-store --gc --print-dead`,
+  a minute or so), COLLECT (`updates.collect`) and PURGE, which deletes the
+  generations older than `updates.keepDays` days first (`updates.purge`).
+
+Every key runs its command in a terminal, as REBUILD does, so sudo can ask
+for your password there; the window reads everything again when it closes.
+
+```bash
+crit-shell ipc call plant-room toggle   # or open, close
+crit-shell ipc call nix generations     # the generations, * running, b booted
+crit-shell ipc call nix survey          # what a collection would free
 ```
 
 ## Scrolling
@@ -1445,7 +1504,24 @@ flick, and it drives itself the rest of the way out; otherwise it drops back.
 With `launcher.showOnHover` it also comes up when the pointer touches the
 bottom edge there, and goes again when the pointer leaves, unless you've
 typed in it or clicked the slot. Two-finger scrolling on the touchpad
-coasts on after your fingers lift. Apps marked `Terminal=true` run
+coasts on after your fingers lift.
+
+A search finds more than apps. Above them:
+
+- **Sums**: `2^10`, `sqrt 2 * pi`, `15% of 80`, worked out with the
+  [graphing calculator](#graphing-calculator)'s mathematics.
+- **Conversions**: `10 km in mi`, `100f to c`, `3 GiB to MB`,
+  `90 km/h in mph`, and currencies (`$20 in eur`, `20 usd to gbp`) at the
+  ECB's reference rates, fetched from frankfurter.app the first time one is
+  asked for and kept a day (`launcher.currency`).
+
+Enter on either copies the answer. Below the apps (at most 8 once something
+is typed): **open windows** whose title, class or workspace has every word
+(Enter goes to it); **files** in your home from the third letter typed,
+from plocate's database or else fd (`launcher.files`; hidden folders only
+when a word names them, so `dotfiles todo` finds `~/.dotfiles/…/TODO.md`),
+Enter opens one and Shift+Enter its folder; and last, the words as a **web
+search** (`launcher.webSearch`). Apps marked `Terminal=true` run
 in `launcher.terminal`. Launches are counted in
 `$XDG_STATE_HOME/criticality/launcher.json`. Apps are started by the shell, so
 if it runs as a systemd service, set `launcher.prefix` (for example
@@ -1466,6 +1542,9 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:network` `:bluetooth` | The [network](#network-settings) and [Bluetooth](#bluetooth) settings windows. |
 | `:alarms` | The [alarm history](#annunciator). |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
+| `:nix <words>` | Searches nixpkgs (`nix search`; `launcher.nixpkgs`, else the nixpkgs your flake pins, so it's already fetched). The first search reads the whole catalogue, a minute or so; after that it's quick. Enter opens a terminal in `nix shell` with the package, Shift+Enter runs it (`nix run`). |
+| `:pass <words>` | Your password manager's entries: rbw (Bitwarden), pass, gopass or op (1Password), as `launcher.passwords` says or the first installed. Enter copies the password, Shift+Enter the user name, Ctrl+Enter the one-time code. A secret goes from the manager to `wl-copy --sensitive` without passing through the shell or any command line, is left out of clipboard history, and is cleared after `launcher.clearAfter` seconds unless something else was copied since. The manager may ask to be unlocked the first time. |
+| `:plant` | The [plant room](#plant-room). |
 
 The launcher stays out after applying one, so you can try another; Esc puts
 it away. `crit-shell ipc call launcher command wallpaper` opens it on a
@@ -1565,6 +1644,46 @@ no fault; the passkey is still there. On NixOS, as for the finger:
 security.pam.services.criticality-face.text = ''
   auth required ${config.services.howdy.package}/lib/security/pam_howdy.so
 '';
+```
+
+## Two-key authorisation
+
+The shell is the session's polkit agent (`polkit.enabled`): when a program
+asks for the system's leave (mounting a disk, `pkexec`, a printer, a
+`systemctl` that needs it), a plate comes down over the focused screen with
+what asks and why, the action's id, the operator it will check (Up and Down
+pick another, where polkit offers more than one) and the lock's passkey
+rods. Type the password, Enter authorises, Esc aborts, Ctrl+U clears. Where
+the polkit PAM stack takes a finger, the reader works too. A wrong password
+shakes the rods and asks again.
+
+Only one agent can serve a session, so turn off any other (on NixOS with
+Home Manager, `services.hyprpolkitagent.enable = false`), or set
+`polkit.enabled` to `false` to keep it.
+
+```bash
+crit-shell ipc call polkit status       # registered, and what is asking
+crit-shell ipc call polkit cancel
+```
+
+## Removable drives
+
+**Cask handling**: a lamp on the bar (`bar.status.drives`) shows while a
+removable drive is in and lights while one of its volumes is mounted, with
+the count. Hover it for the panel: each drive with its size and bus, and
+each volume with MOUNT or UNMOUNT, a key to open it in the file manager,
+and how full it is. An encrypted volume asks for its passphrase in the
+panel (handed to `udisksctl` on its stdin), then mounts. EJECT unmounts
+everything on the drive, locks what was unlocked and powers it down; the
+toast says when it's safe to pull. Everything goes through UDisks, so no
+root is needed for removable drives.
+
+`drives.automount` mounts what's on a drive as it comes in (an encrypted
+one waits for its passphrase), and `drives.openOnMount` opens it.
+
+```bash
+crit-shell ipc call drives list         # drives and volumes, mounted where
+crit-shell ipc call drives mount /dev/sdb1   # or unmount; eject takes a drive's volume too
 ```
 
 ### Empty special workspaces
@@ -1709,6 +1828,11 @@ crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call nightlight toggle   # the night light; or on, off, auto, warmth <K>, status
 crit-shell ipc call updates status      # NixOS update status; or check, rebuild, update
+crit-shell ipc call plant-room toggle   # the plant room; or open, close
+crit-shell ipc call nix generations     # or survey, diff <from> <to>, search <words>
+crit-shell ipc call media sources       # the tape deck's sources; or source <name>, next, prev, toggle
+crit-shell ipc call drives list         # removable drives; or mount, unmount, eject <device>, refresh
+crit-shell ipc call polkit status       # the polkit agent; or cancel
 crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as the shell reads them
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
@@ -1738,7 +1862,7 @@ If you installed with CMake, use `qs -c criticality ipc …` instead.
 
 The panels are `core`, `channels`, `alarms`, `audio`,
 `network`, `bluetooth`, `battery`, `notifs`, `clock`, `session`,
-`window` and `kblayout`. Bind them like any other command, e.g. in
+`window`, `kblayout`, `updates` and `drives`. Bind them like any other command, e.g. in
 `hyprland.conf`:
 
 ```ini

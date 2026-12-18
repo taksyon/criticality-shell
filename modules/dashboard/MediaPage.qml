@@ -2,6 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import Quickshell
+import Quickshell.Widgets
+import Quickshell.Services.Mpris
 import Criticality
 import qs.config
 import qs.services
@@ -12,12 +15,21 @@ import qs.components
 // tape is on each reel is how far through it you are. VU meters and a
 // spectrum on the head read what's actually coming out of the speakers
 // (AudioMeter, only while this page is up). Hardware transport keys
-// underneath; SOURCE steps through the players.
+// underneath; SOURCE brings up the source selector over the reels: every
+// player, and the music apps that aren't running (picked, one starts and
+// takes the deck once it is up). The chevrons beside it step through the
+// players.
 Item {
     id: root
 
     property bool live: false
     readonly property var player: Players.active
+    // the source selector is up over the reels
+    property bool selecting: false
+
+    // the page going away puts the selector away too
+    onLiveChanged: if (!live)
+        selecting = false
 
     implicitHeight: panel.implicitHeight
 
@@ -311,6 +323,166 @@ Item {
                             font.pixelSize: Tokens.font.tiny
                         }
                     }
+
+                    // ---- source selector, over the reels ----
+                    // every player, then the music apps not running; the
+                    // one on the deck lit. A click puts it on the deck (an
+                    // app is started first) and the selector goes.
+                    Rectangle {
+                        id: selector
+
+                        anchors.fill: parent
+                        z: 10
+                        visible: opacity > 0
+                        opacity: root.selecting ? 1 : 0
+                        color: Colours.display
+                        border.color: Colours.displayEdge
+                        border.width: 1
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Tokens.anim.fast
+                            }
+                        }
+
+                        // the glass swallows clicks meant for the reels
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.selecting = false
+                        }
+
+                        Txt {
+                            id: selTitle
+
+                            x: Tokens.s(10)
+                            y: Tokens.s(6)
+                            text: "SOURCE SELECT"
+                            label: true
+                            color: Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(10)
+                            y: Tokens.s(6)
+                            text: Players.starting ? "STARTING " + Players.starting.toUpperCase() + "…" : Players.list.length + " ON LINE  ·  " + (Players.sources.length - Players.list.length) + " OFF"
+                            label: true
+                            color: Players.starting ? Colours.displayHazard : Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                        }
+
+                        ListView {
+                            id: sourceList
+
+                            x: Tokens.s(4)
+                            y: selTitle.y + selTitle.height + Tokens.s(4)
+                            width: parent.width - Tokens.s(8)
+                            height: parent.height - y - Tokens.s(4)
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: root.selecting ? Players.sources : []
+
+                            delegate: Item {
+                                id: src
+
+                                required property var modelData
+                                required property int index
+                                readonly property bool on: !!modelData.player && modelData.player === Players.active
+                                readonly property string iconPath: Quickshell.iconPath(modelData.icon ?? "", true)
+                                readonly property string state_: !modelData.running ? (Players.starting === modelData.name ? "STARTING" : "OFFLINE") : modelData.player.isPlaying ? "PLAYING" : modelData.player.playbackState === MprisPlaybackState.Paused ? "PAUSED" : "STANDBY"
+
+                                width: ListView.view.width
+                                height: Tokens.s(26)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: src.on ? Colours.alpha(Colours.displayCoolant, 0.16) : srcMouse.containsMouse ? Colours.alpha(Colours.displayText, 0.07) : "transparent"
+                                    border.color: src.on ? Colours.alpha(Colours.displayCoolant, 0.5) : "transparent"
+                                    border.width: 1
+                                }
+                                // the source's lamp
+                                Rectangle {
+                                    x: Tokens.s(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Tokens.s(6)
+                                    height: width
+                                    radius: width / 2
+                                    color: !src.modelData.running ? Colours.displayGrid : src.modelData.player.isPlaying ? Colours.displayCoolant : Colours.displayHazard
+                                }
+                                Item {
+                                    id: srcIcon
+
+                                    x: Tokens.s(22)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Tokens.s(18)
+                                    height: width
+                                    opacity: src.modelData.running ? 1 : 0.55
+
+                                    IconImage {
+                                        anchors.fill: parent
+                                        visible: src.iconPath.length > 0
+                                        source: src.iconPath
+                                        // not asynchronous: icon-theme lookups off the
+                                        // GUI thread crash (see the launcher)
+                                        asynchronous: false
+                                    }
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        visible: src.iconPath.length === 0
+                                        text: "music_note"
+                                        size: 16
+                                        color: Colours.displayLabel
+                                    }
+                                }
+                                Txt {
+                                    anchors.left: srcIcon.right
+                                    anchors.leftMargin: Tokens.s(8)
+                                    anchors.right: srcState.left
+                                    anchors.rightMargin: Tokens.s(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: src.modelData.name + (src.modelData.running && src.modelData.player.trackTitle ? "  ·  " + src.modelData.player.trackTitle : "")
+                                    elide: Text.ElideRight
+                                    color: src.on ? Colours.displayText : src.modelData.running ? Colours.alpha(Colours.displayText, 0.85) : Colours.displayLabel
+                                    font.pixelSize: Tokens.font.small
+                                }
+                                Txt {
+                                    id: srcState
+
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Tokens.s(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: src.on ? "ON DECK" : src.state_
+                                    label: true
+                                    color: src.on ? Colours.displayCoolant : src.state_ === "PLAYING" ? Colours.displayCoolant : src.state_ === "STARTING" ? Colours.displayHazard : Colours.displayLabel
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                                MouseArea {
+                                    id: srcMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Sounds.play("tape-seek");
+                                        Players.choose(src.modelData);
+                                        root.selecting = false;
+                                    }
+                                }
+                            }
+
+                            Coast {
+                                target: sourceList
+                            }
+                        }
+                        Txt {
+                            anchors.centerIn: sourceList
+                            visible: Players.sources.length === 0
+                            text: "NO PLAYERS, AND NO MUSIC APPS FOUND"
+                            label: true
+                            color: Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                    }
                 }
 
                 // ---- what's playing ----------------------------------
@@ -418,23 +590,27 @@ Item {
                         onClicked: root.player.shuffle = !root.player.shuffle
                     }
                     Key {
-                        width: Tokens.s(52)
+                        width: Tokens.s(40)
                         icon: "chevron_left"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(-1)
                     }
                     Key {
-                        width: Tokens.s(52)
+                        width: Tokens.s(40)
                         icon: "chevron_right"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(1)
                     }
-                    Txt {
-                        anchors.verticalCenter: parent.verticalCenter
+                    // the source selector, over the reels
+                    Key {
+                        width: Tokens.s(88)
                         text: "SOURCE"
-                        label: true
-                        color: Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
+                        latch: true
+                        lit: root.selecting
+                        led: true
+                        lamp: Colours.coolant
+                        enabled: Players.sources.length > 0
+                        onClicked: root.selecting = !root.selecting
                     }
                 }
             }

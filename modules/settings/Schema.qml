@@ -244,7 +244,8 @@ QtObject {
                                 ck("bar.status.bluetooth", true, "Bluetooth", "Click for the Bluetooth panel."),
                                 ck("bar.status.battery", true, "Battery", "The charge rod; click for the power supply panel."),
                                 ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log."),
-                                ck("bar.status.updates", true, "Updates", "NixOS: lit while a rebuild is pending; hover for the flake's inputs and the rebuild key.")
+                                ck("bar.status.updates", true, "Updates", "NixOS: lit while a rebuild is pending; hover for the flake's inputs and the rebuild key."),
+                                ck("bar.status.drives", true, "Drives", "Shown while a removable drive is in, lit while one is mounted; hover to mount, unmount or eject.")
                             ]
                         },
                         {
@@ -394,6 +395,17 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Plant room",
+                            fields: [
+                                tx("updates.updateInput", "nix flake update {input} --flake {flake}", "Update one input", "An input's UPDATE key in the plant room. {input} is its name."),
+                                tx("updates.switchGeneration", "sudo nix-env -p /nix/var/nix/profiles/system --switch-generation {generation} && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch", "Switch to a generation", "SWITCH TO: makes {generation} the system's and switches to it (the boot menu's default too)."),
+                                tx("updates.deleteGenerations", "sudo nix-env -p /nix/var/nix/profiles/system --delete-generations {generations} && sudo /run/current-system/bin/switch-to-configuration boot", "Delete generations", "DELETE: {generations} is one or more numbers. The running one is never sent."),
+                                tx("updates.collect", "nix-store --gc", "Collect garbage", "COLLECT: deletes what no generation or other root still holds."),
+                                tx("updates.purge", "sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot", "Purge", "PURGE: old generations, then the garbage. {days} is the setting below."),
+                                sp("updates.keepDays", 14, "Keep generations for", "PURGE keeps the generations younger than this.", 1, 365, 1, "days")
+                            ]
+                        },
+                        {
                             title: "Flake pin",
                             fields: [
                                 tx("alarms.flakeLock", "", "flake.lock", "A flake.lock whose pin is watched for age. Empty tries /etc/nixos/flake.lock. Takes a leading ~.", "/etc/nixos/flake.lock"),
@@ -470,6 +482,21 @@ QtObject {
                                 tx("dashboard.weather.location", "", "Location", "Empty locates you by IP (ip-api.com). Or \"lat,lon\", or a place name, looked up with Open-Meteo's geocoder.", "by IP address"),
                                 ck("dashboard.weather.fahrenheit", false, "Fahrenheit", "Off: Celsius."),
                                 sp("dashboard.weather.refreshMinutes", 20, "Refresh every", "How often the forecast is fetched.", 5, 240, 5, "min")
+                            ]
+                        },
+                        {
+                            title: "Tape deck",
+                            fields: [
+                                ls("dashboard.media.preferred", [], "Preferred players", "With no source picked, the first of these that is playing (or else running) takes the deck. A name matches any part of a player's name, desktop entry or bus name: cider, spotify.", {
+                                    hint: "player name"
+                                }),
+                                ls("dashboard.media.apps", [], "Music apps", "What SOURCE offers to start when it isn't running, by desktop entry id or name. Empty finds them: the Music category, audio players, and the usual names (Cider, Spotify, ...).", {
+                                    hint: "desktop entry id or name"
+                                }),
+                                ls("dashboard.media.hidden", [], "Hidden players", "Players left off the deck altogether, matched as above: chromium for a browser's tabs.", {
+                                    ordered: false,
+                                    hint: "player name"
+                                })
                             ]
                         },
                         {
@@ -553,6 +580,20 @@ QtObject {
                     ]
                 },
                 {
+                    title: "Drives",
+                    groups: [
+                        {
+                            title: "Removable drives",
+                            fields: [
+                                sw("drives.enabled", true, "Drives", "Removable drives on the bar's drive lamp and its panel: mount, unmount, unlock, eject (through UDisks)."),
+                                ck("drives.automount", false, "Mount when plugged in", "Mount a drive's volumes as it comes in. An encrypted one waits for its passphrase."),
+                                ck("drives.openOnMount", false, "Open once mounted", "Open the file manager on a volume as it is mounted from the shell."),
+                                ck("drives.toast", true, "Toasts", "A toast as a drive comes in, and once it is safe to pull.")
+                            ]
+                        }
+                    ]
+                },
+                {
                     title: "Settings",
                     groups: [
                         {
@@ -580,6 +621,35 @@ QtObject {
                                 ck("launcher.handle", true, "Handle", "A lit slot in the bottom frame: click it, or drag it up."),
                                 ck("launcher.showOnHover", false, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it, and goes again when the pointer leaves, unless you've typed in it."),
                                 ck("launcher.vimKeys", false, "Vim keys", "Escape goes to normal mode (j/k into the results, i/a to type again) instead of closing."),
+                                tx("launcher.nixpkgs", "", "Package catalogue", ":nix searches this flake. Empty: the nixpkgs pinned by the flake the update status watches (already fetched, and quick after the first search), else the registry's nixpkgs.", "the pinned nixpkgs"),
+                                ck("launcher.files", true, "Files", "Search your files too, from the third letter typed: plocate's database, else fd. Hidden folders are left out."),
+                                ck("launcher.currency", true, "Currencies", "Convert currencies as well as units (20 usd in eur), at the ECB's rates: fetched from frankfurter.app once a day, the first time one is asked for."),
+                                tx("launcher.webSearch", "https://duckduckgo.com/?q={}", "Web search", "The last row of every search: {} is where the words go. Empty leaves it off.", "https://duckduckgo.com/?q={}"),
+                                f("combo", "launcher.passwords", "", "Password manager", ":pass looks in this one. Automatic takes the first installed of rbw, pass, gopass and op.", {
+                                    opts: [
+                                        {
+                                            v: "",
+                                            l: "Automatic"
+                                        },
+                                        {
+                                            v: "rbw",
+                                            l: "Bitwarden (rbw)"
+                                        },
+                                        {
+                                            v: "pass",
+                                            l: "pass"
+                                        },
+                                        {
+                                            v: "gopass",
+                                            l: "gopass"
+                                        },
+                                        {
+                                            v: "op",
+                                            l: "1Password (op)"
+                                        }
+                                    ]
+                                }),
+                                sp("launcher.clearAfter", 45, "Clear passwords after", "A password :pass copies is wiped from the clipboard after this long. 0: it stays.", 0, 600, 5, "s"),
                                 sp("launcher.shown", 7, "Rows", "Rows on show before the list scrolls.", 3, 20, 1, ""),
                                 sp("launcher.width", 640, "Width", "How wide the launcher is, before the shell's own scaling.", 420, 1400, 20, "px"),
                                 ls("launcher.terminal", ["xdg-terminal-exec"], "Terminal command", "Runs apps marked Terminal=true; the app's command is appended. One word of the command to a row.", {
@@ -662,6 +732,12 @@ QtObject {
                                 tx("lock.facePamService", "", "Face PAM service", "Empty uses the bundled assets/pam.d/criticality-face; a name one from /etc/pam.d.", "bundled"),
                                 tx("lock.avatar", "", "Operator photo", "Empty tries ~/.face, then AccountsService's icon.", "~/.face"),
                                 tx("lock.consoleScreen", "", "Console screen", "The output that gets the operator console (DP-3). Empty uses the focused monitor; other screens get the core.", "the focused monitor")
+                            ]
+                        },
+                        {
+                            title: "Authorisation",
+                            fields: [
+                                sw("polkit.enabled", true, "Polkit agent", "The plate that asks for your password when a program needs the system's leave (mounting a disk, pkexec, a printer). Only one agent can serve a session: turn this off to keep another (hyprpolkitagent, polkit-gnome).")
                             ]
                         }
                     ]

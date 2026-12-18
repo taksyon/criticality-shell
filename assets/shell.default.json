@@ -65,7 +65,8 @@
             "bluetooth": true,
             "battery": true,
             "notifications": true,
-            "updates": true
+            "updates": true,
+            "drives": true
         },
         "clock": {
             "twentyFourHour": true,
@@ -155,6 +156,11 @@
             "location": "",
             "fahrenheit": false,
             "refreshMinutes": 20
+        },
+        "media": {
+            "preferred": [],
+            "apps": [],
+            "hidden": []
         }
     },
     "osd": {
@@ -179,7 +185,13 @@
             "xdg-terminal-exec"
         ],
         "prefix": [],
-        "vimKeys": false
+        "vimKeys": false,
+        "nixpkgs": "",
+        "files": true,
+        "currency": true,
+        "webSearch": "https://duckduckgo.com/?q={}",
+        "passwords": "",
+        "clearAfter": 45
     },
     "controls": {
         "enabled": true,
@@ -225,7 +237,13 @@
         "flake": "",
         "rebuild": "sudo nixos-rebuild switch --flake {flake}",
         "update": "nix flake update --flake {flake}",
-        "interval": 10
+        "interval": 10,
+        "updateInput": "nix flake update {input} --flake {flake}",
+        "switchGeneration": "sudo nix-env -p /nix/var/nix/profiles/system --switch-generation {generation} && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch",
+        "deleteGenerations": "sudo nix-env -p /nix/var/nix/profiles/system --delete-generations {generations} && sudo /run/current-system/bin/switch-to-configuration boot",
+        "collect": "nix-store --gc",
+        "purge": "sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot",
+        "keepDays": 14
     },
     "calendar": {
         "enabled": true,
@@ -281,6 +299,15 @@
         "keep": 3,
         "heartbeat": 60,
         "stallSeconds": 5
+    },
+    "drives": {
+        "enabled": true,
+        "automount": false,
+        "openOnMount": false,
+        "toast": true
+    },
+    "polkit": {
+        "enabled": true
     },
     "lock": {
         "enabled": true,

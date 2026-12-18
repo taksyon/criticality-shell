@@ -96,7 +96,11 @@ Singleton {
     // (Hyprland starts it, with the rules); elsewhere, or if that fails, it
     // is started here and goes wherever the compositor puts a window.
     function run(which: string): void {
-        const cmd = (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join(quote(flake));
+        runCommand(which, (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join(quote(flake)));
+    }
+    // any command, the same way (the plant room's keys: one input's
+    // update, a switch to another generation, garbage collection)
+    function runCommand(which: string, cmd: string): void {
         if (!cmd.trim())
             return;
         Logger.info("updates", `${which}: ${cmd}`);
@@ -254,7 +258,10 @@ git ls-files -z --recurse-submodules . 2>/dev/null | xargs -0 -r stat -c '%Y %n'
                         rev: (l.rev ?? l.narHash ?? "").slice(0, 7),
                         fullRev: l.rev ?? "",
                         at: l.lastModified * 1000,
-                        source: o.owner ? o.owner + "/" + o.repo + (o.ref ? " · " + o.ref : "") : o.url ?? o.path ?? o.type ?? ""
+                        source: o.owner ? o.owner + "/" + o.repo + (o.ref ? " · " + o.ref : "") : o.url ?? o.path ?? o.type ?? "",
+                        // the locked input as a flake reference (the
+                        // launcher's :nix searches the pinned nixpkgs)
+                        ref: l.type === "github" || l.type === "gitlab" || l.type === "sourcehut" ? `${l.type}:${l.owner}/${l.repo}/${l.rev}` : l.type === "path" ? "path:" + l.path : l.type === "git" ? `git+${l.url}?rev=${l.rev}` : l.type === "tarball" ? l.url : ""
                     });
                 }
                 root.inputs = out.sort((a, b) => a.at - b.at);

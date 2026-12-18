@@ -237,10 +237,12 @@ Item {
     function run(key: string, delay: int): void {
         // the settings window isn't on the rack (the launcher's :settings
         // comes this way), and doesn't wait on it being enabled
-        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms") {
+        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms" || key === "plant") {
             close();
             if (key === "settings")
                 ShellState.settingsOpen = true;
+            else if (key === "plant")
+                ShellState.plantRoomOpen = true;
             else if (key === "network")
                 ShellState.networkWindowOpen = true;
             else if (key === "alarms")

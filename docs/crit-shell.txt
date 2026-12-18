@@ -45,7 +45,8 @@ COMMANDS
     bar open <panel>            open one of the bar's panels: core,
                                 channels, alarms, audio, network,
                                 bluetooth, battery, notifs, clock,
-                                session, window, kblayout
+                                session, window, kblayout, updates,
+                                drives
     bar close                   close the open panel
     dashboard toggle|close      the dashboard
     dashboard open <tab>        dashboard, media, performance, weather,
@@ -57,12 +58,20 @@ COMMANDS
     notifs clear                dismiss every notification
     notifs silence              hold popups, or let them through again
     osd open                    the level gauges (volume, backlight)
+    media sources               the tape deck's sources, the one on the
+                                deck marked *
+    media source <name>         put a player on the deck, or start the
+                                app and put it on
+    media next|prev             the next or previous source
+    media toggle                play or pause what's on the deck
 
   Launcher and tools
     launcher toggle|open|close  the launcher
     launcher command <text>     open it with that text typed, such as
                                 ":term" or ":scheme"; "wallpaper colour"
-                                is the wallpaper's colour selector
+                                is the wallpaper's colour selector,
+                                "nix ripgrep" searches nixpkgs and
+                                "pass" lists your passwords
     tools toggle|open|close     the tool rack
     tools clipboard             the clipboard history
     tools run <tool>            one tool by itself: shot, text, colour,
@@ -132,6 +141,23 @@ COMMANDS
     updates check|rebuild|update
                                 check again, or open a terminal on the
                                 rebuild or the flake update
+    plant-room toggle|open|close
+                                the plant room: generations, flake
+                                inputs, garbage collection
+    nix generations             the system's generations, * running,
+                                b booted
+    nix survey                  what a garbage collection would free
+    nix diff <from> <to>        compare two generations (in the plant
+                                room)
+    nix search <words>          search nixpkgs (for :nix)
+    drives list                 removable drives and their volumes
+    drives mount|unmount <device>
+                                as /dev/sdb1 or sdb1
+    drives eject <device>       a drive, by it or one of its volumes
+    drives refresh              read the drives again
+    polkit status               whether the shell is the polkit agent,
+                                and what is asking
+    polkit cancel               refuse what is asking
     scroll status               Hyprland's touchpad scroll factors, as
                                 the shell reads and undoes them
 
