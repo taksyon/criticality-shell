@@ -584,6 +584,13 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Apparatus rack",
+                            fields: [
+                                sw("apps.enabled", true, "Apparatus rack", "The shell's own apps as keys, on a plate out of the bottom frame near the left corner."),
+                                ck("apps.showOnHover", true, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it.")
+                            ]
+                        },
+                        {
                             title: "Calculator",
                             fields: [
                                 sw("calculator.enabled", true, "Calculator", "A keypad out of the right frame; sums by bc."),

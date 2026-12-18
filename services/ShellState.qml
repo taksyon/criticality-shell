@@ -14,6 +14,7 @@ import qs.config
 //   qs -c criticality ipc call launcher toggle       (or open, close)
 //   qs -c criticality ipc call osd open
 //   qs -c criticality ipc call controls toggle       (or open, close)
+//   qs -c criticality ipc call apps toggle           (or open, close)
 //   qs -c criticality ipc call record toggle         (or start, stop)
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
@@ -178,6 +179,9 @@ Singleton {
     // the control panel on the focused monitor
     signal controlsRequested(bool toggle)
     signal controlsCloseRequested
+    // the apparatus rack (modules/apps): every app of the shell's as a key
+    signal appsRequested(bool toggle)
+    signal appsCloseRequested
     // the emoji picker on the focused monitor; mode "emoji", "symbols", or
     // "" for the table used last
     signal emojiRequested(bool toggle, string mode)
@@ -308,6 +312,29 @@ Singleton {
         name: "controls"
         description: "Toggle the control panel"
         onPressed: root.controlsRequested(true)
+    }
+
+    // criticality-shell ipc call apps toggle | open | close
+    IpcHandler {
+        target: "apps"
+
+        function toggle(): void {
+            root.appsRequested(true);
+        }
+        function open(): void {
+            root.appsRequested(false);
+        }
+        function close(): void {
+            root.appsCloseRequested();
+        }
+    }
+
+    // bind with hl.dsp.global("criticality:apps")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "apps"
+        description: "Toggle the apparatus rack (the shell's own apps)"
+        onPressed: root.appsRequested(true)
     }
 
     // criticality-shell ipc call emoji toggle | open | close | symbols | nerd

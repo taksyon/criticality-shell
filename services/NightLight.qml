@@ -269,8 +269,11 @@ Singleton {
         // One hyprsunset to a compositor: one left by an earlier shell (a
         // crash or a restart leaves it running) keeps the screen and makes
         // this one exit at once, and then nothing here changes anything.
-        // So any other goes first.
-        command: ["sh", "-c", "me=$(id -u); pkill -x -u \"$me\" hyprsunset && { i=0; while pgrep -x -u \"$me\" hyprsunset >/dev/null && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done; }; exec hyprsunset --identity"]
+        // So any other on THIS compositor goes first: only those whose
+        // environment names our Hyprland instance. Another session's (or a
+        // test shell's under a nested or fake compositor) is left alone;
+        // killing it switched that screen's night light off.
+        command: ["sh", "-c", "sig=\"HYPRLAND_INSTANCE_SIGNATURE=$HYPRLAND_INSTANCE_SIGNATURE\"; ours() { for p in $(pgrep -x -u \"$(id -u)\" hyprsunset); do tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -qxF \"$sig\" && echo $p; done; }; old=$(ours); if [ -n \"$old\" ]; then kill $old; i=0; while [ -n \"$(ours)\" ] && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done; fi; exec setpriv --pdeathsig TERM hyprsunset --identity"]
         onStarted: settle.restart()
         onExited: (code, status) => {
             if (root.enabled)

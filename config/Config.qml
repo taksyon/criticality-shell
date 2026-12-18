@@ -30,6 +30,7 @@ Singleton {
     readonly property alias launcher: adapter.launcher
     readonly property alias screenshot: adapter.screenshot
     readonly property alias controls: adapter.controls
+    readonly property alias apps: adapter.apps
     readonly property alias recording: adapter.recording
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
@@ -462,6 +463,14 @@ Singleton {
 
             // the control panel out of the bottom frame, near the right corner
             property JsonObject controls: JsonObject {
+                property bool enabled: true
+                // bring it up when the pointer touches the bottom edge under it
+                property bool showOnHover: true
+            }
+
+            // the apparatus rack: the shell's own apps as keys, out of the
+            // bottom frame near the left corner
+            property JsonObject apps: JsonObject {
                 property bool enabled: true
                 // bring it up when the pointer touches the bottom edge under it
                 property bool showOnHover: true

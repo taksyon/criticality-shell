@@ -34,6 +34,7 @@ The sections:
 - [tablet](#tablet): a convertible's tablet mode and auto-rotate
 - [screenshot](#screenshot): the screenshot tool and preview
 - [controls](#controls): the control panel from the bottom right
+- [apps](#apps): the apparatus rack, the shell's own apps, from the bottom left
 - [updates](#updates): NixOS update status (the bar's updates lamp) and the plant room
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
@@ -414,6 +415,19 @@ recorder, keep-awake, and volume and brightness.
 |---|---|---|
 | `enabled` | `true` | `false` turns the control panel off. |
 | `showOnHover` | `true` | Bring the panel up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
+
+## apps
+
+The apparatus rack that comes up from the bottom of the frame at the left,
+across the launcher from the control panel: a key for each of the shell's
+own apps and instruments (the grapher, calculator, calendar, timer, shift
+log, files, the system windows, the tool rack's tools, and so on). Type to
+find one, arrows and Enter to start it.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` turns the rack off. |
+| `showOnHover` | `true` | Bring the rack up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut. |
 
 ## updates
 

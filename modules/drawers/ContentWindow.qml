@@ -16,6 +16,7 @@ import qs.modules.osd
 import qs.modules.planner
 import qs.modules.launcher
 import qs.modules.controls
+import qs.modules.apps
 import qs.modules.emoji
 import qs.modules.notifications
 import qs.modules.toasts
@@ -109,7 +110,7 @@ PanelWindow {
     // the moment it opened. The grab below moves the keyboard here anyway.
     // (A touch on the bar lets go of its popout's pin while the finger is
     // down; the keyboard and the focus grab are kept through it.)
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || planner.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || planner.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -153,6 +154,12 @@ PanelWindow {
         }
         Region {
             item: controls.trigger
+        }
+        Region {
+            item: apps.hitbox
+        }
+        Region {
+            item: apps.trigger
         }
         Region {
             item: emoji.hitbox
@@ -201,6 +208,7 @@ PanelWindow {
             popouts.close(true);
             launcher.close(true);
             controls.close();
+            apps.close();
             emoji.close();
             log.close();
             tools.close();
@@ -234,6 +242,7 @@ PanelWindow {
             planner.close();
             launcher.close();
             controls.close();
+            apps.close();
             emoji.close();
             log.close();
             tools.close();
@@ -346,6 +355,7 @@ PanelWindow {
             }
             popouts.close();
             launcher.close();
+            apps.close();
             if (toggle)
                 controls.toggle();
             else
@@ -354,6 +364,26 @@ PanelWindow {
 
         function onControlsCloseRequested(): void {
             controls.close();
+        }
+
+        function onAppsRequested(toggle: bool): void {
+            if (!win.focused || win.fullscreen) {
+                apps.close();
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            controls.close();
+            emoji.close();
+            tools.close();
+            if (toggle)
+                apps.toggle();
+            else
+                apps.open(true);
+        }
+
+        function onAppsCloseRequested(): void {
+            apps.close();
         }
 
         function onEmojiRequested(toggle: bool, mode: string): void {
@@ -383,6 +413,7 @@ PanelWindow {
             }
             popouts.close();
             controls.close();
+            apps.close();
             calc.close();
             chrono.close();
             if (toggle)
@@ -403,12 +434,13 @@ PanelWindow {
                 ShellState.dismissed++;
                 return;
             }
-            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen))
+            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen))
                 return;
             popouts.close(true);
             dash.close(true);
             launcher.close(true);
             controls.close();
+            apps.close();
             emoji.close();
             log.close();
             tools.close();
@@ -488,6 +520,7 @@ PanelWindow {
             launcher.close();
             emoji.close();
             controls.close();
+            apps.close();
             if (toggle)
                 tools.toggle(page);
             else if (!tools.isOpen)
@@ -506,6 +539,7 @@ PanelWindow {
             popouts.close();
             launcher.close();
             controls.close();
+            apps.close();
             // not the rack's: the dashboard's terminal tray
             if (key === "term") {
                 dash.openTerm();
@@ -527,7 +561,7 @@ PanelWindow {
         leftEdge: win.leftEdge
         rightEdge: win.rightEdge
         thickness: win.thickness
-        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, chrono.hitbox, log.tag, calc.tag, chrono.tag]
+        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, chrono.hitbox, log.tag, calc.tag, chrono.tag]
     }
 
     // under the drawers: they come out over it
@@ -690,6 +724,18 @@ PanelWindow {
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
         thickness: win.thickness
+    }
+
+    // the apparatus rack: the bottom frame's other corner from the
+    // control panel's, across the launcher
+    Apparatus {
+        id: apps
+
+        anchors.fill: parent
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
+        thickness: win.thickness
+        limitX: launcher.trigger.width > 0 ? launcher.trigger.x : width
     }
 
     EmojiPicker {
@@ -856,7 +902,27 @@ PanelWindow {
         function openControls(): void {
             popouts.close();
             launcher.close();
+            apps.close();
             controls.open(true);
+        }
+    }
+
+    // the apparatus rack: the same, at the other corner
+    TouchSwipe {
+        x: apps.trigger.x
+        y: apps.trigger.y - height + apps.trigger.height
+        width: apps.trigger.width
+        height: Math.max(apps.trigger.height, Tokens.s(12))
+        visible: apps.trigger.visible && apps.trigger.width > 0
+        direction: "up"
+        onSwiped: openApps()
+        onTapped: openApps()
+
+        function openApps(): void {
+            popouts.close();
+            launcher.close();
+            controls.close();
+            apps.open(true);
         }
     }
 

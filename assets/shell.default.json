@@ -207,6 +207,10 @@
         "enabled": true,
         "showOnHover": true
     },
+    "apps": {
+        "enabled": true,
+        "showOnHover": true
+    },
     "recording": {
         "directory": "",
         "hardware": true

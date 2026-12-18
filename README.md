@@ -398,6 +398,10 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // the control panel at the bottom right
     "showOnHover": true         // touch the bottom edge there to bring it up
   },
+  "apps": {
+    "enabled": true,            // the apparatus rack (the shell's own apps) at the bottom left
+    "showOnHover": true         // touch the bottom edge there to bring it up
+  },
   "updates": {
     "enabled": true,            // NixOS update status: the bar's updates lamp
     "flake": "",                // the flake's directory; "" is alarms.flakeLock's
@@ -991,6 +995,21 @@ crit-shell ipc call record toggle       # or start, stop
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call keepAwake off
 ```
+
+### Apparatus rack
+
+Across the launcher from the control panel, a plate comes up out of the
+bottom frame near the left corner with a key for each of the shell's own
+apps: the dashboard, files, the terminal, settings, the grapher, the
+calculator, the calendar, the timer and stopwatch, the shift log, the event
+log, the alarm history, the processes, units, storage, displays, network and
+Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
+rack and each of its tools, and the on-screen keyboard. Touch the bottom
+edge under it to bring it up, swipe up there on a touchscreen, or use
+`crit-shell ipc call apps toggle` or the `criticality:apps` shortcut, which
+give it the keyboard: type to find a key, arrows to move, Enter to start
+it, Escape to put it away. A key puts the rack away and opens its app.
+
 
 ### Vigilance device
 
@@ -2101,6 +2120,7 @@ crit-shell ipc call screenshot open ~/Pictures/x.png   # any picture, in the pre
 crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboard
 crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, timer, stopwatch, keys
 crit-shell ipc call controls toggle     # the control panel
+crit-shell ipc call apps toggle         # the apparatus rack: the shell's own apps; or open, close
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call nightlight toggle   # the night light; or on, off, auto, warmth <K>, status
@@ -2200,7 +2220,9 @@ is back. `criticality.lua`'s restart key uses it when it is on `PATH`;
 anywhere it can't work (animations off, another compositor), it is the
 plain stop and start above.
 
-`criticality:controls` opens the control panel; it has no default key here.
+`criticality:controls` opens the control panel and `criticality:apps` the
+apparatus rack (every app of the shell's, as keys); neither has a default
+key here.
 The media shortcuts act on the player the dashboard shows. The record
 shortcuts start a recording, or stop the one running: of the screen, the
 screen with sound, or a region.

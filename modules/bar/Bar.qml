@@ -58,8 +58,8 @@ Item {
         let length = 0;
         for (let i = 0; i < entries.count; i++) {
             const e = entries.itemAt(i);
-            if (e?.fitted && !e.fills)
-                length += loose ? e.looseLength : e.length;
+            if (e?.fitted)
+                length += e.fills ? e.reserve : loose ? e.looseLength : e.length;
         }
         return length;
     }
@@ -80,8 +80,8 @@ Item {
         let length = 0;
         for (let i = 0; i < entries.count; i++) {
             const e = entries.itemAt(i);
-            if (e && e !== skip && e.fitted && !e.fills)
-                length += e.length;
+            if (e && e !== skip && e.fitted)
+                length += e.fills ? e.reserve : e.length;
         }
         return room - length - gaps * minGap;
     }
@@ -109,8 +109,13 @@ Item {
                 readonly property bool fitted: (item?.shown ?? true) && (modelData !== "spacer" || fills)
                 readonly property real length: item?.implicitHeight ?? 0
                 readonly property real looseLength: item?.looseHeight ?? length
+                // on the wide bar the active window's two-line legend needs
+                // its full height: it is reserved, never squeezed into the
+                // plates beside it
+                readonly property real reserve: fills && root.wide && modelData === "activeWindow" ? length : 0
 
                 Layout.fillHeight: fills
+                Layout.minimumHeight: reserve
                 Layout.preferredWidth: item?.implicitWidth ?? 0
                 Layout.preferredHeight: modelData === "spacer" ? -1 : length
                 visible: fitted

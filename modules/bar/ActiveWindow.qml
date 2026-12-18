@@ -14,6 +14,11 @@ import qs.components
 // With the bar too short for even a stub of the name (a small screen, or
 // one scaled well up), the legend gives way to a mark across the bar, an
 // ellipsis and a chevron towards the panel that has the name in full.
+//
+// On a wide bar (bar.width, `wide` from the bar) the legend lies flat
+// instead: the coolant rule standing at the left, the name beside it and the
+// window's title in small grey under it, both cut to the bar's width. As on
+// the bar's other wide entries, the panel opens on a click, not on hover.
 Item {
     id: root
 
@@ -21,6 +26,7 @@ Item {
     required property Item popouts
     readonly property string popoutName: "window"
     readonly property bool shown: Hypr.available
+    property bool wide: false
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
     readonly property string appClass: String(window?.lastIpcObject?.class ?? "")
@@ -42,7 +48,7 @@ Item {
     // the room the name has, and the least worth writing a cut name in
     readonly property real room: height - Tokens.s(12) * 2
     readonly property real minLength: Tokens.s(56)
-    readonly property bool compact: !empty && name.implicitWidth > room && room < minLength
+    readonly property bool compact: !wide && !empty && name.implicitWidth > room && room < minLength
     // "NO LOAD" is written whole or not at all
     readonly property bool idleFits: room >= idle.implicitWidth
 
@@ -50,12 +56,70 @@ Item {
     readonly property real textLength: Math.max(0, Math.min(maxLength, room, empty ? idle.implicitWidth : name.implicitWidth))
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: Tokens.s(40)
+    // wide: room for both lines at any text size
+    implicitHeight: wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
+    // (on a wide bar, anywhere over the entry)
     HoverHandler {
-        onHoveredChanged: if (hovered && !legendHover.hovered)
+        onHoveredChanged: if (hovered && (root.wide || !legendHover.hovered))
             root.popouts.hoverOpen("", null)
+    }
+
+    // wide: flat, "| NAME" over the title
+    Item {
+        id: flat
+
+        visible: root.wide
+        anchors.verticalCenter: parent.verticalCenter
+        x: Tokens.s(6)
+        width: root.width - x * 2
+        height: flatText.implicitHeight
+
+        Rectangle {
+            id: flatRule
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: 2
+            height: Math.max(Tokens.s(10), flatText.implicitHeight - Tokens.s(4))
+            color: root.empty ? Colours.surface2 : Colours.coolant
+        }
+
+        Column {
+            id: flatText
+
+            anchors.left: flatRule.right
+            anchors.leftMargin: Tokens.s(6)
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+
+            Txt {
+                width: parent.width
+                elide: Text.ElideRight
+                text: root.empty ? "NO LOAD" : root.appName
+                color: root.empty ? Colours.engraving : Colours.coolant
+                font.pixelSize: root.empty ? Tokens.font.tiny : Tokens.font.small
+                font.weight: Font.Bold
+                font.letterSpacing: Tokens.font.tracking
+            }
+            Txt {
+                visible: !root.empty && !!root.window?.title && root.window.title.toUpperCase() !== root.appName
+                width: parent.width
+                elide: Text.ElideRight
+                text: root.window?.title ?? ""
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+        }
+    }
+
+    TapHandler {
+        enabled: root.wide && !root.empty
+        cursorShape: Qt.PointingHandCursor
+        onTapped: if (root.popouts.current === root.popoutName)
+            root.popouts.close(true)
+        else
+            root.popouts.openPinned(root.popoutName, flat)
     }
 
     Item {
@@ -64,7 +128,7 @@ Item {
         anchors.centerIn: parent
         // with no length at all, not even the mark: it would lie over the
         // plates either side
-        visible: !root.compact || root.height >= mark.height
+        visible: !root.wide && (!root.compact || root.height >= mark.height)
         width: root.compact ? mark.width : Math.max(name.height, Tokens.s(10))
         height: root.compact ? mark.height + Tokens.s(4) : root.textLength + Tokens.s(10)
 
@@ -75,6 +139,7 @@ Item {
         HoverHandler {
             id: legendHover
 
+            enabled: !root.wide
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen(root.empty ? "" : root.popoutName, legend)
         }

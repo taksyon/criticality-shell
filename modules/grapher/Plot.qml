@@ -127,8 +127,13 @@ Item {
             // a big sheet to redraw each frame, but moving a finished
             // bitmap is nearly free. The margin is a trade: a quarter a side
             // drew 2.25 times the window's pixels on every fresh drawing and
-            // stuttered; 12% a side is about 1.5 times.
-            readonly property real margin: 0.12
+            // stuttered; 12% still stuttered on a 2880x1800 panel; 8% a
+            // side is about 1.35 times.
+            readonly property real margin: 0.08
+            // In motion the drawing is cheapened by sampling every other
+            // pixel (see busy), not by a smaller bitmap: a Canvas does not
+            // stretch a smaller canvasSize over the item, and resizing it
+            // clears the surface.
             readonly property int padX: Math.round(root.width * margin)
             readonly property int padY: Math.round(root.height * margin)
             // how much margin must be left before a fresh drawing starts,
