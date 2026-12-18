@@ -31,7 +31,10 @@ STARTING AND STOPPING
 
     pkill -f '[q]uickshell.*/share/criticality-shell'
         Stop it. (Quickshell's own "crit-shell kill" finds a shell by
-        its files' path, which a new build moves.)
+        its files' path, which a new build moves.) A shell Quickshell
+        relaunched after a crash has no arguments for the pattern to
+        match: "crit-shell list --all" shows its process ID, for
+        "crit-shell kill --pid <id>".
 
 COMMANDS
     Each is "crit-shell ipc call" and then one of these lines.

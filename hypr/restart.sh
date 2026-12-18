@@ -19,7 +19,17 @@
 uid=$(id -u)
 pattern='[q]uickshell.*/share/criticality-shell'
 here=$(dirname "$(readlink -f "$0")")
-old=$(pgrep -u "$uid" -f "$pattern" | tr '\n' ' ')
+# the running shells: Quickshell's list by shell ID (it has every build's,
+# and a shell Quickshell relaunched after a crash, which has no arguments
+# left for the pattern), and the pattern for one that isn't listed
+pids() {
+    {
+        crit-shell list --all 2>/dev/null |
+            awk '/Process ID:/ { p = $3 } /Shell ID: criticality$/ { print p }'
+        pgrep -u "$uid" -f "$pattern"
+    } | sort -u
+}
+old=$(pids | tr '\n' ' ')
 
 stop() {
     # shellcheck disable=SC2086
@@ -88,7 +98,7 @@ stop
 i=0
 up=
 while [ $i -lt 85 ]; do
-    new=$(pgrep -u "$uid" -f "$pattern" | head -n 1)
+    new=$(pids | head -n 1)
     if [ -n "$new" ] && hyprctl layers 2>/dev/null | grep -q "namespace: criticality-shell, pid: $new\$"; then
         up=1
         break

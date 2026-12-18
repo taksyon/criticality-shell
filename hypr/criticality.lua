@@ -78,12 +78,17 @@ M.flags = {
     restart        = { release = true },
 }
 
--- The running shell, found by its process: Quickshell tells instances apart
--- by their config's path, and on Nix a rebuild moves that, so `crit-shell
--- kill` misses a shell started from an older build. ([q] keeps the pattern
--- from matching the shell that runs it.)
-M.running = "pgrep -f '[q]uickshell.*/share/criticality-shell' >/dev/null"
-M.stop = "pkill -f '[q]uickshell.*/share/criticality-shell'; "
+-- The running shells' process IDs. Quickshell tells instances apart by
+-- their config's path, and on Nix a rebuild moves that, so `crit-shell
+-- kill` misses a shell started from an older build: the list goes by the
+-- shell ID instead. A shell Quickshell relaunched after a crash has no
+-- arguments left to match, so the list is the only way to find it; the
+-- pgrep is for a shell that isn't in the list. ([q] keeps the pattern from
+-- matching the shell that runs it.)
+M.pids = [[{ crit-shell list --all 2>/dev/null | awk '/Process ID:/ { p = $3 } /Shell ID: criticality$/ { print p }'; ]]
+    .. [[pgrep -f '[q]uickshell.*/share/criticality-shell'; } | sort -u]]
+M.running = '[ -n "$(' .. M.pids .. ')" ]'
+M.stop = "kill $(" .. M.pids .. ") 2>/dev/null; "
     .. "i=0; while " .. M.running .. " && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done"
 
 -- A dispatcher for one of the shell's global shortcuts

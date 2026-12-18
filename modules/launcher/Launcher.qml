@@ -1216,7 +1216,10 @@ Item {
                 anchors.fill: parent
                 visible: row.iconPath.length > 0
                 source: row.iconPath
-                asynchronous: true
+                // not asynchronous: an icon-theme lookup off the GUI thread
+                // races the platform theme's KIconLoader and crashes the
+                // shell (QQuickPixmapReader in KIconThemeDir::iconPath)
+                asynchronous: false
             }
             Icon {
                 anchors.centerIn: parent
