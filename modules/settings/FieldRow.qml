@@ -407,6 +407,7 @@ FocusScope {
             map: root.value !== null && typeof root.value === "object" ? root.value : ({})
             keyLabel: root.fd.keyLabel
             valueLabel: root.fd.valueLabel
+            json: !!root.fd.json
             locked: root.locked
             onPicked: map => root.set(map)
         }

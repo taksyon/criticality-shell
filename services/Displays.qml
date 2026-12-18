@@ -169,9 +169,9 @@ Singleton {
             return;
         const f = fields(m);
         const s = saved[keyOf(m)];
-        f.transform = t >= 0 ? t : (s ? s.transform : 0);
-        if (f.transform === m.transform)
-            return;
+        // (not compared with what the screen has: that is read a moment
+        // after a change, and two quick turns would cancel out)
+        f.transform = t >= 0 ? t : (s?.transform ?? 0);
         // the place stays; Hyprland moves nothing else out of the way
         const rule = {};
         rule[name] = f;

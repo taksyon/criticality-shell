@@ -7,7 +7,8 @@ import qs.services
 // two, defaults and all).
 //
 // A page with `custom` holds no fields: the window shows that page's own
-// editor ("scheme": SchemeEditor.qml) in their place.
+// editor in their place ("scheme": SchemeEditor.qml), or one of the other
+// windows' panes, whole ("network", "bluetooth", "displays", "plant").
 //
 // A field: { k: "appearance.fontScale", kind, d: default, label, tip } and,
 // by kind:
@@ -758,6 +759,11 @@ QtObject {
                                 sp("idle.sleep", 0, "Sleep after", "Seconds without input before the machine suspends. 0: never.", 0, 86400, 60, "s"),
                                 ls("idle.sleepCommand", [], "Sleep command", "Run instead of suspending, one word to a row (systemctl, suspend-then-hibernate). Empty: the session's suspend.", {
                                     hint: "argument"
+                                }),
+                                f("map", "idle.hosts", ({}), "Per machine", "A machine's own timeouts, where one shell.json serves several: its host name, and the keys that differ there as JSON, such as { \"lock\": 600, \"dim\": 0 }.", {
+                                    keyLabel: "Host name",
+                                    valueLabel: "Its settings (JSON)",
+                                    json: true
                                 })
                             ]
                         }
@@ -835,7 +841,13 @@ QtObject {
             icon: "desktop_windows",
             pages: [
                 {
-                    title: "Displays",
+                    // the displays window's own page (DisplaysPane.qml)
+                    title: "Arrangement",
+                    custom: "displays",
+                    groups: []
+                },
+                {
+                    title: "Options",
                     groups: [
                         {
                             title: "Displays window",
@@ -874,6 +886,32 @@ QtObject {
                             ]
                         }
                     ]
+                }
+            ]
+        },
+        {
+            // the network and Bluetooth settings windows, as pages
+            // (NetworkPane.qml, BluetoothPane.qml)
+            id: "network",
+            title: "Network",
+            icon: "lan",
+            pages: [
+                {
+                    title: "Network",
+                    custom: "network",
+                    groups: []
+                }
+            ]
+        },
+        {
+            id: "bluetooth",
+            title: "Bluetooth",
+            icon: "bluetooth",
+            pages: [
+                {
+                    title: "Bluetooth",
+                    custom: "bluetooth",
+                    groups: []
                 }
             ]
         },
@@ -941,6 +979,20 @@ QtObject {
                             ]
                         }
                     ]
+                }
+            ]
+        },
+        {
+            // the plant room (PlantPane.qml): NixOS generations, the
+            // flake's inputs, the store
+            id: "nixos",
+            title: "Plant room",
+            icon: "factory",
+            pages: [
+                {
+                    title: "Plant room",
+                    custom: "plant",
+                    groups: []
                 }
             ]
         }

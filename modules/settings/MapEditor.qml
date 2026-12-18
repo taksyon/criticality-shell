@@ -18,6 +18,11 @@ Item {
     property string keyLabel: "Key"
     property string valueLabel: "Value"
     property bool locked: false
+    // values are objects, shown and typed as JSON (idle.hosts)
+    property bool json: false
+    function show(v: var): string {
+        return json && v !== null && typeof v === "object" ? JSON.stringify(v) : String(v);
+    }
     signal picked(var map)
 
     readonly property var keys: Object.keys(map)
@@ -28,7 +33,16 @@ Item {
         if (k === "")
             return;
         const next = Object.assign({}, map);
-        next[k] = v;
+        if (json) {
+            // what doesn't parse isn't set
+            try {
+                next[k] = JSON.parse(v);
+            } catch (e) {
+                return;
+            }
+        } else {
+            next[k] = v;
+        }
         picked(next);
     }
     function remove(k: string): void {
@@ -42,7 +56,7 @@ Item {
         if (row < 0 || row >= keys.length)
             return;
         keyField.text = keys[row];
-        valueField.text = String(map[keys[row]]);
+        valueField.text = show(map[keys[row]]);
     }
 
     implicitWidth: Tokens.t(300)
@@ -122,7 +136,7 @@ Item {
                 }
                 rows: root.keys.map(k => ({
                             k: k,
-                            v: String(root.map[k])
+                            v: root.show(root.map[k])
                         }))
             }
 

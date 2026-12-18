@@ -683,6 +683,9 @@ Singleton {
                 // (["systemctl", "suspend-then-hibernate"])
                 property int sleep: 0
                 property list<string> sleepCommand: []
+                // a machine's own: its host name to the keys that differ
+                // there, { "tower": { "lock": 600, "dim": 0 } }
+                property var hosts: ({})
             }
 
             // the displays window (`:displays`)

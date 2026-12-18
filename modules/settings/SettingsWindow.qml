@@ -65,6 +65,15 @@ FloatingWindow {
         readonly property bool searching: query.trim() !== "" && !all
         // a page with an editor of its own in place of fields (Schema)
         readonly property string custom: all || searching ? "" : here.pages[Math.min(page, here.pages.length - 1)].custom ?? ""
+        // a page that is another window's pane (the network settings, the
+        // displays, ...): it has the whole width, with no details beside it
+        readonly property var panes: ({
+                network: "../radios/NetworkPane.qml",
+                bluetooth: "../radios/BluetoothPane.qml",
+                displays: "../displays/DisplaysPane.qml",
+                plant: "../plantroom/PlantPane.qml"
+            })
+        readonly property bool paned: custom in panes
         property bool details: true
 
         // (a page left behind no longer has the keyboard's setting on it)
@@ -738,6 +747,18 @@ FloatingWindow {
                     sourceComponent: SchemeEditor {}
                 }
 
+                // (by path: those modules use this one's controls, so
+                // importing them here would go round in a circle)
+                Loader {
+                    active: desk.paned
+                    visible: active
+                    anchors.top: heading.bottom
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    clip: true
+                    source: desk.paned ? Qt.resolvedUrl(desk.panes[desk.custom]) : ""
+                }
+
                 Flickable {
                     id: pane
 
@@ -812,7 +833,7 @@ FloatingWindow {
 
             // what a setting does, over the file as a tree
             SetSplit {
-                visible: desk.details
+                visible: desk.details && !desk.paned
                 T.SplitView.preferredWidth: Tokens.t(290)
                 T.SplitView.minimumWidth: Tokens.t(210)
                 orientation: Qt.Vertical

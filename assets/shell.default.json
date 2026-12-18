@@ -318,7 +318,8 @@
         "warning": 20,
         "screenOff": 0,
         "sleep": 0,
-        "sleepCommand": []
+        "sleepCommand": [],
+        "hosts": {}
     },
     "displays": {
         "confirm": 15,

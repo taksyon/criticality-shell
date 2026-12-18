@@ -365,6 +365,65 @@ Item {
                     onToggled: c => Tablet.setLocked(c)
                 }
 
+                // no accelerometer to turn it: the screen is turned by hand
+                // while folded into tablet mode
+                Item {
+                    visible: Tablet.enabled && !Tablet.hasAccel && Tablet.tabletMode && Tablet.output !== ""
+                    width: root.rowWidth
+                    height: Tokens.s(48)
+
+                    CutBox {
+                        anchors.fill: parent
+                        tl: Tokens.s(8)
+                        br: Tokens.s(8)
+                        color: Colours.plate
+                        borderColor: Colours.edgeStrong
+                    }
+                    Icon {
+                        id: turnIcon
+
+                        x: Tokens.s(14)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "screen_rotation"
+                        size: 22
+                        color: Colours.label
+                    }
+                    Txt {
+                        x: turnIcon.x + turnIcon.width + Tokens.s(12)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "ROTATE"
+                        label: true
+                        color: Colours.text
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.s(10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s(6)
+
+                        Key {
+                            width: Tokens.s(40)
+                            height: Tokens.s(30)
+                            icon: "rotate_left"
+                            onClicked: Tablet.turnBy(1)
+                        }
+                        Key {
+                            width: Tokens.s(40)
+                            height: Tokens.s(30)
+                            icon: "screenshot_monitor"
+                            lit: Tablet.turned === 0
+                            onClicked: Tablet.turnTo(0)
+                        }
+                        Key {
+                            width: Tokens.s(40)
+                            height: Tokens.s(30)
+                            icon: "rotate_right"
+                            onClicked: Tablet.turnBy(3)
+                        }
+                    }
+                }
+
                 // ---- record ----
                 Item {
                     width: root.rowWidth

@@ -41,6 +41,9 @@ T.ComboBox {
     }
     onValueChanged: sync()
     onRowsChanged: sync()
+    // (new rows are a new model, and the box goes back to its first row
+    // once it has taken them in: after sync() above has run)
+    onModelChanged: Qt.callLater(sync)
     Component.onCompleted: sync()
     onActivated: index => picked(rows[index].v)
     onAccepted: take()

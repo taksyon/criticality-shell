@@ -22,6 +22,7 @@ import qs.config
 // The turn itself is Displays.rotate, so the displays window's layout and
 // a config reload don't undo it.
 //   crit-shell ipc call tablet status | lock | unlock | mode on|off
+//                              | rotate left|right|normal
 Singleton {
     id: root
 
@@ -60,6 +61,21 @@ Singleton {
             Displays.rotate(output, t);
     }
 
+    // by hand, where there is no accelerometer (or it can't be read): the
+    // control panel's ROTATE keys in tablet mode, `ipc call tablet rotate`.
+    // Quarter turns anticlockwise, 0 upright; upright again out of tablet mode
+    readonly property int turned: output !== "" && Displays.rotation[output] !== undefined ? Displays.rotation[output] : 0
+    function turnTo(t: int): void {
+        if (output === "")
+            return;
+        const to = ((t % 4) + 4) % 4;
+        // upright by hand is the screen's own rotation again
+        Displays.rotate(output, to === 0 && !hasAccel ? -1 : to);
+    }
+    function turnBy(steps: int): void {
+        turnTo(turned + steps);
+    }
+
     function setLocked(on: bool): void {
         locked = on;
         store.setText(JSON.stringify({
@@ -75,6 +91,9 @@ Singleton {
             Displays.rotate(output, -1);
     }
     onTabletModeChanged: {
+        // a turn made by hand goes back with the hinge
+        if (!tabletMode && !hasAccel && !locked && output !== "" && Displays.rotation[output] !== undefined)
+            Displays.rotate(output, -1);
         if (enabled && Config.tablet.keyboard)
             Osk.noteInput(tabletMode ? "touch" : "keys");
     }
@@ -162,13 +181,29 @@ Singleton {
         target: "tablet"
 
         function status(): string {
-            return [`tablet mode: ${!root.hasSwitch ? "no switch" : root.tabletMode ? "on" : "off"}`, `orientation: ${!root.hasAccel ? "no accelerometer" : root.orientation || "unknown"}`, `rotation lock: ${root.locked ? "on" : "off"}`, `auto-rotate: ${root.rotating ? "turning " + root.output : "idle"}`].join("\n");
+            return [`tablet mode: ${!root.hasSwitch ? "no switch" : root.tabletMode ? "on" : "off"}`, `orientation: ${!root.hasAccel ? "no accelerometer (the screen turns by hand: tablet rotate left|right|normal)" : root.orientation || "unknown"}`, `rotation lock: ${root.locked ? "on" : "off"}`, `auto-rotate: ${root.rotating ? "turning " + root.output : "idle"}`].join("\n");
         }
         function lock(): void {
             root.setLocked(true);
         }
         function unlock(): void {
             root.setLocked(false);
+        }
+        // turn the screen by hand: left, right, normal, or 0-3
+        function rotate(to: string): string {
+            if (root.output === "")
+                return "no built-in screen (tablet.output)";
+            if (to === "left")
+                root.turnBy(1);
+            else if (to === "right")
+                root.turnBy(3);
+            else if (to === "normal")
+                root.turnTo(0);
+            else if (/^[0-3]$/.test(to))
+                root.turnTo(parseInt(to));
+            else
+                return "left, right, normal, or 0-3";
+            return root.output + " transform " + root.turned;
         }
         // pretend the hinge moved (no switch to try it with)
         function mode(state: string): void {

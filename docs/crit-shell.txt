@@ -95,7 +95,8 @@ COMMANDS
     settings toggle|open|close  the settings window
     settings section <id>       open it on a tab: appearance, bar, plant,
                                 alarms, sounds, panels, launcher, terminal,
-                                lock, capture, osk, logging, all
+                                lock, capture, screens, network, bluetooth,
+                                osk, logging, nixos (the plant room), all
     network-window toggle|open|close    network settings
     bluetooth-window toggle|open|close  Bluetooth settings
     alarm-history toggle|open|close     the alarm history: the
@@ -181,6 +182,8 @@ COMMANDS
                                 the rotation lock
     tablet lock|unlock          the rotation lock
     tablet mode on|off          pretend the hinge moved
+    tablet rotate left|right|normal
+                                turn the built-in screen by hand
     charge status               the charge limit and what sets it
     charge conservation on|off  Lenovo's conservation mode
     charge limit <percent>      the battery's end threshold (20-100)

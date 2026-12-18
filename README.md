@@ -341,7 +341,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "warning": 20,              // the VIGILANCE count before it; 0 locks without one
     "screenOff": 0,             // seconds to the screens going off (DPMS); 0 never
     "sleep": 0,                 // seconds to suspend; 0 never
-    "sleepCommand": []          // run instead of suspending: ["systemctl", "suspend-then-hibernate"]
+    "sleepCommand": [],         // run instead of suspending: ["systemctl", "suspend-then-hibernate"]
+    "hosts": {}                 // a machine's own: { "tower": { "lock": 600, "dim": 0 } }, by host name
   },
   "displays": {
     "confirm": 15,              // seconds a change waits to be kept before the screens go back; 0 keeps at once
@@ -973,6 +974,16 @@ train driver's vigilance device wants a hand on it. Keep-awake holds the
 whole thing off, and so do idle inhibitors (a playing video). Turn
 hypridle's own timeouts off when turning this on, or both act.
 
+One shell.json can serve several machines: `idle.hosts` names a host and
+the keys that differ there, and the rest stay as written above it.
+
+```jsonc
+"idle": {
+  "enabled": true, "dim": 300, "lock": 800, "sleep": 1600,
+  "hosts": { "tower": { "dim": 0, "lock": 600, "screenOff": 600, "sleep": 3600, "sleepCommand": ["systemctl", "hibernate"] } }
+}
+```
+
 ```bash
 crit-shell ipc call idle status     # what is armed, and when
 crit-shell ipc call idle test       # the VIGILANCE count, without the lock at the end
@@ -989,13 +1000,16 @@ into tablet mode, the built-in screen turns with the machine
 text field brings up the [on-screen keyboard](#on-screen-keyboard)
 (`tablet.keyboard`); folded back, the screen comes upright and the keyboard
 goes. ROTATION LOCK on the control panel holds the screen as it is, and
-outlasts a restart. The turn goes through the [displays](#displays)
+outlasts a restart. Where no accelerometer can be read (`tablet status`
+says so), the control panel has ROTATE keys instead while in tablet mode:
+a quarter turn either way, or upright. The turn goes through the [displays](#displays)
 service, so a config reload doesn't undo it.
 
 ```bash
 crit-shell ipc call tablet status
 crit-shell ipc call tablet lock     # or unlock
 crit-shell ipc call tablet mode on  # pretend the hinge folded back
+crit-shell ipc call tablet rotate left   # turn the screen by hand; or right, normal
 ```
 
 ## Displays
@@ -1514,6 +1528,10 @@ global shortcut `criticality:settings` (no key by default: give
   off its default there; a part with a lot to it has pages, on tabs across
   the top. The last tab is **every setting in one table**: click a header to
   sort by it, double-click a row to go to its control.
+- The other settings windows are tabs here too, whole: **Network**,
+  **Bluetooth**, the displays' **Arrangement** (the first page of Screens)
+  and the **Plant room**. They still open as windows of their own from
+  their panels and the launcher.
 - Each setting has the control that suits it: a switch or a tick box, a
   spin box, a slider or a dial, a text field, a combo box (the fonts are
   listed in their own faces), radio buttons, and for a list a list view with
@@ -1537,7 +1555,7 @@ the window shows the settings and says so.
 
 ```bash
 crit-shell ipc call settings toggle        # or open, close
-crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, osk, logging, all
+crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
 
 ## Window switcher
@@ -2004,7 +2022,7 @@ crit-shell ipc call alarms trip <key> <legend> <text>   # a window for a script;
 crit-shell ipc call lamps set <key> <icon> <level> <text>   # a lamp on the bar for a script; or clear <key>, list
 crit-shell ipc call idle status         # the idle timeouts; or test (the count without the lock), cancel
 crit-shell ipc call displays toggle     # the displays window; or open, close, list, set <output> <field> <value>, keep, revert, reset
-crit-shell ipc call tablet status       # tablet mode and rotation; or lock, unlock, mode on|off
+crit-shell ipc call tablet status       # tablet mode and rotation; or lock, unlock, mode on|off, rotate left|right|normal
 crit-shell ipc call charge status       # the charge limit; or conservation on|off, limit <percent>
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
 crit-shell ipc call sounds recent      # the last 30 sounds and when (keys and strokes left out); `sounds last 80` for more

@@ -22,14 +22,41 @@ import qs.config
 //   screenOff  the screens off (Hyprland DPMS); on again with any input
 //   sleep      idle.sleepCommand, or session.suspend
 //
-// 0 turns any of them off.
+// 0 turns any of them off. idle.hosts gives a machine its own: a host
+// name to the keys that differ there ({ "tower": { "lock": 600, "dim": 0 } }),
+// so one shell.json serves a desktop and a laptop.
 //   crit-shell ipc call idle status
 Singleton {
     id: root
 
-    readonly property bool enabled: Config.idle.enabled && !KeepAwake.active
-    readonly property int lockAt: Math.max(0, Config.idle.lock)
-    readonly property int warning: lockAt > 0 ? Math.max(0, Math.min(Config.idle.warning, lockAt - 5)) : 0
+    // this machine's name, and what idle.hosts says of it
+    readonly property string hostName: hostFile.text().trim()
+    readonly property var host: {
+        const h = Config.idle.hosts?.[hostName];
+        return h !== null && typeof h === "object" ? h : ({});
+    }
+    // a setting as it stands on this machine
+    function opt(key: string): var {
+        return key in host ? host[key] : Config.idle[key];
+    }
+    readonly property bool wanted: !!opt("enabled")
+    readonly property int dimAt: Math.max(0, Number(opt("dim")) || 0)
+    readonly property int dimLevel: Math.max(1, Math.min(100, Number(opt("dimLevel")) || 10))
+    readonly property int screenOffAt: Math.max(0, Number(opt("screenOff")) || 0)
+    readonly property int sleepAt: Math.max(0, Number(opt("sleep")) || 0)
+    readonly property var sleepCommand: Array.from(opt("sleepCommand") ?? [])
+
+    readonly property bool enabled: wanted && !KeepAwake.active
+    readonly property int lockAt: Math.max(0, Number(opt("lock")) || 0)
+    readonly property int warning: lockAt > 0 ? Math.max(0, Math.min(Number(opt("warning")) || 0, lockAt - 5)) : 0
+
+    FileView {
+        id: hostFile
+
+        path: "/etc/hostname"
+        blockLoading: true
+        printErrors: false
+    }
 
     // the vigilance plate is down, counting
     readonly property bool vigilant: warnMonitor.isIdle && root.enabled && lockAt > 0 && warning > 0 && !ShellState.sessionLocked
@@ -115,13 +142,13 @@ Singleton {
     }
 
     IdleMonitor {
-        enabled: root.enabled && Config.idle.dim > 0 && Brightness.available
-        timeout: Math.max(1, Config.idle.dim)
+        enabled: root.enabled && root.dimAt > 0 && Brightness.available
+        timeout: Math.max(1, root.dimAt)
         respectInhibitors: true
         onIsIdleChanged: {
             if (isIdle) {
                 root.undim = Brightness.value;
-                const to = Math.max(0.01, Config.idle.dimLevel / 100);
+                const to = Math.max(0.01, root.dimLevel / 100);
                 if (Brightness.value > to)
                     Brightness.set(to);
             } else if (root.undim >= 0) {
@@ -133,21 +160,21 @@ Singleton {
     }
 
     IdleMonitor {
-        enabled: root.enabled && Config.idle.screenOff > 0
-        timeout: Math.max(1, Config.idle.screenOff)
+        enabled: root.enabled && root.screenOffAt > 0
+        timeout: Math.max(1, root.screenOffAt)
         respectInhibitors: true
         onIsIdleChanged: root.setScreens(!isIdle)
     }
 
     IdleMonitor {
-        enabled: root.enabled && Config.idle.sleep > 0
-        timeout: Math.max(1, Config.idle.sleep)
+        enabled: root.enabled && root.sleepAt > 0
+        timeout: Math.max(1, root.sleepAt)
         respectInhibitors: true
         onIsIdleChanged: {
             if (!isIdle)
                 return;
             Logger.info("idle", "sleep");
-            const cmd = Array.from(Config.idle.sleepCommand);
+            const cmd = root.sleepCommand;
             if (cmd.length > 0)
                 Quickshell.execDetached(cmd);
             else
@@ -169,12 +196,12 @@ Singleton {
         target: "idle"
 
         function status(): string {
-            if (!Config.idle.enabled)
+            if (!root.wanted)
                 return "off (idle.enabled)";
             if (KeepAwake.active)
                 return "held awake (keepAwake)";
-            const at = [["dim", Config.idle.dim], ["lock", root.lockAt], ["screens off", Config.idle.screenOff], ["sleep", Config.idle.sleep]].filter(a => a[1] > 0).map(a => `${a[0]} at ${a[1]} s`).join(", ");
-            return (root.counting ? `LOCKING IN ${root.left} s; ` : "") + (at || "no timeouts");
+            const at = [["dim", root.dimAt], ["lock", root.lockAt], ["screens off", root.screenOffAt], ["sleep", root.sleepAt]].filter(a => a[1] > 0).map(a => `${a[0]} at ${a[1]} s`).join(", ");
+            return (root.counting ? `LOCKING IN ${root.left} s; ` : "") + (at || "no timeouts") + (Object.keys(root.host).length > 0 ? ` (idle.hosts.${root.hostName})` : "");
         }
         // put the plate down now, to see it
         function test(): void {
