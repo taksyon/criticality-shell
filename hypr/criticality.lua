@@ -15,7 +15,8 @@
 -- setup() options, all optional:
 --   keys       name -> key ("MODS + Key"), a list of keys, or false for none.
 --              Merged over M.keys below; names are the global shortcuts, plus
---              kill, restart and restoreLock.
+--              kill, restart and restoreLock. (switcher also binds its
+--              modifier's release, Alt or Ctrl, to criticality:switcherCommit.)
 --   autostart  start the shell when Hyprland starts (default true). Leave it
 --              false when the shell runs as a systemd service.
 --   command    how to start it (default "crit-shell -d").
@@ -37,6 +38,8 @@ M.keys = {
     calendar         = "SUPER + SHIFT + K", -- the full calendar
     controls         = false,
     cheatsheet       = "SUPER + Slash",
+    switcher         = "ALT + Tab",       -- the window switcher; let go of Alt to go
+    switcherBack     = "ALT + SHIFT + Tab",
     settings         = false,             -- the settings window
     tools            = "SUPER + G",       -- the tool rack
     clipboard        = "SUPER + V",       -- the clipboard history (cliphist)
@@ -74,6 +77,8 @@ M.flags = {
     mediaNext      = { locked = true },
     mediaPrev      = { locked = true },
     mediaStop      = { locked = true },
+    switcher       = { repeating = true },
+    switcherBack   = { repeating = true },
     kill           = { release = true },
     restart        = { release = true },
 }
@@ -175,6 +180,19 @@ function M.setup(opts)
             action = M.shortcut(name)
         end
         local flags = M.flags[name]
+        -- the switcher goes to the window picked when its modifier is let
+        -- go: a bind on that key's release says so (it eats nothing, so
+        -- the window in hand still sees the key come up)
+        if name == "switcher" then
+            local held = { ALT = "Alt_L", CTRL = "Control_L", CONTROL = "Control_L" }
+            for _, k in ipairs(list(key)) do
+                local mod = type(k) == "string" and k:match("^%s*(%a+)%s*%+") or nil
+                local sym = mod and held[mod:upper()]
+                if sym then
+                    hl.bind(mod:upper() .. " + " .. sym, M.shortcut("switcherCommit"), { release = true, non_consuming = true, transparent = true })
+                end
+            end
+        end
         -- a tap of Super on its own fires on release, so Super + a key
         -- doesn't open the launcher as well
         if name == "launcher" then
@@ -190,9 +208,10 @@ function M.setup(opts)
     -- The shell animates its own panels: Hyprland only fades the whole
     -- layer in. The shutter is a frozen copy of the screen, which has to be
     -- there at once; the exclusion zones are 1 px and never seen; the
-    -- on-screen keyboard rises by itself.
-    hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview)$" }, animation = "fade" })
-    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk)$" }, no_anim = true })
+    -- on-screen keyboard rises by itself, and the doors of a shutdown or a
+    -- logout shut by themselves.
+    hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher)$" }, animation = "fade" })
+    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors)$" }, no_anim = true })
 
     -- The settings windows are windows like any other: it floats, at the
     -- size it asks for, instead of taking a tile.

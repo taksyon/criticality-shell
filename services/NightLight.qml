@@ -266,7 +266,11 @@ Singleton {
         id: sunset
 
         running: root.enabled
-        command: ["hyprsunset", "--identity"]
+        // One hyprsunset to a compositor: one left by an earlier shell (a
+        // crash or a restart leaves it running) keeps the screen and makes
+        // this one exit at once, and then nothing here changes anything.
+        // So any other goes first.
+        command: ["sh", "-c", "me=$(id -u); pkill -x -u \"$me\" hyprsunset && { i=0; while pgrep -x -u \"$me\" hyprsunset >/dev/null && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done; }; exec hyprsunset --identity"]
         onStarted: settle.restart()
         onExited: (code, status) => {
             if (root.enabled)

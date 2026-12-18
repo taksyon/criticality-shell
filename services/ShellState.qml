@@ -59,6 +59,32 @@ Singleton {
             settingsOpen = true;
     }
 
+    // the window switcher (modules/switcher), on the focused monitor.
+    // Opened by its key it is `held`: each press steps on, and letting go
+    // of the modifier goes to the window picked. Opened any other way it
+    // waits for Enter.
+    property bool switcherOpen: false
+    property bool switcherHeld: false
+    // the step it was opened with (1 the window before this one, -1 the
+    // oldest)
+    property int switcherFirst: 1
+    // the window in hand as it was asked for (its address; "" none): once
+    // the plate has the keyboard, Hyprland says no window has
+    property string switcherFrom: ""
+    signal switcherStepRequested(int by)
+    signal switcherCommitRequested
+
+    function switcher(by: int, held: bool): void {
+        if (switcherOpen) {
+            switcherStepRequested(by);
+            return;
+        }
+        switcherHeld = held;
+        switcherFirst = by;
+        switcherFrom = Hypr.activeToplevel?.address ?? "";
+        switcherOpen = true;
+    }
+
     // windows on the focused monitor listen for these
     signal openRequested(string name)
     signal closeRequested
@@ -72,6 +98,11 @@ Singleton {
 
     function dismiss(): bool {
         const before = dismissed;
+        if (switcherOpen) {
+            switcherOpen = false;
+            dismissed++;
+            return true;
+        }
         if (cheatsheetOpen) {
             cheatsheetOpen = false;
             dismissed++;
@@ -483,6 +514,55 @@ Singleton {
         name: "cheatsheet"
         description: "Toggle the keybind cheatsheet"
         onPressed: root.cheatsheetOpen = !root.cheatsheetOpen
+    }
+
+    // bind with hl.dsp.global("criticality:switcher") and ...:switcherBack
+    // (criticality.lua does, to Alt+Tab and Alt+Shift+Tab, and has the
+    // modifier's release call switcherCommit)
+    GlobalShortcut {
+        appid: "criticality"
+        name: "switcher"
+        description: "Switch windows: the next one back"
+        onPressed: root.switcher(1, true)
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "switcherBack"
+        description: "Switch windows: the other way round"
+        onPressed: root.switcher(-1, true)
+    }
+    // (a bind on release sends only `released`)
+    GlobalShortcut {
+        appid: "criticality"
+        name: "switcherCommit"
+        description: "Go to the window picked in the switcher"
+        onPressed: root.switcherCommitRequested()
+        onReleased: root.switcherCommitRequested()
+    }
+
+    // criticality-shell ipc call switcher toggle | open | close | next | prev
+    IpcHandler {
+        target: "switcher"
+
+        function toggle(): void {
+            if (root.switcherOpen)
+                root.switcherOpen = false;
+            else
+                root.switcher(1, false);
+        }
+        function open(): void {
+            if (!root.switcherOpen)
+                root.switcher(1, false);
+        }
+        function close(): void {
+            root.switcherOpen = false;
+        }
+        function next(): void {
+            root.switcher(1, false);
+        }
+        function prev(): void {
+            root.switcher(-1, false);
+        }
     }
 
     // criticality-shell ipc call tools toggle | open | close | clipboard

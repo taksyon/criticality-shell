@@ -128,8 +128,8 @@ require("criticality").setup({
 ```
 
 The defaults are the table at the top of the file: Super tapped on its
-own for the launcher, Super+L to lock, Print for the shutter, the media
-and brightness keys, and so on. With a `hyprland.conf`, bind the same
+own for the launcher, Super+L to lock, Alt+Tab for the window switcher,
+Print for the shutter, the media and brightness keys, and so on. With a `hyprland.conf`, bind the same
 shortcuts yourself ([Keybinds](#keybinds-ipc)).
 
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
@@ -863,7 +863,8 @@ The mode, the warmth and the last place are kept in
 It is Hyprland's colour transform that warms the screen: the shell runs
 `hyprsunset` while the night light is on (`nightLight.enabled`) and sets it
 over `hyprctl hyprsunset`, and the screen is neutral again when the shell
-stops. Don't run gammastep, wlsunset or redshift as well (the log warns
+stops. Hyprland takes one hyprsunset at a time, so the shell stops any
+other as it starts its own (one left by a shell that crashed, say). Don't run gammastep, wlsunset or redshift as well (the log warns
 when one is running): the screen would be warmed twice.
 
 ```bash
@@ -1249,6 +1250,29 @@ crit-shell ipc call settings toggle        # or open, close
 crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, osk, logging, all
 ```
 
+## Window switcher
+
+Alt+Tab brings up WINDOW CONTROL on the focused screen: a plate like the
+launcher's with every window on it, the one last used first, each a live
+picture of itself over its title, program and workspace. It opens on the
+window you were in before this one, so a quick Alt+Tab goes back and
+forth. Hold Alt and press Tab again to step on (Shift+Tab steps back),
+and let go of Alt to go to the window picked, on whatever workspace it is.
+
+Type to filter by title, program or workspace; the plate then waits for
+Enter, as it does when opened over IPC. The arrows move over the tiles, a
+click goes to a window, and Escape or a click off the plate leaves things
+as they were. A window with no picture to give shows its icon.
+
+`criticality.lua` binds `criticality:switcher` to Alt+Tab and
+`criticality:switcherBack` to Alt+Shift+Tab (`keys = { switcher = false }`
+leaves Alt+Tab alone). The plate sees Alt come up itself; the file also
+binds Alt's release to `criticality:switcherCommit` for when it doesn't.
+
+```bash
+crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
+```
+
 ## Cheatsheet
 
 OPERATING PROCEDURES, the card of key controls kept at the desk, comes up
@@ -1416,6 +1440,12 @@ It locks on:
 - **Seal containment** in the plant power panel.
 - `crit-shell ipc call lock lock`, or the Hyprland global shortcut
   `criticality:lock`.
+
+Shutting down (SCRAM) and logging out (END SHIFT) shut the same doors on
+the way out, without locking: they close over every screen, and the
+command runs once they have met. If the session is still there a quarter
+of a minute later (something held the shutdown back), they open again. A
+restart goes at once.
 
 `loginctl unlock-session` unlocks it from outside. If the shell crashes while
 locked, Hyprland keeps the session locked; the shell locks again when it
@@ -1601,10 +1631,11 @@ crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, p
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
-crit-shell ipc call panels dismiss      # put away what's out (cheatsheet first, then calendar, then panels, tool rack, screenshot preview); says closed or none
+crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then calendar, then panels, tool rack, screenshot preview); says closed or none
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
+crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
 crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
 crit-shell ipc call network-window toggle    # network settings; or open, close
 crit-shell ipc call bluetooth-window toggle  # Bluetooth settings; or open, close

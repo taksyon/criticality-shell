@@ -81,6 +81,8 @@ COMMANDS
     stopwatch toggle|open       the plate, on the stopwatch
     stopwatch start|stop|lap|reset|status
     cheatsheet toggle|open|close  the keybind cheatsheet
+    switcher toggle|open|close  the window switcher (Alt+Tab)
+    switcher next|prev          open it, or step on or back in it
     settings toggle|open|close  the settings window
     settings section <id>       open it on a tab: appearance, bar, plant,
                                 alarms, sounds, panels, launcher, terminal,

@@ -19,6 +19,7 @@ import qs.modules.osk
 import qs.modules.radios
 import qs.modules.settings
 import qs.modules.shutter
+import qs.modules.switcher
 
 ShellRoot {
     id: root
@@ -116,6 +117,12 @@ ShellRoot {
     }
 
     LazyLoader {
+        active: ShellState.switcherOpen
+
+        Switcher {}
+    }
+
+    LazyLoader {
         active: ShellState.settingsOpen
 
         SettingsWindow {}
@@ -149,5 +156,12 @@ ShellRoot {
         active: Config.lock.enabled
 
         Lock {}
+    }
+
+    // the doors shut on the way out (Session.depart)
+    LazyLoader {
+        active: Session.curtain
+
+        SessionDoors {}
     }
 }
