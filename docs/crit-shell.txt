@@ -92,6 +92,7 @@ COMMANDS
     alarm-history toggle|open|close     the alarm history: the
                                 annunciator's record, the journal's
                                 errors and the shell's log
+    grapher toggle|open|close   the graphing calculator
     osk toggle|open|close       the on-screen keyboard
     osk input touch|keys        say what is typing, so it shows itself
                                 for touch and stays away for keys

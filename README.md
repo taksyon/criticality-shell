@@ -764,7 +764,8 @@ or the wheel the month, T comes back to today, Escape puts away the form,
 then the calendar.
 
 A reminder is a desktop notification, so it pops up and stays in the event
-log. An all-day entry's reminder counts from 09:00. One that fell due while
+log. A click on it opens the calendar on that day, with the entry lit for
+a few seconds. An all-day entry's reminder counts from 09:00. One that fell due while
 the machine was asleep or the shell down is sent when it's back, within
 twelve hours. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`,
 and can be logged from a script:
@@ -1000,6 +1001,42 @@ the keyboard from it, and a click on it gives the keyboard back.
 
 Its slot, like the event log's, puts out a tiny plate with its symbol while
 the pointer is on it, to say which is which.
+
+### Graphing calculator
+
+The graph key beside f(x) (or `crit-shell ipc call grapher toggle`) opens
+graph paper in a floating window of its own: a sheet of lines down the
+left, the paper on the right. A line is typed the way it is said, and is
+set above its text the way it is written, with fractions stacked, roots
+under their bar and powers raised:
+
+| Line | What it is |
+| --- | --- |
+| `y = sin 2x`, or just `sin 2x` | a curve |
+| `x = y^2` | a curve along the other axis |
+| `x^2 + y^2 = 9` | any equation in x and y |
+| `y < x/2`, `x^2 + y^2 >= 4` | an inequality: its side shaded, the edge dashed when strict |
+| `f(x) = x^3 - ax` | a function, drawn and usable on other lines (`y = f(x) + 1`) |
+| `a = 2` | a value with a slider; `b = a + 1` follows it |
+| `(1, a)` | a point |
+| `2 + 2`, `3!`, `log(100)` | a sum, worked out |
+
+Words turn to symbols as they are typed: `pi` π, `tau` τ, `theta` θ,
+`phi` φ, `alpha`, `beta`, `gamma`, `lambda`, `omega`, `sqrt` √, `<=` ≤,
+`>=` ≥, `*` ·. Multiplication needs no sign (`2x`, `x(x+1)`, `3sin x`),
+`sin 2x` is sin(2x), `sin^2 x` is a power of the sine, `|x|` is abs(x),
+and names are single letters, with a subscript if wanted (`a_1`). The
+functions are sin, cos, tan, sec, csc, cot, their arc- and hyperbolic
+forms, ln, log, exp, sqrt, cbrt, abs, floor, ceil, round, sign, min, max
+and mod; the constants π, τ and e. A name nothing defines gets a key that
+adds its slider.
+
+Enter adds a line, Backspace on an empty one takes it away, Up and Down
+move between them; the lamp beside a line hides it. Drag the paper to
+move it, scroll (or pinch) to zoom about the pointer, double click to go
+back to the origin. Near a curve y = f(x) the pointer reads its
+coordinates off. The sheet and the view are kept in
+`$XDG_STATE_HOME/criticality/grapher.json`.
 
 ## Timer and stopwatch
 
@@ -1640,6 +1677,7 @@ crit-shell ipc call settings toggle     # the settings window; or open, close, s
 crit-shell ipc call network-window toggle    # network settings; or open, close
 crit-shell ipc call bluetooth-window toggle  # Bluetooth settings; or open, close
 crit-shell ipc call alarm-history toggle     # the alarm history; or open, close
+crit-shell ipc call grapher toggle      # the graphing calculator; or open, close
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list, history [n]

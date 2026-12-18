@@ -60,15 +60,10 @@ PanelWindow {
     }
     function commit(): void {
         const w = found[current];
-        close();
-        if (!w)
-            return;
-        if (w.top?.wayland)
-            w.top.wayland.activate();
-        else if (Hyprland.usingLua)
-            Hypr.dispatch(`hl.dsp.focus({ window = "address:${w.address}" })`);
+        if (w)
+            ShellState.switcherGo(w.address);
         else
-            Hypr.dispatch(`focuswindow address:${w.address}`);
+            close();
     }
 
     function take(text: string): void {

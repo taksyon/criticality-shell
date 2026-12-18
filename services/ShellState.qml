@@ -49,6 +49,8 @@ Singleton {
     property bool bluetoothWindowOpen: false
     // the alarm history (modules/annunciator), opened from the annunciator
     property bool alarmHistoryOpen: false
+    // the graphing calculator (modules/grapher), opened from the calculator
+    property bool grapherOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {
@@ -73,6 +75,27 @@ Singleton {
     property string switcherFrom: ""
     signal switcherStepRequested(int by)
     signal switcherCommitRequested
+
+    // Go to the window picked. The plate goes first: while it has the
+    // keyboard a focus is undone as it closes (Hyprland gives the keyboard
+    // back to the window that had it), so the window is asked for once the
+    // plate is gone.
+    property string switcherTarget: ""
+
+    function switcherGo(address: string): void {
+        switcherOpen = false;
+        switcherTarget = address;
+        switcherLeave.restart();
+    }
+    Timer {
+        id: switcherLeave
+
+        interval: 60
+        onTriggered: if (root.switcherTarget !== "") {
+            Hypr.focusWindow(root.switcherTarget);
+            root.switcherTarget = "";
+        }
+    }
 
     function switcher(by: int, held: bool): void {
         if (switcherOpen) {
@@ -482,6 +505,21 @@ Singleton {
         }
         function close(): void {
             root.bluetoothWindowOpen = false;
+        }
+    }
+
+    // criticality-shell ipc call grapher toggle | open | close
+    IpcHandler {
+        target: "grapher"
+
+        function toggle(): void {
+            root.grapherOpen = !root.grapherOpen;
+        }
+        function open(): void {
+            root.grapherOpen = true;
+        }
+        function close(): void {
+            root.grapherOpen = false;
         }
     }
 

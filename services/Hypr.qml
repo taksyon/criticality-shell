@@ -91,6 +91,15 @@ Singleton {
             dispatch(`workspace ${ws}`);
     }
 
+    // go to a window, wherever it is: `address` as hyprctl gives it (0x...)
+    function focusWindow(address: string): void {
+        const a = address.startsWith("0x") ? address : "0x" + address;
+        if (Hyprland.usingLua)
+            dispatch(`hl.dsp.focus({ window = ${lua("address:" + a)} })`);
+        else
+            dispatch(`focuswindow address:${a}`);
+    }
+
     function toggleSpecial(name: string): void {
         const n = trimSpecial(name);
         if (Hyprland.usingLua)

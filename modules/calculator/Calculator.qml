@@ -366,6 +366,8 @@ Item {
                     }
                     // folds the function bank out and in
                     Key {
+                        id: bankKey
+
                         anchors.right: lockKey.left
                         anchors.rightMargin: Tokens.s(6)
                         anchors.verticalCenter: parent.verticalCenter
@@ -383,6 +385,22 @@ Item {
                             root.extended = !root.extended;
                             root.engage();
                         }
+                    }
+                    // the graphing calculator, in a window of its own
+                    Key {
+                        anchors.right: bankKey.left
+                        anchors.rightMargin: Tokens.s(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -1
+                        width: Tokens.s(26)
+                        height: Tokens.s(22)
+                        cut: Tokens.s(4)
+                        icon: "show_chart"
+                        iconSize: 14
+                        latch: true
+                        lit: ShellState.grapherOpen
+                        lamp: Colours.coolant
+                        onClicked: ShellState.grapherOpen = !ShellState.grapherOpen
                     }
                 }
 

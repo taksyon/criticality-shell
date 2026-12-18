@@ -14,6 +14,7 @@ import qs.modules.annunciator
 import qs.modules.background
 import qs.modules.cheatsheet
 import qs.modules.drawers
+import qs.modules.grapher
 import qs.modules.lock
 import qs.modules.osk
 import qs.modules.radios
@@ -144,6 +145,12 @@ ShellRoot {
         active: ShellState.alarmHistoryOpen
 
         AlarmHistory {}
+    }
+
+    LazyLoader {
+        active: ShellState.grapherOpen
+
+        Grapher {}
     }
 
     LazyLoader {

@@ -20,7 +20,8 @@ import qs.config
 // reminder. An all-day entry's reminder counts from `allDayAt` (09:00).
 //
 // A reminder is a desktop notification (notify-send), so it comes up as a
-// popup and stays in the event log. One that fell due while the shell was
+// popup and stays in the event log; clicked, it opens the calendar on the
+// entry's day with the entry lit. One that fell due while the shell was
 // down or the machine asleep is sent when it's back, if that is within
 // twelve hours. Entries written for a time already gone don't remind.
 Singleton {
@@ -305,7 +306,51 @@ Singleton {
         else
             when = "Now";
         Logger.info("calendar", `reminder: ${e.title} (${e.date} ${e.time || "all day"})`);
-        Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "appointment-soon", e.title, (e.time ? at + " · " + (key(d) === todayKey ? "" : dayName + " · ") : "") + when]);
+        // with a default action, and waited on: a click on the
+        // notification opens the calendar on that day, the entry lit
+        waiter.createObject(root, {
+            entry: e.id,
+            day: key(d),
+            command: ["notify-send", "-a", "Calendar", "-i", "appointment-soon", "-A", "default=Open the calendar", "--wait", e.title, (e.time ? at + " · " + (key(d) === todayKey ? "" : dayName + " · ") : "") + when]
+        });
+    }
+
+    // the entry a reminder was clicked for, lit on the calendar a while
+    property string pointed: ""
+
+    function point(id: string, day: string): void {
+        pointed = id;
+        unpoint.restart();
+        ShellState.calendarRequested(false, day);
+    }
+    Timer {
+        id: unpoint
+
+        interval: 8000
+        onTriggered: root.pointed = ""
+    }
+    // one notify-send a reminder: it prints the action taken, if one is,
+    // and ends when the notification is closed
+    Component {
+        id: waiter
+
+        Process {
+            id: proc
+
+            property string entry
+            property string day
+
+            running: true
+            // (done with when its output ends, which is after it has
+            // been read: `exited` can come first)
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (text.trim() === "default")
+                        root.point(proc.entry, proc.day);
+                    proc.destroy();
+                }
+            }
+        }
     }
 
     // twice a minute is close enough for a reminder, and nothing at all

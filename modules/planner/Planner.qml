@@ -608,6 +608,7 @@ Item {
 
                                     required property var modelData
                                     readonly property bool current: root.editing === modelData.id
+                                    readonly property bool pointed: Agenda.pointed === modelData.id
 
                                     width: rows.width
                                     height: Tokens.s(44)
@@ -615,8 +616,9 @@ Item {
                                     CutBox {
                                         anchors.fill: parent
                                         tr: Tokens.s(8)
-                                        color: row.current ? Colours.lampFill(Colours.coolant) : Colours.plateRaised
-                                        borderColor: row.current ? Colours.coolant : rowMouse.containsMouse ? Colours.edgeStrong : Colours.edge
+                                        // (lit amber a while: the one a reminder was clicked for)
+                                        color: row.current ? Colours.lampFill(Colours.coolant) : row.pointed ? Colours.lampFill(Colours.hazard) : Colours.plateRaised
+                                        borderColor: row.current ? Colours.coolant : row.pointed ? Colours.hazard : rowMouse.containsMouse ? Colours.edgeStrong : Colours.edge
                                     }
                                     Rectangle {
                                         x: 1

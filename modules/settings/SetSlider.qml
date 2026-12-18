@@ -65,8 +65,9 @@ T.Slider {
             Rectangle {
                 required property int index
 
-                x: Math.round(index * (parent.width - 1) / 10)
-                y: parent.height + 2
+                // (no parent for a moment as a slider in a list goes away)
+                x: Math.round(index * ((parent?.width ?? 1) - 1) / 10)
+                y: (parent?.height ?? 0) + 2
                 width: 1
                 height: index % 5 === 0 ? Tokens.t(4) : 2
                 color: Colours.engraving
