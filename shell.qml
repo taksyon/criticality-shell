@@ -15,9 +15,11 @@ import qs.modules.background
 import qs.modules.cheatsheet
 import qs.modules.drawers
 import qs.modules.grapher
+import qs.modules.idle
 import qs.modules.lock
 import qs.modules.osk
 import qs.modules.plantroom
+import qs.modules.displays
 import qs.modules.polkit
 import qs.modules.radios
 import qs.modules.settings
@@ -56,6 +58,14 @@ ShellRoot {
         Osk.enabled;
         // the polkit agent registers from the start (polkit.enabled)
         Polkit.enabled;
+        // the idle timeouts (idle.enabled), the lamps scripts lit, the
+        // tablet's switch and sensor, and the kept display layouts
+        Idle.enabled;
+        Lamps.lamps;
+        Tablet.enabled;
+        Displays.available;
+        // the charge limit answers `ipc call charge` from the start
+        ChargeLimit.available;
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters
@@ -175,9 +185,22 @@ ShellRoot {
     }
 
     LazyLoader {
+        active: ShellState.displaysWindowOpen
+
+        DisplaysWindow {}
+    }
+
+    LazyLoader {
         active: Config.osk.enabled
 
         Keyboard {}
+    }
+
+    // no input for a while: the count to the lock (idle.lock)
+    LazyLoader {
+        active: Idle.counting
+
+        Vigilance {}
     }
 
     // a program asking polkit for a password

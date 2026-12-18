@@ -348,6 +348,8 @@ Item {
                         return updatesComp;
                     case "drives":
                         return drivesComp;
+                    case "lamps":
+                        return lampsComp;
                     }
                     return null;
                 }
@@ -487,6 +489,11 @@ Item {
                 root.pinned = true;
             }
         }
+    }
+    Component {
+        id: lampsComp
+
+        LampsPanel {}
     }
     Component {
         id: batteryComp

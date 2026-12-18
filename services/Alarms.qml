@@ -51,7 +51,17 @@ import qs.config
 //   burnup     the flake.lock pin older than alarms.flakeDays
 //   restart    NixOS: the running kernel isn't the installed system's
 //
+// And six windows for scripts (`aux`): a backup that failed, a VPN that
+// dropped, a CI run gone red. `alarms trip <key> <legend> <text>` trips one
+// (red; `alarms warn` for amber), `alarms clear <key>` clears it, and it
+// runs as the rest do (ACK, RESET puts it out and frees the window). The
+// first two take the board's spare windows; a third opens an AUXILIARY
+// column. What scripts have tripped is kept in scripts.json beside
+// alarms.json, so a restart of the shell still shows it.
+//
 //   crit-shell ipc call alarms ack | reset | test | list | history [n]
+//   crit-shell ipc call alarms trip backup "BACKUP|FAILED" "restic exited 1"
+//   crit-shell ipc call alarms clear backup
 Singleton {
     id: root
 
@@ -59,28 +69,42 @@ Singleton {
     // every lamp lights: the board's TEST key, held
     property bool lampTest: false
 
-    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart]
+    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, aux0, aux1, aux2, aux3, aux4, aux5]
+    // the windows scripts trip, in the order they are handed out
+    readonly property var aux: [aux0, aux1, aux2, aux3, aux4, aux5]
+    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart"]
 
     // The board as it is laid out: a column to a system, four windows
-    // down. `null` is a spare window, blank until something wants it.
-    readonly property var board: [
-        {
-            title: "PRIMARY",
-            tiles: [outlet, pressure, load, null]
-        },
-        {
-            title: "ELECTRICAL",
-            tiles: [battery, charger, dispatch, trip]
-        },
-        {
-            title: "SYSTEMS",
-            tiles: [units, userUnits, journal, restart]
-        },
-        {
-            title: "STORAGE",
-            tiles: [null, volume, drive, burnup]
-        }
-    ]
+    // down. `null` is a spare window, blank until something wants it: the
+    // two spares go to the first scripts' windows, and the AUXILIARY column
+    // is there only while a third (or later) one is in use.
+    readonly property var board: {
+        const cols = [
+            {
+                title: "PRIMARY",
+                tiles: [outlet, pressure, load, aux0.key ? aux0 : null]
+            },
+            {
+                title: "ELECTRICAL",
+                tiles: [battery, charger, dispatch, trip]
+            },
+            {
+                title: "SYSTEMS",
+                tiles: [units, userUnits, journal, restart]
+            },
+            {
+                title: "STORAGE",
+                tiles: [aux1.key ? aux1 : null, volume, drive, burnup]
+            }
+        ];
+        const more = [aux2, aux3, aux4, aux5];
+        if (more.some(t => t.key))
+            cols.push({
+                title: "AUXILIARY",
+                tiles: more.map(t => t.key ? t : null)
+            });
+        return cols;
+    }
 
     readonly property int unacked: tiles.filter(t => t.latched && !t.acked).length
     readonly property int standing: tiles.filter(t => t.latched && t.on).length
@@ -237,6 +261,9 @@ Singleton {
             t.heldDetail = "";
             t.heldReport = [];
             delete k[t.key];
+            // a script's window, cleared and put out: free for the next
+            if (aux.includes(t) && !t.active)
+                freeAux(t);
             n++;
         }
         known = k;
@@ -271,6 +298,7 @@ Singleton {
     }
 
     function start(): void {
+        restoreScripts();
         ready = true;
         for (const t of tiles)
             evaluate(t, true);
@@ -514,6 +542,150 @@ Singleton {
         legend: "RESTART\nREQUIRED"
         what: "The running kernel isn't the installed one"
         warn: true
+    }
+
+    // ---- the windows scripts trip -------------------------------------------
+
+    // what scripts have tripped and not cleared: { key: { legend, text, warn, at } }
+    property var scripted: ({})
+
+    // "BACKUP|FAILED" or "backup failed": two lines of at most 16, capitals
+    function legendFrom(s: string): string {
+        let lines = String(s).toUpperCase().split(/\s*(?:\||\\n|\n)\s*/).filter(l => l.length > 0);
+        if (lines.length === 1 && lines[0].length > 16) {
+            // too long for one line: break it at the space nearest the middle
+            const w = lines[0];
+            let at = -1;
+            for (let i = 0; i < w.length; i++)
+                if (w[i] === " " && (at < 0 || Math.abs(i - w.length / 2) < Math.abs(at - w.length / 2)))
+                    at = i;
+            if (at > 0)
+                lines = [w.slice(0, at), w.slice(at + 1)];
+        }
+        return lines.slice(0, 2).map(l => l.length > 16 ? l.slice(0, 15) + "…" : l).join("\n") || "AUXILIARY\nALARM";
+    }
+
+    // trip (or update) a script's window; "" when it is up, else why not
+    function scriptTrip(key: string, legend: string, text: string, warn: bool): string {
+        if (!/^[A-Za-z0-9][\w.-]{0,31}$/.test(key))
+            return "a key is a word: letters, digits, _ . -";
+        if (builtIn.includes(key))
+            return key + " is one of the board's own windows";
+        const t = aux.find(x => x.key === key) ?? aux.find(x => x.key === "");
+        if (!t)
+            return "every auxiliary window is in use: clear one first";
+        // the window before the condition, so it trips as itself
+        t.key = key;
+        t.legend = legendFrom(legend || key);
+        t.what = "Tripped by a script (" + key + ")";
+        t.warn = warn;
+        t.detail = text;
+        t.report = text ? [text] : [];
+        t.active = true;
+        const s = Object.assign({}, scripted);
+        s[key] = {
+            legend: t.legend,
+            text: text,
+            warn: warn,
+            at: s[key]?.at ?? Date.now()
+        };
+        scripted = s;
+        scriptSave.restart();
+        return "";
+    }
+
+    function scriptClear(key: string): bool {
+        const t = aux.find(x => x.key === key && key !== "");
+        if (!t)
+            return false;
+        t.active = false;
+        t.detail = "";
+        t.report = [];
+        // never latched (the board off, or the window disabled): nothing
+        // to put out
+        if (!t.latched)
+            freeAux(t);
+        const s = Object.assign({}, scripted);
+        delete s[key];
+        scripted = s;
+        scriptSave.restart();
+        return true;
+    }
+
+    function freeAux(t: var): void {
+        t.active = false;
+        t.key = "";
+        t.legend = "";
+        t.what = "";
+        t.detail = "";
+        t.report = [];
+        t.heldDetail = "";
+        t.heldReport = [];
+        t.warn = false;
+    }
+
+    // what was tripped before the shell started: up again before the
+    // board's first evaluation, so `known` decides what rings
+    function restoreScripts(): void {
+        let s = {};
+        try {
+            s = JSON.parse(scriptsFile.text() || "{}") ?? {};
+        } catch (err) {}
+        for (const key in s)
+            if (scriptTrip(key, s[key].legend ?? key, s[key].text ?? "", !!s[key].warn) !== "")
+                Logger.warn("alarm", `script window ${key} not restored`);
+    }
+
+    Timer {
+        id: scriptSave
+
+        interval: 500
+        onTriggered: scriptsFile.setText(JSON.stringify(root.scripted))
+    }
+
+    FileView {
+        id: scriptsFile
+
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/scripts.json"
+        blockLoading: true
+        printErrors: false
+    }
+
+    Tile {
+        id: aux0
+
+        key: ""
+        fitted: key !== ""
+    }
+    Tile {
+        id: aux1
+
+        key: ""
+        fitted: key !== ""
+    }
+    Tile {
+        id: aux2
+
+        key: ""
+        fitted: key !== ""
+    }
+    Tile {
+        id: aux3
+
+        key: ""
+        fitted: key !== ""
+    }
+    Tile {
+        id: aux4
+
+        key: ""
+        fitted: key !== ""
+    }
+    Tile {
+        id: aux5
+
+        key: ""
+        fitted: key !== ""
     }
 
     // ---- the checks that have to ask ---------------------------------------
@@ -776,7 +948,18 @@ Singleton {
         }
         function list(): string {
             const stages = ["clear", "ALARM (first out)", "ALARM", "standing", "cleared"];
-            return root.tiles.map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.say}`).join("\n");
+            return root.tiles.filter(t => t.key).map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.say}`).join("\n");
+        }
+        // a script's window: red, or amber (warn); the legend's two lines
+        // split by | ("BACKUP|FAILED"), the text what it says
+        function trip(key: string, legend: string, text: string): string {
+            return root.scriptTrip(key, legend, text, false) || "tripped " + key;
+        }
+        function warn(key: string, legend: string, text: string): string {
+            return root.scriptTrip(key, legend, text, true) || "tripped " + key + " (warning)";
+        }
+        function clear(key: string): string {
+            return root.scriptClear(key) ? "cleared " + key : "no script window " + key;
         }
         // the last n turns of the windows, oldest first
         function history(count: int): string {

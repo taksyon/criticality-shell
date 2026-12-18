@@ -66,7 +66,8 @@
             "battery": true,
             "notifications": true,
             "updates": true,
-            "drives": true
+            "drives": true,
+            "lamps": true
         },
         "clock": {
             "twentyFourHour": true,
@@ -308,6 +309,26 @@
     },
     "polkit": {
         "enabled": true
+    },
+    "idle": {
+        "enabled": false,
+        "dim": 0,
+        "dimLevel": 10,
+        "lock": 600,
+        "warning": 20,
+        "screenOff": 0,
+        "sleep": 0,
+        "sleepCommand": []
+    },
+    "displays": {
+        "confirm": 15,
+        "restore": true
+    },
+    "tablet": {
+        "enabled": true,
+        "autoRotate": "tablet",
+        "output": "",
+        "keyboard": true
     },
     "lock": {
         "enabled": true,

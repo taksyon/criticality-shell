@@ -20,6 +20,7 @@ import qs.components
 //                         password, Shift+Enter the user name, Ctrl+Enter
 //                         the one-time code
 //   :plant                the plant room: generations, inputs, the store
+//   :displays             the displays window: arrangement, modes, scale
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
 //   :stopwatch :keys      the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
@@ -71,6 +72,12 @@ Item {
             icon: "factory",
             detail: "Plant room: generations, flake inputs, the store's waste",
             tool: "plant"
+        },
+        {
+            name: "displays",
+            icon: "desktop_windows",
+            detail: "Displays: arrangement, resolution, scale, rotation, mirroring",
+            tool: "displays"
         },
         {
             name: "screenshot",

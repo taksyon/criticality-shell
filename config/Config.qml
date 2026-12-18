@@ -19,6 +19,9 @@ Singleton {
     readonly property alias plant: adapter.plant
     readonly property alias session: adapter.session
     readonly property alias lock: adapter.lock
+    readonly property alias idle: adapter.idle
+    readonly property alias displays: adapter.displays
+    readonly property alias tablet: adapter.tablet
     readonly property alias polkit: adapter.polkit
     readonly property alias drives: adapter.drives
     readonly property alias dashboard: adapter.dashboard
@@ -190,6 +193,8 @@ Singleton {
                     property bool updates: true
                     // a removable drive is in (lit while one is mounted)
                     property bool drives: true
+                    // lamps lit by scripts (`crit-shell ipc call lamps set`)
+                    property bool lamps: true
                 }
 
                 property JsonObject clock: JsonObject {
@@ -657,6 +662,51 @@ Singleton {
                 // false: leave it to another agent (hyprpolkitagent,
                 // polkit-gnome, ...); only one can serve a session
                 property bool enabled: true
+            }
+
+            // the vigilance device: what the shell does as nobody touches
+            // the machine (seconds since the last input; 0 is never). The
+            // lock comes after a count of `warning` seconds that any input,
+            // or the ACKNOWLEDGE key, stops. Off by default: turn hypridle's
+            // own timeouts off when turning this on. Keep-awake holds it all
+            property JsonObject idle: JsonObject {
+                property bool enabled: false
+                // dim the backlight to dimLevel % (back on any input)
+                property int dim: 0
+                property int dimLevel: 10
+                property int lock: 600
+                // the count before the lock (0: lock without one)
+                property int warning: 20
+                // the screens off (DPMS)
+                property int screenOff: 0
+                // suspend, or run sleepCommand instead when it isn't empty
+                // (["systemctl", "suspend-then-hibernate"])
+                property int sleep: 0
+                property list<string> sleepCommand: []
+            }
+
+            // the displays window (`:displays`)
+            property JsonObject displays: JsonObject {
+                // seconds a change waits to be kept before the screens go
+                // back (0: kept at once)
+                property int confirm: 15
+                // make the kept layouts again at start, on a config reload
+                // and when a screen is plugged in
+                property bool restore: true
+            }
+
+            // a convertible's tablet side: the hinge switch and the
+            // accelerometer
+            property JsonObject tablet: JsonObject {
+                property bool enabled: true
+                // turn the built-in screen with the machine: "tablet" (in
+                // tablet mode only), "always" or "never"
+                property string autoRotate: "tablet"
+                // the screen that turns; "" for the built-in one (eDP, ...)
+                property string output: ""
+                // folding into tablet mode counts as a touch for the
+                // on-screen keyboard (osk.show "touch")
+                property bool keyboard: true
             }
 
             property JsonObject lock: JsonObject {

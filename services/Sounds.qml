@@ -91,7 +91,7 @@ Singleton {
     Process {
         running: root.on
         // (the trap: stopping this must take udevadm with it)
-        command: ["sh", "-c", "command -v udevadm >/dev/null || exit 0; " + "ext() { case ${1##*/} in usb*) return 1;; esac; [ \"$(cat \"/sys$1/removable\" 2>/dev/null)\" != fixed ]; }; " + "for d in /sys/bus/usb/devices/*; do case ${d##*/} in *:*) continue;; esac; p=$(readlink -f \"$d\"); p=${p#/sys}; ext \"$p\" && echo \"have $p\"; done; " + "udevadm monitor --udev --subsystem-match=usb/usb_device | while read -r _ _ action path _; do case $action in add) ext \"$path\" && echo \"add $path\";; remove) echo \"remove $path\";; esac; done & " + "trap 'pkill -P $$' TERM; wait"]
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", "-c", "command -v udevadm >/dev/null || exit 0; " + "ext() { case ${1##*/} in usb*) return 1;; esac; [ \"$(cat \"/sys$1/removable\" 2>/dev/null)\" != fixed ]; }; " + "for d in /sys/bus/usb/devices/*; do case ${d##*/} in *:*) continue;; esac; p=$(readlink -f \"$d\"); p=${p#/sys}; ext \"$p\" && echo \"have $p\"; done; " + "setpriv --pdeathsig TERM udevadm monitor --udev --subsystem-match=usb/usb_device | while read -r _ _ action path _; do case $action in add) ext \"$path\" && echo \"add $path\";; remove) echo \"remove $path\";; esac; done & " + "trap 'pkill -P $$' TERM; wait"]
         stdout: SplitParser {
             onRead: line => root.usbEvent(line)
         }

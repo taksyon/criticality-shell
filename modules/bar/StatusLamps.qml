@@ -30,6 +30,10 @@ import qs.components
 //   drives       a removable drive is in: lit teal while one is mounted.
 //                Hover for cask handling (mount, unmount, eject); click
 //                pins it
+//   scripts'     lamps scripts light (services/Lamps.qml, `ipc call lamps
+//                set`): teal, green, amber or a flashing red by level.
+//                Hover for every one with what it says; right-click puts
+//                one out
 //   battery      a vertical rod; flashes red when low and discharging
 //   notifications  lit amber while some wait unread, flashing red for a
 //                critical one; a struck-out bell while silenced. Hover
@@ -58,10 +62,11 @@ Item {
     readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
     readonly property bool updatesOn: Config.bar.status.updates && Updates.available
     readonly property bool drivesOn: Config.bar.status.drives && Drives.enabled && Drives.drives.length > 0
-    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn || updatesOn || drivesOn
+    readonly property bool lampsOn: Config.bar.status.lamps && Lamps.lamps.length > 0
+    readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || batteryOn || notifsOn || updatesOn || drivesOn || lampsOn
 
     function anchorFor(name: string): Item {
-        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp })[name] ?? null;
+        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp, lamps: scriptLamps.itemAt(0) })[name] ?? null;
     }
 
     implicitWidth: Tokens.bar.inner
@@ -288,6 +293,33 @@ Item {
                 color: Colours.bright
                 font.pixelSize: Tokens.font.px(9)
                 font.weight: Font.Bold
+            }
+        }
+        // the lamps scripts light
+        Repeater {
+            id: scriptLamps
+
+            model: root.lampsOn ? Lamps.lamps : []
+
+            Lamp {
+                id: scriptLamp
+
+                required property var modelData
+
+                icon: modelData.icon
+                iconFill: 1
+                colour: Colours.label
+                lit: true
+                alarm: modelData.level === "error"
+                lampColour: modelData.level === "error" ? Colours.accent : modelData.level === "warn" ? Colours.hazard : modelData.level === "ok" ? Colours.uranium : Colours.coolant
+                onClicked: m => {
+                    if (m.button === Qt.LeftButton)
+                        root.popouts.openPinned("lamps", scriptLamp);
+                    else
+                        Lamps.clear(modelData.key);
+                }
+                onHoveredChanged: if (hovered)
+                    root.popouts.hoverOpen("lamps", scriptLamp)
             }
         }
         BatteryRod {

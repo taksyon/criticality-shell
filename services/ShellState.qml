@@ -53,6 +53,8 @@ Singleton {
     property bool grapherOpen: false
     // the plant room (modules/plantroom), opened from the updates panel
     property bool plantRoomOpen: false
+    // the displays window (modules/displays): crit-shell ipc call displays
+    property bool displaysWindowOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {
@@ -150,6 +152,9 @@ Singleton {
 
     // the lock screen (modules/lock) listens for this
     signal lockRequested
+    // the session is locked (the lock screen sets it): the idle countdown
+    // stands down
+    property bool sessionLocked: false
     // the dashboard on the focused monitor listens for these; tab -1 keeps
     // the current one
     signal dashboardRequested(int tab, bool toggle)

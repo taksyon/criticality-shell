@@ -262,7 +262,8 @@ is the whole file at its defaults, to copy and start from (it is made from
       "network": true, "bluetooth": true, "battery": true,
       "notifications": true,    // lit while notifications wait unread
       "updates": true,          // NixOS: lit while a rebuild is pending
-      "drives": true            // shown while a removable drive is in, lit while one is mounted
+      "drives": true,           // shown while a removable drive is in, lit while one is mounted
+      "lamps": true             // lamps lit by scripts (crit-shell ipc call lamps set)
     },
     "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
     "scroll": { "workspaces": true, "volume": true }
@@ -331,6 +332,26 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "polkit": {
     "enabled": true             // the shell is the polkit agent; false leaves it to another
+  },
+  "idle": {
+    "enabled": false,           // the shell's own idle timeouts (turn hypridle's off)
+    "dim": 0,                   // seconds without input to dim the backlight; 0 never
+    "dimLevel": 10,             // dimmed to this %
+    "lock": 600,                // seconds to the lock; 0 never
+    "warning": 20,              // the VIGILANCE count before it; 0 locks without one
+    "screenOff": 0,             // seconds to the screens going off (DPMS); 0 never
+    "sleep": 0,                 // seconds to suspend; 0 never
+    "sleepCommand": []          // run instead of suspending: ["systemctl", "suspend-then-hibernate"]
+  },
+  "displays": {
+    "confirm": 15,              // seconds a change waits to be kept before the screens go back; 0 keeps at once
+    "restore": true             // make the kept layouts again at start, on a reload and on plugging in
+  },
+  "tablet": {
+    "enabled": true,            // a convertible's hinge switch and accelerometer
+    "autoRotate": "tablet",     // turn the built-in screen: "tablet" (in tablet mode), "always", "never"
+    "output": "",               // the screen that turns; "" is the built-in one
+    "keyboard": true            // tablet mode counts as a touch for the on-screen keyboard
   },
   "lock": {
     "enabled": true,            // false: no lock screen; session.lock runs instead
@@ -619,6 +640,43 @@ crit-shell ipc call alarms history 20   # the last 20 turns of the windows
 crit-shell ipc call alarm-history toggle  # the alarm history window; or open, close
 ```
 
+### Windows for your scripts
+
+The board's blank spares are yours: a script trips one with a key of its
+own, a legend and what to say, and it behaves like any other window
+(flashing, ACK, the toast, the history). The first takes PRIMARY's spare,
+the second STORAGE's, and four more open an AUXILIARY column of their own.
+Tripping a key that is already lit only changes what it says. Clearing it
+is the cause going away: an acknowledged window drops to an outline and
+waits for RESET, which frees the spare. Lit windows outlast a restart.
+
+```bash
+crit-shell ipc call alarms trip backup "BACKUP|OVERDUE" "No snapshot for 3 days"
+crit-shell ipc call alarms warn ups "UPS ON|BATTERY" "Mains lost at 14:02"   # amber, not red
+crit-shell ipc call alarms clear backup
+```
+
+The key is letters, digits, `.`, `_` and `-`, up to 32, and can't be a
+built-in window's. A legend's lines are split at `|`, two of 16 at most
+(a longer one breaks at its middle space).
+
+### Lamps for your scripts
+
+Quieter than an alarm: a lamp on the bar, among the status lamps, lit until
+a script (or you) puts it out. Its level picks the colour: `info` (coolant),
+`ok` (green), `warn` (amber) or `error` (red, flashing). Hover for the
+list; right-click one to put it out. They outlast a restart too
+(`bar.status.lamps` hides them).
+
+```bash
+crit-shell ipc call lamps set build build warn "Nightly build running"
+crit-shell ipc call lamps set build check_circle ok "Nightly build passed"
+crit-shell ipc call lamps clear build
+crit-shell ipc call lamps list
+```
+
+The icon is any Material Symbols name.
+
 ## Fuel channels
 
 The processes carrying the load, heaviest first: what `top` shows. The key
@@ -680,6 +738,23 @@ root on most systems, since reading them fine-grained is a side channel. So
 a laptop reads on battery and has no output reading on mains, and a desktop
 has none unless you make the counters readable (a udev or tmpfiles rule
 setting them `0444`) or it has an AMD or Intel GPU with a power sensor.
+
+### Charge limit and history
+
+Under the battery, CONSERVATION holds it short of full, which keeps it
+young on a machine that lives plugged in: Lenovo's conservation mode
+(about 60 to 80 %, the firmware's choice) where the ideapad driver has it,
+or else the battery's own end threshold, with keys for 60, 80, 90 and 100 %.
+Those files belong to root, so on NixOS turn on
+`programs.criticality-shell.chargeLimit.enable` (the flake's NixOS module):
+a udev rule hands them to the `users` group (`chargeLimit.group`), and the
+shell writes them itself with no root helper. Elsewhere, the same rule by
+hand, or the panel shows the setting read-only. From a script:
+`crit-shell ipc call charge status`, `charge conservation on|off`,
+`charge limit 80`.
+
+CHARGE HISTORY is UPower's record of the charge over the last 6 hours, 24
+hours or 7 days, the limit drawn across it.
 
 A machine with no battery has no battery rod to open the panel from: put
 `output` in `bar.entries` for a small wattmeter on the bar that does (it
@@ -874,6 +949,8 @@ you touch the bottom edge there (`controls.showOnHover`), or with
   inhibitor, so hypridle and similar daemons respect it.
 - **Night light** (see below): AUTO, ON or OFF, and a rod for how warm the
   night is.
+- **Rotation lock**, on a convertible with an accelerometer (see
+  [Tablet](#tablet)).
 - Volume and brightness rods, with a bright line at the level.
 
 ```bash
@@ -881,6 +958,75 @@ crit-shell ipc call controls toggle     # or open, close
 crit-shell ipc call record toggle       # or start, stop
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call keepAwake off
+```
+
+### Vigilance device
+
+The shell can take over from hypridle (`idle.enabled`, off by default):
+after `idle.dim` seconds with no input it dims the backlight to
+`idle.dimLevel` %, after `idle.lock` it locks, after `idle.screenOff` the
+screens go off, and after `idle.sleep` the machine suspends (or runs
+`idle.sleepCommand`). Before the lock, a VIGILANCE plate comes down over
+every screen and counts `idle.warning` seconds away, ticking for the last
+five: any key, any movement, or its ACKNOWLEDGE key stops it, the way a
+train driver's vigilance device wants a hand on it. Keep-awake holds the
+whole thing off, and so do idle inhibitors (a playing video). Turn
+hypridle's own timeouts off when turning this on, or both act.
+
+```bash
+crit-shell ipc call idle status     # what is armed, and when
+crit-shell ipc call idle test       # the VIGILANCE count, without the lock at the end
+crit-shell ipc call idle cancel
+```
+
+### Tablet
+
+On a convertible, the shell reads the hinge's tablet-mode switch (with
+`libinput`; your user needs the `input` group) and the accelerometer
+(through iio-sensor-proxy: `hardware.sensor.iio.enable` on NixOS). Folded
+into tablet mode, the built-in screen turns with the machine
+(`tablet.autoRotate`: in tablet mode, always, or never), and a focused
+text field brings up the [on-screen keyboard](#on-screen-keyboard)
+(`tablet.keyboard`); folded back, the screen comes upright and the keyboard
+goes. ROTATION LOCK on the control panel holds the screen as it is, and
+outlasts a restart. The turn goes through the [displays](#displays)
+service, so a config reload doesn't undo it.
+
+```bash
+crit-shell ipc call tablet status
+crit-shell ipc call tablet lock     # or unlock
+crit-shell ipc call tablet mode on  # pretend the hinge folded back
+```
+
+## Displays
+
+The screens, in a window of their own (`:displays` in the launcher, or
+`crit-shell ipc call displays toggle`): on the left, the arrangement, each
+screen at its place and its size in the layout; drag one to move it, and
+let it go near another's edge to land against it. On the right, the screen
+picked: on or off, resolution, refresh rate, adaptive sync, scale,
+rotation, mirroring another screen, and brightness (the backlight for a
+built-in panel, DDC/CI for a monitor, through `ddcutil`).
+
+A change is made at once with `hyprctl eval 'hl.monitor{…}'` (so it needs
+Hyprland 0.57 with a Lua config), and a strip asks whether to keep it:
+without an answer in `displays.confirm` seconds the screens go back as they
+were. What you keep is saved per screen under its make, model and serial
+in `$XDG_STATE_HOME/criticality/displays.json`, not under its port, and
+made again when the shell starts, when Hyprland reloads its config (which
+puts its own monitor rules back) and when that screen is plugged in
+(`displays.restore`). FORGET KEPT drops them all and reloads the config.
+
+DDC/CI talks to monitors over I2C, which needs `/dev/i2c-*`: on NixOS,
+`programs.criticality-shell.ddc.enable` (the flake's NixOS module) turns on
+`hardware.i2c`, and your user needs its `i2c` group.
+
+```bash
+crit-shell ipc call displays toggle   # or open, close
+crit-shell ipc call displays list     # each screen: mode, place, scale, rotation
+crit-shell ipc call displays set DP-1 scale 1.5   # or mode, position, transform, vrr, mirror, disabled
+crit-shell ipc call displays keep     # keep what set did; or revert
+crit-shell ipc call displays reset    # forget the kept layouts
 ```
 
 ### Night light
@@ -1545,6 +1691,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:nix <words>` | Searches nixpkgs (`nix search`; `launcher.nixpkgs`, else the nixpkgs your flake pins, so it's already fetched). The first search reads the whole catalogue, a minute or so; after that it's quick. Enter opens a terminal in `nix shell` with the package, Shift+Enter runs it (`nix run`). |
 | `:pass <words>` | Your password manager's entries: rbw (Bitwarden), pass, gopass or op (1Password), as `launcher.passwords` says or the first installed. Enter copies the password, Shift+Enter the user name, Ctrl+Enter the one-time code. A secret goes from the manager to `wl-copy --sensitive` without passing through the shell or any command line, is left out of clipboard history, and is cleared after `launcher.clearAfter` seconds unless something else was copied since. The manager may ask to be unlocked the first time. |
 | `:plant` | The [plant room](#plant-room). |
+| `:displays` | The [displays window](#displays). |
 
 The launcher stays out after applying one, so you can try another; Esc puts
 it away. `crit-shell ipc call launcher command wallpaper` opens it on a
@@ -1853,6 +2000,12 @@ crit-shell ipc call grapher toggle      # the graphing calculator; or open, clos
 crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
 crit-shell ipc call notifs toggle       # the event log; or clear, silence
 crit-shell ipc call alarms ack          # the annunciator; or reset, test, list, history [n]
+crit-shell ipc call alarms trip <key> <legend> <text>   # a window for a script; or warn (amber), clear <key>
+crit-shell ipc call lamps set <key> <icon> <level> <text>   # a lamp on the bar for a script; or clear <key>, list
+crit-shell ipc call idle status         # the idle timeouts; or test (the count without the lock), cancel
+crit-shell ipc call displays toggle     # the displays window; or open, close, list, set <output> <field> <value>, keep, revert, reset
+crit-shell ipc call tablet status       # tablet mode and rotation; or lock, unlock, mode on|off
+crit-shell ipc call charge status       # the charge limit; or conservation on|off, limit <percent>
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
 crit-shell ipc call sounds recent      # the last 30 sounds and when (keys and strokes left out); `sounds last 80` for more
 crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path

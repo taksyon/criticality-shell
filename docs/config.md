@@ -29,6 +29,9 @@ The sections:
 - [drives](#drives): removable drives (the bar's drive lamp)
 - [polkit](#polkit): the polkit authentication agent
 - [lock](#lock): the lock screen
+- [idle](#idle): dim, lock, screens off and sleep when nobody is there
+- [displays](#displays): the displays window
+- [tablet](#tablet): a convertible's tablet mode and auto-rotate
 - [screenshot](#screenshot): the screenshot tool and preview
 - [controls](#controls): the control panel from the bottom right
 - [updates](#updates): NixOS update status (the bar's updates lamp) and the plant room
@@ -181,6 +184,7 @@ Each key turns one status lamp on or off.
 | `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest few, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
 | `updates` | `true` | NixOS [update status](#updates): lit amber while a rebuild (or a restart for a new kernel) is pending. Hover for the flake's inputs and the REBUILD key, click to pin it, right-click to check again. Hidden off NixOS, and when `updates.enabled` is `false`. |
 | `drives` | `true` | [Removable drives](#drives): shown while one is in, lit while one of its volumes is mounted, with the count. Hover for the panel (mount, unmount, unlock, open, eject), click to pin it, right-click to read the drives again. Hidden when `drives.enabled` is `false`. |
+| `lamps` | `true` | Lamps lit by scripts (`crit-shell ipc call lamps set <key> <icon> <level> <text>`), one each, coloured by level and flashing for `error`. Hover for the list, right-click one to put it out. See [Lamps for your scripts](../README.md#lamps-for-your-scripts). |
 
 ### bar.clock
 
@@ -326,6 +330,46 @@ The built-in lock screen.
 | `facePamService` | `""` | The PAM service that checks your face. `""` uses the bundled `assets/pam.d/criticality-face`, which needs `pam_howdy.so` in PAM's module directory. On NixOS it isn't there, so make a service that names it by path and put its name here. |
 | `avatar` | `""` | The operator photo. `""` tries `~/.face`, then your AccountsService icon. |
 | `consoleScreen` | `""` | The output that shows the password console, such as `"DP-3"`. `""` uses the focused monitor. Other screens show the core. |
+
+## idle
+
+The vigilance device: what the shell does as nobody touches the machine,
+in seconds since the last input (`0` is never). Keep-awake and idle
+inhibitors (a playing video) hold it all off. See
+[Vigilance device](../README.md#vigilance-device).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | The shell's own idle timeouts. Turn hypridle's (or swayidle's) timeouts off when turning this on, or both act. |
+| `dim` | `0` | Dim the backlight to `dimLevel` after this long; any input brings it back. |
+| `dimLevel` | `10` | The dimmed backlight, in %. |
+| `lock` | `600` | Lock after this long. |
+| `warning` | `20` | Before the lock, the VIGILANCE plate counts this many seconds down over every screen; any input or its ACKNOWLEDGE key stops it. `0` locks without a count. |
+| `screenOff` | `0` | Turn the screens off (DPMS) after this long; any input turns them on. |
+| `sleep` | `0` | Suspend after this long, with the session's suspend command. |
+| `sleepCommand` | `[]` | Run this instead of suspending, as in `["systemctl", "suspend-then-hibernate"]`. |
+
+## displays
+
+The displays window (`:displays`). See [Displays](../README.md#displays).
+
+| Key | Default | What it does |
+|---|---|---|
+| `confirm` | `15` | Seconds a change waits to be kept before the screens go back as they were. `0` keeps every change at once. |
+| `restore` | `true` | Make the layouts kept in the window again when the shell starts, when Hyprland reloads its config (which puts the config's own monitor rules back) and when a screen is plugged in. `false` leaves them saved but unused. |
+
+## tablet
+
+A convertible's tablet side: the hinge's tablet-mode switch (read with
+libinput; needs the `input` group) and the accelerometer (through
+iio-sensor-proxy). See [Tablet](../README.md#tablet).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Watch the switch and the sensor, where the machine has them. |
+| `autoRotate` | `"tablet"` | Turn the built-in screen with the machine: `"tablet"` in tablet mode only (upright again when folded back), `"always"`, or `"never"`. The control panel's ROTATION LOCK holds it either way. |
+| `output` | `""` | The output that turns, such as `"eDP-1"`. `""` is the built-in one (the first eDP, LVDS or DSI screen). |
+| `keyboard` | `true` | Folding into tablet mode counts as a touch for the [on-screen keyboard](#osk), so a focused text field brings it up (with `osk.show` `"touch"`); folding back puts it away. |
 
 ## screenshot
 

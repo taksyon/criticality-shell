@@ -130,6 +130,11 @@ COMMANDS
     keepAwake set <minutes>     hold off the idle timeouts; -1 until
                                 turned off, 0 off
     keepAwake off
+    idle status                 the shell's idle timeouts (idle.enabled):
+                                what is armed, and when
+    idle test                   the VIGILANCE count, with no lock at the
+                                end
+    idle cancel                 stop the count
     nightlight status           the night light: its mode, the
                                 temperature, the sun's times
     nightlight on|off|auto|toggle
@@ -161,6 +166,25 @@ COMMANDS
     scroll status               Hyprland's touchpad scroll factors, as
                                 the shell reads and undoes them
 
+  Screens and power
+    displays toggle|open|close  the displays window
+    displays list               each screen: mode, place, scale,
+                                rotation, and whether a layout is kept
+    displays set <output> <field> <value>
+                                change one thing about a screen: mode,
+                                position, scale, transform, vrr, mirror
+                                or disabled; it waits to be kept
+    displays keep|revert        keep the change, or put it back
+    displays reset              forget the kept layouts and reload
+                                Hyprland's config
+    tablet status               tablet mode, the sensor's orientation,
+                                the rotation lock
+    tablet lock|unlock          the rotation lock
+    tablet mode on|off          pretend the hinge moved
+    charge status               the charge limit and what sets it
+    charge conservation on|off  Lenovo's conservation mode
+    charge limit <percent>      the battery's end threshold (20-100)
+
   Alarms, messages and sounds
     alarms list                 every annunciator window and its state
     alarms ack                  acknowledge what is flashing
@@ -169,6 +193,17 @@ COMMANDS
     alarms test                 the lamp test
     alarms history <count>      the last turns of the windows (trips,
                                 ACK, clears, RESET), oldest first
+    alarms trip <key> <legend> <text>
+                                light a spare window for a script: key
+                                its own name, legend's lines split at |
+    alarms warn <key> <legend> <text>
+                                the same, amber
+    alarms clear <key>          the script's cause is gone
+    lamps set <key> <icon> <level> <text>
+                                light a lamp on the bar for a script;
+                                level info, ok, warn or error
+    lamps clear <key>           put it out
+    lamps list                  the lamps lit
     toast post <title> <message> <icon> <level>
                                 raise a toast; icon is a Material
                                 Symbols name, level one of info, ok,
@@ -196,6 +231,8 @@ EXAMPLES
     crit-shell ipc call dashboard open media
     crit-shell ipc call toast post "Backup" "Finished in 4 min" backup ok
     crit-shell ipc call keepAwake set 60
+    crit-shell ipc call alarms trip backup "BACKUP|OVERDUE" "3 days"
+    crit-shell ipc call lamps set build build warn "Nightly build"
     crit-shell ipc call log tail 40
 
 QUICKSHELL'S OWN OPTIONS

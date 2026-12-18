@@ -351,6 +351,20 @@ Item {
                     onToggled: c => Notifs.setSilenced(!c)
                 }
 
+                // a convertible's screen turning with it (services/Tablet)
+                LeverSwitch {
+                    visible: Tablet.enabled && Tablet.hasAccel
+                    width: root.rowWidth
+                    inline: true
+                    icon: checked ? "screen_lock_rotation" : "screen_rotation"
+                    label: "ROTATION LOCK"
+                    checked: Tablet.locked
+                    colour: Colours.hazard
+                    onText: "HELD · " + (Tablet.orientation || "normal").toUpperCase()
+                    offText: Config.tablet.autoRotate === "always" || Tablet.tabletMode ? "TURNS WITH THE MACHINE" : "TURNS IN TABLET MODE"
+                    onToggled: c => Tablet.setLocked(c)
+                }
+
                 // ---- record ----
                 Item {
                     width: root.rowWidth

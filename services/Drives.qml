@@ -429,7 +429,7 @@ Singleton {
     // block devices coming, going and changing (media in a card reader)
     Process {
         running: root.enabled
-        command: ["sh", "-c", "command -v udevadm >/dev/null || exit 0; exec udevadm monitor --udev --subsystem-match=block"]
+        command: ["sh", "-c", "command -v udevadm >/dev/null || exit 0; exec setpriv --pdeathsig TERM udevadm monitor --udev --subsystem-match=block"]
         stdout: SplitParser {
             onRead: line => {
                 if (/\b(add|remove|change)\b/.test(line))

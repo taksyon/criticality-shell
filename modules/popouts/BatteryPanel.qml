@@ -18,6 +18,10 @@ import qs.components
 //   the reading and what it covers, a dial, three minutes of trace, the
 //   peak, mean and energy since the shell started, and each part that
 //   meters itself;
+//   CHARGE LIMIT: Lenovo's conservation mode as a lever, or the battery's
+//   charge threshold as keys (services/ChargeLimit.qml), where there is one;
+//   CHARGE HISTORY: UPower's record of the charge over 6 hours, a day or a
+//   week;
 //   LOAD DISPATCH: the power profile.
 Panel {
     id: root
@@ -31,6 +35,11 @@ Panel {
     readonly property color outputTone: Generator.reading ? Colours.uranium : Colours.engraving
 
     title: "Power Supply"
+
+    Component.onCompleted: {
+        ChargeLimit.read();
+        ChargeLimit.fetch();
+    }
     tag: UPower.onBattery ? "ISLAND MODE" : "GRID"
     accent: root.tone
 
@@ -131,6 +140,122 @@ Panel {
 
                 label: filling ? "CHARGING AT" : "BUS"
                 value: filling ? Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W" : UPower.onBattery ? "BATTERY" : "GRID"
+            }
+        }
+
+        // ---- the charge limit ------------------------------------------------
+        LeverSwitch {
+            visible: root.hasBattery && ChargeLimit.kind === "conservation"
+            Layout.fillWidth: true
+            inline: true
+            icon: checked ? "battery_saver" : "battery_full"
+            label: "CONSERVATION"
+            checked: ChargeLimit.conserving
+            colour: Colours.uranium
+            onText: "STOPS SHORT OF FULL · KINDER TO THE CELLS"
+            offText: "CHARGES TO FULL"
+            onToggled: c => ChargeLimit.setConservation(c)
+        }
+        ColumnLayout {
+            visible: root.hasBattery && ChargeLimit.kind === "threshold"
+            Layout.fillWidth: true
+            spacing: Tokens.s(4)
+
+            Txt {
+                text: "CHARGE LIMIT · STOPS AT " + ChargeLimit.threshold + "%"
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.s(6)
+
+                Repeater {
+                    model: [60, 80, 90, 100]
+
+                    Key {
+                        required property int modelData
+
+                        Layout.fillWidth: true
+                        height: Tokens.s(28)
+                        text: modelData + "%"
+                        lit: ChargeLimit.threshold === modelData
+                        lamp: Colours.uranium
+                        onClicked: ChargeLimit.setThreshold(modelData)
+                    }
+                }
+            }
+        }
+        Txt {
+            visible: root.hasBattery && ChargeLimit.available && (!ChargeLimit.writable || ChargeLimit.error !== "")
+            Layout.fillWidth: true
+            text: ChargeLimit.error || "READ-ONLY: THE NIXOS MODULE'S programs.criticality-shell.chargeLimit.enable LETS THE SHELL SET IT"
+            label: true
+            color: ChargeLimit.error ? Colours.accent : Colours.engraving
+            font.pixelSize: Tokens.font.tiny - 1
+            wrapMode: Text.WordWrap
+        }
+
+        // ---- the charge history ---------------------------------------------
+        ColumnLayout {
+            visible: root.hasBattery && ChargeLimit.history.length > 1
+            Layout.fillWidth: true
+            spacing: Tokens.s(4)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.s(4)
+
+                Txt {
+                    Layout.fillWidth: true
+                    text: "CHARGE HISTORY"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Repeater {
+                    model: [[6, "6H"], [24, "24H"], [168, "7D"]]
+
+                    Key {
+                        required property var modelData
+
+                        width: Tokens.s(40)
+                        height: Tokens.s(20)
+                        cut: Tokens.s(3)
+                        text: modelData[1]
+                        fontSize: Tokens.font.tiny
+                        lit: ChargeLimit.span === modelData[0]
+                        lamp: Colours.coolant
+                        onClicked: ChargeLimit.span = modelData[0]
+                    }
+                }
+            }
+            StripChart {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(56)
+                capacity: ChargeLimit.points
+                lo: 0
+                hi: 100
+                samples: ChargeLimit.history
+                filled: true
+                color: Colours.lit(Colours.coolant)
+                penColor: Colours.lit(Colours.coolant)
+                gridColor: Colours.displayGrid
+                backgroundColor: Colours.display
+                borderColor: Colours.displayEdge
+                gridRows: 4
+                gridColumns: ChargeLimit.span === 168 ? 7 : ChargeLimit.span === 24 ? 4 : 6
+                nominal: ChargeLimit.kind === "threshold" ? ChargeLimit.threshold : NaN
+                nominalColor: Colours.alpha(Colours.uranium, 0.5)
+            }
+            Txt {
+                Layout.fillWidth: true
+                text: (ChargeLimit.span === 168 ? "7 DAYS AGO" : ChargeLimit.span + " H AGO") + " → NOW · UPOWER'S RECORD"
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny - 1
+                horizontalAlignment: Text.AlignRight
             }
         }
 

@@ -22,6 +22,7 @@ Scope {
     // Kept here rather than bound to the WlSessionLock: Quickshell doesn't
     // notify `locked` when it's set back to false, so a binding stays true
     property bool locked: false
+    onLockedChanged: ShellState.sessionLocked = locked
     // every screen has its surface up: the compositor shows nothing else
     property bool secure: false
     // passkey accepted: the doors are opening, the lock releases after

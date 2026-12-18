@@ -245,7 +245,8 @@ QtObject {
                                 ck("bar.status.battery", true, "Battery", "The charge rod; click for the power supply panel."),
                                 ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log."),
                                 ck("bar.status.updates", true, "Updates", "NixOS: lit while a rebuild is pending; hover for the flake's inputs and the rebuild key."),
-                                ck("bar.status.drives", true, "Drives", "Shown while a removable drive is in, lit while one is mounted; hover to mount, unmount or eject.")
+                                ck("bar.status.drives", true, "Drives", "Shown while a removable drive is in, lit while one is mounted; hover to mount, unmount or eject."),
+                                ck("bar.status.lamps", true, "Script lamps", "Lamps lit by scripts (crit-shell ipc call lamps set); click for the list, right-click one to put it out.")
                             ]
                         },
                         {
@@ -743,6 +744,26 @@ QtObject {
                     ]
                 },
                 {
+                    title: "Idle",
+                    groups: [
+                        {
+                            title: "Vigilance device",
+                            fields: [
+                                sw("idle.enabled", false, "Idle timeouts", "The shell dims, locks, turns the screens off and suspends as nobody touches the machine. Turn hypridle's own timeouts off with this on. Keep-awake holds it all."),
+                                sp("idle.dim", 0, "Dim after", "Seconds without input before the backlight dims. 0: never.", 0, 7200, 10, "s"),
+                                sp("idle.dimLevel", 10, "Dim to", "The backlight while dimmed.", 1, 100, 1, "%"),
+                                sp("idle.lock", 600, "Lock after", "Seconds without input before the lock. 0: never.", 0, 14400, 10, "s"),
+                                sp("idle.warning", 20, "Count before the lock", "A plate counts this many seconds down first; any input, or ACKNOWLEDGE, stops it. 0: lock without one.", 0, 120, 1, "s"),
+                                sp("idle.screenOff", 0, "Screens off after", "Seconds without input before the screens go off (DPMS). 0: never.", 0, 14400, 10, "s"),
+                                sp("idle.sleep", 0, "Sleep after", "Seconds without input before the machine suspends. 0: never.", 0, 86400, 60, "s"),
+                                ls("idle.sleepCommand", [], "Sleep command", "Run instead of suspending, one word to a row (systemctl, suspend-then-hibernate). Empty: the session's suspend.", {
+                                    hint: "argument"
+                                })
+                            ]
+                        }
+                    ]
+                },
+                {
                     title: "Session commands",
                     groups: [
                         {
@@ -802,6 +823,54 @@ QtObject {
                             fields: [
                                 tx("recording.directory", "", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings"),
                                 ck("recording.hardware", true, "Encode on the GPU", "VA-API when it can; software if not.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "screens",
+            title: "Screens",
+            icon: "desktop_windows",
+            pages: [
+                {
+                    title: "Displays",
+                    groups: [
+                        {
+                            title: "Displays window",
+                            fields: [
+                                sp("displays.confirm", 15, "Keep or put back", "Seconds a change in the displays window waits to be kept before the screens go back as they were. 0: kept at once.", 0, 120, 1, "s"),
+                                ck("displays.restore", true, "Make kept layouts again", "At start, after Hyprland reloads its config (which puts its own monitor rules back) and when a screen is plugged in.")
+                            ]
+                        }
+                    ]
+                },
+                {
+                    title: "Tablet",
+                    groups: [
+                        {
+                            title: "Convertible",
+                            fields: [
+                                sw("tablet.enabled", true, "Tablet side", "The hinge's tablet-mode switch and the accelerometer, where there are any."),
+                                f("radio", "tablet.autoRotate", "tablet", "Auto-rotate", "Turn the built-in screen with the machine: in tablet mode only, always, or never. The control panel's ROTATION LOCK holds it.", {
+                                    opts: [
+                                        {
+                                            v: "tablet",
+                                            l: "In tablet mode"
+                                        },
+                                        {
+                                            v: "always",
+                                            l: "Always"
+                                        },
+                                        {
+                                            v: "never",
+                                            l: "Never"
+                                        }
+                                    ]
+                                }),
+                                tx("tablet.output", "", "Screen", "The output that turns. Empty: the built-in one (eDP, LVDS, DSI).", "the built-in screen"),
+                                ck("tablet.keyboard", true, "Keyboard in tablet mode", "Folding into tablet mode counts as a touch, so a focused text field brings up the on-screen keyboard.")
                             ]
                         }
                     ]

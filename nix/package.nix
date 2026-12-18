@@ -44,6 +44,8 @@
   gawk,
   gnugrep,
   udisks,
+  ddcutil,
+  libinput,
   runtimeShell,
 }:
 stdenv.mkDerivation (finalAttrs: {
@@ -126,6 +128,9 @@ stdenv.mkDerivation (finalAttrs: {
           git
           procps
           gawk
+          # external screens' brightness (DDC/CI); the tablet-mode switch
+          ddcutil
+          libinput
         ]
       } \
       --set-default CRITICALITY_FONT_DIR "${nerd-fonts.hack}/share/fonts/truetype/NerdFonts/Hack" \

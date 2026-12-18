@@ -1,0 +1,109 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+
+// Lamps scripts light on the bar's status block (bar.status.lamps), below
+// the shell's own: a VPN up, a build running, a backup overdue. Each has a
+// key, a Material Symbols icon, a level and a line of text; hover one for
+// the panel that lists them all, right-click it to put it out. They are
+// kept in $XDG_STATE_HOME/criticality/lamps.json, so a restart of the shell
+// keeps them lit.
+//
+//   crit-shell ipc call lamps set vpn vpn_lock ok "wg0 up"
+//   crit-shell ipc call lamps clear vpn
+//
+// Levels: info (teal), ok (green), warn (amber), error (red, flashing).
+Singleton {
+    id: root
+
+    // [{ key, icon, level, text, at }], in the order they were first lit
+    property var lamps: []
+    readonly property var levels: ["info", "ok", "warn", "error"]
+
+    function set(key: string, icon: string, level: string, text: string): string {
+        if (!/^[A-Za-z0-9][\w.-]{0,31}$/.test(key))
+            return "a key is a word: letters, digits, _ . -";
+        if (!levels.includes(level))
+            return "a level is one of info, ok, warn, error";
+        const lv = level;
+        const i = lamps.findIndex(l => l.key === key);
+        const lamp = {
+            key: key,
+            icon: isGlyph(icon) ? icon : "lightbulb",
+            level: lv,
+            text: text,
+            at: i >= 0 && lamps[i].level === lv && lamps[i].text === text ? lamps[i].at : Date.now()
+        };
+        const next = lamps.slice();
+        if (i >= 0)
+            next[i] = lamp;
+        else
+            next.push(lamp);
+        lamps = next;
+        saveTimer.restart();
+        return "";
+    }
+
+    // whether the icon font has this name (a ligature is one glyph wide;
+    // a name it lacks is drawn as its letters)
+    function isGlyph(name: string): bool {
+        if (!/^[a-z0-9_]+$/.test(name))
+            return false;
+        metrics.text = name;
+        return metrics.advanceWidth < metrics.font.pixelSize * 1.6;
+    }
+    TextMetrics {
+        id: metrics
+
+        font.family: Config.appearance.iconFont
+        font.pixelSize: 24
+    }
+
+    function clear(key: string): bool {
+        const next = lamps.filter(l => l.key !== key);
+        if (next.length === lamps.length)
+            return false;
+        lamps = next;
+        saveTimer.restart();
+        return true;
+    }
+
+    Timer {
+        id: saveTimer
+
+        interval: 400
+        onTriggered: store.setText(JSON.stringify(root.lamps))
+    }
+
+    FileView {
+        id: store
+
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/lamps.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const l = JSON.parse(text());
+                if (Array.isArray(l))
+                    root.lamps = l.filter(x => x && x.key);
+            } catch (err) {}
+        }
+    }
+
+    IpcHandler {
+        target: "lamps"
+
+        // level: info, ok, warn or error; icon a Material Symbols name
+        function set(key: string, icon: string, level: string, text: string): string {
+            return root.set(key, icon, level, text) || "lit " + key + (root.isGlyph(icon) ? "" : ` (no icon called "${icon}": a lightbulb instead)`);
+        }
+        function clear(key: string): string {
+            return root.clear(key) ? "cleared " + key : "no lamp " + key;
+        }
+        function list(): string {
+            return root.lamps.map(l => `${l.key.padEnd(12)} ${l.level.padEnd(6)} ${l.icon.padEnd(16)} ${l.text}`).join("\n") || "no lamps";
+        }
+    }
+}
