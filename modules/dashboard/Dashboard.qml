@@ -8,10 +8,10 @@ import qs.components
 import qs.modules.popouts
 
 // The auxiliary console: a machined plate lowered out of the top of the
-// frame, holding five pages behind a selector (dashboard, media,
-// performance, weather, operator). Touch the top edge above it to bring it down;
+// frame, holding six pages behind a selector (dashboard, media,
+// performance, weather, operator, simulator). Touch the top edge above it to bring it down;
 // opened over IPC or the global shortcut it stays down ("pinned") and takes
-// the keyboard: 1-5 or arrows switch pages, Escape raises it again. The lock
+// the keyboard: 1-6 or arrows switch pages, Escape raises it again. The lock
 // key in its top-left corner keeps it down however it was opened: moving
 // away, clicking elsewhere and Escape leave it be, and it lets go of the
 // keyboard so the windows below can be used. Its toggle shortcut still

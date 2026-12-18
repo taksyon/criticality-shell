@@ -20,6 +20,13 @@ Item {
     required property Item popouts
     // the active window's legend takes the bar's free length itself (so it
     // can sit centred in it); then the spacer has nothing left to fill
+    // A wide bar (bar.width): once half the plate is as wide as a lamp on
+    // the usual bar, the status lamps and workspace cells go two abreast,
+    // the tray lies in one row and the battery on its side. Then hovering
+    // those entries opens nothing: a click does, so the pointer can cross
+    // the bar to a panel without tripping the items it passes. Handed to
+    // every entry that has a `wide` property.
+    readonly property bool wide: (Tokens.bar.inner - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
     readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
 
     // the item a popout should line up with, for popouts opened over IPC
@@ -100,6 +107,13 @@ Item {
                     target: entry.item
                     property: "tight"
                     value: root.tight
+                }
+
+                Binding {
+                    when: entry.item?.wide !== undefined
+                    target: entry.item
+                    property: "wide"
+                    value: root.wide
                 }
 
                 sourceComponent: {

@@ -85,21 +85,13 @@ Item {
 
     // The paper has moved. A drawing takes longer than a frame on a busy
     // sheet, and a touchpad or a pinch sends far more moves than frames,
-    // so while it moves the last drawing is shifted and scaled into place
-    // at once (canvas's transform) and drawn afresh only every so often;
-    // at rest every change is drawn straight away.
+    // so while it moves the last drawing (which reaches past the window)
+    // is shifted and scaled into place on the GPU, and drawn afresh only
+    // when its margin runs out or it would blur; at rest every change is
+    // drawn straight away.
     function view(): void {
-        if (!busy)
+        if (!busy || !canvas.covers())
             canvas.requestPaint();
-        else if (!redraw.running)
-            redraw.start();
-    }
-
-    Timer {
-        id: redraw
-
-        interval: 40
-        onTriggered: canvas.requestPaint()
     }
 
     Timer {
@@ -108,7 +100,6 @@ Item {
         interval: 140
         onTriggered: {
             root.busy = false;
-            redraw.stop();
             canvas.requestPaint();
         }
     }
@@ -129,7 +120,44 @@ Item {
         Canvas {
             id: canvas
 
-            anchors.fill: parent
+            // The bitmap reaches a quarter of the paper past each edge, so a
+            // drag or a zoom can move it about on the GPU (its transform)
+            // for a good while before anything must be drawn afresh. QML's
+            // Canvas paints on the CPU at every device pixel, too slow on
+            // a big sheet to redraw each frame, but moving a finished
+            // bitmap is nearly free.
+            readonly property int padX: Math.round(root.width * 0.25)
+            readonly property int padY: Math.round(root.height * 0.25)
+            x: -padX
+            y: -padY
+            width: parent.width + 2 * padX
+            height: parent.height + 2 * padY
+
+            // the bitmap's own pixels from units, and back: the paper's,
+            // moved by the margin
+            function fx(x: real): real {
+                return root.fromX(x) + padX;
+            }
+            function fy(y: real): real {
+                return root.fromY(y) + padY;
+            }
+            function tx(px: real): real {
+                return root.toX(px - padX);
+            }
+            function ty(py: real): real {
+                return root.toY(py - padY);
+            }
+            // whether the bitmap, as it is moved now, still covers the
+            // whole window and isn't blown up past sharpness
+            function covers(): bool {
+                if (drawnPpu <= 0)
+                    return false;
+                const g = grow;
+                if (g > 1.6 || g < 0.55)
+                    return false;
+                const dx = Math.abs((drawnX - root.ox) * root.ppu), dy = Math.abs((root.oy - drawnY) * root.ppu);
+                return width * g / 2 - dx >= root.width / 2 + 1 && height * g / 2 - dy >= root.height / 2 + 1;
+            }
 
             // the view the bitmap was last drawn at; until it is drawn again
             // it is moved to where that paper now lies
@@ -193,7 +221,7 @@ Item {
                 const step = root.busy ? 2 : 1;
                 const du = 1 / root.ppu;
                 const span = upright ? height : width;
-                const lo = upright ? root.toX(0) : root.toY(height), hi = upright ? root.toX(width) : root.toY(0);
+                const lo = upright ? tx(0) : ty(height), hi = upright ? tx(width) : ty(0);
                 const k0 = Math.floor(lo / du / step) * step, k1 = Math.ceil(hi / du / step) * step;
                 const old = memo[at];
                 const same = old && old.fn === line.fn && old.du === du;
@@ -227,8 +255,8 @@ Item {
                 const fill = line.rel !== "=";
                 // the side an inequality shades: towards the far edge
                 const far = (line.rel === "<" || line.rel === "≤") === upright ? span : 0;
-                const along = k => upright ? root.fromX(k * du) : root.fromY(k * du);
-                const across = v => Math.max(-1e4, Math.min(1e4, upright ? root.fromY(v) : root.fromX(v)));
+                const along = k => upright ? fx(k * du) : fy(k * du);
+                const across = v => Math.max(-1e4, Math.min(1e4, upright ? fy(v) : fx(v)));
                 const point = (q, p) => upright ? [q, p] : [p, q];
                 const many = count(values);
                 for (let m = 0; m < many; m++) {
@@ -330,7 +358,7 @@ Item {
                             down = false;
                             continue;
                         }
-                        const px = Math.max(-1e5, Math.min(1e5, root.fromX(x))), py = Math.max(-1e5, Math.min(1e5, root.fromY(y)));
+                        const px = Math.max(-1e5, Math.min(1e5, fx(x))), py = Math.max(-1e5, Math.min(1e5, fy(y)));
                         // a leap across the paper from off it is a break
                         if (down && Math.abs(px - lx) + Math.abs(py - ly) > reach * 2)
                             down = false;
@@ -357,9 +385,9 @@ Item {
                 // from the left, r rows from the top
                 const fine = 5, step = root.busy ? 2 : 1, cell = fine * step;
                 const du = fine / root.ppu;
-                const i0 = Math.floor(root.toX(0) / du / step) * step, jTop = Math.ceil(root.toY(0) / du / step) * step;
-                const nx = Math.ceil((root.toX(width) / du - i0) / step), ny = Math.ceil((jTop - root.toY(height) / du) / step);
-                const ox = root.fromX(i0 * du), oy = root.fromY(jTop * du);
+                const i0 = Math.floor(tx(0) / du / step) * step, jTop = Math.ceil(ty(0) / du / step) * step;
+                const nx = Math.ceil((tx(width) / du - i0) / step), ny = Math.ceil((jTop - ty(height) / du) / step);
+                const ox = fx(i0 * du), oy = fy(jTop * du);
                 // the kept grid, at the fine spacing, over this view
                 const W = nx * step + 1, H = ny * step + 1;
                 // (and which of its corners are worked out)
@@ -466,18 +494,18 @@ Item {
                 const major = Maths.niceStep(Tokens.sf(84) / root.ppu);
                 const mant = Math.round(major / Math.pow(10, Math.floor(Math.log(major) / Math.LN10 + 1e-9)));
                 const minor = major / (mant === 2 ? 4 : 5);
-                const x0 = root.toX(0), x1 = root.toX(width), y0 = root.toY(height), y1 = root.toY(0);
+                const x0 = tx(0), x1 = tx(width), y0 = ty(height), y1 = ty(0);
                 const rule = (step, colour) => {
                     ctx.strokeStyle = colour;
                     ctx.lineWidth = 1;
                     ctx.beginPath();
                     for (let k = Math.ceil(x0 / step); k * step <= x1; k++) {
-                        const px = Math.round(root.fromX(k * step)) + 0.5;
+                        const px = Math.round(fx(k * step)) + 0.5;
                         ctx.moveTo(px, 0);
                         ctx.lineTo(px, height);
                     }
                     for (let k = Math.ceil(y0 / step); k * step <= y1; k++) {
-                        const py = Math.round(root.fromY(k * step)) + 0.5;
+                        const py = Math.round(fy(k * step)) + 0.5;
                         ctx.moveTo(0, py);
                         ctx.lineTo(width, py);
                     }
@@ -486,7 +514,7 @@ Item {
                 rule(minor, Qt.alpha(Colours.displayLabel, 0.1));
                 rule(major, Qt.alpha(Colours.displayLabel, 0.26));
                 // the axes
-                const ax = Math.round(root.fromX(0)) + 0.5, ay = Math.round(root.fromY(0)) + 0.5;
+                const ax = Math.round(fx(0)) + 0.5, ay = Math.round(fy(0)) + 0.5;
                 ctx.strokeStyle = Colours.displayLabel;
                 ctx.lineWidth = Tokens.sf(1.4);
                 ctx.beginPath();
@@ -501,19 +529,19 @@ Item {
                 ctx.font = px + "px \"" + Tokens.font.mono + "\"";
                 ctx.fillStyle = Colours.displayLabel;
                 ctx.textBaseline = "top";
-                const ly = Math.max(4, Math.min(height - px - 4, ay + 4));
+                const ly = Math.max(padY + 4, Math.min(padY + root.height - px - 4, ay + 4));
                 for (let k = Math.ceil(x0 / major); k * major <= x1; k++) {
                     if (k === 0)
                         continue;
                     const s = root.label(k * major);
-                    ctx.fillText(s, root.fromX(k * major) - ctx.measureText(s).width / 2, ly);
+                    ctx.fillText(s, fx(k * major) - ctx.measureText(s).width / 2, ly);
                 }
                 ctx.textBaseline = "middle";
                 for (let k = Math.ceil(y0 / major); k * major <= y1; k++) {
                     if (k === 0)
                         continue;
                     const s = root.label(k * major), w = ctx.measureText(s).width;
-                    ctx.fillText(s, Math.max(4, Math.min(width - w - 4, ax - w - 6)), root.fromY(k * major));
+                    ctx.fillText(s, Math.max(padX + 4, Math.min(padX + root.width - w - 4, ax - w - 6)), fy(k * major));
                 }
                 ctx.textBaseline = "top";
                 if (ax > 0 && ax < width && ay > 0 && ay < height)
@@ -572,14 +600,14 @@ Item {
                     const r = Tokens.sf([3.2, 4.5, 6.5][look.width] ?? 4.5);
                     for (const p of l.value) {
                         ctx.beginPath();
-                        ctx.arc(root.fromX(p[0]), root.fromY(p[1]), r, 0, Math.PI * 2);
+                        ctx.arc(fx(p[0]), fy(p[1]), r, 0, Math.PI * 2);
                         ctx.fill();
                     }
                     if (l.value.length === 1) {
                         const p = l.value[0];
                         ctx.font = Tokens.font.small + "px \"" + Tokens.font.mono + "\"";
                         ctx.textBaseline = "bottom";
-                        ctx.fillText("(" + Maths.show(p[0]) + ", " + Maths.show(p[1]) + ")", root.fromX(p[0]) + 8, root.fromY(p[1]) - 6);
+                        ctx.fillText("(" + Maths.show(p[0]) + ", " + Maths.show(p[1]) + ")", fx(p[0]) + 8, fy(p[1]) - 6);
                     }
                 }
             }

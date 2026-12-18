@@ -478,7 +478,7 @@ Item {
                                                 y: 2
                                                 width: 2
                                                 height: Tokens.s(11)
-                                                color: chip.modelData.time ? Colours.coolant : Colours.hazard
+                                                color: Agenda.colourOf(chip.modelData)
                                             }
                                             Txt {
                                                 x: Tokens.s(7)
@@ -625,7 +625,7 @@ Item {
                                         y: 1
                                         width: Tokens.s(3)
                                         height: parent.height - 2
-                                        color: row.modelData.time ? Colours.coolant : Colours.hazard
+                                        color: Agenda.colourOf(row.modelData)
                                     }
                                     Txt {
                                         x: Tokens.s(14)
@@ -641,7 +641,7 @@ Item {
                                         y: Tokens.s(25)
                                         width: parent.width - Tokens.s(14) - Tokens.s(44)
                                         elide: Text.ElideRight
-                                        text: (row.modelData.time ? Agenda.showTime(row.modelData.time) : "ALL DAY") + (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind >= 0 ? "  ·  REMIND " + Agenda.leadName(row.modelData.remind) : "")
+                                        text: (row.modelData.time ? Agenda.showTime(row.modelData.time) + (row.modelData.end && row.modelData.end !== row.modelData.time ? "–" + Agenda.showTime(row.modelData.end) : "") : "ALL DAY") + (row.modelData.readOnly ? "  ·  " + String(row.modelData.source ?? "").toUpperCase() + "  ·  READ-ONLY" : (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind >= 0 ? "  ·  REMIND " + Agenda.leadName(row.modelData.remind) : ""))
                                         label: true
                                         color: Colours.label
                                         font.pixelSize: Tokens.font.tiny
@@ -652,10 +652,13 @@ Item {
 
                                         anchors.fill: parent
                                         hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.begin(row.modelData.id)
+                                        cursorShape: row.modelData.readOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                        // a subscription's event can't be edited
+                                        onClicked: if (!row.modelData.readOnly)
+                                            root.begin(row.modelData.id)
                                     }
                                     Key {
+                                        visible: !row.modelData.readOnly
                                         anchors.right: parent.right
                                         anchors.rightMargin: Tokens.s(8)
                                         anchors.verticalCenter: parent.verticalCenter

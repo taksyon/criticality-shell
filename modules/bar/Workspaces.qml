@@ -24,6 +24,9 @@ import qs.components
 // With bar.workspaces.tuckSpecials they stay in a drawer under the numbered
 // cells, which slides out while a special workspace is open and back in
 // when you leave it.
+// On a wide bar (bar.width, `wide` from the bar) the cells grow with it and
+// sit two to a row, an odd last one centred under the pair; the rail runs
+// down the left of the active cell.
 Item {
     id: root
 
@@ -62,14 +65,33 @@ Item {
         return list.slice(0, Math.max(shownCount, list.indexOf(activeId) + 1));
     }
 
-    readonly property int cellSize: Tokens.s(34)
+    property bool wide: false
+    readonly property int cellGap: wide ? Tokens.s(5) : 1
+    // two abreast, clear of the rail at the plate's edge and between them
+    readonly property int cellSize: wide ? Math.max(Tokens.s(34), Math.floor((Tokens.bar.inner - Tokens.s(6) * 2 - cellGap) / 2)) : Tokens.s(34)
+    readonly property int perRow: wide ? 2 : 1
+    readonly property real gridWidth: perRow * cellSize + (perRow - 1) * cellGap
+    function gridHeight(n: int): real {
+        const rows = Math.ceil(n / perRow);
+        return rows > 0 ? rows * cellSize + (rows - 1) * cellGap : 0;
+    }
+    function cellX(i: int, n: int): real {
+        if (perRow === 1)
+            return 0;
+        if (i === n - 1 && n % 2 === 1)
+            return (cellSize + cellGap) / 2;
+        return (i % 2) * (cellSize + cellGap);
+    }
+    function cellY(i: int): real {
+        return Math.floor(i / perRow) * (cellSize + cellGap);
+    }
     readonly property int activeIndex: ids.indexOf(activeId)
 
     // the special cells' drawer: 0 in, 1 out
     readonly property bool drawerWanted: specials.length > 0 && (!Config.bar.workspaces.tuckSpecials || !!special)
     property real drawer: 0
     // the drawer's full height: the hairline, then the cells
-    readonly property real liveDrawerHeight: specialColumn.implicitHeight + Tokens.s(11)
+    readonly property real liveDrawerHeight: specialColumn.height + Tokens.s(11)
     // ...held while the drawer slides in: leaving a special workspace can
     // change the cells at the same moment (an empty one is forgotten, the
     // spare comes back), and the drawer would jump mid-slide
@@ -112,7 +134,7 @@ Item {
     }
 
     // the numbered cells, eased when their count changes
-    property real baseHeight: column.implicitHeight + Tokens.s(6) + Tokens.s(4)
+    property real baseHeight: column.height + Tokens.s(6) + Tokens.s(4)
 
     Behavior on baseHeight {
         Anim {}
@@ -134,7 +156,9 @@ Item {
         property real railBottom: 0
         // where the special cell sits with the drawer out, so the rail
         // heads there while the drawer is still opening
-        readonly property real targetTop: root.inSpecial ? drawerBox.y + Tokens.s(11) + root.specialIndex * (root.cellSize + specialColumn.spacing) + Tokens.s(4) : column.y + root.activeIndex * (root.cellSize + column.spacing) + Tokens.s(4)
+        readonly property real targetTop: root.inSpecial ? drawerBox.y + Tokens.s(11) + root.cellY(root.specialIndex) + Tokens.s(4) : column.y + root.cellY(root.activeIndex) + Tokens.s(4)
+        // on a wide bar, at the left of the active cell's column
+        readonly property real targetX: !root.wide ? 2 : column.x - Tokens.s(4) + (root.inSpecial ? root.cellX(root.specialIndex, root.specials.length) : root.cellX(root.activeIndex, root.ids.length))
 
         // the rail is drawn on a coarse grid, so it jumps rather than glides
         // (counted from where it's going, so it comes to rest on the cell
@@ -148,7 +172,7 @@ Item {
         property real noise2: 0
 
         visible: root.inSpecial || (root.activeIndex >= 0 && !root.special)
-        x: 2
+        x: targetX
         y: shownTop
         width: 2
         height: shownBottom - shownTop
@@ -249,7 +273,7 @@ Item {
     // of signal left somewhere along the path
     Rectangle {
         visible: rail.visible && rail.moving && rail.noise > 0.3
-        x: rail.noise2 > 0.5 ? 4 : 0
+        x: rail.x + (rail.noise2 > 0.5 ? 2 : -2)
         y: rail.shownTop + Math.round((rail.noise - 0.5) * 4) * rail.step
         width: 2
         height: Math.max(2, rail.height * (0.35 + rail.noise2 * 0.5))
@@ -257,25 +281,31 @@ Item {
     }
     Rectangle {
         visible: rail.visible && rail.moving && rail.noise2 < 0.45
-        x: rail.noise > 0.6 ? 0 : 2
+        x: rail.x - (rail.noise > 0.6 ? 2 : 0)
         y: Math.round((rail.shownTop + (rail.noise - 0.5) * 3 * root.cellSize) / rail.step) * rail.step
         width: rail.noise > 0.6 ? 6 : 2
         height: rail.step
         color: Colours.alpha(root.railTone, 0.6)
     }
 
-    Column {
+    // laid out by hand (cellX/cellY): a Grid can't centre an odd last cell
+    Item {
         id: column
 
         y: Tokens.s(6)
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 1
+        width: root.gridWidth
+        height: root.gridHeight(root.ids.length)
 
                 Repeater {
                     model: root.ids
 
                     Cell {
                         required property int modelData
+                        required property int index
+
+                        x: root.cellX(index, root.ids.length)
+                        y: root.cellY(index)
 
                         wsId: modelData
                         ws: Hypr.workspaceById(modelData)
@@ -310,12 +340,13 @@ Item {
                         color: Colours.edgeStrong
                     }
 
-                    Column {
+                    Item {
                         id: specialColumn
 
                         y: Tokens.s(11)
                         anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 1
+                        width: root.gridWidth
+                        height: root.gridHeight(root.specials.length)
 
                 Repeater {
                     model: root.specials
@@ -324,6 +355,8 @@ Item {
                         required property var modelData
                         required property int index
 
+                        x: root.cellX(index, root.specials.length)
+                        y: root.cellY(index)
                         ws: modelData.ws
                         wsId: -99
                         isSpecial: true
@@ -404,7 +437,7 @@ Item {
     }
 
     HoverHandler {
-        onHoveredChanged: if (hovered)
+        onHoveredChanged: if (hovered && !root.wide)
             root.popouts.hoverOpen("", null)
     }
 
@@ -454,11 +487,11 @@ Item {
 
         Txt {
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: cell.occupied && Config.bar.workspaces.windowPips ? -2 : 0
+            anchors.verticalCenterOffset: cell.occupied && Config.bar.workspaces.windowPips ? -Math.round(2 * root.cellSize / Tokens.s(34)) : 0
             // special: the name's first two letters (SP, SY, S1), or + on the spare
             text: cell.spare ? "+" : cell.isSpecial ? cell.specialName.slice(0, 2).toUpperCase() : cell.wsId
             color: cell.active ? Colours.bright : cell.spare ? Colours.alpha(cell.tone, 0.6) : cell.isSpecial ? cell.tone : cell.occupied ? Colours.sky : Colours.engraving
-            font.pixelSize: Tokens.font.small + 1
+            font.pixelSize: Math.round((Tokens.font.small + 1) * root.cellSize / Tokens.s(34))
             font.weight: Font.Bold
         }
 
@@ -467,7 +500,7 @@ Item {
             visible: cell.occupied && Config.bar.workspaces.windowPips
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: Tokens.s(8)
+            anchors.verticalCenterOffset: Math.round(Tokens.s(8) * root.cellSize / Tokens.s(34))
             spacing: 2
 
             Repeater {

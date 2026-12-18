@@ -42,10 +42,87 @@ Singleton {
     // a file of your own, and the ones saved from the editor
     readonly property list<string> schemes: {
         const out = Object.keys(builtins);
+        // "From wallpaper", while an image is on (or it's the one on)
+        if (Wallpapers.current || current === "wallpaper")
+            out.push("wallpaper");
         for (const n of [configured, picked, ...saved])
             if (n && !out.includes(n) && !builtins[n])
                 out.push(n);
         return out;
+    }
+
+    // ---- a scheme drawn from the wallpaper ------------------------------
+    // "wallpaper" is a scheme name like the bundled ones: tools/gen-schemes.py
+    // --from-image draws it from the image on show (see there for how) into
+    // $XDG_STATE_HOME/criticality/wallpaper-scheme.txt, and picking it in
+    // :scheme draws it afresh. With colours.fromWallpaper on it is drawn and
+    // switched to whenever the wallpaper changes; with it off, a wallpaper
+    // scheme that's on is redrawn for the new image but nothing else is.
+    readonly property string wallpaperScheme: stateDir + "/wallpaper-scheme.txt"
+    readonly property bool fromWallpaper: Config.colours?.fromWallpaper ?? false
+    readonly property string wallpaperImage: Wallpapers.current
+    property bool drawing: false
+    // set while the drawer hands its scheme to setScheme()
+    property bool drawn: false
+
+    function drawFromWallpaper(apply: bool): void {
+        const img = Wallpapers.current;
+        if (!img) {
+            Logger.warn("colours", "no wallpaper image to draw a scheme from");
+            return;
+        }
+        drawer.apply = apply;
+        drawer.command = ["setpriv", "--pdeathsig", "TERM", Quickshell.env("CRITICALITY_PYTHON") || "python3", Quickshell.shellDir + "/tools/gen-schemes.py", "--from-image", img, "--out", wallpaperScheme];
+        // a second change while one is drawing: start over on the new image
+        if (drawer.running)
+            drawer.again = true;
+        else
+            drawer.running = true;
+        drawing = true;
+    }
+
+    onWallpaperImageChanged: {
+        if (!wallpaperImage)
+            return;
+        if (fromWallpaper)
+            drawFromWallpaper(true);
+        else if (current === "wallpaper")
+            drawFromWallpaper(false);
+    }
+    // turned on: draw it now, rather than at the next change
+    onFromWallpaperChanged: if (fromWallpaper && wallpaperImage)
+        drawFromWallpaper(true)
+
+    Process {
+        id: drawer
+
+        property bool apply
+        property bool again
+        stderr: StdioCollector {
+            id: drawerErr
+        }
+        onExited: code => {
+            if (again) {
+                again = false;
+                running = true;
+                return;
+            }
+            root.drawing = false;
+            if (code !== 0) {
+                Logger.warn("colours", "couldn't draw a scheme from the wallpaper: " + drawerErr.text.trim());
+                return;
+            }
+            const p = Object.assign({}, root.previews);
+            delete p.wallpaper;
+            root.previews = p;
+            if (root.current === "wallpaper")
+                schemeFile.reload();
+            else if (apply) {
+                root.drawn = true;
+                root.setScheme("wallpaper");
+                root.drawn = false;
+            }
+        }
     }
 
     // the scheme editor's own: where it saves, and what is there (paths)
@@ -125,6 +202,8 @@ Singleton {
     }
 
     function resolve(name: string): string {
+        if (name === "wallpaper")
+            return wallpaperScheme;
         if (builtins[name])
             return builtins[name];
         if (name.startsWith("~"))
@@ -134,10 +213,21 @@ Singleton {
 
     // a scheme's name as the launcher shows it
     function schemeLabel(name: string): string {
+        if (name === "wallpaper")
+            return "from wallpaper";
         return builtins[name] ? name.replace(/-/g, " ") : name.replace(/.*\//, "").replace(/\.[^.]*$/, "");
     }
 
     function setScheme(name: string): void {
+        // drawn afresh from the image on show, then switched to
+        if (name === "wallpaper" && !drawn && Wallpapers.current) {
+            drawFromWallpaper(true);
+            return;
+        }
+        if (name === "wallpaper" && !drawn && !wallpaperSchemeCheck.text()) {
+            Logger.warn("colours", "no wallpaper image and no wallpaper scheme drawn yet");
+            return;
+        }
         overrides = ({});
         picked = name === configured ? "" : name;
         store.setText(JSON.stringify({
@@ -351,6 +441,17 @@ Singleton {
     }
 
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
+
+    // whether a drawn wallpaper scheme is on disk, for setScheme()
+    FileView {
+        id: wallpaperSchemeCheck
+
+        path: root.wallpaperScheme
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
 
     FileView {
         id: store

@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
 
 // The session's ways out. Shutting down and logging out go by way of the
@@ -40,13 +41,61 @@ Singleton {
     function doorsMet(): void {
         if (!closing || departing.length === 0)
             return;
+        // the trip alarm has the last word: the command waits for it
+        const left = alarmUntil - Date.now();
+        if (left > 0) {
+            alarmWait.interval = left;
+            alarmWait.restart();
+            return;
+        }
         const command = departing;
         departing = [];
+        if (dryRun) {
+            dryRun = false;
+            console.log("Session: scram test, would run:", JSON.stringify(command));
+            backstop.interval = 1500;
+            backstop.restart();
+            return;
+        }
         run(command);
         // still here after this long (an inhibitor, a command that
         // failed): the doors open again
         backstop.interval = 15000;
         backstop.restart();
+    }
+
+    // The SCRAM: a short trip alarm, the doors shut, and once both are
+    // done, the machine goes down. `dry` does all of it but the last step
+    // (crit-shell ipc call session scramTest) and opens the doors again.
+    property bool dryRun: false
+    property real alarmUntil: 0
+
+    function scram(dry: bool): void {
+        if (closing)
+            return;
+        dryRun = dry;
+        // the output woken first, so the alarm isn't lost to it waking
+        // (an announcement waits for it; see Sounds.play)
+        Sounds.prime();
+        Sounds.play("alarm");
+        // alarm.wav is one 1.04 s cycle; a little over for the wake
+        alarmUntil = Date.now() + 1300;
+        depart(Config.session.shutdown);
+    }
+
+    Timer {
+        id: alarmWait
+
+        onTriggered: root.doorsMet()
+    }
+
+    IpcHandler {
+        target: "session"
+
+        // the whole SCRAM sequence but the power-off
+        function scramTest(): void {
+            root.scram(true);
+        }
     }
 
     Timer {
@@ -88,6 +137,6 @@ Singleton {
     }
 
     function shutdown(): void {
-        depart(Config.session.shutdown);
+        scram(false);
     }
 }

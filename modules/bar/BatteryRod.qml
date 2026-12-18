@@ -6,7 +6,9 @@ import qs.components
 
 // The battery as a fuel rod: a column of cells that empties top-down, with
 // the percentage under it. Green when healthy, amber below 30%, red below
-// 15%; teal and rising while charging.
+// 15%; teal and rising while charging. `horizontal` (a wide bar) lays it
+// on its side: the cells fill left to right, the terminal to the right,
+// the percentage under it.
 Item {
     id: root
 
@@ -17,13 +19,16 @@ Item {
     readonly property bool low: !charging && !full && level < 0.15
     readonly property color tone: charging || full ? Colours.coolant : low ? Colours.accent : level < 0.3 ? Colours.hazard : Colours.uranium
     readonly property bool hovered: mouse.containsMouse
+    property bool horizontal: false
+
+    signal clicked()
 
     // the sweep up the rod while charging, on the shared ambient tick
     readonly property real chargeSweep: charging && Pulse.running ? (Pulse.time % 1.8) / 1.8 : 0
     property bool flash: true
 
     implicitWidth: Tokens.bar.inner - Tokens.s(3) * 2
-    implicitHeight: Tokens.s(52)
+    implicitHeight: horizontal ? Tokens.s(5) + housing.height + Tokens.s(3) + percent.implicitHeight + Tokens.s(4) : Tokens.s(52)
 
     Rectangle {
         anchors.fill: parent
@@ -36,28 +41,29 @@ Item {
     Rectangle {
         id: housing
 
-        anchors.horizontalCenter: parent.horizontalCenter
+        // lying down it leaves room on the right for its terminal
+        x: root.horizontal ? Tokens.s(5) : (parent.width - width) / 2
         y: Tokens.s(5)
-        width: Tokens.s(14)
-        height: Tokens.s(30)
+        width: root.horizontal ? parent.width - Tokens.s(5) * 2 - 3 : Tokens.s(14)
+        height: root.horizontal ? Tokens.s(16) : Tokens.s(30)
         color: Colours.crust
         border.color: Colours.edgeStrong
         border.width: 1
 
         // terminal cap
         Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.top
-            width: Tokens.s(6)
-            height: 2
+            x: root.horizontal ? parent.width : (parent.width - width) / 2
+            y: root.horizontal ? (parent.height - height) / 2 : -height
+            width: root.horizontal ? 2 : Tokens.s(6)
+            height: root.horizontal ? Tokens.s(6) : 2
             color: Colours.edgeStrong
         }
 
         RodBar {
             anchors.fill: parent
             anchors.margins: 2
-            vertical: true
-            cells: 6
+            vertical: !root.horizontal
+            cells: root.horizontal ? 8 : 6
             gap: 1
             // while charging, a sweep of light climbs the rod
             value: root.charging ? Math.max(root.level, root.chargeSweep) : root.level
@@ -67,6 +73,8 @@ Item {
     }
 
     FitTxt {
+        id: percent
+
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: housing.bottom
         anchors.topMargin: Tokens.s(3)
@@ -91,5 +99,6 @@ Item {
 
         anchors.fill: parent
         hoverEnabled: true
+        onClicked: root.clicked()
     }
 }

@@ -777,7 +777,7 @@ Singleton {
         onPressed: Brightness.decrement()
     }
 
-    readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather", "operator"]
+    readonly property list<string> dashboardTabs: ["dashboard", "media", "performance", "weather", "operator", "simulator"]
 
     function tabIndex(tab: string): int {
         const t = String(tab ?? "").trim().toLowerCase();

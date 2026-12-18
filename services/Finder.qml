@@ -145,7 +145,10 @@ command -v fd >/dev/null && exec fd -i -F --max-results 400 --max-depth 8 --abso
             root.fileSearching = false
     }
     function openFile(path: string, folder: bool): void {
-        Quickshell.execDetached(["xdg-open", folder ? path.slice(0, path.lastIndexOf("/")) || "/" : path]);
+        if (folder)
+            Files.openFolder(path.slice(0, path.lastIndexOf("/")) || "/");
+        else
+            Quickshell.execDetached(["xdg-open", path]);
     }
 
     // ---- exchange rates -----------------------------------------------------

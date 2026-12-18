@@ -177,7 +177,11 @@
     "wallpaper": {
         "enabled": true,
         "directory": "",
-        "colour": ""
+        "colour": "",
+        "live": false
+    },
+    "colours": {
+        "fromWallpaper": false
     },
     "launcher": {
         "enabled": true,
@@ -252,7 +256,12 @@
     "calendar": {
         "enabled": true,
         "size": 0.5,
-        "reminders": true
+        "reminders": true,
+        "subscriptions": [],
+        "refresh": 30
+    },
+    "clock": {
+        "zones": []
     },
     "terminal": {
         "enabled": true,
@@ -314,6 +323,9 @@
         "automount": false,
         "openOnMount": false,
         "toast": true
+    },
+    "files": {
+        "inShell": false
     },
     "polkit": {
         "enabled": true

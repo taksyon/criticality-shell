@@ -322,7 +322,7 @@ Singleton {
     }
     function open(dir: string): void {
         if (dir)
-            Quickshell.execDetached(["xdg-open", dir]);
+            Files.openFolder(dir);
     }
 
     Component {

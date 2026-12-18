@@ -50,7 +50,7 @@ COMMANDS
     bar close                   close the open panel
     dashboard toggle|close      the dashboard
     dashboard open <tab>        dashboard, media, performance, weather,
-                                operator (or 0-4)
+                                operator, simulator (or 0-5)
     dashboard next|prev         the next or previous tab
     terminal toggle|open|close  the dashboard's terminal tray
     controls toggle|open|close  the control panel
@@ -191,6 +191,23 @@ COMMANDS
                                 CPU, memory, name or PID, tree by parent,
                                 signals to your own processes (KILL is
                                 held); also the FUEL CHANNELS panel's key
+    shiftlog toggle|open|close  the shift log window (today's page)
+    shiftlog today|show <day>   open it on today, or on a YYYY-MM-DD
+    shiftlog add <text>         a note on today's page, stamped now
+    shiftlog wo <text>          hang a work order (! high, !! urgent)
+    files toggle|close          the Fuel handling file manager
+    files open [dir]            open it, on that directory
+    mimic toggle|open|close     the mimic panel: every workspace at once
+    instruments <name>          qrread, qrmake, ruler, magnifier, archive
+                                (the tool rack's third row), or close
+    alarm add <HH:MM> <days> <label>
+                                a wake alarm (days: mon-fri, sat,sun,
+                                weekdays, weekends, daily)
+    alarm list|stop|snooze      the wake alarms; stop or snooze a ringing one
+    alarm remove|enable|disable <id|HH:MM>
+    session scramTest           the SCRAM sequence (trip alarm, doors)
+                                without powering off; the doors open
+                                again after about 1.5 s
     vpn up [uuid|name]          bring up that VPN profile (or the picked,
                                 else the last used one)
     vpn down                    take the VPN that is up down

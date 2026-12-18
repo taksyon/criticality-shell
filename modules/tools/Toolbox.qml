@@ -24,6 +24,12 @@ import qs.components
 //                  (keysym, key code, modifiers, the text it types), on
 //                  this plate. Keys bound in the compositor never get
 //                  here. Escape twice goes back.
+//     QR READ      a region's QR code read (zbarimg), in a window
+//     QR MAKE      the clipboard's text as a QR code (qrencode)
+//     RULER        pixels between two points, logical and physical
+//     MAGNIFIER    a lens over a still of the screen
+//     ARCHIVE      the screenshots and recordings saved
+// (those five: Instruments.qml and the windows beside it; no number key)
 //
 // Click a key, press its number (0 for the tenth), or pick one with the
 // arrows and Enter;
@@ -170,6 +176,41 @@ Item {
             name: "KEY TRACE",
             detail: "IDENTIFY A KEY",
             lamp: Colours.peach
+        },
+        {
+            key: "qrread",
+            icon: "qr_code_scanner",
+            name: "QR READ",
+            detail: "REGION → TEXT",
+            lamp: Colours.coolant
+        },
+        {
+            key: "qrmake",
+            icon: "qr_code_2",
+            name: "QR MAKE",
+            detail: "CLIPBOARD → CODE",
+            lamp: Colours.ion
+        },
+        {
+            key: "ruler",
+            icon: "straighten",
+            name: "RULER",
+            detail: "PIXELS · TWO POINTS",
+            lamp: Colours.hazard
+        },
+        {
+            key: "magnifier",
+            icon: "zoom_in",
+            name: "MAGNIFIER",
+            detail: "LENS · 2× TO 16×",
+            lamp: Colours.sky
+        },
+        {
+            key: "archive",
+            icon: "photo_library",
+            name: "ARCHIVE",
+            detail: "SHOTS · RECORDINGS",
+            lamp: Colours.accent
         }
     ]
 
@@ -237,9 +278,13 @@ Item {
     function run(key: string, delay: int): void {
         // the settings window isn't on the rack (the launcher's :settings
         // comes this way), and doesn't wait on it being enabled
-        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms" || key === "plant" || key === "displays") {
+        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms" || key === "plant" || key === "displays" || key === "files" || key === "mimic") {
             close();
-            if (key === "settings")
+            if (key === "files")
+                Files.show("");
+            else if (key === "mimic")
+                Mimic.open = true;
+            else if (key === "settings")
                 ShellState.settingsOpen = true;
             else if (key === "plant")
                 ShellState.plantRoomOpen = true;
@@ -280,6 +325,14 @@ Item {
             close();
             ShellState.cheatsheetOpen = true;
             return;
+        case "qrmake":
+            close();
+            Instruments.makeQr();
+            return;
+        case "archive":
+            close();
+            Instruments.archiveOpen = true;
+            return;
         default:
             closeNow();
             after.tool = key;
@@ -315,6 +368,10 @@ Item {
                 ShellState.screenshotRequested("preview", "");
             else if (tool === "text")
                 ShellState.screenshotRequested("text", "");
+            else if (tool === "qrread")
+                Instruments.readQr();
+            else if (tool === "ruler" || tool === "magnifier")
+                Instruments.lens = tool;
             else if (tool === "colour" && !picker.running)
                 picker.running = true;
         }
@@ -878,8 +935,9 @@ Item {
                 fill: tk.selected ? 1 : 0
                 color: tk.selected ? tk.modelData.lamp : Colours.label
             }
-            // the number to press
+            // the number to press (the first ten have one)
             Rectangle {
+                visible: tk.index < 10
                 anchors.right: parent.right
                 anchors.rightMargin: Tokens.s(12)
                 y: Tokens.s(18)

@@ -119,6 +119,22 @@ Variants {
             id: b
         }
 
+        // The live core (wallpaper.live) in place of the image or colour,
+        // over the plates and under the colour being tried on. Loaded only
+        // while it's wanted, so with it off it costs nothing.
+        Loader {
+            anchors.fill: parent
+            z: 1.5
+            active: !!Config.wallpaper.live
+            asynchronous: true
+
+            sourceComponent: Core {
+                // hold still while nobody can see it: locked, screens
+                // off, or a fullscreen window over this screen
+                running: !ShellState.sessionLocked && !Idle.screensOff && !(Hypr.monitorFor(win.screen)?.activeWorkspace?.hasFullscreen ?? false)
+            }
+        }
+
         NumberAnimation {
             id: fade
 

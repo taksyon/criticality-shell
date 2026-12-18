@@ -31,7 +31,8 @@ Item {
         { name: "Media", icon: "queue_music" },
         { name: "Performance", icon: "speed" },
         { name: "Weather", icon: "cloud" },
-        { name: "Operator", icon: "badge" }
+        { name: "Operator", icon: "badge" },
+        { name: "Sim", icon: "science" }
     ]
     readonly property int pageWidth: Tokens.s(900)
     readonly property int keyGap: Tokens.s(8)
@@ -376,6 +377,11 @@ Item {
                 x: (root.pageWidth + root.pageGap) * 4
                 width: root.pageWidth
                 live: root.active && root.tab === 4
+            }
+            SimulatorPage {
+                x: (root.pageWidth + root.pageGap) * 5
+                width: root.pageWidth
+                live: root.active && root.tab === 5
             }
         }
     }

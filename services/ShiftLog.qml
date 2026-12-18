@@ -1,0 +1,295 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Criticality
+import qs.config
+
+// The operator's logbook (modules/shiftlog): notes stamped with the time,
+// a page for each day, and the work orders, to-dos hung as tag-out cards.
+// They are kept in $XDG_STATE_HOME/criticality/shiftlog.json:
+//
+//   { "log": { "2026-12-18": [ { "id": "…", "at": "14:30",
+//                                "text": "fixed the dongle" } ] },
+//     "orders": [ { "id": "…", "title": "Replace the fan",
+//                   "priority": "high", "open": true,
+//                   "created": 1797600000000, "closed": 0 } ] }
+//
+// A day's entries are kept in the order of their stamps. A work order is
+// open while its tag hangs; clearing the tag closes it and stamps when.
+// Nothing here runs on a clock: the file is read once, and written when
+// something changes.
+//   crit-shell ipc call shiftlog toggle | open | close | today
+//   crit-shell ipc call shiftlog add <text>    a note on today's page, now
+//   crit-shell ipc call shiftlog wo <text>     a work order (a leading !
+//                                              makes it high, !! urgent)
+//   crit-shell ipc call shiftlog show <day>    the page for 2026-12-18
+Singleton {
+    id: root
+
+    property bool windowOpen: false
+    // the page the window is on, as "2026-12-18"
+    property string page: key(new Date())
+    // "log" | "orders": the side the window shows on a narrow screen and
+    // where the keyboard starts
+    property string side: "log"
+
+    // { "2026-12-18": [ { id, at, text } ] }
+    property var log: ({})
+    // [ { id, title, priority, open, created, closed } ]
+    property var orders: []
+    property bool loaded: false
+    // notes and orders made before the file was read, put in after it is
+    property var pending: []
+
+    readonly property var priorities: [
+        { key: "low", name: "LOW" },
+        { key: "normal", name: "ROUTINE" },
+        { key: "high", name: "PRIORITY" },
+        { key: "urgent", name: "URGENT" }
+    ]
+    readonly property int openCount: orders.filter(o => o.open).length
+
+    function pad(n: int): string {
+        return n < 10 ? "0" + n : String(n);
+    }
+    function key(d: date): string {
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+    function day(k: string): date {
+        const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(k);
+        return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+    }
+    function todayKey(): string {
+        return key(new Date());
+    }
+    function stamp(d: date): string {
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    function newId(): string {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+    function shift(k: string, days: int): string {
+        const d = day(k);
+        d.setDate(d.getDate() + days);
+        return key(d);
+    }
+
+    // a day's entries
+    function entries(k: string): var {
+        return log[k] ?? [];
+    }
+    // how many notes each day of a month has: [0, day 1, day 2, …], for the
+    // calendar's marks
+    function counts(year: int, month: int): var {
+        const n = new Date(year, month + 1, 0).getDate();
+        const out = [0];
+        for (let d = 1; d <= n; d++)
+            out.push((log[`${year}-${pad(month + 1)}-${pad(d)}`] ?? []).length);
+        return out;
+    }
+
+    // ---- the log ---------------------------------------------------------
+    // a note on day `k` (today if not given) at `at` (now if not given)
+    function add(text: string, k: string, at: string): bool {
+        const t = (text ?? "").trim();
+        if (t === "")
+            return false;
+        const now = new Date();
+        const e = {
+            id: newId(),
+            at: /^\d\d:\d\d$/.test(at ?? "") ? at : stamp(now),
+            text: t
+        };
+        const d = k || key(now);
+        if (!loaded) {
+            pending = [...pending, { kind: "note", day: d, entry: e }];
+            return true;
+        }
+        put(d, [...entries(d), e]);
+        return true;
+    }
+    function edit(k: string, id: string, text: string, at: string): void {
+        const t = (text ?? "").trim();
+        if (t === "")
+            return remove(k, id);
+        put(k, entries(k).map(e => e.id !== id ? e : {
+            id: e.id,
+            at: /^\d\d:\d\d$/.test(at ?? "") ? at : e.at,
+            text: t
+        }));
+    }
+    function remove(k: string, id: string): void {
+        put(k, entries(k).filter(e => e.id !== id));
+    }
+    function put(k: string, list: var): void {
+        const next = Object.assign({}, log);
+        if (list.length === 0)
+            delete next[k];
+        else
+            next[k] = list.slice().sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+        log = next;
+        save();
+    }
+
+    // ---- work orders -----------------------------------------------------
+    // "!fix the fan" is a high one, "!!fix the fan" urgent
+    function addOrder(title: string, priority: string): bool {
+        let t = (title ?? "").trim();
+        let p = priority;
+        if (!p) {
+            p = t.startsWith("!!") ? "urgent" : t.startsWith("!") ? "high" : "normal";
+            t = t.replace(/^!+\s*/, "");
+        }
+        if (t === "")
+            return false;
+        const o = {
+            id: newId(),
+            title: t,
+            priority: priorities.some(x => x.key === p) ? p : "normal",
+            open: true,
+            created: Date.now(),
+            closed: 0
+        };
+        if (!loaded) {
+            pending = [...pending, { kind: "order", order: o }];
+            return true;
+        }
+        orders = [o, ...orders];
+        save();
+        return true;
+    }
+    function changeOrder(id: string, changes: var): void {
+        orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes));
+        save();
+    }
+    // hang the tag again, or clear it (closing the order)
+    function setOpen(id: string, open: bool): void {
+        changeOrder(id, {
+            open: open,
+            closed: open ? 0 : Date.now()
+        });
+    }
+    function removeOrder(id: string): void {
+        orders = orders.filter(o => o.id !== id);
+        save();
+    }
+    // open first, the most pressing first; then the closed, latest first
+    function sortedOrders(): var {
+        const rank = p => priorities.findIndex(x => x.key === p);
+        return orders.slice().sort((a, b) => a.open !== b.open ? (a.open ? -1 : 1) : a.open ? (rank(b.priority) - rank(a.priority) || a.created - b.created) : b.closed - a.closed);
+    }
+
+    // ---- the window ------------------------------------------------------
+    function show(k: string): void {
+        if (/^\d{4}-\d\d-\d\d$/.test(k ?? ""))
+            page = k;
+        windowOpen = true;
+    }
+
+    // ---- the file --------------------------------------------------------
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
+
+    function save(): void {
+        if (!loaded)
+            return;
+        store.setText(JSON.stringify({
+            log: log,
+            orders: orders
+        }, null, 1) + "\n");
+    }
+
+    function clean(raw: var): void {
+        const out = {};
+        if (raw?.log && typeof raw.log === "object")
+            for (const k of Object.keys(raw.log)) {
+                if (!/^\d{4}-\d\d-\d\d$/.test(k) || !Array.isArray(raw.log[k]))
+                    continue;
+                const list = raw.log[k].filter(e => e && typeof e.text === "string").map(e => ({
+                            id: String(e.id || newId()),
+                            at: /^\d\d:\d\d$/.test(e.at) ? e.at : "00:00",
+                            text: e.text
+                        }));
+                if (list.length > 0)
+                    out[k] = list;
+            }
+        log = out;
+        orders = Array.isArray(raw?.orders) ? raw.orders.filter(o => o && typeof o.title === "string").map(o => ({
+                    id: String(o.id || newId()),
+                    title: o.title,
+                    priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
+                    open: o.open !== false,
+                    created: Number(o.created) || 0,
+                    closed: Number(o.closed) || 0
+                })) : [];
+    }
+
+    function settle(): void {
+        loaded = true;
+        const waiting = pending;
+        pending = [];
+        if (waiting.length === 0)
+            return;
+        const next = Object.assign({}, log);
+        for (const w of waiting) {
+            if (w.kind === "note")
+                next[w.day] = [...(next[w.day] ?? []), w.entry].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+            else
+                orders = [w.order, ...orders];
+        }
+        log = next;
+        save();
+    }
+
+    FileView {
+        id: store
+
+        path: root.stateDir + "/shiftlog.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                root.clean(JSON.parse(text()));
+            } catch (err) {
+                // the next note saved would write over it: keep a copy
+                Logger.warn("shiftlog", `can't read ${path}: ${err}; kept as ${path}.bad`);
+                Quickshell.execDetached(["cp", "--", path, path + ".bad"]);
+            }
+            root.settle();
+        }
+        onLoadFailed: root.settle()
+    }
+    // FileView won't make the folder for its first write
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
+
+    IpcHandler {
+        target: "shiftlog"
+
+        function toggle(): void {
+            if (root.windowOpen)
+                root.windowOpen = false;
+            else
+                root.show(root.todayKey());
+        }
+        function open(): void {
+            if (!root.windowOpen)
+                root.show(root.todayKey());
+        }
+        function close(): void {
+            root.windowOpen = false;
+        }
+        function today(): void {
+            root.show(root.todayKey());
+        }
+        function show(day: string): void {
+            root.show(day);
+        }
+        function add(text: string): string {
+            return root.add(text, "", "") ? "logged" : "nothing to log";
+        }
+        function wo(text: string): string {
+            return root.addOrder(text, "") ? "work order hung" : "no work order: give it a title";
+        }
+    }
+}

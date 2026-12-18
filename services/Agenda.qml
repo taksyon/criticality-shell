@@ -134,8 +134,14 @@ Singleton {
     }
 
     // a day's entries: all-day first, then by the clock
+    // an entry's colour: a subscription's own, else by whether it has a time
+    function colourOf(e): color {
+        return e.readOnly && e.colour ? e.colour : e.time ? Colours.coolant : Colours.hazard;
+    }
+
+    // the entries of a day, subscriptions' events among them
     function on(d): var {
-        return entries.filter(e => occurs(e, d)).sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.title.localeCompare(b.title));
+        return entries.filter(e => occurs(e, d)).concat(CalendarSync.on(key(d))).sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.title.localeCompare(b.title));
     }
 
     // how many entries each day of a month has, by day of the month
@@ -144,7 +150,7 @@ Singleton {
         const out = [0];
         for (let d = 1; d <= n; d++) {
             const date = new Date(year, month, d);
-            out.push(entries.reduce((c, e) => c + (occurs(e, date) ? 1 : 0), 0));
+            out.push(entries.reduce((c, e) => c + (occurs(e, date) ? 1 : 0), 0) + CalendarSync.on(key(date)).length);
         }
         return out;
     }
@@ -153,7 +159,7 @@ Singleton {
     // [{ entry, date }]
     function ahead(from, count: int, span: int): var {
         const out = [];
-        if (entries.length === 0)
+        if (entries.length === 0 && CalendarSync.count === 0)
             return out;
         for (let i = 0; i < span && out.length < count; i++) {
             const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);

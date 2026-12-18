@@ -27,4 +27,6 @@ if(INSTALL_SHELL)
     install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
     install(DIRECTORY assets components config hypr modules services
         DESTINATION "${INSTALL_QSCONFDIR}")
+    # the scheme drawn from the wallpaper (services/Colours.qml runs it)
+    install(PROGRAMS tools/gen-schemes.py DESTINATION "${INSTALL_QSCONFDIR}/tools")
 endif()

@@ -25,6 +25,8 @@ import qs.services
 //                       anything), ordered (false: no up and down keys)
 //   ints                a list of ints
 //   map                 an object of strings: keyLabel, valueLabel
+//   json                anything else (a list of objects), typed as JSON:
+//                       hint
 QtObject {
     id: root
 
@@ -160,7 +162,9 @@ QtObject {
                             fields: [
                                 sw("wallpaper.enabled", true, "Draw the wallpaper", "Off: the background is left to another program."),
                                 tx("wallpaper.directory", "", "Image directory", "Where the launcher's :wallpaper looks for images (and its subfolders). Empty: Wallpapers/ in your XDG pictures directory.", "Pictures/Wallpapers"),
-                                tx("wallpaper.colour", "", "Flat colour", "One flat colour in place of the image: #1a1b26, or \"scheme\" for the scheme's background colour. Empty: the image. A later pick in :wallpaper wins until this changes.", "#rrggbb or scheme")
+                                tx("wallpaper.colour", "", "Flat colour", "One flat colour in place of the image: #1a1b26, or \"scheme\" for the scheme's background colour. Empty: the image. A later pick in :wallpaper wins until this changes.", "#rrggbb or scheme"),
+                                ck("wallpaper.live", false, "Live core", "Draw the reactor core in place of the image: assemblies glow with CPU load, coolant flows with memory. Holds still while locked, with the screens off or under a fullscreen window."),
+                                ck("colours.fromWallpaper", false, "Scheme from wallpaper", "Draw the colour scheme from the wallpaper image and switch to it whenever the wallpaper changes.")
                             ]
                         }
                     ]
@@ -535,7 +539,14 @@ QtObject {
                             fields: [
                                 sw("calendar.enabled", true, "Full calendar", "A plate that grows out of the dashboard's month, with entries and their reminders."),
                                 sl("calendar.size", 0.5, "Size", "The share of the screen's area it takes.", 0.2, 0.9, 0.05, true),
-                                ck("calendar.reminders", true, "Reminders", "Notify when an entry's reminder falls due.")
+                                ck("calendar.reminders", true, "Reminders", "Notify when an entry's reminder falls due."),
+                                f("json", "calendar.subscriptions", [], "Subscriptions", "Read-only ICS feeds shown beside your own entries, as JSON: [{ \"name\": \"Work\", \"url\": \"https://…/basic.ics\", \"colour\": \"#4fd8c4\" }]. webcal:// is read as https://; CalDAV through its ICS export URL.", {
+                                    hint: "[{ \"name\": …, \"url\": … }]"
+                                }),
+                                sp("calendar.refresh", 30, "Subscription refresh", "Minutes between fetches of the subscriptions.", 5, 1440, 5, "min"),
+                                f("json", "clock.zones", [], "World clocks", "Zones on the clock panel, as JSON: [{ \"label\": \"Tokyo\", \"tz\": \"Asia/Tokyo\" }], tz from the TZ database.", {
+                                    hint: "[{ \"label\": …, \"tz\": … }]"
+                                })
                             ]
                         }
                     ]
@@ -619,7 +630,8 @@ QtObject {
                                 sw("drives.enabled", true, "Drives", "Removable drives on the bar's drive lamp and its panel: mount, unmount, unlock, eject (through UDisks)."),
                                 ck("drives.automount", false, "Mount when plugged in", "Mount a drive's volumes as it comes in. An encrypted one waits for its passphrase."),
                                 ck("drives.openOnMount", false, "Open once mounted", "Open the file manager on a volume as it is mounted from the shell."),
-                                ck("drives.toast", true, "Toasts", "A toast as a drive comes in, and once it is safe to pull.")
+                                ck("drives.toast", true, "Toasts", "A toast as a drive comes in, and once it is safe to pull."),
+                                ck("files.inShell", false, "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's.")
                             ]
                         },
                         {

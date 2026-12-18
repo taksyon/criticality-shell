@@ -20,6 +20,10 @@ import qs.modules.lock
 import qs.modules.osk
 import qs.modules.plantroom
 import qs.modules.displays
+import qs.modules.files
+import qs.modules.mimic
+import qs.modules.shiftlog
+import qs.modules.tools
 import qs.modules.processes
 import qs.modules.storage
 import qs.modules.units
@@ -69,6 +73,9 @@ ShellRoot {
         Displays.available;
         // the charge limit answers `ipc call charge` from the start
         ChargeLimit.available;
+        // the mimic panel's shortcut and the wake alarms' timer from the start
+        Mimic.open;
+        WakeAlarms.alarms;
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters
@@ -210,6 +217,28 @@ ShellRoot {
 
         ProcessesWindow {}
     }
+
+    LazyLoader {
+        active: ShiftLog.windowOpen
+
+        ShiftLogWindow {}
+    }
+
+    LazyLoader {
+        active: Files.windowOpen
+
+        FilesWindow {}
+    }
+
+    // every workspace at once (Super+Tab)
+    LazyLoader {
+        active: Mimic.open
+
+        MimicPanel {}
+    }
+
+    // the tool rack's QR, ruler, magnifier and archive windows
+    InstrumentWindows {}
 
     LazyLoader {
         active: Config.osk.enabled

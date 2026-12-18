@@ -21,8 +21,14 @@ import qs.components
 //                         the one-time code
 //   :plant                the plant room: generations, inputs, the store
 //   :displays             the displays window: arrangement, modes, scale
+//   :files :mimic         the file manager (Fuel handling), every workspace
+//                         at once
+//   :log <text>           a note on today's page of the shift log; `:log`
+//                         alone opens the log
+//   :wo <text>            hang a work order (a leading ! is high, !! urgent)
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
-//   :stopwatch :keys      the tool rack's instruments, each by itself
+//   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive
+//                         the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
 //   :settings :network :bluetooth :alarms
 //                         the settings, network, Bluetooth and alarm
@@ -78,6 +84,28 @@ Item {
             icon: "desktop_windows",
             detail: "Displays: arrangement, resolution, scale, rotation, mirroring",
             tool: "displays"
+        },
+        {
+            name: "files",
+            icon: "folder_open",
+            detail: "Fuel handling: the shell's file manager",
+            tool: "files"
+        },
+        {
+            name: "mimic",
+            icon: "grid_view",
+            detail: "Mimic panel: every workspace at once",
+            tool: "mimic"
+        },
+        {
+            name: "log",
+            icon: "menu_book",
+            detail: "Shift log: write a note on today's page"
+        },
+        {
+            name: "wo",
+            icon: "label",
+            detail: "Work order: hang a tag-out card"
         },
         {
             name: "screenshot",
@@ -140,6 +168,36 @@ Item {
             tool: "keys"
         },
         {
+            name: "qrread",
+            icon: "qr_code_scanner",
+            detail: "QR read: decode a QR code in a region",
+            tool: "qrread"
+        },
+        {
+            name: "qrmake",
+            icon: "qr_code_2",
+            detail: "QR make: the clipboard as a QR code",
+            tool: "qrmake"
+        },
+        {
+            name: "ruler",
+            icon: "straighten",
+            detail: "Ruler: pixels between two points",
+            tool: "ruler"
+        },
+        {
+            name: "magnifier",
+            icon: "zoom_in",
+            detail: "Magnifier: a lens on the screen",
+            tool: "magnifier"
+        },
+        {
+            name: "archive",
+            icon: "photo_library",
+            detail: "Archive: screenshots and recordings",
+            tool: "archive"
+        },
+        {
             name: "settings",
             icon: "tune",
             detail: "Settings: every key of shell.json",
@@ -179,13 +237,16 @@ Item {
             "dark-high-contrast": "EMERGENCY LIGHTING: BLACK PLATE, WHITE LEGENDS, 7:1 LAMPS",
             "light-high-contrast": "SURVEY SHEET: WHITE PLATE, BLACK INK, 7:1 LEGENDS",
             "dark-sanrio": "SLEEPOVER: PLUM-BLACK PLATE, BOW PINK, CUSTARD AND CLOUD-BLUE LAMPS",
-            "light-sanrio": "STRAWBERRY MILK: PINK PLATE, PLUM INK, RIBBON-RED LEGENDS"
+            "light-sanrio": "STRAWBERRY MILK: PINK PLATE, PLUM INK, RIBBON-RED LEGENDS",
+            wallpaper: "DRAWN FROM THE WALLPAPER IMAGE ON SHOW"
         })
 
     // ":wall paper" -> word "wall", arg "paper"
     readonly property string body: query.replace(/^:/, "")
     readonly property string word: body.split(/\s+/)[0].toLowerCase()
     readonly property string arg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim().toLowerCase() : ""
+    // the same, its case kept (a note keeps the case it was typed in)
+    readonly property string rawArg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim() : ""
     readonly property string view: commands.some(c => c.name === word && !c.tool) ? word : "commands"
 
     // `:wallpaper colour`: the colour selector in place of the plates. A
@@ -239,6 +300,23 @@ Item {
             return arg.length < 2 ? [] : NixStore.found;
         if (view === "pass")
             return Vault.query(arg);
+        if (view === "log")
+            return rawArg ? [{
+                    name: "log " + rawArg,
+                    icon: "edit_note",
+                    detail: "Write to today's page, stamped " + ShiftLog.stamp(new Date())
+                }] : [{
+                    name: "log",
+                    icon: "menu_book",
+                    detail: "Open the shift log",
+                    open: true
+                }];
+        if (view === "wo")
+            return rawArg ? [{
+                    name: "wo " + rawArg,
+                    icon: "label",
+                    detail: "Hang this work order"
+                }] : [];
         return commands.filter(c => c.name.startsWith(word));
     }
     // The flat colours :wallpaper offers ahead of the images: "pick" (the
@@ -262,9 +340,9 @@ Item {
     readonly property int count: results.length
     property int currentIndex: 0
 
-    readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : view === "nix" ? "PACKAGE CATALOGUE" : view === "pass" ? "KEY CABINET" + (Vault.managerName ? " · " + Vault.managerName : "") : "COMMAND LINE"
+    readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : view === "nix" ? "PACKAGE CATALOGUE" : view === "pass" ? "KEY CABINET" + (Vault.managerName ? " · " + Vault.managerName : "") : view === "log" ? "SHIFT LOG" : view === "wo" ? "WORK ORDERS" : "COMMAND LINE"
     readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : view === "nix" ? (NixStore.searching ? "SEARCHING…" : count + (count === 1 ? " PACKAGE" : " PACKAGES")) : view === "pass" ? (Vault.loading ? "READING…" : count + (count === 1 ? " KEY" : " KEYS")) : count + (count === 1 ? " COMMAND" : " COMMANDS")
-    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : view === "nix" ? "↑↓ SELECT   ↵ SHELL   ⇧↵ RUN   ESC ABORT" : view === "pass" ? "↵ PASSWORD   ⇧↵ USER   ^↵ CODE   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
+    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : view === "nix" ? "↑↓ SELECT   ↵ SHELL   ⇧↵ RUN   ESC ABORT" : view === "pass" ? "↵ PASSWORD   ⇧↵ USER   ^↵ CODE   ESC ABORT" : view === "log" || view === "wo" ? "↵ WRITE   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
 
     // the package search goes as the words are typed (debounced there)
     onArgChanged: if (view === "nix")
@@ -348,6 +426,16 @@ Item {
             finished();
         } else if (view === "pass") {
             Vault.copy(r, how === 1 ? "user" : how === 2 ? "otp" : "password");
+            finished();
+        } else if (view === "log") {
+            if (r.open)
+                ShiftLog.show(ShiftLog.todayKey());
+            else if (ShiftLog.add(rawArg, "", ""))
+                Sounds.play("key-down");
+            finished();
+        } else if (view === "wo") {
+            if (ShiftLog.addOrder(rawArg, ""))
+                Sounds.play("lever-on");
             finished();
         } else if (r.tool)
             tool(r.tool);
@@ -644,7 +732,7 @@ Item {
         width: parent.width - Tokens.s(40)
         horizontalAlignment: Text.AlignHCenter
         visible: (root.count === 0 || bare) && !(root.view === "wallpaper" && Wallpapers.scanning) && !root.picking
-        text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : root.view === "nix" ? root.nixNote : root.view === "pass" ? root.passNote : "NO SUCH COMMAND"
+        text: root.view === "wallpaper" ? (root.arg.startsWith("#") ? "A COLOUR IS #RGB OR #RRGGBB" : "NO IMAGES IN " + Wallpapers.directory) : root.view === "scheme" ? "NO SUCH SCHEME" : root.view === "nix" ? root.nixNote : root.view === "pass" ? root.passNote : root.view === "wo" ? "NAME THE WORK ORDER: :wo replace the fan" : "NO SUCH COMMAND"
         wrapMode: Text.Wrap
         label: true
         font.pixelSize: Tokens.font.small

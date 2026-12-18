@@ -48,6 +48,9 @@ Singleton {
     readonly property alias alarms: adapter.alarms
     readonly property alias osk: adapter.osk
     readonly property alias sounds: adapter.sounds
+    readonly property alias colours: adapter.colours
+    readonly property alias clock: adapter.clock
+    readonly property alias files: adapter.files
 
     FileView {
         path: root.path
@@ -399,6 +402,16 @@ Singleton {
                 // "scheme" for the scheme's background colour; "" is the
                 // image. A later pick in :wallpaper wins until this changes
                 property string colour: ""
+                // true: the live reactor core in place of the image or colour;
+                // its assemblies glow with CPU load, coolant flows with memory
+                property bool live: false
+            }
+
+            // the colour scheme drawn from the wallpaper image
+            property JsonObject colours: JsonObject {
+                // draw the scheme from the wallpaper and switch to it whenever
+                // the wallpaper changes (:scheme's "from wallpaper" does it once)
+                property bool fromWallpaper: false
             }
 
             property JsonObject launcher: JsonObject {
@@ -553,6 +566,19 @@ Singleton {
                 property real size: 0.5
                 // notify when an entry's reminder falls due
                 property bool reminders: true
+                // read-only ICS feeds shown beside your own entries:
+                // [{ "name": "Work", "url": "https://…/basic.ics", "colour": "#4fd8c4" }];
+                // webcal:// is read as https://, CalDAV through its ICS export URL
+                property var subscriptions: []
+                // minutes between fetches of the subscriptions (5 at the least)
+                property int refresh: 30
+            }
+
+            // the clock panel: world clocks beside the month
+            property JsonObject clock: JsonObject {
+                // [{ "label": "Tokyo", "tz": "Asia/Tokyo" }], tz from the TZ
+                // database; label optional, the city from tz otherwise
+                property var zones: []
             }
 
             // the terminal: a tray out from under the dashboard, from the
@@ -677,6 +703,14 @@ Singleton {
                 property bool openOnMount: false
                 // a toast as a drive comes in and once it is safe to pull
                 property bool toast: true
+            }
+
+            // the shell's own file manager (FUEL HANDLING)
+            property JsonObject files: JsonObject {
+                // open folders in it wherever the shell shows one (drives,
+                // the spent fuel pool, the launcher); false: xdg-open, the
+                // desktop's own file manager
+                property bool inShell: false
             }
 
             // the polkit authentication agent: the plate that asks for a

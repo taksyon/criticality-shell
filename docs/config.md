@@ -311,6 +311,15 @@ and its panel. See [Removable drives](../README.md#removable-drives).
 | `openOnMount` | `false` | Open the file manager (`xdg-open`) on a volume once it is mounted. |
 | `toast` | `true` | A toast when a drive comes in, and when an ejected one is safe to pull. |
 
+## files
+
+The shell's own file manager, FUEL HANDLING (`crit-shell ipc call files
+toggle | open [dir] | close`): two panes, places, drag to copy.
+
+| Key | Default | What it does |
+|---|---|---|
+| `inShell` | `false` | Open folders in it wherever the shell opens one (drives, the spent fuel pool, the launcher's file search). `false`: `xdg-open`, the desktop's own file manager. |
+
 ## network
 
 NetworkManager's VPN profiles (WireGuard, OpenVPN and other VPN plugins,
@@ -501,6 +510,19 @@ toggle`), with entries and their reminders. Entries are kept in
 | `enabled` | `true` | `false` leaves it out: no key on the month panels, the shortcut and IPC do nothing, and no reminders. |
 | `size` | `0.5` | The share of the screen's area it takes, 0.2 to 0.9. |
 | `reminders` | `true` | Send a notification when an entry's reminder falls due. `false` keeps the entries and says nothing. |
+| `subscriptions` | `[]` | Read-only ICS feeds shown beside your entries: `{ "name", "url", "colour" }` each. `webcal://` is read as `https://`; CalDAV through its ICS export URL. Fetched with curl and cached in `$XDG_CACHE_HOME/criticality/calendar`. They never remind and can't be edited. |
+| `refresh` | `30` | Minutes between fetches of the subscriptions (5 at the least). |
+
+## clock
+
+The clock panel's world clocks and wake alarms. Wake alarms are set on the
+panel or with `crit-shell ipc call alarm add 07:30 mon-fri Wake` (`list`,
+`remove <id|time>`, `enable`, `disable`, `stop`, `snooze`) and kept in
+`$XDG_STATE_HOME/criticality/wake-alarms.json`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `zones` | `[]` | World clocks: `{ "label": "Tokyo", "tz": "Asia/Tokyo" }`, tz from the TZ database. Their offsets are asked of `date` once a minute while the panel is out. |
 
 ## terminal
 
@@ -622,6 +644,13 @@ and saturation wheel with a level rod).
 | `enabled` | `true` | Draw the wallpaper. `false` leaves the background to another program (hyprpaper, swww, ...). |
 | `directory` | `""` | Where `:wallpaper` looks for images (JPEG, PNG, WebP, BMP), down to three folders deep. `~` works. `""` is `Wallpapers/` in your XDG pictures directory. |
 | `colour` | `""` | One flat colour in place of the image: `"#1a1b26"` (or `"#rgb"`), or `"scheme"` for the scheme's background colour, which follows the scheme. `""` is the image. A wallpaper or colour picked in `:wallpaper` afterwards wins, until you change this key again: whichever was set last is on. |
+| `live` | `false` | The live reactor core in place of the image or colour: fuel assemblies glow with each CPU core's load, coolant streaks rise faster with memory use, the pool glow follows activity. It moves on the ambient tick (`appearance.ambientFps`) and holds still while locked, with the screens off, or under a fullscreen window. |
+
+## colours
+
+| Key | Default | What it does |
+|---|---|---|
+| `fromWallpaper` | `false` | Draw the colour scheme from the wallpaper image (`tools/gen-schemes.py --from-image`) into `$XDG_STATE_HOME/criticality/wallpaper-scheme.txt` and switch to it whenever the wallpaper changes. `:scheme` offers "from wallpaper" while an image is on, whatever this says. |
 
 ## settings
 

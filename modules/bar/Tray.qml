@@ -22,11 +22,21 @@ Item {
     readonly property var items: SystemTray.items.values.filter(i => !hidden.some(h => (i.id ?? "").toLowerCase().includes(h) || (i.title ?? "").toLowerCase().includes(h)))
     readonly property bool shown: items.length > 0
 
-    // as many icons abreast as a wide bar (bar.width) has room for
-    readonly property int columns: Math.max(1, Math.floor(Tokens.bar.inner / (Tokens.s(26) + Tokens.s(6))))
+    // A wide bar (bar.width, `wide` from the bar) lays the icons in one
+    // row across the plate, smaller as more come, and only goes to a
+    // second row once one row would make them too small to hit. There
+    // hovering the tray leaves an open panel be (see Bar.qml).
+    property bool wide: false
+    readonly property real room: Tokens.bar.inner - Tokens.s(5) * 2
+    readonly property int gap: wide ? Tokens.s(3) : Tokens.s(6)
+    function fit(perRow: int): real {
+        return Math.min(Tokens.s(26), Math.floor((room - gap * (perRow - 1)) / perRow));
+    }
+    readonly property int columns: !wide ? 1 : fit(items.length) >= Tokens.s(18) ? Math.max(1, items.length) : Math.max(1, Math.ceil(items.length / 2))
+    readonly property real cell: wide ? fit(columns) : Tokens.s(26)
 
     implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + Tokens.s(7) * 2
+    implicitHeight: column.implicitHeight + (wide ? Tokens.s(5) : Tokens.s(7)) * 2
 
     function anchorFor(name: string): Item {
         return null;
@@ -41,7 +51,7 @@ Item {
 
         anchors.centerIn: parent
         columns: root.columns
-        spacing: Tokens.s(6)
+        spacing: root.gap
 
         Repeater {
             model: root.items
@@ -51,8 +61,8 @@ Item {
 
                 required property SystemTrayItem modelData
 
-                width: Tokens.s(26)
-                height: Tokens.s(26)
+                width: root.cell
+                height: root.cell
 
                 Rectangle {
                     anchors.fill: parent
@@ -63,7 +73,7 @@ Item {
 
                 IconImage {
                     anchors.centerIn: parent
-                    implicitSize: Tokens.s(17)
+                    implicitSize: Math.round(root.cell * 17 / 26)
                     source: {
                         // some apps hand over icon paths with a ?path= suffix
                         const icon = entry.modelData.icon;
@@ -110,7 +120,7 @@ Item {
                 }
 
                 HoverHandler {
-                    onHoveredChanged: if (hovered)
+                    onHoveredChanged: if (hovered && !root.wide)
                         root.popouts.hoverOpen("", null)
                 }
             }

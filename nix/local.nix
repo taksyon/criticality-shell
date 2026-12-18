@@ -16,6 +16,7 @@
       ../hypr
       ../modules
       ../services
+      ../tools/gen-schemes.py
       ../docs/crit-shell.txt
     ];
   };

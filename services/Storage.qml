@@ -118,7 +118,7 @@ Singleton {
 
     function openInFiles(p: string): void {
         if (p)
-            Quickshell.execDetached(["xdg-open", p]);
+            Files.openFolder(p);
     }
 
     function size(kib: real): string {

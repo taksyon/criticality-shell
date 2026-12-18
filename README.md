@@ -39,7 +39,16 @@ From top to bottom:
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
-| `power` | The SCRAM button. | Plant power control |
+| `power` | The SCRAM button. Click to lift its glass guard and open the plant power panel; with the guard up, hold the red button 1 s to trip (it asks to confirm). Shutting down, from here or the panel, plays a short trip alarm and shuts the containment doors first. | Plant power control |
+
+On a wide bar (`bar.width` where the status lamps go two abreast, about
+90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,
+the tray lies in one row and the battery on its side. Status lamps, tray,
+battery and workspaces then open their panels on a click, not on hover, so
+the pointer can cross them on its way to a panel. There, audio mutes the
+output on a middle click and the mic on a right click, Bluetooth switches
+its radio on a right click, and notifications open the event log on a
+middle click and silence on a right click.
 
 A panel that comes out of the bar goes back in when the pointer leaves, or,
 if you clicked for it, on Escape or a click elsewhere. The lock key in its
@@ -332,6 +341,9 @@ is the whole file at its defaults, to copy and start from (it is made from
     "openOnMount": false,       // open the file manager on it once mounted
     "toast": true               // a toast as one comes in and once it's safe to pull
   },
+  "files": {
+    "inShell": false            // open folders in the shell's file manager (Fuel handling), not xdg-open
+  },
   "network": {
     "vpn": {
       "alarm": true            // trip the annunciator's VPN window when a VPN drops without the lever (10 s grace)
@@ -425,7 +437,12 @@ is the whole file at its defaults, to copy and start from (it is made from
   "calendar": {
     "enabled": true,            // the full calendar, out of the dashboard's month
     "size": 0.5,                // the share of the screen's area it takes
-    "reminders": true           // notify when an entry's reminder falls due
+    "reminders": true,          // notify when an entry's reminder falls due
+    "subscriptions": [],        // read-only ICS feeds: [{ "name": "Work", "url": "https://…/basic.ics", "colour": "#4fd8c4" }]; webcal:// works
+    "refresh": 30               // minutes between fetches of the subscriptions
+  },
+  "clock": {
+    "zones": []                 // world clocks on the clock panel: [{ "label": "Tokyo", "tz": "Asia/Tokyo" }]
   },
   "terminal": {
     "enabled": true,            // the tray under the dashboard
@@ -477,7 +494,11 @@ is the whole file at its defaults, to copy and start from (it is made from
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
     "directory": "",            // where :wallpaper looks; "" is Wallpapers/ in your pictures
-    "colour": ""                // one flat colour instead: "#1a1b26", or "scheme"; "" is the image
+    "colour": "",               // one flat colour instead: "#1a1b26", or "scheme"; "" is the image
+    "live": false               // the live reactor core in place of the image: glows with CPU load, coolant with memory
+  },
+  "colours": {
+    "fromWallpaper": false      // draw the scheme from the wallpaper image whenever it changes
   },
   "settings": {
     "size": 0.25                // the share of the screen's area the settings window opens at
@@ -1081,6 +1102,35 @@ crit-shell ipc call displays reset    # forget the kept layouts
   slots for the event log, calculator and timer. The reverse swipe on the
   plate puts them back.
 
+### Shift log, file manager and the mimic panel
+
+- **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
+  today | show <YYYY-MM-DD> | add <text> | wo <text>`, `:log <text>` and
+  `:wo <text>` in the launcher): a page of time-stamped notes for each day
+  and work orders as tag-out cards (`wo`: a leading `!` is high, `!!`
+  urgent). A dot on the clock panel's month marks a day with notes; a right
+  click there opens its page. Kept in
+  `$XDG_STATE_HOME/criticality/shiftlog.json`.
+- **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
+  close`): the shell's own file manager. Places, two panes, list or grid
+  (Ctrl+G), drag between panes to copy (Shift to move), F5/F6, Ctrl+C/X/V,
+  F2 renames, Delete trashes, Ctrl+T a terminal there. `files.inShell`
+  opens folders here wherever the shell opens one.
+- **Mimic panel** (`criticality:mimic`, Super+Tab; `crit-shell ipc call
+  mimic toggle | open | close`): every workspace at once as a board of live
+  window pictures. Click a board to go to it, a window to focus it; drag a
+  window onto another board to move it there.
+- **Clock panel**: world clocks (`clock.zones`) and wake alarms under the
+  month (`crit-shell ipc call alarm add 07:30 mon-fri Wake`, or `list`,
+  `remove <id|time>`, `enable`, `disable`, `stop`, `snooze`; kept in
+  `$XDG_STATE_HOME/criticality/wake-alarms.json`).
+- **Simulator**: the dashboard's sixth page, a training reactor to hold at
+  power through pump trips, stuck rods, feedwater loss and sensor drift.
+  The best time held in band is kept in
+  `$XDG_STATE_HOME/criticality/simulator.json`.
+- **SCRAM dry run**: `crit-shell ipc call session scramTest` plays the trip
+  alarm and shuts the doors, then opens them again without powering off.
+
 ### Night light
 
 The screen warms toward `nightLight.night` (3400 K) in the evening and back
@@ -1431,9 +1481,24 @@ Escape or a click elsewhere puts it away.
    name for reads UNKNOWN (key code 248); `tools.keyNames` gives a key code
    a name of your own.
 
+The third row, with no number keys:
+
+- **QR read**: pick a region; `zbarimg` reads its QR code, shown with COPY
+  and (for a link) OPEN.
+- **QR make**: the clipboard's text as a QR code (`qrencode`); SAVE puts it
+  beside your screenshots, COPY on the clipboard.
+- **Ruler**: drag, or click both ends, for the distance and width × height
+  in logical and physical pixels; C copies it.
+- **Magnifier**: a 2× to 16× lens over a still of the screen (wheel or
+  +/-).
+- **Archive**: your screenshots and recordings, newest first: open, copy
+  the path, delete to the trash (pressed twice).
+
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
-`stopwatch`, `keys`), or as a [launcher command](#launcher).
+`stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`),
+`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|close>`,
+or as a [launcher command](#launcher).
 
 The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
 clipboard`) lists what `cliphist` has kept, newest first, with the one under
@@ -2016,7 +2081,7 @@ crit-shell ipc call lock lock           # seal containment
 
 ```bash
 crit-shell ipc call dashboard toggle         # lower/raise the dashboard
-crit-shell ipc call dashboard open weather   # dashboard, media, performance, weather, operator
+crit-shell ipc call dashboard open weather   # dashboard, media, performance, weather, operator, simulator
 crit-shell ipc call dashboard close
 crit-shell ipc call dashboard next           # or prev
 ```

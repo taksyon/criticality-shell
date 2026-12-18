@@ -134,6 +134,7 @@ FocusScope {
                 slider: aSlider,
                 dial: aDial,
                 text: aText,
+                json: aJson,
                 combo: aCombo,
                 font: aFont,
                 radio: aRadio,
@@ -302,6 +303,32 @@ FocusScope {
                 hint: root.fd.hint
                 value: String(root.value ?? "")
                 onPicked: text => root.set(text)
+            }
+        }
+    }
+    // a value kept as JSON (a list of objects): typed as JSON on one line,
+    // and set only once it parses
+    Component {
+        id: aJson
+
+        Item {
+            implicitHeight: jfield.implicitHeight
+
+            SetField {
+                id: jfield
+
+                focus: true
+                width: parent.width
+                enabled: !root.locked
+                hint: root.fd.hint ?? ""
+                value: JSON.stringify(root.value ?? root.fd.d)
+                onPicked: text => {
+                    try {
+                        root.set(JSON.parse(text));
+                    } catch (e) {
+                        console.warn("settings:", root.fd.k, "isn't valid JSON:", e);
+                    }
+                }
             }
         }
     }

@@ -33,6 +33,12 @@
   tesseract,
   wf-recorder,
   slurp,
+  grim,
+  zbar,
+  qrencode,
+  curl,
+  glib,
+  python3,
   xdg-user-dirs,
   util-linux,
   pciutils,
@@ -112,6 +118,14 @@ stdenv.mkDerivation (finalAttrs: {
           # directory, pactl to mix sound and mic; rfkill for airplane mode
           wf-recorder
           slurp
+          # the tool rack's QR read (a region shot read by zbarimg) and
+          # QR make; the calendar's subscriptions (curl); the file
+          # manager's trash (gio)
+          grim
+          zbar
+          qrencode
+          curl
+          glib
           xdg-user-dirs
           pulseaudio
           util-linux
@@ -133,6 +147,7 @@ stdenv.mkDerivation (finalAttrs: {
           libinput
         ]
       } \
+      --set-default CRITICALITY_PYTHON "${python3.withPackages (ps: [ ps.pillow ])}/bin/python3" \
       --set-default CRITICALITY_FONT_DIR "${nerd-fonts.hack}/share/fonts/truetype/NerdFonts/Hack" \
       --set-default CRITICALITY_SYMBOL_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
       --set-default CRITICALITY_MATH_FONT "${stix-two}/share/fonts/opentype/STIXTwoMath-Regular.otf" \

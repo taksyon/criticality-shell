@@ -37,7 +37,8 @@ import qs.components
 //                set`): teal, green, amber or a flashing red by level.
 //                Hover for every one with what it says; right-click puts
 //                one out
-//   battery      a vertical rod; flashes red when low and discharging
+//   battery      a vertical rod (lying down on a wide bar); flashes red
+//                when low and discharging
 //   notifications  lit amber while some wait unread, flashing red for a
 //                critical one; a struck-out bell while silenced. Hover
 //                for the latest few, click for the event log (the hover
@@ -73,13 +74,47 @@ Item {
         return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, vpn: vpnLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp, lamps: scriptLamps.itemAt(0) })[name] ?? null;
     }
 
-    // A wide bar (bar.width) holds the lamps two abreast, each half the
-    // width, once a half is as wide as a lamp on the usual bar; the battery
-    // rod still runs the full width under them.
-    readonly property int columns: (Tokens.bar.inner - Tokens.s(3) * 3) / 2 >= Tokens.s(34) ? 2 : 1
-    readonly property real lampWidth: columns === 2 ? (Tokens.bar.inner - Tokens.s(3) * 3) / 2 : Tokens.bar.inner - Tokens.s(3) * 2
+    // A wide bar (bar.width, `wide` from the bar) holds the lamps two
+    // abreast in a grid that grows with it, an odd last lamp centred under
+    // the pair above; the battery lies on its side under them. There a
+    // lamp's panel opens on a click, not on hover (see Bar.qml), and the
+    // click's own action moves to the middle or right button.
+    property bool wide: false
+    readonly property int columns: wide ? 2 : 1
+    readonly property int cellGap: Tokens.s(3)
+    readonly property real lampWidth: columns === 2 ? Math.floor((Tokens.bar.inner - cellGap * 3) / 2) : Tokens.bar.inner - cellGap * 2
+    // the lamps keep the usual one's proportions as they grow
+    readonly property real lampHeight: wide ? Math.max(Tokens.s(28), Math.round(lampWidth * 28 / 34)) : Tokens.s(28)
+    readonly property int lampIcon: Math.round(17 * lampHeight / Tokens.s(28))
+    // which fixed lamps are fitted, in order; each takes the next slot
+    readonly property list<bool> fitted: [alarmsOn, capsOn, numOn, layerOn, kbOn, audioOn || micOn, netOn, vpnOn, btOn, notifsOn, updatesOn, drivesOn]
+    readonly property int fixedCount: fitted.filter(f => f).length
+    readonly property int lampCount: fixedCount + scriptLamps.count
+    function slotOf(k: int): int {
+        let n = 0;
+        for (let i = 0; i < k; i++)
+            if (fitted[i])
+                n++;
+        return n;
+    }
+    function cellX(slot: int): real {
+        if (columns === 1)
+            return 0;
+        // the odd one out at the end sits centred
+        if (slot === lampCount - 1 && lampCount % 2 === 1)
+            return (lampWidth + cellGap) / 2;
+        return (slot % 2) * (lampWidth + cellGap);
+    }
+    function cellY(slot: int): real {
+        return Math.floor(slot / columns) * (lampHeight + cellGap);
+    }
+    // a panel: on hover on the usual bar, by a click on a wide one
+    function hover(name: string, item: Item): void {
+        if (!wide)
+            root.popouts.hoverOpen(name, item);
+    }
     // any lamp at all over the rod (the grid of none is left out, gap and all)
-    readonly property bool anyLamp: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || btOn || notifsOn || updatesOn || drivesOn || lampsOn
+    readonly property bool anyLamp: lampCount > 0
 
     implicitWidth: Tokens.bar.inner
     implicitHeight: column.implicitHeight + Tokens.s(5) * 2
@@ -107,15 +142,17 @@ Item {
         anchors.bottomMargin: Tokens.s(5)
         spacing: Tokens.s(3)
 
-        Grid {
+        // laid out by hand (slotOf/cellX/cellY): a Grid can't centre an
+        // odd last lamp
+        Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.anyLamp
-            columns: root.columns
-            spacing: Tokens.s(3)
+            width: root.columns === 2 ? root.lampWidth * 2 + root.cellGap : root.lampWidth
+            height: Math.ceil(root.lampCount / root.columns) * (root.lampHeight + root.cellGap) - root.cellGap
 
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: alarmLamp
+                k: 0
 
                 visible: root.alarmsOn
                 icon: "warning"
@@ -131,28 +168,28 @@ Item {
                         Alarms.ack();
                 }
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("alarms", alarmLamp)
+                    root.hover("alarms", alarmLamp)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
+                k: 1
                 visible: root.capsOn
                 text: "CAPS"
                 lit: true
                 lampColour: Colours.hazard
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("", null)
+                    root.hover("", null)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
+                k: 2
                 visible: root.numOn
                 text: "NUM"
                 lit: true
                 lampColour: Colours.coolant
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("", null)
+                    root.hover("", null)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
+                k: 3
                 visible: root.layerOn
                 // as much of the name as the window holds
                 text: Hypr.submap.toUpperCase().slice(0, 4)
@@ -160,21 +197,23 @@ Item {
                 lampColour: Colours.coolant
                 onClicked: Hypr.leaveSubmap()
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("", null)
+                    root.hover("", null)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: kbLamp
+                k: 4
 
                 visible: root.kbOn
                 text: Hypr.kbLayout
                 colour: Colours.label
+                onClicked: if (root.wide)
+                    root.popouts.openPinned("kblayout", kbLamp)
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("kblayout", kbLamp)
+                    root.hover("kblayout", kbLamp)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: audioLamp
+                k: 5
 
                 // with the output lamp switched off, it stands in for the mic
                 readonly property bool output: root.audioOn
@@ -184,7 +223,12 @@ Item {
                 lit: (output && Audio.muted) || root.micMuted
                 lampColour: output && Audio.muted ? Colours.accent : Colours.hazard
                 onClicked: m => {
-                    if (m.button !== Qt.LeftButton || !output)
+                    // wide: left opens the panel, middle mutes the output
+                    if (root.wide && m.button === Qt.LeftButton)
+                        root.popouts.openPinned("audio", audioLamp);
+                    else if (root.wide && m.button === Qt.MiddleButton && output)
+                        Audio.toggleMute();
+                    else if (m.button !== Qt.LeftButton || !output)
                         Audio.toggleSourceMute();
                     else
                         Audio.toggleMute();
@@ -198,7 +242,7 @@ Item {
                         Audio.decrement();
                 }
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("audio", audioLamp)
+                    root.hover("audio", audioLamp)
 
                 // the mic is muted: a small mark in the corner
                 Icon {
@@ -212,33 +256,37 @@ Item {
                     color: Colours.hazard
                 }
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: netLamp
+                k: 6
 
                 visible: root.netOn
                 icon: Network.icon
                 lit: !Network.connected
                 alarm: Network.wifiEnabled && !Network.connected
                 lampColour: Colours.accent
+                onClicked: if (root.wide)
+                    root.popouts.openPinned("network", netLamp)
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("network", netLamp)
+                    root.hover("network", netLamp)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: vpnLamp
+                k: 7
 
                 visible: root.vpnOn
                 icon: Network.vpnUp ? "vpn_lock" : "vpn_key_off"
                 lit: Network.vpnUp || Network.vpnDropped
                 alarm: Network.vpnDropped
                 lampColour: Network.vpnDropped ? Colours.accent : Colours.coolant
+                onClicked: if (root.wide)
+                    root.popouts.openPinned("network", vpnLamp)
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("network", vpnLamp)
+                    root.hover("network", vpnLamp)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: btLamp
+                k: 8
 
                 readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
                 readonly property bool anyConnected: Bluetooth.devices.values.some(d => d.connected)
@@ -246,14 +294,19 @@ Item {
                 visible: root.btOn
                 icon: !adapter?.enabled ? "bluetooth_disabled" : anyConnected ? "bluetooth_connected" : "bluetooth"
                 colour: !adapter?.enabled ? Colours.engraving : anyConnected ? Colours.coolant : Colours.label
-                onClicked: if (adapter)
-                    Radios.setBluetooth(!adapter.enabled)
+                // wide: left opens the panel, right switches the radio
+                onClicked: m => {
+                    if (root.wide && m.button === Qt.LeftButton)
+                        root.popouts.openPinned("bluetooth", btLamp);
+                    else if (adapter && (!root.wide || m.button === Qt.RightButton))
+                        Radios.setBluetooth(!adapter.enabled);
+                }
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("bluetooth", btLamp)
+                    root.hover("bluetooth", btLamp)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: notifLamp
+                k: 9
 
                 visible: root.notifsOn
                 icon: Notifs.silenced ? "notifications_off" : Notifs.unread > 0 ? "notifications_active" : "notifications"
@@ -263,7 +316,11 @@ Item {
                 alarm: Notifs.alarm
                 lampColour: Notifs.alarm ? Colours.accent : Colours.hazard
                 onClicked: m => {
-                    if (m.button === Qt.LeftButton) {
+                    // wide: left opens the panel, middle the event log
+                    if (root.wide && m.button === Qt.LeftButton) {
+                        if (!Notifs.logOpen)
+                            root.popouts.openPinned("notifs", notifLamp);
+                    } else if (m.button === (root.wide ? Qt.MiddleButton : Qt.LeftButton)) {
                         root.popouts.close();
                         ShellState.logRequested(true);
                     } else {
@@ -271,7 +328,7 @@ Item {
                     }
                 }
                 onHoveredChanged: if (hovered && !Notifs.logOpen)
-                    root.popouts.hoverOpen("notifs", notifLamp)
+                    root.hover("notifs", notifLamp)
 
                 // how many, in the corner
                 Txt {
@@ -286,9 +343,9 @@ Item {
                     font.weight: Font.Bold
                 }
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: updLamp
+                k: 10
 
                 visible: root.updatesOn
                 icon: Updates.reboot ? "restart_alt" : "system_update_alt"
@@ -303,11 +360,11 @@ Item {
                         Updates.check();
                 }
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("updates", updLamp)
+                    root.hover("updates", updLamp)
             }
-            Lamp {
-                implicitWidth: root.lampWidth
+            GridLamp {
                 id: drivesLamp
+                k: 11
 
                 visible: root.drivesOn
                 icon: Drives.drives.some(d => d.bus === "usb") ? "usb" : "sd_card"
@@ -322,7 +379,7 @@ Item {
                         Drives.refresh();
                 }
                 onHoveredChanged: if (hovered)
-                    root.popouts.hoverOpen("drives", drivesLamp)
+                    root.hover("drives", drivesLamp)
 
                 // how many drives, in the corner
                 Txt {
@@ -342,11 +399,14 @@ Item {
 
                 model: root.lampsOn ? Lamps.lamps : []
 
-                Lamp {
-                implicitWidth: root.lampWidth
+                GridLamp {
                     id: scriptLamp
 
                     required property var modelData
+                    required property int index
+
+                    k: -1
+                    slot: root.fixedCount + index
 
                     icon: modelData.icon
                     iconFill: 1
@@ -361,16 +421,32 @@ Item {
                             Lamps.clear(modelData.key);
                     }
                     onHoveredChanged: if (hovered)
-                        root.popouts.hoverOpen("lamps", scriptLamp)
+                        root.hover("lamps", scriptLamp)
                 }
             }
         }
         BatteryRod {
             id: battery
 
+            anchors.horizontalCenter: parent.horizontalCenter
+            horizontal: root.wide
             visible: root.batteryOn
+            onClicked: if (root.wide)
+                root.popouts.openPinned("battery", battery)
             onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen("battery", battery)
+                root.hover("battery", battery)
         }
+    }
+
+    // a lamp in the grid: `k` is its place in `fitted`
+    component GridLamp: Lamp {
+        property int k
+        property int slot: root.slotOf(k)
+
+        x: root.cellX(slot)
+        y: root.cellY(slot)
+        width: root.lampWidth
+        height: root.lampHeight
+        iconSize: root.lampIcon
     }
 }

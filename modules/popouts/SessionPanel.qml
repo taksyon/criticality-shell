@@ -110,7 +110,7 @@ Panel {
         HoldButton {
             Layout.fillWidth: true
             label: "SCRAM"
-            sound: "scram"
+            // (the trip alarm follows: Session.shutdown)
             detail: "SHUT DOWN · HOLD"
             icon: "power_settings_new"
             accent: Colours.accent

@@ -6,6 +6,7 @@ import Criticality
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.chrono
 
 // SHIFT CALENDAR: the full shift clock on top (as on the SDDM console),
 // then a month grid. Scroll or use the arrows to change month; click the
@@ -21,6 +22,8 @@ Panel {
     readonly property int lead: (shown.getDay() + 6) % 7
     readonly property int days: new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate()
     readonly property var marks: Agenda.counts(shown.getFullYear(), shown.getMonth())
+    // days with notes in the shift log
+    readonly property var logMarks: ShiftLog.counts(shown.getFullYear(), shown.getMonth())
 
     title: "Shift Calendar"
     tag: "WEEK " + isoWeek(today)
@@ -167,6 +170,15 @@ Panel {
                         height: 2
                         color: cell.isToday ? Colours.bright : Colours.hazard
                     }
+                    // a dot in the corner: the shift log has notes that day
+                    Rectangle {
+                        visible: cell.inMonth && (root.logMarks[cell.day] ?? 0) > 0
+                        x: parent.width - width - Tokens.s(4)
+                        y: Tokens.s(4)
+                        width: Tokens.s(4)
+                        height: width
+                        color: cell.isToday ? Colours.bright : Colours.coolant
+                    }
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 1
@@ -180,12 +192,25 @@ Panel {
 
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: cell.inMonth && Config.calendar.enabled
+                        enabled: cell.inMonth
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ShellState.calendarRequested(false, Agenda.key(new Date(root.shown.getFullYear(), root.shown.getMonth(), cell.day)))
+                        onClicked: m => {
+                            const k = Agenda.key(new Date(root.shown.getFullYear(), root.shown.getMonth(), cell.day));
+                            // the log for a day with notes and no entries, or on a right click; the calendar otherwise
+                            if (m.button === Qt.RightButton || !Config.calendar.enabled || ((root.logMarks[cell.day] ?? 0) > 0 && (root.marks[cell.day] ?? 0) === 0))
+                                ShiftLog.show(k);
+                            else
+                                ShellState.calendarRequested(false, k);
+                        }
                     }
                 }
             }
+        }
+
+        // world clocks and wake alarms
+        ClockExtras {
+            Layout.fillWidth: true
         }
     }
 

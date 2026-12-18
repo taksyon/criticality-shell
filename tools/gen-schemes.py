@@ -81,9 +81,25 @@ report is printed for checking a change: lamps against the plate, and the
 display's lit colours against the glass.
 
     python3 tools/gen-schemes.py
+
+A scheme can also be drawn from a picture (the shell's "From wallpaper" in
+`:scheme`, and colours.fromWallpaper):
+
+    python3 tools/gen-schemes.py --from-image IMAGE --out FILE [--dark|--light]
+
+The image is shrunk to 64 px and its colours sorted into a handful of
+clusters (k-means). The plates take the commonest colour's hue, faintly, as
+paint over the grey schemes' ramp; each lamp keeps its role and its place in
+the spectrum (the alarm stays red, the warning amber) but is drawn round to
+the nearest colour the picture has within reach, then lightened or darkened
+until it reads on the plate at least as well as the grey scheme's own lamp
+does (4.5:1 at the least). Dark or light follows the picture unless told.
+Needs Pillow.
 """
 
+import colorsys
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMES = os.path.join(HERE, "..", "assets", "scheme")
@@ -518,5 +534,146 @@ def main():
         report(name, p)
 
 
+# ---- a scheme from a picture --------------------------------------------
+
+def hls(h):
+    return colorsys.rgb_to_hls(*(v / 255 for v in rgb(h)))
+
+
+def from_hls(h, l, s):
+    return hexc(tuple(v * 255 for v in colorsys.hls_to_rgb(h % 1, max(0, min(1, l)), max(0, min(1, s)))))
+
+
+def kmeans(px, k=8, rounds=12):
+    """the picture's main colours: [(share, (r, g, b))], commonest first"""
+    px = list(px)
+    step = max(1, len(px) // k)
+    centres = [px[i * step] for i in range(k)]
+    for _ in range(rounds):
+        sums = [[0, 0, 0, 0] for _ in centres]
+        for p in px:
+            best = min(range(len(centres)), key=lambda i: sum((a - b) ** 2 for a, b in zip(p, centres[i])))
+            s = sums[best]
+            s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3] += 1
+        centres = [(s[0] / s[3], s[1] / s[3], s[2] / s[3]) if s[3] else centres[i] for i, s in enumerate(sums)]
+    counts = [0] * len(centres)
+    for p in px:
+        counts[min(range(len(centres)), key=lambda i: sum((a - b) ** 2 for a, b in zip(p, centres[i])))] += 1
+    return sorted(((n / len(px), c) for n, c in zip(counts, centres) if n), reverse=True)
+
+
+def read_image(path):
+    try:
+        from PIL import Image
+    except ImportError:
+        raise SystemExit("gen-schemes: --from-image needs Pillow (python3 -m pip install pillow)")
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        im.thumbnail((64, 64))
+        flat = getattr(im, "get_flattened_data", None)
+        return list(flat() if flat else im.getdata())
+
+
+def hue_gap(a, b):
+    d = abs(a - b) % 1
+    return min(d, 1 - d)
+
+
+def settle(c, plate, want, dark):
+    """c, lightened (dark plate) or darkened (light plate) until it reads
+    `want`:1 on the plate"""
+    h, l, s = hls(c)
+    for _ in range(100):
+        if contrast(c, plate) >= want:
+            break
+        l += 0.01 if dark else -0.01
+        if not 0 <= l <= 1:
+            break
+        c = from_hls(h, l, s)
+    return c
+
+
+def image_palette(path, dark=None):
+    px = read_image(path)
+    clusters = kmeans(px)
+    mean = hexc(tuple(sum(p[i] for p in px) / len(px) for i in range(3)))
+    if dark is None:
+        dark = luminance(mean) < 0.35
+    ref = PALETTES["dark-grey" if dark else "light-grey"]
+    p = {"dark": dark, "lit": {}}
+
+    # the paint: the commonest colour with any colour in it, faintly
+    tinted = [(share, hexc(c)) for share, c in clusters]
+    paint = next((c for _, c in tinted if hls(c)[2] > 0.12), tinted[0][1])
+    ph, _, ps = hls(paint)
+    tint = min(0.14, ps * 0.4)
+    for k in ("crust", "mantle", "base", "surface0", "container", "containerHigh", "surface1",
+              "surface2", "overlay0", "overlay1", "overlay2", "subtext0", "subtext1", "text", "bright",
+              "display", "displayEdge", "displayGrid", "displayText", "displayLabel"):
+        _, l, s = hls(ref[k])
+        # the text and the glass take less of it than the plates
+        t = tint * (0.5 if k.startswith(("display", "text", "bright", "sub")) else 1)
+        p[k] = from_hls(ph, l, max(s * 0.5, t))
+
+    # the lamps: each drawn round to a colour of the picture's, near its own
+    vivid = [(share, hls(c)) for share, c in tinted if hls(c)[2] > 0.25 and 0.12 < hls(c)[1] < 0.88]
+    for k in LAMPS:
+        h, l, s = hls(ref[k])
+        near = [(share, ch) for share, ch in vivid if hue_gap(ch[0], h) < 30 / 360]
+        if near:
+            share, ch = max(near, key=lambda n: n[0])
+            # pull most of the way, never past the band its role lives in
+            d = ((ch[0] - h + 0.5) % 1) - 0.5
+            h += d * 0.8
+            s = (s + ch[2]) / 2
+        want = max(4.5, min(7, contrast(ref[k], ref["base"])))
+        p[k] = settle(from_hls(h, l, s), p["base"], want, dark)
+        if k in ref["lit"] or (not dark and k in LIT):
+            lh, ll, ls = hls(ref["lit"].get(k, ref[k]))
+            p["lit"][k] = settle(from_hls(h, ll, ls), p["display"], 4.5, True)
+    # the blink's off phase stays dimmer than the alarm
+    p["maroon"] = mix(p["red"], p["base"], 0.35) if dark else mix(p["red"], p["bright"], 0.35)
+    return p
+
+
+def write_scheme(path, p, source=""):
+    order = [l.split()[0] for l in open(os.path.join(SCHEMES, "criticality-dark.txt")) if l.strip()]
+    r = roles(p)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        if source:
+            f.write(f"# Criticality colour scheme, drawn from {source}\n")
+        f.writelines(f"{k} {r[k]}\n" for k in order)
+    os.replace(tmp, path)
+
+
+def from_image(argv):
+    args = {"--dark": True, "--light": False}
+    dark = None
+    img = out = None
+    it = iter(argv)
+    for a in it:
+        if a == "--from-image":
+            img = next(it, None)
+        elif a == "--out":
+            out = next(it, None)
+        elif a in args:
+            dark = args[a]
+        elif a == "--report":
+            pass
+        else:
+            raise SystemExit(f"gen-schemes: what is {a}?")
+    if not img or not out:
+        raise SystemExit("usage: gen-schemes.py --from-image IMAGE --out FILE [--dark|--light] [--report]")
+    p = image_palette(img, dark)
+    write_scheme(out, p, os.path.basename(img))
+    if "--report" in argv:
+        report(os.path.basename(img), p)
+
+
 if __name__ == "__main__":
-    main()
+    if "--from-image" in sys.argv:
+        from_image(sys.argv[1:])
+    else:
+        main()
