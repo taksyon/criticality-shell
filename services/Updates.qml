@@ -11,7 +11,8 @@ import qs.config
 //
 // A rebuild is pending when a file the flake's git repository tracks under
 // the flake's directory (its submodules too) has changed since the running
-// system was switched to (that generation's link was made), or when the
+// system was last switched to (the system profile's link was last set: a
+// rebuild that changes nothing makes no new generation), or when the
 // lock pins a different nixpkgs from the one the system was built with
 // (nixos-version). A restart is pending when the running kernel, initrd or
 // modules aren't the switched-to system's. Checked every
@@ -133,6 +134,13 @@ for l in /nix/var/nix/profiles/system-*-link; do
   n=\${l##*/system-}; gen=\${n%-link}; at=$t
 done
 [ -n "$at" ] || at=$(stat -c %Y /run/current-system)
+# a rebuild that came out the same makes no new generation, but the
+# profile's link is set again: that is the last switch
+p=/nix/var/nix/profiles/system
+if [ "$(readlink -f $p)" = "$cur" ]; then
+  t=$(stat -c %Y $p)
+  [ "$t" -gt "$at" ] && at=$t
+fi
 echo generation=$gen
 echo switched=$at
 echo version=$(cat /run/current-system/nixos-version)
