@@ -142,6 +142,24 @@ Singleton {
             bundled.prime();
     }
 
+    // Config.sounds.awake: the output held awake between sounds, so none
+    // is lost to it waking. A board pauses its stream after two seconds
+    // with nothing to play; primed each second, it never gets there. Not
+    // while the session is locked or its screens are off: nobody is at it
+    readonly property bool held: on && armed && !ShellState.sessionLocked && !Idle.screensOff && (Config.sounds.awake === "always" || (Config.sounds.awake === "mains" && !UPower.onBattery))
+
+    Timer {
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.held
+        onTriggered: {
+            bundled.prime();
+            if (own.directory)
+                own.prime();
+        }
+    }
+
     function loop(name, gain) {
         if (allowed(name)) {
             note(name);

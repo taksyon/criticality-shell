@@ -119,7 +119,8 @@
         "muted": [],
         "horn": 6,
         "geiger": true,
-        "directory": ""
+        "directory": "",
+        "awake": "never"
     },
     "session": {
         "lock": [

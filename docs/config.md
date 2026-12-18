@@ -597,6 +597,7 @@ what each is for.
 | `horn` | `6` | Seconds the horn sounds for an alarm nobody acknowledges. `0` is no horn, `-1` until it is acknowledged. Warnings only chime, once. |
 | `geiger` | `true` | The radiation monitor clicks at each count while the core monitor is open. |
 | `directory` | `""` | A directory of your own `.wav` files (16-bit or float, any rate). One named like a bundled sound, e.g. `drop.wav`, plays instead of it. `~` works. Read when the shell starts. |
+| `awake` | `"never"` | When the output is held awake between sounds. An output that has gone to sleep takes a moment to wake, and a click that arrives that late is dropped: usually the first drawer after a quiet spell. `"never"`: the stream is paused two seconds after the last sound (pointing at the bar still wakes it ahead of time). `"mains"`: held awake while plugged in. `"always"`: on battery too. Not while the session is locked or the screens are off. Held awake, the sound card can't power down, which costs a little battery. |
 
 ## wallpaper
 

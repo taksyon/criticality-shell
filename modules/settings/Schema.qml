@@ -455,7 +455,23 @@ QtObject {
                                     ordered: false,
                                     hint: "sound name"
                                 }),
-                                tx("sounds.directory", "", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files")
+                                tx("sounds.directory", "", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files"),
+                                f("radio", "sounds.awake", "never", "Output held awake", "An output that has gone to sleep takes a moment to wake, and a click that late is dropped: the first drawer after a quiet spell. Held awake, none is lost, and the sound card can't power down: a little battery.", {
+                                    opts: [
+                                        {
+                                            v: "never",
+                                            l: "Never"
+                                        },
+                                        {
+                                            v: "mains",
+                                            l: "Plugged in"
+                                        },
+                                        {
+                                            v: "always",
+                                            l: "Always"
+                                        }
+                                    ]
+                                })
                             ]
                         }
                     ]

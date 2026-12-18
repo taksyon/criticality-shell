@@ -464,7 +464,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
     "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
     "geiger": true,             // the radiation monitor clicks while the core monitor is open
-    "directory": ""             // your own .wav files; same name replaces a bundled sound
+    "directory": "",            // your own .wav files; same name replaces a bundled sound
+    "awake": "never"            // the output held awake between sounds: "never", "mains", "always"
   },
   "wallpaper": {
     "enabled": true,            // false: leave the background to another program
@@ -1489,6 +1490,13 @@ Leave any out with `sounds.muted` (`["geiger", "tick"]`), or put a `.wav`
 of the same name in `sounds.directory` to replace one. They are mixed into
 one PipeWire stream, opened at the first sound and paused when it's quiet,
 so they wake the output no more than a notification would.
+
+That pause has a price: an output that has slept takes a moment to wake, so
+the first click after a quiet spell is often the one dropped. Pointing at
+the bar wakes it ahead of time; `sounds.awake` holds it awake instead,
+`"mains"` while plugged in or `"always"`, except while the session is
+locked or the screens are off. Held awake, the sound card can't power
+down, which costs a little battery.
 
 Some panels share a sound in the bundled set but look for one of their own
 in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,

@@ -311,6 +311,11 @@ Singleton {
                 // a directory of .wav files to play instead: one with the
                 // same name stands in for a bundled sound
                 property string directory: ""
+                // when the output is held awake between sounds, so the
+                // first after a quiet spell isn't lost to it waking:
+                // "never", "mains" (while plugged in) or "always". Awake,
+                // the sound card can't power down: a little battery
+                property string awake: "never"
             }
 
             property JsonObject session: JsonObject {
