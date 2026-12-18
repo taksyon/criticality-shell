@@ -15,6 +15,8 @@ Item {
     required property HyprlandMonitor monitor
     required property real leftEdge
     required property real thickness
+    // the bar's width when it stands on the right (bar.side)
+    property real rightEdge: thickness
     property bool suppressed: false
 
     readonly property alias hitbox: sign
@@ -49,7 +51,7 @@ Item {
     Rectangle {
         x: root.leftEdge
         y: root.thickness
-        width: parent.width - root.leftEdge - root.thickness
+        width: parent.width - root.leftEdge - root.rightEdge
         height: parent.height - root.thickness * 2
         radius: Tokens.border.rounding
         color: "transparent"
@@ -68,7 +70,7 @@ Item {
 
         // zero-sized when hidden, so the input mask lets the screen through
         readonly property bool live: root.shown
-        x: Math.round((root.leftEdge + parent.width - root.thickness) / 2 - width / 2)
+        x: Math.round((root.leftEdge + parent.width - root.rightEdge) / 2 - width / 2)
         y: Math.round(parent.height / 2 - height / 2)
         width: live ? face.width : 0
         height: live ? face.height : 0

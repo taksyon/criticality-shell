@@ -263,6 +263,28 @@ Item {
                     font.pixelSize: Tokens.font.small
                     wrapMode: Text.Wrap
                 }
+                // where the window has somewhere to look: the units window
+                // on the failed unit, the spent fuel pool on the full mount
+                Txt {
+                    visible: !!fold.t?.open && fold.lines.length > 0 && fold.t?.key !== "vpn"
+                    text: fold.t?.key === "volume" ? "SURVEY POOL ›" : "OPEN UNITS ›"
+                    color: openHit.containsMouse ? Colours.coolant : Colours.lit(fold.tone)
+                    font.pixelSize: Tokens.font.tiny
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1
+
+                    MouseArea {
+                        id: openHit
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Sounds.play("tick");
+                            fold.t.open(fold.lines[0]);
+                        }
+                    }
+                }
 
                 // the report: every line of it, behind glass; the wheel
                 // runs through a long one
@@ -319,10 +341,25 @@ Item {
                                         width: parent.width - number.width - parent.spacing
                                         text: entry.modelData
                                         textFormat: Text.PlainText
-                                        color: Colours.displayText
+                                        color: lineHit.containsMouse ? Colours.coolant : Colours.displayText
                                         font.pixelSize: Tokens.font.tiny
                                         wrapMode: Text.Wrap
                                         verticalAlignment: Text.AlignTop
+
+                                        // a line names what failed or filled:
+                                        // click to open it (units, the pool)
+                                        MouseArea {
+                                            id: lineHit
+
+                                            anchors.fill: parent
+                                            enabled: !!fold.t?.open
+                                            hoverEnabled: enabled
+                                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                            onClicked: {
+                                                Sounds.play("tick");
+                                                fold.t.open(entry.modelData);
+                                            }
+                                        }
                                     }
                                 }
                             }

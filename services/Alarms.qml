@@ -69,10 +69,10 @@ Singleton {
     // every lamp lights: the board's TEST key, held
     property bool lampTest: false
 
-    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, aux0, aux1, aux2, aux3, aux4, aux5]
+    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, vpn, aux0, aux1, aux2, aux3, aux4, aux5]
     // the windows scripts trip, in the order they are handed out
     readonly property var aux: [aux0, aux1, aux2, aux3, aux4, aux5]
-    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart"]
+    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "vpn"]
 
     // The board as it is laid out: a column to a system, four windows
     // down. `null` is a spare window, blank until something wants it: the
@@ -97,11 +97,18 @@ Singleton {
                 tiles: [aux1.key ? aux1 : null, volume, drive, burnup]
             }
         ];
-        const more = [aux2, aux3, aux4, aux5];
-        if (more.some(t => t.key))
+        // the VPN window (network.vpn.alarm) takes the AUXILIARY column's
+        // top window; the sixth script then spills into a column of its own
+        const more = vpn.fitted ? [vpn, aux2, aux3, aux4] : [aux2, aux3, aux4, aux5];
+        if (more.some(t => t.key && t.fitted))
             cols.push({
                 title: "AUXILIARY",
-                tiles: more.map(t => t.key ? t : null)
+                tiles: more.map(t => t.key && t.fitted ? t : null)
+            });
+        if (vpn.fitted && aux5.key)
+            cols.push({
+                title: "AUXILIARY",
+                tiles: [aux5, null, null, null]
             });
         return cols;
     }
@@ -138,6 +145,9 @@ Singleton {
         // the whole of it, a line apiece (every journal message, every
         // failed unit): the annunciator's report tray. Empty: the detail.
         property var report: []
+        // opens what the window names (the units window on a failed unit,
+        // the spent fuel pool on a full one), given a report line; null for none
+        property var open: null
         // the last of each that had something to say. A cause that clears
         // (or a journal message once acknowledged) empties them, and the
         // window still has to answer for itself until RESET puts it out
@@ -470,6 +480,7 @@ Singleton {
         key: "units"
         legend: "SAFETY SYSTEM\nFAULT"
         what: "Failed system units"
+        open: line => Units.show(String(line).trim().split(/\s+/)[0], false)
     }
     Tile {
         id: userUnits
@@ -477,6 +488,7 @@ Singleton {
         key: "userUnits"
         legend: "AUX SYSTEM\nFAULT"
         what: "Failed user units"
+        open: line => Units.show(String(line).trim().split(/\s+/)[0], true)
         warn: true
     }
     Tile {
@@ -517,6 +529,11 @@ Singleton {
         key: "volume"
         legend: "STORAGE POOL\nLEVEL HI"
         what: "A filesystem is nearly full"
+        // a report line is "<mount> <pct>%": the pool window on that mount
+        open: line => {
+            const l = String(line);
+            Storage.show(l.includes(" ") ? l.slice(0, l.lastIndexOf(" ")) : l);
+        }
         warn: true
     }
     Tile {
@@ -542,6 +559,18 @@ Singleton {
         legend: "RESTART\nREQUIRED"
         what: "The running kernel isn't the installed one"
         warn: true
+    }
+    Tile {
+        id: vpn
+
+        key: "vpn"
+        legend: "CONTAINMENT\nVPN LOST"
+        what: "A VPN went down without the lever"
+        warn: true
+        fitted: Config.network.vpn.alarm
+        active: Network.vpnDropped
+        detail: active ? Network.vpnDroppedName + " dropped" : ""
+        report: active ? [`${Network.vpnDroppedName} went down without the VPN lever and didn't come back within 10 seconds.`, "Bring it up again with the VPN lever on the network panel, or `crit-shell ipc call vpn up`."] : []
     }
 
     // ---- the windows scripts trip -------------------------------------------

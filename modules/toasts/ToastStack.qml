@@ -46,7 +46,8 @@ Item {
             id: stack
 
             // in the way: the drawer is out and reaches down to the stack
-            readonly property bool crowded: !!root.avoid && root.avoid.visible && root.avoid.width > 1 && root.avoid.y + root.avoid.height > root.thickness + y - Tokens.s(8) && root.avoid.x + root.avoid.width > root.leftEdge
+            // (and starts over it: a bar on the right puts it far off)
+            readonly property bool crowded: !!root.avoid && root.avoid.visible && root.avoid.width > 1 && root.avoid.y + root.avoid.height > root.thickness + y - Tokens.s(8) && root.avoid.x + root.avoid.width > root.leftEdge && root.avoid.x < root.leftEdge + Tokens.s(12) + root.toastWidth
             x: crowded ? root.avoid.x + root.avoid.width - root.leftEdge + Tokens.s(12) : Tokens.s(12)
             y: parent.height - height - Tokens.s(12)
 

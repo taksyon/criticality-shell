@@ -117,12 +117,13 @@ The frame drawn around the edges of every screen.
 
 ## bar
 
-The bar down the left side of the screen.
+The bar down the left (or right) side of the screen.
 
 | Key | Default | What it does |
 |---|---|---|
-| `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches the left edge. |
-| `width` | `52` | Width of the bar, in px. The smallest allowed is 40. |
+| `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
+| `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
+| `side` | `"left"` | The side of the screen the bar stands on: `"left"` or `"right"`. Popouts come out from the bar on that side; the drawers on the right edge (gauges, control panel, log, calculator, timer, notifications) come out from under it when it is there. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
 
@@ -179,6 +180,7 @@ Each key turns one status lamp on or off.
 | `kbLayout` | `false` | The keyboard layout. |
 | `submap` | `true` | Lit with the name of Hyprland's submap (its first four letters) while one is in force: a key layer you have locked on in your Hyprland config. Dark and out of the way otherwise. Click lets go of the submap. |
 | `network` | `true` | Network connection. |
+| `vpn` | `true` | VPN lamp: shown while NetworkManager has a VPN profile; lit while one is up, flashing red when one dropped. Hover for the network panel. |
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
 | `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest few, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
@@ -308,6 +310,16 @@ and its panel. See [Removable drives](../README.md#removable-drives).
 | `automount` | `false` | Mount what's on a drive as it is plugged in. An encrypted volume still waits for its passphrase in the panel. |
 | `openOnMount` | `false` | Open the file manager (`xdg-open`) on a volume once it is mounted. |
 | `toast` | `true` | A toast when a drive comes in, and when an ejected one is safe to pull. |
+
+## network
+
+NetworkManager's VPN profiles (WireGuard, OpenVPN and other VPN plugins,
+Proton's): the bar's VPN lamp (`bar.status.vpn`), the VPN lever on the
+network panel and control panel, and the annunciator's VPN window.
+
+| Key | Default | What it does |
+|---|---|---|
+| `vpn.alarm` | `true` | Trip the annunciator's CONTAINMENT VPN LOST window when a VPN that was up goes down without the shell's lever and stays down for 10 s. |
 
 ## polkit
 

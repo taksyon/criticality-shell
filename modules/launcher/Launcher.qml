@@ -61,6 +61,9 @@ Item {
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
     readonly property alias trigger: trigger
+    // the list is scrolled to its top: a touch dragged down from there puts
+    // the plate away rather than scrolling (the window's TouchSwipe)
+    readonly property bool listAtTop: root.commanding || list.atYBeginning
     // the pointer on the bottom edge under it (launcher.showOnHover)
     readonly property bool edgeHovered: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)

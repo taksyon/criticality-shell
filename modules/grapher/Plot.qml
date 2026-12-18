@@ -79,9 +79,28 @@ Item {
         canvas.requestPaint();
     }
     onLooksChanged: canvas.requestPaint()
-    onOxChanged: canvas.requestPaint()
-    onOyChanged: canvas.requestPaint()
-    onPpuChanged: canvas.requestPaint()
+    onOxChanged: view()
+    onOyChanged: view()
+    onPpuChanged: view()
+
+    // The paper has moved. A drawing takes longer than a frame on a busy
+    // sheet, and a touchpad or a pinch sends far more moves than frames,
+    // so while it moves the last drawing is shifted and scaled into place
+    // at once (canvas's transform) and drawn afresh only every so often;
+    // at rest every change is drawn straight away.
+    function view(): void {
+        if (!busy)
+            canvas.requestPaint();
+        else if (!redraw.running)
+            redraw.start();
+    }
+
+    Timer {
+        id: redraw
+
+        interval: 40
+        onTriggered: canvas.requestPaint()
+    }
 
     Timer {
         id: settle
@@ -89,6 +108,7 @@ Item {
         interval: 140
         onTriggered: {
             root.busy = false;
+            redraw.stop();
             canvas.requestPaint();
         }
     }
@@ -110,6 +130,26 @@ Item {
             id: canvas
 
             anchors.fill: parent
+
+            // the view the bitmap was last drawn at; until it is drawn again
+            // it is moved to where that paper now lies
+            property real drawnX: 0
+            property real drawnY: 0
+            property real drawnPpu: 0
+            readonly property real grow: drawnPpu > 0 && root.ppu > 0 ? root.ppu / drawnPpu : 1
+
+            transform: [
+                Scale {
+                    origin.x: canvas.width / 2
+                    origin.y: canvas.height / 2
+                    xScale: canvas.grow
+                    yScale: canvas.grow
+                },
+                Translate {
+                    x: canvas.drawnPpu > 0 ? (canvas.drawnX - root.ox) * root.ppu : 0
+                    y: canvas.drawnPpu > 0 ? (root.oy - canvas.drawnY) * root.ppu : 0
+                }
+            ]
 
             function env(): var {
                 return Object.create(root.sheet.env);
@@ -483,6 +523,9 @@ Item {
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
+                drawnX = root.ox;
+                drawnY = root.oy;
+                drawnPpu = root.ppu;
                 if (root.ppu <= 0 || width < 4 || height < 4)
                     return;
                 ctx.lineJoin = "round";

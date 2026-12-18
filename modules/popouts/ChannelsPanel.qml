@@ -5,7 +5,8 @@ import qs.components
 
 // FUEL CHANNELS on a panel of its own (`ipc call bar open channels`); the
 // dashboard's performance page shows the same list on its tray. See
-// ChannelsList.
+// ChannelsList. The key in the header opens every process in a window
+// (modules/processes).
 Panel {
     id: root
 
@@ -15,6 +16,8 @@ Panel {
     title: "Fuel Channels"
     tag: Channels.total + " LOADED"
     accent: Colours.coolant
+    action: "open_in_full"
+    onActionRequested: Processes.windowOpen = true
 
     ChannelsList {
         width: Tokens.s(420)

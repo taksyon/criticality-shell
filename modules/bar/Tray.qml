@@ -22,6 +22,9 @@ Item {
     readonly property var items: SystemTray.items.values.filter(i => !hidden.some(h => (i.id ?? "").toLowerCase().includes(h) || (i.title ?? "").toLowerCase().includes(h)))
     readonly property bool shown: items.length > 0
 
+    // as many icons abreast as a wide bar (bar.width) has room for
+    readonly property int columns: Math.max(1, Math.floor(Tokens.bar.inner / (Tokens.s(26) + Tokens.s(6))))
+
     implicitWidth: Tokens.bar.inner
     implicitHeight: column.implicitHeight + Tokens.s(7) * 2
 
@@ -33,10 +36,11 @@ Item {
         anchors.fill: parent
     }
 
-    Column {
+    Grid {
         id: column
 
         anchors.centerIn: parent
+        columns: root.columns
         spacing: Tokens.s(6)
 
         Repeater {

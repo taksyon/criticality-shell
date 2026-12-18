@@ -1,0 +1,240 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// The spent fuel pool: what fills a filesystem. STORAGE POOL LEVEL HI says
+// one is nearly full; this says with what. The mounts come from df; a
+// directory is measured with du, one level at a time (du -x, so it stays on
+// the one filesystem, --max-depth=1, in KiB), niced and ioniced and tied to
+// the shell (setpriv --pdeathsig), and a scan under way can be stopped.
+// What du says of a directory is kept while the window is open, so going
+// back up or down again is at once; closing the window forgets it.
+//   crit-shell ipc call storage toggle | open [mount] | close
+Singleton {
+    id: root
+
+    property bool open: false
+    // the directory looked at, and the mount it is on
+    property string path: ""
+    property string mount: ""
+    // [{ target, source, size, used, pcent }] in KiB, from df
+    property var mounts: []
+    // by directory: { total, children: [{ path, name, size }] }, KiB
+    property var cache: ({})
+    readonly property var current: cache[path] ?? null
+    readonly property bool scanning: scan.running
+    property string scanningPath: ""
+    property string error: ""
+
+    onOpenChanged: {
+        if (open) {
+            refreshMounts();
+        } else {
+            cancel();
+            cache = {};
+        }
+    }
+
+    function show(where: string): void {
+        open = true;
+        if (where)
+            go(where);
+    }
+
+    function refreshMounts(): void {
+        if (!df.running)
+            df.running = true;
+    }
+
+    // the mount a path is on: the longest target that holds it
+    function mountOf(p: string): string {
+        let best = "";
+        for (const m of mounts)
+            if ((p === m.target || p.startsWith(m.target === "/" ? "/" : m.target + "/")) && m.target.length > best.length)
+                best = m.target;
+        return best || "/";
+    }
+
+    function go(p: string): void {
+        if (!p)
+            return;
+        p = p.length > 1 ? p.replace(/\/+$/, "") : p;
+        path = p;
+        mount = mountOf(p);
+        error = "";
+        if (!cache[p])
+            measure(p);
+    }
+
+    function up(): void {
+        if (path === mount || path === "/")
+            return;
+        go(path.slice(0, path.lastIndexOf("/")) || "/");
+    }
+
+    // measure again, forgetting what was kept under it
+    function rescan(): void {
+        if (!path)
+            return;
+        const c = {};
+        for (const k in cache)
+            if (!(k === path || k.startsWith(path === "/" ? "/" : path + "/")))
+                c[k] = cache[k];
+        cache = c;
+        measure(path);
+    }
+
+    // one scan at a time: a new one stops the old and starts when it is gone
+    property string pending: ""
+    function measure(p: string): void {
+        pending = p;
+        if (scan.running)
+            scan.signal(15);
+        else
+            start();
+    }
+    function start(): void {
+        const p = pending;
+        pending = "";
+        if (!p || !open)
+            return;
+        scanningPath = p;
+        stopped = false;
+        scan.command = ["setpriv", "--pdeathsig", "TERM", "nice", "-n", "19", "ionice", "-c", "3", "du", "-x", "-k", "--max-depth=1", "--", p];
+        scan.running = true;
+    }
+
+    // stop the scan under way (what it had read is thrown away)
+    property bool stopped: false
+    function cancel(): void {
+        pending = "";
+        if (scan.running) {
+            stopped = true;
+            scan.signal(15);
+        }
+    }
+
+    function openInFiles(p: string): void {
+        if (p)
+            Quickshell.execDetached(["xdg-open", p]);
+    }
+
+    function size(kib: real): string {
+        let n = kib * 1024;
+        if (!(n > 0))
+            return "0 B";
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        let i = 0;
+        while (n >= 1000 && i < units.length - 1) {
+            n /= 1000;
+            i++;
+        }
+        return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
+    }
+
+    Process {
+        id: df
+
+        // as the alarm's probe reads it, less what can't fill up
+        command: ["df", "-k", "--output=source,size,used,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs", "-x", "iso9660", "-x", "ramfs"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const seen = new Set();
+                const out = [];
+                for (const line of text.split("\n").slice(1)) {
+                    const m = line.trim().match(/^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/);
+                    // one line per device: a btrfs subvolume or a bind mount once
+                    if (!m || seen.has(m[1]))
+                        continue;
+                    seen.add(m[1]);
+                    out.push({
+                        source: m[1],
+                        size: Number(m[2]),
+                        used: Number(m[3]),
+                        pcent: Number(m[4]),
+                        target: m[5]
+                    });
+                }
+                out.sort((a, b) => b.pcent - a.pcent);
+                root.mounts = out;
+                // nothing picked yet: the fullest
+                if (!root.path && out.length > 0)
+                    root.go(out[0].target);
+                else if (root.path)
+                    root.mount = root.mountOf(root.path);
+            }
+        }
+    }
+
+    Process {
+        id: scan
+
+        onRunningChanged: {
+            if (!running && root.pending)
+                root.start();
+        }
+        // du ends with the directory itself; a directory it can't read is
+        // said on stderr and leaves it out (and exits 1), the rest still holds
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // a stopped scan said only part of it
+                if (root.stopped || root.pending)
+                    return;
+                const p = root.scanningPath;
+                // and its last line is the directory itself: one that isn't
+                // was another scan's, ended late
+                if (!text.replace(/\s+$/, "").endsWith("\t" + p))
+                    return;
+                const children = [];
+                let total = 0;
+                for (const line of text.split("\n")) {
+                    const tab = line.indexOf("\t");
+                    if (tab < 0)
+                        continue;
+                    const kib = Number(line.slice(0, tab));
+                    const q = line.slice(tab + 1);
+                    if (q === p)
+                        total = kib;
+                    else
+                        children.push({
+                            path: q,
+                            name: q.slice(q.lastIndexOf("/") + 1),
+                            size: kib
+                        });
+                }
+                if (total === 0 && children.length === 0)
+                    return;
+                children.sort((a, b) => b.size - a.size);
+                const c = Object.assign({}, root.cache);
+                c[p] = {
+                    total: total,
+                    children: children
+                };
+                root.cache = c;
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const lines = text.split("\n").filter(l => !!l);
+                root.error = lines.length > 0 ? `${lines.length} unreadable` : "";
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "storage"
+
+        function toggle(): void {
+            root.open = !root.open;
+        }
+        // open, on a mount or a directory if one is given
+        function open(where: string): void {
+            root.show(where);
+        }
+        function close(): void {
+            root.open = false;
+        }
+    }
+}

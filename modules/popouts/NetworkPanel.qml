@@ -14,7 +14,9 @@ import qs.components
 // password (WPA/WPA2/WPA3 personal) opens a key field under its row: type
 // it and press Enter. A wrong key is forgotten again, so it isn't left
 // saved. Enterprise and WEP networks open a terminal on nmtui instead.
-// How each attempt went comes up as a toast.
+// How each attempt went comes up as a toast. Below, the VPNs
+// NetworkManager has (services/Network.qml): a lamp and a lever, and the
+// profiles to pick from where there are several.
 Panel {
     id: root
 
@@ -145,6 +147,80 @@ Panel {
             text: Network.wiredDevice?.name ?? "Ethernet"
             detail: Network.ethernet ? "LINKED" : "NO CARRIER"
             active: Network.ethernet
+        }
+
+        // the VPN: a lamp for its state, a lever for the one picked, and
+        // with more than one profile, the profiles to pick from
+        Divider {
+            Layout.fillWidth: true
+            visible: Network.vpns.length > 0
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: Network.vpns.length > 0
+            spacing: Tokens.s(10)
+
+            Lamp {
+                icon: Network.vpnUp ? "vpn_lock" : "vpn_key_off"
+                text: "VPN"
+                lit: Network.vpnUp || Network.vpnDropped
+                alarm: Network.vpnDropped
+                lampColour: Network.vpnDropped ? Colours.accent : Colours.coolant
+            }
+            Column {
+                Layout.fillWidth: true
+
+                Txt {
+                    text: Network.vpnDropped ? "CONTAINMENT LOST" : Network.vpnBusy ? "SWITCHING…" : Network.vpnUp ? "CONTAINED" : "OPEN"
+                    color: Network.vpnDropped ? Colours.accent : Network.vpnUp ? Colours.coolant : Colours.engraving
+                    font.pixelSize: Tokens.font.small
+                    font.weight: Font.Bold
+                    font.letterSpacing: Tokens.font.tracking
+                }
+                Txt {
+                    width: parent.width
+                    text: Network.vpnDropped ? Network.vpnDroppedName + " dropped" : Network.vpnName + (Network.vpnActive?.device ? " · " + Network.vpnActive.device : "")
+                    elide: Text.ElideRight
+                    label: true
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+            LeverSwitch {
+                Layout.preferredWidth: Tokens.s(150)
+                inline: true
+                icon: "vpn_lock"
+                label: "VPN"
+                checked: Network.vpnUp
+                busy: Network.vpnBusy
+                onText: "UP"
+                offText: "DOWN"
+                onToggled: c => Network.setVpn(c, "")
+            }
+        }
+        Repeater {
+            model: Network.vpns.length > 1 ? Network.vpns : []
+
+            ListRow {
+                required property var modelData
+
+                Layout.fillWidth: true
+                icon: modelData.type === "wireguard" ? "vpn_lock" : "vpn_key"
+                text: modelData.name
+                detail: modelData.state === "activated" ? "UP" : modelData.state ? modelData.state.toUpperCase() : Network.vpnTarget?.uuid === modelData.uuid ? "PICKED" : modelData.type.toUpperCase()
+                trailing: modelData.device
+                active: modelData.state === "activated" || Network.vpnTarget?.uuid === modelData.uuid
+                busy: modelData.state === "activating" || modelData.state === "deactivating"
+                // a click picks it; on one that's up, takes it down; while
+                // another is up, switches to it
+                onClicked: {
+                    if (modelData.state === "activated")
+                        Network.setVpn(false, "");
+                    else if (Network.vpnUp)
+                        Network.setVpn(true, modelData.uuid);
+                    else
+                        Network.vpnPick(modelData.uuid);
+                }
+            }
         }
 
         Divider {

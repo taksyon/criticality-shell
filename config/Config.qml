@@ -24,6 +24,7 @@ Singleton {
     readonly property alias tablet: adapter.tablet
     readonly property alias polkit: adapter.polkit
     readonly property alias drives: adapter.drives
+    readonly property alias network: adapter.network
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
@@ -129,7 +130,11 @@ Singleton {
             property JsonObject bar: JsonObject {
                 // false: the bar hides to a thin strip and slides out on hover
                 property bool persistent: true
+                // px at ui 1; a wide bar (about 90 and up) holds its lamps
+                // two abreast and its tray icons side by side
                 property int width: 52
+                // the side of the screen the bar stands on: "left" or "right"
+                property string side: "left"
                 property list<string> entries: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                 property list<string> excludedScreens: []
 
@@ -184,6 +189,9 @@ Singleton {
                     // that is locked on) while one is
                     property bool submap: true
                     property bool network: true
+                    // shown while NetworkManager has a VPN profile: lit while
+                    // one is up, flashing red when one dropped
+                    property bool vpn: true
                     property bool bluetooth: true
                     property bool battery: true
                     // lit while notifications wait unread; click for the log
@@ -647,6 +655,16 @@ Singleton {
                 // seconds the shell's main thread may hang before the
                 // watchdog writes it down (while it hangs); 0 off
                 property int stallSeconds: 5
+            }
+
+            // NetworkManager: the VPN lamp, levers and alarm (services/Network.qml)
+            property JsonObject network: JsonObject {
+                property JsonObject vpn: JsonObject {
+                    // trip the annunciator's VPN window when a VPN that was
+                    // up goes down without the shell's lever (and stays down
+                    // for 10 s)
+                    property bool alarm: true
+                }
             }
 
             // removable drives (UDisks): the bar's drive lamp and its panel

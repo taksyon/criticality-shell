@@ -63,18 +63,34 @@ PanelWindow {
 
     // the bar is either pinned open, or tucked into the frame until hovered
     readonly property bool persistent: Config.bar.persistent && !ShellState.barHidden
-    readonly property bool barOpen: barEnabled && (persistent || barHover.hovered || popouts.isOpen)
+    readonly property bool barOpen: barEnabled && (persistent || barHover.hovered || popouts.isOpen || barTouched)
+    // A finger on the tucked bar: it stays out a while after the finger
+    // lifts (a finger hovers only while it is down), and as long as what
+    // the touch opened is out. See barTouch.
+    property bool barTouched: false
     property real barReveal: barOpen ? 1 : 0
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
     readonly property real barWidth: frameReveal * (Tokens.border.thickness + (Tokens.bar.width - Tokens.border.thickness) * barReveal)
+    // The bar stands on the left of the screen or the right (bar.side).
+    // The drawers that hang from the right edge (gauges, control panel,
+    // log, calculator, timer, notifications) are laid out in an area cut
+    // short by `rightInset`, so with the bar there they come out from
+    // under it as they would from the frame; with it on the left nothing
+    // moves. Those on the left take `leftEdge`.
+    readonly property bool barRight: Config.bar.side === "right"
+    readonly property real leftEdge: barRight ? thickness : barWidth
+    readonly property real rightEdge: barRight ? barWidth : thickness
+    readonly property real rightInset: rightEdge - thickness
 
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
     // the windows already there when it comes back: dropping it for
     // fullscreen left them stretched behind the bar afterwards, until the
     // workspace was switched.
-    readonly property int exclusiveLeft: barEnabled && persistent ? Tokens.bar.width : Tokens.border.thickness
+    readonly property int exclusiveBar: barEnabled && persistent ? Tokens.bar.width : Tokens.border.thickness
+    readonly property int exclusiveLeft: barRight ? Tokens.border.thickness : exclusiveBar
+    readonly property int exclusiveRight: barRight ? exclusiveBar : Tokens.border.thickness
     readonly property int exclusiveOther: Tokens.border.thickness
 
     color: "transparent"
@@ -91,7 +107,9 @@ PanelWindow {
     // On demand, not Exclusive, even for the launcher: Hyprland ends a focus
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || planner.wantsKeyboard
+    // (A touch on the bar lets go of its popout's pin while the finger is
+    // down; the keyboard and the focus grab are kept through it.)
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || planner.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -506,7 +524,8 @@ PanelWindow {
     Frame {
         anchors.fill: parent
         visible: win.frameShown
-        leftEdge: win.barWidth
+        leftEdge: win.leftEdge
+        rightEdge: win.rightEdge
         thickness: win.thickness
         openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, chrono.hitbox, log.tag, calc.tag, chrono.tag]
     }
@@ -517,7 +536,8 @@ PanelWindow {
 
         anchors.fill: parent
         monitor: win.monitor
-        leftEdge: win.barWidth
+        leftEdge: win.leftEdge
+        rightEdge: win.rightEdge
         thickness: win.thickness
         suppressed: win.fullscreen || !Hypr.available
     }
@@ -525,6 +545,7 @@ PanelWindow {
     Item {
         id: barArea
 
+        x: win.barRight ? parent.width - width : 0
         width: win.barWidth
         height: parent.height
         clip: true
@@ -541,7 +562,8 @@ PanelWindow {
         Bar {
             id: bar
 
-            x: win.barWidth - width
+            // slides out of the frame on its side
+            x: win.barRight ? 0 : win.barWidth - width
             width: Tokens.bar.width
             height: parent.height
             screen: win.screen
@@ -551,6 +573,73 @@ PanelWindow {
             // hidden once off the screen: its core would go on redrawing
             // the window under a fullscreen game
             visible: win.barReveal > 0 && win.frameShown
+        }
+
+        // Touch on the bar. A finger hovers a bar item only while it is
+        // down, so the popout its hover opened went again as it lifted. A
+        // touch pins what it opened instead, as a click does: tapping the
+        // same item again puts it away, tapping another swaps to that one,
+        // and a tap anywhere else goes to the focus grab below, like a
+        // click elsewhere. A stroke toward the edge puts it all away. The
+        // touch is only watched (the items' own clicks still get it), and
+        // the mouse never comes here.
+        TouchSwipe {
+            id: barTouch
+
+            property string wasCurrent: ""
+            property Item wasAnchor: null
+            property bool wasPinned: false
+            property bool spent: false
+
+            anchors.fill: parent
+            direction: win.barRight ? "right" : "left"
+
+            onTouchingChanged: {
+                if (touching) {
+                    spent = false;
+                    win.barTouched = true;
+                    barRest.stop();
+                    wasCurrent = popouts.current;
+                    wasAnchor = popouts.anchorItem;
+                    wasPinned = popouts.pinned && !popouts.locked;
+                    // let go for the touch, so the item under the finger
+                    // can open its own over it (hoverOpen won't past a pin)
+                    if (wasPinned)
+                        popouts.pinned = false;
+                } else {
+                    // after the items' clicks and the hover's end
+                    Qt.callLater(settle);
+                }
+            }
+            onSwiped: {
+                spent = true;
+                popouts.close(true);
+                win.barTouched = false;
+            }
+
+            function settle(): void {
+                if (spent || touching)
+                    return;
+                barRest.restart();
+                if (!popouts.current || popouts.locked)
+                    return;
+                if (wasPinned && popouts.current === wasCurrent && popouts.anchorItem === wasAnchor)
+                    popouts.close(true);
+                else
+                    popouts.pinned = true;
+            }
+        }
+
+        Timer {
+            id: barRest
+
+            interval: 4000
+            onTriggered: {
+                if (popouts.isOpen || barTouch.touching)
+                    restart();
+                else
+                    win.barTouched = false;
+            }
         }
     }
 
@@ -568,7 +657,8 @@ PanelWindow {
         id: dash
 
         anchors.fill: parent
-        leftEdge: win.barWidth
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
         held: planner.isOpen
@@ -578,6 +668,7 @@ PanelWindow {
         id: osd
 
         anchors.fill: parent
+        anchors.rightMargin: win.rightInset
         thickness: win.thickness
         follows: win.focused
         // the audio popout shows the volume itself; the log covers it
@@ -588,7 +679,8 @@ PanelWindow {
         id: launcher
 
         anchors.fill: parent
-        leftEdge: win.barWidth
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
         thickness: win.thickness
     }
 
@@ -596,6 +688,7 @@ PanelWindow {
         id: controls
 
         anchors.fill: parent
+        anchors.rightMargin: win.rightInset
         thickness: win.thickness
     }
 
@@ -603,7 +696,8 @@ PanelWindow {
         id: emoji
 
         anchors.fill: parent
-        leftEdge: win.barWidth
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
         thickness: win.thickness
     }
 
@@ -611,6 +705,7 @@ PanelWindow {
         id: log
 
         anchors.fill: parent
+        anchors.rightMargin: win.rightInset
         thickness: win.thickness
     }
 
@@ -618,6 +713,7 @@ PanelWindow {
         id: calc
 
         anchors.fill: parent
+        anchors.rightMargin: win.rightInset
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
         handleY: osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
@@ -628,6 +724,7 @@ PanelWindow {
         id: chrono
 
         anchors.fill: parent
+        anchors.rightMargin: win.rightInset
         thickness: win.thickness
         handleY: calc.handle.y + calc.handle.height + Tokens.s(10)
     }
@@ -637,7 +734,8 @@ PanelWindow {
         id: planner
 
         anchors.fill: parent
-        leftEdge: win.barWidth
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
         thickness: win.thickness
         available: Config.calendar.enabled && !win.fullscreen
         originItem: dash.calendarPanel
@@ -648,14 +746,16 @@ PanelWindow {
         id: tools
 
         anchors.fill: parent
-        leftEdge: win.barWidth
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
     }
 
     ToastStack {
         id: toastStack
 
         anchors.fill: parent
-        leftEdge: win.barWidth
+        anchors.rightMargin: win.rightInset
+        leftEdge: win.leftEdge
         thickness: win.thickness
         active: win.focused
         fullscreen: win.fullscreen
@@ -666,8 +766,161 @@ PanelWindow {
         id: notifPopups
 
         anchors.fill: parent
+        anchors.rightMargin: win.rightInset
         thickness: win.thickness
         active: win.focused && !win.fullscreen
+    }
+
+    // One-finger strokes on a touchscreen bring the drawers out from their
+    // edges and send them back, as the mouse does with the slots and the
+    // hover strips (a finger hovers only while it's down, so a strip's
+    // hover brought a drawer out and put it away again at once). Each
+    // only watches its stretch of the edge or the plate, over it; what's
+    // under it still gets the touch, so taps on slots and keys and flicks
+    // in lists go on working. Opened by touch, a drawer is pinned, as if
+    // opened by its shortcut: a tap elsewhere puts it away.
+
+    // the dashboard: down from the top edge, back up
+    TouchSwipe {
+        x: dash.trigger.x
+        y: dash.trigger.y
+        width: dash.trigger.width
+        height: Math.max(dash.trigger.height, Tokens.s(12))
+        visible: dash.trigger.visible
+        direction: "down"
+        onSwiped: openDash()
+        onTapped: openDash()
+
+        function openDash(): void {
+            popouts.close();
+            launcher.close();
+            dash.open(-1, true);
+        }
+    }
+    TouchSwipe {
+        x: dash.hitbox.x
+        y: dash.hitbox.y
+        width: dash.hitbox.width
+        height: dash.hitbox.height
+        visible: dash.hitbox.visible
+        direction: "up"
+        distance: Tokens.s(60)
+        onSwiped: dash.close(true)
+    }
+
+    // the launcher: up from its stretch of the bottom edge (its slot, when
+    // there is one, already follows a finger dragging it), back down from
+    // the plate, once its list is at the top
+    TouchSwipe {
+        x: launcher.trigger.x
+        y: launcher.trigger.y - height + launcher.trigger.height
+        width: launcher.trigger.width
+        height: Math.max(launcher.trigger.height, Tokens.s(12))
+        visible: launcher.trigger.visible && launcher.handle.width === 0
+        direction: "up"
+        onSwiped: openLauncher()
+        onTapped: openLauncher()
+
+        function openLauncher(): void {
+            popouts.close();
+            dash.close();
+            emoji.close();
+            tools.close();
+            launcher.open();
+        }
+    }
+    TouchSwipe {
+        x: launcher.hitbox.x
+        y: launcher.hitbox.y
+        width: launcher.hitbox.width
+        height: launcher.hitbox.height
+        visible: launcher.hitbox.visible
+        direction: "down"
+        distance: Tokens.s(60)
+        armed: launcher.listAtTop
+        onSwiped: launcher.close(true)
+    }
+
+    // the control panel: up from its stretch of the bottom edge (its
+    // rods run up and down, so a tap elsewhere puts it away, not a stroke)
+    TouchSwipe {
+        x: controls.trigger.x
+        y: controls.trigger.y - height + controls.trigger.height
+        width: controls.trigger.width
+        height: Math.max(controls.trigger.height, Tokens.s(12))
+        visible: controls.trigger.visible
+        direction: "up"
+        onSwiped: openControls()
+        onTapped: openControls()
+
+        function openControls(): void {
+            popouts.close();
+            launcher.close();
+            controls.open(true);
+        }
+    }
+
+    // the event log, the calculator and the timer: in from their slots in
+    // the right frame, back out to the right off their plates
+    TouchSwipe {
+        x: log.handle.x - width + log.handle.width
+        y: log.handle.y
+        width: Math.max(log.handle.width, Tokens.s(12))
+        height: log.handle.height
+        visible: log.handle.width > 0
+        direction: "left"
+        onSwiped: if (!log.isOpen)
+            ShellState.logRequested(false)
+    }
+    TouchSwipe {
+        x: log.hitbox.x
+        y: log.hitbox.y
+        width: log.hitbox.width
+        height: log.hitbox.height
+        visible: log.hitbox.visible
+        direction: "right"
+        distance: Tokens.s(60)
+        onSwiped: log.close()
+    }
+    TouchSwipe {
+        x: calc.handle.x - width + calc.handle.width
+        y: calc.handle.y
+        width: Math.max(calc.handle.width, Tokens.s(12))
+        height: calc.handle.height
+        visible: calc.handle.width > 0
+        direction: "left"
+        onSwiped: if (!calc.isOpen)
+            ShellState.calcRequested(false)
+    }
+    TouchSwipe {
+        x: calc.hitbox.x
+        y: calc.hitbox.y
+        width: calc.hitbox.width
+        height: calc.hitbox.height
+        visible: calc.hitbox.visible
+        direction: "right"
+        distance: Tokens.s(60)
+        onSwiped: calc.close(true)
+    }
+    TouchSwipe {
+        x: chrono.handle.x - width + chrono.handle.width
+        y: chrono.handle.y
+        width: Math.max(chrono.handle.width, Tokens.s(12))
+        height: chrono.handle.height
+        visible: chrono.handle.width > 0
+        direction: "left"
+        onSwiped: if (!chrono.isOpen)
+            ShellState.chronoRequested(false, "")
+    }
+    TouchSwipe {
+        x: chrono.hitbox.x
+        y: chrono.hitbox.y
+        width: chrono.hitbox.width
+        height: chrono.hitbox.height
+        visible: chrono.hitbox.visible
+        direction: "right"
+        distance: Tokens.s(60)
+        onSwiped: chrono.close(true)
     }
 
     Shortcut {

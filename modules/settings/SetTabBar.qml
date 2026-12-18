@@ -28,6 +28,19 @@ T.TabBar {
     }
 
     contentItem: ListView {
+        id: list
+
+        // Tabs come in one at a time as the window builds (a Repeater's
+        // buttons land before a fixed button written after it), and the
+        // current item slides along with each insert, so the view follows
+        // it to the far end. Once the count settles, start again from the
+        // beginning and only scroll as far as the current tab needs.
+        function settle(): void {
+            positionViewAtBeginning();
+            if (currentIndex >= 0)
+                positionViewAtIndex(currentIndex, ListView.Contain);
+        }
+
         model: root.contentModel
         currentIndex: root.currentIndex
         spacing: root.spacing
@@ -37,6 +50,8 @@ T.TabBar {
         snapMode: ListView.SnapToItem
         highlightMoveDuration: 0
         clip: true
+        onCountChanged: Qt.callLater(list.settle)
+        Component.onCompleted: Qt.callLater(list.settle)
     }
     background: Item {
         Rectangle {

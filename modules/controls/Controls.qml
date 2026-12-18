@@ -310,6 +310,17 @@ Item {
                         onToggled: c => Network.setWifiEnabled(c)
                     }
                     LeverSwitch {
+                        visible: Network.vpns.length > 0
+                        icon: checked ? "vpn_lock" : "vpn_key_off"
+                        label: "VPN"
+                        checked: Network.vpnUp
+                        busy: Network.vpnBusy
+                        colour: Network.vpnDropped ? Colours.accent : Colours.coolant
+                        onText: Network.vpnName.toUpperCase().slice(0, 14)
+                        offText: Network.vpnDropped ? "DROPPED" : "OFF"
+                        onToggled: c => Network.setVpn(c, "")
+                    }
+                    LeverSwitch {
                         readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
                         readonly property int linked: Bluetooth.devices.values.filter(d => d.connected).length
 

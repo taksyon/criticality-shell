@@ -24,6 +24,7 @@
     "bar": {
         "persistent": true,
         "width": 52,
+        "side": "left",
         "entries": [
             "logo",
             "workspaces",
@@ -62,6 +63,7 @@
             "kbLayout": false,
             "submap": true,
             "network": true,
+            "vpn": true,
             "bluetooth": true,
             "battery": true,
             "notifications": true,
@@ -301,6 +303,11 @@
         "keep": 3,
         "heartbeat": 60,
         "stallSeconds": 5
+    },
+    "network": {
+        "vpn": {
+            "alarm": true
+        }
     },
     "drives": {
         "enabled": true,

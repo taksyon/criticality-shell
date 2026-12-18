@@ -178,6 +178,25 @@ COMMANDS
     displays keep|revert        keep the change, or put it back
     displays reset              forget the kept layouts and reload
                                 Hyprland's config
+    units toggle|open|close     the units window: systemd units, system
+                                and user, failed first; status, journal,
+                                restart, stop, start, reset-failed
+    units unit <unit>           open it on a unit ("nginx" means
+                                nginx.service; "user:foo.service" for a
+                                user unit, "system:..." for the system's)
+    storage toggle|close        the spent fuel pool window: what fills a
+                                filesystem, as a du treemap of a mount
+    storage open [mount-or-dir] open it, straight to that path
+    processes toggle|open|close the processes window: search, sort by
+                                CPU, memory, name or PID, tree by parent,
+                                signals to your own processes (KILL is
+                                held); also the FUEL CHANNELS panel's key
+    vpn up [uuid|name]          bring up that VPN profile (or the picked,
+                                else the last used one)
+    vpn down                    take the VPN that is up down
+    vpn toggle                  up or down
+    vpn status                  the VPN profiles: state, type, device,
+                                name
     tablet status               tablet mode, the sensor's orientation,
                                 the rotation lock
     tablet lock|unlock          the rotation lock

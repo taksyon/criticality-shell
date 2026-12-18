@@ -179,7 +179,19 @@ QtObject {
                             title: "Bar",
                             fields: [
                                 sw("bar.persistent", true, "Always shown", "Off: the bar hides to a thin strip and slides out on hover."),
-                                sp("bar.width", 52, "Width", "The bar's width (never under 40).", 40, 120, 1, "px"),
+                                sp("bar.width", 52, "Width", "The bar's width (never under 40). From about 90 the status lamps sit two abreast.", 40, 160, 1, "px"),
+                                f("combo", "bar.side", "left", "Side", "The side of the screen the bar stands on. The drawers on that edge come out from under it.", {
+                                    opts: [
+                                        {
+                                            v: "left",
+                                            l: "Left"
+                                        },
+                                        {
+                                            v: "right",
+                                            l: "Right"
+                                        }
+                                    ]
+                                }),
                                 ls("bar.entries", ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"], "Entries", "What the bar holds, top to bottom.", {
                                     opts: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                                 }),
@@ -242,6 +254,7 @@ QtObject {
                                 ck("bar.status.kbLayout", false, "Keyboard layout", "The active keyboard layout."),
                                 ck("bar.status.submap", true, "Submap", "Lit with the name of Hyprland's submap (a key layer that is locked on) while one is."),
                                 ck("bar.status.network", true, "Network", "Wi-Fi or wired; click for the network panel."),
+                                ck("bar.status.vpn", true, "VPN", "Shown while NetworkManager has a VPN profile: lit while one is up, flashing red when one dropped. Hover for the network panel."),
                                 ck("bar.status.bluetooth", true, "Bluetooth", "Click for the Bluetooth panel."),
                                 ck("bar.status.battery", true, "Battery", "The charge rod; click for the power supply panel."),
                                 ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log."),
@@ -598,7 +611,7 @@ QtObject {
                     ]
                 },
                 {
-                    title: "Drives",
+                    title: "Drives and network",
                     groups: [
                         {
                             title: "Removable drives",
@@ -607,6 +620,12 @@ QtObject {
                                 ck("drives.automount", false, "Mount when plugged in", "Mount a drive's volumes as it comes in. An encrypted one waits for its passphrase."),
                                 ck("drives.openOnMount", false, "Open once mounted", "Open the file manager on a volume as it is mounted from the shell."),
                                 ck("drives.toast", true, "Toasts", "A toast as a drive comes in, and once it is safe to pull.")
+                            ]
+                        },
+                        {
+                            title: "VPN",
+                            fields: [
+                                sw("network.vpn.alarm", true, "VPN dropped alarm", "Trip the annunciator's VPN window when a VPN goes down without the shell's lever and stays down for 10 seconds.")
                             ]
                         }
                     ]

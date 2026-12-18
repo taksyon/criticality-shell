@@ -20,6 +20,9 @@ import qs.modules.lock
 import qs.modules.osk
 import qs.modules.plantroom
 import qs.modules.displays
+import qs.modules.processes
+import qs.modules.storage
+import qs.modules.units
 import qs.modules.polkit
 import qs.modules.radios
 import qs.modules.settings
@@ -188,6 +191,24 @@ ShellRoot {
         active: ShellState.displaysWindowOpen
 
         DisplaysWindow {}
+    }
+
+    LazyLoader {
+        active: Units.windowOpen
+
+        UnitsWindow {}
+    }
+
+    LazyLoader {
+        active: Storage.open
+
+        StorageWindow {}
+    }
+
+    LazyLoader {
+        active: Processes.windowOpen
+
+        ProcessesWindow {}
     }
 
     LazyLoader {

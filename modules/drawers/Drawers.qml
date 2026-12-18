@@ -17,6 +17,7 @@ Variants {
         Exclusions {
             screen: scope.modelData
             leftZone: win.exclusiveLeft
+            rightZone: win.exclusiveRight
             zone: win.exclusiveOther
         }
 

@@ -13,10 +13,12 @@ Item {
 
     property real leftEdge: Tokens.s(8)
     property real thickness: Tokens.s(8)
+    // the right edge is the bar's when it stands there (bar.side)
+    property real rightEdge: thickness
     property real rounding: Tokens.border.rounding
     property color colour: Colours.frame
 
-    readonly property rect inner: Qt.rect(leftEdge, thickness, width - leftEdge - thickness, height - thickness * 2)
+    readonly property rect inner: Qt.rect(leftEdge, thickness, width - leftEdge - rightEdge, height - thickness * 2)
     readonly property real cut: Math.min(rounding, inner.width / 2, inner.height / 2)
     readonly property var innerPath: Geom.box(inner.width, inner.height, cut, cut, cut, cut).map(p => Qt.point(p.x + inner.x, p.y + inner.y))
     readonly property var edgePath: Geom.box(inner.width + 1, inner.height + 1, cut, cut, cut, cut).map(p => Qt.point(p.x + inner.x - 0.5, p.y + inner.y - 0.5))

@@ -14,9 +14,11 @@ Scope {
     id: root
 
     required property ShellScreen screen
+    // the bar's side takes the bar's width (bar.side), the others the frame's
     property int leftZone
+    property int rightZone
     property int zone
-    readonly property var edges: [leftZone, zone, zone, zone]
+    readonly property var edges: [leftZone, zone, rightZone, zone]
 
     function report(): void {
         if (Reserved.compositor && screen)
@@ -56,7 +58,7 @@ Scope {
     }
     Zone {
         anchors.right: true
-        exclusiveZone: root.zone
+        exclusiveZone: root.rightZone
     }
     Zone {
         anchors.bottom: true

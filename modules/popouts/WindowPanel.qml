@@ -1,16 +1,50 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Hyprland
 import qs.config
 import qs.services
 import qs.components
 
-// ACTIVE LOAD: what's on the focused window.
+// ACTIVE LOAD: what's on the focused window, and keys to act on it: float,
+// pin, fullscreen, move to a workspace, close. Every key names the window by
+// its address, the one shown here, not whatever has focus by the time the
+// key is pressed. CLOSE asks the window to go; holding it kills the process.
 Panel {
     id: root
 
     readonly property HyprlandToplevel w: Hypr.activeToplevel
     readonly property var ipc: w?.lastIpcObject ?? ({})
+    // the window as Hyprland names it in a dispatcher ("address:0x...")
+    readonly property string target: w?.address ? "address:" + (w.address.startsWith("0x") ? w.address : "0x" + w.address) : ""
+    readonly property bool floating: !!ipc.floating
+    readonly property bool pinned: !!ipc.pinned
+    readonly property bool fullscreen: (ipc.fullscreen ?? 0) > 0
+    property bool choosing: false
+
+    // a window dispatcher on the shown window: `lua` the hl.dsp call with
+    // the window put in as WIN, `legacy` the old dispatcher's line
+    function act(lua: string, legacy: string): void {
+        if (!target)
+            return;
+        Hypr.dispatch(Hyprland.usingLua ? lua.replace("WIN", Hypr.lua(target)) : legacy.replace("WIN", target));
+        // lastIpcObject only moves on a refresh, so the keys catch up
+        refresh.restart();
+    }
+
+    function moveTo(ws: string): void {
+        act(`hl.dsp.window.move({ window = WIN, workspace = ${Hypr.lua(ws)}, follow = false })`, `movetoworkspacesilent ${ws},WIN`);
+        choosing = false;
+    }
+
+    onWChanged: choosing = false
+
+    Timer {
+        id: refresh
+
+        interval: 120
+        onTriggered: Hyprland.refreshToplevels()
+    }
 
     title: "Active Load"
     tag: ipc.xwayland ? "XWAYLAND" : "WAYLAND"
@@ -71,6 +105,136 @@ Panel {
             Stat {
                 label: "GROUP"
                 value: root.ipc.grouped?.length ? root.ipc.grouped.length : "—"
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(6)
+            enabled: root.target !== ""
+
+            Key {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(34)
+                text: "FLOAT"
+                latch: true
+                led: true
+                lit: root.floating
+                lamp: Colours.coolant
+                onClicked: {
+                    Sounds.play("key-down");
+                    root.act("hl.dsp.window.float({ action = \"toggle\", window = WIN })", "togglefloating WIN");
+                }
+            }
+            // pinning only holds for a floating window
+            Key {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(34)
+                text: "PIN"
+                latch: true
+                led: true
+                lit: root.pinned
+                lamp: Colours.coolant
+                enabled: root.floating
+                onClicked: {
+                    Sounds.play("key-down");
+                    root.act("hl.dsp.window.pin({ action = \"toggle\", window = WIN })", "pin WIN");
+                }
+            }
+            Key {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(34)
+                text: "FULL"
+                latch: true
+                led: true
+                lit: root.fullscreen
+                lamp: Colours.coolant
+                onClicked: {
+                    Sounds.play("key-down");
+                    // the legacy dispatcher only knows the focused window
+                    if (!Hyprland.usingLua)
+                        Hypr.focusWindow(root.w.address);
+                    root.act("hl.dsp.window.fullscreen({ mode = \"fullscreen\", window = WIN })", "fullscreen 0");
+                }
+            }
+            Key {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(34)
+                text: "MOVE"
+                latch: true
+                lit: root.choosing
+                onClicked: {
+                    Sounds.play("tab");
+                    root.choosing = !root.choosing;
+                }
+            }
+        }
+
+        // the workspaces to send it to: the numbered ones, then the specials
+        // that are open
+        Flow {
+            Layout.fillWidth: true
+            visible: root.choosing
+            spacing: Tokens.s(6)
+
+            Repeater {
+                model: {
+                    const out = [];
+                    for (let i = 1; i <= Math.max(1, Config.bar.workspaces.shown); i++)
+                        out.push(String(i));
+                    for (const ws of Hypr.workspaces.values)
+                        if (Hypr.isSpecial(ws) && !out.includes(ws.name))
+                            out.push(ws.name);
+                    if (!out.includes("special:special"))
+                        out.push("special:special");
+                    return out;
+                }
+
+                Key {
+                    required property string modelData
+
+                    width: Tokens.s(modelData.startsWith("special:") ? 72 : 34)
+                    height: Tokens.s(30)
+                    text: modelData.startsWith("special:") ? Hypr.trimSpecial(modelData) : modelData
+                    lit: modelData === (Hypr.isSpecial(root.w?.workspace) ? root.w.workspace.name : String(root.w?.workspace?.id ?? ""))
+                    led: true
+                    onClicked: {
+                        Sounds.play("key-down");
+                        root.moveTo(modelData);
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(6)
+            enabled: root.target !== ""
+
+            Key {
+                Layout.preferredWidth: Tokens.s(80)
+                Layout.preferredHeight: Tokens.s(40)
+                text: "CLOSE"
+                lamp: Colours.hazard
+                onClicked: {
+                    Sounds.play("dismiss");
+                    root.act("hl.dsp.window.close({ window = WIN })", "closewindow WIN");
+                }
+            }
+            // for a window that won't close: SIGKILL to its process
+            HoldButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(40)
+                label: "HOLD TO KILL"
+                detail: root.ipc.pid ? "SIGKILL · PID " + root.ipc.pid : "NO PID"
+                icon: "dangerous"
+                accent: Colours.red
+                enabled: (root.ipc.pid ?? 0) > 0
+                onActivated: Quickshell.execDetached(["kill", "-KILL", String(root.ipc.pid)])
             }
         }
     }

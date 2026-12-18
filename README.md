@@ -241,7 +241,8 @@ is the whole file at its defaults, to copy and start from (it is made from
   "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
   "bar": {
     "persistent": true,         // false: hide to a strip, slide out on hover
-    "width": 52,
+    "width": 52,               // px; ~90+ puts the lamps two abreast
+    "side": "left",             // or "right"
     "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
     "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]
@@ -260,6 +261,7 @@ is the whole file at its defaults, to copy and start from (it is made from
       "submap": true,           // lit with the name of a Hyprland submap while one is on
       "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true,
+      "vpn": true,              // shown while a VPN profile exists: lit while one is up, flashing red when one dropped
       "notifications": true,    // lit while notifications wait unread
       "updates": true,          // NixOS: lit while a rebuild is pending
       "drives": true,           // shown while a removable drive is in, lit while one is mounted
@@ -329,6 +331,11 @@ is the whole file at its defaults, to copy and start from (it is made from
     "automount": false,         // mount a drive as it's plugged in
     "openOnMount": false,       // open the file manager on it once mounted
     "toast": true               // a toast as one comes in and once it's safe to pull
+  },
+  "network": {
+    "vpn": {
+      "alarm": true            // trip the annunciator's VPN window when a VPN drops without the lever (10 s grace)
+    }
   },
   "polkit": {
     "enabled": true             // the shell is the polkit agent; false leaves it to another
@@ -1043,6 +1050,36 @@ crit-shell ipc call displays set DP-1 scale 1.5   # or mode, position, transform
 crit-shell ipc call displays keep     # keep what set did; or revert
 crit-shell ipc call displays reset    # forget the kept layouts
 ```
+
+### Units, storage and processes
+
+- **Units** (`crit-shell ipc call units toggle | unit <unit>`): every
+  systemd unit of the system and the user, failed first, with a filter;
+  the picked unit's status and its journal followed live; RESTART, START,
+  RESET FAILED, and STOP held to confirm. System units ask polkit through
+  the shell's agent. A failed unit on the SAFETY SYSTEM FAULT or AUX
+  SYSTEM FAULT window opens here from the alarm panel.
+- **Spent fuel pool** (`crit-shell ipc call storage toggle | open [path] |
+  close`): each mounted filesystem with how full it is, and a squarified
+  treemap of what fills it (`du -x` one level at a time, niced and
+  ioniced, cached while open); click to go into a directory, the path to
+  go back up, OPEN shows it in the file manager. STORAGE POOL LEVEL HI
+  opens it on the full mount.
+- **Processes** (`crit-shell ipc call processes toggle`, or the key on the
+  FUEL CHANNELS panel): every process, search, tree view, CPU and memory
+  history of the picked one, any signal to your own processes (KILL is
+  held).
+- **VPN**: a VPN lamp (`bar.status.vpn`) and lever for NetworkManager's
+  WireGuard, OpenVPN and Proton profiles on the network panel and control
+  panel, the profiles to pick from where there are several, and the
+  CONTAINMENT VPN LOST window when one drops without the lever
+  (`crit-shell ipc call vpn up | down | toggle | status`).
+- **Touch**: a tap on a bar item pins its popout (tap it again, or
+  elsewhere, to put it away), and the drawers come out with a one-finger
+  swipe from their edge: down from the top for the dashboard, up from the
+  bottom for the launcher and control panel, left from the right frame's
+  slots for the event log, calculator and timer. The reverse swipe on the
+  plate puts them back.
 
 ### Night light
 

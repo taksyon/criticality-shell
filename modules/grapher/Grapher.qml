@@ -564,6 +564,8 @@ FloatingWindow {
                 elide: Text.ElideMiddle
             }
             ListView {
+                id: shelfList
+
                 width: parent.width
                 height: Math.min(contentHeight, Tokens.t(22) * 5)
                 visible: count > 0
@@ -571,6 +573,10 @@ FloatingWindow {
                 model: win.shelved
                 boundsBehavior: Flickable.StopAtBounds
                 T.ScrollBar.vertical: SetScrollBar {}
+
+                Coast {
+                    target: shelfList
+                }
 
                 delegate: Rectangle {
                     id: kept
@@ -631,6 +637,12 @@ FloatingWindow {
             // every line kept, so none loses its cursor off the edge
             cacheBuffer: 100000
             T.ScrollBar.vertical: SetScrollBar {}
+
+            // two fingers on a touchpad move it as far as they travel and
+            // let it coast, rather than the view's own stepped wheel scroll
+            Coast {
+                target: list
+            }
 
             delegate: Item {
                 id: row

@@ -204,6 +204,27 @@ Item {
                     tone: Colours.coolant
                     onToggled: Network.setWifiEnabled(checked)
                 }
+                // the VPN: which profile (with more than one), and its lever
+                SetCombo {
+                    visible: Network.vpns.length > 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Tokens.t(200)
+                    options: Network.vpns.map(v => ({
+                                v: v.uuid,
+                                l: v.name
+                            }))
+                    value: Network.vpnTarget?.uuid ?? ""
+                    onPicked: v => Network.vpnUp ? Network.setVpn(true, v) : Network.vpnPick(v)
+                }
+                SetSwitch {
+                    visible: Network.vpns.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Network.vpnDropped ? "VPN DROPPED" : "VPN"
+                    checked: Network.vpnUp
+                    enabled: !Network.vpnBusy
+                    tone: Network.vpnDropped ? Colours.accent : Colours.coolant
+                    onToggled: Network.setVpn(checked, "")
+                }
                 SetButton {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "HIDDEN NETWORK"

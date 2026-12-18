@@ -30,6 +30,8 @@ Item {
     required property real thickness
     required property ShellScreen screen
     property bool barHovered
+    // the bar's side (bar.side): on the right the drawer comes out leftward
+    readonly property bool barRight: Config.bar.side === "right"
 
     property string current: ""
     property Item anchorItem: null
@@ -217,7 +219,7 @@ Item {
     Item {
         id: plateBox
 
-        x: clipper.x
+        x: root.barRight ? clipper.x + clipper.width - width : clipper.x
         y: clipper.y
         width: (root.bodyWidth + 2) * root.shown
         height: clipper.height
@@ -225,7 +227,7 @@ Item {
     Item {
         id: overhangBox
 
-        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0
+        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && !root.barRight
 
         x: clipper.x + 1 + root.gap + root.overhang.x
         y: clipper.y + root.rounding + root.gap + root.overhang.y
@@ -235,7 +237,7 @@ Item {
     Item {
         id: clipper
 
-        x: root.barWidth - 1
+        x: root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
         y: root.animatedY - root.rounding
         // (wider by what the panel ejects past the plate)
         width: (root.bodyWidth + 2) * root.shown + (overhangBox.out ? Math.max(0, root.overhang.x + root.overhang.width - root.contentWidth - root.gap) : 0)
@@ -257,7 +259,7 @@ Item {
         Item {
             id: drawer
 
-            x: 1 - root.bodyWidth * (1 - root.shown)
+            x: root.barRight ? clipper.width - 1 - root.bodyWidth * root.shown : 1 - root.bodyWidth * (1 - root.shown)
             width: root.bodyWidth
             height: parent.height
 
@@ -270,7 +272,7 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                x: -1
+                x: root.barRight ? root.bodyWidth - 0.5 : -1
                 y: 0
                 width: 1.5
                 height: parent.height
@@ -278,7 +280,7 @@ Item {
             }
 
             MachinedPlate {
-                edge: "left"
+                edge: root.barRight ? "right" : "left"
                 along: root.bodyHeight
                 out: root.bodyWidth
                 gusset: root.rounding
