@@ -155,11 +155,8 @@ dependencies, listed with what each is for. Start it with `crit-shell -d`,
 or from Hyprland through `/usr/share/criticality-shell/hypr/criticality.lua`
 as under [Hyprland](#hyprland).
 
-Two things differ from the Nix package. Swipe typing wants a word list made
-with Python's `wordfreq`, which Arch doesn't package: with it importable
-when the package is built (pip, or the AUR's `python-wordfreq`) the list is
-made, and without it the keyboard types but doesn't swipe. And what the
-NixOS modules set up round the shell is yours to set up: Suricata and the
+One thing differs from the Nix package: what the NixOS modules set up round
+the shell is yours to set up: Suricata and the
 firewall log for the network monitor, the blocklist's timer, the update
 commands (`updates.*` are NixOS's by default).
 
@@ -1784,11 +1781,10 @@ hand there.
   a full stop or comma sits against the word. Backspace straight after a
   swipe takes the whole word back. Shift capitalises the word (locked: all
   capitals). Letters page only, and never in a password field. The words
-  are the 40,000 commonest English ones, built into the package from the
-  wordfreq lists (`tools/gen-words.py`); `osk.words` names your own list,
-  one word a line with an optional frequency, commonest first. Run straight
-  from a checkout there is no list, and swipes are off, until you make one:
-  `tools/gen-words.py assets/words/en.txt`.
+  are the 40,000 commonest English ones (`assets/words/en.txt`, made from
+  the wordfreq lists by `tools/gen-words.py`, which makes one for another
+  language too); `osk.words` names your own list, one word a line with an
+  optional frequency, commonest first.
 - **Pages.** Letters only on the first. 123 has the digits and the common
   symbols, and #+= (where Shift is) the rest, laid out roughly as on iOS; a
   field that asks for a number gets a keypad. The smiley key opens the

@@ -9,11 +9,6 @@
 # command (Quickshell on that directory; `crit-shell help` for its page).
 # Start it with `crit-shell -d`, or from Hyprland through
 # /usr/share/criticality-shell/hypr/criticality.lua (docs/manual.md).
-#
-# Swipe typing on the on-screen keyboard wants a word list made with
-# Python's wordfreq, which Arch doesn't package: with it importable at
-# build time (pip, or python-wordfreq from the AUR) the list is built;
-# without it the keyboard still types, and `osk.words` can name a list.
 
 pkgname=criticality-shell-git
 pkgver=0.10.0
@@ -83,14 +78,6 @@ build() {
 package() {
   DESTDIR="$pkgdir" cmake --install build
   local share=/usr/share/criticality-shell src="$srcdir/$pkgname"
-
-  # the swipe-typing word list, where wordfreq is to hand
-  if python -c 'import wordfreq' 2>/dev/null; then
-    install -d "$pkgdir$share/assets/words"
-    python "$src/tools/gen-words.py" "$pkgdir$share/assets/words/en.txt"
-  else
-    echo "==> python wordfreq not found: no word list, so no swipe typing (see the PKGBUILD's head)"
-  fi
 
   # crit-shell: Quickshell on the shell's directory; `help` is its own page
   install -Dm644 "$src/docs/crit-shell.txt" "$pkgdir/usr/share/doc/criticality-shell/crit-shell.txt"

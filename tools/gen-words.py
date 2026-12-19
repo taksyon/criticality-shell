@@ -7,8 +7,8 @@ Writes OUT as lines of "word zipf": the COUNT (40000) commonest LANG (en)
 words from the wordfreq package's lists, commonest first, with their Zipf
 frequency (log10 of occurrences per billion words; "the" is about 7.7).
 Only words spelt with a-z and apostrophes are kept: the keyboard's letters
-page is what a swipe crosses. The package builds this at install time
-(nix/package.nix) into assets/words/en.txt; osk.words names another list in
+page is what a swipe crosses. assets/words/en.txt, which ships with
+the shell, was made by this (see the note beside it); osk.words names another list in
 the same form (the frequency is optional).
 """
 

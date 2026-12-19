@@ -672,7 +672,7 @@ or two fingers on its keys, to move it.
 | `layout` | `"us"` | The XKB layout of the keymap it types with. Characters it lacks, like é or €, are sent as text to the field instead. |
 | `preview` | `true` | Show the key under your finger above it, larger. Never shown in a password field. |
 | `swipe` | `true` | Swipe typing: draw a finger across a word's letters without lifting, and the word goes in when it lifts, with runners-up in the header to tap. Letters page only, never in a password field. |
-| `words` | `""` | The swipe word list: a file of lines `word frequency` (the frequency optional), commonest first. `""` is the English list the package builds (`assets/words/en.txt`, 40,000 words). |
+| `words` | `""` | The swipe word list: a file of lines `word frequency` (the frequency optional), commonest first. `""` is the English list that comes with the shell (`assets/words/en.txt`, 40,000 words). |
 
 ## sounds
 

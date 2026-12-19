@@ -302,8 +302,8 @@ Singleton {
                 // without lifting (never in a password field)
                 property bool swipe: true
                 // its word list, lines of "word frequency" (the frequency
-                // optional), commonest first; "" for the English one the
-                // package builds (assets/words/en.txt)
+                // optional), commonest first; "" for the English one that
+                // comes with the shell (assets/words/en.txt)
                 property string words: ""
             }
 
