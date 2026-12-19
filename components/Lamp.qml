@@ -19,6 +19,8 @@ Item {
     property bool hovered: mouse.containsMouse
     property real iconFill: 1
     property int iconSize: 17
+    // on the bar: flash in a small window of its own
+    property bool lift: false
 
     readonly property bool glowing: lit || Alarms.lampTest
     readonly property bool showLit: Alarms.lampTest || (lit && (!alarm || flash.phase))
@@ -29,47 +31,57 @@ Item {
     implicitWidth: Tokens.bar.inner - Tokens.s(3) * 2
     implicitHeight: Tokens.s(28)
 
-    Rectangle {
+    // on the bar (`lift`), a flashing lamp is drawn by a small window of
+    // its own, so each flash redraws that and not the screen (see Lift)
+    Lift {
         anchors.fill: parent
-        color: root.showLit ? Colours.lampFill(root.lampColour) : root.hovered ? Colours.plateRaised : "transparent"
-        border.color: root.showLit ? root.lampColour : root.hovered ? Colours.edgeStrong : "transparent"
-        border.width: 1
+        active: root.lift && flash.running
+        face: Component {
+            Item {
+                Rectangle {
+                    anchors.fill: parent
+                    color: root.showLit ? Colours.lampFill(root.lampColour) : root.hovered ? Colours.plateRaised : "transparent"
+                    border.color: root.showLit ? root.lampColour : root.hovered ? Colours.edgeStrong : "transparent"
+                    border.width: 1
 
-        // only while shown: hidden, they would still redraw the window. A
-        // flash is a hard switch, as an annunciator's is: a fade on each
-        // phase would turn a 2 Hz blink into ~20 full-window redraws a second
-        Behavior on color {
-            enabled: root.visible && !flash.running
-            CAnim { duration: Tokens.anim.fast }
+                    // only while shown: hidden, they would still redraw the window. A
+                    // flash is a hard switch, as an annunciator's is: a fade on each
+                    // phase would turn a 2 Hz blink into ~20 full-window redraws a second
+                    Behavior on color {
+                        enabled: root.visible && !flash.running
+                        CAnim { duration: Tokens.anim.fast }
+                    }
+                    Behavior on border.color {
+                        enabled: root.visible && !flash.running
+                        CAnim { duration: Tokens.anim.fast }
+                    }
+                }
+
+                Icon {
+                    anchors.centerIn: parent
+                    visible: root.icon.length > 0
+                    text: root.icon
+                    size: root.iconSize
+                    fill: root.iconFill
+                    color: root.glowing ? Qt.lighter(root.lampColour, 1.15) : root.colour
+                }
+
+                Txt {
+                    anchors.centerIn: parent
+                    visible: root.text.length > 0
+                    // never wider than the window: large text shrinks to fit
+                    width: Math.min(implicitWidth, root.width - Tokens.s(4))
+                    horizontalAlignment: Text.AlignHCenter
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 6
+                    text: root.text
+                    color: root.glowing ? Qt.lighter(root.lampColour, 1.2) : root.colour
+                    font.pixelSize: Tokens.font.tiny
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1
+                }
+            }
         }
-        Behavior on border.color {
-            enabled: root.visible && !flash.running
-            CAnim { duration: Tokens.anim.fast }
-        }
-    }
-
-    Icon {
-        anchors.centerIn: parent
-        visible: root.icon.length > 0
-        text: root.icon
-        size: root.iconSize
-        fill: root.iconFill
-        color: root.glowing ? Qt.lighter(root.lampColour, 1.15) : root.colour
-    }
-
-    Txt {
-        anchors.centerIn: parent
-        visible: root.text.length > 0
-        // never wider than the window: large text shrinks to fit
-        width: Math.min(implicitWidth, root.width - Tokens.s(4))
-        horizontalAlignment: Text.AlignHCenter
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 6
-        text: root.text
-        color: root.glowing ? Qt.lighter(root.lampColour, 1.2) : root.colour
-        font.pixelSize: Tokens.font.tiny
-        font.weight: Font.Bold
-        font.letterSpacing: 1
     }
 
     Timer {

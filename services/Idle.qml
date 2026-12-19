@@ -150,10 +150,10 @@ Singleton {
                 root.undim = Brightness.value;
                 const to = Math.max(0.01, root.dimLevel / 100);
                 if (Brightness.value > to)
-                    Brightness.set(to);
+                    Brightness.setQuietly(to);
             } else if (root.undim >= 0) {
                 // put back, unless someone moved it meanwhile
-                Brightness.set(root.undim);
+                Brightness.setQuietly(root.undim);
                 root.undim = -1;
             }
         }
@@ -186,7 +186,7 @@ Singleton {
     onEnabledChanged: if (!enabled) {
         counting = false;
         if (undim >= 0) {
-            Brightness.set(undim);
+            Brightness.setQuietly(undim);
             undim = -1;
         }
         setScreens(true);

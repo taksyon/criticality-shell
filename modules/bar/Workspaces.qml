@@ -617,46 +617,56 @@ Item {
             onRunningChanged: cell.flash = true
         }
 
-        HexCell {
+        // an urgent cell flashes in a small window of its own (see Lift)
+        Lift {
             anchors.fill: parent
-            hexSize: 0.92
-            color: cell.active ? Colours.alpha(cell.tone, 0.18) : cell.occupied ? Colours.alpha(cell.tone, 0.10) : "transparent"
-            borderColor: cell.urgent && !cell.flash ? Colours.surface2 : cell.spare ? Colours.alpha(cell.tone, 0.4) : cell.tone
-            borderWidth: cell.active ? 1.6 : 1.1
-            glow: cell.active ? Tokens.sf(7) : 0
-            glowStrength: 0.9
-            opacity: cell.elsewhere && !cell.active ? 0.6 : 1
+            active: cell.urgent
+            pad: Tokens.s(4)
+            face: Component {
+                Item {
+                    HexCell {
+                        anchors.fill: parent
+                        hexSize: 0.92
+                        color: cell.active ? Colours.alpha(cell.tone, 0.18) : cell.occupied ? Colours.alpha(cell.tone, 0.10) : "transparent"
+                        borderColor: cell.urgent && !cell.flash ? Colours.surface2 : cell.spare ? Colours.alpha(cell.tone, 0.4) : cell.tone
+                        borderWidth: cell.active ? 1.6 : 1.1
+                        glow: cell.active ? Tokens.sf(7) : 0
+                        glowStrength: 0.9
+                        opacity: cell.elsewhere && !cell.active ? 0.6 : 1
 
-            Behavior on borderWidth {
-                Anim { duration: Tokens.anim.fast }
-            }
-        }
+                        Behavior on borderWidth {
+                            Anim { duration: Tokens.anim.fast }
+                        }
+                    }
 
-        Txt {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: cell.occupied && Config.bar.workspaces.windowPips ? -Math.round(2 * root.cellSize / Tokens.s(34)) : 0
-            // special: the name's first two letters (SP, SY, S1), or + on the spare
-            text: cell.spare ? "+" : cell.isSpecial ? cell.specialName.slice(0, 2).toUpperCase() : cell.wsId
-            color: cell.active ? Colours.bright : cell.spare ? Colours.alpha(cell.tone, 0.6) : cell.isSpecial ? cell.tone : cell.occupied ? Colours.sky : Colours.engraving
-            font.pixelSize: Math.round((Tokens.font.small + 1) * root.cellSize / Tokens.s(34))
-            font.weight: Font.Bold
-        }
+                    Txt {
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: cell.occupied && Config.bar.workspaces.windowPips ? -Math.round(2 * root.cellSize / Tokens.s(34)) : 0
+                        // special: the name's first two letters (SP, SY, S1), or + on the spare
+                        text: cell.spare ? "+" : cell.isSpecial ? cell.specialName.slice(0, 2).toUpperCase() : cell.wsId
+                        color: cell.active ? Colours.bright : cell.spare ? Colours.alpha(cell.tone, 0.6) : cell.isSpecial ? cell.tone : cell.occupied ? Colours.sky : Colours.engraving
+                        font.pixelSize: Math.round((Tokens.font.small + 1) * root.cellSize / Tokens.s(34))
+                        font.weight: Font.Bold
+                    }
 
-        // a pip per window, like fuel pins
-        Row {
-            visible: cell.occupied && Config.bar.workspaces.windowPips
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: Math.round(Tokens.s(8) * root.cellSize / Tokens.s(34))
-            spacing: 2
+                    // a pip per window, like fuel pins
+                    Row {
+                        visible: cell.occupied && Config.bar.workspaces.windowPips
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: Math.round(Tokens.s(8) * root.cellSize / Tokens.s(34))
+                        spacing: 2
 
-            Repeater {
-                model: Math.min(3, cell.windows)
+                        Repeater {
+                            model: Math.min(3, cell.windows)
 
-                Rectangle {
-                    width: Tokens.s(3)
-                    height: 2
-                    color: cell.isSpecial ? cell.tone : cell.active ? Colours.accent : Colours.coolant
+                            Rectangle {
+                                width: Tokens.s(3)
+                                height: 2
+                                color: cell.isSpecial ? cell.tone : cell.active ? Colours.accent : Colours.coolant
+                            }
+                        }
+                    }
                 }
             }
         }

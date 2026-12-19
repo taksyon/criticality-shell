@@ -169,6 +169,9 @@ private:
         QColor colour;
         qreal width = 1; // picture pixels: a line's, or a text's height
         bool fill = false;
+        // a pen mark that is a closed figure with corners (a triangle, a
+        // star): its points the corners, the first again at the end
+        bool sharp = false;
         QString text;
         int number = 0;
     };
@@ -199,6 +202,8 @@ private:
     void setTyping(bool typing);
     // the pen stroke being drawn, as the shape it looks like (false: none)
     bool recognise();
+    // a closed stroke as a regular triangle or five-pointed star
+    bool figure(Mark &shape, QString &name) const;
 
     QString m_source;
     QString m_tool;

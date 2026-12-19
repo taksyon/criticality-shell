@@ -13,15 +13,21 @@ line of JSON, every occurrence whose day falls in a window of dates:
 `time` is "" for an all-day event; days and times are local. Repeats
 cover FREQ=DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY
 (weekly, and monthly as 2MO or -1FR), BYMONTHDAY and BYMONTH; EXDATE
-drops an occurrence and a RECURRENCE-ID event stands in for one. Time
-zones come from the system's zoneinfo; one it doesn't know is read as
-local time.
+drops an occurrence and a RECURRENCE-ID event stands in for one.
+
+Every time comes out as local wall-clock time: UTC ones (a trailing Z) and
+ones with a TZID are converted, floating ones (neither) are local as they
+stand. A TZID is looked up in the system's zoneinfo; one it doesn't know is
+tried as the file's own VTIMEZONE says (its X-LIC-LOCATION, else its
+standard offset), then as a Windows zone name (Outlook's "Eastern Standard
+Time"), and only then read as local time.
 
   calendar-sync.py --subs '[{"url": "https://..."}]' --cache DIR
                    --from 2026-10-01 --to 2027-12-31 [--offline]
 
-webcal:// is read as https://. A file path or file:// URL is read as is
-(for testing). Python's standard library only.
+webcal:// is read as https://. A file path (a leading ~ is home) or
+file:// URL is a local .ics file, read again at every sync. Python's
+standard library only.
 """
 
 import argparse
@@ -54,6 +60,7 @@ def fetch(url, cache, offline):
     if url.startswith("file://"):
         url = url[len("file://"):]
     if not re.match(r"^https?://", url):
+        url = os.path.expanduser(url)
         try:
             with open(url, encoding="utf-8", errors="replace") as f:
                 return f.read(), None
@@ -127,13 +134,94 @@ def unescape(s):
     return re.sub(r"\\(.)", lambda m: "\n" if m.group(1) in "nN" else m.group(1), s)
 
 
+# Outlook and Exchange name zones as Windows does: the commonest
+WINDOWS_ZONES = {
+    "UTC": "UTC", "GMT Standard Time": "Europe/London", "Greenwich Standard Time": "Atlantic/Reykjavik",
+    "W. Europe Standard Time": "Europe/Berlin", "Central Europe Standard Time": "Europe/Budapest",
+    "Central European Standard Time": "Europe/Warsaw", "Romance Standard Time": "Europe/Paris",
+    "E. Europe Standard Time": "Europe/Chisinau", "FLE Standard Time": "Europe/Kyiv",
+    "GTB Standard Time": "Europe/Bucharest", "Russian Standard Time": "Europe/Moscow",
+    "Turkey Standard Time": "Europe/Istanbul", "Israel Standard Time": "Asia/Jerusalem",
+    "South Africa Standard Time": "Africa/Johannesburg", "Arabian Standard Time": "Asia/Dubai",
+    "India Standard Time": "Asia/Kolkata", "China Standard Time": "Asia/Shanghai",
+    "Singapore Standard Time": "Asia/Singapore", "Tokyo Standard Time": "Asia/Tokyo",
+    "Korea Standard Time": "Asia/Seoul", "AUS Eastern Standard Time": "Australia/Sydney",
+    "E. Australia Standard Time": "Australia/Brisbane", "Cen. Australia Standard Time": "Australia/Adelaide",
+    "W. Australia Standard Time": "Australia/Perth", "New Zealand Standard Time": "Pacific/Auckland",
+    "Hawaiian Standard Time": "Pacific/Honolulu", "Alaskan Standard Time": "America/Anchorage",
+    "Pacific Standard Time": "America/Los_Angeles", "Mountain Standard Time": "America/Denver",
+    "US Mountain Standard Time": "America/Phoenix", "Central Standard Time": "America/Chicago",
+    "Canada Central Standard Time": "America/Regina", "Eastern Standard Time": "America/New_York",
+    "US Eastern Standard Time": "America/Indiana/Indianapolis", "Atlantic Standard Time": "America/Halifax",
+    "Newfoundland Standard Time": "America/St_Johns", "SA Pacific Standard Time": "America/Bogota",
+    "E. South America Standard Time": "America/Sao_Paulo", "Argentina Standard Time": "America/Argentina/Buenos_Aires",
+    "Central Standard Time (Mexico)": "America/Mexico_City",
+}
+# what the file being read says of its own zones: TZID -> tzinfo
+FILE_ZONES = {}
+
+
 def zone(tzid):
-    if not tzid or ZoneInfo is None:
+    if not tzid:
         return None
-    try:
-        return ZoneInfo(tzid.strip("/"))
-    except Exception:
+    if tzid in FILE_ZONES:
+        return FILE_ZONES[tzid]
+    if ZoneInfo is None:
         return None
+    for name in (tzid.strip("/"), WINDOWS_ZONES.get(tzid, "")):
+        if name:
+            try:
+                return ZoneInfo(name)
+            except Exception:
+                pass
+    return None
+
+
+def offset(v):
+    m = re.fullmatch(r"([+-])(\d{2})(\d{2})(\d{2})?", v.strip())
+    if not m:
+        return None
+    secs = int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4) or 0)
+    return dt.timezone(dt.timedelta(seconds=-secs if m.group(1) == "-" else secs))
+
+
+def file_zones(text):
+    """The VTIMEZONEs whose TZID the system doesn't know, as best they can
+    be had: the place they name, else their standard offset all year."""
+    FILE_ZONES.clear()
+    tzid = place = std = None
+    part = ""
+    inside = False
+    for line in unfold(text):
+        p = parse_line(line)
+        if not p:
+            continue
+        name, _, value = p
+        if name == "BEGIN" and value.upper() == "VTIMEZONE":
+            inside, tzid, place, std = True, None, None, None
+        elif not inside:
+            continue
+        elif name == "BEGIN":
+            part = value.upper()
+        elif name == "TZID":
+            tzid = value
+        elif name == "X-LIC-LOCATION":
+            place = value
+        elif name == "TZOFFSETTO" and part == "STANDARD":
+            std = offset(value)
+        elif name == "END" and value.upper() == "VTIMEZONE":
+            inside = False
+            if tzid and zone(tzid) is None:
+                tz = None
+                if place and ZoneInfo is not None:
+                    try:
+                        tz = ZoneInfo(place)
+                    except Exception:
+                        tz = None
+                if tz is None:
+                    tz = std
+                if tz is not None:
+                    FILE_ZONES[tzid] = tz
 
 
 def parse_dt(value, params):
@@ -363,6 +451,7 @@ def duration(v):
 
 
 def expand(text, lo, hi, sub):
+    file_zones(text)
     evs = events(text)
     # a RECURRENCE-ID event replaces one occurrence of its series
     moved = {}

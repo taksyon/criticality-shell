@@ -82,6 +82,9 @@ Item {
         enabled: root.showBrightness
 
         function onRawChanged(): void {
+            // the idle dimmer's own change is not one to show
+            if (Brightness.hushed)
+                return;
             root.changed();
         }
     }

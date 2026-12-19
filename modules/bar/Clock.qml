@@ -38,95 +38,103 @@ Item {
         y: Tokens.s(8)
         spacing: 2
 
-        // the digits, lit behind their own glass
-        Display {
+        // the digits, lit behind their own glass. They tick, so the glass
+        // is drawn by a small window of its own (see Lift): a second going
+        // by redraws that and not the screen
+        Lift {
             id: glass
 
             anchors.horizontalCenter: parent.horizontalCenter
             width: Tokens.bar.inner - Tokens.s(5) * 2
-            padX: 2
-            padY: Tokens.s(5)
-            cut: Tokens.s(3)
+            height: implicitHeight
+            active: true
+            face: Component {
+                Display {
+                    padX: 2
+                    padY: Tokens.s(5)
+                    cut: Tokens.s(3)
 
-            // wide: one line, the digits scaled down to fit across
-            // (out of the glass's measure while hidden: it sizes to its children)
-            Row {
-                visible: root.wide
-                height: visible ? implicitHeight : 0
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Tokens.s(3)
-                readonly property real room: glass.width - glass.padX * 2
-                // the line at full height, then fitted
-                readonly property real natural: hhmmFull.implicitWidth + (secs.visible ? secsFull.implicitWidth + spacing : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(24) + spacing)
-                readonly property real fit: Math.min(1, room / Math.max(1, natural))
+                    // wide: one line, the digits scaled down to fit across
+                    // (out of the glass's measure while hidden: it sizes to its children)
+                    Row {
+                        visible: root.wide
+                        height: visible ? implicitHeight : 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Tokens.s(3)
+                        readonly property real room: glass.width - 2 * 2
+                        // the line at full height, then fitted
+                        readonly property real natural: hhmmFull.implicitWidth + (secs.visible ? secsFull.implicitWidth + spacing : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(24) + spacing)
+                        readonly property real fit: Math.min(1, room / Math.max(1, natural))
 
-                SevenSegment {
-                    id: hhmm
+                        SevenSegment {
+                            id: hhmm
 
-                    height: Math.round(Tokens.s(27) * parent.fit)
-                    width: implicitWidth
-                    text: Alarms.lampTest ? "88:88" : Time.hours + ":" + Time.minutes
-                    color: Colours.displayAccent
-                    glow: Tokens.sf(7) * parent.fit
-                }
-                SevenSegment {
-                    id: secs
+                            height: Math.round(Tokens.s(27) * parent.fit)
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88:88" : Time.hours + ":" + Time.minutes
+                            color: Colours.displayAccent
+                            glow: Tokens.sf(7) * parent.fit
+                        }
+                        SevenSegment {
+                            id: secs
 
-                    visible: Config.bar.clock.showSeconds
-                    anchors.bottom: hhmm.bottom
-                    height: Math.round(Tokens.s(16) * parent.fit)
-                    width: implicitWidth
-                    text: Alarms.lampTest ? "88" : Time.seconds
-                    color: Colours.displayHazard
-                    glow: Tokens.sf(5) * parent.fit
-                }
-                FitTxt {
-                    visible: !Config.bar.clock.twentyFourHour
-                    anchors.bottom: hhmm.bottom
-                    text: Time.amPm
-                    label: true
-                    color: Colours.displayHazard
-                    room: Tokens.s(24)
-                }
-            }
-            Column {
-                visible: !root.wide
-                height: visible ? implicitHeight : 0
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 2
+                            visible: Config.bar.clock.showSeconds
+                            anchors.bottom: hhmm.bottom
+                            height: Math.round(Tokens.s(16) * parent.fit)
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88" : Time.seconds
+                            color: Colours.displayHazard
+                            glow: Tokens.sf(5) * parent.fit
+                        }
+                        FitTxt {
+                            visible: !Config.bar.clock.twentyFourHour
+                            anchors.bottom: hhmm.bottom
+                            text: Time.amPm
+                            label: true
+                            color: Colours.displayHazard
+                            room: Tokens.s(24)
+                        }
+                    }
+                    Column {
+                        visible: !root.wide
+                        height: visible ? implicitHeight : 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 2
 
-                SevenSegment {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    height: Tokens.s(27)
-                    width: implicitWidth
-                    text: Alarms.lampTest ? "88" : Time.hours
-                    color: Colours.displayAccent
-                    glow: Tokens.sf(7)
-                }
-                SevenSegment {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    height: Tokens.s(27)
-                    width: implicitWidth
-                    text: Alarms.lampTest ? "88" : Time.minutes
-                    color: Colours.displayAccent
-                    glow: Tokens.sf(7)
-                }
-                SevenSegment {
-                    visible: Config.bar.clock.showSeconds
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    height: Tokens.s(16)
-                    width: implicitWidth
-                    text: Alarms.lampTest ? "88" : Time.seconds
-                    color: Colours.displayHazard
-                    glow: Tokens.sf(5)
-                }
-                FitTxt {
-                    visible: !Config.bar.clock.twentyFourHour
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Time.amPm
-                    label: true
-                    color: Colours.displayHazard
-                    room: glass.width - glass.padX * 2
+                        SevenSegment {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            height: Tokens.s(27)
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88" : Time.hours
+                            color: Colours.displayAccent
+                            glow: Tokens.sf(7)
+                        }
+                        SevenSegment {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            height: Tokens.s(27)
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88" : Time.minutes
+                            color: Colours.displayAccent
+                            glow: Tokens.sf(7)
+                        }
+                        SevenSegment {
+                            visible: Config.bar.clock.showSeconds
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            height: Tokens.s(16)
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88" : Time.seconds
+                            color: Colours.displayHazard
+                            glow: Tokens.sf(5)
+                        }
+                        FitTxt {
+                            visible: !Config.bar.clock.twentyFourHour
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: Time.amPm
+                            label: true
+                            color: Colours.displayHazard
+                            room: glass.width - 2 * 2
+                        }
+                    }
                 }
             }
         }

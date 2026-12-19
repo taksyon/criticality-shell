@@ -447,5 +447,6 @@ Item {
         width: root.lampSide
         height: root.lampHeight
         iconSize: root.lampIcon
+        lift: true
     }
 }

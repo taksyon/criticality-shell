@@ -551,7 +551,7 @@ QtObject {
                                 f("records", "calendar.subscriptions", [], "Subscriptions", "Read-only ICS feeds shown beside your own entries: a name, the feed's URL and the colour its entries take. webcal:// is read as https://; CalDAV through its ICS export URL.", {
                                     columns: [
                                         { k: "name", l: "Name", hint: "Work" },
-                                        { k: "url", l: "URL", hint: "https://… .ics" },
+                                        { k: "url", l: "URL or file", hint: "https://… .ics or ~/file.ics" },
                                         { k: "colour", l: "Colour", kind: "colour", hint: "#4fd8c4" }
                                     ]
                                 }),
@@ -924,7 +924,7 @@ QtObject {
                                 tx("screenshot.directory", "", "Directory", "Where shots are saved. Empty: Screenshots/ in the XDG pictures directory. Takes a leading ~.", "Pictures/Screenshots"),
                                 ck("screenshot.autoSave", false, "Save every shot", "Every shot is saved as soon as it's taken. Off: shots are kept in memory until you save one from the preview."),
                                 tx("screenshot.textLanguages", "eng", "Text grab languages", "For tesseract's -l: eng, eng+deu, ... (each needs its tesseract language data)."),
-                                ck("screenshot.smartShapes", true, "Smart shapes", "In the editor, a pen stroke held still at its end becomes the straight line, arrow, rectangle or ellipse it was drawn as."),
+                                ck("screenshot.smartShapes", true, "Smart shapes", "In the editor, a pen stroke held still at its end becomes the line, arrow (straight or curved), rectangle, ellipse, triangle or star it was drawn as."),
                                 ls("screenshot.editor", [], "Outside editor", "Run by Shift+E in the preview. {file} is the shot, {dir} the directory above; without a {file} the shot's path is appended. Empty for none.", {
                                     hint: "argument"
                                 })

@@ -64,7 +64,7 @@ The sections:
 | `transparency` | `0` | See-through panels, in every scheme. `0` is solid; `0.3` lets 30% of what's behind show through the frame, the bar, the drawers, popouts and menus, and the panels on them (at most `0.9`). Display windows (clocks, counters, chart traces) and instrument faces stay solid, so readouts stay legible. Hyprland blurs what shows through unless `blur` is off. |
 | `blur` | `true` | While `transparency` is above `0`, Hyprland blurs what shows through the shell (frosted glass). The shell sets the layer rule itself over `hyprctl eval`, and again after each config reload, so this needs Hyprland's Lua config (0.57+). Blur costs GPU time; `false` leaves the panels clear. With a `hyprland.conf`, it does nothing: add `layerrule = blur, criticality-shell` and `layerrule = ignorealpha 0.05, criticality-shell` yourself. |
 | `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
-| `ambientFps` | `20` | The most frames per second for motion that never stops: the bar's core and the battery's charging sweep. Each frame redraws the whole screen-sized frame window, so this motion accounts for most of the shell's CPU use at idle. The rate follows the load: 5 a second while the machine idles and the core's rings only creep, up to this figure as they speed up (and while the battery's charging sweep runs). `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
+| `ambientFps` | `20` | The most frames per second for motion that never stops: the bar's core and the battery's charging sweep. Both are drawn in small windows of their own over the bar, so a frame redraws those few pixels and not the whole screen; even so this motion accounts for most of the shell's CPU use at idle. The rate follows the load: 5 a second while the machine idles and the core's rings only creep, up to this figure as they speed up (and while the battery's charging sweep runs). `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
 
 ## scroll
 
@@ -441,7 +441,7 @@ The screenshot tool and its preview window.
 | `autoSave` | `false` | Save every shot to `directory` as soon as it's taken. With `false`, shots stay in a temporary folder until you save one from the preview. |
 | `editor` | `[]` | An outside editor, run by Shift+E in the preview (the EDIT key itself brings out the built-in tools). It gets the shot with whatever marks are on it. `{file}` becomes the shot's path and `{dir}` becomes `directory` (created if need be). Without a `{file}`, the shot's path is appended to the end. `[]` for none. For satty: `["satty", "--filename", "{file}", "--output-filename", "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]` (satty is no longer part of the Nix package: install it yourself). |
 | `textLanguages` | `"eng"` | The languages the text grab (OCR, on the tool rack or `criticality:screenshotText`) reads, in tesseract's `-l` form: `"eng+deu"` for English and German. Each needs tesseract's language data; the Nix package brings English only, and a `tesseract` earlier on your `PATH` is used instead of its own. |
-| `smartShapes` | `true` | In the editor, a pen stroke held still for half a second at its end becomes the straight line, arrow, rectangle or ellipse it was drawn as. |
+| `smartShapes` | `true` | In the editor, a pen stroke held still for half a second at its end becomes the straight line, arrow (straight or curved), rectangle, ellipse, equilateral triangle or five-pointed star it was drawn as. |
 
 ## controls
 
@@ -566,7 +566,7 @@ toggle`), with entries and their reminders. Entries are kept in
 | `enabled` | `true` | `false` leaves it out: no key on the month panels, the shortcut and IPC do nothing, and no reminders. |
 | `size` | `0.5` | The share of the screen's area it takes, 0.2 to 0.9. |
 | `reminders` | `true` | Send a notification when an entry's reminder falls due. `false` keeps the entries and says nothing. |
-| `subscriptions` | `[]` | Read-only ICS feeds shown beside your entries: `{ "name", "url", "colour" }` each. `webcal://` is read as `https://`; CalDAV through its ICS export URL. Fetched with curl and cached in `$XDG_CACHE_HOME/criticality/calendar`. They never remind and can't be edited. |
+| `subscriptions` | `[]` | Read-only calendars shown beside your entries: `{ "name", "url", "colour" }` each. The `url` is a feed's (`webcal://` is read as `https://`; CalDAV through its ICS export URL) or an `.ics` file's path (`~` is home), read again at every refresh. The calendar's import key (`I`) adds and drops them. Times are converted to local time. Fetched with curl and cached in `$XDG_CACHE_HOME/criticality/calendar`. They never remind and can't be edited. |
 | `refresh` | `30` | Minutes between fetches of the subscriptions (5 at the least). |
 
 ## clock

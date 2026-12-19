@@ -36,6 +36,12 @@ can work with it standing there. Press the key again, click the panel's bar
 item or open another panel with a click to let it go (`crit-shell ipc call
 bar close` does too).
 
+What flashes or ticks on the bar is drawn in a small window of its own while
+it does: a flashing lamp, the clock's digits, the battery while it charges
+or runs low, an urgent workspace, the ring round the armed SCRAM. The bar
+is part of one screen-sized window, and a flash there would have the whole
+screen put together again each time; this way only those few pixels are.
+
 ### The reactor metaphor
 
 | On the panel | Is really |
@@ -444,7 +450,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // the full calendar, out of the dashboard's month
     "size": 0.5,                // the share of the screen's area it takes
     "reminders": true,          // notify when an entry's reminder falls due
-    "subscriptions": [],        // read-only ICS feeds: [{ "name": "Work", "url": "https://…/basic.ics", "colour": "#4fd8c4" }]; webcal:// works
+    "subscriptions": [],        // read-only calendars: [{ "name": "Work", "url": "https://…/basic.ics", "colour": "#4fd8c4" }]; webcal:// and an .ics file's path work
     "refresh": 30               // minutes between fetches of the subscriptions
   },
   "clock": {
@@ -916,7 +922,8 @@ there. An entry has a title, a time (`14:30`, `2pm`; none for all day), a
 repeat (once, daily, weekly, monthly, yearly) and a reminder (on time, 10
 minutes, an hour or a day ahead, or none). Arrows move the day, PgUp/PgDn
 or the wheel the month, T comes back to today, Escape puts away the form,
-then the calendar.
+then the calendar. I turns the right side to the subscribed calendars
+([below](#other-calendars-a-url-or-an-ics-file)).
 
 A reminder is a desktop notification, so it pops up and stays in the event
 log. A click on it opens the calendar on that day, with the entry lit for
@@ -927,6 +934,68 @@ and can be logged from a script:
 
 ```sh
 crit-shell ipc call calendar add 2026-12-18 14:30 "Dentist"   # or today, tomorrow; "" for all day
+```
+
+#### Other calendars: a URL or an .ics file
+
+The calendar can show other calendars beside your own entries: a phone's,
+a work one, public holidays, a file a script writes. They are read-only:
+their events show in the calendar's colour with READ-ONLY beside them,
+can't be changed here, and never remind.
+
+To add one:
+
+1. Open the calendar and press the **import key** (the calendar with a
+   plus, left of TODAY), or press `I`. The right side turns to the
+   subscribed calendars, with a form under them.
+2. **NAME**: what to call it (it shows beside each of its events).
+3. **FROM**: where it comes from, one of
+   - a feed's address: `https://…/basic.ics` or `webcal://…` (read as
+     https). It is fetched again every `calendar.refresh` minutes (30),
+     and a copy is kept, so it still shows offline;
+   - an `.ics` file's path: `/home/you/cal.ics` or `~/cal.ics`. The file
+     is read where it is, again at every refresh, so a changed file shows
+     without importing it again. It isn't copied: move or delete it and
+     its events go.
+4. Pick a **colour** and press SUBSCRIBE (or Enter in FROM). Its events
+   appear within a few seconds. The form stays for another; DONE, the
+   import key or Escape goes back to the day.
+
+Each subscribed calendar is listed there with FEED or FILE and its
+address. One that couldn't be fetched or read is outlined red and says why
+(`HTTP 404`, `No such file`, …). The bin key beside one drops it: its
+events go, your own entries are untouched.
+
+Where the address comes from:
+
+- **iCloud**: Calendar app, the (i) beside a calendar, Public Calendar on,
+  Share Link: a `webcal://` address.
+- **Google Calendar**: the calendar's Settings, "Secret address in iCal
+  format" (private) or "Public address in iCal format".
+- **Outlook / Microsoft 365**: Settings, Calendar, Shared calendars,
+  Publish a calendar, the ICS link.
+- **Nextcloud and other CalDAV**: the calendar's share menu, the
+  subscription (export) link ending in `?export`.
+- **A downloaded file** (an invitation, a timetable, a holidays file):
+  keep it somewhere it can stay and give its path.
+
+Times are shown in your local time zone whatever the calendar uses: UTC
+times (ending in `Z`) and times in a named zone are converted, daylight
+saving included; a time with no zone at all is taken as local. Zones named
+the Windows way by Outlook ("Eastern Standard Time") are understood, and a
+zone only the file itself defines is read from its definition. Repeats
+(daily, weekly, monthly, yearly, with their exceptions) are followed from
+two months back to about fifteen months ahead.
+
+The list is `calendar.subscriptions` in shell.json, which the form writes
+for you; Settings has the same list (Calendar, Subscriptions), with the
+URL field taking a file's path too:
+
+```jsonc
+"subscriptions": [
+  { "name": "Work", "url": "https://example.org/work.ics", "colour": "#4fd8c4" },
+  { "name": "Moon", "url": "~/calendars/moon.ics", "colour": "#c8ced6" }
+]
 ```
 
 ### Terminal tray
@@ -1027,7 +1096,9 @@ every screen and counts `idle.warning` seconds away, ticking for the last
 five: any key, any movement, or its ACKNOWLEDGE key stops it, the way a
 train driver's vigilance device wants a hand on it. Keep-awake holds the
 whole thing off, and so do idle inhibitors (a playing video). Turn
-hypridle's own timeouts off when turning this on, or both act.
+hypridle's own timeouts off when turning this on, or both act. The dimming
+and the brightness coming back are the shell's own doing, so the level panel
+stays in for them.
 
 One shell.json can serve several machines: `idle.hosts` names a host and
 the keys that differ there, and the rest stay as written above it.
@@ -2191,9 +2262,20 @@ clean shape it was drawn as, in the pen's colour and weight.
 - A straight stroke with a head scribbled at its end (out, then a short
   back-and-forth round the tip, all in one stroke) becomes an arrow pointing
   at the tip.
-- A loop that ends near where it began becomes an ellipse or a rectangle,
-  whichever its outline keeps closer to; one nearly as wide as it is tall
-  becomes a circle or a square. Rectangles come out upright, not tilted.
+- The same with the shaft drawn as one even bend becomes a curved arrow: it
+  runs through the middle of the stroke, and its head lies along the curve's
+  end. An S or a wavy shaft is no bend and stays as drawn. With the select
+  tool, dragging an end keeps the bend.
+- A loop that ends near where it began, with three corners, becomes a
+  triangle. It is always equilateral, as large as the one drawn and turned
+  the way it was drawn (a point straight up, down or sideways if it was
+  within 10° of it).
+- A five-pointed star becomes a regular one, upright if it was nearly so.
+  Draw it either way: in one line through itself (five sharp corners) or
+  round its outline (ten).
+- Any other loop becomes an ellipse or a rectangle, whichever its outline
+  keeps closer to; one nearly as wide as it is tall becomes a circle or a
+  square. Rectangles come out upright, not tilted.
 
 Anything else stays as drawn, and so does a stroke let go without the hold.
 The shape is a mark like one from its own tool: the select tool moves and

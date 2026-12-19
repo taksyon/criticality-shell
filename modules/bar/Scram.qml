@@ -125,27 +125,33 @@ Item {
             Anim { duration: Tokens.anim.fast }
         }
 
-        // armed: a pulsing ring (only runs while the guard is up)
-        Rectangle {
-            id: glow
-
-            property real pulse: 0.6
-
+        // armed: a pulsing ring, while the guard is up. It never stops
+        // moving, so a small window of its own draws it (see Lift)
+        Lift {
             anchors.fill: parent
             anchors.margins: -Math.max(2, Math.round(root.w * 0.04))
-            radius: width / 2
-            color: "transparent"
             visible: root.open
-            border.color: Colours.alpha(Colours.accent, pulse)
-            border.width: Math.max(1, Math.round(root.w * 0.035))
+            active: root.open && root.progress === 0 && !press.pressed
+            face: Component {
+                Rectangle {
+                    id: glow
 
-            SequentialAnimation on pulse {
-                loops: Animation.Infinite
-                // only while the guard is actually on screen
-                running: root.open && root.progress === 0 && glow.visible && (QsWindow.window?.visible ?? false)
+                    property real pulse: 0.6
 
-                NumberAnimation { to: 0.15; duration: 400 }
-                NumberAnimation { to: 0.85; duration: 400 }
+                    radius: width / 2
+                    color: "transparent"
+                    border.color: Colours.alpha(Colours.accent, pulse)
+                    border.width: Math.max(1, Math.round(root.w * 0.035))
+
+                    SequentialAnimation on pulse {
+                        loops: Animation.Infinite
+                        // only while the guard is actually on screen
+                        running: root.open && root.progress === 0 && (glow.QsWindow.window?.visible ?? false)
+
+                        NumberAnimation { to: 0.15; duration: 400 }
+                        NumberAnimation { to: 0.85; duration: 400 }
+                    }
+                }
             }
         }
 

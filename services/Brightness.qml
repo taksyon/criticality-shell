@@ -49,6 +49,24 @@ Singleton {
 
     property int pending: -1
 
+    // a change nobody asked for by hand (the idle dimmer): the level panel
+    // stays in while this holds. The file catches up a moment after the
+    // set, so it holds a little past it.
+    property bool hushed: false
+
+    function setQuietly(v: real): void {
+        hushed = true;
+        unhush.restart();
+        set(v);
+    }
+
+    Timer {
+        id: unhush
+
+        interval: 1500
+        onTriggered: root.hushed = false
+    }
+
     // a drag sets it many times a second: send at most one every 40 ms
     Timer {
         id: coalesce

@@ -20,7 +20,9 @@ import qs.config
 // their repeats, and hands back every occurrence from two months back to
 // a year and a bit ahead. It runs at start, every calendar.refresh
 // minutes, and from the cache at midnight to move the window on; with no
-// subscriptions it never runs at all.
+// subscriptions it never runs at all. A "url" can also be an .ics file's
+// path (a leading ~ is home), read again at every sync. subscribe() and
+// unsubscribe() change the list in shell.json (the calendar's IMPORT).
 //
 // Agenda merges what is here into its own entries. They come marked
 // readOnly, with the feed's name and colour, and never remind.
@@ -41,6 +43,75 @@ Singleton {
 
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/criticality/calendar"
     readonly property string helper: Quickshell.shellDir + "/services/calendar-sync.py"
+
+    // ---- adding and dropping subscriptions (the calendar's IMPORT) ------
+    // shell.json is read, given the one change and written back whole, as
+    // the settings window does it: the other keys stay as they were.
+    // Returns "" or why not.
+    function editSubscriptions(change: var): string {
+        cfg.reload();
+        let doc;
+        try {
+            const text = cfg.text();
+            doc = text.trim() ? JSON.parse(text) : {};
+        } catch (err) {
+            return "shell.json isn't JSON: " + err;
+        }
+        if (doc === null || typeof doc !== "object" || Array.isArray(doc))
+            return "shell.json isn't a JSON object";
+        if (doc.calendar === null || typeof doc.calendar !== "object" || Array.isArray(doc.calendar))
+            doc.calendar = {};
+        const list = Array.isArray(doc.calendar.subscriptions) ? doc.calendar.subscriptions.slice() : [];
+        const why = change(list);
+        if (why)
+            return why;
+        doc.calendar.subscriptions = list;
+        cfg.setText(JSON.stringify(doc, null, 4) + "\n");
+        return "";
+    }
+
+    // a feed's URL (https, http, webcal) or an .ics file's path
+    function subscribe(name: string, from: string, colour: string): string {
+        let url = from.trim();
+        if (!url)
+            return "NEEDS A URL OR A FILE";
+        if (url.startsWith("file://"))
+            url = url.slice(7);
+        if (!/^(https?|webcal):\/\//i.test(url) && !url.startsWith("/") && !url.startsWith("~"))
+            return "A URL (HTTPS://, WEBCAL://) OR A PATH (/…, ~/…)";
+        return editSubscriptions(list => {
+            if (list.some(s => String(s?.url ?? "").trim() === url))
+                return "ALREADY SUBSCRIBED";
+            list.push({
+                name: name.trim() || "Calendar",
+                url: url,
+                colour: colour
+            });
+            return "";
+        });
+    }
+
+    function unsubscribe(url: string): string {
+        return editSubscriptions(list => {
+            const i = list.findIndex(s => String(s?.url ?? "").trim() === url);
+            if (i < 0)
+                return "NOT SUBSCRIBED";
+            list.splice(i, 1);
+            return "";
+        });
+    }
+
+    FileView {
+        id: cfg
+
+        path: Config.path
+        blockLoading: true
+        printErrors: false
+        onSaveFailed: err => {
+            Logger.warn("calendar", `couldn't write ${Config.path}: ${FileViewError.toString(err)}`);
+            Toasts.show("Subscription not saved", "shell.json can't be written: " + FileViewError.toString(err), "event_busy", "error", -1);
+        }
+    }
 
     // a day's subscribed events
     function on(k: string): var {

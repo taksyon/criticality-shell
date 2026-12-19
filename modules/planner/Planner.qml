@@ -19,6 +19,11 @@ import qs.components
 // another day moves the entry to it. Arrows move the day, PgUp/PgDn or the
 // wheel the month, T comes back to today, Escape puts the form away, then
 // the calendar. The entries and their reminders are Agenda's.
+//
+// IMPORT (or I) turns the right side to the subscribed calendars: the ones
+// there are, each with a key to drop it and what went wrong if it didn't
+// fetch, and a form for another: a name, a feed's URL or an .ics file's
+// path, and a colour. CalendarSync keeps them in shell.json.
 Item {
     id: root
 
@@ -67,6 +72,39 @@ Item {
     property int lastRemind: 10
     property string fault: ""
 
+    // the right side turned to the subscribed calendars
+    property bool importing: false
+    readonly property var inks: ["#4fd8c4", "#5fa8ff", "#a98bff", "#ffb454", "#ff6b6b", "#7bd88f", "#c8ced6"]
+    property int ink: 0
+
+    function beginImport(): void {
+        editing = "";
+        fault = "";
+        importing = true;
+        ink = CalendarSync.subscriptions.length % inks.length;
+        subName.text = "";
+        subFrom.text = "";
+        subName.input.forceActiveFocus();
+    }
+    function endImport(): void {
+        importing = false;
+        fault = "";
+        keys.forceActiveFocus();
+    }
+    function commitImport(): void {
+        const why = CalendarSync.subscribe(subName.text, subFrom.text, inks[ink]);
+        if (why) {
+            fault = why;
+            subFrom.input.forceActiveFocus();
+            return;
+        }
+        fault = "";
+        subName.text = "";
+        subFrom.text = "";
+        ink = (ink + 1) % inks.length;
+        subName.input.forceActiveFocus();
+    }
+
     function place(): void {
         const it = originItem;
         if (it) {
@@ -98,6 +136,7 @@ Item {
         if (!isOpen)
             return;
         editing = "";
+        importing = false;
         fault = "";
         place();
         isOpen = false;
@@ -134,6 +173,7 @@ Item {
     }
 
     function begin(id: string): void {
+        importing = false;
         const e = id ? Agenda.find(id) : null;
         editing = e ? id : "new";
         formKey = e ? e.date : selKey;
@@ -342,16 +382,30 @@ Item {
                     Txt {
                         anchors.left: yearName.right
                         anchors.leftMargin: Tokens.s(18)
-                        anchors.right: todayKey.left
+                        anchors.right: importKey.left
                         anchors.rightMargin: Tokens.s(12)
                         height: Tokens.s(34)
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideLeft
-                        text: "ARROWS DAY · PGUP PGDN MONTH · N NEW · ESC"
+                        text: "ARROWS DAY · PGUP PGDN MONTH · N NEW · I IMPORT · ESC"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                         font.letterSpacing: 1.2
+                    }
+                    // the subscribed calendars: feeds and .ics files
+                    Key {
+                        id: importKey
+
+                        anchors.right: todayKey.left
+                        anchors.rightMargin: Tokens.s(8)
+                        width: Tokens.s(44)
+                        height: Tokens.s(36)
+                        icon: "calendar_add_on"
+                        latch: true
+                        lit: root.importing
+                        lamp: Colours.coolant
+                        onClicked: root.importing ? root.endImport() : root.beginImport()
                     }
                     Key {
                         id: todayKey
@@ -586,7 +640,7 @@ Item {
                         id: listTitle
 
                         y: dayGlass.height + Tokens.s(12)
-                        text: root.dayEntries.length === 0 ? "NOTHING LOGGED" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES"
+                        text: root.importing ? (CalendarSync.subscriptions.length === 0 ? "NO SUBSCRIBED CALENDARS" : CalendarSync.subscriptions.length === 1 ? "1 SUBSCRIBED CALENDAR" : CalendarSync.subscriptions.length + " SUBSCRIBED CALENDARS") + (CalendarSync.busy ? "  ·  FETCHING" : "") : root.dayEntries.length === 0 ? "NOTHING LOGGED" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -598,6 +652,7 @@ Item {
                         y: listTitle.y + listTitle.height + Tokens.s(8)
                         width: parent.width
                         height: form.y - y - Tokens.s(12)
+                        visible: !root.importing
                         contentHeight: rows.height
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -687,17 +742,208 @@ Item {
                         }
                     }
 
+                    // the subscribed calendars, in place of the day's entries
+                    Flickable {
+                        id: subsList
+
+                        y: list.y
+                        width: parent.width
+                        height: form.y - y - Tokens.s(12)
+                        visible: root.importing
+                        contentHeight: subRows.height
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        Column {
+                            id: subRows
+
+                            width: parent.width
+                            spacing: Tokens.s(4)
+
+                            Repeater {
+                                model: CalendarSync.subscriptions
+
+                                Item {
+                                    id: sub
+
+                                    required property var modelData
+                                    required property int index
+                                    readonly property string url: String(modelData.url ?? "").trim()
+                                    readonly property string error: CalendarSync.errors[index] ?? ""
+
+                                    width: subRows.width
+                                    height: Tokens.s(44)
+
+                                    CutBox {
+                                        anchors.fill: parent
+                                        tr: Tokens.s(8)
+                                        color: Colours.plateRaised
+                                        borderColor: sub.error ? Colours.accent : Colours.edge
+                                    }
+                                    Rectangle {
+                                        x: 1
+                                        y: 1
+                                        width: Tokens.s(3)
+                                        height: parent.height - 2
+                                        color: String(sub.modelData.colour ?? "") || Colours.coolant
+                                    }
+                                    Txt {
+                                        x: Tokens.s(14)
+                                        y: Tokens.s(5)
+                                        width: parent.width - Tokens.s(14) - Tokens.s(44)
+                                        elide: Text.ElideRight
+                                        text: String(sub.modelData.name ?? "") || "Subscribed"
+                                        color: Colours.bright
+                                        font.pixelSize: Tokens.font.body
+                                    }
+                                    Txt {
+                                        x: Tokens.s(14)
+                                        y: Tokens.s(25)
+                                        width: parent.width - Tokens.s(14) - Tokens.s(44)
+                                        elide: Text.ElideMiddle
+                                        // what went wrong, else where it comes from
+                                        text: sub.error ? sub.error.toUpperCase() : (/^(https?|webcal):/i.test(sub.url) ? "FEED" : "FILE") + "  ·  " + sub.url.replace(/^(https?|webcal):\/\//i, "")
+                                        label: true
+                                        color: sub.error ? Colours.accent : Colours.label
+                                        font.pixelSize: Tokens.font.tiny
+                                        font.letterSpacing: 1
+                                    }
+                                    Key {
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: Tokens.s(8)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Tokens.s(30)
+                                        height: Tokens.s(30)
+                                        cut: Tokens.s(4)
+                                        icon: "delete"
+                                        iconSize: 16
+                                        lamp: Colours.accent
+                                        onClicked: {
+                                            const why = CalendarSync.unsubscribe(sub.url);
+                                            if (why)
+                                                root.fault = why;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Coast {
+                            target: subsList
+                        }
+                    }
+
                     Item {
                         id: form
 
                         y: parent.height - height
                         width: parent.width
-                        height: root.editing === "" ? newKey.height : fields.height
+                        height: root.importing ? subFields.height : root.editing === "" ? newKey.height : fields.height
+
+                        // another calendar: a name, where it comes from, a colour
+                        Column {
+                            id: subFields
+
+                            visible: root.importing
+                            width: parent.width
+                            spacing: Tokens.s(8)
+
+                            Divider {
+                                width: parent.width
+                            }
+                            Txt {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: "SUBSCRIBE  ·  URL OR .ICS FILE"
+                                label: true
+                                color: Colours.hazard
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Entry {
+                                id: subName
+
+                                width: parent.width
+                                prompt: "NAME ▸"
+                                hint: "WORK"
+                                next: subFrom.input
+                                onAccepted: subFrom.input.forceActiveFocus()
+                                onCancelled: root.endImport()
+                            }
+                            Entry {
+                                id: subFrom
+
+                                width: parent.width
+                                prompt: "FROM ▸"
+                                hint: "HTTPS://… OR ~/FILE.ICS"
+                                limit: 2000
+                                next: subName.input
+                                onAccepted: root.commitImport()
+                                onCancelled: root.endImport()
+                            }
+                            Txt {
+                                visible: root.fault !== ""
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                text: root.fault
+                                label: true
+                                color: Colours.accent
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            // the colour its entries take
+                            Row {
+                                spacing: Tokens.s(6)
+
+                                Repeater {
+                                    model: root.inks
+
+                                    Rectangle {
+                                        id: swatch
+
+                                        required property string modelData
+                                        required property int index
+
+                                        width: (subFields.width - Tokens.s(6) * (root.inks.length - 1)) / root.inks.length
+                                        height: Tokens.s(24)
+                                        color: modelData
+                                        opacity: root.ink === index || swatchMouse.containsMouse ? 1 : 0.45
+                                        border.width: root.ink === index ? 2 : 0
+                                        border.color: Colours.bright
+
+                                        MouseArea {
+                                            id: swatchMouse
+
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.ink = swatch.index
+                                        }
+                                    }
+                                }
+                            }
+                            Row {
+                                spacing: Tokens.s(8)
+
+                                Key {
+                                    width: (subFields.width - Tokens.s(8)) / 2
+                                    height: Tokens.s(40)
+                                    text: "Subscribe"
+                                    lit: true
+                                    lamp: Colours.uranium
+                                    onClicked: root.commitImport()
+                                }
+                                Key {
+                                    width: (subFields.width - Tokens.s(8)) / 2
+                                    height: Tokens.s(40)
+                                    text: "Done"
+                                    onClicked: root.endImport()
+                                }
+                            }
+                        }
 
                         Key {
                             id: newKey
 
-                            visible: root.editing === ""
+                            visible: root.editing === "" && !root.importing
                             width: parent.width
                             height: Tokens.s(42)
                             text: "New entry"
@@ -708,7 +954,7 @@ Item {
                         Column {
                             id: fields
 
-                            visible: root.editing !== ""
+                            visible: root.editing !== "" && !root.importing
                             width: parent.width
                             spacing: Tokens.s(8)
 
@@ -810,7 +1056,10 @@ Item {
         Keys.onPressed: event => {
             switch (event.key) {
             case Qt.Key_Escape:
-                root.close();
+                if (root.importing)
+                    root.endImport();
+                else
+                    root.close();
                 break;
             case Qt.Key_Left:
                 root.stepDay(-1);
@@ -834,6 +1083,9 @@ Item {
             case Qt.Key_Home:
                 root.pick(Agenda.todayKey);
                 break;
+            case Qt.Key_I:
+                root.beginImport();
+                break;
             case Qt.Key_N:
             case Qt.Key_Return:
             case Qt.Key_Enter:
@@ -856,6 +1108,8 @@ Item {
         readonly property alias input: input
         // where Tab goes
         property Item next: null
+        // the most it takes (a feed's URL runs long)
+        property int limit: 160
 
         signal accepted
         signal cancelled
@@ -898,7 +1152,7 @@ Item {
             font.pixelSize: Tokens.font.body
             clip: true
             selectByMouse: true
-            maximumLength: 160
+            maximumLength: entry.limit
             KeyNavigation.tab: entry.next
             KeyNavigation.backtab: entry.next
             cursorDelegate: Rectangle {

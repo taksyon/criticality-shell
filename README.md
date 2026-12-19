@@ -189,8 +189,8 @@ one out.
   integrals, sums and products. ([manual](docs/manual.md#graphing-calculator))
 - **Reactor training simulator**: hold k<sub>eff</sub> at 1 with the rod
   bank and coolant pump while faults come in. Your best time in band is kept.
-- **Shift calendar** with ICS/webcal subscriptions, editable in settings
-  without writing JSON. ([manual](docs/manual.md#calendar))
+- **Shift calendar** with ICS/webcal feeds and local .ics files, added from
+  an import key in the calendar or in settings, shown in local time. ([manual](docs/manual.md#calendar))
 - **Shift log and work orders**: a page per day of notes, with work orders
   hung as tag-out cards.
 - **Fuel handling**: a dual-pane file manager with drag to copy, F5/F6,
@@ -233,7 +233,8 @@ one out.
 - **Freeze-frame screenshots**: every screen freezes, then drag a region,
   click a window or press Enter. A darkroom preview copies or saves, and a
   retouching desk draws on the shot, and a pen stroke held still snaps to a
-  clean line, arrow, rectangle or ellipse. ([manual](docs/manual.md#screenshots))
+  clean line, arrow (straight or curved), rectangle, ellipse, triangle or
+  star. ([manual](docs/manual.md#screenshots))
 - **Screen recorder** with wf-recorder: screen or region, optionally with
   desktop audio and the mic mixed in, VA-API first.
 - **Glyph register**: emoji, Unicode symbols and Nerd Font glyphs, with

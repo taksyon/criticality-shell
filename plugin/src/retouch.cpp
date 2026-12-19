@@ -53,6 +53,31 @@ qreal distanceTo(const QPointF &p, const QPointF &a, const QPointF &b)
     return QLineF(p, a + ab * t).length();
 }
 
+// a curved arrow's shaft: from `a` to `b` by way of `through`, the point
+// half way along it
+QPainterPath bowOf(const QPointF &a, const QPointF &through, const QPointF &b)
+{
+    QPainterPath path(a);
+    path.quadTo(through * 2 - (a + b) / 2, b);
+    return path;
+}
+
+// a regular figure of `tips` points round `centre`, one of them at `angle`
+// (radians); `inner` > 0 puts a corner at that radius between each pair (a
+// star). Closed: the first point again at the end.
+QList<QPointF> figureOf(const QPointF &centre, qreal radius, qreal angle, int tips, qreal inner)
+{
+    QList<QPointF> out;
+    const int n = inner > 0 ? tips * 2 : tips;
+    for (int i = 0; i < n; ++i) {
+        const qreal r = inner > 0 && i % 2 ? inner : radius;
+        const qreal at = angle + 2 * M_PI * i / n;
+        out.append(centre + QPointF(std::cos(at), std::sin(at)) * r);
+    }
+    out.append(out.first());
+    return out;
+}
+
 // black or white, whichever reads on `c`
 QColor inkOn(const QColor &c)
 {
@@ -85,13 +110,139 @@ void Retouch::setSmart(bool smart)
     Q_EMIT smartChanged();
 }
 
+// A closed pen stroke with the corners of a triangle or a five-pointed
+// star: `shape` becomes that figure, regular, where and as large as it was
+// drawn and turned the way it was (upright when nearly so).
+bool Retouch::figure(Mark &shape, QString &name) const
+{
+    const QList<QPointF> &pts = m_live.points;
+    // the same number of points evenly round the loop, back to its start
+    QList<QPointF> loop = pts;
+    loop.append(pts.first());
+    qreal length = 0;
+    for (qsizetype i = 1; i < loop.size(); ++i)
+        length += QLineF(loop[i - 1], loop[i]).length();
+    const int n = 120;
+    QList<QPointF> even;
+    qreal walked = 0;
+    qsizetype seg = 1;
+    for (int i = 0; i < n; ++i) {
+        const qreal want = length * i / n;
+        while (seg < loop.size() - 1 && walked + QLineF(loop[seg - 1], loop[seg]).length() < want) {
+            walked += QLineF(loop[seg - 1], loop[seg]).length();
+            ++seg;
+        }
+        const qreal len = QLineF(loop[seg - 1], loop[seg]).length();
+        even.append(len > 0 ? loop[seg - 1] + (loop[seg] - loop[seg - 1]) * std::min<qreal>(1, (want - walked) / len) : loop[seg]);
+    }
+    // how far the line turns at each point, over a short run either side
+    const int k = 5;
+    QList<qreal> turn(n);
+    for (int i = 0; i < n; ++i) {
+        const QPointF in = even[i] - even[(i - k + n) % n], out = even[(i + k) % n] - even[i];
+        turn[i] = std::atan2(in.x() * out.y() - in.y() * out.x(), QPointF::dotProduct(in, out)) * 180 / M_PI;
+    }
+    // the corners: where it turns most, one to a neighbourhood
+    QList<int> corners;
+    for (int i = 0; i < n; ++i) {
+        if (std::abs(turn[i]) < 48)
+            continue;
+        bool most = true;
+        for (int d = -5; d <= 5 && most; ++d) {
+            const int j = (i + d + n) % n;
+            most = d == 0 || std::abs(turn[j]) < std::abs(turn[i]) || (std::abs(turn[j]) == std::abs(turn[i]) && d > 0);
+        }
+        if (most)
+            corners.append(i);
+    }
+    int tips = 0;
+    qreal inner = 0;
+    QList<QPointF> at;
+    const auto sameWay = [&] {
+        for (int c : corners)
+            if ((turn[c] > 0) != (turn[corners.first()] > 0))
+                return false;
+        return true;
+    };
+    if (corners.size() == 3 && sameWay()) {
+        tips = 3;
+        for (int c : corners)
+            at.append(even[c]);
+    } else if (corners.size() == 5 && sameWay()) {
+        // drawn in one line through itself: each corner turns well past a
+        // pentagon's
+        for (int c : corners)
+            if (std::abs(turn[c]) < 105)
+                return false;
+        tips = 5;
+        for (int c : corners)
+            at.append(even[c]);
+    } else if (corners.size() >= 9 && corners.size() <= 11 && !sameWay()) {
+        // its outline: the five corners farthest out are the points
+        QPointF middle;
+        for (const QPointF &p : even)
+            middle += p / n;
+        QList<int> far = corners;
+        std::sort(far.begin(), far.end(), [&](int x, int y) {
+            return QLineF(middle, even[x]).length() > QLineF(middle, even[y]).length();
+        });
+        tips = 5;
+        for (int i = 0; i < 5; ++i)
+            at.append(even[far[i]]);
+    } else {
+        return false;
+    }
+    QPointF centre;
+    for (const QPointF &p : at)
+        centre += p / at.size();
+    qreal radius = 0, sine = 0, cosine = 0;
+    for (const QPointF &p : at) {
+        radius += QLineF(centre, p).length() / at.size();
+        const qreal angle = std::atan2(p.y() - centre.y(), p.x() - centre.x());
+        sine += std::sin(angle * tips);
+        cosine += std::cos(angle * tips);
+    }
+    // the points evenly round the middle, or it is some other figure
+    for (const QPointF &p : at)
+        if (std::abs(QLineF(centre, p).length() - radius) > radius * 0.35)
+            return false;
+    if (std::hypot(sine, cosine) < at.size() * 0.6)
+        return false;
+    qreal angle = std::atan2(sine, cosine) / tips;
+    // a point straight up, down or to a side when it nearly is
+    const qreal quarter = M_PI / 2;
+    for (int q = 0; q < 4; ++q) {
+        const qreal step = 2 * M_PI / tips;
+        qreal off = std::fmod(angle - q * quarter, step);
+        if (off > step / 2)
+            off -= step;
+        if (off < -step / 2)
+            off += step;
+        if (std::abs(off) < 10 * M_PI / 180 && (tips == 3 || q % 2)) {
+            angle -= off;
+            break;
+        }
+    }
+    if (tips == 5)
+        inner = radius * 0.382;
+    shape.kind = Pen;
+    shape.sharp = true;
+    shape.points = figureOf(centre, radius, angle, tips, inner);
+    name = tips == 3 ? QStringLiteral("triangle") : QStringLiteral("star");
+    return true;
+}
+
 // What the pen stroke was meant as, if it was drawn like one of these:
 //   a line     it never strays far from the straight run between its ends
 //   an arrow   a straight shaft out to its farthest point, then a short
 //              scribble back round that point (the head)
-//   a loop     it ends near where it began: an ellipse if its points keep
-//              to the ellipse in its box, a rectangle if they keep to the
-//              box's sides
+//   a bent     the same with the shaft one even bend: a curved arrow,
+//   arrow      through the shaft's middle
+//   a loop     it ends near where it began. With three corners it is a
+//              triangle and with five sharp ones (or the ten of a star's
+//              outline) a five-pointed star, both made regular; otherwise
+//              an ellipse if its points keep to the ellipse in its box, a
+//              rectangle if they keep to the box's sides
 // The stroke is replaced by the clean shape (the stroke's colour and
 // weight; never filled). Anything else stays as drawn.
 bool Retouch::recognise()
@@ -155,16 +306,84 @@ bool Retouch::recognise()
                 toTip = walked;
             }
         }
+        // (the head may come back to the tip, a hair farther out: the tip
+        // is where the line first got there)
+        walked = 0;
+        for (qsizetype i = 1; i < tip; ++i) {
+            walked += QLineF(pts[i - 1], pts[i]).length();
+            if (QLineF(a, pts[i]).length() >= reach - std::max(reach * 0.02, 2 * m_density)) {
+                tip = i;
+                toTip = walked;
+                break;
+            }
+        }
         const qreal after = length - toTip;
         bool head = tip >= 3 && tip < pts.size() - 2 && toTip <= reach * 1.12 && after >= reach * 0.12 && after <= reach * 1.1
             && strays(0, tip, a, pts[tip]) <= std::max(reach * 0.07, 3 * m_density);
         // the head stays round the tip
         for (qsizetype i = tip + 1; head && i < pts.size(); ++i)
             head = QLineF(pts[tip], pts[i]).length() <= reach * 0.5;
+        // a bent shaft: one even curve out to where the line first doubles
+        // back (the head), which need not be its farthest point
+        bool bent = false;
+        QPointF through;
+        if (!head && chord > diagonal * 0.3) {
+            QList<qreal> along(pts.size(), 0);
+            for (qsizetype i = 1; i < pts.size(); ++i)
+                along[i] = along[i - 1] + QLineF(pts[i - 1], pts[i]).length();
+            const qreal span = std::max(5 * m_density, length * 0.04);
+            qsizetype end = -1;
+            qreal sharpest = 0;
+            for (qsizetype i = 1, from = 0, to = 0; i < pts.size() - 1; ++i) {
+                while (along[i] - along[from + 1] >= span)
+                    ++from;
+                while (to < pts.size() - 1 && along[to] - along[i] < span)
+                    ++to;
+                if (along[i] < length * 0.4 || along[i] - along[from] < span * 0.5 || along[to] - along[i] < span * 0.5)
+                    continue;
+                const QPointF in = pts[i] - pts[from], out = pts[to] - pts[i];
+                const qreal turn = std::abs(std::atan2(in.x() * out.y() - in.y() * out.x(), QPointF::dotProduct(in, out))) * 180 / M_PI;
+                if (turn >= 110 && turn > sharpest) {
+                    sharpest = turn;
+                    end = i;
+                } else if (end >= 0 && turn < 110) {
+                    break;
+                }
+            }
+            const qreal shaft = end >= 0 ? along[end] : 0, rest = length - shaft;
+            if (end >= 5 && rest >= shaft * 0.08 && rest <= shaft * 0.9) {
+                qsizetype mid = 1;
+                while (mid < end && along[mid] < shaft / 2)
+                    ++mid;
+                through = pts[mid];
+                const QPainterPath bow = bowOf(a, through, pts[end]);
+                QList<QPointF> curve;
+                for (int i = 0; i <= 24; ++i)
+                    curve.append(bow.pointAtPercent(i / 24.0));
+                qreal off = 0;
+                for (qsizetype i = 0; i <= end; ++i) {
+                    qreal nearest = 1e9;
+                    for (qsizetype k = 1; k < curve.size(); ++k)
+                        nearest = std::min(nearest, distanceTo(pts[i], curve[k - 1], curve[k]));
+                    off = std::max(off, nearest);
+                }
+                bent = distanceTo(through, a, pts[end]) >= shaft * 0.06 && off <= std::max(shaft * 0.07, 3 * m_density);
+                // the head stays round the tip
+                for (qsizetype i = end + 1; bent && i < pts.size(); ++i)
+                    bent = QLineF(pts[end], pts[i]).length() <= shaft * 0.4;
+                tip = end;
+            }
+        }
         if (head) {
             shape.kind = Arrow;
             shape.points = {a, a + (squared(a, pts[tip]) - a)};
             name = QStringLiteral("arrow");
+        } else if (bent) {
+            shape.kind = Arrow;
+            shape.points = {a, through, pts[tip]};
+            name = QStringLiteral("curved arrow");
+        } else if (chord <= diagonal * 0.3 && length >= diagonal * 1.8 && figure(shape, name)) {
+            // a triangle or a star
         } else if (chord <= diagonal * 0.3 && length >= diagonal * 1.8 && box.width() > 6 * m_density && box.height() > 6 * m_density) {
             // a loop: which outline its points keep to
             const QPointF c = box.center();
@@ -375,6 +594,13 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
             p.drawPoint(a);
             break;
         }
+        if (m.sharp) {
+            pen.setJoinStyle(Qt::MiterJoin);
+            pen.setMiterLimit(4);
+            p.setPen(pen);
+            p.drawPolygon(QPolygonF(m.points.mid(0, m.points.size() - 1)));
+            break;
+        }
         // through the midpoints, each point the curve's control: the
         // corners of a hand-drawn line rounded off
         QPainterPath path(a);
@@ -388,10 +614,27 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         p.drawLine(a, b);
         break;
     case Arrow: {
-        const QLineF shaft(a, b);
+        // a bent one's head lies along the curve's own end
+        const bool bent = m.points.size() == 3;
+        const QPainterPath bow = bent ? bowOf(a, m.points[1], b) : QPainterPath();
+        const QLineF shaft(bent ? m.points[1] * 2 - (a + b) / 2 : a, b);
         const qreal head = std::min(shaft.length(), m.width * 4.2 + 6);
         if (shaft.length() < 1)
             break;
+        if (bent) {
+            // (the head covers the shaft's round end, the line being thin
+            // beside it)
+            p.drawPath(bow);
+            QLineF left(b, shaft.p1()), right(b, shaft.p1());
+            left.setLength(head);
+            right.setLength(head);
+            left.setAngle(left.angle() + 24);
+            right.setAngle(right.angle() - 24);
+            p.setPen(QPen(m.colour, 1, Qt::SolidLine, Qt::RoundCap, Qt::MiterJoin));
+            p.setBrush(m.colour);
+            p.drawPolygon(QPolygonF({b, left.p2(), right.p2()}));
+            break;
+        }
         // the shaft stops inside the head, so its round end doesn't blunt
         // the point
         QLineF back(b, a);
@@ -524,7 +767,7 @@ QRectF Retouch::boundsOf(const Mark &m) const
         return QRectF(a.x() - m.width, a.y() - m.width, m.width * 2, m.width * 2);
     // a line's own thickness (and an arrow's head) round its points
     const bool flat = m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || ((m.kind == Rect || m.kind == Ellipse) && m.fill);
-    const qreal half = flat ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.width / 2;
+    const qreal half = flat ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.sharp ? m.width * 1.7 : m.width / 2;
     return coreOf(m).adjusted(-half, -half, half, half);
 }
 
@@ -559,6 +802,17 @@ bool Retouch::hits(const Mark &m, const QPointF &at, qreal room) const
     case Line:
     case Arrow: {
         const qreal near = reach + (m.kind == Arrow ? m.width : 0);
+        if (m.kind == Arrow && m.points.size() == 3) {
+            const QPainterPath bow = bowOf(m.points[0], m.points[1], m.points[2]);
+            QPointF last = m.points[0];
+            for (int i = 1; i <= 16; ++i) {
+                const QPointF next = bow.pointAtPercent(i / 16.0);
+                if (distanceTo(at, last, next) <= near)
+                    return true;
+                last = next;
+            }
+            return false;
+        }
         for (qsizetype i = 1; i < m.points.size(); ++i)
             if (distanceTo(at, m.points[i - 1], m.points[i]) <= near)
                 return true;
@@ -646,7 +900,12 @@ Retouch::Mark Retouch::resized(const Mark &from, const QRectF &box, int handle, 
     if (handle & (First | Last)) {
         const bool first = handle & First;
         const QPointF other = first ? from.points.last() : from.points.first();
-        (first ? m.points.first() : m.points.last()) = constrain ? snapped(other, at) : at;
+        QPointF &end = first ? m.points.first() : m.points.last();
+        const QPointF was = end;
+        end = constrain ? snapped(other, at) : at;
+        // a bent arrow keeps its bend: the middle goes half as far
+        if (m.points.size() == 3)
+            m.points[1] += (end - was) / 2;
         return m;
     }
     const bool corner = (handle & (Left | Right)) && (handle & (Top | Bottom));
