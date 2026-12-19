@@ -138,6 +138,31 @@ calculator's sums) and libvterm (the terminal tray's screen) for the shell to ru
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
 
+### Arch Linux
+
+`packaging/arch/PKGBUILD` builds the tip of the main branch into a
+`criticality-shell-git` package:
+
+```bash
+cd packaging/arch && makepkg -si
+```
+
+It installs the plugin, the shell under `/usr/share/criticality-shell`, and
+the `crit-shell` and `crit-shell-restart` commands, and pulls in Quickshell,
+Qt and the fonts from Arch's own repositories; the tools behind single
+features (the recorder, the text grab, the night light, …) are optional
+dependencies, listed with what each is for. Start it with `crit-shell -d`,
+or from Hyprland through `/usr/share/criticality-shell/hypr/criticality.lua`
+as under [Hyprland](#hyprland).
+
+Two things differ from the Nix package. Swipe typing wants a word list made
+with Python's `wordfreq`, which Arch doesn't package: with it importable
+when the package is built (pip, or the AUR's `python-wordfreq`) the list is
+made, and without it the keyboard types but doesn't swipe. And what the
+NixOS modules set up round the shell is yours to set up: Suricata and the
+firewall log for the network monitor, the blocklist's timer, the update
+commands (`updates.*` are NixOS's by default).
+
 ### Other distributions
 
 You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client

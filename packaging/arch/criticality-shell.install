@@ -1,0 +1,16 @@
+# The performance page reads an Intel GPU's load through crit-gpu-sampler,
+# which needs CAP_PERFMON for it. Without the capability the page simply
+# has no GPU load for such a card.
+_cap() {
+    setcap cap_perfmon+ep /usr/bin/crit-gpu-sampler 2>/dev/null || true
+}
+
+post_install() {
+    _cap
+    echo "criticality-shell: start it with 'crit-shell -d'; 'crit-shell help' lists its commands."
+    echo "The manual is /usr/share/doc/criticality-shell/manual.md."
+}
+
+post_upgrade() {
+    _cap
+}

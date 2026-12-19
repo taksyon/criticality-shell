@@ -393,6 +393,15 @@ crit.setup({
 With a `hyprland.conf`, bind the same `criticality:<name>` shortcuts
 yourself; the [manual](docs/manual.md#keybinds-ipc) lists them.
 
+### Arch Linux
+
+```bash
+cd packaging/arch && makepkg -si
+```
+
+A `criticality-shell-git` package with the `crit-shell` command; see the
+[manual](docs/manual.md#arch-linux) for what differs from the Nix package.
+
 ### Other distributions
 
 Build the plugin and install the shell with CMake (3.21+). You need Qt 6.5+
