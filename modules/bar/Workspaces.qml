@@ -27,8 +27,8 @@ import qs.components
 // On a wide bar (bar.width, `wide` from the bar) the cells grow with it and
 // sit two to a row, an odd last one centred under the pair; the rail stands
 // at the left of the active cell. A switch there sends a spark of current
-// from the old cell to the new along the gutters between the hexes, as on a
-// circuit board, and the rail lights where it lands.
+// from the old cell to the new round the outside of the hexes between, as on
+// a circuit board, and the rail lights where it lands.
 Item {
     id: root
 
@@ -295,14 +295,14 @@ Item {
     }
 
     // Wide bar: the switch as a pulse of current. From the side of the old
-    // cell it runs up or down to the gutter between the rows, along it to
-    // the new cell's column, and down that cell's side, where the rail
-    // lights. Three hairline traces lit up behind a bright head; nothing
-    // here is made visible or animated outside a switch.
+    // cell it runs round the outside of the hexes between, along their
+    // edges, to the side of the new cell, where the rail lights. Hairline
+    // traces lit up behind a bright head; nothing here is made visible or
+    // animated outside a switch.
     Item {
         id: spark
 
-        // the route: up to four corners, root's coordinates
+        // the route's corners, root's coordinates
         property var pts: []
         property var lens: []
         property real total: 1
@@ -313,28 +313,161 @@ Item {
 
         anchors.fill: parent
         visible: running
+        // a route out of the drawer as it shuts stays on the plate
+        clip: true
 
+        // every hex on the plate, root's coordinates: the numbered cells
+        // and, with the drawer out, the special ones where they come to rest
+        function hexes(): var {
+            const cs = root.cellSize;
+            const out = [];
+            for (let i = 0; i < root.ids.length; i++)
+                out.push(Qt.point(column.x + root.cellX(i, root.ids.length) + cs / 2, column.y + root.cellY(i) + cs / 2));
+            if (root.drawerWanted)
+                for (let i = 0; i < root.specials.length; i++)
+                    out.push(Qt.point(column.x + root.cellX(i, root.specials.length) + cs / 2, drawerBox.y + Tokens.s(11) + root.cellY(i) + cs / 2));
+            return out;
+        }
+
+        // The route keeps to a track drawn just outside every hex: each
+        // cell's outline pushed out a little, joined to its neighbours'
+        // where two tracks come close. The shortest way along that from
+        // the old rail to the new one, so the spark runs round the cells
+        // in hexagon lines and never through one.
         function travel(x0: real, top0: real, bottom0: real, x1: real, top1: real, bottom1: real): void {
-            const y0 = (top0 + bottom0) / 2;
-            const y1 = (top1 + bottom1) / 2;
-            const half = Math.max(1, root.cellGap / 2);
-            const pad = Tokens.s(4);
-            // the gutter it crosses in: just past the old cell, toward the new
-            // (the row's top edge when both are in one row)
-            const gy = top1 > top0 ? bottom0 + pad + half : top0 - pad - half;
-            const p = [Qt.point(x0, y0), Qt.point(x0, gy), Qt.point(x1, gy), Qt.point(x1, y1)];
+            const cs = root.cellSize;
+            const pitch = cs + root.cellGap;
+            const r = cs / 2 * 0.92;
+            // the track's clearance: under half the gap between two tips
+            const R = r + Math.max(1.5, Math.min(Tokens.s(3), (pitch - 2 * r) / 2));
+            const keep = r * 0.9;
+            const start = Qt.point(x0, (top0 + bottom0) / 2);
+            const end = Qt.point(x1, (top1 + bottom1) / 2);
+            // the cells it leaves and lands on stand where the rail says they
+            // do, whatever the list makes of them mid-change
+            const ends = [Qt.point(x0 + Tokens.s(4) + cs / 2, start.y), Qt.point(x1 + Tokens.s(4) + cs / 2, end.y)];
+            const centres = hexes().filter(h => !ends.some(c => Math.hypot(h.x - c.x, h.y - c.y) < cs * 0.6));
+            centres.push(ends[0]);
+            if (Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y) >= 1)
+                centres.push(ends[1]);
+
+            const nodes = [];
+            const links = [];
+            const join = (i, j, cost = 1) => {
+                const d = cost * Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+                links[i].push([j, d]);
+                links[j].push([i, d]);
+            };
+            const add = pt => {
+                nodes.push(pt);
+                links.push([]);
+                return nodes.length - 1;
+            };
+            // does a..b pass inside a hex (but for `own`)?
+            const blocked = (a, b, own) => {
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const len2 = dx * dx + dy * dy;
+                for (let k = 0; k < centres.length; k++) {
+                    if (k === own)
+                        continue;
+                    const c = centres[k];
+                    const t = len2 > 0 ? Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / len2)) : 0;
+                    if (Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y) < keep)
+                        return true;
+                }
+                return false;
+            };
+
+            const from = add(start);
+            const to = add(end);
+            const owner = [-1, -1];
+            for (let k = 0; k < centres.length; k++) {
+                const c = centres[k];
+                const first = nodes.length;
+                // top, then clockwise; 4 and 5 are the left side
+                for (let i = 0; i < 6; i++) {
+                    const ang = (-90 + 60 * i) * Math.PI / 180;
+                    add(Qt.point(c.x + R * Math.cos(ang), c.y + R * Math.sin(ang)));
+                    owner.push(k);
+                }
+                for (let i = 0; i < 6; i++) {
+                    const u = first + i, v = first + (i + 1) % 6;
+                    if (!blocked(nodes[u], nodes[v], k))
+                        join(u, v);
+                }
+                // the rail taps the middle of its cell's left side
+                for (const [at, node] of [[start, from], [end, to]]) {
+                    if (Math.abs(c.y - at.y) > 1 || Math.abs(c.x - cs / 2 - Tokens.s(4) - at.x) > 1)
+                        continue;
+                    const tap = add(Qt.point(c.x - R * Math.cos(Math.PI / 6), c.y));
+                    owner.push(k);
+                    join(tap, first + 4);
+                    join(tap, first + 5);
+                    join(node, tap);
+                }
+            }
+            // Bridges where two cells' tracks come close, then the cheapest
+            // way through. A long bridge costs several times its length, so
+            // the route keeps to the hexes' lines and takes one only where
+            // nothing else crosses (the gap down to the special cells).
+            let dist = [];
+            let prev = [];
+            {
+                for (let i = 2; i < nodes.length; i++) {
+                    for (let j = i + 1; j < nodes.length; j++) {
+                        if (owner[i] === owner[j])
+                            continue;
+                        const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+                        if (d < cs * 2 && !blocked(nodes[i], nodes[j], -1))
+                            join(i, j, d < R * 0.8 ? 1 : 5);
+                    }
+                }
+
+                // shortest way through
+                dist = nodes.map(() => Infinity);
+                prev = nodes.map(() => -1);
+                const done = nodes.map(() => false);
+                dist[from] = 0;
+                for (;;) {
+                    let u = -1;
+                    for (let i = 0; i < nodes.length; i++)
+                        if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u]))
+                            u = i;
+                    if (u < 0 || u === to)
+                        break;
+                    done[u] = true;
+                    for (const [v, d] of links[u]) {
+                        if (dist[u] + d < dist[v]) {
+                            dist[v] = dist[u] + d;
+                            prev[v] = u;
+                        }
+                    }
+                }
+            }
+            let p = [];
+            if (dist[to] < Infinity) {
+                for (let n = to; n >= 0; n = prev[n])
+                    p.unshift(nodes[n]);
+            } else {
+                p = [start, end];
+            }
+
             const l = [];
             let t = 0;
             for (let i = 1; i < p.length; i++) {
-                const d = Math.abs(p[i].x - p[i - 1].x) + Math.abs(p[i].y - p[i - 1].y);
+                const d = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
                 l.push(d);
                 t += d;
             }
             if (t < 1)
                 return;
+            // emptied first: the two are read together, and never out of step
+            lens = [];
             pts = p;
             lens = l;
             total = t;
+            // a longer way round takes a little longer, within reason
+            dash.duration = Tokens.anim.spatial * Math.max(1.2, Math.min(2.2, t / (cs * 2.5)));
             run.restart();
         }
         // the head's place at a distance along the route
@@ -356,6 +489,8 @@ Item {
 
             PropertyAction { target: spark; property: "glow"; value: 1 }
             NumberAnimation {
+                id: dash
+
                 target: spark
                 property: "progress"
                 from: 0
@@ -383,13 +518,18 @@ Item {
                 readonly property point b: spark.pts[index + 1]
                 readonly property real before: spark.lens.slice(0, index).reduce((x, y) => x + y, 0)
                 readonly property real lit: Math.max(0, Math.min(spark.lens[index], spark.progress * spark.total - before))
-                readonly property bool across: a.y === b.y
 
                 visible: lit > 0
-                x: across ? (b.x >= a.x ? a.x : a.x - lit) : a.x
-                y: across ? a.y : (b.y >= a.y ? a.y : a.y - lit)
-                width: across ? lit + 2 : 2
-                height: across ? 2 : lit
+                x: a.x
+                y: a.y - 1
+                width: lit + 1
+                height: 2
+                antialiasing: true
+                transform: Rotation {
+                    origin.x: 0
+                    origin.y: 1
+                    angle: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+                }
                 color: Colours.alpha(root.railTone, 0.55 * spark.glow)
             }
         }
