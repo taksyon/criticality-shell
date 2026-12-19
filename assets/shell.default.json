@@ -352,7 +352,8 @@
             "enabled": false,
             "eve": "/var/log/suricata/eve.json",
             "minSeverity": 2,
-            "hold": 30
+            "hold": 30,
+            "quiet": []
         },
         "firewall": {
             "enabled": false,

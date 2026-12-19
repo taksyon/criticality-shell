@@ -9,7 +9,8 @@ Three ways in, tried in this order for the player named:
   cider   Cider's own local API (127.0.0.1:10767), for a player whose bus
           name says Cider. It wants an app token (Cider: Settings >
           Connectivity > Manage External Application Access), read from
-          the file $CRITICALITY_CIDER_TOKEN names.
+          the file $CRITICALITY_CIDER_TOKEN names, else from Cider's own
+          settings file, where it keeps the tokens made in it.
   broker  the cider-library-api broker (127.0.0.1:10800), where that is
           set up: it holds the token itself.
   mpris   org.mpris.MediaPlayer2.Playlists, the standard interface, for
@@ -53,12 +54,33 @@ def post(url, body, headers=None, timeout=6):
 
 
 def token():
+    """The app token: the file named, else the first one Cider itself holds
+    (its own settings file lists the tokens made in it), so a token made in
+    Cider is enough on its own. "" where there is none, which is also right
+    for a Cider set not to ask for tokens."""
     path = os.path.expanduser(os.environ.get("CRITICALITY_CIDER_TOKEN", ""))
     try:
         with open(path) as f:
-            return f.read().strip()
+            tok = f.read().strip()
+            if tok:
+                return tok
     except OSError:
-        return ""
+        pass
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    try:
+        with open(os.path.join(base, "sh.cider.genten", "spa-config.yml")) as f:
+            listed = False
+            for line in f:
+                text = line.strip()
+                if text.startswith("apiTokens:"):
+                    listed = True
+                elif listed and text.startswith("token:"):
+                    return text.split(":", 1)[1].strip().strip("'\"")
+                elif listed and line[:1] not in (" ", "\t", "-") and text:
+                    break
+    except OSError:
+        pass
+    return ""
 
 
 def cider_list(tok):
@@ -102,13 +124,11 @@ def listing(bus):
     reason = ""
     if "cider" in bus.lower():
         tok = token()
-        if tok:
-            try:
-                return {"ok": True, "via": "cider", "playlists": cider_list(tok)}
-            except Refused as e:
-                reason = "CIDER REFUSED THE TOKEN" if "403" in str(e) or "401" in str(e) else "CIDER'S API: " + str(e).upper()[:60]
-        else:
-            reason = "CIDER WANTS AN APP TOKEN"
+        try:
+            return {"ok": True, "via": "cider", "playlists": cider_list(tok)}
+        except Refused as e:
+            refused = "403" in str(e) or "401" in str(e)
+            reason = ("CIDER REFUSED THE TOKEN" if tok else "CIDER WANTS AN APP TOKEN") if refused else "CIDER'S API: " + str(e).upper()[:60]
         try:
             return {"ok": True, "via": "broker", "playlists": broker_list()}
         except Refused:

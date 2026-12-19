@@ -541,7 +541,7 @@ QtObject {
                                     hint: "player name"
                                 }),
                                 tx("dashboard.media.workspace", "music", "App workspace", "The special workspace a music app opens on when SOURCE starts it (Hyprland), so it takes no tile where you are; the view goes to it once it is up. Empty starts it on the current workspace.", "special workspace name"),
-                                tx("dashboard.media.ciderToken", "~/.config/criticality/cider-token", "Cider token file", "A file holding a Cider app token, for the deck's playlists of Cider (in Cider: Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file")
+                                tx("dashboard.media.ciderToken", "~/.config/criticality/cider-token", "Cider token file", "Optional: a file holding a Cider app token, for the deck's playlists of Cider. Without it the first token made in Cider is used (Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file")
                             ]
                         },
                         {
@@ -683,7 +683,11 @@ QtObject {
                                 sw("netmon.ids.enabled", false, "Follow the detector", "Follow Suricata's alerts as they are written, list them in the effluent monitor, mark connections to the addresses they name, and trip the annunciator's PERIMETER INTRUSION window."),
                                 tx("netmon.ids.eve", "/var/log/suricata/eve.json", "Alert log", "Suricata's eve.json. It has to be readable by you; until it is, the monitor shows the detector OFFLINE.", "/var/log/suricata/eve.json"),
                                 sp("netmon.ids.minSeverity", 2, "Ring at severity", "Alerts this bad or worse trip the window: 1 only the worst (red), 2 adds the middling ones (amber), 3 every alert.", 1, 3, 1, ""),
-                                sp("netmon.ids.hold", 30, "Hold alerts for", "Minutes an alert stays listed and marks its address, and before the same signature from the same address rings again.", 1, 1440, 5, "min")
+                                sp("netmon.ids.hold", 30, "Hold alerts for", "Minutes an alert stays listed and marks its address, and before the same signature from the same address rings again.", 1, 1440, 5, "min"),
+                                ls("netmon.ids.quiet", [], "Quiet signatures", "Signatures that are listed but never ring: any part of the name, or the rule's number. For rules your own machine sets off, like SSDP Amplification.", {
+                                    ordered: false,
+                                    hint: "part of a signature, or its number"
+                                })
                             ]
                         },
                         {

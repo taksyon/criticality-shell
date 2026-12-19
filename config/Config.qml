@@ -391,9 +391,10 @@ Singleton {
                     // on the workspace you are on
                     property string workspace: "music"
                     // a file holding a Cider app token, for the deck's
-                    // playlists (Cider: Settings > Connectivity > Manage
-                    // External Application Access). Keep it out of any
-                    // repository.
+                    // playlists. Optional: without it, the first token
+                    // made in Cider is used (Settings > Connectivity >
+                    // Manage External Application Access). Keep it out of
+                    // any repository.
                     property string ciderToken: "~/.config/criticality/cider-token"
                 }
             }
@@ -757,6 +758,10 @@ Singleton {
                     // minutes an alert stays on the board and marks its
                     // address, and before the same one rings again
                     property int hold: 30
+                    // signatures that never ring (they are still listed):
+                    // any part of the name, or the rule's number. For the
+                    // ones your own machine sets off: ["SSDP Amplification"]
+                    property list<string> quiet: []
                 }
                 // the firewall's refused connections (the kernel's
                 // "refused connection: " lines, journalctl -k -f)

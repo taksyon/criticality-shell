@@ -266,7 +266,7 @@ ignored.
 | `apps` | `[]` | The music apps the SOURCE list offers to start when they aren't running, by desktop entry id or name. `[]` finds them: apps in the Music category, audio players that aren't video players, and the usual names (Cider, Spotify, Tidal, Strawberry, Rhythmbox, ...). |
 | `hidden` | `[]` | Players left off the deck altogether, as `["chromium"]` for a browser's tabs. |
 | `workspace` | `"music"` | The special workspace a music app opens on when the SOURCE list starts it (Hyprland): it comes up there without taking a tile on the workspace you are on, and without the view going to it. Its cell on the bar (MU) or `togglespecialworkspace music` shows it. `""` starts the app on the current workspace. An app that was already running stays where it is. Once the app's window is up it is moved there if it came up elsewhere (a wrapper, a hand-over to another process), and the view goes to it. |
-| `ciderToken` | `"~/.config/criticality/cider-token"` | A file holding a Cider app token and nothing else, for the deck's playlist key when Cider is the source (Cider: Settings > Connectivity > Manage External Application Access). Players with the standard MPRIS playlists interface need no token. Keep the file out of any repository. |
+| `ciderToken` | `"~/.config/criticality/cider-token"` | A file holding a Cider app token and nothing else, for the deck's playlist key when Cider is the source. The file is optional: without it the shell uses the first token Cider itself holds in its settings (`~/.config/sh.cider.genten/spa-config.yml`), so making one in Cider is enough (Settings > Connectivity > Manage External Application Access, with the library and playback scopes). Players with the standard MPRIS playlists interface need no token. Keep such a file out of any repository. |
 
 ## osd
 
@@ -364,6 +364,7 @@ followed whenever they are enabled. The marks are rules of thumb, explained in t
 | `ids.eve` | `"/var/log/suricata/eve.json"` | Suricata's eve.json. It must be readable by you; until it is, the monitor shows the detector OFFLINE (and nothing rings). `~` works. |
 | `ids.minSeverity` | `2` | Alerts this bad or worse trip the window (1 the worst, 3 the least): red when one is severity 1, amber otherwise. Milder ones are listed only. |
 | `ids.hold` | `30` | Minutes an alert stays on the board and marks its address, and before the same signature from the same address rings again after ACK. |
+| `ids.quiet` | `[]` | Signatures that are listed in the monitor but never trip the window: any part of the name (case ignored) or the rule's number, as `["SSDP Amplification", "2019102"]`. For rules your own machine sets off in the ordinary run of things (UPnP discovery, an updater's HTTP client). |
 | `firewall.enabled` | `false` | Follow the connections the firewall refuses (the kernel's `refused connection: ` lines, from NixOS `networking.firewall.logRefusedConnections`, read with `journalctl -k -f`): the monitor's REFUSED list and the annunciator's CONTAINMENT PRESSURE HI window (`firewall`). Needs the `systemd-journal` group. |
 | `firewall.burst` | `10` | Refused connections from one source that trip the window. |
 | `firewall.window` | `60` | Seconds the burst has to come in. |

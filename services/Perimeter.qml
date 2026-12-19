@@ -89,10 +89,15 @@ Singleton {
     readonly property var idsOpen: {
         const t = now;
         const min = Config.netmon.ids.minSeverity;
+        // signatures that are listed but never ring: part of the name, or
+        // the rule's number
+        const quiet = Config.netmon.ids.quiet.map(q => String(q).toLowerCase().trim()).filter(q => q.length > 0);
         const out = [];
         const done = {};
         for (const a of alerts) {
             if (done[a.key] || a.sev > min || t - a.at > idsHoldMs)
+                continue;
+            if (quiet.some(q => String(a.sid) === q || String(a.sig).toLowerCase().includes(q)))
                 continue;
             done[a.key] = true;
             const s = idsSeen[a.key];
