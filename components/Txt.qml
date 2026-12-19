@@ -4,10 +4,16 @@ import qs.services
 
 // Text in the control-room face. `label: true` gives the small, wide-tracked
 // capitals used for engraved panel legends.
+// Always plain text. Much of what the shell shows was written by something
+// else (a window's title, a network's name, a track, a calendar entry), and
+// Text's own default would take any of it that looks like HTML as HTML:
+// styled as it likes, and with pictures fetched from wherever it says.
 Text {
     id: txt
 
     property bool label: false
+
+    textFormat: Text.PlainText
 
     color: label ? Colours.label : Colours.text
     font.family: Tokens.font.mono

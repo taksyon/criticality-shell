@@ -1494,6 +1494,13 @@ holds it. Click it for the app's default action (opening the chat, say); the
 cross, a right-click or a two-finger swipe to the right dismisses it. Critical ones come under hazard
 striping and stay until dismissed.
 
+A notification is written by whatever sent it, so the card takes little on
+trust: the body keeps its bold, italics and links, but a picture named in
+it is dropped, a picture or icon is only ever a file on this machine, and a
+link opens only if it is a web or mail address. The summary, like every
+other text the shell shows from outside (window titles, network names,
+tracks, calendar entries), is shown as plain text.
+
 Everything goes in the **event log** too, a tall plate out of the top right
 corner of the frame, joined to its top edge and its side: open it with the
 notification lamp on the bar, the lit slot at the top of the right frame, the global

@@ -97,9 +97,26 @@ Singleton {
             return "";
         if (icon.startsWith("/"))
             return "file://" + icon;
+        // a file, or a picture Quickshell holds; never one off the network,
+        // which would let whatever sent the notification have this machine
+        // call out
         if (icon.includes("://"))
-            return icon;
+            return /^(file|image|qrc):/i.test(icon) ? icon : "";
         return Quickshell.iconPath(icon, true);
+    }
+
+    // a notification's body as the card shows it: its markup less any
+    // pictures, which a Text would go and fetch
+    function bodyText(body: string): string {
+        return (body || "").replace(/<\s*img\b[^>]*>/gi, "");
+    }
+
+    // a link in a notification is opened only if it is one of these
+    function openLink(link: string): void {
+        if (/^(https?|mailto):/i.test(link))
+            Qt.openUrlExternally(link);
+        else
+            Logger.warn("notifs", `link not opened: ${link}`);
     }
 
     function add(n: Notification): void {

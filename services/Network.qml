@@ -176,7 +176,7 @@ Singleton {
             vpnLetGo = lets;
             vpnActor.what = v.name;
             vpnActor.up = true;
-            vpnActor.command = ["sh", "-c", down.map(x => "nmcli connection down uuid " + x.uuid + " >/dev/null; ").join("") + "exec nmcli connection up uuid " + v.uuid];
+            vpnActor.command = ["sh", "-c", 'up=$1; shift; for u; do nmcli connection down uuid "$u" >/dev/null; done; exec nmcli connection up uuid "$up"', "sh", v.uuid, ...down.map(x => x.uuid)];
         } else {
             const ups = vpns.filter(x => x.state === "activated" || x.state === "activating");
             if (ups.length === 0)
@@ -189,7 +189,7 @@ Singleton {
                 return;
             vpnActor.what = ups[0].name;
             vpnActor.up = false;
-            vpnActor.command = ["sh", "-c", ups.map(x => "nmcli connection down uuid " + x.uuid).join(" && ")];
+            vpnActor.command = ["sh", "-c", 'for u; do nmcli connection down uuid "$u" || exit; done', "sh", ...ups.map(x => x.uuid)];
         }
         vpnActor.running = true;
     }

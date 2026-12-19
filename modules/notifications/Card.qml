@@ -283,7 +283,7 @@ Item {
             Text {
                 width: parent.width
                 visible: text.length > 0
-                text: root.entry.body
+                text: Notifs.bodyText(root.entry.body)
                 wrapMode: Text.Wrap
                 maximumLineCount: root.popup ? 4 : 6
                 elide: Text.ElideRight
@@ -293,7 +293,7 @@ Item {
                 font.family: Tokens.font.sans
                 font.pixelSize: Tokens.font.small
                 renderType: Text.NativeRendering
-                onLinkActivated: link => Qt.openUrlExternally(link)
+                onLinkActivated: link => Notifs.openLink(link)
             }
         }
 

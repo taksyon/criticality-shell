@@ -293,7 +293,9 @@ Panel {
                         else if (root.takesKey(net))
                             root.ask(net);
                         else
-                            Quickshell.execDetached(["sh", "-c", "${TERMINAL:-foot} -e nmtui-connect " + JSON.stringify(net.name)]);
+                            // (the name as an argument, never in the script: a network
+                            // is named by whoever set it up)
+                            Quickshell.execDetached(["sh", "-c", 'exec ${TERMINAL:-foot} -e nmtui-connect "$1"', "sh", net.name]);
                     }
                 }
 
