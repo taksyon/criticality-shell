@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """The tape deck's playlists: what a music player offers, and playing one.
+And, for Cider, what MPRIS has no word for: the track's place in your
+favourites and library, and autoplay.
 
     playlists.py list <bus name>        one JSON object on stdout
     playlists.py play <bus name> <id>
+    playlists.py state <bus name>       {"ok", "favorite", "library", "autoplay"}
+    playlists.py do <bus name> favorite|unfavorite|library|autoplay
+                                        then the state again
 
 Three ways in, tried in this order for the player named:
 
@@ -81,6 +86,49 @@ def token():
     except OSError:
         pass
     return ""
+
+
+def get(url, headers=None, timeout=4):
+    req = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        raise Refused("HTTP %d" % e.code)
+    except (OSError, ValueError) as e:
+        raise Refused("unreachable: %s" % e)
+
+
+def cider_state(bus):
+    if "cider" not in bus.lower():
+        return {"ok": False}
+    head = {"apptoken": token()}
+    try:
+        info = get(CIDER + "/playback/now-playing", head).get("info") or {}
+        auto = get(CIDER + "/playback/autoplay", head).get("value")
+    except Refused:
+        return {"ok": False}
+    return {"ok": True, "favorite": bool(info.get("inFavorites")), "library": bool(info.get("inLibrary")), "autoplay": bool(auto)}
+
+
+def cider_do(bus, what):
+    if "cider" not in bus.lower():
+        return {"ok": False}
+    head = {"apptoken": token()}
+    path, body = {
+        "favorite": ("/playback/set-rating", {"rating": 1}),
+        "unfavorite": ("/playback/set-rating", {"rating": 0}),
+        "library": ("/playback/add-to-library", {}),
+        "autoplay": ("/playback/toggle-autoplay", {}),
+    }[what]
+    try:
+        post(CIDER + path, body, head)
+    except Refused:
+        return {"ok": False}
+    # Cider's own record of the track takes a moment to follow
+    import time
+    time.sleep(0.8)
+    return cider_state(bus)
 
 
 def cider_list(tok):
@@ -170,6 +218,12 @@ def main(argv):
             print(json.dumps({"ok": False, "reason": str(e)[:160]}))
             return 1
         print(json.dumps({"ok": True}))
+        return 0
+    if len(argv) >= 3 and argv[1] == "state":
+        print(json.dumps(cider_state(argv[2])))
+        return 0
+    if len(argv) >= 4 and argv[1] == "do" and argv[3] in ("favorite", "unfavorite", "library", "autoplay"):
+        print(json.dumps(cider_do(argv[2], argv[3])))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

@@ -244,14 +244,106 @@ Singleton {
             return;
         awaiting = null;
         const addr = String(c.address);
-        if (c.workspace?.name !== a.workspace)
+        // (no workspace named: it is only being shown, where it is)
+        const home = a.workspace || String(c.workspace?.name ?? "");
+        if (a.workspace && c.workspace?.name !== a.workspace)
             Hypr.dispatch(Hyprland.usingLua ? `hl.dsp.window.move({ window = ${Hypr.lua("address:" + addr)}, workspace = ${Hypr.lua(a.workspace)}, follow = false })` : `movetoworkspacesilent ${a.workspace},address:${addr}`);
-        // out with the workspace, unless it is the one showing
+        // out with a special workspace, unless it is the one showing
         const shown = monitors.find(m => m.focused)?.specialWorkspace?.name ?? "";
-        if (shown !== a.workspace)
-            Hypr.toggleSpecial(Hypr.trimSpecial(a.workspace));
+        if (home.startsWith("special:") && shown !== home)
+            Hypr.toggleSpecial(Hypr.trimSpecial(home));
         Hypr.focusWindow(addr);
     }
+
+    // Bring the app of the source on the deck into view: its window,
+    // wherever it is (the music workspace comes out for it); a player
+    // that can raise itself is asked to as well (one hidden in the tray).
+    function reveal(): void {
+        const p = active;
+        if (!p)
+            return;
+        if (p.canRaise)
+            p.raise();
+        if (!Hypr.available)
+            return;
+        const e = entryFor(p);
+        awaiting = {
+            workspace: "",
+            keys: [e?.startupClass, String(e?.id ?? "").replace(/\.desktop$/, "").split(".").pop(), e?.name, p.desktopEntry, p.identity].map(k => String(k ?? "").toLowerCase().trim()).filter(k => k.length >= 3),
+            until: Date.now() + 3000
+        };
+    }
+
+    // ---- Cider's extras ------------------------------------------------------
+
+    // What Cider's own API knows and MPRIS doesn't, for the deck's keys:
+    // { favorite, library, autoplay }, or null for any other source (or a
+    // Cider that won't answer). Read while the deck is in view (`watched`),
+    // at each track, and after each key.
+    property var extras: null
+    property bool watched: false
+    readonly property bool isCider: /cider/i.test(String(active?.dbusName ?? ""))
+
+    function readExtras(action: string): void {
+        const bus = String(active?.dbusName ?? "");
+        if (!isCider || !bus) {
+            extras = null;
+            return;
+        }
+        if (extra.running) {
+            if (action)
+                extraNext = action;
+            return;
+        }
+        extra.command = ["setpriv", "--pdeathsig", "TERM", Quickshell.env("CRITICALITY_PYTHON") || "python3", helper].concat(action ? ["do", bus, action] : ["state", bus]);
+        extra.running = true;
+    }
+    function extraDo(action: string): void {
+        // the lamp follows the key at once; Cider's answer corrects it
+        if (extras) {
+            const e = Object.assign({}, extras);
+            if (action === "favorite" || action === "unfavorite")
+                e.favorite = action === "favorite";
+            else if (action === "library")
+                e.library = true;
+            else if (action === "autoplay")
+                e.autoplay = !e.autoplay;
+            extras = e;
+        }
+        readExtras(action);
+    }
+    property string extraNext: ""
+
+    Process {
+        id: extra
+
+        environment: root.helperEnv
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let got = null;
+                try {
+                    got = JSON.parse(text);
+                } catch (e) {}
+                if (got?.ok)
+                    root.extras = got;
+                else if (!root.extras || !root.isCider)
+                    root.extras = null;
+                const next = root.extraNext;
+                root.extraNext = "";
+                if (next)
+                    Qt.callLater(() => root.readExtras(next));
+            }
+        }
+    }
+    Timer {
+        interval: 6000
+        repeat: true
+        triggeredOnStart: true
+        running: root.watched && root.isCider
+        onTriggered: root.readExtras("")
+    }
+    onIsCiderChanged: if (!isCider)
+        extras = null
 
     Process {
         id: windows
@@ -449,6 +541,8 @@ Singleton {
         target: root.active
 
         function onPostTrackChanged(): void {
+            if (root.watched)
+                extraSettle.restart();
             root.trackStart = 0;
             root.elapsed = 0;
             root.elapsedTick = Date.now();
@@ -456,6 +550,13 @@ Singleton {
             root.startedBlind = false;
             settle.restart();
         }
+    }
+
+    Timer {
+        id: extraSettle
+
+        interval: 900
+        onTriggered: root.readExtras("")
     }
 
     // a moment after a track change, once the position has caught up: if

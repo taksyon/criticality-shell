@@ -37,10 +37,15 @@ Item {
     onSelectingChanged: if (selecting)
         listing = false
     // the page going away puts the selector away too
-    onLiveChanged: if (!live) {
-        selecting = false;
-        listing = false;
+    onLiveChanged: {
+        Players.watched = live;
+        if (!live) {
+            selecting = false;
+            listing = false;
+        }
     }
+    Component.onCompleted: Players.watched = live
+    Component.onDestruction: Players.watched = false
 
     implicitHeight: panel.implicitHeight
 
@@ -712,14 +717,6 @@ Item {
                     }
 
                     Key {
-                        width: Tokens.s(52)
-                        icon: "shuffle"
-                        visible: !!root.player?.shuffleSupported
-                        lit: !!root.player?.shuffle
-                        latch: true
-                        onClicked: root.player.shuffle = !root.player.shuffle
-                    }
-                    Key {
                         width: Tokens.s(40)
                         icon: "chevron_left"
                         enabled: Players.list.length > 1
@@ -750,6 +747,80 @@ Item {
                         lamp: Colours.coolant
                         enabled: Players.sources.length > 0
                         onClicked: root.selecting = !root.selecting
+                    }
+                }
+
+                // ---- the order of play, and the track itself -----------
+                // what the source can do: shuffle and repeat by MPRIS; with
+                // Cider on the deck, autoplay, the track into favourites
+                // and the library (its own API); and the app into view
+                Row {
+                    spacing: Tokens.s(8)
+                    visible: !!root.player
+
+                    Key {
+                        width: Tokens.s(52)
+                        icon: "shuffle"
+                        visible: !!root.player?.shuffleSupported
+                        lit: !!root.player?.shuffle
+                        latch: true
+                        onClicked: root.player.shuffle = !root.player.shuffle
+                    }
+                    // off, the whole list, the one track
+                    Key {
+                        width: Tokens.s(52)
+                        icon: root.player?.loopState === MprisLoopState.Track ? "repeat_one" : "repeat"
+                        visible: !!root.player?.loopSupported
+                        lit: !!root.player && root.player.loopState !== MprisLoopState.None
+                        latch: true
+                        onClicked: root.player.loopState = root.player.loopState === MprisLoopState.None ? MprisLoopState.Playlist : root.player.loopState === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None
+                    }
+                    // carry on with something like it when the list ends
+                    Key {
+                        width: Tokens.s(52)
+                        icon: "all_inclusive"
+                        visible: !!Players.extras
+                        lit: !!Players.extras?.autoplay
+                        latch: true
+                        onClicked: Players.extraDo("autoplay")
+                    }
+
+                    Item {
+                        width: Tokens.s(18)
+                        height: 1
+                        visible: !!Players.extras
+                    }
+
+                    Key {
+                        width: Tokens.s(52)
+                        icon: "favorite"
+                        visible: !!Players.extras
+                        lit: !!Players.extras?.favorite
+                        lamp: Colours.accent
+                        latch: true
+                        onClicked: Players.extraDo(Players.extras.favorite ? "unfavorite" : "favorite")
+                    }
+                    // into the library (lit once it is there)
+                    Key {
+                        width: Tokens.s(52)
+                        icon: Players.extras?.library ? "library_add_check" : "library_add"
+                        visible: !!Players.extras
+                        lit: !!Players.extras?.library
+                        lamp: Colours.uranium
+                        enabled: !Players.extras?.library
+                        onClicked: Players.extraDo("library")
+                    }
+
+                    Item {
+                        width: Tokens.s(18)
+                        height: 1
+                    }
+
+                    // the app itself, wherever its window is
+                    Key {
+                        width: Tokens.s(88)
+                        text: "SHOW"
+                        onClicked: Players.reveal()
                     }
                 }
             }
