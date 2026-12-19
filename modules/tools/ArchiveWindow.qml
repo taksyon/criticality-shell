@@ -157,6 +157,10 @@ done | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 600`, "archive", Config.scr
                 GridView {
                     id: grid
 
+                    Coast {
+                        target: grid
+                    }
+
                     readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
                     width: parent.width
                     height: win.height - Tokens.s(10) * 2 - Tokens.s(34) - Tokens.s(14) * 2 - Tokens.s(40) * 2 - Tokens.s(10) * 2 - Tokens.s(16)

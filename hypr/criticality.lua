@@ -215,10 +215,13 @@ function M.setup(opts)
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher|polkit)$" }, animation = "fade" })
     hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors)$" }, no_anim = true })
 
-    -- The settings windows are windows like any other: it floats, at the
-    -- size it asks for, instead of taking a tile.
+    -- The shell's windows (settings, the apps) are windows like any other:
+    -- they float, at the size they ask for, instead of taking a tile. By
+    -- class alone, so a new one needs no entry here, and every one of them
+    -- gets the same rules (the shell learns their touchpad scroll factor
+    -- from whichever opens first: services/Scroll.qml).
     hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings|Alarm history|Graphing calculator|Plant room|Displays|Units|Spent fuel pool|Processes|Effluent monitor|Shift Log|Fuel handling|QR code|Capture archive)$" },
+        match = { class = "^(org\\.quickshell)$" },
         float = true,
         center = true,
     })

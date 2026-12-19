@@ -258,6 +258,12 @@ Item {
             // taller than the screen (a large font scale on a short
             // screen): the plate stops at the top and its rows scroll
             Flickable {
+                id: plate
+
+                Coast {
+                    target: plate
+                }
+
                 x: root.gusset + root.gap
                 y: root.gap
                 width: content.implicitWidth

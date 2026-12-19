@@ -311,6 +311,10 @@ Item {
             Flickable {
                 id: scroller
 
+                Coast {
+                    target: scroller
+                }
+
                 x: root.gap
                 y: root.rounding + root.gap
                 width: root.contentWidth

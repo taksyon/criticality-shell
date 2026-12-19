@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import qs.services
 
 // Wheel and touchpad scrolling for a single-line text field: put one inside
 // a TextInput or TextField. A text field only scrolls to follow its cursor,
@@ -19,6 +21,12 @@ MouseArea {
     acceptedButtons: Qt.NoButton
     cursorShape: Qt.IBeamCursor
 
+    // a touchpad's scroll is scaled as a list's is (components/Coast.qml)
+    readonly property bool inWindow: {
+        const w = QsWindow.window;
+        return !!w && w.exclusiveZone === undefined;
+    }
+
     // left over between touchpad events smaller than a character
     property real carry: 0
 
@@ -26,6 +34,8 @@ MouseArea {
         let d = wheel.pixelDelta.x !== 0 ? wheel.pixelDelta.x : wheel.angleDelta.x / 4;
         if (d === 0 && root.field.activeFocus)
             d = wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : wheel.angleDelta.y / 4;
+        if (wheel.phase !== Qt.NoScrollPhase)
+            d *= Scroll.gain(root.inWindow);
         if (d === 0 || !root.overflows) {
             wheel.accepted = false;
             return;

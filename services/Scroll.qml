@@ -38,6 +38,26 @@ Singleton {
         return Math.max(0.1, Config.scroll.speed) * undo;
     }
 
+    // A wheel turned into whole steps (a month, a tab, a volume notch), for
+    // a control that steps rather than scrolls: a mouse wheel steps once a
+    // notch, as before; a touchpad once per 40 px of the
+    // fingers' travel (times gain(), so scroll.speed and Hyprland's factor
+    // count as they do for a list), not once per event. `h` keeps what is
+    // left over in a `property real owed` of its own; sideways is ignored.
+    function notches(h: var, w: var, inWindow: bool): int {
+        if (w.phase === Qt.ScrollBegin || w.phase === Qt.ScrollEnd) {
+            h.owed = 0;
+            return 0;
+        }
+        if (Math.abs(w.angleDelta.x) > Math.abs(w.angleDelta.y))
+            return 0;
+        // angleDelta is twelve to the pixel on a touchpad: 40 px a step
+        h.owed += w.phase === Qt.NoScrollPhase ? w.angleDelta.y : w.angleDelta.y * gain(inWindow) / 4;
+        const n = Math.trunc(h.owed / 120);
+        h.owed -= n * 120;
+        return n;
+    }
+
     function probe(): void {
         if (!onHyprland)
             return;
@@ -47,7 +67,26 @@ Singleton {
         clients.running = true;
     }
 
+    // ask one of the shell's windows for its factor, unless it is known or
+    // being asked; Coast calls this too, on a touchpad scroll in a window
+    // whose factor is still unknown
+    function probeWindow(): void {
+        if (!onHyprland || windowKnown || clients.running || windowProp.running || retry.running)
+            return;
+        retries = 3;
+        clients.running = true;
+    }
+
+    property int retries: 0
+
     Component.onCompleted: probe()
+
+    Timer {
+        id: retry
+
+        interval: 300
+        onTriggered: clients.running = true
+    }
 
     Connections {
         target: Hyprland
@@ -57,7 +96,7 @@ Singleton {
                 root.probe();
             // one of the shell's own windows: its factor can be asked now
             else if (event.name === "openwindow" && !root.windowKnown && event.data.split(",")[2] === "org.quickshell")
-                clients.running = true;
+                root.probeWindow();
         }
     }
 
@@ -90,8 +129,15 @@ Singleton {
                     list = JSON.parse(text);
                 } catch (e) {}
                 const own = list.find(c => c.pid === Quickshell.processId);
-                if (!own)
+                // a window that has just opened may not be listed yet: ask
+                // again shortly, a few times
+                if (!own) {
+                    if (root.retries > 0) {
+                        root.retries--;
+                        retry.restart();
+                    }
                     return;
+                }
                 windowProp.command = ["hyprctl", "-j", "getprop", "address:" + own.address, "scroll_touchpad"];
                 windowProp.running = true;
             }

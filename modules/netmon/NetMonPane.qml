@@ -426,6 +426,10 @@ Item {
                 ListView {
                     id: view
 
+                    Coast {
+                        target: view
+                    }
+
                     anchors.fill: parent
                     anchors.margins: 1
                     clip: true
@@ -561,6 +565,12 @@ Item {
 
         // ---- the traffic and the picked one ----------------------------
         Flickable {
+            id: sideFlick
+
+            Coast {
+                target: sideFlick
+            }
+
             Layout.preferredWidth: Tokens.t(360)
             Layout.fillHeight: true
             contentHeight: side.implicitHeight

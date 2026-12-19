@@ -527,7 +527,15 @@ Item {
                     }
 
                     WheelHandler {
-                        onWheel: e => root.stepMonth(e.angleDelta.y > 0 ? -1 : 1)
+                        id: monthWheel
+
+                        property real owed: 0
+
+                        onWheel: e => {
+                            const n = Scroll.notches(monthWheel, e, false);
+                            if (n !== 0)
+                                root.stepMonth(-n);
+                        }
                     }
                 }
 

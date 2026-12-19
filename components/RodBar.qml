@@ -77,6 +77,8 @@ Item {
     }
 
     MouseArea {
+        id: wheelArea
+
         anchors.fill: parent
         enabled: root.interactive
         cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -91,6 +93,12 @@ Item {
             if (pressed)
                 root.moved(valueAt(m));
         }
-        onWheel: w => root.moved(Math.max(0, Math.min(1, root.value + (w.angleDelta.y > 0 ? root.step : -root.step))))
+        property real owed: 0
+
+        onWheel: w => {
+            const n = Scroll.notches(wheelArea, w, false);
+            if (n !== 0)
+                root.moved(Math.max(0, Math.min(1, root.value + n * root.step)));
+        }
     }
 }

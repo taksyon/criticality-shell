@@ -1148,7 +1148,7 @@ or red (looks like trouble), with its reason:
 | Rule | Mark | When |
 |---|---|---|
 | `exe` | red | The program runs from `/tmp`, `/var/tmp`, `/dev/shm` or `~/.cache`, or its file was deleted after it started. Amber for a deleted file in `/nix/store`, which an upgrade and garbage collection leave behind. Amber too for an AppImage (`/tmp/.mount_*`), trusted by its program name since the mount changes each launch. |
-| `blocklist` | red | The remote address is in the `netmon.blocklist` file. |
+| `blocklist` | red | The remote address, an internet one, is in the `netmon.blocklist` file. Private, link-local and loopback addresses are never checked against it, so lists that carry the bogon ranges (FireHOL level 1) don't mark the LAN. |
 | `port` | red | The remote port is in `netmon.ports` (telnet, IRC, mining pools, backdoor ports). Amber on the LAN. |
 | `ssh` | amber | Port 22, from a program that isn't an SSH client (ssh, scp, sftp, rsync, git, mosh, sshfs). |
 | `listener` | amber | A port open on every interface that wasn't open before. |

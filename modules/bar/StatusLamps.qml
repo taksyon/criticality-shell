@@ -83,9 +83,11 @@ Item {
     readonly property int columns: wide ? 2 : 1
     readonly property int cellGap: Tokens.s(3)
     readonly property real lampWidth: columns === 2 ? Math.floor((Tokens.bar.inner - cellGap * 3) / 2) : Tokens.bar.inner - cellGap * 2
-    // the lamps keep the usual one's proportions as they grow
-    // capped, so a very wide bar leaves room for the SCRAM below
-    readonly property real lampHeight: wide ? Math.max(Tokens.s(28), Math.min(Tokens.s(38), Math.round(lampWidth * 28 / 34))) : Tokens.s(28)
+    // on a wide bar each lamp is a square, centred in its column: as wide
+    // as the column, capped so a very wide bar leaves room for the SCRAM
+    // below
+    readonly property real lampHeight: wide ? Math.min(lampWidth, Tokens.s(38)) : Tokens.s(28)
+    readonly property real lampSide: wide ? lampHeight : lampWidth
     readonly property int lampIcon: Math.round(17 * lampHeight / Tokens.s(28))
     // which fixed lamps are fitted, in order; each takes the next slot
     readonly property list<bool> fitted: [alarmsOn, capsOn, numOn, layerOn, kbOn, audioOn || micOn, netOn, vpnOn, btOn, notifsOn, updatesOn, drivesOn]
@@ -237,10 +239,9 @@ Item {
                 onWheel: w => {
                     if (!Config.bar.scroll.volume || !output)
                         return;
-                    if (w.angleDelta.y > 0)
-                        Audio.increment();
-                    else if (w.angleDelta.y < 0)
-                        Audio.decrement();
+                    const n = Scroll.notches(audioLamp, w, false);
+                    for (let i = 0; i < Math.abs(n); i++)
+                        n > 0 ? Audio.increment() : Audio.decrement();
                 }
                 onHoveredChanged: if (hovered)
                     root.hover("audio", audioLamp)
@@ -444,9 +445,9 @@ Item {
         property int k
         property int slot: root.slotOf(k)
 
-        x: root.cellX(slot)
+        x: root.cellX(slot) + (root.lampWidth - root.lampSide) / 2
         y: root.cellY(slot)
-        width: root.lampWidth
+        width: root.lampSide
         height: root.lampHeight
         iconSize: root.lampIcon
     }

@@ -104,6 +104,8 @@ ColumnLayout {
             font.weight: Font.Bold
 
             MouseArea {
+                id: newDial
+
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -114,8 +116,13 @@ ColumnLayout {
                     root.newAt = ((root.newAt % 1440) + 1440) % 1440;
                     Sounds.play("tick");
                 }
+                property real owed: 0
+
                 onWheel: e => {
-                    const step = (e.x < width / 2 ? 60 : 5) * (e.angleDelta.y > 0 ? 1 : -1);
+                    const n = Scroll.notches(newDial, e, false);
+                    if (n === 0)
+                        return;
+                    const step = (e.x < width / 2 ? 60 : 5) * n;
                     root.newAt = ((root.newAt + step) % 1440 + 1440) % 1440;
                     Sounds.play("tick");
                 }
@@ -202,6 +209,8 @@ ColumnLayout {
                 font.weight: Font.Bold
 
                 MouseArea {
+                    id: rowDial
+
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -211,9 +220,15 @@ ColumnLayout {
                             time: root.hhmm(row.minutes() + step)
                         });
                     }
-                    onWheel: e => WakeAlarms.update(row.modelData.id, {
-                            time: root.hhmm(row.minutes() + (e.x < width / 2 ? 60 : 5) * (e.angleDelta.y > 0 ? 1 : -1))
-                        })
+                    property real owed: 0
+
+                    onWheel: e => {
+                        const n = Scroll.notches(rowDial, e, false);
+                        if (n !== 0)
+                            WakeAlarms.update(row.modelData.id, {
+                                time: root.hhmm(row.minutes() + (e.x < width / 2 ? 60 : 5) * n)
+                            });
+                    }
                 }
             }
             // the week: click a day in or out

@@ -76,6 +76,12 @@ FloatingWindow {
                     clip: true
 
                     Flickable {
+                        id: qrFlick
+
+                        Coast {
+                            target: qrFlick
+                        }
+
                         anchors.fill: parent
                         anchors.margins: Tokens.s(8)
                         contentHeight: textBox.implicitHeight

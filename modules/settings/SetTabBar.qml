@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
+import qs.components
 import qs.config
 import qs.services
 
@@ -29,6 +30,10 @@ T.TabBar {
 
     contentItem: ListView {
         id: list
+
+        Coast {
+            target: list
+        }
 
         // Tabs come in one at a time as the window builds (a Repeater's
         // buttons land before a fixed button written after it), and the

@@ -84,6 +84,9 @@ Item {
         onTriggered: phase = !phase
     }
 
+    // left over between touchpad scroll events, for Scroll.notches(lamp, w)
+    property real owed: 0
+
     MouseArea {
         id: mouse
 

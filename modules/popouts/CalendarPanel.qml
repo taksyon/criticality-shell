@@ -215,7 +215,11 @@ Panel {
     }
 
     WheelHandler {
-        onWheel: e => root.monthOffset += e.angleDelta.y > 0 ? -1 : 1
+        id: monthWheel
+
+        property real owed: 0
+
+        onWheel: e => root.monthOffset -= Scroll.notches(monthWheel, e, false)
     }
 
     component Arrow: Item {

@@ -169,6 +169,10 @@ Item {
                 ListView {
                     id: list
 
+                    Coast {
+                        target: list
+                    }
+
                     anchors.fill: parent
                     anchors.margins: 1
                     clip: true
@@ -371,6 +375,10 @@ Item {
 
             Flickable {
                 id: rack
+
+                Coast {
+                    target: rack
+                }
 
                 y: prios.y + prios.height + Tokens.t(10)
                 width: parent.width

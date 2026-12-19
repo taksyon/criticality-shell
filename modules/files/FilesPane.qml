@@ -289,6 +289,12 @@ Item {
             border.width: 1
 
             ListView {
+                id: placesList
+
+                Coast {
+                    target: placesList
+                }
+
                 anchors.fill: parent
                 anchors.margins: 1
                 clip: true

@@ -512,6 +512,10 @@ Item {
         Flickable {
             id: right
 
+            Coast {
+                target: right
+            }
+
             x: left.x + left.width + Tokens.t(20)
             y: left.y
             width: parent.width - x - Tokens.t(20)

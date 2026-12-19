@@ -144,6 +144,8 @@ MouseArea {
         case Qt.ScrollBegin:
             // fingers down: they take over from a coast
             stop();
+            if (inWindow && !Scroll.windowKnown)
+                Scroll.probeWindow();
             owns = 0;
             return;
         case Qt.ScrollEnd:

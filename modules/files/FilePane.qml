@@ -514,6 +514,10 @@ Item {
         ListView {
             id: listView
 
+            Coast {
+                target: listView
+            }
+
             anchors.fill: parent
             visible: !pane.grid
             model: pane.grid ? [] : pane.rows
@@ -597,6 +601,10 @@ Item {
 
         GridView {
             id: gridView
+
+            Coast {
+                target: gridView
+            }
 
             anchors.fill: parent
             anchors.margins: Tokens.t(4)

@@ -292,6 +292,10 @@ Item {
                 ListView {
                     id: view
 
+                    Coast {
+                        target: view
+                    }
+
                     anchors.fill: parent
                     anchors.margins: 1
                     clip: true

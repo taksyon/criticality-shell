@@ -167,6 +167,10 @@ Item {
                 ListView {
                     id: list
 
+                    Coast {
+                        target: list
+                    }
+
                     anchors.fill: parent
                     anchors.margins: 1
                     clip: true
@@ -423,6 +427,10 @@ Item {
 
                     ListView {
                         id: journal
+
+                        Coast {
+                            target: journal
+                        }
 
                         property bool atEnd: true
 

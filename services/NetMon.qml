@@ -251,7 +251,12 @@ Singleton {
             });
         }
         blocked = out;
+        blockSeen = ({});
     }
+
+    // what isBlocked said for each address since the list was read: a list
+    // of thousands of ranges, checked for every socket at every read
+    property var blockSeen: ({})
 
     function inNet(words: var, size: int, net: var, bits: int): bool {
         for (let i = 0; i < words.length && bits > 0; i++) {
@@ -267,6 +272,12 @@ Singleton {
     function isBlocked(ip: string): bool {
         if (blocked.length === 0)
             return false;
+        if (ip in blockSeen)
+            return blockSeen[ip];
+        return blockSeen[ip] = matchBlock(ip);
+    }
+
+    function matchBlock(ip: string): bool {
         const a = v4(ip);
         const w = a ? null : v6(ip);
         for (const b of blocked) {
@@ -593,7 +604,10 @@ Singleton {
             }
             if (c.scope === "loop")
                 continue;
-            if (isBlocked(c.rip))
+            // internet addresses only: lists like FireHOL level 1 carry the
+            // private and link-local ranges too (bogons), meant for traffic
+            // coming in from outside, and would mark the whole LAN
+            if (c.scope === "net" && isBlocked(c.rip))
                 put(c, {
                     sev: "red",
                     rule: "blocklist",

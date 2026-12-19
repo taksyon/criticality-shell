@@ -721,6 +721,10 @@ Item {
                 Flickable {
                     id: scroller
 
+                    Coast {
+                        target: scroller
+                    }
+
                     y: head.height + Tokens.s(10)
                     width: grid.width
                     height: Math.max(0, parent.height - y)

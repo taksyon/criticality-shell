@@ -184,7 +184,15 @@ Item {
             }
 
             WheelHandler {
-                onWheel: event => root.tabRequested(Math.max(0, Math.min(root.pages.length - 1, root.tab + (event.angleDelta.y < 0 ? 1 : -1))))
+                id: tabWheel
+
+                property real owed: 0
+
+                onWheel: event => {
+                    const n = Scroll.notches(tabWheel, event, false);
+                    if (n !== 0)
+                        root.tabRequested(Math.max(0, Math.min(root.pages.length - 1, root.tab - n)));
+                }
             }
         }
 

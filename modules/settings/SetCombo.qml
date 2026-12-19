@@ -137,6 +137,10 @@ T.ComboBox {
         contentItem: ListView {
             id: list
 
+            Coast {
+                target: list
+            }
+
             clip: true
             implicitHeight: contentHeight
             model: root.delegateModel

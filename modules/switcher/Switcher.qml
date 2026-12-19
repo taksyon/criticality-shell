@@ -331,6 +331,10 @@ PanelWindow {
                 GridView {
                     id: view
 
+                    Coast {
+                        target: view
+                    }
+
                     anchors.fill: parent
                     clip: true
                     cellWidth: root.tileWidth
