@@ -179,7 +179,7 @@ Panel {
                                     } else if (v.encrypted && !v.mountable) {
                                         Drives.lock(v);
                                     } else {
-                                        Drives.mount(v);
+                                        Drives.mount(v, false);
                                     }
                                 }
                             }

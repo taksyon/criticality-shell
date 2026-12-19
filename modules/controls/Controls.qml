@@ -328,13 +328,12 @@ Item {
                             onToggled: c => Network.setWifiEnabled(c)
                         }
                         LeverSwitch {
-                            visible: Network.vpnAvailable
                             icon: checked ? "vpn_lock" : "vpn_key_off"
                             label: "VPN"
-                            checked: Network.vpnUp
+                            checked: Network.vpnUp || Network.vpnError !== ""
                             busy: Network.vpnBusy
-                            colour: Network.vpnDropped ? Colours.accent : Colours.coolant
-                            onText: Network.vpnName.toUpperCase().slice(0, 14)
+                            colour: Network.vpnDropped || Network.vpnError !== "" ? Colours.accent : Colours.coolant
+                            onText: Network.vpnError !== "" ? "NO VPN" : Network.vpnName.toUpperCase().slice(0, 14)
                             offText: Network.vpnDropped ? "DROPPED" : "OFF"
                             onToggled: c => Network.setVpn(c, "")
                         }

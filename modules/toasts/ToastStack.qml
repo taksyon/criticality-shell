@@ -163,9 +163,12 @@ Item {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
+                    onClicked: m => {
+                        const act = toast.modelData.action;
                         Sounds.play("dismiss");
                         Toasts.dismiss(toast.modelData);
+                        if (m.button === Qt.LeftButton && typeof act === "function")
+                            act();
                     }
                 }
             }

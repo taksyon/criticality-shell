@@ -25,6 +25,8 @@ Singleton {
 
     component Toast: QtObject {
         property string title
+        // run on a left click before it goes, if set (a function)
+        property var action: null
         property string message
         property string icon: "info"
         // info, ok, warn, error

@@ -81,6 +81,9 @@ Singleton {
     // and "Disconnect" menu entries.
     readonly property var protonTray: SystemTray.items.values.find(i => /proton/i.test(i.id)) ?? null
     property bool protonPending: false
+    // the lever thrown on with nothing to bring up, or the bring-up failed:
+    // why, shown red on the VPN row until the lever goes back off
+    property string vpnError: ""
     function protonEntry(re: var): var {
         return protonMenu.children.values.find(e => !e.isSeparator && re.test(e.text)) ?? null;
     }
@@ -101,7 +104,11 @@ Singleton {
         protonSettle.restart();
         return true;
     }
-    onVpnUpChanged: protonPending = false
+    onVpnUpChanged: {
+        protonPending = false;
+        if (vpnUp)
+            vpnError = "";
+    }
 
     QsMenuOpener {
         id: protonMenu
@@ -151,12 +158,15 @@ Singleton {
         if (vpnActor.running)
             return;
         vpnDropped = false;
+        vpnError = "";
         if (on) {
             const v = vpns.find(x => x.uuid === uuid) ?? vpnTarget;
             if (protonOwns(v) && !vpnUp && protonSet(true))
                 return;
-            if (!v)
+            if (!v) {
+                vpnError = "No VPN available: import a WireGuard or OpenVPN file in Network settings, or start Proton VPN";
                 return;
+            }
             vpnPick(v.uuid);
             // another one up first goes down, so there is one at a time
             const down = vpns.filter(x => x.uuid !== v.uuid && x.state === "activated");
@@ -321,6 +331,8 @@ Singleton {
         onExited: code => {
             if (code !== 0) {
                 root.vpnLetGo = ({});
+                if (up)
+                    root.vpnError = what + " didn't come up: " + (vpnErr.text.trim().split("\n").pop() || "nmcli exit " + code);
                 Toasts.show(up ? "VPN didn't come up" : "VPN didn't go down", what + ": " + (vpnErr.text.trim().split("\n").pop() || "nmcli exit " + code), "vpn_key_off", "warn", -1);
             }
             root.vpnRefresh();

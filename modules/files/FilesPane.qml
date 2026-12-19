@@ -38,6 +38,24 @@ Item {
 
     // the prompt open: "" | "rename" | "mkdir" | "delete"
     property string asking: ""
+    // an unmounted volume clicked in the places: go there once it mounts
+    property string mountWanted: ""
+    Connections {
+        target: Drives
+
+        function onDrivesChanged(): void {
+            if (root.mountWanted === "")
+                return;
+            for (const d of Drives.drives)
+                for (const v of d.volumes)
+                    if (v.device === root.mountWanted && v.mountPoints.length > 0) {
+                        root.mountWanted = "";
+                        root.here.go(v.mountPoints[0], false);
+                        root.here.focusView();
+                        return;
+                    }
+        }
+    }
     property var askPaths: []
 
     function ask(what: string): void {
@@ -98,15 +116,25 @@ Item {
                 icon: "storage"
             }
         ].concat(Files.xdg);
+        // every volume on a drive udisks lists (USB sticks and disks), the
+        // unmounted ones too: a click on one mounts it and goes there
         const vols = [];
         for (const d of Drives.drives)
-            for (const v of d.volumes)
+            for (const v of d.volumes) {
                 for (const m of v.mountPoints)
                     vols.push({
                         name: v.label || Files.base(m) || m,
                         path: m,
                         icon: "usb"
                     });
+                if (v.mountPoints.length === 0 && v.mountable)
+                    vols.push({
+                        name: Drives.volumeName(v),
+                        path: "",
+                        icon: "usb_off",
+                        volume: v
+                    });
+            }
         if (vols.length > 0)
             out.push({
                 head: "Casks"
@@ -363,6 +391,12 @@ Item {
                         enabled: !place.isHead
                         hoverEnabled: true
                         onClicked: {
+                            if (place.modelData.volume) {
+                                root.mountWanted = place.modelData.volume.device;
+                                Drives.mount(place.modelData.volume, false);
+                                Sounds.play("tick");
+                                return;
+                            }
                             root.here.go(place.modelData.path, false);
                             root.here.focusView();
                             Sounds.play("tick");

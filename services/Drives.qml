@@ -178,7 +178,7 @@ Singleton {
             if (v?.unlocked) {
                 mountAfterUnlock = "";
                 if (v.mountable && v.mountPoints.length === 0)
-                    mount(v);
+                    mount(v, false);
             }
         }
     }
@@ -193,13 +193,16 @@ Singleton {
 
     function arrived(d: var): void {
         Logger.info("drives", `in: ${name(d)} (${d.volumes.map(v => v.device).join(", ")})`);
-        if (Config.drives.toast)
-            Toasts.show("Cask received", name(d) + (d.size ? " · " + size(d.size) : ""), "usb", "info", -1);
+        if (Config.drives.toast) {
+            const t = Toasts.show("Cask received", name(d) + (d.size ? " · " + size(d.size) : "") + " · click to open", "usb", "info", -1);
+            if (t)
+                t.action = () => browse(d.path);
+        }
         if (!Config.drives.automount)
             return;
         for (const v of d.volumes)
             if (!v.encrypted && v.mountPoints.length === 0)
-                mount(v);
+                mount(v, false);
     }
 
     // how full each mounted volume is, by df
@@ -252,13 +255,34 @@ Singleton {
         p.running = true;
     }
 
-    function mount(v: var): void {
+    // open a drive in the file manager: its first mounted volume, else the
+    // first it can mount, mounted first (looked up again by path: by the
+    // time a toast is clicked the drive's record has been replaced)
+    function browse(drivePath: string): void {
+        const d = drives.find(x => x.path === drivePath);
+        if (!d) {
+            Files.openFolder(Files.home);
+            return;
+        }
+        const on = d.volumes.find(v => v.mountPoints.length > 0);
+        if (on) {
+            open(on.mountPoints[0]);
+            return;
+        }
+        const v = d.volumes.find(v => v.mountable);
+        if (v)
+            mount(v, true);
+        else
+            Files.openFolder(Files.home);
+    }
+
+    function mount(v: var, thenOpen: bool): void {
         if (!v || !v.mountable)
             return;
         call(v.device, "mount", v.unlocked ? v.clear : v.path, "Filesystem", "Mount", "a{sv}", ["0"], out => {
             const at = (out.match(/"(.*)"/) ?? [])[1] ?? "";
             Logger.info("drives", `mounted ${v.device} at ${at}`);
-            if (at && Config.drives.openOnMount)
+            if (at && (thenOpen || Config.drives.openOnMount))
                 open(at);
         });
     }
@@ -472,7 +496,7 @@ Singleton {
             const v = root.find(dev);
             if (!v)
                 return "no such volume: " + dev;
-            root.mount(v);
+            root.mount(v, false);
             return "mounting " + v.device;
         }
         function unmount(dev: string): string {

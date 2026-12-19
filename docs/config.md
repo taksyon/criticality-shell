@@ -310,7 +310,7 @@ and its panel. See [Removable drives](../README.md#removable-drives).
 | `enabled` | `true` | `false` stops watching drives and hides the lamp. |
 | `automount` | `false` | Mount what's on a drive as it is plugged in. An encrypted volume still waits for its passphrase in the panel. |
 | `openOnMount` | `false` | Open the file manager (`xdg-open`) on a volume once it is mounted. |
-| `toast` | `true` | A toast when a drive comes in, and when an ejected one is safe to pull. |
+| `toast` | `true` | A toast when a drive comes in (a click on it opens the drive in the file manager, mounting it first), and when an ejected one is safe to pull. |
 
 ## files
 
@@ -326,7 +326,11 @@ toggle | open [dir] | close`): two panes, places, drag to copy.
 NetworkManager's VPN profiles (WireGuard, OpenVPN and other VPN plugins,
 Proton's): the VPN state on the bar's network lamp (`bar.status.vpn`), the
 VPN lever on the network panel and control panel, and the annunciator's
-VPN window. Proton VPN deletes its profile on disconnect; while its app
+VPN window. The VPN row and its lever are always there: thrown on with no
+VPN to bring up (or a bring-up that fails), the row turns red and says why
+until the lever goes back off. Network settings has IMPORT VPN for a
+WireGuard `.conf` or OpenVPN `.ovpn` file (`nmcli connection import`).
+Proton VPN deletes its profile on disconnect; while its app
 runs (its tray icon), the lever stays and works its tray menu's Quick
 Connect and Disconnect. With `netmon.ids` on, the network panel warns
 when the packet detector isn't capturing on the VPN tunnel and so sees
@@ -465,7 +469,7 @@ find one, arrows and Enter to start it.
 ## updates
 
 Update status for a NixOS system built from a flake: the bar's updates lamp
-and its panel. A rebuild is pending when a file that the flake's git
+and its panel. A rebuild is pending when a `.nix` file that the flake's git
 repository tracks under the flake's directory (its submodules too) has
 changed since the running system was switched to, or when `flake.lock` pins
 a different nixpkgs from the one the system was built with. A restart is

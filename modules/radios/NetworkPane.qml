@@ -39,6 +39,7 @@ Item {
     property var edits: ({})
     property bool forgetArmed: false
     property bool hiddenOpen: false
+    property bool importOpen: false
     property bool editorAvailable: false
     // the editor's tab: "common" (the settings most often wanted, laid out
     // by hand), one of the profile's own sections ("ipv4",
@@ -217,20 +218,34 @@ Item {
                     onPicked: v => Network.vpnUp ? Network.setVpn(true, v) : Network.vpnPick(v)
                 }
                 SetSwitch {
-                    visible: Network.vpns.length > 0
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Network.vpnDropped ? "VPN DROPPED" : "VPN"
-                    checked: Network.vpnUp
+                    text: Network.vpnError !== "" ? "NO VPN" : Network.vpnDropped ? "VPN DROPPED" : "VPN"
+                    checked: Network.vpnUp || Network.vpnError !== ""
                     enabled: !Network.vpnBusy
-                    tone: Network.vpnDropped ? Colours.accent : Colours.coolant
+                    tone: Network.vpnDropped || Network.vpnError !== "" ? Colours.accent : Colours.coolant
                     onToggled: Network.setVpn(checked, "")
+                }
+                SetButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "IMPORT VPN"
+                    glyph: "upload_file"
+                    tip: "Add a VPN from a WireGuard .conf or OpenVPN .ovpn file"
+                    onClicked: {
+                        win.importOpen = !win.importOpen;
+                        if (win.importOpen)
+                            win.hiddenOpen = false;
+                    }
                 }
                 SetButton {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "HIDDEN NETWORK"
                     glyph: "wifi_find"
                     tip: "Join a network that doesn't broadcast its name"
-                    onClicked: win.hiddenOpen = !win.hiddenOpen
+                    onClicked: {
+                        win.hiddenOpen = !win.hiddenOpen;
+                        if (win.hiddenOpen)
+                            win.importOpen = false;
+                    }
                 }
                 SetButton {
                     visible: win.editorAvailable
@@ -249,12 +264,45 @@ Item {
 
             x: header.x + Tokens.t(14)
             y: header.y + header.height + Tokens.t(10)
-            height: win.hiddenOpen ? Tokens.t(30) : 0
-            visible: win.hiddenOpen
+            height: win.hiddenOpen || win.importOpen ? Tokens.t(30) : 0
+            visible: win.hiddenOpen || win.importOpen
             spacing: Tokens.t(8)
+
+            // a VPN from a file: NetworkManager's importer, by the extension
+            // (.conf WireGuard, .ovpn OpenVPN); the file is copied into the
+            // profile, so it can go afterwards
+            SetField {
+                id: vpnFile
+
+                visible: win.importOpen
+                scratch: true
+                width: Tokens.t(360)
+                hint: "Path to a .conf (WireGuard) or .ovpn (OpenVPN) file"
+                onAccepted: importVpn.clicked()
+            }
+            SetButton {
+                id: importVpn
+
+                visible: win.importOpen
+                text: "IMPORT"
+                glyph: "upload_file"
+                enabled: /\.(conf|ovpn)$/i.test(vpnFile.text.trim())
+                onClicked: {
+                    let path = vpnFile.text.trim();
+                    if (path.startsWith("~/"))
+                        path = Quickshell.env("HOME") + path.slice(1);
+                    const type = /\.ovpn$/i.test(path) ? "openvpn" : "wireguard";
+                    nm.run(["connection", "import", "type", type, "file", path], "Couldn't import " + path);
+                    vpnFile.text = "";
+                    win.importOpen = false;
+                    Network.vpnRefresh();
+                }
+            }
 
             SetField {
                 id: ssid
+
+                visible: win.hiddenOpen
 
                 scratch: true
                 width: Tokens.t(220)
@@ -262,6 +310,8 @@ Item {
             }
             SetField {
                 id: psk
+
+                visible: win.hiddenOpen
 
                 scratch: true
                 width: Tokens.t(220)
@@ -271,6 +321,8 @@ Item {
             }
             SetButton {
                 id: join
+
+                visible: win.hiddenOpen
 
                 text: "JOIN"
                 glyph: "login"

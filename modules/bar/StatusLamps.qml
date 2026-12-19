@@ -22,7 +22,7 @@ import qs.components
 //                muted, amber with a mic-off mark when only the mic is.
 //                Click mutes the output, right- or middle-click the mic,
 //                wheel sets the volume
-//   network      lit red when disconnected. With bar.status.vpn, a VPN
+//   network      lit steady red when disconnected. With bar.status.vpn, a VPN
 //                shows here too: a padlocked link while one is up (amber
 //                while it switches), flashing red when one dropped (see
 //                services/Network.qml)
@@ -274,7 +274,9 @@ Item {
                 icon: !Network.connected ? Network.icon : vpnLocked ? (Network.ethernet ? "vpn_lock" : "wifi_lock") : Network.icon
                 colour: vpnLocked && Network.vpnBusy ? Colours.hazard : Colours.coolant
                 lit: !Network.connected || (vpnShown && Network.vpnDropped)
-                alarm: (Network.wifiEnabled && !Network.connected) || (vpnShown && Network.vpnDropped)
+                // steady red when the link is down; it flashes only for a
+                // dropped VPN
+                alarm: vpnShown && Network.vpnDropped
                 lampColour: Colours.accent
                 onClicked: if (root.wide)
                     root.popouts.openPinned("network", netLamp)

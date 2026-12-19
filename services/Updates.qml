@@ -9,8 +9,8 @@ import qs.config
 // Update status, for a NixOS system built from a flake: how old the flake's
 // inputs are, and whether the system is behind its own source.
 //
-// A rebuild is pending when a file the flake's git repository tracks under
-// the flake's directory (its submodules too) has changed since the running
+// A rebuild is pending when a .nix file the flake's git repository tracks
+// under the flake's directory (its submodules too) has changed since the running
 // system was last switched to (the system profile's link was last set: a
 // rebuild that changes nothing makes no new generation), or when the
 // lock pins a different nixpkgs from the one the system was built with
@@ -192,7 +192,7 @@ done
 echo reboot=$reboot
 cd "$flake" 2>/dev/null || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
-git ls-files -z --recurse-submodules . 2>/dev/null | xargs -0 -r stat -c '%Y %n' 2>/dev/null | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 5) print "file=" $0 } END { print "changed=" n+0 }'
+git ls-files -z --recurse-submodules -- '*.nix' 2>/dev/null | xargs -0 -r stat -c '%Y %n' 2>/dev/null | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 5) print "file=" $0 } END { print "changed=" n+0 }'
 `, "crit-updates", root.flake]
         stdout: StdioCollector {
             onStreamFinished: {

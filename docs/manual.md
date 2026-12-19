@@ -318,7 +318,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // removable drives: the bar's drive lamp and its panel (UDisks)
     "automount": false,         // mount a drive as it's plugged in
     "openOnMount": false,       // open the file manager on it once mounted
-    "toast": true               // a toast as one comes in and once it's safe to pull
+    "toast": true               // a toast as one comes in (click: open it) and once it's safe to pull
   },
   "files": {
     "inShell": false            // open folders in the shell's file manager (Fuel handling), not xdg-open
@@ -1115,7 +1115,9 @@ crit-shell ipc call displays reset    # forget the kept layouts
   held).
 - **VPN**: a padlock on the bar's network lamp (`bar.status.vpn`) and a
   lever for NetworkManager's WireGuard, OpenVPN and Proton profiles on the
-  network panel and control panel (for Proton, kept while its app runs and
+  network panel and control panel, always there (red with the reason when
+  thrown on with no VPN to bring up), IMPORT VPN in Network settings for a
+  WireGuard `.conf` or OpenVPN `.ovpn` file (for Proton, kept while its app runs and
   worked through its tray menu; a warning when the packet detector sees
   only ciphertext), the profiles to pick from where there are several, and the
   CONTAINMENT VPN LOST window when one drops without the lever
@@ -1238,7 +1240,8 @@ ringing.
   click there opens its page. Kept in
   `$XDG_STATE_HOME/criticality/shiftlog.json`.
 - **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
-  close`): the shell's own file manager. Places, two panes, list or grid
+  close`): the shell's own file manager. Places (with every USB volume, a
+  click on an unmounted one mounts it), two panes, list or grid
   (Ctrl+G), drag between panes to copy (Shift to move), F5/F6, Ctrl+C/X/V,
   F2 renames, Delete trashes, Ctrl+T a terminal there. `files.inShell`
   opens folders here wherever the shell opens one.
@@ -1295,7 +1298,7 @@ running system is behind its flake. Hover it for the panel:
 
 - **The verdict**: REBUILD PENDING, RESTART PENDING or UP TO DATE, with the
   running generation, when it was switched to, and the NixOS version. A
-  rebuild is pending when a file the flake's git repository tracks under the
+  rebuild is pending when a `.nix` file the flake's git repository tracks under the
   flake's directory (its submodules too) has changed since the switch (the
   newest few are listed), or when `flake.lock` pins a different nixpkgs
   from the one the system was built with. A restart is pending when the

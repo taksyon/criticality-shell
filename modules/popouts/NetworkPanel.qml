@@ -155,11 +155,13 @@ Panel {
         // one profile, the profiles follow
         Divider {
             Layout.fillWidth: true
-            visible: Network.vpnAvailable
         }
         RowLayout {
+            id: vpnRow
+
+            readonly property bool failed: Network.vpnError !== ""
+
             Layout.fillWidth: true
-            visible: Network.vpnAvailable
             spacing: Tokens.s(10)
 
             // icon only and square: the Lamp's own width is the bar's
@@ -168,9 +170,9 @@ Panel {
                 Layout.preferredHeight: Tokens.s(28)
                 Layout.alignment: Qt.AlignVCenter
                 icon: Network.vpnUp ? "vpn_lock" : "vpn_key_off"
-                lit: Network.vpnUp || Network.vpnDropped
+                lit: Network.vpnUp || Network.vpnDropped || vpnRow.failed
                 alarm: Network.vpnDropped
-                lampColour: Network.vpnDropped ? Colours.accent : Colours.coolant
+                lampColour: Network.vpnDropped || vpnRow.failed ? Colours.accent : Colours.coolant
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -179,8 +181,8 @@ Panel {
 
                 Txt {
                     Layout.fillWidth: true
-                    text: "VPN  ·  " + (Network.vpnDropped ? "CONTAINMENT LOST" : Network.vpnBusy ? "SWITCHING…" : Network.vpnUp ? "CONTAINED" : "OPEN")
-                    color: Network.vpnDropped ? Colours.accent : Network.vpnUp ? Colours.coolant : Colours.engraving
+                    text: "VPN  ·  " + (vpnRow.failed ? "NO CONTAINMENT" : Network.vpnDropped ? "CONTAINMENT LOST" : Network.vpnBusy ? "SWITCHING…" : Network.vpnUp ? "CONTAINED" : "OPEN")
+                    color: vpnRow.failed || Network.vpnDropped ? Colours.accent : Network.vpnUp ? Colours.coolant : Colours.engraving
                     wrapMode: Text.Wrap
                     font.pixelSize: Tokens.font.small
                     font.weight: Font.Bold
@@ -189,9 +191,11 @@ Panel {
                 Txt {
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: Network.vpnDropped ? Network.vpnDroppedName + " dropped" : Network.vpnUp || Network.vpns.length > 0 ? Network.vpnName + (Network.vpnActive?.device ? " · " + Network.vpnActive.device : "") : "Proton VPN · quick connect"
-                    elide: Text.ElideRight
-                    label: true
+                    text: vpnRow.failed ? Network.vpnError : Network.vpnDropped ? Network.vpnDroppedName + " dropped" : Network.vpnUp || Network.vpns.length > 0 ? Network.vpnName + (Network.vpnActive?.device ? " · " + Network.vpnActive.device : "") : Network.protonTray ? "Proton VPN · quick connect" : "No VPN profile"
+                    elide: vpnRow.failed ? Text.ElideNone : Text.ElideRight
+                    wrapMode: vpnRow.failed ? Text.Wrap : Text.NoWrap
+                    color: vpnRow.failed ? Colours.accent : Colours.label
+                    label: !vpnRow.failed
                     font.pixelSize: Tokens.font.tiny
                 }
                 // the detector reads only ciphertext: it isn't on the tunnel
@@ -209,7 +213,8 @@ Panel {
             LeverSwitch {
                 Layout.alignment: Qt.AlignVCenter
                 bare: true
-                checked: Network.vpnUp
+                // stays thrown on while it says why it couldn't
+                checked: Network.vpnUp || vpnRow.failed
                 busy: Network.vpnBusy
                 onToggled: c => Network.setVpn(c, "")
             }
