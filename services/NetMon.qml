@@ -34,6 +34,9 @@ import qs.config
 //   listener   a port open on every interface that wasn't open before (TCP;
 //              UDP below the ephemeral range) (amber)
 //   talker     a program reaching the internet that never has before (amber)
+//   ids        the remote address is one Suricata raised an alert on in
+//              the last netmon.ids.hold minutes (services/Perimeter): red
+//              for severity 1, amber otherwise
 //   fanout     a program that talked to more than netmon.fanout internet
 //              hosts in the last minute: scanning or beaconing (amber)
 //   scan       a program opening connections (SYN-SENT) to ten or more
@@ -614,6 +617,15 @@ Singleton {
                     reason: `${c.rip} is on the blocklist`,
                     trust: "r:" + c.rip
                 }, who);
+            // an address the packet detector (Suricata) raised an alert on
+            const ids = Perimeter.idsHosts[c.rip];
+            if (ids)
+                put(c, {
+                    sev: ids.sev <= 1 ? "red" : "amber",
+                    rule: "ids",
+                    reason: `The packet detector raised "${ids.sig}" on ${c.rip} (severity ${ids.sev}${ids.cat ? ", " + ids.cat : ""}) at ${Perimeter.clock(ids.at)}`,
+                    trust: "i:" + ids.sig
+                }, who);
             if (watched.includes(c.rport))
                 put(c, {
                     sev: c.scope === "net" ? "red" : "amber",
@@ -721,6 +733,16 @@ Singleton {
             }));
         conns = cs;
         ports = ps;
+    }
+
+    // a new alert from the packet detector: the marks again, on the last read
+    Connections {
+        target: Perimeter
+
+        function onIdsHostsChanged(): void {
+            if (root.readAt > 0)
+                root.judge();
+        }
     }
 
     // ---- trust -----------------------------------------------------------

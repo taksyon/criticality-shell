@@ -730,6 +730,30 @@ Singleton {
                 // look the internet hosts' names up (getent hosts), while
                 // the window is open
                 property bool resolve: true
+                // the packet detector's alerts (Suricata's eve.json,
+                // followed with tail -F; services/Perimeter.qml)
+                property JsonObject ids: JsonObject {
+                    property bool enabled: false
+                    property string eve: "/var/log/suricata/eve.json"
+                    // alerts this bad or worse (1 worst, 3 least) trip
+                    // PERIMETER INTRUSION: red at 1, amber otherwise
+                    property int minSeverity: 2
+                    // minutes an alert stays on the board and marks its
+                    // address, and before the same one rings again
+                    property int hold: 30
+                }
+                // the firewall's refused connections (the kernel's
+                // "refused connection: " lines, journalctl -k -f)
+                property JsonObject firewall: JsonObject {
+                    property bool enabled: false
+                    // refused from one source inside `window` seconds
+                    // trips CONTAINMENT PRESSURE HI
+                    property int burst: 10
+                    property int window: 60
+                    property int hold: 30
+                    // ports never counted: mDNS, SSDP, DHCP, NetBIOS, LLMNR
+                    property list<int> ignorePorts: [67, 68, 137, 138, 139, 1900, 5353, 5355]
+                }
             }
 
             // removable drives (UDisks): the bar's drive lamp and its panel

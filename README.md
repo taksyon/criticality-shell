@@ -205,7 +205,11 @@ one out.
   and red marks on suspicious traffic (programs run from `/tmp`, new open
   ports, backdoor and mining-pool ports, scans, a blocklist), each with its
   reason and a trust key; optionally watched in the background, tripping
-  an annunciator window. ([manual](docs/manual.md#effluent-monitor))
+  an annunciator window. Optional perimeter feeds: Suricata's alerts
+  (PERIMETER INTRUSION, and a mark on any connection to the address) and
+  the NixOS firewall's refused connections (CONTAINMENT PRESSURE HI on a
+  burst from one source), followed as they are written.
+  ([manual](docs/manual.md#effluent-monitor))
 - **Plant room**: NixOS generations with diff-closures, switch and delete,
   per-input flake updates and garbage collection. ([manual](docs/manual.md#plant-room))
 - **Displays**: drag-to-arrange screens, mode, scale, rotation, mirroring,

@@ -75,7 +75,7 @@ QtObject {
         }, more ?? {}));
     }
 
-    readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch", "netmon"]
+    readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch", "netmon", "ids", "firewall"]
 
     readonly property var sections: [
         {
@@ -673,6 +673,29 @@ QtObject {
                                 tx("netmon.blocklist", "", "Blocklist", "A file of IP addresses and CIDR ranges to mark red, one a line, # for comments. Nothing is downloaded.", "~/.config/criticality/blocklist.txt"),
                                 sp("netmon.fanout", 60, "Hosts a minute", "Internet hosts one program may reach in a minute before it is marked as scanning or beaconing. 0: never.", 0, 1000, 5, ""),
                                 ck("netmon.resolve", true, "Look up host names", "Show internet hosts by name (a reverse DNS lookup through getent), while the window is open.")
+                            ]
+                        },
+                        {
+                            title: "Packet detector",
+                            fields: [
+                                sw("netmon.ids.enabled", false, "Follow the detector", "Follow Suricata's alerts as they are written, list them in the effluent monitor, mark connections to the addresses they name, and trip the annunciator's PERIMETER INTRUSION window."),
+                                tx("netmon.ids.eve", "/var/log/suricata/eve.json", "Alert log", "Suricata's eve.json. It has to be readable by you; until it is, the monitor shows the detector OFFLINE.", "/var/log/suricata/eve.json"),
+                                sp("netmon.ids.minSeverity", 2, "Ring at severity", "Alerts this bad or worse trip the window: 1 only the worst (red), 2 adds the middling ones (amber), 3 every alert.", 1, 3, 1, ""),
+                                sp("netmon.ids.hold", 30, "Hold alerts for", "Minutes an alert stays listed and marks its address, and before the same signature from the same address rings again.", 1, 1440, 5, "min")
+                            ]
+                        },
+                        {
+                            title: "Firewall log",
+                            fields: [
+                                sw("netmon.firewall.enabled", false, "Follow the firewall", "Follow the connections the firewall refuses (the kernel's log), list them in the effluent monitor, and trip CONTAINMENT PRESSURE HI on a burst from one source."),
+                                sp("netmon.firewall.burst", 10, "Burst of", "Refused connections from one source that trip the window.", 2, 1000, 1, ""),
+                                sp("netmon.firewall.window", 60, "Inside", "Seconds the burst has to come in.", 1, 3600, 5, "s"),
+                                sp("netmon.firewall.hold", 30, "Hold bursts for", "Minutes a burst stays on the board, and before the same source rings again.", 1, 1440, 5, "min"),
+                                f("ints", "netmon.firewall.ignorePorts", [67, 68, 137, 138, 139, 1900, 5353, 5355], "Ignored ports", "Refused on these ports isn't listed or counted: the LAN's DHCP, NetBIOS, SSDP, mDNS and LLMNR chatter. Multicast and broadcast are always ignored.", {
+                                    min: 1,
+                                    max: 65535,
+                                    unit: ""
+                                })
                             ]
                         }
                     ]

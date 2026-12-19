@@ -335,8 +335,9 @@ network panel and control panel, and the annunciator's VPN window.
 
 The effluent monitor: the network monitor's window (the apparatus rack's
 EFFLUENT key, `crit-shell ipc call netmon toggle`) and its marks on
-traffic that looks suspicious. Nothing is read while the window is shut,
-unless `watch` is on. The marks are rules of thumb, explained in the
+traffic that looks suspicious. No socket is read while the window is
+shut, unless `watch` is on; the perimeter feeds (`ids`, `firewall`) are
+followed whenever they are enabled. The marks are rules of thumb, explained in the
 [manual](manual.md#effluent-monitor).
 
 | Key | Default | What it does |
@@ -348,6 +349,15 @@ unless `watch` is on. The marks are rules of thumb, explained in the
 | `blocklist` | `""` | A file of IP addresses and CIDR ranges (`203.0.113.7`, `198.51.100.0/24`, `2001:db8::/32`), one a line, `#` for comments. A connection to an internet address in it is marked red (private and link-local ranges in the list are ignored, so FireHOL's level 1 `.netset` works as is). Nothing is downloaded: fill it yourself or keep it fresh with a timer. `~` works; the file is watched. |
 | `fanout` | `60` | A program that reaches more internet hosts than this in a minute is marked amber (scanning, beaconing). Browsers can come close: trust the program if it does. `0` never. |
 | `resolve` | `true` | Show internet hosts by name, looked up with `getent hosts` (reverse DNS), while the window is open. |
+| `ids.enabled` | `false` | Follow the packet detector's (Suricata's) alerts as they are written: the monitor's DETECTOR list, `ids` marks on connections to the addresses they name, and the annunciator's PERIMETER INTRUSION window (`ids`). Runs whether or not the window is open. |
+| `ids.eve` | `"/var/log/suricata/eve.json"` | Suricata's eve.json. It must be readable by you; until it is, the monitor shows the detector OFFLINE (and nothing rings). `~` works. |
+| `ids.minSeverity` | `2` | Alerts this bad or worse trip the window (1 the worst, 3 the least): red when one is severity 1, amber otherwise. Milder ones are listed only. |
+| `ids.hold` | `30` | Minutes an alert stays on the board and marks its address, and before the same signature from the same address rings again after ACK. |
+| `firewall.enabled` | `false` | Follow the connections the firewall refuses (the kernel's `refused connection: ` lines, from NixOS `networking.firewall.logRefusedConnections`, read with `journalctl -k -f`): the monitor's REFUSED list and the annunciator's CONTAINMENT PRESSURE HI window (`firewall`). Needs the `systemd-journal` group. |
+| `firewall.burst` | `10` | Refused connections from one source that trip the window. |
+| `firewall.window` | `60` | Seconds the burst has to come in. |
+| `firewall.hold` | `30` | Minutes a burst stays on the board, and before the same source rings again after ACK. |
+| `firewall.ignorePorts` | `[67, 68, 137, 138, 139, 1900, 5353, 5355]` | Ports never listed or counted: the LAN's DHCP, NetBIOS, SSDP, mDNS and LLMNR chatter. Multicast and broadcast addresses are always ignored. |
 
 ## polkit
 
@@ -762,9 +772,11 @@ The windows:
 | `restart` | RESTART REQUIRED | On NixOS, the running kernel isn't the one the current system has installed. |
 | `vpn` | CONTAINMENT VPN LOST | A VPN went down without the shell's lever and stayed down for 10 s (`network.vpn.alarm`). |
 | `netmon` | EFFLUENT RADIATION HI | With `netmon.watch` on, the effluent monitor has a red mark that isn't trusted. A new one rings it again after ACK; a report line opens the monitor on it. |
+| `ids` | PERIMETER INTRUSION | With `netmon.ids.enabled`, the packet detector raised an alert at `ids.minSeverity` or worse. Red for severity 1, amber otherwise. ACK puts the alerts to rest. |
+| `firewall` | CONTAINMENT PRESSURE HI | With `netmon.firewall.enabled`, the firewall refused `firewall.burst` connections from one source inside `firewall.window` seconds. ACK puts the burst to rest. |
 
 Red windows are alarms and amber ones (`load`, `battery`, `charger`, `dispatch`, `userUnits`,
-`volume`, `burnup`, `restart`) are warnings.
+`volume`, `burnup`, `restart`, `firewall`, and `ids` below severity 1) are warnings.
 
 ## Example
 

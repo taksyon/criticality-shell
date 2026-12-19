@@ -343,7 +343,29 @@
         ],
         "blocklist": "",
         "fanout": 60,
-        "resolve": true
+        "resolve": true,
+        "ids": {
+            "enabled": false,
+            "eve": "/var/log/suricata/eve.json",
+            "minSeverity": 2,
+            "hold": 30
+        },
+        "firewall": {
+            "enabled": false,
+            "burst": 10,
+            "window": 60,
+            "hold": 30,
+            "ignorePorts": [
+                67,
+                68,
+                137,
+                138,
+                139,
+                1900,
+                5353,
+                5355
+            ]
+        }
     },
     "drives": {
         "enabled": true,

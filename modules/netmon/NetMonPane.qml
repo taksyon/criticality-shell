@@ -15,6 +15,9 @@ import qs.modules.settings
 //     two, totalled by process; picking one shows its connections).
 //     SEARCH finds a program, an address, a host name, a port or a PID;
 //     MARKED keeps only what is marked, LOCAL shows loopback traffic too.
+//     Two more from the perimeter (services/Perimeter): DETECTOR, the
+//     packet detector's alerts (Suricata), and REFUSED, what the firewall
+//     turned away; their feeds' lamps are on the right.
 //     While the pointer is on the table its order holds still.
 //   - On the right: the busiest interface's traffic in and out, the rest
 //     beside it, and what is picked: where it goes, every mark on it with
@@ -32,8 +35,12 @@ Item {
     Component.onCompleted: NetMon.listeners++
     Component.onDestruction: NetMon.listeners--
 
-    // "conns", "ports" or "programs"
+    // "conns", "ports", "programs", "ids" or "refused"
     property string tab: "conns"
+    readonly property bool perimeterTab: tab === "ids" || tab === "refused"
+    // the alert or refused connection picked
+    property string eventId: ""
+    readonly property var event: !perimeterTab || !eventId ? null : (tab === "ids" ? Perimeter.alerts : Perimeter.refused).find(e => e.id === eventId) ?? null
     // "marks", "rate" or "name"
     property string sortBy: "marks"
     property string query: ""
@@ -48,6 +55,11 @@ Item {
     property var frozen: null
 
     function worst(o: var): int {
+        // an alert: by its severity; a refused one: its source bursting
+        if (o.sig !== undefined)
+            return o.sev <= 1 ? 2 : o.sev <= Config.netmon.ids.minSeverity ? 1 : 0;
+        if (o.dport !== undefined && o.rip === undefined)
+            return Perimeter.bursts.some(b => b.src === o.src) ? 1 : 0;
         // a program: its counts
         if (o.red !== undefined)
             return o.red > 0 ? 2 : o.amber > 0 ? 1 : 0;
@@ -83,6 +95,10 @@ Item {
     readonly property var ordered: {
         const q = query.trim().toLowerCase();
         let l;
+        if (tab === "ids")
+            return Perimeter.alerts.filter(a => !q || [a.sig, a.cat, a.src, a.dst, a.sport, a.dport, a.proto, "sev" + a.sev].join(" ").toLowerCase().indexOf(q) >= 0);
+        if (tab === "refused")
+            return Perimeter.refused.filter(r => !q || [r.src, r.dst, r.dport, r.proto, r.iface].join(" ").toLowerCase().indexOf(q) >= 0);
         if (tab === "programs") {
             l = NetMon.programs.filter(p => matches(p, q) && (!markedOnly || p.red + p.amber > 0));
         } else {
@@ -139,10 +155,50 @@ Item {
     readonly property real wRate: textWidth("999.9M/s")
     readonly property real wPort: textWidth("65535")
     readonly property real wCount: textWidth("HOSTS") + Tokens.t(12)
+    readonly property real wTime: textWidth("00:00:00")
+    readonly property real wSev: textWidth("SEV") + Tokens.t(12)
 
     // the table's columns: a width (over 1, in pixels) or a share of what
     // is left (1 or under)
-    readonly property var columns: tab === "programs" ? [
+    readonly property var columns: tab === "ids" ? [
+        {
+            h: "TIME",
+            w: wTime
+        },
+        {
+            h: "SEV",
+            w: wSev
+        },
+        {
+            h: "SIGNATURE",
+            w: 0.6
+        },
+        {
+            h: "REMOTE",
+            w: 0.4
+        }
+    ] : tab === "refused" ? [
+        {
+            h: "TIME",
+            w: wTime
+        },
+        {
+            h: "SOURCE",
+            w: 0.6
+        },
+        {
+            h: "PORT",
+            w: wPort
+        },
+        {
+            h: "PROTO",
+            w: wProto
+        },
+        {
+            h: "IN",
+            w: 0.4
+        }
+    ] : tab === "programs" ? [
         {
             h: "PROCESS",
             w: 1
@@ -219,6 +275,10 @@ Item {
     function cells(o: var): var {
         if (!o)
             return [];
+        if (tab === "ids")
+            return [Perimeter.clock(o.at), o.sev, o.sig + (o.count > 1 ? ` ×${o.count}` : ""), Perimeter.addr(o.rip, o.rport)];
+        if (tab === "refused")
+            return [Perimeter.clock(o.at), o.src, o.dport, o.proto.toUpperCase(), o.iface];
         if (tab === "programs")
             return [o.name || "not yours", o.pid || "—", o.conns, o.hosts, o.listening, NetMon.rate(o.rate)];
         if (tab === "ports")
@@ -247,7 +307,9 @@ Item {
             Layout.fillHeight: true
             spacing: Tokens.s(8)
 
-            RowLayout {
+            // (a Flow: at the smallest window and a large text size the
+            // keys go onto a second line)
+            Flow {
                 Layout.fillWidth: true
                 spacing: Tokens.s(6)
 
@@ -264,6 +326,14 @@ Item {
                         {
                             key: "programs",
                             text: "PROGRAMS"
+                        },
+                        {
+                            key: "ids",
+                            text: "DETECTOR"
+                        },
+                        {
+                            key: "refused",
+                            text: "REFUSED"
                         }
                     ]
 
@@ -285,43 +355,47 @@ Item {
                         }
                     }
                 }
-                Item {
-                    Layout.fillWidth: true
-                }
-                Txt {
-                    text: "SORT"
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                }
-                Repeater {
-                    model: [
-                        {
-                            key: "marks",
-                            text: "MARKS"
-                        },
-                        {
-                            key: "rate",
-                            text: "RATE"
-                        },
-                        {
-                            key: "name",
-                            text: "NAME"
-                        }
-                    ]
+                Row {
+                    visible: !root.perimeterTab
+                    spacing: Tokens.s(6)
 
-                    Key {
-                        required property var modelData
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        leftPadding: Tokens.s(10)
+                        text: "SORT"
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Repeater {
+                        model: [
+                            {
+                                key: "marks",
+                                text: "MARKS"
+                            },
+                            {
+                                key: "rate",
+                                text: "RATE"
+                            },
+                            {
+                                key: "name",
+                                text: "NAME"
+                            }
+                        ]
 
-                        implicitHeight: Tokens.t(28)
-                        text: modelData.text
-                        fontSize: Tokens.font.tiny
-                        latch: true
-                        lit: root.sortBy === modelData.key
-                        lamp: Colours.hazard
-                        onClicked: {
-                            root.frozen = null;
-                            root.sortBy = modelData.key;
+                        Key {
+                            required property var modelData
+
+                            implicitHeight: Tokens.t(28)
+                            text: modelData.text
+                            fontSize: Tokens.font.tiny
+                            latch: true
+                            lit: root.sortBy === modelData.key
+                            lamp: Colours.hazard
+                            onClicked: {
+                                root.frozen = null;
+                                root.sortBy = modelData.key;
+                            }
                         }
                     }
                 }
@@ -340,13 +414,14 @@ Item {
                 SetField {
                     Layout.fillWidth: true
                     scratch: true
-                    hint: "program, address, host, port or PID"
+                    hint: root.tab === "ids" ? "signature, category, address or port" : root.tab === "refused" ? "address, port or interface" : "program, address, host, port or PID"
                     onTextChanged: {
                         root.frozen = null;
                         root.query = text;
                     }
                 }
                 Key {
+                    visible: !root.perimeterTab
                     implicitHeight: Tokens.t(26)
                     text: "MARKED"
                     fontSize: Tokens.font.tiny
@@ -359,6 +434,7 @@ Item {
                     }
                 }
                 Key {
+                    visible: !root.perimeterTab
                     implicitHeight: Tokens.t(26)
                     text: "LOCAL"
                     fontSize: Tokens.font.tiny
@@ -374,7 +450,7 @@ Item {
 
             // the program picked from PROGRAMS, put away by its key
             Key {
-                visible: root.program !== "" && root.tab !== "programs"
+                visible: root.program !== "" && root.tab !== "programs" && !root.perimeterTab
                 implicitHeight: Tokens.t(24)
                 icon: "close"
                 iconSize: 14
@@ -448,7 +524,7 @@ Item {
                         readonly property var o: root.rows[index] ?? null
                         readonly property bool gone: !!o?.gone
                         readonly property int worst: o ? root.worst(o) : 0
-                        readonly property bool chosen: !!o && root.tab !== "programs" && o.id === NetMon.picked
+                        readonly property bool chosen: !!o && root.tab !== "programs" && o.id === (root.perimeterTab ? root.eventId : NetMon.picked)
                         readonly property var texts: root.cells(o)
 
                         width: view.width
@@ -463,7 +539,14 @@ Item {
                                 if (!row.o)
                                     return;
                                 Sounds.play("tab");
-                                if (root.tab === "programs") {
+                                if (root.perimeterTab) {
+                                    root.eventId = row.o.id;
+                                    // the socket it is about, if there is one open
+                                    const rip = row.o.rip ?? row.o.src;
+                                    const c = NetMon.conns.find(x => x.rip === rip);
+                                    if (c)
+                                        NetMon.picked = c.id;
+                                } else if (root.tab === "programs") {
                                     root.frozen = null;
                                     root.program = row.o.key;
                                     root.programName = row.o.name || "not yours";
@@ -504,7 +587,7 @@ Item {
                                     horizontalAlignment: modelData.r ? Text.AlignRight : Text.AlignLeft
                                     text: row.texts[index] ?? ""
                                     // the program, lit when it is the user's
-                                    color: index === 0 && root.tab !== "ports" ? (row.o?.pid ? Colours.displayText : Colours.displayLabel) : modelData.h === "RATE" ? Colours.displayCoolant : Colours.displayText
+                                    color: root.perimeterTab ? (index === 0 ? Colours.displayLabel : Colours.displayText) : index === 0 && root.tab !== "ports" ? (row.o?.pid ? Colours.displayText : Colours.displayLabel) : modelData.h === "RATE" ? Colours.displayCoolant : Colours.displayText
                                     font.family: Tokens.font.mono
                                     font.pixelSize: Tokens.font.small
                                     font.weight: modelData.h === "RATE" ? Font.Bold : Font.Normal
@@ -518,7 +601,7 @@ Item {
                 Txt {
                     anchors.centerIn: parent
                     visible: root.rows.length === 0
-                    text: NetMon.readAt <= 0 ? "READING…" : root.markedOnly ? "NOTHING MARKED" : "NOTHING HERE"
+                    text: root.tab === "ids" ? (Perimeter.idsState === "off" ? "DETECTOR OFF · netmon.ids.enabled" : Perimeter.idsState === "offline" ? "DETECTOR OFFLINE" : "NO ALERTS") : root.tab === "refused" ? (Perimeter.fwState === "off" ? "FIREWALL LOG OFF · netmon.firewall.enabled" : Perimeter.fwState === "offline" ? "FIREWALL LOG OFFLINE" : "NOTHING REFUSED") : NetMon.readAt <= 0 ? "READING…" : root.markedOnly ? "NOTHING MARKED" : "NOTHING HERE"
                     label: true
                     color: Colours.displayLabel
                 }
@@ -530,7 +613,7 @@ Item {
 
                 Txt {
                     Layout.fillWidth: true
-                    text: `${root.ordered.length} SHOWN · ${NetMon.conns.length} CONNECTIONS · ${NetMon.ports.length} LISTENING`
+                    text: root.tab === "ids" ? `${root.ordered.length} SHOWN · ${Perimeter.idsOpen.length} RINGING` : root.tab === "refused" ? `${root.ordered.length} SHOWN · ${Perimeter.bursts.length} BURSTING` : `${root.ordered.length} SHOWN · ${NetMon.conns.length} CONNECTIONS · ${NetMon.ports.length} LISTENING`
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
@@ -663,14 +746,171 @@ Item {
                     }
                 }
 
+                // the perimeter's feeds: a lamp apiece, and why one is out
+                Txt {
+                    Layout.topMargin: Tokens.s(6)
+                    text: "PERIMETER"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Repeater {
+                    model: [
+                        {
+                            name: "DETECTOR",
+                            state: Perimeter.idsState,
+                            why: Perimeter.idsWhy,
+                            count: `${Perimeter.alerts.length} ALERTS`,
+                            tab: "ids"
+                        },
+                        {
+                            name: "FIREWALL LOG",
+                            state: Perimeter.fwState,
+                            why: Perimeter.fwWhy,
+                            count: `${Perimeter.refused.length} REFUSED`,
+                            tab: "refused"
+                        }
+                    ]
+
+                    ColumnLayout {
+                        id: feed
+
+                        required property var modelData
+                        readonly property color tone: modelData.state === "live" ? Colours.coolant : modelData.state === "offline" ? Colours.hazard : Colours.engraving
+
+                        Layout.fillWidth: true
+                        spacing: Tokens.s(2)
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Tokens.s(6)
+
+                            Rectangle {
+                                implicitWidth: Tokens.t(10)
+                                implicitHeight: Tokens.t(10)
+                                radius: width / 2
+                                color: feed.modelData.state === "off" ? "transparent" : Colours.lit(feed.tone)
+                                border.color: feed.tone
+                                border.width: 1
+                            }
+                            Txt {
+                                Layout.fillWidth: true
+                                text: `${feed.modelData.name} · ${feed.modelData.state.toUpperCase()}` + (feed.modelData.state === "off" ? "" : " · " + feed.modelData.count)
+                                label: true
+                                color: feed.modelData.state === "off" ? Colours.engraving : feed.tone
+                                font.pixelSize: Tokens.font.tiny
+                                elide: Text.ElideRight
+
+                                TapHandler {
+                                    onTapped: {
+                                        Sounds.play("tab");
+                                        root.frozen = null;
+                                        root.tab = feed.modelData.tab;
+                                    }
+                                }
+                            }
+                        }
+                        Txt {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Tokens.t(16)
+                            visible: feed.modelData.why !== ""
+                            text: feed.modelData.why
+                            color: Colours.subtext0
+                            font.pixelSize: Tokens.font.tiny
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
                 Divider {
                     Layout.fillWidth: true
                     Layout.topMargin: Tokens.s(6)
                 }
 
+                // the alert or refused connection picked
+                ColumnLayout {
+                    id: ev
+
+                    Layout.fillWidth: true
+                    visible: root.perimeterTab
+                    spacing: Tokens.s(6)
+
+                    readonly property var e: root.event
+                    readonly property bool alert: e?.sig !== undefined
+                    readonly property var burst: e && !alert ? Perimeter.bursts.find(b => b.src === e.src) ?? null : null
+                    readonly property string far: e ? (alert ? e.rip : e.src) : ""
+
+                    Txt {
+                        Layout.fillWidth: true
+                        text: !ev.e ? (root.tab === "ids" ? "NO ALERT PICKED" : "NOTHING PICKED") : ev.alert ? ev.e.sig : `REFUSED FROM ${ev.e.src}`
+                        label: !ev.e || !ev.alert
+                        color: ev.e ? (ev.alert && ev.e.sev <= 1 ? Colours.accent : Colours.text) : Colours.engraving
+                        font.pixelSize: ev.e ? Tokens.font.body : Tokens.font.small
+                        font.weight: Font.Bold
+                        wrapMode: Text.WordWrap
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        visible: !!ev.e
+                        text: !ev.e ? "" : ev.alert ? `SEVERITY ${ev.e.sev}` + (ev.e.cat ? ` · ${ev.e.cat.toUpperCase()}` : "") + (ev.e.sid ? ` · SID ${ev.e.sid}` : "") + (ev.e.action ? ` · ${ev.e.action.toUpperCase()}` : "") : `${ev.e.proto.toUpperCase()} · PORT ${ev.e.dport}` + (ev.e.iface ? ` · ON ${ev.e.iface}` : "")
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                        wrapMode: Text.WordWrap
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        visible: !!ev.e
+                        text: !ev.e ? "" : `${Perimeter.addr(ev.e.src, ev.e.sport)}\n→ ${Perimeter.addr(ev.e.dst, ev.e.dport)}` + `\n  at ${Perimeter.clock(ev.e.at)}` + (ev.alert && ev.e.count > 1 ? `, ${ev.e.count} times` : "")
+                        color: Colours.text
+                        font.family: Tokens.font.mono
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.WrapAnywhere
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        visible: !!ev.burst
+                        text: ev.burst ? ev.burst.line : ""
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.WordWrap
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !!ev.e
+                        spacing: Tokens.s(6)
+
+                        Key {
+                            Layout.fillWidth: true
+                            implicitHeight: Tokens.t(28)
+                            icon: "content_copy"
+                            iconSize: 16
+                            text: "COPY"
+                            fontSize: Tokens.font.tiny
+                            onClicked: NetMon.copy(ev.far)
+                        }
+                        Key {
+                            Layout.fillWidth: true
+                            implicitHeight: Tokens.t(28)
+                            visible: NetMon.scope(ev.far) === "net"
+                            icon: "travel_explore"
+                            iconSize: 16
+                            text: "LOOKUP"
+                            fontSize: Tokens.font.tiny
+                            onClicked: NetMon.lookup(ev.far)
+                        }
+                    }
+                    Divider {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Tokens.s(6)
+                        visible: !!root.picked
+                    }
+                }
+
                 // what is picked
                 Txt {
                     Layout.fillWidth: true
+                    visible: !root.perimeterTab || !!root.picked
                     text: root.picked ? (root.picked.name || "NOT YOURS") : "NOTHING PICKED"
                     label: !root.picked || !root.picked.name
                     color: root.picked ? Colours.text : Colours.engraving
@@ -857,7 +1097,7 @@ Item {
                 Txt {
                     Layout.fillWidth: true
                     Layout.topMargin: Tokens.s(6)
-                    text: "Marks are rules of thumb, not proof: a red one is worth a look, not a verdict."
+                    text: root.perimeterTab ? "The detector and the firewall report what they saw: an alert is worth a look, not a verdict." : "Marks are rules of thumb, not proof: a red one is worth a look, not a verdict."
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                     wrapMode: Text.WordWrap

@@ -52,6 +52,10 @@ import qs.config
 //   restart    NixOS: the running kernel isn't the installed system's
 //   vpn        a VPN dropped without the lever (network.vpn.alarm)
 //   netmon     the effluent monitor's red marks (netmon.watch)
+//   ids        the packet detector's alerts (netmon.ids; red at severity
+//              1, amber otherwise)
+//   firewall   a burst of connections the firewall refused from one
+//              source (netmon.firewall)
 //
 // And six windows for scripts (`aux`): a backup that failed, a VPN that
 // dropped, a CI run gone red. `alarms trip <key> <legend> <text>` trips one
@@ -71,10 +75,10 @@ Singleton {
     // every lamp lights: the board's TEST key, held
     property bool lampTest: false
 
-    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, vpn, netmon, aux0, aux1, aux2, aux3, aux4, aux5]
+    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, vpn, netmon, ids, firewall, aux0, aux1, aux2, aux3, aux4, aux5]
     // the windows scripts trip, in the order they are handed out
     readonly property var aux: [aux0, aux1, aux2, aux3, aux4, aux5]
-    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "vpn", "netmon"]
+    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "vpn", "netmon", "ids", "firewall"]
 
     // The board as it is laid out: a column to a system, four windows
     // down. `null` is a spare window, blank until something wants it: the
@@ -99,10 +103,10 @@ Singleton {
                 tiles: [aux1.key ? aux1 : null, volume, drive, burnup]
             }
         ];
-        // the VPN window (network.vpn.alarm) and the effluent monitor's
-        // (netmon.watch) take the AUXILIARY column's top windows; the
+        // the VPN window (network.vpn.alarm), the effluent monitor's
+        // (netmon.watch) and the perimeter's (netmon.ids, netmon.firewall) take the AUXILIARY column's top windows; the
         // scripts' last ones then spill into a column of their own
-        const all = [vpn, netmon].filter(t => t.fitted).concat([aux2, aux3, aux4, aux5]);
+        const all = [vpn, netmon, ids, firewall].filter(t => t.fitted).concat([aux2, aux3, aux4, aux5]);
         for (let i = 0; i < all.length; i += 4) {
             const more = all.slice(i, i + 4);
             while (more.length < 4)
@@ -589,6 +593,48 @@ Singleton {
         report: NetMon.alarmLines
         // the effluent monitor, on the socket the line is about
         open: line => NetMon.show(NetMon.marks.find(m => m.line === line)?.id ?? "")
+    }
+
+    Tile {
+        id: ids
+
+        key: "ids"
+        legend: "PERIMETER\nINTRUSION"
+        what: "The packet detector raised an alert"
+        // severity 1 is an alarm; the rest only want a look
+        warn: !Perimeter.idsRed
+        fitted: Config.netmon.ids.enabled
+        active: Perimeter.idsOpen.length > 0
+        level: Perimeter.idsOpen.length
+        // (from the lines themselves: they empty before `active` follows)
+        detail: Perimeter.idsLines.length > 0 ? Perimeter.idsLines[0] + (Perimeter.idsOpen.length > 1 ? ` (+${Perimeter.idsOpen.length - 1})` : "") : ""
+        report: Perimeter.idsLines
+        open: line => NetMon.windowOpen = true
+        // alerts are things that happened: once seen, done with (the
+        // same signature and address ring again after netmon.ids.hold)
+        onAcknowledged: {
+            Perimeter.ackIds();
+            ids.ackedLevel = 0;
+        }
+    }
+    Tile {
+        id: firewall
+
+        key: "firewall"
+        legend: "CONTAINMENT\nPRESSURE HI"
+        what: "The firewall refused a burst of connections from one source"
+        warn: true
+        fitted: Config.netmon.firewall.enabled
+        active: Perimeter.fwOpen.length > 0
+        level: Perimeter.fwOpen.length
+        // (from the lines themselves: they empty before `active` follows)
+        detail: Perimeter.fwLines.length > 0 ? Perimeter.fwLines[0] + (Perimeter.fwOpen.length > 1 ? ` (+${Perimeter.fwOpen.length - 1})` : "") : ""
+        report: Perimeter.fwLines
+        open: line => NetMon.windowOpen = true
+        onAcknowledged: {
+            Perimeter.ackFw();
+            firewall.ackedLevel = 0;
+        }
     }
 
     // ---- the windows scripts trip -------------------------------------------

@@ -335,7 +335,20 @@ is the whole file at its defaults, to copy and start from (it is made from
     "ports": [23, 1337, 3333, 4444, 5555, 6667, 6668, 6669, 7777, 14444, 31337], // remote ports marked red
     "blocklist": "",            // a file of IPs and CIDRs to mark red; nothing is downloaded
     "fanout": 60,               // internet hosts a minute before a program is marked; 0 never
-    "resolve": true             // reverse DNS for internet hosts, while the window is open
+    "resolve": true,            // reverse DNS for internet hosts, while the window is open
+    "ids": {
+      "enabled": false,         // follow Suricata's alerts: PERIMETER INTRUSION, ids marks
+      "eve": "/var/log/suricata/eve.json", // its eve.json; must be readable by you
+      "minSeverity": 2,         // ring at this severity or worse (1 red, others amber)
+      "hold": 30                // minutes an alert stays and before it rings again
+    },
+    "firewall": {
+      "enabled": false,         // follow the kernel's "refused connection: " lines
+      "burst": 10,              // refused from one source...
+      "window": 60,             // ...inside this many seconds trips CONTAINMENT PRESSURE HI
+      "hold": 30,               // minutes a burst stays and before it rings again
+      "ignorePorts": [67, 68, 137, 138, 139, 1900, 5353, 5355] // LAN chatter, never counted
+    }
   },
   "polkit": {
     "enabled": true             // the shell is the polkit agent; false leaves it to another
@@ -1135,6 +1148,14 @@ for your own processes; other users' and the kernel's sockets show as
   only what is marked; LOCAL shows loopback traffic, hidden otherwise.
   SORT by marks, rate or name. The order holds still while the pointer is
   on the table.
+- **DETECTOR** and **REFUSED** (with `netmon.ids` and `netmon.firewall`
+  on): the packet detector's alerts (time, severity, signature with how
+  many times it fired, the far end) and the connections the firewall
+  turned away (time, source, port, protocol, interface). Picking one
+  shows both ends, the category and signature ID, or the burst its source
+  is part of, with COPY and LOOKUP, and the open socket to that address
+  if there is one. The PERIMETER lamps on the right say whether each feed
+  is LIVE, OFFLINE (with why: no file, no leave to read it) or OFF.
 - On the right: the busiest interface's traffic in and out as strip
   charts (pick another below them), then the picked socket: its program's
   file, both ends, every mark on it with its reason, and COPY, LOOKUP
@@ -1155,6 +1176,7 @@ or red (looks like trouble), with its reason:
 | `talker` | amber | A program reaching the internet that never has before. |
 | `fanout` | amber | A program reached more than `netmon.fanout` internet hosts in the last minute. |
 | `scan` | red | A program is opening connections (SYN-SENT) to ten or more distinct host:ports at once, on two reads in a row. |
+| `ids` | red | The packet detector (Suricata, `netmon.ids`) raised an alert on the remote address in the last `netmon.ids.hold` minutes. Red for severity 1, amber otherwise. TRUST THIS trusts the signature. |
 
 Loopback traffic is never marked for where it goes, and the LAN only for
 its port. Tor and VPNs aren't marked for being what they are. The first
@@ -1173,6 +1195,36 @@ annunciator's EFFLUENT RADIATION HI window (`netmon`, in the AUXILIARY
 column); a new one rings it again after ACK, and a line of its report
 opens the monitor on that socket. `crit-shell ipc call netmon status`
 prints the counts and every mark.
+
+#### The perimeter: detector and firewall feeds
+
+Two feeds the sockets can't show, each followed as it is written (one
+`tail` or `journalctl -f` apiece, nothing polled), whether or not the
+window is open:
+
+- **Packet detector** (`netmon.ids`): Suricata's `eve.json`, its
+  `event_type: "alert"` lines. Run Suricata yourself (on NixOS,
+  `services.suricata` with the ET Open rules) and make the file readable
+  to you. An alert at `netmon.ids.minSeverity` or worse trips the
+  annunciator's PERIMETER INTRUSION window (`ids`): red when one is
+  severity 1, amber otherwise. One signature from one address is one line
+  however often it fires; ACK puts the lines to rest, and the same one
+  rings again only after `netmon.ids.hold` minutes.
+- **Firewall log** (`netmon.firewall`): the kernel's `refused connection: `
+  lines, which NixOS writes with
+  `networking.firewall.logRefusedConnections` (TCP connection attempts the
+  firewall turned away). Reading the kernel's journal takes the
+  `systemd-journal` group (or `wheel`). Refused connections to
+  `netmon.firewall.ignorePorts`, and to multicast and broadcast addresses,
+  aren't listed. `netmon.firewall.burst` of them from one source inside
+  `netmon.firewall.window` seconds trips CONTAINMENT PRESSURE HI
+  (`firewall`, amber), called a port scan when they went to three ports
+  or more.
+
+A feed that can't be read only lights its lamp amber (OFFLINE) in the
+monitor and never rings; it tries again a minute after its reader stops.
+`crit-shell ipc call perimeter status` prints both feeds and what is
+ringing.
 
 ### Shift log, file manager and the mimic panel
 
