@@ -1,83 +1,298 @@
 # Criticality Shell
 
-A status bar for Hyprland, styled as a reactor control room. It's built on
-[Quickshell](https://quickshell.org) with a small C++/Qt plugin, and it's the
-desktop half of the
+**A Hyprland desktop shell styled as a nuclear reactor control room.**
+
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
+[![Built with Quickshell](https://img.shields.io/badge/built%20with-Quickshell-teal)](https://quickshell.org)
+[![Qt 6](https://img.shields.io/badge/Qt-6.5%2B-41cd52)](https://www.qt.io)
+[![Hyprland](https://img.shields.io/badge/for-Hyprland-58e1ff)](https://hyprland.org)
+
+![The control room: a vertical bar on a live reactor-core wallpaper](docs/screenshots/desktop-live-core.png)
+
+## What it is
+
+Criticality is a complete desktop shell for [Hyprland](https://hyprland.org),
+written in QML on [Quickshell](https://quickshell.org) with a C++/Qt plugin
+for the parts QML is slow at. The bar, panels, launcher, notifications, lock
+screen, polkit agent, on-screen keyboard and some thirty apps are all built
+in: you don't stitch it together from waybar, rofi, mako, swaylock and
+friends.
+
+Everything wears the same costume. CPU load is thermal power, the battery is
+a fuel rod, workspaces are fuel assemblies, alarms go up on an ISA 18.1
+annunciator board, and shutting down means lifting the glass guard off a
+SCRAM button. The metaphor is laid on lightly: every gauge reads something
+real, and the [manual](docs/manual.md#the-reactor-metaphor) says what.
+
+It's the desktop half of the
 [Criticality boot theme](https://github.com/taksyon/criticality-boot-theme)
-(GRUB, Plymouth, SDDM).
+(GRUB, Plymouth, SDDM). The layout follows
+[Caelestia's shell](https://github.com/caelestia-dots/shell): a vertical bar,
+a thin frame round the screen, and panels that slide out of the frame.
 
-The layout follows [Caelestia's shell](https://github.com/caelestia-dots/shell):
-a vertical bar on the left, a thin frame round the screen, panels that slide
-out of the bar, a dashboard that drops from the top, level gauges that come
-out of the right side and a launcher that rises from the bottom. The panels are
-machined plates rather than rounded cards: stepped chamfers, a keyed notch,
-bolts and a gusset where each one is welded to the frame. The bar's
-drawers come in like a bad signal: they run out in coarse steps, drop out,
-throw echoes and stray blocks in their accent colour and stutter as they lock
-on, the way the workspace rail glitches between cells. The dashboard moves
-like hardware, locking into place open and shut, and panel lights flicker on.
+## Gallery
 
-<p>
-  <img src="docs/bar.png" height="520" alt="The bar: reactor core logo, hexagonal workspace cells, the active app's name, a seven-segment clock and the SCRAM button">
-  <img src="docs/core-monitor.png" height="520" alt="The core monitor panel: k_eff readout, three gauges, and a strip chart of CPU load">
-</p>
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/narrow-bar-core-monitor.png" alt="The narrow bar with the Core Monitor open"><br><sub>The narrow bar, with the Core Monitor open</sub></td>
+<td width="50%"><img src="docs/screenshots/core-monitor.png" alt="Core Monitor popout: k-eff, gauges, neutron flux, radiation monitor"><br><sub>Core Monitor: system load shown as reactor instruments</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/shift-clock-calendar.png" alt="Seven-segment shift clock with month calendar, world clocks and wake alarms"><br><sub>Shift clock and calendar</sub></td>
+<td><img src="docs/screenshots/annunciator-alarms.png" alt="Annunciator alarm board with COOLANT FLOW LO tripped first-out"><br><sub>Annunciator board (ISA 18.1) with an alarm tripped</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/plant-power-control.png" alt="Session panel with days-without-shutdown sign and SCRAM, restart, standby, lock and logout"><br><sub>Plant power control</sub></td>
+<td><img src="docs/screenshots/control-panel.png" alt="Control panel with toggle levers, recording, keep-awake and sliders"><br><sub>Control panel</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/dashboard-overview.png" alt="Auxiliary console overview: shift clock, month, core, audio feed"><br><sub>Auxiliary console: overview</sub></td>
+<td><img src="docs/screenshots/dashboard-performance.png" alt="Performance board: gauges, per-core fuel channels, network, storage, GPU"><br><sub>Performance instrumentation</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/training-simulator.png" alt="Reactor training simulator with a ROD STUCK fault lit"><br><sub>Reactor training simulator, mid-fault</sub></td>
+<td><img src="docs/screenshots/apparatus-rack.png" alt="Apparatus rack app drawer with a search line and app keys"><br><sub>Apparatus rack (Super+A)</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/graphing-calculator.png" alt="Grapher with three typeset equations plotted"><br><sub>Graphing calculator</sub></td>
+<td><img src="docs/screenshots/shift-calendar.png" alt="Shift calendar month view with demo events"><br><sub>Shift calendar</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/shift-log-work-orders.png" alt="Shift log with entries and two danger-tag work orders"><br><sub>Shift log and work orders</sub></td>
+<td><img src="docs/screenshots/tool-rack.png" alt="Tool rack: screenshot, OCR, colour pick, emoji, clipboard, QR, ruler, magnifier"><br><sub>Tool rack</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/launcher-colour-schemes.png" alt="Launcher command deck listing colour schemes"><br><sub>Launcher command deck: colour schemes</sub></td>
+<td><img src="docs/screenshots/fuel-handling-file-manager.png" alt="Dual-pane file manager on a demo folder"><br><sub>Fuel handling (file manager)</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/settings-window.png" alt="Settings window, Appearance page"><br><sub>Settings window</sub></td>
+<td><img src="docs/screenshots/lock-screen.png" alt="Seal-containment lock screen with blast-door stripe and operator console"><br><sub>Lock screen</sub></td>
+</tr>
+</table>
 
-| | |
-|---|---|
-| ![Shift calendar and plant power control panels](docs/popouts.png) | ![The workspace rail mid-slide, an urgent workspace, and the special workspace](docs/workspaces.png) |
+The screenshots were taken in a sandbox with demo data. The weather tile on
+the overview reads LOCATION NOT FOUND there for that reason.
 
-## What's on the bar
+## Features
 
-From top to bottom:
+Each area links to its section of the [manual](docs/manual.md).
 
-| Entry | What it shows | Hover / click |
-|---|---|---|
-| `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
-| `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
-| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
-| `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
-| `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
-| `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
-| `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
-| `power` | The SCRAM button. Click to lift its glass guard and open the plant power panel; with the guard up, hold the red button 1 s to trip (it asks to confirm). Shutting down, from here or the panel, plays a short trip alarm and shuts the containment doors first. | Plant power control |
+### The bar
 
-On a wide bar (`bar.width` where the status lamps go two abreast, about
-90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,
-the tray lies in one row and the battery on its side. Status lamps, tray,
-battery and workspaces then open their panels on a click, not on hover, so
-the pointer can cross them on its way to a panel. There, audio mutes the
-output on a middle click and the mic on a right click, Bluetooth switches
-its radio on a right click, and notifications open the event log on a
-middle click and silence on a right click.
+- **Vertical control-room bar** on the left or right edge (`bar.side`),
+  with its entries set by `bar.entries`. From about 90 px wide
+  (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
+  battery lie on their side, and panels open on a click instead of hover.
+  ([manual](docs/manual.md#whats-on-the-bar))
+- **Live reactor core logo.** Its rings spin faster as CPU load rises; past
+  the temperature limit it SCRAMs, dimming and showing a red trefoil.
+- **Workspaces as fuel assemblies.** Hex cells: red and glowing when active,
+  teal with a pip per window when occupied, flashing amber when urgent. A
+  red rail runs to the active cell with a glitchy bad-signal motion. Special
+  workspaces get cells of their own.
+- **Active window legend.** The focused app's name runs up the bar; its
+  ACTIVE LOAD panel floats, pins, fullscreens, moves or closes the window
+  (hold CLOSE to kill it).
+- **Seven-segment shift clock** with seconds in the hazard colour; its panel
+  holds the month, world clocks and wake alarms.
+- **Annunciator status lamps**, dark when all is normal: master alarm,
+  Caps/Num Lock, Hyprland submap, audio and mic mute, network, VPN,
+  Bluetooth, NixOS updates, drives, notifications and lamps lit by scripts.
+- **Battery fuel rod**, a column of cells coloured by charge, and an
+  optional generator wattmeter showing the machine's draw in MWe.
+- **System tray** with menus drawn in the panel style; items can be hidden.
+- **Guarded SCRAM button.** A click lifts the hinged guard and opens the
+  power panel. Holding the red button fills a ring and asks if you're sure;
+  YES plays a short alarm, shuts the hazard doors and powers off.
 
-A panel that comes out of the bar goes back in when the pointer leaves, or,
-if you clicked for it, on Escape or a click elsewhere. The lock key in its
-header keeps it out through all of that and gives the keyboard back, so you
-can work with it standing there. Press the key again, click the panel's bar
-item or open another panel with a click to let it go (`crit-shell ipc call
-bar close` does too).
+### Bar panels
 
-### The reactor metaphor
+Panels slide out of the bar as machined plates braced into the frame, with
+a flicker of bad signal before they lock on. A lock key in the header keeps
+one out.
 
-| On the panel | Is really |
-|---|---|
-| Thermal power | CPU use |
-| Core outlet | CPU package temperature |
-| Primary pressure | Memory in use |
-| Neutron flux | The CPU trace on the strip chart (last 3 minutes) |
-| k<sub>eff</sub> | Whether load is rising (> 1, *supercritical*), steady (1, *critical*) or falling (< 1, *subcritical*). It's the ratio of this sample's smoothed CPU to the last one's, which is how the effective multiplication factor of a real core works. |
-| Rods · cores | CPU cores and clock speed |
-| Area radiation monitor | Nothing real: a mock Geiger tube in the core monitor. It reads ordinary background (~0.1 µSv/h) at idle, a little more under load, and alarms (ALERT 2.5, HIGH 25 µSv/h) when the core outlet runs hot. Its counts are random, so the reading wanders like a real survey meter's, and its dose adds up on the operator page. |
-| Fuel channels | The busiest processes. Putting a channel's rod in sends it SIGTERM; scramming it, SIGKILL. |
-| Gross output (MWe) | The power the machine draws, a megawatt to the watt: a laptop idles at about 6 MWe. On the power supply panel. |
-| Load dispatch: base load / load follow / peaking | The power profile: saver / balanced / performance |
-| Annunciator | Alarms for failed units, full or failing disks, critical journal messages, a stale flake pin and the like |
-| SCRAM | Shut down. Every session action needs a 0.9 s hold, so you can't trip the reactor by accident. |
-| Trip & restart / hot standby / cold standby / seal containment / end shift | Reboot / suspend / hibernate / lock / log out |
+- **Core Monitor**: k<sub>eff</sub>, thermal power, core outlet temperature,
+  primary pressure, a neutron-flux strip chart and a mock radiation monitor.
+- **Annunciator alarm board (ISA 18.1)**: first-out fast flash, slow flash
+  for later alarms, steady once acknowledged, outline once cleared, dark on
+  RESET. Click a window for its report. Failed units, full disks, critical
+  journal lines and a stale flake pin all raise alarms.
+  ([manual](docs/manual.md#annunciator))
+- **Plant power control**: shutdown, restart, standby, hibernate, lock and
+  logout, each hold-to-confirm, under a "days since last unplanned
+  shutdown" sign worked out from the shell's log.
+  ([manual](docs/manual.md#safety-record))
+- **Audio**: output and input as rod tracks with live peak meters, a
+  per-app mixer, and output and input devices.
+- **Network (grid tie) and VPN**: wired link, Wi-Fi by signal with an
+  inline password field; the VPN lamp flashes red when a VPN drops.
+  ([manual](docs/manual.md#network-settings))
+- **Bluetooth**: power, scan and the device list, click to connect.
+  ([manual](docs/manual.md#bluetooth))
+- **Power supply**: charge on a seven-segment readout, time left, health,
+  USB-C PD wattage, gross output in MWe, power profiles and the charge
+  limit. Low-battery warnings count down to hibernate at the critical level.
+  ([manual](docs/manual.md#power-supply))
+- **Fuel channels**: the heaviest processes; hold a row to SIGTERM it, hold
+  again to SIGKILL. ([manual](docs/manual.md#fuel-channels))
+- **NixOS update status**: whether the system is behind its flake, and how
+  old each input is. ([manual](docs/manual.md#update-status))
+- **Cask handling**: removable drives with mount, unmount, open, unlock for
+  encrypted volumes and EJECT. ([manual](docs/manual.md#removable-drives))
+- **Notifications glance**, **keyboard layout** and **script lamps**.
+
+### Panels from the frame
+
+- **Auxiliary console (dashboard)**, lowered from the top with six pages:
+  ([manual](docs/manual.md#dashboard))
+  - overview: shift clock, month, core, now playing, weather;
+  - tape deck media page: cover art, reels that wind as the track plays,
+    real VU meters and spectrum from the audio output, and a SOURCE selector;
+  - performance board: dials, per-core rods, flux and network recorders,
+    storage, battery and GPU bays (a suspended GPU is left asleep);
+  - weather monitoring from Open-Meteo, with a wind vane, barometer and a
+    24-hour recorder;
+  - operator personnel record: badge, clearance, a hardware register, mock
+    dosimetry and a keycard per Unix group;
+  - reactor training simulator (below).
+- **Terminal tray**: a real terminal (pty and libvterm, painted by the
+  plugin) that ejects from under the dashboard and keeps its session.
+  ([manual](docs/manual.md#terminal-tray))
+- **Control panel**: levers for Wi-Fi, Bluetooth, mic and airplane mode, a
+  record key, keep-awake, night light, and volume and brightness rods.
+  ([manual](docs/manual.md#control-panel))
+- **Apparatus rack** (Super+A): a key for every app in the shell, with
+  search and arrow-key navigation. ([manual](docs/manual.md#apparatus-rack))
+- **Launch control (launcher)**: apps ranked by use, sums, unit and currency
+  conversion (ECB rates), windows, files and web searches, optional vim
+  keys. The `:` command deck browses wallpapers and colour schemes, searches
+  nixpkgs, reads the password manager, writes the shift log and opens every
+  window. ([manual](docs/manual.md#launcher))
+- **Calculator** worked by `bc -l` with an f(x) bank, and a **chronometer**
+  (timer with microwave-style entry, stopwatch with laps).
+  ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
+- **Level gauges**: volume and backlight as rod tracks you can drag.
+  ([manual](docs/manual.md#level-gauges))
+- **Notifications**: cards from the right edge, a tall event log with
+  SILENCE and CLEAR ALL, and small toasts for the shell's own events.
+  ([manual](docs/manual.md#notifications))
+- **Frame** with 45-degree cut corners; an empty special workspace hangs a
+  sign in the middle of the screen.
+
+### Apps
+
+- **Graphing calculator**: lines typed as on paper (fractions, powers,
+  roots). Explicit and implicit curves, inequalities, parametric and polar
+  curves, domain restrictions, functions with sliders, derivatives,
+  integrals, sums and products. ([manual](docs/manual.md#graphing-calculator))
+- **Reactor training simulator**: hold k<sub>eff</sub> at 1 with the rod
+  bank and coolant pump while faults come in. Your best time in band is kept.
+- **Shift calendar** with ICS/webcal subscriptions, editable in settings
+  without writing JSON. ([manual](docs/manual.md#calendar))
+- **Shift log and work orders**: a page per day of notes, with work orders
+  hung as tag-out cards.
+- **Fuel handling**: a dual-pane file manager with drag to copy, F5/F6,
+  grid view, search and the shell's terminal docked at the bottom (F4).
+- **Mimic panel** (Super+Tab): every workspace with live window thumbnails;
+  drag a window to another board to move it.
+- **Window switcher** (Alt+Tab) with live pictures, type to filter.
+  ([manual](docs/manual.md#window-switcher))
+- **Units**, **processes** and **spent fuel pool** (a disk-usage treemap)
+  windows. ([manual](docs/manual.md#units-storage-and-processes))
+- **Plant room**: NixOS generations with diff-closures, switch and delete,
+  per-input flake updates and garbage collection. ([manual](docs/manual.md#plant-room))
+- **Displays**: drag-to-arrange screens, mode, scale, rotation, mirroring,
+  VRR and brightness (backlight or DDC/CI); a change reverts unless you press
+  KEEP. ([manual](docs/manual.md#displays))
+- **Network and Bluetooth** windows.
+- **Settings window**: every `shell.json` key in tabs, with a help column,
+  live writes and Ctrl+Z. ([manual](docs/manual.md#settings))
+- **Alarm history**: the annunciator's past, the journal's errors and the
+  logs behind them.
+- **Operating procedures cheatsheet** (Super+/): keybinds as keycaps and
+  gestures as annunciator chips. ([manual](docs/manual.md#cheatsheet))
+
+### Tools
+
+- **Tool rack** (Super+G): screenshot, text grab (OCR), colour pick, emoji,
+  clipboard history, cheatsheet, calculator, timer, stopwatch, key trace,
+  QR read and make, ruler, magnifier and the archive.
+  ([manual](docs/manual.md#tool-rack))
+- **Freeze-frame screenshots**: every screen freezes, then drag a region,
+  click a window or press Enter. A darkroom preview copies or saves, and a
+  retouching desk draws on the shot. ([manual](docs/manual.md#screenshots))
+- **Screen recorder** with wf-recorder: screen or region, optionally with
+  desktop audio and the mic mixed in, VA-API first.
+- **Glyph register**: emoji, Unicode symbols and Nerd Font glyphs, with
+  keywords, recents and skin tones; Enter types it into the previous window.
+  ([manual](docs/manual.md#emoji-picker))
+
+### Lock, session and system
+
+- **Seal containment lock screen**: hazard-striped blast doors slide shut,
+  with an operator console, a fuel-rod passkey and a live core monitor.
+  ([manual](docs/manual.md#lock-screen))
+- **Shutdown containment doors**: on shutdown or logout the doors shut over
+  every screen with an alarm, and the command runs when they meet.
+- **Two-key authorisation**: the shell's own polkit agent, a hazard-taped
+  plate that shows PAM prompts such as fingerprint.
+  ([manual](docs/manual.md#two-key-authorisation))
+- **Vigilance device**: the shell's own idle timeouts (dim, lock, screen
+  off, sleep), per host, with a draining-rod countdown before the lock.
+  Keep-awake holds them off. ([manual](docs/manual.md#vigilance-device))
+- **Night light** that follows the sun's real timetable for your location
+  through hyprsunset, with evening and morning ramps.
+  ([manual](docs/manual.md#night-light))
+- **Tablet mode and touch**: hinge switch and accelerometer rotation with a
+  lock, edge swipes, and an on-screen keyboard (input-method and
+  virtual-keyboard protocols in C++) that rises for a focused field.
+  ([manual](docs/manual.md#tablet), [keyboard](docs/manual.md#on-screen-keyboard))
+- **Touchpad scroll normalisation**: Hyprland's scroll factor is divided
+  back out, and lists coast after you lift. ([manual](docs/manual.md#scrolling))
+
+### Look and sound
+
+- **Live reactor-core wallpaper**: each fuel assembly glows Cherenkov blue
+  with one CPU core's load, and coolant streaks speed up with memory use.
+  It's cheap by design. Image, flat-colour and hue-wheel wallpapers too.
+  ([manual](docs/manual.md#wallpaper))
+- **Colour schemes**: dark, light, dark-grey and light-grey with
+  reactor-named lamps (Corium, Cherenkov, Yellowcake...), high-contrast and
+  sanrio variants, or a scheme drawn from the wallpaper.
+  ([manual](docs/manual.md#colours))
+- **Transparency** with Hyprland blur that the shell sets itself.
+- **UI scale**: `appearance.fontScale` scales the text, and past a point the
+  whole shell scales with it.
+- **Panel sound board**: synthesised switches, drawers, the annunciator
+  horn, the doors and Geiger clicks on one PipeWire stream, with speed,
+  volume, a mute list and your own `.wav` overrides.
+  ([manual](docs/manual.md#sounds))
+
+### For scripts
+
+- **A large IPC surface**: `crit-shell ipc call <target> <fn>` opens panels,
+  drives the timer, VPN, displays, units, storage, drives, polkit and more.
+- **Scriptable annunciator and lamps**: trip red or amber annunciator
+  windows and light bar lamps from your own scripts.
+  ([manual](docs/manual.md#windows-for-your-scripts))
+- **Crash-proof logging**: a rotating log with heartbeats and a watchdog
+  for main-thread stalls. ([manual](docs/manual.md#logs))
+- **C++ plugin instruments**: painted gauges, seven-segment readouts, strip
+  charts, a vterm terminal, process and power monitors, the sound board, the
+  input method, and a `CAP_PERFMON` sampler for Intel xe GPU load.
+  ([manual](docs/manual.md#the-plugin))
 
 ## Install
 
-### NixOS with Home Manager
+The shell needs Hyprland. The bundled Lua module wants Hyprland 0.57 or
+newer; with a `hyprland.conf` you bind the shortcuts yourself.
+
+### NixOS and Home Manager
+
+The flake (`x86_64-linux`, `aarch64-linux`) provides
+`packages.<system>.default`, `homeManagerModules.default`,
+`nixosModules.default` and `devShells.default`.
 
 ```nix
 # flake.nix
@@ -85,12 +300,15 @@ inputs.criticality-shell = {
   url = "github:taksyon/criticality-shell";
   inputs.nixpkgs.follows = "nixpkgs";
 };
+```
 
+```nix
 # home.nix
 imports = [ inputs.criticality-shell.homeManagerModules.default ];
 
 programs.criticality-shell = {
   enable = true;
+  hyprland.enable = true;   # links criticality.lua into ~/.config/hypr
   # optional: written to ~/.config/criticality/shell.json
   settings = {
     bar.workspaces.shown = 8;
@@ -99,2223 +317,190 @@ programs.criticality-shell = {
 };
 ```
 
-This starts the bar as a systemd user service with your graphical session.
+Home Manager options:
 
-For an Intel GPU's load by engine and the chip's power on the performance
-page, also import the NixOS module (in the system configuration) and turn
-on the GPU sampler:
+| Option | Default | What it does |
+|---|---|---|
+| `enable` | `false` | Installs the package. |
+| `package` | the flake's | The package to use. |
+| `settings` | `{}` | Written to `$XDG_CONFIG_HOME/criticality/shell.json`, only when non-empty. |
+| `hyprland.enable` | `false` | Links `share/criticality-shell/hypr/criticality.lua` to `~/.config/hypr/criticality.lua`. |
+| `systemd.enable` | `true` | A user service, `criticality-shell`, that starts the shell (`Restart=on-failure`). |
+| `systemd.target` | `config.wayland.systemd.target` | The target it's part of and wanted by. |
+
+The NixOS module (in the system configuration) adds what needs root:
 
 ```nix
 imports = [ inputs.criticality-shell.nixosModules.default ];
-programs.criticality-shell.gpuSampler.enable = true;
+programs.criticality-shell = {
+  gpuSampler.enable = true;   # Intel GPU engine load and power (CAP_PERFMON)
+  chargeLimit.enable = true;  # let the group write the battery's charge limit
+  ddc.enable = true;          # external monitor brightness over DDC/CI
+};
 ```
 
-It installs `crit-gpu-sampler` as a wrapper with one capability,
-`CAP_PERFMON`: the kernel keeps the xe driver's engine counters and RAPL's
-energy counters behind it. The shell runs it only while the performance
-page is open. Elsewhere `setcap cap_perfmon+ep` on
-`libexec/crit-gpu-sampler` does the same.
-To launch it from Hyprland instead, set `systemd.enable = false` and add
-`crit-shell` to your autostart, or let `criticality.lua` do it (below).
+| Option | What it does |
+|---|---|
+| `gpuSampler.enable`, `.package`, `.group` (default `"users"`) | A `crit-gpu-sampler` security wrapper with `CAP_PERFMON`, run only while the performance page is open. |
+| `chargeLimit.enable`, `.group` | Lets that group write the battery's charge sysfs files. |
+| `ddc.enable` | Turns on `hardware.i2c`; add your user to the `i2c` group. |
+
+Without Home Manager, `nix run github:taksyon/criticality-shell` or
+`nix profile install github:taksyon/criticality-shell` gives you the
+`crit-shell` command.
+
+The package brings everything it runs: Quickshell, the fonts (Material
+Symbols, Hack Nerd Font, DejaVu, STIX Two, Noto emoji) and the helpers
+(`brightnessctl`, `bc`, `wl-clipboard`, `libnotify`, `cliphist`,
+`hyprpicker`, `hyprsunset`, `tesseract`, `wf-recorder`, `slurp`, `grim`,
+`zbar`, `qrencode`, `curl`, `ddcutil`, `udisks`, `pulseaudio` tools and the
+like).
 
 ### Hyprland
 
-The shell answers Hyprland's global shortcuts (`criticality:<name>`), so
-it needs keys bound to them, and its layers want their own animations.
-With a Lua config (Hyprland 0.57+), `hypr/criticality.lua` does both and
-starts the shell. `programs.criticality-shell.hyprland.enable = true` links
-it to `~/.config/hypr/criticality.lua` (or copy it from the package's
-`share/criticality-shell/hypr/`); then, in your `hyprland.lua`:
+The shell answers Hyprland's global shortcuts (`criticality:<name>`), and
+its layers want their own animations. `hypr/criticality.lua` binds them,
+sets the animations, floats the shell's windows and starts the shell. With
+`hyprland.enable` it is linked for you; otherwise copy it from the
+package's `share/criticality-shell/hypr/`. Then in `hyprland.lua`:
 
 ```lua
-require("criticality").setup({
+local crit = require("criticality")
+crit.setup({
     -- each overrides a default key; a list for several, false for none
-    keys = { dashboard = "SUPER + D", controls = "SUPER + A" },
+    keys = { dashboard = "SUPER + D" },
     -- false when the systemd service starts the shell
     autostart = true,
+    command = "crit-shell -d",
 })
 ```
 
-The defaults are the table at the top of the file: Super tapped on its
-own for the launcher, Super+L to lock, Alt+Tab for the window switcher,
-Print for the shutter, the media and brightness keys, and so on. With a `hyprland.conf`, bind the same
-shortcuts yourself ([Keybinds](#keybinds-ipc)).
-
-Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
-`crit-shell` command.
-
-The package bundles the plugin, and points the shell at Hack Nerd Font,
-DejaVu Sans (for symbols Hack lacks), STIX Two Math (the graphing calculator's) and Material Symbols Sharp from nixpkgs, so you don't need any
-fonts installed.
-It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
-calculator's sums) and libvterm (the terminal tray's screen) for the shell to run, and for the tool rack `cliphist`,
-`hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
-`PATH` wins, for other languages). Something still has to record the
-clipboard history ([Tool rack](#tool-rack)).
+With a `hyprland.conf`, bind the same `criticality:<name>` shortcuts
+yourself; the [manual](docs/manual.md#keybinds-ipc) lists them.
 
 ### Other distributions
 
-You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client
-module), PipeWire, libxkbcommon, wayland and libvterm 0.3 (all with their
-development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
-[Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
-fonts, [Hack Nerd Font](https://www.nerdfonts.com/font-downloads) (the
-"Hack Nerd Font Propo" family), DejaVu Sans and, for the graphing
-calculator, [STIX Two Math](https://github.com/stipub/stixfonts). For the brightness gauge
-to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
-brings its own); for screenshots on the clipboard,
-`wl-copy` (wl-clipboard). The screenshot editor is built in; an outside one
-(Shift+E in the preview) is whatever `screenshot.editor` names. The control panel uses `rfkill`
-(util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
-`xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
-server) to record sound and microphone together, and `notify-send` to say
-where a recording went. The emoji picker needs the Noto Color Emoji font (or set
-`emoji.font`), the calculator `bc`. The tool rack uses `cliphist` for the clipboard history,
-`hyprpicker` for the colour pick and `tesseract` (with the language data for
-`screenshot.textLanguages`) for the text grab.
+Build the plugin and install the shell with CMake (3.21+). You need Qt 6.5+
+(Quick, DBus, Wayland client), Quickshell 0.3+, PipeWire, wayland,
+libxkbcommon and libvterm 0.3 with their headers, wayland-scanner, Ninja
+and pkg-config, plus the fonts above. The helpers are optional: each
+feature that uses one says so in the [manual](docs/manual.md#other-distributions).
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-```
-
-```bash
 cmake --build build
-```
-
-```bash
 sudo cmake --install build
-```
-
-```bash
 quickshell -c criticality
 ```
 
-That installs the plugin to `/usr/lib/qt6/qml/Criticality` and the shell to
-`/etc/xdg/quickshell/criticality`. If your distribution keeps QML modules
-elsewhere (`qtpaths6 --query QT_INSTALL_QML` says where), pass
-`-DINSTALL_QMLDIR=…` to match.
+That installs the QML plugin to `lib/qt6/qml` (`-DINSTALL_QMLDIR=…` if your
+distribution keeps QML modules elsewhere; `qtpaths6 --query
+QT_INSTALL_QML` says where), the shell to `etc/xdg/quickshell/criticality`,
+and `crit-gpu-sampler` to `libexec` (give it `setcap cap_perfmon+ep` by
+hand for Intel GPU load).
+
+### First run
+
+- Start Hyprland. The shell comes up from the systemd service or from
+  `criticality.lua`'s autostart (not both).
+- Tap Super for the launcher, press Super+/ for the cheatsheet, and Super+A
+  for the apparatus rack, where every app is a key.
+- Open settings from the rack or with `:settings` in the launcher.
+- `crit-shell help` prints the command-line manual.
+
+### Updating
+
+- Flake: `nix flake update criticality-shell`, then rebuild. The service
+  restarts with the new build; `criticality.lua` binds Ctrl+Super+Alt+R to
+  restart the shell by hand.
+- CMake: pull, rebuild and install again, then restart the shell.
 
 ### Hacking on it
 
 ```bash
 nix develop
-```
-
-```bash
 cmake -B build -G Ninja && cmake --build build
-```
-
-```bash
 QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
 ```
 
-Quickshell reloads QML when you save. Only changes to `plugin/` need a rebuild.
+Quickshell reloads QML when you save; only changes to `plugin/` need a
+rebuild.
 
 ## Configuration
 
-The shell reads `$XDG_CONFIG_HOME/criticality/shell.json` (or the file named by
-`$CRITICALITY_CONFIG`) and reloads it when it changes. Every key is optional:
-anything you leave out keeps its default. [docs/config.md](docs/config.md)
-explains every option, and the [settings window](#settings) sets each of
-them without the file open. [assets/shell.default.json](assets/shell.default.json)
-is the whole file at its defaults, to copy and start from (it is made from
-`config/Config.qml` by `tools/check-settings.py --write`); the defaults are:
+Every option lives in `~/.config/criticality/shell.json`, and the shell
+rereads it when the file is saved. Anything you leave out keeps its
+default ([assets/shell.default.json](assets/shell.default.json)).
+[docs/config.md](docs/config.md) describes every key.
 
-```jsonc
-{
-  "appearance": {
-    "scheme": "dark",           // dark, light, dark-grey, light-grey, dark-high-contrast, light-high-contrast, dark-sanrio, light-sanrio, or a scheme file
-    "font": "Hack Nerd Font Propo",
-    "sansFont": "Hack Nerd Font Propo",  // app names in the launcher
-    "iconFont": "Material Symbols Sharp",
-    "fontScale": 1,             // multiplies every text size, e.g. 1.15; past 0.85-1.1 the whole shell scales with it
-    "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
-    "transparency": 0,          // 0 solid .. 0.9: see-through frame, drawers and panels
-    "blur": true,               // Hyprland blurs what shows through (Lua config)
-    "animateCore": true,        // spin the core and rings
-    "ambientFps": 20            // top frame rate of the always-on motion (bar core, charge sweep), slower at idle; 0 holds it still
-  },
-  "scroll": {
-    "speed": 1,                 // how far a list moves for how far two fingers go
-    "followHyprland": true,     // divide out Hyprland's touchpad scroll factors
-    "coast": true               // carry on when the fingers lift
-  },
-  "nightLight": {
-    "enabled": true,            // warm the screen in the evening (hyprsunset)
-    "night": 3400, "day": 6500, // K
-    "schedule": "sun",          // by the sun where the weather is for, or "21:00-07:00"
-    "evening": 150,             // minutes before sunset the warming starts
-    "dusk": 30                  // minutes after sunset it is full
-  },
-  "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
-  "bar": {
-    "persistent": true,         // false: hide to a strip, slide out on hover
-    "width": 52,               // px; ~90+ puts the lamps two abreast
-    "side": "left",             // or "right"
-    "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
-    "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
-    "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]
-    "workspaces": {
-      "shown": 6, "showEmpty": true, "perMonitor": false, "windowPips": true,
-      "specials": true,         // special workspaces as cells of their own
-      "spareSpecial": true,     // plus an empty one (+) that opens s1, s2, ...
-      "tuckSpecials": true,     // in a drawer, out only while one is open
-      "specialOrder": ["special"], // these first; then other names, then s1, s2, ...
-      "specialSign": true       // a sign while an empty special workspace is open
-    },
-    "activeWindow": { "maxLength": 180 },  // the app name, at most this long (px)
-    "status": {
-      "alarms": true,           // the master alarm lamp (see Annunciator)
-      "lockKeys": true, "audio": true, "kbLayout": false,
-      "submap": true,           // lit with the name of a Hyprland submap while one is on
-      "microphone": true,       // the mic-off mark on the audio lamp
-      "network": true, "bluetooth": true, "battery": true,
-      "vpn": true,              // shown while a VPN profile exists: lit while one is up, flashing red when one dropped
-      "notifications": true,    // lit while notifications wait unread
-      "updates": true,          // NixOS: lit while a rebuild is pending
-      "drives": true,           // shown while a removable drive is in, lit while one is mounted
-      "lamps": true             // lamps lit by scripts (crit-shell ipc call lamps set)
-    },
-    "clock": { "twentyFourHour": true, "showSeconds": true, "showDate": true },
-    "scroll": { "workspaces": true, "volume": true }
-  },
-  "plant": {
-    "interval": 2000,           // ms between samples
-    "sensor": "",               // e.g. "coretemp/Package id 0", "k10temp/Tctl", or a temp*_input path
-    "tempWarn": 0,              // °C: core outlet goes red and the core SCRAMs; 0 = 5 under the sensor's critical limit
-    "tempMax": 105,
-    "loadWarn": 0.85,
-    "unitName": "UNIT 01",
-    "channels": 8               // processes on the fuel channel panel
-  },
-  "session": {
-    "lock": ["loginctl", "lock-session"],
-    "logout": ["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"],
-    "suspend": ["systemctl", "suspend"],
-    "hibernate": ["systemctl", "hibernate"],
-    "reboot": ["systemctl", "reboot"],
-    "shutdown": ["systemctl", "poweroff"],
-    "holdMs": 900
-  },
-  "dashboard": {
-    "enabled": true,
-    "showOnHover": true,        // touch the top edge to lower it
-    "swipeDistance": 45,        // px of two-finger sideways scrolling that turns a page
-    "weather": {
-      "location": "",           // "" locates by IP; "lat,lon"; or a place name
-      "fahrenheit": false,      // weather only; the performance page stays in °C
-      "refreshMinutes": 20
-    },
-    "media": {
-      "preferred": [],          // players by name, first wins: ["cider", "spotify"]
-      "apps": [],               // music apps the source selector can start; [] finds them
-      "hidden": []              // players left off the deck: ["chromium"]
-    }
-  },
-  "osd": {
-    "enabled": true,
-    "showOnHover": true,        // touch the right edge to bring the gauges out
-    "hideDelay": 900,           // ms they stay out after the last change
-    "brightness": true,         // a backlight gauge, where there is a backlight
-    "backlight": ""             // a /sys/class/backlight device; "" takes the first
-  },
-  "launcher": {
-    "enabled": true,
-    "handle": true,             // the lit slot in the bottom frame (click or drag up)
-    "showOnHover": false,       // touch the bottom edge under it to bring it up
-    "shown": 7,                 // rows before the list scrolls
-    "width": 640,               // px, before the shell's own scaling
-    "terminal": ["xdg-terminal-exec"],  // runs Terminal=true apps; the command is appended
-    "prefix": [],               // before every launch, e.g. ["app2unit", "--"]
-    "vimKeys": false,           // Esc to normal mode: j/k through the results, i/a to type
-    "nixpkgs": "",              // the flake :nix searches; "" is the pinned nixpkgs of updates' flake
-    "files": true,              // search your files too (plocate, else fd)
-    "currency": true,           // convert currencies (ECB rates from frankfurter.app, daily)
-    "webSearch": "https://duckduckgo.com/?q={}",  // the last row; "" leaves it off
-    "passwords": "",            // :pass looks in rbw, pass, gopass or op; "" the first installed
-    "clearAfter": 45            // seconds before a copied password is cleared; 0 never
-  },
-  "drives": {
-    "enabled": true,            // removable drives: the bar's drive lamp and its panel (UDisks)
-    "automount": false,         // mount a drive as it's plugged in
-    "openOnMount": false,       // open the file manager on it once mounted
-    "toast": true               // a toast as one comes in and once it's safe to pull
-  },
-  "files": {
-    "inShell": false            // open folders in the shell's file manager (Fuel handling), not xdg-open
-  },
-  "network": {
-    "vpn": {
-      "alarm": true            // trip the annunciator's VPN window when a VPN drops without the lever (10 s grace)
-    }
-  },
-  "polkit": {
-    "enabled": true             // the shell is the polkit agent; false leaves it to another
-  },
-  "idle": {
-    "enabled": false,           // the shell's own idle timeouts (turn hypridle's off)
-    "dim": 0,                   // seconds without input to dim the backlight; 0 never
-    "dimLevel": 10,             // dimmed to this %
-    "lock": 600,                // seconds to the lock; 0 never
-    "warning": 20,              // the VIGILANCE count before it; 0 locks without one
-    "screenOff": 0,             // seconds to the screens going off (DPMS); 0 never
-    "sleep": 0,                 // seconds to suspend; 0 never
-    "sleepCommand": [],         // run instead of suspending: ["systemctl", "suspend-then-hibernate"]
-    "hosts": {}                 // a machine's own: { "tower": { "lock": 600, "dim": 0 } }, by host name
-  },
-  "displays": {
-    "confirm": 15,              // seconds a change waits to be kept before the screens go back; 0 keeps at once
-    "restore": true             // make the kept layouts again at start, on a reload and on plugging in
-  },
-  "tablet": {
-    "enabled": true,            // a convertible's hinge switch and accelerometer
-    "autoRotate": "tablet",     // turn the built-in screen: "tablet" (in tablet mode), "always", "never"
-    "output": "",               // the screen that turns; "" is the built-in one
-    "keyboard": true            // tablet mode counts as a touch for the on-screen keyboard
-  },
-  "lock": {
-    "enabled": true,            // false: no lock screen; session.lock runs instead
-    "beforeSleep": true,        // lock when logind announces sleep
-    "pamService": "",           // "" uses assets/pam.d/criticality; a name uses /etc/pam.d/<name>
-    "fingerprint": true,        // an enrolled finger unlocks too (needs fprintd)
-    "fingerprintPamService": "", // "" uses assets/pam.d/criticality-fingerprint; a name uses /etc/pam.d/<name>
-    "face": true,               // your face unlocks too (needs Howdy)
-    "facePamService": "",       // "" uses assets/pam.d/criticality-face; a name uses /etc/pam.d/<name>
-    "avatar": "",               // "" tries ~/.face, then AccountsService's icon
-    "consoleScreen": ""         // output for the operator console; "" is the focused one
-  },
-  "screenshot": {
-    "directory": "",            // "" is Screenshots/ in your XDG pictures directory
-    "autoSave": false,          // save every shot there at once; off: only from the preview
-    "editor": [],               // e.g. ["satty", "--filename", "{file}", "--output-filename",
-                                //   "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
-                                // an outside editor, on Shift+E in the preview: {file} is the
-                                // shot, {dir} the directory above; no {file}: the path is
-                                // appended. [] for none
-    "textLanguages": "eng"      // the text grab's tesseract languages: "eng+deu", ...
-  },
-  "controls": {
-    "enabled": true,            // the control panel at the bottom right
-    "showOnHover": true         // touch the bottom edge there to bring it up
-  },
-  "apps": {
-    "enabled": true,            // the apparatus rack (the shell's own apps) at the bottom left
-    "showOnHover": true         // touch the bottom edge there to bring it up
-  },
-  "updates": {
-    "enabled": true,            // NixOS update status: the bar's updates lamp
-    "flake": "",                // the flake's directory; "" is alarms.flakeLock's
-    "rebuild": "sudo nixos-rebuild switch --flake {flake}",  // the REBUILD key, in a terminal
-    "update": "nix flake update --flake {flake}",            // the UPDATE INPUTS key
-    "interval": 10,             // minutes between checks
-    // the plant room's keys: {input}, {generation}, {generations}, {days}
-    "updateInput": "nix flake update {input} --flake {flake}",
-    "switchGeneration": "sudo nix-env -p /nix/var/nix/profiles/system --switch-generation {generation} && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch",
-    "deleteGenerations": "sudo nix-env -p /nix/var/nix/profiles/system --delete-generations {generations} && sudo /run/current-system/bin/switch-to-configuration boot",
-    "collect": "nix-store --gc",
-    "purge": "sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot",
-    "keepDays": 14              // PURGE keeps generations younger than this
-  },
-  "recording": {
-    "directory": "",            // "" is Recordings/ in your XDG videos directory
-    "hardware": true            // encode on the GPU (VA-API) when it can; else the CPU
-  },
-  "notifications": {
-    "enabled": true,            // false: leave notifications to another daemon
-    "timeout": 6000,            // ms a popup stays when the app doesn't say
-    "maxPopups": 4,             // popups at once
-    "history": 100,             // notifications the event log keeps
-    "logWidth": 400,            // the log's width in px, before the shell's own scaling
-    "handle": true              // the lit slot at the top of the right frame that opens it
-  },
-  "calculator": {
-    "enabled": true,            // the keypad out of the right frame; sums by bc
-    "handle": true              // the lit slot in the right frame, below the gauges
-  },
-  "timer": {
-    "enabled": true,            // the timer and stopwatch out of the right frame
-    "handle": true,             // the lit slot in the right frame, below the calculator's
-    "ring": 30,                 // seconds the bell rings when it goes off; 0 none, -1 until stopped
-    "presets": [1, 5, 10, 25]   // the preset keys, in minutes
-  },
-  "calendar": {
-    "enabled": true,            // the full calendar, out of the dashboard's month
-    "size": 0.5,                // the share of the screen's area it takes
-    "reminders": true,          // notify when an entry's reminder falls due
-    "subscriptions": [],        // read-only ICS feeds: [{ "name": "Work", "url": "https://…/basic.ics", "colour": "#4fd8c4" }]; webcal:// works
-    "refresh": 30               // minutes between fetches of the subscriptions
-  },
-  "clock": {
-    "zones": []                 // world clocks on the clock panel: [{ "label": "Tokyo", "tz": "Asia/Tokyo" }]
-  },
-  "terminal": {
-    "enabled": true,            // the tray under the dashboard
-    "columns": 80, "rows": 18,  // its grid; the rows give way on a short screen
-    "fontSize": 13,             // px, before appearance.fontScale
-    "shell": "",                // what it runs; "" is $SHELL
-    "scrollback": 2000          // lines kept above the screen
-  },
-  "toasts": {
-    "enabled": true, "timeout": 5000,   // short messages from the bottom edge
-    "charger": true, "audioDevice": true, "silence": true, "keepAwake": true,
-    "powerProfile": true        // the power mode changing
-  },
-  "battery": {
-    "warnLevels": [20, 10, 5],  // % to warn at on the way down
-    "criticalLevel": 3,         // then count down a minute to...
-    "criticalAction": "hibernate", // "suspend", "shutdown", or "" to only warn
-    "followPlatformProfile": true // the laptop's own power-mode key sets the power mode too
-  },
-  "emoji": {
-    "type": true,               // paste the pick into your window; false: clipboard only
-    "font": "",                 // "" is Noto Color Emoji
-    "columns": 14,              // the picker's grid: glyphs across...
-    "rows": 6                   // ...and rows on show
-  },
-  "tools": {
-    "enabled": true,            // the tool rack (and its clipboard history)
-    "paste": true,              // Enter on a clipboard entry pastes it; false: clipboard only
-    "keyNames": {}              // the key trace's names for unnamed keys: { "248": "MODE" }
-  },
-  "osk": {
-    "enabled": false,           // the on-screen keyboard (the seat's input method)
-    "show": "touch",            // up for a focused field: "touch" (after touching the screen), "always", "never"
-    "inputFile": "",            // "touch" or "keys", from a gesture daemon; "" is $XDG_RUNTIME_DIR/criticality-input
-    "width": 0.5,               // share of the screen
-    "layout": "us",             // XKB layout it types with
-    "preview": true             // the key under your finger, shown above it
-  },
-  "sounds": {
-    "enabled": true,            // panel sounds: switches, drawers, the horn
-    "source": "shell",          // "shell": these, and the desktop's event sounds stand down; "system": the reverse
-    "volume": 0.5,              // 0..1, on top of the output's volume
-    "speed": 1,                 // playback rate of the sounds, 0.25..4
-    "followAnimation": false,   // rate follows appearance.animationSpeed instead
-    "muted": [],                // sounds left out, by name or its start: ["geiger", "toast"]
-    "horn": 6,                  // seconds of horn for an unacknowledged alarm; 0 none, -1 until acknowledged
-    "geiger": true,             // the radiation monitor clicks while the core monitor is open
-    "directory": "",            // your own .wav files; same name replaces a bundled sound
-    "awake": "never"            // the output held awake between sounds: "never", "mains", "always"
-  },
-  "wallpaper": {
-    "enabled": true,            // false: leave the background to another program
-    "directory": "",            // where :wallpaper looks; "" is Wallpapers/ in your pictures
-    "colour": "",               // one flat colour instead: "#1a1b26", or "scheme"; "" is the image
-    "live": false               // the live reactor core in place of the image: glows with CPU load, coolant with memory
-  },
-  "colours": {
-    "fromWallpaper": false      // draw the scheme from the wallpaper image whenever it changes
-  },
-  "settings": {
-    "size": 0.25                // the share of the screen's area the settings window opens at
-  },
-  "logging": {
-    "enabled": true,            // ~/.local/state/criticality/shell.log; see Logs
-    "level": "info",            // the shell's own lines: "debug", "info", "warn", "error"
-    "debugCategories": [],      // written down to debug anyway, e.g. ["action", "hypr"]
-    "maxSizeKb": 2048, "keep": 3,   // rotate at this size, keeping this many old files
-    "heartbeat": 60,            // seconds between heartbeat lines; 0 none
-    "stallSeconds": 5           // note a main thread hung this long; 0 off
-  },
-  "alarms": {
-    "enabled": true,            // the annunciator board
-    "interval": 60,             // seconds between the slow checks
-    "toast": true,              // a toast when an alarm trips
-    "disabled": [],             // windows left out, by key: "load", "burnup", ...
-    "diskPercent": 90,          // a filesystem this full trips
-    "memoryPercent": 92,        // memory this full trips
-    "journalPriority": 2,       // journal messages this bad trip: 2 critical, 3 errors
-    "journalMinutes": 15,       // looking this far back
-    "journalIgnore": [],        // except messages holding any of these
-    "chargerWatts": 0,          // a USB-C charger offering less trips; 0 goes by the battery draining alone
-    "flakeLock": "",            // a flake.lock to watch; "" tries /etc/nixos/flake.lock
-    "flakeInput": "nixpkgs",    // the input whose age counts
-    "flakeDays": 30,            // pinned this long ago trips; 0 never
-    "history": 500              // turns of the windows kept for the alarm history; 0 none
-  }
-}
-```
+The **settings window** edits the same file with tabs built from a schema:
+knobs, sliders, list, map and record editors, a colour scheme editor, a
+help column and Ctrl+Z. Calendar subscriptions get name, URL and colour
+fields.
 
-Text sizes are logical pixels, so they follow your monitor scale. The default
-body text is 14 px and the smallest labels 11 px, the usual desktop sizes; set
-`appearance.fontScale` if that reads too small or too large on your screens.
+Some sections take **per-host overrides**, so one `shell.json` can serve
+several machines; `idle.hosts`, for example, gives each machine its own
+timeouts.
 
-### Colours
+### Default keys
 
-Eight schemes come with it:
+From `M.keys` in [hypr/criticality.lua](hypr/criticality.lua). Override
+any in `setup({ keys = { … } })`.
 
-| Scheme | Look |
+| Key | Does |
 |---|---|
-| `dark` | The default: the reactor hall at night, black plate and lit lamps. |
-| `light` | The day shift: pale instrument-grey paint, the same red, teal and amber deepened to read on it. |
-| `dark-grey` | The hot cell, in bare metal: gunmetal plates in a carbon frame, grid-iron and brushed-steel edges, chrome engraving and type, lit in colours of their own. Corium (the molten core's red-orange) for alarms, Yellowcake for warnings, Cherenkov blue for coolant, Tritium green, Sodium-lamp orange, Cobalt-60 blue and Americium violet. |
-| `light-grey` | The radiochemistry lab: agate-grey cabinets, a shade darker than the usual enclosure grey, with legends printed in the bench's colours. Trefoil magenta (the radiation sign's original 1946 colour) for alarms, Sodium-fire orange for warnings, Heavy-water petrol blue for coolant, Trinitite green, Yellowcake mustard and Neptunium violet. |
+| Super (tap) | Launcher |
+| Super+A | Apparatus rack |
+| Super+K | Dashboard |
+| Super+Shift+K | Shift calendar |
+| Super+N | Notification log |
+| Ctrl+Alt+C | Clear notifications |
+| Super+Tab | Mimic panel (workspace overview) |
+| Alt+Tab / Alt+Shift+Tab | Window switcher |
+| Super+G | Tool rack |
+| Super+V | Clipboard history |
+| Super+. / Super+Shift+. | Emoji / symbols |
+| Super+/ | Cheatsheet |
+| XF86Calculator | Calculator |
+| Print, Super+Shift+Alt+S | Freeze-frame screenshot |
+| Super+Print / Super+Shift+S | Screenshot of the screen / window |
+| Ctrl+Alt+R / Super+Alt+R / Super+Shift+Alt+R | Record / with sound / a region |
+| Super+L | Lock |
+| Super+Alt+L | Restart the shell if it died, then lock |
+| Ctrl+Alt+Delete | Plant power control |
+| Ctrl+Super+Space, =, -, Backspace (and media keys) | Play/pause, next, previous, stop |
+| Brightness keys | Backlight |
+| Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
 
-| `dark-high-contrast` | Emergency lighting: black plates, light-grey edges, white text and lamps bright enough to read at a glance, every one 7:1 or better against black. |
-| `light-high-contrast` | The survey sheet: white plates, black edges and text, and lamps deep enough to read like print, 6.7:1 or better against white. |
-| `dark-sanrio` | The sleepover: the same room with the lights off and a bow in its hair. Plum-black plates, lilac edges, pink-white type, and lamps off a sticker sheet: bow pink for the alarm, custard for the warning, cloud blue for nominal, mint for good and lilac for the extra. |
-| `light-sanrio` | Strawberry milk: pink plates in a whipped-cream frame, ribbon-pink edges and plum ink, the same sticker sheet deepened to print on pink (ribbon red, custard, cloud blue, clover, purple). Its glass is plum, lit in candy. |
+The control panel, settings, timer, stopwatch, terminal and a few others
+have shortcuts with no key by default.
 
-Clocks, counters and chart traces sit behind a display window: smoked glass
-that stays dark in every scheme, as real instrument displays do, with its own
-lit colours. On the light schemes that means a clock is lit on glass rather
-than printed on the plate. The core view looks out through a dark viewport
-for the same reason. A scheme sets the glass and its colours as `display`,
-`displayEdge`, `displayGrid`, `displayText`, `displayLabel` and
-`displayRed`/`Yellow`/`Teal`/`Green`/`Mauve`/`Sky`/`Peach`/`Blue`; a scheme
-file without them gets dark glass and the default lamps when it's light, and
-its own plate and lamps when it's dark.
-
-The grey, high-contrast and sanrio ones are generated by `tools/gen-schemes.py`. Switch schemes in the
-launcher with `:scheme`, or set `appearance.scheme`. A scheme
-picked in the launcher is kept in `$XDG_STATE_HOME/criticality/scheme.json`
-and wins over `appearance.scheme` until you pick another.
-
-`appearance.scheme` also takes a scheme file of your own, in either format:
-
-- **`scheme.json`**: the file the Caelestia CLI writes, for example
-  `~/.local/state/caelestia/scheme.json`. Point `appearance.scheme` at it and
-  the bar recolours itself whenever you switch schemes.
-- **A `name hex` list**: like the bundled ones in `assets/scheme/`
-  (`criticality-dark.txt` and so on).
-
-A file set there is offered in `:scheme` alongside dark and light.
-
-**The scheme editor**, on the [settings window](#settings)'s Appearance ›
-Colours page, makes a scheme of your own from the one that is on. Every
-colour the shell reads from a scheme is listed there in groups (plates,
-ink, lamps, containers, the display glass), each with its hex, the shell's
-own name for it where it has one (`accent`, `edge`, `engraving`, …) and
-its contrast ratio against what it is drawn on (WCAG 2: 4.5 is AA for text,
-7 AAA, 3 for large text and a control's edges), graded AAA, AA, LARGE or
-LOW. Pick one to set it on the colour wheel or by hex. A change shows on
-the whole shell at once, the window included, and stays a preview until it
-is saved. Beside the wheel the pairs that matter most are read out (body
-text, labels and engraving on a plate, each lamp on a plate, a legend on a
-lit annunciator window, each readout on the glass), over a specimen plate.
-**Save as** writes the whole scheme as a `name hex` list to
-`$XDG_CONFIG_HOME/criticality/schemes/<name>.txt` and switches to it;
-**Save** writes over one of those. Schemes there are offered in `:scheme`
-too. Switching scheme, or **Drop changes**, gives up what isn't saved.
-
-The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
-Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
-`yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
-
-## Annunciator
-
-The alarm board, for things nothing else on the bar watches. It comes out
-of the alarm lamp at the top of the status lamps (hover, or click to pin
-it), or with `crit-shell ipc call bar open alarms`. Each alarm has a
-window, dark with an engraved legend while all is well, and the board runs
-the way a control room's does:
-
-- A window that **trips** flashes, and a toast says what tripped. The first
-  to go since the board was last quiet flashes fast and any that follow it
-  flash slowly, so you can tell what started it.
-- **ACK** (or a right-click on the bar's lamp) acknowledges: every flashing
-  window goes steady.
-- When its cause **clears**, an acknowledged window drops to an outline and
-  waits.
-- **RESET** puts cleared windows out.
-- **TEST**, while held, lights every window, every lamp on the bar and
-  every segment of the clock.
-
-The windows stand in a column to a system (PRIMARY, ELECTRICAL, SYSTEMS,
-STORAGE), with a few blank spares. Point at a window to read what it means, and what tripped it, on the
-display under the board. A window that comes back within five minutes of
-clearing only goes steady again, so a temperature hovering at its limit
-doesn't ring all day; one that gets worse after ACK (another unit fails)
-trips afresh. What you've acknowledged is remembered across restarts. A
-window keeps what it had to say after ACK and after its cause clears (the
-journal's messages, the unit that failed), until RESET puts it out. Click a window that is lit (flashing, steady, or cleared and waiting for RESET) and a report tray slides out to the right with all of it: every journal message, every failed unit, each volume or drive, and since when. Click it again to push the tray back.
-
-**HISTORY**, the fourth key under the board, opens the alarm history in a
-window of its own, and the panel stows to make way, locked or not (also
-`:alarms` in the launcher, or `crit-shell ipc call alarm-history toggle`). Every turn of every window is
-on record there: each trip (marked FIRST OUT where it started a round) with
-what it said and its whole report as it stood, ACK, the cause clearing, a
-return before RESET, and RESET, kept in
-`$XDG_STATE_HOME/criticality/alarm-history.json` (the last
-`alarms.history` of them). The entries run newest first, a day at a time;
-pick one to read it whole on the right with the rest of its episode, trip
-to RESET, and the time between each. With nothing picked it tallies the
-trips by window. Filter by window, by trips alone, or by any word. Beside
-the board's record are two logs to browse the same way: **JOURNAL**, the
-system journal's critical messages, errors or warnings a boot at a time,
-and **SHELL LOG**, the shell's own log (its errors, its warnings too, or
-all of it). Ctrl+C copies the entry picked; the arrows go up and down.
-
-| Window | Trips when |
-|---|---|
-| CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn` (by default, within 5 °C of the sensor's critical limit) |
-| PRIMARY PRESS HI | Memory is over `alarms.memoryPercent` |
-| NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count |
-| STATION BATTERY LO | On battery, at or under the first of `battery.warnLevels` |
-| OFFSITE POWER DEGRADED | Plugged in with the battery still running down (a weak charger), or a USB-C charger offering under `alarms.chargerWatts` |
-| LOAD DISPATCH MISMATCH | The laptop's power-mode key changed the firmware's power profile and the power-profiles daemon wouldn't follow, after three tries |
-| SAFETY SYSTEM FAULT | A system unit has failed |
-| AUX SYSTEM FAULT | One of your user units has failed |
-| PLANT COMPUTER CRITICAL | The journal holds recent critical messages. ACK clears it at once (seen messages are done with), so RESET can follow |
-| UNPLANNED SHUTDOWN | The machine last went down without shutting down |
-| STORAGE POOL LEVEL HI | A filesystem is over `alarms.diskPercent` |
-| STORAGE POOL INTEGRITY | A drive reports SMART trouble (through UDisks) |
-| FUEL BURNUP HI | The pin in `alarms.flakeLock` is older than `alarms.flakeDays` |
-| RESTART REQUIRED | NixOS: the running kernel isn't the installed system's |
-
-A window with nothing to read it from (no battery, no UDisks, no flake.lock,
-not NixOS) is out of service and shown faint. Take others out with
-`alarms.disabled`; the thresholds are under [`alarms`](docs/config.md#alarms).
-The checks use `systemctl`, `journalctl`, `busctl` and GNU `df`.
+### IPC
 
 ```bash
-crit-shell ipc call alarms list         # every window and its state
-crit-shell ipc call alarms ack          # or reset
-crit-shell ipc call alarms test         # a 2.5 s lamp test
-crit-shell ipc call alarms history 20   # the last 20 turns of the windows
-crit-shell ipc call alarm-history toggle  # the alarm history window; or open, close
-```
-
-### Windows for your scripts
-
-The board's blank spares are yours: a script trips one with a key of its
-own, a legend and what to say, and it behaves like any other window
-(flashing, ACK, the toast, the history). The first takes PRIMARY's spare,
-the second STORAGE's, and four more open an AUXILIARY column of their own.
-Tripping a key that is already lit only changes what it says. Clearing it
-is the cause going away: an acknowledged window drops to an outline and
-waits for RESET, which frees the spare. Lit windows outlast a restart.
-
-```bash
+crit-shell ipc show                      # every target and function
+crit-shell ipc call bar open session     # open a panel
+crit-shell ipc call apps toggle          # the apparatus rack
 crit-shell ipc call alarms trip backup "BACKUP|OVERDUE" "No snapshot for 3 days"
-crit-shell ipc call alarms warn ups "UPS ON|BATTERY" "Mains lost at 14:02"   # amber, not red
-crit-shell ipc call alarms clear backup
+crit-shell help                          # the full manual page
 ```
 
-The key is letters, digits, `.`, `_` and `-`, up to 32, and can't be a
-built-in window's. A legend's lines are split at `|`, two of 16 at most
-(a longer one breaks at its middle space).
+[docs/crit-shell.txt](docs/crit-shell.txt) lists every call, and the
+[manual](docs/manual.md#keybinds-ipc) explains them.
 
-### Lamps for your scripts
+### Touch and tablet
 
-Quieter than an alarm: a lamp on the bar, among the status lamps, lit until
-a script (or you) puts it out. Its level picks the colour: `info` (coolant),
-`ok` (green), `warn` (amber) or `error` (red, flashing). Hover for the
-list; right-click one to put it out. They outlast a restart too
-(`bar.status.lamps` hides them).
+On a touchscreen, swipes from the frame edges open the panels, and the
+on-screen keyboard rises when a text field takes focus. In tablet mode the
+screen follows the accelerometer, with a rotation lock. See
+[Tablet](docs/manual.md#tablet) and
+[On-screen keyboard](docs/manual.md#on-screen-keyboard).
 
-```bash
-crit-shell ipc call lamps set build build warn "Nightly build running"
-crit-shell ipc call lamps set build check_circle ok "Nightly build passed"
-crit-shell ipc call lamps clear build
-crit-shell ipc call lamps list
-```
+### Logs
 
-The icon is any Material Symbols name.
-
-## Fuel channels
-
-The processes carrying the load, heaviest first: what `top` shows. The key
-under the dials on the dashboard's performance page names the hottest one
-and ejects the list from the dashboard's right edge on a tray of its own,
-like a disc drive's; the key again takes it back in, and so does leaving the
-page (`crit-shell ipc call bar open channels` opens it as a panel of its
-own). Each channel has its
-PID, its power (CPU, where 100% is one whole core) on a rod track, and its
-mass (resident memory); POWER and MASS choose the sort.
-
-Hold one of your own processes for `session.holdMs` to put its rod in: it's
-sent SIGTERM. If it stays up, hold it again to scram it with SIGKILL. Other
-users' processes carry a padlock and can't be signalled. While the pointer
-is on the list its order holds still, so a row can't move out from under
-it. `plant.channels` sets how many are listed. The list is only sampled
-while the performance page or the panel is open.
-
-## Power supply
-
-The battery rod's panel is the battery and the generator together. At the
-top, the charge on a seven-segment readout, a fuel track, the time left (or
-to full), the energy held and the battery's health. While a USB-C charger
-feeds the machine, GRID INPUT says what kind it is (USB-C PD, PD PPS, or
-plain USB-C without Power Delivery) and the contract it agreed with the
-port: the watts it is rated to give, at how many volts and amps. That is
-what the charger offers, not a measurement: laptops don't meter their own
-input, so what actually flows shows only as the battery's charging rate.
-Some ports' firmware gives only part of it (the kind and the amps, say,
-and no volts): then the rating reads NOT GIVEN.
-Under it, GROSS OUTPUT:
-the power the machine draws, read as the plant's electrical output, a
-megawatt to the watt, with what the reading covers, a dial, three minutes
-of trace, and the peak, mean and energy since the shell started. Then LOAD
-DISPATCH, which sets the power profile (base load, load follow and peaking
-for saver, balanced and performance).
-
-A laptop's own power-mode key often changes only the firmware's profile
-(the ACPI platform profile), not the power-profiles daemon's, so it would
-move half of the power mode and the panel would not show it. The shell
-passes such a change on to the daemon (`battery.followPlatformProfile`), so
-the key and the panel set the same thing, and a toast names the mode
-whenever it changes (`toasts.powerProfile`). The panel lights the mode as
-soon as it is asked for. The daemon gets three tries to take it: after
-that the panel goes back to the mode the daemon has, a toast says so, and
-if it was the key's change the annunciator lights LOAD DISPATCH MISMATCH
-until the two agree again.
-
-Where the output reading comes from, best first:
-
-1. **A discharging battery**: the whole machine.
-2. **RAPL's platform zone** (`psys`): the whole machine.
-3. **RAPL's CPU package zones**, plus a GPU's own power sensor: the
-   processor (and GPU) only, so less than the wall draw. The panel says
-   which it is, and lists each part.
-
-RAPL's counters (`/sys/class/powercap/*/energy_uj`) are readable only by
-root on most systems, since reading them fine-grained is a side channel. So
-a laptop reads on battery and has no output reading on mains, and a desktop
-has none unless you make the counters readable (a udev or tmpfiles rule
-setting them `0444`) or it has an AMD or Intel GPU with a power sensor.
-
-### Charge limit and history
-
-Under the battery, CONSERVATION holds it short of full, which keeps it
-young on a machine that lives plugged in: Lenovo's conservation mode
-(about 60 to 80 %, the firmware's choice) where the ideapad driver has it,
-or else the battery's own end threshold, with keys for 60, 80, 90 and 100 %.
-Those files belong to root, so on NixOS turn on
-`programs.criticality-shell.chargeLimit.enable` (the flake's NixOS module):
-a udev rule hands them to the `users` group (`chargeLimit.group`), and the
-shell writes them itself with no root helper. Elsewhere, the same rule by
-hand, or the panel shows the setting read-only. From a script:
-`crit-shell ipc call charge status`, `charge conservation on|off`,
-`charge limit 80`.
-
-CHARGE HISTORY is UPower's record of the charge over the last 6 hours, 24
-hours or 7 days, the limit drawn across it.
-
-A machine with no battery has no battery rod to open the panel from: put
-`output` in `bar.entries` for a small wattmeter on the bar that does (it
-shows the same MWe figure, and hides where nothing can be read), or call
-`crit-shell ipc call bar open battery`.
-
-## Bluetooth
-
-The Bluetooth lamp's panel has the adapter's power switch, a scan switch
-and the devices: connected first, then paired, then the rest; click one to
-connect or disconnect it. Switching the adapter on lifts an rfkill soft
-block first (`rfkill unblock bluetooth`), which BlueZ alone won't.
-
-Where [Blueman](https://github.com/blueman-project/blueman) is installed,
-the panel also has what its tray applet's menu offers: send files, the
-device manager, adapters, local services and the applet's plugins. So the
-applet can go on running (it does the pairing prompts and file transfers)
-without its icon: `"bar": { "tray": { "hidden": ["blueman"] } }`.
-
-**Bluetooth settings…** at the foot of the panel (or `:bluetooth`, or
-`crit-shell ipc call bluetooth-window toggle`) opens a window with the rest:
-each adapter's power, name, whether other devices can see it and pair with
-it and for how long; and every device it knows, with pairing, a name of
-your own, trusted, blocked, allowed to wake the machine, and forgetting it.
-Devices with no name of their own are left out unless asked for.
-
-## Network settings
-
-**Network settings…** at the foot of the network panel (or `:network`, or
-`crit-shell ipc call network-window toggle`) opens a window over
-NetworkManager (through `nmcli`). Down the left, each device with its MAC,
-MTU, addresses, gateway and DNS servers (selectable, to copy). On the
-right, the saved connections, active first, then by priority:
-double-click one to bring it up or down, click it to edit it. The editor
-has its name, whether it connects by itself and at what priority, metering,
-a Wi-Fi network's hidden flag and MAC address, and for IPv4 and IPv6 the
-addressing (automatic, fixed, link-local, shared, off), fixed addresses and
-gateway, DNS servers (and whether only those are used) and search domains.
-Those are its COMMON tab; beside it is a tab to each section of the
-profile (CONNECTION, WI-FI, SECURITY, IPV4, IPV6, PROXY, and whatever else
-its kind has: WireGuard, 802.1X, a bridge), holding every setting nmcli
-has there under nmcli's own name (`man nm-settings-nmcli` says what each
-does). A setting nmcli lists choices for is a box of them, in which
-anything else can still be typed; yes or no is a switch; the rest are
-fields, where an empty one clears the setting and a secret stays hidden
-until replaced. A tab counts its unapplied changes, and LIVE shows what
-the connection has now (addresses, routes, DHCP options) to read and copy.
-Changes wait for APPLY, which also brings an active connection up again to
-take them; FORGET, pressed twice, deletes the profile. The header switches
-networking and Wi-Fi, joins a hidden network, and opens
-`nm-connection-editor` (where installed), which is still the place to
-make a new VPN, 802.1X or bonded profile.
-
-## Safety record
-
-The sign at the top of the plant power panel counts the days since the
-last unplanned shutdown: the machine going down with the shell still up,
-because the power went, it froze or the battery ran flat. The shell's
-[log](#logs) is how it knows (the session before never wrote its stop, and
-the machine has booted since), so it needs `logging.enabled`. A shell that
-crashed or was killed doesn't count. The sign also gives the date of the
-last one and the longest run on record, and the next start after one trips
-UNPLANNED SHUTDOWN on the annunciator (ACK it and it can be RESET at
-once: it reports something over). The record is kept in
-`$XDG_STATE_HOME/criticality/safety.json`.
-
-## Dashboard
-
-The auxiliary console drops out of the top of the frame. It has Caelestia's
-four dashboard pages, as control-room instruments, and an operator page of
-its own:
-
-![The dashboard page: shift clock and operator, the month, the core, the audio feed and the weather outside](docs/dashboard.png)
-
-| | | |
-|---|---|---|
-| ![The media page: a tape deck with cover art, reels, counter and transport keys](docs/dashboard-media.png) | ![The performance page: six dials, a rod per CPU core, the flux recorder, network, storage and GPU](docs/dashboard-performance.png) | ![The weather page: current conditions, wind vane, humidity, barometer, daylight, a 24 hour recorder and five days ahead](docs/dashboard-weather.png) |
-
-| Page | What's on it |
-|---|---|
-| **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages, and the month the full [calendar](#calendar). |
-| **Media** | A tape deck: cover art in a scanline window, reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys and shuffle. The chevrons beside them step through the players (MPRIS), and the SOURCE key lists every source: the players running, each with its state and track, and the music apps installed but not running (Cider, Spotify, Tidal, Strawberry and the like, or `dashboard.media.apps`). A click puts a player on the deck, or starts the app and puts it on once its player appears. The pick is kept across restarts; with none, the first of `dashboard.media.preferred` that is playing takes the deck, else whatever plays. `dashboard.media.hidden` leaves players off altogether (a browser's tabs). A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
-| **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out with the link (its name, signal, the traffic since boot and the peak), storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and the GPUs in two bays, PRIMARY and SECONDARY, with VRAM and a load recorder: a dedicated card takes the first bay and the integrated one the second, and with a single GPU the second bay is marked OFFLINE. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage white, and each section's title is in its colour. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. An Intel (xe) GPU's load is the share of the time its busiest GT was awake, from its idle time in sysfs (no privilege; reading it never wakes the GPU; awake isn't quite working, so it reads a little high). With the GPU sampler installed ([above](#nixos-with-home-manager)) its bay also shows render, video and compute each, its clock, and the chip's power less its cores and memory (the GPU with the rest of the chip; there is no GPU power counter on these chips). The engine counters hold the GPU awake while open, so the sampler leaves a sleeping GT alone and gives an awake one a 100 ms glance per sample. The dials follow the first bay that reads, so a dedicated card's load wins over the integrated one. |
-| **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
-| **Operator** | The personnel record. Credentials: your photo, name and login, a badge number, clearance (supervisor if you're in `wheel`), station, session, shell, kernel and time on shift. Station equipment: the machine's hardware, listed the way fastfetch does (model, CPU, GPUs, memory, swap, disks, displays, battery health, network adapters), signed off with the scheme's colours. Dosimetry: days to the quarterly TLD badge change on a seven-segment display, the badge serial and dates, the shift dose from the area radiation monitor and year-to-date dose against the 20 mSv administrative limit. Zone access: a keycard lamp per area, lit for each Unix group you're in (`wheel` opens containment, `docker` the hot cell, `video` the CCTV...), then a key to lock the console and a hold-to-confirm END SHIFT that logs out. The dose, serials and due dates are a mock, steady for a given user. |
-
-Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
-with `crit-shell ipc call dashboard toggle` or the Hyprland global
-shortcut `criticality:dashboard`. Opened that way it stays down and takes the
-keyboard: **1**-**5**, the arrows or Tab change page, Esc raises it. The
-padlock key at the top left locks it down: it then stays open whatever the
-pointer does and leaves the keyboard to your windows, until you unlock it or
-raise it with the toggle. Turn the
-hex knob or click a page key to change page with the mouse, or call
-`dashboard next` / `dashboard prev` (global shortcuts `criticality:dashboardNext`
-and `criticality:dashboardPrev`).
-
-On a touchpad, swipe two fingers left or right over it to turn the page
-(fingers left for the next one), one page per swipe, once the swipe has gone
-`dashboard.swipeDistance` px. This assumes natural scrolling, the touchpad
-default, since Hyprland doesn't tell the shell.
-
-### Calendar
-
-The month on the dashboard's first page marks the days that have something
-logged, and names the next entry due under it. The key in its header (or a
-click on a day) brings the full calendar out of it: the panel grows off the
-dashboard to a plate in the middle of the screen, half the screen's area
-(`calendar.size`), and goes back into it when it's put away. The global
-shortcut `criticality:calendar`, `crit-shell ipc call calendar toggle` and
-the key on the bar clock's panel open it too; with the dashboard up, it
-comes out of the top of the frame.
-
-The month is on the left, each day listing what's on it; the picked day's
-entries and the entry form are on the right. Click a day to pick it,
-double-click it (or press N or Enter) for a new entry there, click an entry
-to change it; with the form open, a click on another day moves the entry
-there. An entry has a title, a time (`14:30`, `2pm`; none for all day), a
-repeat (once, daily, weekly, monthly, yearly) and a reminder (on time, 10
-minutes, an hour or a day ahead, or none). Arrows move the day, PgUp/PgDn
-or the wheel the month, T comes back to today, Escape puts away the form,
-then the calendar.
-
-A reminder is a desktop notification, so it pops up and stays in the event
-log. A click on it opens the calendar on that day, with the entry lit for
-a few seconds. An all-day entry's reminder counts from 09:00. One that fell due while
-the machine was asleep or the shell down is sent when it's back, within
-twelve hours. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`,
-and can be logged from a script:
-
-```sh
-crit-shell ipc call calendar add 2026-12-18 14:30 "Dentist"   # or today, tomorrow; "" for all day
-```
-
-### Terminal tray
-
-The key at the right of the selector (`terminal`) ejects a tray from under
-the plate, the way the fuel channels eject from its right edge: a
-terminal, 80 by 18 unless `terminal.columns` / `terminal.rows` say otherwise,
-running your `$SHELL` (or `terminal.shell`). `crit-shell ipc call terminal
-toggle`, the global shortcut `criticality:terminal` and the launcher's
-`:term` bring the dashboard down with the tray already out.
-
-While it's out the keyboard is the terminal's, Esc included (so vim works):
-raise the dashboard with its shortcut or a click elsewhere, or push the tray
-back with its key. It goes back in with the dashboard, and the session is
-kept: the shell, its history and whatever was running are there the next
-time, until you `exit` (which puts the tray away; the next time starts a new
-one) or the shell restarts. With the plate locked, a click elsewhere hands
-the keyboard back to your windows and leaves the tray out; a click in the
-terminal takes it again. Each screen's dashboard has its own session.
-
-It is a terminal of the shell's own (the plugin's `Terminal`: a pty, and
-libvterm for the screen), so it speaks xterm's language (`TERM` is
-`xterm-256color`): colours to 24 bits, the alternate screen, mouse reporting,
-bracketed paste, and scrollback (`terminal.scrollback` lines; the wheel or
-Shift+PageUp/PageDown). Drag to select, or double click a word: that is the
-primary selection, for a middle click or Shift+Insert. Ctrl+Shift+C copies it
-to the clipboard and Ctrl+Shift+V pastes (through `wl-copy` / `wl-paste`).
-Hold Shift to select in a program that takes the mouse. It draws in the
-scheme's display colours and `appearance.font`; it has no ligatures, images
-or input method, so it's for the quick command, not a replacement for your
-terminal.
-
-Weather comes from [Open-Meteo](https://open-meteo.com) (no key). With
-`dashboard.weather.location` empty, the shell finds you from your public IP
-with [ip-api.com](https://ip-api.com), as Caelestia does; set a place name or
-`"lat,lon"` to skip that lookup. It's fetched only while the dashboard is
-open, at most every `refreshMinutes`.
-
-## Control panel
-
-The auxiliary bus comes up out of the bottom of the frame at the right, when
-you touch the bottom edge there (`controls.showOnHover`), or with
-`crit-shell ipc call controls toggle` or the global shortcut
-`criticality:controls`. On it:
-
-- **Toggle switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
-  airplane mode (every radio, through rfkill): a chrome bat-handle lever through
-  a hex nut, thrown up to the red ON plate (which lights) or down to OFF. ALERTS, under them, silences notification popups (see
-  [Notifications](#notifications)).
-- **Recording.** The red key records the focused screen with `wf-recorder`,
-  and stops it again; REGION records an area you pick with `slurp` instead, and
-  SOUND records what your speakers play and MIC your microphone (the default
-  input). With both on, they're mixed into one track through a sink made for
-  the recording and taken down after it. Files go to `recording.directory`
-  (default: Recordings/ in your XDG videos directory), and a notification says
-  where. The frame mark blinks red while it runs. Encoding is on the GPU
-  (VA-API) when it can be, else on the CPU (`recording.hardware`).
-- **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
-  minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
-  inhibitor, so hypridle and similar daemons respect it.
-- **Night light** (see below): AUTO, ON or OFF, and a rod for how warm the
-  night is.
-- **Rotation lock**, on a convertible with an accelerometer (see
-  [Tablet](#tablet)).
-- Volume and brightness rods, with a bright line at the level.
-
-```bash
-crit-shell ipc call controls toggle     # or open, close
-crit-shell ipc call record toggle       # or start, stop
-crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
-crit-shell ipc call keepAwake off
-```
-
-### Apparatus rack
-
-Across the launcher from the control panel, a plate comes up out of the
-bottom frame near the left corner with a key for each of the shell's own
-apps: the dashboard, files, the terminal, settings, the grapher, the
-calculator, the calendar, the timer and stopwatch, the shift log, the event
-log, the alarm history, the processes, units, storage, displays, network and
-Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
-rack and each of its tools, and the on-screen keyboard. Touch the bottom
-edge under it to bring it up, swipe up there on a touchscreen, or use
-`crit-shell ipc call apps toggle` or the `criticality:apps` shortcut, which
-give it the keyboard: type to find a key, arrows to move, Enter to start
-it, Escape to put it away. A key puts the rack away and opens its app.
-
-
-### Vigilance device
-
-The shell can take over from hypridle (`idle.enabled`, off by default):
-after `idle.dim` seconds with no input it dims the backlight to
-`idle.dimLevel` %, after `idle.lock` it locks, after `idle.screenOff` the
-screens go off, and after `idle.sleep` the machine suspends (or runs
-`idle.sleepCommand`). Before the lock, a VIGILANCE plate comes down over
-every screen and counts `idle.warning` seconds away, ticking for the last
-five: any key, any movement, or its ACKNOWLEDGE key stops it, the way a
-train driver's vigilance device wants a hand on it. Keep-awake holds the
-whole thing off, and so do idle inhibitors (a playing video). Turn
-hypridle's own timeouts off when turning this on, or both act.
-
-One shell.json can serve several machines: `idle.hosts` names a host and
-the keys that differ there, and the rest stay as written above it.
-
-```jsonc
-"idle": {
-  "enabled": true, "dim": 300, "lock": 800, "sleep": 1600,
-  "hosts": { "tower": { "dim": 0, "lock": 600, "screenOff": 600, "sleep": 3600, "sleepCommand": ["systemctl", "hibernate"] } }
-}
-```
-
-```bash
-crit-shell ipc call idle status     # what is armed, and when
-crit-shell ipc call idle test       # the VIGILANCE count, without the lock at the end
-crit-shell ipc call idle cancel
-```
-
-### Tablet
-
-On a convertible, the shell reads the hinge's tablet-mode switch (with
-`libinput`; your user needs the `input` group) and the accelerometer
-(through iio-sensor-proxy: `hardware.sensor.iio.enable` on NixOS). Folded
-into tablet mode, the built-in screen turns with the machine
-(`tablet.autoRotate`: in tablet mode, always, or never), and a focused
-text field brings up the [on-screen keyboard](#on-screen-keyboard)
-(`tablet.keyboard`); folded back, the screen comes upright and the keyboard
-goes. ROTATION LOCK on the control panel holds the screen as it is, and
-outlasts a restart. Where no accelerometer can be read (`tablet status`
-says so), the control panel has ROTATE keys instead while in tablet mode:
-a quarter turn either way, or upright. The turn goes through the [displays](#displays)
-service, so a config reload doesn't undo it.
-
-```bash
-crit-shell ipc call tablet status
-crit-shell ipc call tablet lock     # or unlock
-crit-shell ipc call tablet mode on  # pretend the hinge folded back
-crit-shell ipc call tablet rotate left   # turn the screen by hand; or right, normal
-```
-
-## Displays
-
-The screens, in a window of their own (`:displays` in the launcher, or
-`crit-shell ipc call displays toggle`): on the left, the arrangement, each
-screen at its place and its size in the layout; drag one to move it, and
-let it go near another's edge to land against it. On the right, the screen
-picked: on or off, resolution, refresh rate, adaptive sync, scale,
-rotation, mirroring another screen, and brightness (the backlight for a
-built-in panel, DDC/CI for a monitor, through `ddcutil`).
-
-A change is made at once with `hyprctl eval 'hl.monitor{…}'` (so it needs
-Hyprland 0.57 with a Lua config), and a strip asks whether to keep it:
-without an answer in `displays.confirm` seconds the screens go back as they
-were. What you keep is saved per screen under its make, model and serial
-in `$XDG_STATE_HOME/criticality/displays.json`, not under its port, and
-made again when the shell starts, when Hyprland reloads its config (which
-puts its own monitor rules back) and when that screen is plugged in
-(`displays.restore`). FORGET KEPT drops them all and reloads the config.
-
-DDC/CI talks to monitors over I2C, which needs `/dev/i2c-*`: on NixOS,
-`programs.criticality-shell.ddc.enable` (the flake's NixOS module) turns on
-`hardware.i2c`, and your user needs its `i2c` group.
-
-```bash
-crit-shell ipc call displays toggle   # or open, close
-crit-shell ipc call displays list     # each screen: mode, place, scale, rotation
-crit-shell ipc call displays set DP-1 scale 1.5   # or mode, position, transform, vrr, mirror, disabled
-crit-shell ipc call displays keep     # keep what set did; or revert
-crit-shell ipc call displays reset    # forget the kept layouts
-```
-
-### Units, storage and processes
-
-- **Units** (`crit-shell ipc call units toggle | unit <unit>`): every
-  systemd unit of the system and the user, failed first, with a filter;
-  the picked unit's status and its journal followed live; RESTART, START,
-  RESET FAILED, and STOP held to confirm. System units ask polkit through
-  the shell's agent. A failed unit on the SAFETY SYSTEM FAULT or AUX
-  SYSTEM FAULT window opens here from the alarm panel.
-- **Spent fuel pool** (`crit-shell ipc call storage toggle | open [path] |
-  close`): each mounted filesystem with how full it is, and a squarified
-  treemap of what fills it (`du -x` one level at a time, niced and
-  ioniced, cached while open); click to go into a directory, the path to
-  go back up, OPEN shows it in the file manager. STORAGE POOL LEVEL HI
-  opens it on the full mount.
-- **Processes** (`crit-shell ipc call processes toggle`, or the key on the
-  FUEL CHANNELS panel): every process, search, tree view, CPU and memory
-  history of the picked one, any signal to your own processes (KILL is
-  held).
-- **VPN**: a VPN lamp (`bar.status.vpn`) and lever for NetworkManager's
-  WireGuard, OpenVPN and Proton profiles on the network panel and control
-  panel, the profiles to pick from where there are several, and the
-  CONTAINMENT VPN LOST window when one drops without the lever
-  (`crit-shell ipc call vpn up | down | toggle | status`).
-- **Touch**: a tap on a bar item pins its popout (tap it again, or
-  elsewhere, to put it away), and the drawers come out with a one-finger
-  swipe from their edge: down from the top for the dashboard, up from the
-  bottom for the launcher and control panel, left from the right frame's
-  slots for the event log, calculator and timer. The reverse swipe on the
-  plate puts them back.
-
-### Shift log, file manager and the mimic panel
-
-- **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
-  today | show <YYYY-MM-DD> | add <text> | wo <text>`, `:log <text>` and
-  `:wo <text>` in the launcher): a page of time-stamped notes for each day
-  and work orders as tag-out cards (`wo`: a leading `!` is high, `!!`
-  urgent). A dot on the clock panel's month marks a day with notes; a right
-  click there opens its page. Kept in
-  `$XDG_STATE_HOME/criticality/shiftlog.json`.
-- **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
-  close`): the shell's own file manager. Places, two panes, list or grid
-  (Ctrl+G), drag between panes to copy (Shift to move), F5/F6, Ctrl+C/X/V,
-  F2 renames, Delete trashes, Ctrl+T a terminal there. `files.inShell`
-  opens folders here wherever the shell opens one.
-- **Mimic panel** (`criticality:mimic`, Super+Tab; `crit-shell ipc call
-  mimic toggle | open | close`): every workspace at once as a board of live
-  window pictures. Click a board to go to it, a window to focus it; drag a
-  window onto another board to move it there.
-- **Clock panel**: world clocks (`clock.zones`) and wake alarms under the
-  month (`crit-shell ipc call alarm add 07:30 mon-fri Wake`, or `list`,
-  `remove <id|time>`, `enable`, `disable`, `stop`, `snooze`; kept in
-  `$XDG_STATE_HOME/criticality/wake-alarms.json`).
-- **Simulator**: the dashboard's sixth page, a training reactor to hold at
-  power through pump trips, stuck rods, feedwater loss and sensor drift.
-  The best time held in band is kept in
-  `$XDG_STATE_HOME/criticality/simulator.json`.
-- **SCRAM dry run**: `crit-shell ipc call session scramTest` plays the trip
-  alarm and shuts the doors, then opens them again without powering off.
-
-### Night light
-
-The screen warms toward `nightLight.night` (3400 K) in the evening and back
-to neutral in the morning, on the sun's own timetable where you are: the
-weather's location (`dashboard.weather.location`, or found by IP), so it
-moves with the seasons. The evening ramp starts `nightLight.evening` minutes
-(150) before sunset and is full `nightLight.dusk` minutes (30) after it; the
-morning's is the same turned round. `nightLight.schedule` set to
-`"21:00-07:00"` uses fixed times instead, with half-hour ramps outside them.
-Before the weather has found you, it goes by 07:00 and 19:00.
-
-On the control panel, AUTO follows that schedule. ON and OFF hold the
-screen warm or neutral until the sun next rises or sets, then it is AUTO
-again; the panel's head says until when. The rod sets the night's warmth
-(further right is warmer; the screen shows it for a moment, even by day).
-The mode, the warmth and the last place are kept in
-`$XDG_STATE_HOME/criticality/nightlight.json`.
-
-It is Hyprland's colour transform that warms the screen: the shell runs
-`hyprsunset` while the night light is on (`nightLight.enabled`) and sets it
-over `hyprctl hyprsunset`, and the screen is neutral again when the shell
-stops. Hyprland takes one hyprsunset at a time, so the shell stops any
-other as it starts its own (one left by a shell that crashed, say). Don't run gammastep, wlsunset or redshift as well (the log warns
-when one is running): the screen would be warmed twice.
-
-```bash
-crit-shell ipc call nightlight status   # the mode, the temperature, the sun's times
-crit-shell ipc call nightlight on       # or off, auto, toggle
-crit-shell ipc call nightlight warmth 3000   # the night's temperature, K
-```
-
-## Update status
-
-On NixOS, a lamp on the bar (`bar.status.updates`) lights amber when the
-running system is behind its flake. Hover it for the panel:
-
-- **The verdict**: REBUILD PENDING, RESTART PENDING or UP TO DATE, with the
-  running generation, when it was switched to, and the NixOS version. A
-  rebuild is pending when a file the flake's git repository tracks under the
-  flake's directory (its submodules too) has changed since the switch (the
-  newest few are listed), or when `flake.lock` pins a different nixpkgs
-  from the one the system was built with. A restart is pending when the
-  running kernel, initrd or modules aren't the switched-to system's.
-- **The flake's inputs**, oldest first, with their revision, where they come
-  from and how long ago they were updated: amber past half of
-  `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).
-- **REBUILD** opens a terminal (`launcher.terminal`) on `updates.rebuild`
-  (`sudo nixos-rebuild switch --flake {flake}`), **UPDATE INPUTS** on
-  `updates.update` (`nix flake update --flake {flake}`); `{flake}` is the
-  flake's directory, `updates.flake` or else where `alarms.flakeLock` is.
-  The terminal waits for Enter when it's done, and the status is checked
-  again once it closes. The last key checks again now.
-
-- **Plant room…** opens the plant room (below).
-
-It checks every `updates.interval` minutes (10), when `flake.lock` changes,
-and when the panel opens. The check counts files by when they were last
-written, so a file Home Manager links live (a `mkOutOfStoreSymlink`, like
-shell.json can be) shows as a change too, though it needs no rebuild.
-
-```bash
-crit-shell ipc call updates status      # the verdict, the changed files, the inputs
-crit-shell ipc call updates check
-crit-shell ipc call updates rebuild     # or update: the terminal, as the keys do
-```
-
-### Plant room
-
-A window for the system's generations and the store, from the update panel,
-the launcher's `:plant` or `crit-shell ipc call plant-room toggle`:
-
-- **Generations**, newest first, with when each was built, its NixOS version
-  and kernel, and which is RUNNING and which BOOTED. Pick one (a click, or
-  the arrow keys) to see what changed between it and the running one
-  (`nix store diff-closures`: packages added, removed, their versions and
-  the size each change makes); on the running one, what it changed from the
-  one before. SWITCH TO rolls the system to it (`updates.switchGeneration`),
-  and DELETE, pressed twice, deletes it (`updates.deleteGenerations`; never
-  the running one).
-- **Flake inputs**, each with an UPDATE key that updates that input alone
-  (`updates.updateInput`), beside REBUILD and UPDATE INPUTS for all of them.
-- **Waste disposal**: the store's size and how full its disk is, SURVEY to
-  count what a garbage collection would free (`nix-store --gc --print-dead`,
-  a minute or so), COLLECT (`updates.collect`) and PURGE, which deletes the
-  generations older than `updates.keepDays` days first (`updates.purge`).
-
-Every key runs its command in a terminal, as REBUILD does, so sudo can ask
-for your password there; the window reads everything again when it closes.
-
-```bash
-crit-shell ipc call plant-room toggle   # or open, close
-crit-shell ipc call nix generations     # the generations, * running, b booted
-crit-shell ipc call nix survey          # what a collection would free
-```
-
-## Scrolling
-
-Two fingers on the touchpad move every list in the shell as far as the
-fingers go (`scroll.speed` times that), and the list coasts on when they
-lift, slowing to a stop (`scroll.coast`); fingers back on the pad catch it.
-Hyprland scales touchpad scrolling before the shell gets it, by
-`input:touchpad:scroll_factor` on the shell's panels and by a window rule's
-`scroll_touchpad` in its windows (the settings window, the alarm history,
-the network and Bluetooth windows); both are usually set for the apps. The
-shell reads them from Hyprland at the start, after each config reload and
-when one of its windows opens, and divides them back out
-(`scroll.followHyprland`), so they don't slow it down. A list inside
-another takes the fingers while it can move that way, then the outer one
-does from the next scroll. A mouse wheel keeps its own steps.
-
-```bash
-crit-shell ipc call scroll status       # the factors read, and what the shell multiplies by
-crit-shell ipc call scroll refresh
-```
-
-## Notifications
-
-The shell is a notification daemon. A notification slides out of the right
-frame edge at the top right of the focused screen, on an annunciator card:
-the app and when, the summary and body, the app's picture, and its actions
-as keys. A rod along the bottom runs down until it goes back in
-(`notifications.timeout`, or as long as the app asks); the pointer on it
-holds it. Click it for the app's default action (opening the chat, say); the
-cross, a right-click or a two-finger swipe to the right dismisses it. Critical ones come under hazard
-striping and stay until dismissed.
-
-Everything goes in the **event log** too, a tall plate out of the top right
-corner of the frame, joined to its top edge and its side: open it with the
-notification lamp on the bar, the lit slot at the top of the right frame, the global
-shortcut `criticality:sidebar` or `crit-shell ipc call notifs toggle`.
-Opening it marks everything read. SILENCE there (or right-clicking the lamp,
-or the ALERTS lever on the control panel) holds popups back, though critical
-ones still come through; it stays set across restarts. CLEAR ALL, Delete or
-`criticality:clearNotifs` clears the log.
-
-Only one notification daemon can run. With another already up (Caelestia,
-mako, dunst), the shell stands aside; set `notifications.enabled` to `false`
-to leave notifications to it for good.
-
-```bash
-crit-shell ipc call notifs toggle       # or open, close
-crit-shell ipc call notifs clear
-crit-shell ipc call notifs silence      # silence, or unsilence
-```
-
-### Toasts
-
-Smaller news comes as a **toast**: a plate that rises out of the bottom
-frame edge beside the bar and drops back a few seconds later, its lamp strip
-in the level's colour (blue for news, green for done, amber for a warning,
-red under hazard striping for an alarm). The shell raises them when the
-charger goes in or out, the audio device changes, popups are silenced,
-keep-awake is switched, or a Wi-Fi network connects or fails. Hover one to
-hold it, click to put it away. Turn kinds off under `toasts`; raise your own
-from a script:
-
-```bash
-crit-shell ipc call toast post "Backup" "Finished in 4 min" backup ok   # level: info, ok, warn, error
-crit-shell ipc call toast clear
-```
-
-### Battery warnings
-
-On battery, a toast comes up as the charge falls past each of
-`battery.warnLevels` (20, 10 and 5% unless you say otherwise), with the time
-left; the lowest two are alarms. At `battery.criticalLevel` (3%) an alarm
-stays up and counts down a minute to hibernating (`battery.criticalAction`:
-or suspend, shut down, or nothing); plugging in calls it off.
-
-## Calculator
-
-A keypad on a small plate out of the right side of the frame, below the
-volume and brightness gauges: click the lit slot there, press the
-calculator key (the global shortcut `criticality:calculator`) or run
-`crit-shell ipc call calc toggle`. `bc -l` does the sums, so anything it
-understands can be typed as well as keyed: brackets, `2^64`, `sqrt(2)`,
-`s(1)`. The f(x) key in its header folds out a second bank of keys for
-bc's functions, named the way a calculator names them: sin, cos, tan, tan⁻¹,
-ln, log, √, x², xʸ, eˣ, Jₙ (Bessel), mod, π, and DEG to work the angles in
-degrees. Those names can be typed too (`sin(30)`, `log(1000)`,
-`mod(7,3)`), as can `pow(x,y)` for powers that aren't whole, which bc's `^`
-doesn't take. Answers are rounded to ten places. Enter or `=` works it out, and an operator after that carries on
-from the answer. Backspace rubs out, Delete or C clears, Escape clears and
-then puts it away. Ctrl+C, or a click on the display, copies the answer.
-The lock key in its header keeps it out: a click elsewhere then only takes
-the keyboard from it, and a click on it gives the keyboard back.
-
-Its slot, like the event log's, puts out a tiny plate with its symbol while
-the pointer is on it, to say which is which.
-
-### Graphing calculator
-
-The graph key beside f(x) (or `crit-shell ipc call grapher toggle`) opens
-graph paper in a floating window of its own, with the keyboard: a sheet of
-lines down the left, the paper on the right.
-
-A line is typed where it is set, as it is written on paper. `/` puts what
-is before it over a new bottom (`1/2` is a half, and the cursor is under
-the bar), `^` opens a power, `_` a subscript, `sqrt` a root, and brackets
-come in pairs. **Tab** (or Right at the end) steps out of the part the
-cursor is in, so `1/2` Tab `x` is ½x and `1/2x` is 1 over 2x; Shift+Tab
-steps back, Up and Down go between a fraction's top and bottom. Words turn
-to symbols as they are typed: `pi` π, `tau` τ, `theta` θ, `phi`, `alpha`,
-`beta`, `gamma`, `delta`, `lambda`, `sigma`, `rho`, `omega`, `infinity` ∞,
-`<=` ≤, `>=` ≥, `*` ·, and `sum`, `prod` and `int` their signs with places
-for their ends. Shift and the arrows pick out a stretch (which `/` then
-puts on top, and a bracket goes round); Ctrl+C, X and V copy, cut and
-paste a line as text.
-
-| Line | What it is |
-| --- | --- |
-| `y = sin 2x`, or just `sin 2x` | a curve |
-| `x = y^2` | a curve along the other axis |
-| `x^2 + y^2 = 9` | any equation in x and y |
-| `y < x/2`, `x^2 + y^2 >= 4` | an inequality: its side shaded, the edge dashed when strict |
-| `(cos 3t, sin 2t)` | a curve drawn by t (0 to 2π unless set) |
-| `r = 1 + cos theta` | a polar curve (θ from 0 to 12π unless set) |
-| `y = x^2 {x > 0}`, `{x < 0: -x, x^2}` | a condition on a curve, or a value by cases |
-| `f(x) = x^3 - ax`, `g(x, y) = x^2 + y` | a function, usable on other lines; one of x alone is drawn |
-| `f'(x)`, `d/dx sin x` | a slope (typed `d/dx`, then Tab) |
-| `int` 0 Tab x Tab `t^2 dt`, `sum`, `prod` | an integral, a sum, a product |
-| `a = 2` | a value with a slider; `b = a + 1` follows it |
-| `L = [1, 2, 3]`, `[1...10]`, `[0, 0.5...3]` | a list: `y = Lx` draws a curve for each, `(L, L^2)` a point for each, `L[2]` is its second |
-| `(1, a)` | a point |
-| `2 + 2`, `3!`, `nCr(5, 2)`, `total(L)` | a sum, worked out |
-
-Multiplication needs no sign (`2x`, `x(x+1)`, `3sin x`), `sin 2x` is
-sin(2x), `|x|` is abs(x), and names are single letters, with a subscript if
-wanted (`a_1`). The functions are sin, cos, tan, sec, csc, cot, their arc-
-and hyperbolic forms, ln, log, exp, sqrt, cbrt, abs, floor, ceil, round,
-sign, mod, nCr and nPr, and of a list total, length, mean, median, min,
-max and sort; the constants π, τ, e and ∞. Slopes and integrals are worked
-out by number, not by algebra. A name nothing defines gets a key that adds
-its slider.
-
-Enter adds a line, Backspace on an empty one takes it away, Up and Down
-move between them; the lamp beside a line hides it. The key at a line's
-end opens how it is drawn: its colour, three weights, solid, dashed or
-dotted, the span of t or θ, and a slider's ends (sums will do: `2pi`).
-Drag the paper to move it, scroll (or pinch) to zoom about the pointer,
-double click to go back to the origin. Near a curve y = f(x) the pointer
-reads its coordinates off. The sheet and the view are kept in
-`$XDG_STATE_HOME/criticality/grapher.json`.
-
-The folder key in the header opens the shelf. Type a name and press Enter
-(or the save key) to keep the sheet, its styles and its view as
-`Graphs/<name>.json` in your documents folder (`$XDG_DOCUMENTS_DIR`, else
-`~/Documents`); the picture key beside it writes the paper as it stands to
-`Graphs/<name>.png`. The sheets kept are listed underneath, newest first:
-click one to open it in place of the sheet you have.
-
-The mathematics is set in STIX Two Math, which the Nix package brings
-(`CRITICALITY_MATH_FONT` points at `STIXTwoMath-Regular.otf`; elsewhere
-install the font, or the grapher falls back to a slanted serif).
-
-## Timer and stopwatch
-
-A plate out of the right side of the frame, from a lit slot below the
-calculator's: click the slot, use the tool rack's TIMER or STOPWATCH key
-(`:timer`, `:stopwatch` in the launcher), the global shortcuts
-`criticality:timer` and `criticality:stopwatch` (no keys by default), or
-`crit-shell ipc call timer toggle`. The hourglass and stopwatch keys in its
-header switch between the two. Both run on whether the plate is out or
-not, and through a restart of the shell; the slot glows while either runs.
-
-- **Timer**: a preset key (`timer.presets`, 1, 5, 10 and 25 minutes unless
-  you say otherwise) starts it at once. Or key a time in as on a microwave,
-  from the right (5 0 0 is 5:00, 1 3 0 0 0 is 1:30:00), and START. PAUSE
-  and RESUME; +1M adds a minute, running or not; RESET puts it back to what
-  it was set to. When it goes off a bell rings (for `timer.ring` seconds;
-  -1 until stopped), a toast says so and the slot flashes red until it is
-  stopped: STOP, any key, a click on the plate or the slot. +1M on a timer
-  that has gone off runs it a minute more.
-- **Stopwatch**: START and STOP; LAP while it runs keeps a split; RESET
-  while it is stopped. The laps are listed latest first, each with its
-  split (that lap alone) and the total at the lap. Once there are two, the
-  fastest lap's number shows green and the slowest's red, with a key
-  saying so under the list.
-
-On the keyboard: digits key a time in, Enter or Space start and stop, L
-laps, R or Delete resets, + adds a minute, Tab turns to the other, Backspace
-rubs a digit out, Escape clears what is keyed in and then puts it away. The
-lock key in its header keeps it out, as on the calculator.
-
-```bash
-crit-shell ipc call timer start 25m     # set it and start it: 90s, 5m, 1h30m, 1:30, or minutes
-crit-shell ipc call timer status        # or pause, resume, reset, stop (the bell), toggle, open, close
-crit-shell ipc call stopwatch toggle    # the plate on the stopwatch; or start, stop, lap, reset, status
-```
-
-## Emoji picker
-
-The glyph register comes up out of the bottom frame where the launcher does,
-with the global shortcut `criticality:emoji` or
-`crit-shell ipc call emoji toggle`. It holds three tables, EMOJI, SYMBOLS and NF
-(Ctrl+Tab switches), and opens on the one you used last;
-`criticality:symbols` or `ipc call emoji symbols` opens it on the symbols,
-`ipc call emoji nerd` on NF. NF is the glyphs
-[Nerd Fonts](https://www.nerdfonts.com) adds to a font (logos, devicons,
-Material Design, Font Awesome, ...), found by the class nerdfonts.com gives
-them (`nf-linux-nixos`); they only show where the text's font is a Nerd Font.
-Type to search by name or keyword (`lol`, `tada`, `us` for the flag,
-`infinity`, `rightwards`); the arrows pick, Tab jumps a group, and Enter
-puts the pick on the clipboard and pastes it into the window you were typing
-in (Hyprland presses Ctrl+V for it, or Ctrl+Shift+V in a terminal). Shift+Enter (or Shift+click) only copies it. The keys along the
-top jump to a group; the clock key, first, to the ones you used lately in
-that table, which is where it opens. The swatches set the skin tone for
-emoji that take one. Recent picks, the tone and the table are remembered.
-
-The tables are built by scripts in `tools/` (run one to update its table;
-it says how):
-
-- `assets/emoji.tsv` (`gen-emoji.py`): every fully-qualified emoji in
-  Unicode 17 with CLDR's English keywords, drawn in Noto Color Emoji.
-- `assets/nerd.tsv` (`gen-nerd.py`): the 10,700 glyphs Nerd Fonts 3 adds,
-  in 14 sets with the logos first, named from its `glyphnames.json` (MIT),
-  and only those the bundled Hack Nerd Font has, which they're drawn in.
-- `assets/symbols.tsv` (`gen-symbols.py`): about 1,800 Unicode symbols in
-  13 groups (arrows, maths, Greek, Latin letters with accents, currency,
-  punctuation, letterlike, numbers and fractions, technical, box drawing,
-  shapes, miscellaneous symbols, dingbats), named from Unicode with CLDR's
-  keywords, and only those DejaVu draws, which they're drawn in.
-
-## Tool rack
-
-The desk's small instruments on one plate, floating up in the middle of the
-screen with the global shortcut `criticality:tools` (Super+G in
-`criticality.lua`) or `crit-shell ipc call tools toggle`. Click a key,
-press its number (0 for the tenth), or pick one with the arrows and Enter;
-Escape or a click elsewhere puts it away.
-
-1. **Screenshot**: the shutter ([Screenshots](#screenshots)).
-2. **Text grab**: the shutter again, but the region you pick is read by
-   `tesseract` and its text goes on the clipboard; a toast shows what was
-   read. The shot itself is thrown away. `screenshot.textLanguages` sets the
-   languages (`"eng+deu"`), each needing tesseract's data for it.
-3. **Colour pick**: `hyprpicker`; click a pixel and its hex code goes on the
-   clipboard.
-4. **Emoji**: the [emoji picker](#emoji-picker).
-5. **Clipboard**: the clipboard history, on the rack's own plate.
-6. **Cheatsheet**: the [cheatsheet](#cheatsheet).
-7. **Calculator**: the [calculator](#calculator).
-8. **Timer** and 9. **Stopwatch**: the [timer and stopwatch](#timer-and-stopwatch).
-0. **Key trace**: press a key and read what it is: its keysym and name, the
-   XKB and evdev key codes, Qt's name for it, the modifiers held and the text
-   it types, with the last few keys along the bottom. Keys the compositor
-   has bound never reach it. Escape twice goes back. A key the kernel has no
-   name for reads UNKNOWN (key code 248); `tools.keyNames` gives a key code
-   a name of your own.
-
-The third row, with no number keys:
-
-- **QR read**: pick a region; `zbarimg` reads its QR code, shown with COPY
-  and (for a link) OPEN.
-- **QR make**: the clipboard's text as a QR code (`qrencode`); SAVE puts it
-  beside your screenshots, COPY on the clipboard.
-- **Ruler**: drag, or click both ends, for the distance and width × height
-  in logical and physical pixels; C copies it.
-- **Magnifier**: a 2× to 16× lens over a still of the screen (wheel or
-  +/-).
-- **Archive**: your screenshots and recordings, newest first: open, copy
-  the path, delete to the trash (pressed twice).
-
-Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
-`text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
-`stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`),
-`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|close>`,
-or as a [launcher command](#launcher).
-
-The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
-clipboard`) lists what `cliphist` has kept, newest first, with the one under
-the cursor in full on the right (an image is shown). Type to search; the
-arrows pick, Enter pastes it into the window you were in (`tools.paste`;
-Shift+Enter only copies), Shift+Delete or its × erases it, and holding WIPE
-LOG empties the history. The shell only reads the history: run cliphist's
-watchers with your session, as most setups already do:
-
-```bash
-wl-paste --type text --watch cliphist store
-wl-paste --type image --watch cliphist store
-```
-
-```bash
-crit-shell ipc call tools toggle        # or open, close
-crit-shell ipc call tools clipboard     # straight to the clipboard history
-```
-
-## On-screen keyboard
-
-A keyboard for touchscreens (`osk.enabled`) that floats over the windows
-instead of pushing them up: half the screen wide (`osk.width`), wherever you
-leave it. It types through Wayland's input-method and virtual-keyboard
-protocols, so no other program is needed, in apps that use text-input
-(GTK, Qt 6, Firefox, foot, ...). XWayland apps don't ask for it: bring it up by
-hand there.
-
-- **Coming up.** When a text field takes focus, if the touchscreen was the
-  last thing you used, and a hardware key puts it away again. The shell
-  doesn't watch the touchscreen itself: a gesture daemon writes `touch` or
-  `keys` to `$XDG_RUNTIME_DIR/criticality-input` (`osk.inputFile`), or calls
-  `ipc call osk input touch`. `osk.show` set to `"always"` brings it up for
-  every field, and `"never"` only by hand. Opened by hand, it stays until you
-  close it.
-- **Typing.** A key types when your finger lifts; a preview shows it above
-  your finger (`osk.preview`, never in a password field). Backspace, Space,
-  Return and the arrows repeat when held; the arrows run ← ↓ ↑ →, as h j k l
-  do in vim. Shift, Ctrl and Alt hold for the next key (amber); tap one
-  twice to lock it (teal). With a pointer, the key under it lights teal and
-  turns amber while pressed.
-- **Pages.** Letters only on the first. 123 has the digits and the common
-  symbols, and #+= (where Shift is) the rest, laid out roughly as on iOS; a
-  field that asks for a number gets a keypad. The smiley key opens the
-  [emoji picker](#emoji-picker), which pastes into the window you were in.
-  Characters the layout (`osk.layout`) lacks, like € and £, go to the field
-  as text, so they need a field with focus; the other keys reach whatever
-  has focus.
-- **Moving it.** Drag its header, put two fingers on the keys and move
-  them, or swipe two fingers on the touchpad with the pointer over it: it
-  follows the swipe until the fingers lift, even once it has left the
-  pointer behind (it moves the way the swipe scrolls, so with natural
-  scrolling under the fingers). Fingers on the keys type nothing while they
-  move it. It stays where you leave it
-  (`~/.local/state/criticality/osk.json`).
-- **The header.** FIELD lights while a text field has focus and SECURE for
-  a password. SEAT HELD means another input method has the seat (Wayland
-  allows one: stop squeekboard, fcitx5 or ibus), so fields don't bring it
-  up; it keeps trying. × or the keyboard key puts it away.
-
-```bash
-crit-shell ipc call osk toggle          # or open, close
-crit-shell ipc call osk input touch     # the touchscreen was used last; or keys
-crit-shell ipc call osk state           # what it knows, as JSON
-```
-
-## Sounds
-
-The panels make the noises they look like they would (`sounds.enabled`,
-`sounds.volume`): keys and lever switches click, drawers run out to their
-stops, the dashboard drops on its rack onto a chock, popouts crackle in,
-and the lock's doors roll shut and seal. A step of volume or brightness and
-a change of workspace are a detent each. An alarm on the annunciator sounds
-the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
-chimes once; LAMP TEST buzzes. Toasts and notifications have a note each
-(none for held popups, unless critical), a USB device plugged in or pulled
-has two notes up or down, the terminal bell is a ping (Hyprland reports
-the bell and its own is turned off meanwhile), the radiation monitor clicks
-at each count while the core monitor is open (`sounds.geiger`), and the
-timer's bell rings when it goes off (`timer.ring`).
-
-Nothing is kept awake for them: the stream is paused when the panels are
-quiet, and the speakers then sleep. Waking them can take most of a second,
-so the shell starts as the pointer comes onto the bar. An announcement (a
-toast, the charger, an alarm) that had to wait for them is played late; a
-click that late is dropped.
-
-Every sound is synthesised by `tools/gen-sounds.py` into `assets/sounds`,
-cut to the length of the motion it goes with; `--list` names them all.
-Leave any out with `sounds.muted` (`["geiger", "tick"]`), or put a `.wav`
-of the same name in `sounds.directory` to replace one. They are mixed into
-one PipeWire stream, opened at the first sound and paused when it's quiet,
-so they wake the output no more than a notification would.
-
-That pause has a price: an output that has slept takes a moment to wake, so
-the first click after a quiet spell is often the one dropped. Pointing at
-the bar wakes it ahead of time; `sounds.awake` holds it awake instead,
-`"mains"` while plugged in or `"always"`, except while the session is
-locked or the screens are off. Held awake, the sound card can't power
-down, which costs a little battery.
-
-Some panels share a sound in the bundled set but look for one of their own
-in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,
-`calculator-`, `chrono-` (the timer and stopwatch) and `osd-` (the volume
-and brightness gauges) are played in place of the shared `servo`,
-`panel-out`, `panel-in` and `drawer-in` where that directory has them.
-`sounds.muted` goes by the name played, so muting `"panel"` leaves those.
-
-`sounds.source` says whose sounds you hear. `"shell"` (the default) is the
-panel sounds, and the desktop's own event sounds stand down while the
-shell runs, so a charger or a volume step doesn't sound twice: GTK's are
-turned off (`gsettings set org.gnome.desktop.sound event-sounds false`),
-Hyprland's bell is set to `none` (the shell rings its own),
-and `$XDG_RUNTIME_DIR/criticality-sounds` holds `shell <pid>` for anything
-else that plays event sounds to check. `"system"` is the reverse: the shell
-is silent, the setting goes back on and the file reads `system <pid>`. A
-script of yours that plays theme sounds can stand down with:
-
-```sh
-f=$XDG_RUNTIME_DIR/criticality-sounds
-[ -r "$f" ] && read -r who pid < "$f" && [ "$who" = shell ] && kill -0 "$pid" 2>/dev/null && exit 0
-```
-
-The GTK setting stays as the shell last left it; turn it back on yourself
-if you stop using the shell.
-
-## Settings
-
-Every key of `shell.json` in a window: `:settings` in the launcher, the
-gear at the top of the [control panel](#control-panel), the
-global shortcut `criticality:settings` (no key by default: give
-`require("criticality").setup` a `keys = { settings = "SUPER + I" }`), or
-`crit-shell ipc call settings toggle`. It is a normal window, which
-`hypr/criticality.lua` floats.
-
-- A **tab down the left** to each part of the shell, with a count of what is
-  off its default there; a part with a lot to it has pages, on tabs across
-  the top. The last tab is **every setting in one table**: click a header to
-  sort by it, double-click a row to go to its control.
-- The other settings windows are tabs here too, whole: **Network**,
-  **Bluetooth**, the displays' **Arrangement** (the first page of Screens)
-  and the **Plant room**. They still open as windows of their own from
-  their panels and the launcher.
-- Each setting has the control that suits it: a switch or a tick box, a
-  spin box, a slider or a dial, a text field, a combo box (the fonts are
-  listed in their own faces), radio buttons, and for a list a list view with
-  keys to add, remove and reorder. An amber diamond marks one that is off
-  its default; right-click it to put it back, or to copy its key.
-- At the right, what the setting under the pointer does, over the file as a
-  **tree**: click a leaf to go to its control. Drag the dividers to give a
-  pane more room; F9 puts the right one away.
-- **Find** (Ctrl+F) lists the settings whose name, key or description holds
-  what you type.
-- **Appearance › Colours** is the [scheme editor](#colours): every colour
-  of the scheme that is on, with its contrast, set on a wheel and previewed
-  live, then saved as a scheme of your own.
-
-A change is written to `shell.json` at once and the shell follows it live.
-Ctrl+Z takes it back (Ctrl+Shift+Z redoes it), and the Edit menu resets a
-page, a section or everything. The file keeps its order and anything else
-in it; a key that isn't in the file reads as its default. Where the file
-can't be written (one that Home Manager generated into the Nix store, say)
-the window shows the settings and says so.
-
-```bash
-crit-shell ipc call settings toggle        # or open, close
-crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
-```
-
-## Window switcher
-
-Alt+Tab brings up WINDOW CONTROL on the focused screen: a plate like the
-launcher's with every window on it, the one last used first, each a live
-picture of itself over its title, program and workspace. It opens on the
-window you were in before this one, so a quick Alt+Tab goes back and
-forth. Hold Alt and press Tab again to step on (Shift+Tab steps back),
-and let go of Alt to go to the window picked, on whatever workspace it is.
-
-Type to filter by title, program or workspace; the plate then waits for
-Enter, as it does when opened over IPC. The arrows move over the tiles, a
-click goes to a window, and Escape or a click off the plate leaves things
-as they were. A window with no picture to give shows its icon.
-
-`criticality.lua` binds `criticality:switcher` to Alt+Tab and
-`criticality:switcherBack` to Alt+Shift+Tab (`keys = { switcher = false }`
-leaves Alt+Tab alone). The plate sees Alt come up itself; the file also
-binds Alt's release to `criticality:switcherCommit` for when it doesn't.
-
-```bash
-crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
-```
-
-## Cheatsheet
-
-OPERATING PROCEDURES, the card of key controls kept at the desk, comes up
-over everything with the global shortcut `criticality:cheatsheet` or
-`crit-shell ipc call cheatsheet toggle`. Each section of binds is a
-control-board panel with its own coloured tab: keys are drawn as keycaps
-(one line per alternative combo), and touchpad gestures as lit
-annunciators (fingers, then the motion). Type to filter on any word of a
-bind, its keys or its section; the arrows and Page Up/Down scroll.
-Escape clears the filter, then closes; so does a click outside, or the
-shortcut again.
-
-The sections zoom from 60% to 300%: a two-finger pinch on the card (or a
-pinch on a touchscreen), Ctrl + scroll, or Ctrl with `+` and `-`; Ctrl+0
-is life size again. Like a browser's pinch, it magnifies round the pointer
-and follows the fingers smoothly, without laying the card out again: the
-columns stay put, no line rewraps, and zoomed in, the card scrolls both
-ways. The type on it is drawn from its outlines, so it is sharp at any
-size. The zoom lasts until the shell restarts.
-
-Over an open launcher or panel the card goes first: a click outside it, or
-`panels dismiss`, puts only the card away, and the next one the rest.
-
-It reads `$XDG_RUNTIME_DIR/hypr-cheatsheet.json`, and re-reads it whenever
-it changes, so a Hyprland config that writes it on every reload keeps the
-card in step with your binds:
-
-```json
-{ "sections": [
-    { "title": "Windows", "kind": "keys",
-      "items": [ { "keys": [["Super", "Q"], ["Alt", "F4"]], "desc": "Close window" } ] },
-    { "title": "Touchpad", "kind": "gestures",
-      "items": [ { "mods": ["Super"], "fingers": 3, "motion": "swipe", "desc": "Move window" } ] } ] }
-```
-
-`keys` lists the alternative combos for one action, each a list of key
-names; a gesture gives `fingers`, `motion` and any held `mods`.
-
-## Level gauges
-
-A plate comes out of the right side of the frame with the output volume and
-the screen backlight as rod tracks. Volume runs to 150%, the last third in
-amber. It comes out by itself on the focused screen whenever either level
-changes, whatever changed it (keys, a touchpad gesture, `wpctl`, another app),
-and goes back in `osd.hideDelay` after the last change. It stays out while
-the pointer is on it. Touch the right edge to bring it out by hand. Drag,
-click or scroll a rod to set it; click the volume readout to mute.
-
-The backlight is read from `/sys/class/backlight` and set with `brightnessctl`
-(through logind, so no udev rule is needed). External monitors over DDC
-aren't covered. For the brightness keys, bind the global shortcuts
-`criticality:brightnessUp` and `criticality:brightnessDown`, or run
-`brightnessctl` yourself: the gauge shows the change either way.
-
-## Launcher
-
-**Launch control** rises out of the bottom of the frame: a command line over
-the installed applications (desktop entries). Type to search: every word
-has to match, a match at the start of the name or of a word in it ranks
-first, and the apps you launch most come first among equals. With nothing
-typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
-launches, Esc or a click elsewhere puts it away. It takes the keyboard while
-it's out.
-
-The lock key in its header keeps it up: an app launched leaves it there with
-a fresh line for the next, and Esc or a click elsewhere only takes the
-keyboard away (a click on the plate brings it back). Its own shortcut, the
-slot and `launcher close` still put it away, and unlock it.
-
-With `launcher.vimKeys`, Esc drops to normal mode instead (the corner says
-NORMAL, as Vim's does, and Esc again puts it away). `j` steps off the
-search line onto the first result and on down the list; `k` comes back up,
-and past the first result onto the line. On the line, the usual motions and
-edits work (`h l w b e 0 $`, `x D C dd cw`, `u`, counts). `i`, `a`, `I` or
-`A` puts the cursor back on the line to type, from anywhere; `/` starts a
-fresh search and `:` a command. Enter launches in either mode. Down in a
-command's results, `h` and `l` step left and right through the wallpapers,
-and in the lists of commands and schemes `l` chooses the row, as Enter does.
-
-Open it with the global shortcut `criticality:launcher`,
-`crit-shell ipc call launcher toggle`, or from the lit slot in the
-bottom frame beneath it, which glows brighter under the pointer: click it, or
-take hold and drag the plate up. Let go past a third of the way, or with a
-flick, and it drives itself the rest of the way out; otherwise it drops back.
-With `launcher.showOnHover` it also comes up when the pointer touches the
-bottom edge there, and goes again when the pointer leaves, unless you've
-typed in it or clicked the slot. Two-finger scrolling on the touchpad
-coasts on after your fingers lift.
-
-A search finds more than apps. Above them:
-
-- **Sums**: `2^10`, `sqrt 2 * pi`, `15% of 80`, worked out with the
-  [graphing calculator](#graphing-calculator)'s mathematics.
-- **Conversions**: `10 km in mi`, `100f to c`, `3 GiB to MB`,
-  `90 km/h in mph`, and currencies (`$20 in eur`, `20 usd to gbp`) at the
-  ECB's reference rates, fetched from frankfurter.app the first time one is
-  asked for and kept a day (`launcher.currency`).
-
-Enter on either copies the answer. Below the apps (at most 8 once something
-is typed): **open windows** whose title, class or workspace has every word
-(Enter goes to it); **files** in your home from the third letter typed,
-from plocate's database or else fd (`launcher.files`; hidden folders only
-when a word names them, so `dotfiles todo` finds `~/.dotfiles/…/TODO.md`),
-Enter opens one and Shift+Enter its folder; and last, the words as a **web
-search** (`launcher.webSearch`). Apps marked `Terminal=true` run
-in `launcher.terminal`. Launches are counted in
-`$XDG_STATE_HOME/criticality/launcher.json`. Apps are started by the shell, so
-if it runs as a systemd service, set `launcher.prefix` (for example
-`["app2unit", "--"]`) to give each its own unit; otherwise restarting the
-service stops them too.
-
-### Commands
-
-A line that starts with `:` is a command (the empty command line says so).
-`:` alone lists them; Enter on one fills it in.
-
-| Command | What it does |
-|---|---|
-| `:wallpaper [filter]` | The images in `wallpaper.directory` (and its subfolders) as plates, the one on marked ON, after a few flat colours: the scheme's background (it follows the scheme) and two more from the scheme. `:wallpaper #1a1b26` offers that colour, and the PICK A COLOUR plate (or `:wallpaper colour`) opens the [colour selector](#wallpaper). The arrows move a row, Tab a plate; Enter or a click puts it on. |
-| `:scheme [filter]` | The colour schemes, each with swatches of its frame, plate, text and lamps. Enter or a click switches to it. |
-| `:screenshot` `:text` `:colour` `:emoji` `:clipboard` `:cheatsheet` `:calc` `:timer` `:stopwatch` `:keys` | The [tool rack](#tool-rack)'s instruments, each by itself: Enter runs it and the launcher goes away. |
-| `:settings` | The [settings window](#settings). |
-| `:network` `:bluetooth` | The [network](#network-settings) and [Bluetooth](#bluetooth) settings windows. |
-| `:alarms` | The [alarm history](#annunciator). |
-| `:term` | The dashboard's [terminal tray](#terminal-tray). |
-| `:nix <words>` | Searches nixpkgs (`nix search`; `launcher.nixpkgs`, else the nixpkgs your flake pins, so it's already fetched). The first search reads the whole catalogue, a minute or so; after that it's quick. Enter opens a terminal in `nix shell` with the package, Shift+Enter runs it (`nix run`). |
-| `:pass <words>` | Your password manager's entries: rbw (Bitwarden), pass, gopass or op (1Password), as `launcher.passwords` says or the first installed. Enter copies the password, Shift+Enter the user name, Ctrl+Enter the one-time code. A secret goes from the manager to `wl-copy --sensitive` without passing through the shell or any command line, is left out of clipboard history, and is cleared after `launcher.clearAfter` seconds unless something else was copied since. The manager may ask to be unlocked the first time. |
-| `:plant` | The [plant room](#plant-room). |
-| `:displays` | The [displays window](#displays). |
-
-The launcher stays out after applying one, so you can try another; Esc puts
-it away. `crit-shell ipc call launcher command wallpaper` opens it on a
-command, for binding to a key.
-
-## Wallpaper
-
-The wallpaper is drawn on the background layer of every screen, cropped to
-fill it, and a new one fades in over the old. Pick it with `:wallpaper` in the
-launcher, or `crit-shell ipc call wallpaper set <path>`. The choice is kept
-in `$XDG_STATE_HOME/criticality/wallpaper.json`; on the first run, the one
-Caelestia had on is carried over. With none set, the background is the
-scheme's background colour. Set `wallpaper.enabled` to `false` to leave the
-background to another program (hyprpaper, swww, ...).
-
-It can be one flat colour instead of an image: pick one of the colours ahead
-of the images in `:wallpaper`, type one (`:wallpaper #1a1b26`), call
-`crit-shell ipc call wallpaper colour '#1a1b26'`, or set `wallpaper.colour`.
-`scheme` for the colour is the scheme's background, and changes with the
-scheme. Picking an image puts the image back. Between `wallpaper.colour` and
-a pick, whichever was set last is on: a pick wins over the key until the key
-changes.
-
-For any other colour there is the colour selector: the PICK A COLOUR plate
-in `:wallpaper`, or `:wallpaper colour`. It is a wheel with the hue round
-it and the saturation out from the hub, a rod beside it for the level
-(brightness), and the result next to the colour that is on, with its hex.
-Drag on the wheel and the rod, or turn the mouse wheel for the level; a
-click on the colour that is on goes back to it. On the keys, Left and Right
-turn the hue, Up and Down run the saturation, Shift with Up and Down (or
-Page Up and Down) sets the level, and Ctrl makes any of them a fine step;
-with `launcher.vimKeys`, `h j k l` do the same in normal mode. A hex typed
-after the command (`:wallpaper colour #1a1b26`) moves it there. The
-wallpaper shows the colour while you choose, and nothing is kept until
-Enter; Esc goes back to the plates and leaves the wallpaper as it was.
-
-A click or touch on the bare wallpaper lands on it and does nothing, where
-on nothing at all Hyprland would take the keyboard from the focused window.
-So a swipe in from a screen edge (for the on-screen keyboard, say) leaves
-the text field you were in focused.
-
-## Lock screen
-
-**Seal containment** locks the session (ext-session-lock, so the compositor
-shows nothing else until it's unlocked). Blast doors close over every screen;
-the operator console comes up on the focused one (or `lock.consoleScreen`) and
-the core on the rest. Type your password anywhere: each character loads a fuel
-rod, Enter checks it, Esc clears it. A good passkey opens the doors again.
-
-It locks on:
-
-- logind's Lock signal: `loginctl lock-session`, hypridle, anything that asks
-  logind. The shell also sets the session's `LockedHint`.
-- sleep and hibernation, if `lock.beforeSleep` is on. The doors slam shut in about 150 ms and
-  the console stays off them until the machine wakes; the shell holds sleep back (a logind
-  delay inhibitor) until the doors have met, so the last thing drawn is the sealed door.
-- **Seal containment** in the plant power panel.
-- `crit-shell ipc call lock lock`, or the Hyprland global shortcut
-  `criticality:lock`.
-
-Shutting down (SCRAM) and logging out (END SHIFT) shut the same doors on
-the way out, without locking: they close over every screen, and the
-command runs once they have met. If the session is still there a quarter
-of a minute later (something held the shutdown back), they open again. A
-restart goes at once.
-
-`loginctl unlock-session` unlocks it from outside. If the shell crashes while
-locked, Hyprland keeps the session locked; the shell locks again when it
-restarts.
-
-The password check uses PAM: `assets/pam.d/criticality` is the account
-password alone (`pam_unix`). Set `lock.pamService` to use one of the system's
-services instead.
-
-With fprintd running and a finger enrolled (`fprintd-enroll`), a finger on
-the reader unlocks too, while you can still type the passkey: the
-fingerprint check is a PAM conversation of its own, run beside the password
-one (`assets/pam.d/criticality-fingerprint`, `pam_fprintd`). A finger that
-doesn't match lights the passkey fault lamp. Where `pam_fprintd.so` isn't in
-PAM's module directory (NixOS), make a service that names it by path and set
-`lock.fingerprintPamService`; on NixOS:
-
-```nix
-security.pam.services.criticality-fingerprint.text = ''
-  auth required ${pkgs.fprintd}/lib/security/pam_fprintd.so max-tries=-1 timeout=-1
-'';
-```
-
-With [Howdy](https://github.com/boltgolt/howdy) installed, your face
-unlocks too (`lock.face`). It's a third conversation
-(`assets/pam.d/criticality-face`, `pam_howdy`), and the camera isn't left
-on: it takes one look when the lock goes up, when the machine wakes, and
-when you press a key after a while without one. A face it doesn't know is
-no fault; the passkey is still there. On NixOS, as for the finger:
-
-```nix
-security.pam.services.criticality-face.text = ''
-  auth required ${config.services.howdy.package}/lib/security/pam_howdy.so
-'';
-```
-
-## Two-key authorisation
-
-The shell is the session's polkit agent (`polkit.enabled`): when a program
-asks for the system's leave (mounting a disk, `pkexec`, a printer, a
-`systemctl` that needs it), a plate comes down over the focused screen with
-what asks and why, the action's id, the operator it will check (Up and Down
-pick another, where polkit offers more than one) and the lock's passkey
-rods. Type the password, Enter authorises, Esc aborts, Ctrl+U clears. Where
-the polkit PAM stack takes a finger, the reader works too. A wrong password
-shakes the rods and asks again.
-
-Only one agent can serve a session, so turn off any other (on NixOS with
-Home Manager, `services.hyprpolkitagent.enable = false`), or set
-`polkit.enabled` to `false` to keep it.
-
-```bash
-crit-shell ipc call polkit status       # registered, and what is asking
-crit-shell ipc call polkit cancel
-```
-
-## Removable drives
-
-**Cask handling**: a lamp on the bar (`bar.status.drives`) shows while a
-removable drive is in and lights while one of its volumes is mounted, with
-the count. Hover it for the panel: each drive with its size and bus, and
-each volume with MOUNT or UNMOUNT, a key to open it in the file manager,
-and how full it is. An encrypted volume asks for its passphrase in the
-panel (handed to `udisksctl` on its stdin), then mounts. EJECT unmounts
-everything on the drive, locks what was unlocked and powers it down; the
-toast says when it's safe to pull. Everything goes through UDisks, so no
-root is needed for removable drives.
-
-`drives.automount` mounts what's on a drive as it comes in (an encrypted
-one waits for its passphrase), and `drives.openOnMount` opens it.
-
-```bash
-crit-shell ipc call drives list         # drives and volumes, mounted where
-crit-shell ipc call drives mount /dev/sdb1   # or unmount; eject takes a drive's volume too
-```
-
-### Empty special workspaces
-
-An open special workspace with no windows shows the workspace under it, so
-it's easy to miss that you're still in it. While one is, a sign in its colour
-hangs in the middle of the screen, naming it and the workspace showing
-through, and a line in the same colour runs round the inside of the frame.
-Click the sign to put the special workspace away. Turn it off with
-`bar.workspaces.specialSign`.
-
-### Cycling special workspaces
-
-The bar's special cells are the ring a "next / previous special workspace"
-binding should walk. On its own the bar shows the special workspaces with
-windows, the open one, and, when all of those have windows, a spare named
-`s1` (or the first free `s<n>`), which Hyprland creates when you switch to
-it. Sort order: `bar.workspaces.specialOrder`, then other names
-alphabetically, then `s1`, `s2`, ...
-
-Hyprland drops a special workspace once it's empty and hidden, and won't make
-one persistent at runtime. To keep them, your compositor config can keep the
-ring itself and write it to `$XDG_RUNTIME_DIR/criticality-special-ring`: one
-name per line in order (anything after the name is ignored), the spare as
-`+name`. While that file exists the bar draws exactly those cells, so a
-remembered workspace Hyprland has dropped still has its cell, and switching
-to it makes it again.
-[The author's gestures.lua](https://github.com/taksyon/dotfiles/blob/main/nix/home/main-user/programs/hyprland/conf/gestures.lua)
-does this for a Hyprland Lua config: it remembers every special workspace
-created, keeps at most one empty one (the open one, else the last open), and
-walks the ring with a 3-finger swipe. It also sets
-`misc.close_special_on_empty = false`, so closing a special workspace's last
-window leaves it open.
-
-## Screenshots
-
-Press the shortcut (`criticality:screenshot`) and the shutter arms: every
-screen is copied once and the copy laid over everything, so what you were
-looking at holds still (a menu, a tooltip, a frame of video) while you pick
-what to keep. Drag out a region, click a window (the one under the pointer is
-sighted as you move), or press Enter for the whole screen; Space takes what's
-sighted. Esc, a right click or the shortcut again puts the shutter away.
-
-The shot is cut from the frozen copy at full resolution and held up in the
-preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
-as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
-Enter copies and closes, Esc or a click outside closes. Until you save it the
-shot is only in memory (the runtime directory) and goes when the preview
-closes; set `screenshot.autoSave` to save every shot as it's taken.
-
-**The retouching desk.** With **E** (or the EDIT key) two trays slide out of
-the preview's sides: tools, undo, redo and CLEAR on the left; colours, line
-weight and FILL on the right. Draw on the shot with the pointer; copy and save
-then take the shot with its marks, at full size. E or Esc puts the trays away
-(the marks stay), Esc again closes. Rest the pointer on a key and its name and
-shortcut come up beside the tray.
-
-| Key | Tool | |
-| --- | --- | --- |
-| `P` | pen | freehand |
-| `L` | line | straight; Shift turns it in 15° steps |
-| `A` | arrow | the head at the end you drag to |
-| `R` | rectangle | Shift: a square; `F` fills it |
-| `O` | ellipse | Shift: a circle; `F` fills it |
-| `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it) |
-| `N` | number | a numbered disc at each click: 1, 2, 3, ... |
-| `H` | highlight | a see-through block of the colour |
-| `B` | blur | what's under the rectangle, beyond reading |
-| `M` | pixelate | the same, in coarse blocks |
-| `D` | spotlight | everything outside the rectangle dimmed; with more than one, everything outside them all |
-| `X` | crop | drag out what to keep |
-| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour or weight key changes it |
-| `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
-
-A picked-up mark has a handle at each corner and side of its box, or at each
-end of a line or arrow. Shift keeps a box's proportions and turns a line's end
-in 15° steps; a text or a number has only corners, and grows or shrinks whole.
-
-`1`–`9` and `0` pick one of the scheme's colours. Under them is a wheel for one
-of your own (hue round it, paler towards the middle, with the bar below for how
-bright) and six places to keep colours in: a click on an empty place keeps the
-colour in hand there, a click on a filled one takes it up, and a right click or
-a held press replaces it. They are kept in
-`$XDG_STATE_HOME/criticality/inks.json`. `[` and `]` set the weight (the text's
-size too), Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes; a crop undoes like
-any other mark. **Shift+E** hands the shot, marks and all, to
-`screenshot.editor` instead, if you have set one (satty, say).
-`crit-shell ipc call screenshot open <file>` holds up any picture that is
-already a file, to mark it up the same way; that file is left as it is and a
-save writes a new one.
-
-| Shortcut (global) | IPC | Takes | Then |
-| --- | --- | --- | --- |
-| `criticality:screenshot` | `screenshot freeze` | what you pick | preview |
-| `criticality:screenshotScreen` | `screenshot screen` | the focused screen, at once | preview |
-| `criticality:screenshotWindow` | `screenshot window` | the active window, at once | preview |
-| `criticality:screenshotClip` | `screenshot clip` | what you pick | clipboard only |
-| `criticality:screenshotText` | `screenshot text` | what you pick | its text (OCR) on the clipboard |
-
-## Keybinds (IPC)
-
-The Nix package's `crit-shell` command forwards to Quickshell, so it
-also takes Quickshell's subcommands:
-
-```bash
-crit-shell ipc call bar toggle          # show/hide the bar
-```
-
-```bash
-crit-shell ipc call bar open session    # open a panel
-```
-
-```bash
-crit-shell ipc call bar close
-```
-
-```bash
-crit-shell ipc call lock lock           # seal containment
-```
-
-```bash
-crit-shell ipc call dashboard toggle         # lower/raise the dashboard
-crit-shell ipc call dashboard open weather   # dashboard, media, performance, weather, operator, simulator
-crit-shell ipc call dashboard close
-crit-shell ipc call dashboard next           # or prev
-```
-
-```bash
-crit-shell ipc call launcher toggle     # or open, close
-crit-shell ipc call launcher command wallpaper   # open it on :wallpaper (or scheme)
-crit-shell ipc call launcher command 'wallpaper colour'   # the colour selector
-crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get
-crit-shell ipc call wallpaper colour '#1a1b26'  # one flat colour; or scheme
-crit-shell ipc call osd open            # bring out the level gauges
-crit-shell ipc call brightness up       # or down, set 40 (percent)
-crit-shell ipc call screenshot freeze   # pick, then the preview; or screen, window, clip, text, close
-crit-shell ipc call screenshot open ~/Pictures/x.png   # any picture, in the preview, to mark up
-crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboard
-crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, timer, stopwatch, keys
-crit-shell ipc call controls toggle     # the control panel
-crit-shell ipc call apps toggle         # the apparatus rack: the shell's own apps; or open, close
-crit-shell ipc call record toggle       # start/stop a screen recording
-crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
-crit-shell ipc call nightlight toggle   # the night light; or on, off, auto, warmth <K>, status
-crit-shell ipc call updates status      # NixOS update status; or check, rebuild, update
-crit-shell ipc call plant-room toggle   # the plant room; or open, close
-crit-shell ipc call nix generations     # or survey, diff <from> <to>, search <words>
-crit-shell ipc call media sources       # the tape deck's sources; or source <name>, next, prev, toggle
-crit-shell ipc call drives list         # removable drives; or mount, unmount, eject <device>, refresh
-crit-shell ipc call polkit status       # the polkit agent; or cancel
-crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as the shell reads them
-crit-shell ipc call emoji toggle        # the emoji picker
-crit-shell ipc call calc toggle         # the calculator; or open, close
-crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
-crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
-crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
-crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
-crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then calendar, then panels, tool rack, screenshot preview); says closed or none
-crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
-crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
-crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
-crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
-crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
-crit-shell ipc call network-window toggle    # network settings; or open, close
-crit-shell ipc call bluetooth-window toggle  # Bluetooth settings; or open, close
-crit-shell ipc call alarm-history toggle     # the alarm history; or open, close
-crit-shell ipc call grapher toggle      # the graphing calculator; or open, close
-crit-shell ipc call osk toggle          # the on-screen keyboard; or open, close, input touch|keys
-crit-shell ipc call notifs toggle       # the event log; or clear, silence
-crit-shell ipc call alarms ack          # the annunciator; or reset, test, list, history [n]
-crit-shell ipc call alarms trip <key> <legend> <text>   # a window for a script; or warn (amber), clear <key>
-crit-shell ipc call lamps set <key> <icon> <level> <text>   # a lamp on the bar for a script; or clear <key>, list
-crit-shell ipc call idle status         # the idle timeouts; or test (the count without the lock), cancel
-crit-shell ipc call displays toggle     # the displays window; or open, close, list, set <output> <field> <value>, keep, revert, reset
-crit-shell ipc call tablet status       # tablet mode and rotation; or lock, unlock, mode on|off, rotate left|right|normal
-crit-shell ipc call charge status       # the charge limit; or conservation on|off, limit <percent>
-crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
-crit-shell ipc call sounds recent      # the last 30 sounds and when (keys and strokes left out); `sounds last 80` for more
-crit-shell ipc call log tail 40         # the log's last lines; or mark <text>, level debug, path
-```
-
-If you installed with CMake, use `qs -c criticality ipc …` instead.
-
-The panels are `core`, `channels`, `alarms`, `audio`,
-`network`, `bluetooth`, `battery`, `notifs`, `clock`, `session`,
-`window`, `kblayout`, `updates` and `drives`. Bind them like any other command, e.g. in
-`hyprland.conf`:
-
-```ini
-bind = SUPER, Escape, exec, crit-shell ipc call bar open session
-bind = SUPER, B, exec, crit-shell ipc call bar toggle
-bind = SUPER, L, global, criticality:lock
-bind = SUPER, D, global, criticality:dashboard
-bindr = SUPER, SUPER_L, global, criticality:launcher
-bind = , Print, global, criticality:screenshot
-bind = SUPER, Print, global, criticality:screenshotScreen
-bind = SUPER SHIFT, S, global, criticality:screenshotWindow
-bindel = , XF86MonBrightnessUp, global, criticality:brightnessUp
-bindel = , XF86MonBrightnessDown, global, criticality:brightnessDown
-bind = CTRL ALT, Delete, global, criticality:session
-bindl = , XF86AudioPlay, global, criticality:mediaToggle
-bindl = , XF86AudioNext, global, criticality:mediaNext
-bindl = , XF86AudioPrev, global, criticality:mediaPrev
-bindl = , XF86AudioStop, global, criticality:mediaStop
-bind = CTRL ALT, R, global, criticality:record
-bind = SUPER ALT, R, global, criticality:recordSound
-bind = SUPER SHIFT ALT, R, global, criticality:recordRegion
-bind = SUPER, period, global, criticality:emoji
-bind = , XF86Calculator, global, criticality:calculator
-bind = SUPER, G, global, criticality:tools
-bind = SUPER, V, global, criticality:clipboard
-bind = SUPER, N, global, criticality:sidebar
-bindl = CTRL ALT, C, global, criticality:clearNotifs
-```
-
-To kill or restart the shell from a key, find it by its process rather than
-with `crit-shell kill`: Quickshell picks instances by their config's path,
-and on Nix a rebuild moves that, so the new `crit-shell` doesn't see the old
-shell.
-
-```bash
-pkill -f '[q]uickshell.*/share/criticality-shell'                       # kill
-pkill -f '[q]uickshell.*/share/criticality-shell'; sleep 1; crit-shell -d   # restart
-```
-
-On Hyprland with a Lua config, `crit-shell-restart` (the Nix package's; it
-is `hypr/restart.sh`, which takes the command that starts the shell) does
-the restart without the screen going bare. Hyprland fades a closing layer
-out from a picture of it: the script turns that fade into a hold, so the
-old bar, frame and wallpaper stay up while the new shell starts, and drops
-the picture once the new one is drawn. The windows aren't touched: with a
-Lua config the screen edges are reserved by Hyprland itself (the shell
-asks it to, as part of each monitor's rule, in place of the invisible
-layer surfaces it uses elsewhere), so the reservation outlasts the shell
-and no window is resized. `criticality.lua` puts it back when the config
-reloads, and its kill key gives the edges back. A toast says when the shell
-is back. `criticality.lua`'s restart key uses it when it is on `PATH`;
-anywhere it can't work (animations off, another compositor), it is the
-plain stop and start above.
-
-`criticality:controls` opens the control panel and `criticality:apps` the
-apparatus rack (every app of the shell's, as keys); neither has a default
-key here.
-The media shortcuts act on the player the dashboard shows. The record
-shortcuts start a recording, or stop the one running: of the screen, the
-screen with sound, or a region.
-
-In a Lua config, `hypr/criticality.lua` binds them for you ([Hyprland](#hyprland)).
-
-## Logs
-
-The shell keeps a log on disk at `~/.local/state/criticality/shell.log`
-(`$XDG_STATE_HOME`; `$CRITICALITY_LOG` names another file, or `off`), so it
-outlives a crash or a hard reboot. Quickshell's and Hyprland's own logs live
-in the runtime directory and are gone after one. It holds:
-
-- Qt's and Quickshell's warnings and errors, QML's included (a `TypeError`,
-  a binding loop), with where they came from;
-- the shell's own lines: screens, sleep and wake, locking, Hyprland
-  reloading or (un)plugging monitors, failures it can name;
-- at debug, `action` (each panel, drawer or tool asked for) and `hypr`
-  (each Hyprland event);
-- a `heartbeat` every minute (load, free memory, the shell's size, how late
-  its main thread ran). A gap in them dates a freeze;
-- `watchdog` lines when the shell's main thread hangs, written while it
-  hangs.
-
-Each start writes a line with the kernel's boot id, the one
-`journalctl --list-boots` shows, and each end a stop line: on quitting, and
-on SIGTERM, SIGINT or SIGHUP (how a logout or shutdown ends the shell). If
-the session before never wrote its stop,
-the new one says so, when it last wrote, and whether the machine went down
-with it (a new boot) or only the shell (killed or crashed).
-
-```text
-2026-12-15 05:03:41.902 I [log] ==== start pid=4451 boot=6f1d0c2a9b7e4c3f8a5d2e1b0c9f8a7d criticality-shell 0.10.0, quickshell, Qt 6.12.0
-2026-12-15 05:03:41.904 W [log] the last session (pid 4310, boot 3b8e5f7a1c2d…) never logged its stop: the machine went down under it (power, a freeze, SysRq). Its last line was at 2026-12-15 05:03:40.117
-```
-
-It stays small: lines below the level are dropped before they're built,
-writes are batched once a second (warnings and errors go at once), a line
-that comes again within the second is written once with a count, and past
-200 lines a second the rest are only counted. See [`logging`](docs/config.md#logging)
-for the settings.
-
-```bash
-crit-shell ipc call log tail 40         # the last lines written
-crit-shell ipc call log mark "it froze here"   # a line of your own, to find later
-crit-shell ipc call log level debug     # until the config changes
-crit-shell ipc call log path
-```
-
-## Previewing without Hyprland
-
-`tools/fake-hyprland.py` serves enough of Hyprland's IPC socket for the bar to
-run under any wlroots compositor. It's how the screenshots above were taken,
-headless.
-
-```bash
-HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py serve &
-```
-
-```bash
-HYPRLAND_INSTANCE_SIGNATURE=fake QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
-```
-
-```bash
-HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
-```
-
-The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
-`title <text>`, `fullscreen` and `layout <name>`.
-
-## The plugin
-
-`plugin/` is a Qt Quick module, `Criticality`, holding the pieces QML is slow or
-awkward at:
-
-| Type | What it does |
-|---|---|
-| `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
-| `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
-| `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |
-| `HexCell` | A hexagon with ring, inner core and glow. |
-| `ArcGauge` | A 270° gauge with ticks, needle and warning band. |
-| `StripChart` | A chart recorder with grid, nominal line and fill. |
-| `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
-| `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
-| `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
-| `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
-| `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
-| `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
-| `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
-| `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
-| `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
-| `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
+The shell keeps a rotating log at `~/.local/state/criticality/shell.log`
+with heartbeat lines and a watchdog for stalls. `crit-shell ipc call log
+tail 40` shows its end. See [Logs](docs/manual.md#logs).
 
 ## Credits
 
@@ -2323,6 +508,7 @@ awkward at:
   [Criticality boot theme](https://github.com/taksyon/criticality-boot-theme).
 - The layout and drawer design are after
   [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.
+- Built on [Quickshell](https://quickshell.org) and Qt.
 
 ## License
 

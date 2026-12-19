@@ -43,6 +43,7 @@ M.keys = {
     mimic            = "SUPER + Tab",     -- every workspace at once (the mimic panel)
     settings         = false,             -- the settings window
     tools            = "SUPER + G",       -- the tool rack
+    apps             = "SUPER + A",       -- the apparatus rack: every app the shell has
     clipboard        = "SUPER + V",       -- the clipboard history (cliphist)
     emoji            = "SUPER + Period",
     calculator       = "XF86Calculator",

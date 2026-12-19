@@ -54,6 +54,7 @@ COMMANDS
     dashboard next|prev         the next or previous tab
     terminal toggle|open|close  the dashboard's terminal tray
     controls toggle|open|close  the control panel
+    apps toggle|open|close      the apparatus rack: the shell's own apps
     notifs toggle|open|close    the event log
     notifs clear                dismiss every notification
     notifs silence              hold popups, or let them through again
@@ -261,7 +262,7 @@ COMMANDS
 
 KEYS
     On Hyprland the shell also answers global shortcuts, named
-    criticality:<name> (launcher, lock, dashboard, tools, screenshot and
+    criticality:<name> (launcher, lock, dashboard, apps, tools, screenshot and
     the rest). hypr/criticality.lua binds them, and lists the names and
     their default keys.
 
