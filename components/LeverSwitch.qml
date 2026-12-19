@@ -25,12 +25,15 @@ Item {
     property color plateColour: Colours.text
     // a wide, low tile: the icon beside the legend instead of above it
     property bool inline: false
+    // just the lever on its block, for a row that already says what it
+    // switches (the network panel's VPN row)
+    property bool bare: false
 
     signal toggled(bool checked)
 
-    implicitWidth: Tokens.s(170)
+    implicitWidth: bare ? lever.width + Tokens.s(24) : Tokens.s(170)
     // the icon on a line of its own, the legend under it: they never meet
-    implicitHeight: inline ? Math.max(lever.height + Tokens.s(14), legend.height + Tokens.s(24)) : Math.max(lever.height + Tokens.s(18), glyph.y + glyph.height + Tokens.s(8) + legend.height + Tokens.s(12))
+    implicitHeight: bare ? lever.height + Tokens.s(14) : inline ? Math.max(lever.height + Tokens.s(14), legend.height + Tokens.s(24)) : Math.max(lever.height + Tokens.s(18), glyph.y + glyph.height + Tokens.s(8) + legend.height + Tokens.s(12))
     opacity: enabled ? (busy ? 0.7 : 1) : 0.4
 
     CutBox {
@@ -44,6 +47,7 @@ Item {
     Icon {
         id: glyph
 
+        visible: !root.bare
         x: Tokens.s(14)
         y: root.inline ? (root.height - height) / 2 : Tokens.s(12)
         text: root.icon
@@ -54,6 +58,7 @@ Item {
     Column {
         id: legend
 
+        visible: !root.bare
         x: root.inline ? glyph.x + glyph.width + Tokens.s(14) : Tokens.s(14)
         y: root.inline ? (root.height - height) / 2 : root.height - height - Tokens.s(12)
         width: lever.x - x - Tokens.s(4)

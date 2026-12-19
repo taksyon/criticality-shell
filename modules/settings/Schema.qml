@@ -260,7 +260,7 @@ QtObject {
                                 ck("bar.status.kbLayout", false, "Keyboard layout", "The active keyboard layout."),
                                 ck("bar.status.submap", true, "Submap", "Lit with the name of Hyprland's submap (a key layer that is locked on) while one is."),
                                 ck("bar.status.network", true, "Network", "Wi-Fi or wired; click for the network panel."),
-                                ck("bar.status.vpn", true, "VPN", "Shown while NetworkManager has a VPN profile: lit while one is up, flashing red when one dropped. Hover for the network panel."),
+                                ck("bar.status.vpn", true, "VPN", "The network lamp shows the VPN: a padlock on the link while one is up (amber while it switches), flashing red when one dropped."),
                                 ck("bar.status.bluetooth", true, "Bluetooth", "Click for the Bluetooth panel."),
                                 ck("bar.status.battery", true, "Battery", "The charge rod; click for the power supply panel."),
                                 ck("bar.status.notifications", true, "Notifications", "Lit while notifications wait unread; click for the log."),

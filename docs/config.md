@@ -324,8 +324,13 @@ toggle | open [dir] | close`): two panes, places, drag to copy.
 ## network
 
 NetworkManager's VPN profiles (WireGuard, OpenVPN and other VPN plugins,
-Proton's): the bar's VPN lamp (`bar.status.vpn`), the VPN lever on the
-network panel and control panel, and the annunciator's VPN window.
+Proton's): the VPN state on the bar's network lamp (`bar.status.vpn`), the
+VPN lever on the network panel and control panel, and the annunciator's
+VPN window. Proton VPN deletes its profile on disconnect; while its app
+runs (its tray icon), the lever stays and works its tray menu's Quick
+Connect and Disconnect. With `netmon.ids` on, the network panel warns
+when the packet detector isn't capturing on the VPN tunnel and so sees
+only ciphertext.
 
 | Key | Default | What it does |
 |---|---|---|

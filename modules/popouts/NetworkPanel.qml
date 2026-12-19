@@ -149,23 +149,24 @@ Panel {
             active: Network.ethernet
         }
 
-        // the VPN: a lamp and its state over the profile's name, then the
-        // lever on a row of its own, so neither squeezes the other at a
-        // large text size; with more than one profile, the profiles follow
+        // the VPN: a lamp and its state over the profile's name, and its
+        // lever at the end of the row. Kept while Proton VPN runs even with no
+        // profile (its app deletes its profile on disconnect). With more than
+        // one profile, the profiles follow
         Divider {
             Layout.fillWidth: true
-            visible: Network.vpns.length > 0
+            visible: Network.vpnAvailable
         }
         RowLayout {
             Layout.fillWidth: true
-            visible: Network.vpns.length > 0
+            visible: Network.vpnAvailable
             spacing: Tokens.s(10)
 
             // icon only and square: the Lamp's own width is the bar's
             Lamp {
                 Layout.preferredWidth: Tokens.s(28)
                 Layout.preferredHeight: Tokens.s(28)
-                Layout.alignment: Qt.AlignTop
+                Layout.alignment: Qt.AlignVCenter
                 icon: Network.vpnUp ? "vpn_lock" : "vpn_key_off"
                 lit: Network.vpnUp || Network.vpnDropped
                 alarm: Network.vpnDropped
@@ -173,13 +174,14 @@ Panel {
             }
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
                 spacing: 0
 
                 Txt {
                     Layout.fillWidth: true
                     text: "VPN  ·  " + (Network.vpnDropped ? "CONTAINMENT LOST" : Network.vpnBusy ? "SWITCHING…" : Network.vpnUp ? "CONTAINED" : "OPEN")
                     color: Network.vpnDropped ? Colours.accent : Network.vpnUp ? Colours.coolant : Colours.engraving
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                     font.pixelSize: Tokens.font.small
                     font.weight: Font.Bold
                     font.letterSpacing: Tokens.font.tracking
@@ -187,25 +189,30 @@ Panel {
                 Txt {
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: Network.vpnDropped ? Network.vpnDroppedName + " dropped" : Network.vpnName + (Network.vpnActive?.device ? " · " + Network.vpnActive.device : "")
+                    text: Network.vpnDropped ? Network.vpnDroppedName + " dropped" : Network.vpnUp || Network.vpns.length > 0 ? Network.vpnName + (Network.vpnActive?.device ? " · " + Network.vpnActive.device : "") : "Proton VPN · quick connect"
                     elide: Text.ElideRight
                     label: true
                     font.pixelSize: Tokens.font.tiny
                 }
+                // the detector reads only ciphertext: it isn't on the tunnel
+                Txt {
+                    Layout.fillWidth: true
+                    visible: Perimeter.ciphertextOnly
+                    text: "DETECTOR SEES CIPHERTEXT ONLY"
+                    color: Colours.hazard
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Tokens.font.tiny
+                    font.weight: Font.Bold
+                    font.letterSpacing: Tokens.font.tracking
+                }
             }
-        }
-        LeverSwitch {
-            Layout.alignment: Qt.AlignRight
-            Layout.maximumWidth: parent.width
-            visible: Network.vpns.length > 0
-            inline: true
-            icon: "vpn_lock"
-            label: "VPN"
-            checked: Network.vpnUp
-            busy: Network.vpnBusy
-            onText: "UP"
-            offText: "DOWN"
-            onToggled: c => Network.setVpn(c, "")
+            LeverSwitch {
+                Layout.alignment: Qt.AlignVCenter
+                bare: true
+                checked: Network.vpnUp
+                busy: Network.vpnBusy
+                onToggled: c => Network.setVpn(c, "")
+            }
         }
         Repeater {
             model: Network.vpns.length > 1 ? Network.vpns : []

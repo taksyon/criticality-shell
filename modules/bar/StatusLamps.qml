@@ -22,10 +22,10 @@ import qs.components
 //                muted, amber with a mic-off mark when only the mic is.
 //                Click mutes the output, right- or middle-click the mic,
 //                wheel sets the volume
-//   network      lit red when disconnected
-//   vpn          shown while NetworkManager has a VPN profile: lit teal
-//                while one is up, flashing red when one dropped (see
-//                services/Network.qml). Hover for the network panel
+//   network      lit red when disconnected. With bar.status.vpn, a VPN
+//                shows here too: a padlocked link while one is up (amber
+//                while it switches), flashing red when one dropped (see
+//                services/Network.qml)
 //   bluetooth    teal when a device is connected
 //   updates      NixOS: lit amber while a rebuild (or a restart for a new
 //                kernel) is pending. Hover for the flake's inputs and the
@@ -61,7 +61,9 @@ Item {
     readonly property bool micOn: Config.bar.status.microphone && !!Audio.source?.ready
     readonly property bool micMuted: micOn && Audio.sourceMuted
     readonly property bool netOn: Config.bar.status.network && Network.devices.length > 0
-    readonly property bool vpnOn: Config.bar.status.vpn && Network.vpns.length > 0
+    // the VPN rides on the network lamp now (bar.status.vpn); its slot stays
+    // in `fitted`, never filled
+    readonly property bool vpnOn: false
     readonly property bool btOn: Config.bar.status.bluetooth && !!Bluetooth.defaultAdapter
     readonly property bool batteryOn: Config.bar.status.battery && UPower.displayDevice.isLaptopBattery
     readonly property bool notifsOn: Config.bar.status.notifications && Notifs.serving
@@ -71,7 +73,7 @@ Item {
     readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || vpnOn || btOn || batteryOn || notifsOn || updatesOn || drivesOn || lampsOn
 
     function anchorFor(name: string): Item {
-        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, vpn: vpnLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp, lamps: scriptLamps.itemAt(0) })[name] ?? null;
+        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, vpn: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp, lamps: scriptLamps.itemAt(0) })[name] ?? null;
     }
 
     // A wide bar (bar.width, `wide` from the bar) holds the lamps two
@@ -262,29 +264,22 @@ Item {
                 id: netLamp
                 k: 6
 
+                // the VPN shows on this lamp, not one of its own: a padlock
+                // on the link while one is up or coming up (amber while it
+                // switches), flashing red when one dropped
+                readonly property bool vpnShown: Config.bar.status.vpn && Network.vpnAvailable
+                readonly property bool vpnLocked: vpnShown && (Network.vpnUp || Network.vpnBusy)
+
                 visible: root.netOn
-                icon: Network.icon
-                lit: !Network.connected
-                alarm: Network.wifiEnabled && !Network.connected
+                icon: !Network.connected ? Network.icon : vpnLocked ? (Network.ethernet ? "vpn_lock" : "wifi_lock") : Network.icon
+                colour: vpnLocked && Network.vpnBusy ? Colours.hazard : Colours.coolant
+                lit: !Network.connected || (vpnShown && Network.vpnDropped)
+                alarm: (Network.wifiEnabled && !Network.connected) || (vpnShown && Network.vpnDropped)
                 lampColour: Colours.accent
                 onClicked: if (root.wide)
                     root.popouts.openPinned("network", netLamp)
                 onHoveredChanged: if (hovered)
                     root.hover("network", netLamp)
-            }
-            GridLamp {
-                id: vpnLamp
-                k: 7
-
-                visible: root.vpnOn
-                icon: Network.vpnUp ? "vpn_lock" : "vpn_key_off"
-                lit: Network.vpnUp || Network.vpnDropped
-                alarm: Network.vpnDropped
-                lampColour: Network.vpnDropped ? Colours.accent : Colours.coolant
-                onClicked: if (root.wide)
-                    root.popouts.openPinned("network", vpnLamp)
-                onHoveredChanged: if (hovered)
-                    root.hover("network", vpnLamp)
             }
             GridLamp {
                 id: btLamp

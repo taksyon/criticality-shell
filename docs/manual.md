@@ -249,7 +249,7 @@ is the whole file at its defaults, to copy and start from (it is made from
       "submap": true,           // lit with the name of a Hyprland submap while one is on
       "microphone": true,       // the mic-off mark on the audio lamp
       "network": true, "bluetooth": true, "battery": true,
-      "vpn": true,              // shown while a VPN profile exists: lit while one is up, flashing red when one dropped
+      "vpn": true,              // VPN state on the network lamp: padlocked while up, amber while switching, flashing red when one dropped
       "notifications": true,    // lit while notifications wait unread
       "updates": true,          // NixOS: lit while a rebuild is pending
       "drives": true,           // shown while a removable drive is in, lit while one is mounted
@@ -1113,9 +1113,11 @@ crit-shell ipc call displays reset    # forget the kept layouts
   FUEL CHANNELS panel): every process, search, tree view, CPU and memory
   history of the picked one, any signal to your own processes (KILL is
   held).
-- **VPN**: a VPN lamp (`bar.status.vpn`) and lever for NetworkManager's
-  WireGuard, OpenVPN and Proton profiles on the network panel and control
-  panel, the profiles to pick from where there are several, and the
+- **VPN**: a padlock on the bar's network lamp (`bar.status.vpn`) and a
+  lever for NetworkManager's WireGuard, OpenVPN and Proton profiles on the
+  network panel and control panel (for Proton, kept while its app runs and
+  worked through its tray menu; a warning when the packet detector sees
+  only ciphertext), the profiles to pick from where there are several, and the
   CONTAINMENT VPN LOST window when one drops without the lever
   (`crit-shell ipc call vpn up | down | toggle | status`).
 - **Effluent monitor** (`crit-shell ipc call netmon toggle | open | close

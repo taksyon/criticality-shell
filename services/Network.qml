@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import Quickshell.Services.SystemTray
 import qs.config
 
 // Summary of the NetworkManager state for the bar lamp and popout.
@@ -68,7 +69,51 @@ Singleton {
     property var vpns: []
     readonly property var vpnActive: vpns.find(v => v.state === "activated") ?? null
     readonly property bool vpnUp: !!vpnActive
-    readonly property bool vpnBusy: vpnActor.running || vpns.some(v => v.state === "activating" || v.state === "deactivating")
+    readonly property bool vpnBusy: vpnActor.running || protonPending || vpns.some(v => v.state === "activating" || v.state === "deactivating")
+    // a lever to show: a NetworkManager profile, or Proton VPN running (its
+    // app deletes its profile on disconnect, so between connections only its
+    // tray icon is left to say it is there)
+    readonly property bool vpnAvailable: vpns.length > 0 || !!protonTray
+
+    // ---- Proton VPN, through its tray menu ---------------------------------
+    // Its connections are made and torn down by its app (kill switch, server
+    // choice), not by nmcli: the lever triggers the app's own "Quick Connect"
+    // and "Disconnect" menu entries.
+    readonly property var protonTray: SystemTray.items.values.find(i => /proton/i.test(i.id)) ?? null
+    property bool protonPending: false
+    function protonEntry(re: var): var {
+        return protonMenu.children.values.find(e => !e.isSeparator && re.test(e.text)) ?? null;
+    }
+    function protonOwns(v: var): bool {
+        return !!protonTray && (!v || /proton/i.test(v.name) || /^(proton|pvpn)/.test(v.device ?? ""));
+    }
+    function protonSet(on: bool): bool {
+        const e = protonEntry(on ? /quick\s*connect|^connect/i : /disconnect/i);
+        if (!e) {
+            if (!on)
+                return false;
+            // no entry to press: bring the app up and let it be picked there
+            protonTray.activate();
+            return true;
+        }
+        e.triggered();
+        protonPending = true;
+        protonSettle.restart();
+        return true;
+    }
+    onVpnUpChanged: protonPending = false
+
+    QsMenuOpener {
+        id: protonMenu
+
+        menu: root.protonTray?.menu ?? null
+    }
+    Timer {
+        id: protonSettle
+
+        interval: 30000
+        onTriggered: root.protonPending = false
+    }
     // the profile picked last (kept in $XDG_STATE_HOME/criticality/vpn.json)
     property string vpnPicked: ""
     readonly property var vpnTarget: vpnActive ?? vpns.find(v => v.uuid === vpnPicked) ?? vpns[0] ?? null
@@ -108,6 +153,8 @@ Singleton {
         vpnDropped = false;
         if (on) {
             const v = vpns.find(x => x.uuid === uuid) ?? vpnTarget;
+            if (protonOwns(v) && !vpnUp && protonSet(true))
+                return;
             if (!v)
                 return;
             vpnPick(v.uuid);
@@ -128,6 +175,8 @@ Singleton {
             for (const x of ups)
                 lets[x.uuid] = true;
             vpnLetGo = lets;
+            if (ups.every(x => protonOwns(x)) && protonSet(false))
+                return;
             vpnActor.what = ups[0].name;
             vpnActor.up = false;
             vpnActor.command = ["sh", "-c", ups.map(x => "nmcli connection down uuid " + x.uuid).join(" && ")];

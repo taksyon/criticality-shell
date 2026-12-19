@@ -126,7 +126,8 @@ one out.
 - **Audio**: output and input as rod tracks with live peak meters, a
   per-app mixer, and output and input devices.
 - **Network (grid tie) and VPN**: wired link, Wi-Fi by signal with an
-  inline password field; the VPN lamp flashes red when a VPN drops.
+  inline password field; a VPN padlocks the network lamp, which flashes
+  red when the VPN drops.
   ([manual](docs/manual.md#network-settings))
 - **Bluetooth**: power, scan and the device list, click to connect.
   ([manual](docs/manual.md#bluetooth))

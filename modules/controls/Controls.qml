@@ -328,7 +328,7 @@ Item {
                             onToggled: c => Network.setWifiEnabled(c)
                         }
                         LeverSwitch {
-                            visible: Network.vpns.length > 0
+                            visible: Network.vpnAvailable
                             icon: checked ? "vpn_lock" : "vpn_key_off"
                             label: "VPN"
                             checked: Network.vpnUp

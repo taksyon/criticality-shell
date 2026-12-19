@@ -41,6 +41,21 @@ Singleton {
         return p.startsWith("~/") ? home + p.slice(1) : p;
     }
     readonly property int keep: 200
+
+    // What Suricata captures on (written by the system's suricata-start):
+    // with a VPN up and its tunnel not among them, the detector reads only
+    // the encrypted outer packets on the physical link and can match next to
+    // nothing. Normally a NetworkManager hook restarts it onto the tunnel.
+    property var capturing: []
+    readonly property bool ciphertextOnly: idsOn && Network.vpnUp && !Network.vpnBusy && capturing.length > 0 && !!Network.vpnActive?.device && !capturing.includes(Network.vpnActive.device)
+    FileView {
+        path: "/run/suricata-capture"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.capturing = text().split("\n").map(l => l.trim()).filter(l => l.length > 0)
+        onLoadFailed: root.capturing = []
+    }
     readonly property real idsHoldMs: Math.max(1, Config.netmon.ids.hold) * 60000
     readonly property real fwHoldMs: Math.max(1, Config.netmon.firewall.hold) * 60000
 
