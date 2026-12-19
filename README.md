@@ -257,7 +257,8 @@ one out.
   ([manual](docs/manual.md#night-light))
 - **Tablet mode and touch**: hinge switch and accelerometer rotation with a
   lock, edge swipes, and an on-screen keyboard (input-method and
-  virtual-keyboard protocols in C++) that rises for a focused field.
+  virtual-keyboard protocols in C++) that rises for a focused field, with
+  swipe typing.
   ([manual](docs/manual.md#tablet), [keyboard](docs/manual.md#on-screen-keyboard))
 - **Touchpad scroll normalisation**: Hyprland's scroll factor is divided
   back out, and lists coast after you lift. ([manual](docs/manual.md#scrolling))

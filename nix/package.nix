@@ -160,6 +160,12 @@ stdenv.mkDerivation (finalAttrs: {
       --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
       --add-flags "-p $out/share/criticality-shell"
 
+    # the on-screen keyboard's swipe-typing word list, from wordfreq's
+    # frequency lists (the 40,000 commonest English words)
+    mkdir -p $out/share/criticality-shell/assets/words
+    ${python3.withPackages (ps: [ ps.wordfreq ])}/bin/python3 ../tools/gen-words.py \
+      $out/share/criticality-shell/assets/words/en.txt
+
     # `crit-shell help` (and --help, -h) prints the shell's own page, which
     # is also crit-shell(1); anything else goes to Quickshell as before
     install -Dm644 ../docs/crit-shell.txt $out/share/doc/criticality-shell/crit-shell.txt

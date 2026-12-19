@@ -484,7 +484,9 @@ is the whole file at its defaults, to copy and start from (it is made from
     "inputFile": "",            // "touch" or "keys", from a gesture daemon; "" is $XDG_RUNTIME_DIR/criticality-input
     "width": 0.5,               // share of the screen
     "layout": "us",             // XKB layout it types with
-    "preview": true             // the key under your finger, shown above it
+    "preview": true,            // the key under your finger, shown above it
+    "swipe": true,              // swipe typing: draw across a word's letters
+    "words": ""                 // its word list ("word frequency" lines); "": the built English one
   },
   "sounds": {
     "enabled": true,            // panel sounds: switches, drawers, the horn
@@ -1670,6 +1672,21 @@ hand there.
   do in vim. Shift, Ctrl and Alt hold for the next key (amber); tap one
   twice to lock it (teal). With a pointer, the key under it lights teal and
   turns amber while pressed.
+- **Swipe typing** (`osk.swipe`). Put a finger on a word's first letter and
+  draw through the rest without lifting; a trail follows it. When it lifts
+  the likeliest word goes in, and the header shows it with up to three
+  runners-up: tap one to swap it in. A word is picked by how closely your
+  path follows the line through its letters and by how common it is, so
+  cutting corners is fine and a doubled letter needs no loop. The space
+  goes in ahead of the next word or tapped letter, not after this one, so
+  a full stop or comma sits against the word. Backspace straight after a
+  swipe takes the whole word back. Shift capitalises the word (locked: all
+  capitals). Letters page only, and never in a password field. The words
+  are the 40,000 commonest English ones, built into the package from the
+  wordfreq lists (`tools/gen-words.py`); `osk.words` names your own list,
+  one word a line with an optional frequency, commonest first. Run straight
+  from a checkout there is no list, and swipes are off, until you make one:
+  `tools/gen-words.py assets/words/en.txt`.
 - **Pages.** Letters only on the first. 123 has the digits and the common
   symbols, and #+= (where Shift is) the rest, laid out roughly as on iOS; a
   field that asks for a number gets a keypad. The smiley key opens the

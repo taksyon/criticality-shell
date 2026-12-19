@@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Criticality
 import qs.config
 import qs.services
 import qs.components
+import "Swipe.js" as Swipe
 
 // MANUAL INPUT: the on-screen keyboard, a key panel floating over the
 // windows (nothing is pushed out of its way). It comes up on the focused
@@ -16,6 +18,14 @@ import qs.components
 // and the arrows repeat while held. Shift, Ctrl and Alt hold for the next
 // key (amber); tapped twice they lock (teal). Under the pointer a key lights
 // teal, and amber while it's pressed. services/Osk.qml says when it's up.
+//
+// Swipe typing (osk.swipe): a finger put down on a letter and drawn across
+// the others without lifting spells a word (Swipe.js says which, from the
+// word list in assets/words or osk.words). The word goes in when the finger
+// lifts, with the runners-up in the header: a tap on one swaps it in. A
+// space goes in ahead of the next word or letter, not after this one, so
+// punctuation sits against it; Backspace straight after takes the whole
+// word back. Not in password fields, and only on the letters page.
 Scope {
     id: root
 
@@ -23,7 +33,11 @@ Scope {
     property ShellScreen target: Quickshell.screens[0] ?? null
     property real reveal: Osk.shown ? 1 : 0
     readonly property bool up: Osk.shown
-    onUpChanged: Sounds.move(up ? "glitch" : "drawer-in", up ? 0.7 : 0.8)
+    onUpChanged: {
+        Sounds.move(up ? "glitch" : "drawer-in", up ? 0.7 : 0.8);
+        if (up && Config.osk.swipe)
+            wordsWanted = true;
+    }
 
     function focusedScreen(): ShellScreen {
         const name = Hypr.focusedMonitor?.name;
@@ -42,6 +56,29 @@ Scope {
         function onShownChanged(): void {
             if (Osk.shown && root.reveal <= 0)
                 root.target = root.focusedScreen();
+        }
+    }
+
+    // the swipe word list: read the first time the keyboard comes up
+    property bool wordsWanted: false
+    property bool wordsReady: false
+    readonly property string wordsPath: {
+        const p = Config.osk.words;
+        if (!p)
+            return Quickshell.shellDir + "/assets/words/en.txt";
+        return p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;
+    }
+    FileView {
+        path: root.wordsWanted && Config.osk.swipe ? root.wordsPath : ""
+        printErrors: false
+        onLoaded: {
+            const n = Swipe.load(text());
+            root.wordsReady = n > 0;
+            Logger.info("osk", `swipe: ${n} words from ${root.wordsPath}`);
+        }
+        onLoadFailed: {
+            root.wordsReady = false;
+            Logger.warn("osk", `swipe: no word list at ${root.wordsPath}`);
         }
     }
 
@@ -118,6 +155,16 @@ Scope {
             property Item hoverKey: null
             // two fingers on the touchpad are moving it
             property bool gliding: false
+            // swipe typing: the finger's path while it draws (in the key
+            // area's coordinates; trailTick says it grew), the words the
+            // last swipe could have been (the first is the one typed), what
+            // it typed, and whether a space is owed ahead of what's next
+            property var trail: []
+            property int trailTick: 0
+            property var cands: []
+            property int candPick: 0
+            property var swiped: null
+            property bool spaceOwed: false
 
             readonly property bool numbers: Osk.page === "numbers"
             readonly property var rows: root.pages[Osk.page] ?? root.pages.letters
@@ -177,6 +224,82 @@ Scope {
                 return shift ? (spec.s ?? spec.t.toUpperCase()) : spec.t;
             }
 
+            // ---- swipe typing ----------------------------------------------
+            function canSwipe(k: Item): bool {
+                return !!k && Config.osk.swipe && root.wordsReady && Osk.page === "letters" && !Osk.im.sensitive && !ctrl && !alt && k.isChar && /^[a-z]$/.test(k.spec.t);
+            }
+
+            function forgetSwipe(): void {
+                cands = [];
+                swiped = null;
+                spaceOwed = false;
+            }
+
+            // a word in the case Shift asks for (and I as a capital)
+            function cased(w: string, mode: int): string {
+                if (mode === 2)
+                    return w.toUpperCase();
+                if (mode === 1 || w === "i" || w.startsWith("i'"))
+                    return w.charAt(0).toUpperCase() + w.slice(1);
+                return w;
+            }
+
+            function rubOut(n: int): void {
+                for (let i = 0; i < n; i++)
+                    Osk.im.key("BackSpace", 0);
+            }
+
+            // the finger lifted: its path (in the key area's coordinates)
+            function endSwipe(path: var): void {
+                const u = keyUnit;
+                const centres = {};
+                for (const k of keyItems) {
+                    if (!k.isChar || !/^[a-z]$/.test(k.spec.t))
+                        continue;
+                    const c = k.mapToItem(touch, k.width / 2, k.height / 2);
+                    centres[k.spec.t] = [c.x / u, c.y / u];
+                }
+                const found = Swipe.decode(path.map(p => [p[0] / u, p[1] / u]), centres, 4);
+                if (found.length === 0) {
+                    Sounds.play("lockout", 0.5);
+                    return;
+                }
+                const mode = shift;
+                const word = cased(found[0].word, mode);
+                const lead = spaceOwed ? 1 : 0;
+                if (!Osk.im.type((lead ? " " : "") + word, 0)) {
+                    Sounds.play("lockout", 0.5);
+                    return;
+                }
+                Sounds.play("key-up", 0.8);
+                cands = found.map(f => f.word);
+                candPick = 0;
+                swiped = {
+                    len: word.length,
+                    lead: lead,
+                    mode: mode
+                };
+                spaceOwed = true;
+                if (shift === 1)
+                    shift = 0;
+            }
+
+            // a runner-up tapped: it goes in where the typed one was
+            function chooseCand(i: int): void {
+                if (!swiped || i === candPick || i < 0 || i >= cands.length)
+                    return;
+                const word = cased(cands[i], swiped.mode);
+                rubOut(swiped.len);
+                Osk.im.type(word, 0);
+                swiped = {
+                    len: word.length,
+                    lead: swiped.lead,
+                    mode: swiped.mode
+                };
+                candPick = i;
+                Sounds.play("tick");
+            }
+
             // a key let go (or held, for one that repeats): what it does
             function fire(item: Item): bool {
                 const spec = item.spec;
@@ -197,10 +320,24 @@ Scope {
                     return true;
                 }
                 let ok;
-                if (spec.a)
+                if (spec.a === "BackSpace" && swiped && !modifiers()) {
+                    // straight after a swipe: the whole word, and its space
+                    const back = swiped;
+                    forgetSwipe();
+                    rubOut(back.len + back.lead);
+                    spaceOwed = back.lead === 1;
+                    return true;
+                }
+                if (spec.a) {
                     ok = Osk.im.key(spec.a, modifiers() | (shift ? InputMethod.Shift : 0));
-                else
-                    ok = Osk.im.type(charOf(spec), modifiers());
+                } else {
+                    const c = charOf(spec);
+                    // the space owed after a swiped word, ahead of a letter
+                    // or digit (punctuation sits against the word)
+                    const lead = spaceOwed && !modifiers() && /^[A-Za-z0-9]$/.test(c);
+                    ok = Osk.im.type((lead ? " " : "") + c, modifiers());
+                }
+                forgetSwipe();
                 // the ones held for one key let go
                 if (shift === 1)
                     shift = 0;
@@ -211,6 +348,15 @@ Scope {
                 if (!ok)
                     item.refuse();
                 return ok;
+            }
+
+            // another field: nothing is owed there
+            Connections {
+                target: Osk.im
+
+                function onActiveChanged(): void {
+                    board.forgetSwipe();
+                }
             }
 
             // a touchpad swipe that stops without saying so
@@ -302,10 +448,46 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Tokens.s(10)
 
+                    // the words the last swipe could have been: the lit one
+                    // is typed, a tap on another swaps it in
+                    Repeater {
+                        model: board.cands
+
+                        Rectangle {
+                            id: cand
+
+                            required property string modelData
+                            required property int index
+                            readonly property bool picked: index === board.candPick
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            // the runners-up only where they clear the legends
+                            visible: picked || header.width - legends.width > Tokens.s(300)
+                            implicitWidth: candText.implicitWidth + Tokens.s(16)
+                            implicitHeight: header.height - Tokens.s(4)
+                            color: picked ? Colours.lampFill(Colours.coolant) : candTap.pressed ? Colours.surface1 : "transparent"
+                            border.color: picked ? Colours.alpha(Colours.coolant, 0.8) : Colours.edgeStrong
+                            border.width: 1
+
+                            Txt {
+                                id: candText
+
+                                anchors.centerIn: parent
+                                text: board.swiped ? board.cased(cand.modelData, board.swiped.mode) : cand.modelData
+                                color: cand.picked ? Colours.coolant : Colours.bright
+                                font.pixelSize: Tokens.font.small
+                            }
+                            TapHandler {
+                                id: candTap
+
+                                onTapped: board.chooseCand(cand.index)
+                            }
+                        }
+                    }
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
                         // only where it clears the legends on the left
-                        visible: !board.numbers && header.width > Tokens.s(520) && header.width - legends.width - closeIcon.width >= implicitWidth + Tokens.s(10) * 2
+                        visible: board.cands.length === 0 && !board.numbers && header.width > Tokens.s(520) && header.width - legends.width - closeIcon.width >= implicitWidth + Tokens.s(10) * 2
                         text: "2 fingers: move"
                         label: true
                         color: Colours.engraving
@@ -428,10 +610,22 @@ Scope {
                         held[p.pointId] = {
                             key: k,
                             sx: p.sceneX,
-                            sy: p.sceneY
+                            sy: p.sceneY,
+                            // swipe typing: the path from a letter, and
+                            // whether it has left that letter yet
+                            path: board.canSwipe(k) ? [[p.x, p.y]] : null,
+                            swipe: false
                         };
                         k?.press();
                     }
+                    // a second finger: no swipe (two move the board)
+                    if (fingers().length > 1)
+                        for (const f of fingers()) {
+                            if (f.swipe)
+                                board.trail = [];
+                            f.path = null;
+                            f.swipe = false;
+                        }
                     anchor();
                 }
                 onUpdated: points => {
@@ -441,6 +635,21 @@ Scope {
                             f.sx = p.sceneX;
                             f.sy = p.sceneY;
                         }
+                        if (!f?.path)
+                            continue;
+                        const last = f.path[f.path.length - 1];
+                        if (Math.hypot(p.x - last[0], p.y - last[1]) < 2)
+                            continue;
+                        f.path.push([p.x, p.y]);
+                        // off its first letter and onto another: a swipe,
+                        // and that letter isn't a tap any more
+                        if (!f.swipe && Math.hypot(p.x - f.path[0][0], p.y - f.path[0][1]) > board.keyUnit * 0.55 && keyAt(p.x, p.y) !== f.key) {
+                            f.swipe = true;
+                            f.key?.cancel();
+                            board.trail = f.path;
+                        }
+                        if (f.swipe)
+                            board.trailTick++;
                     }
                     if (!twoFrom || fingers().length !== 2)
                         return;
@@ -457,18 +666,53 @@ Scope {
                     for (const p of points) {
                         const f = held[p.pointId];
                         delete held[p.pointId];
-                        if (f?.key && !moving)
+                        if (f?.swipe) {
+                            board.trail = [];
+                            board.endSwipe(f.path);
+                        } else if (f?.key && !moving) {
                             f.key.release();
+                        }
                     }
                     if (fingers().length === 0)
                         moving = false;
                     anchor();
                 }
                 onCanceled: () => {
+                    board.trail = [];
                     dropAll();
                     held = {};
                     moving = false;
                     twoFrom = null;
+                }
+            }
+
+            // the swipe's trail, over the keys
+            Canvas {
+                id: trailCanvas
+
+                readonly property int tick: board.trailTick
+                readonly property var pts: board.trail
+
+                anchors.fill: keys
+                z: 5
+                visible: board.trail.length > 1
+                onTickChanged: requestPaint()
+                onPtsChanged: requestPaint()
+                onPaint: {
+                    const g = getContext("2d");
+                    g.clearRect(0, 0, width, height);
+                    const p = board.trail;
+                    if (p.length < 2)
+                        return;
+                    g.lineJoin = "round";
+                    g.lineCap = "round";
+                    g.strokeStyle = Colours.alpha(Colours.coolant, 0.75);
+                    g.lineWidth = Math.max(3, board.keyUnit * 0.1);
+                    g.beginPath();
+                    g.moveTo(p[0][0], p[0][1]);
+                    for (let i = 1; i < p.length; i++)
+                        g.lineTo(p[i][0], p[i][1]);
+                    g.stroke();
                 }
             }
 

@@ -298,6 +298,13 @@ Singleton {
                 // a magnified key over the finger while it's down (never
                 // in a password field)
                 property bool preview: true
+                // swipe typing: draw a finger across a word's letters
+                // without lifting (never in a password field)
+                property bool swipe: true
+                // its word list, lines of "word frequency" (the frequency
+                // optional), commonest first; "" for the English one the
+                // package builds (assets/words/en.txt)
+                property string words: ""
             }
 
             // panel sounds: switches, drawers, the annunciator's horn. They

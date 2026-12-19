@@ -1051,6 +1051,8 @@ QtObject {
                                 sl("osk.width", 0.5, "Width", "Its width, as a share of the screen's.", 0.2, 1, 0.05, true),
                                 tx("osk.layout", "us", "Layout", "The XKB layout of the keys it sends: match the keyboard's."),
                                 ck("osk.preview", true, "Key preview", "A magnified key over the finger while it's down (never in a password field)."),
+                                ck("osk.swipe", true, "Swipe typing", "Draw a finger across a word's letters without lifting: the word goes in when the finger lifts, with the runners-up in the keyboard's header. Never in a password field."),
+                                tx("osk.words", "", "Swipe word list", "A file of words for swipe typing, one a line as \"word frequency\" (the frequency optional), commonest first. Empty: the English list the package builds.", "assets/words/en.txt"),
                                 tx("osk.inputFile", "", "Input file", "A file holding \"touch\" or \"keys\", whichever was used last, written by a touchscreen gesture daemon. Empty: $XDG_RUNTIME_DIR/criticality-input.", "$XDG_RUNTIME_DIR/criticality-input")
                             ]
                         }

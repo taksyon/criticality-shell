@@ -17,6 +17,7 @@
       ../modules
       ../services
       ../tools/gen-schemes.py
+      ../tools/gen-words.py
       ../docs/crit-shell.txt
     ];
   };

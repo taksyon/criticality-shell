@@ -112,7 +112,9 @@
         "inputFile": "",
         "width": 0.5,
         "layout": "us",
-        "preview": true
+        "preview": true,
+        "swipe": true,
+        "words": ""
     },
     "sounds": {
         "enabled": true,

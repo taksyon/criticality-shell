@@ -5,3 +5,4 @@ result-*
 __pycache__/
 criticality-shell.tar.gz
 .vscode/
+assets/words/
