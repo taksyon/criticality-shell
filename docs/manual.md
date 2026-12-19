@@ -147,6 +147,9 @@ clipboard history ([Tool rack](#tool-rack)).
 cd packaging/arch && makepkg -si
 ```
 
+`packaging/arch/release/PKGBUILD` builds the tagged release instead, as
+`criticality-shell`; the two packages replace each other.
+
 It installs the plugin, the shell under `/usr/share/criticality-shell`, and
 the `crit-shell` and `crit-shell-restart` commands, and pulls in Quickshell,
 Qt and the fonts from Arch's own repositories; the tools behind single

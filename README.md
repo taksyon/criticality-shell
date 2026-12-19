@@ -399,6 +399,9 @@ yourself; the [manual](docs/manual.md#keybinds-ipc) lists them.
 cd packaging/arch && makepkg -si
 ```
 
+That is the tip of `main` (`criticality-shell-git`);
+`packaging/arch/release` builds the tagged release (`criticality-shell`).
+
 A `criticality-shell-git` package with the `crit-shell` command; see the
 [manual](docs/manual.md#arch-linux) for what differs from the Nix package.
 

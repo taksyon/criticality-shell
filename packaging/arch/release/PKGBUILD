@@ -1,0 +1,99 @@
+# Maintainer: taksyon
+#
+# criticality-shell, the tagged release, for Arch Linux.
+#
+#   cd packaging/arch/release && makepkg -si
+#
+# It installs what the Nix package does: the Criticality QML plugin, the
+# shell's QML under /usr/share/criticality-shell, and the `crit-shell`
+# command (Quickshell on that directory; `crit-shell help` for its page).
+# Start it with `crit-shell -d`, or from Hyprland through
+# /usr/share/criticality-shell/hypr/criticality.lua (docs/manual.md).
+
+pkgname=criticality-shell
+pkgver=0.10.0
+pkgrel=1
+pkgdesc="Reactor-control-room desktop shell for Hyprland, built on Quickshell"
+arch=('x86_64' 'aarch64')
+url="https://github.com/taksyon/criticality-shell"
+license=('GPL-3.0-only')
+depends=(
+  'quickshell>=0.3'
+  'qt6-base' 'qt6-declarative' 'qt6-wayland'
+  'pipewire' 'libxkbcommon' 'wayland' 'libvterm'
+  # the shell's faces: Hack Nerd Font Propo, DejaVu Sans, Material Symbols Sharp
+  'ttf-hack-nerd' 'ttf-dejavu' 'ttf-material-symbols-variable'
+  # what the shell runs in the ordinary course of things
+  'python' 'bash' 'coreutils' 'findutils' 'gawk' 'grep' 'procps-ng' 'util-linux'
+  'iproute2' 'curl' 'glib2' 'bc' 'libnotify' 'wl-clipboard' 'brightnessctl'
+)
+makedepends=('cmake' 'ninja' 'wayland-protocols')
+optdepends=(
+  'hyprland: the compositor it is made for (workspaces, special workspaces, binds)'
+  'noto-fonts-emoji: the emoji picker'
+  'otf-stix: STIX Two Math for the graphing calculator (AUR)'
+  'python-pillow: colour schemes drawn from the wallpaper'
+  'cliphist: clipboard history in the tool rack'
+  'hyprpicker: the colour pick'
+  'tesseract: the text grab (with tesseract-data-eng or your languages)'
+  'grim: QR read from a region of the screen'
+  'zbar: QR read'
+  'qrencode: QR make'
+  'wf-recorder: screen recording'
+  'slurp: screen recording of a region'
+  'libpulse: pactl, to record sound and microphone together'
+  'xdg-user-dirs: where recordings and screenshots go'
+  'hyprsunset: the night light'
+  'ddcutil: brightness of external screens'
+  'libinput: the tablet-mode switch'
+  'udisks2: the drive panel'
+  'pciutils: the operator page hardware list'
+  'git: the update status'
+  'networkmanager: the network panel'
+  'suricata: the packet detector feed of the network monitor'
+)
+install=criticality-shell.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('166d8cb22a76ebc2771af0cb16f12832ea8f78ccd68b32706290db50961c8f76')
+
+build() {
+  cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBEXECDIR=bin \
+    -DINSTALL_QMLDIR=lib/qt6/qml \
+    -DINSTALL_QSCONFDIR=share/criticality-shell
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  local share=/usr/share/criticality-shell src="$srcdir/$pkgname-$pkgver"
+
+  # crit-shell: Quickshell on the shell's directory; `help` is its own page
+  install -Dm644 "$src/docs/crit-shell.txt" "$pkgdir/usr/share/doc/criticality-shell/crit-shell.txt"
+  install -Dm644 "$src/docs/manual.md" "$src/docs/config.md" "$src/README.md" -t "$pkgdir/usr/share/doc/criticality-shell/"
+  install -d "$pkgdir/usr/bin" "$pkgdir/usr/share/man/man1"
+  cat > "$pkgdir/usr/bin/crit-shell" <<EOF
+#!/bin/sh
+case \$1 in
+  help | --help | -h) exec cat /usr/share/doc/criticality-shell/crit-shell.txt ;;
+  --quickshell-help) shift; exec quickshell --help "\$@" ;;
+esac
+exec quickshell -p $share "\$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/crit-shell"
+  {
+    echo ".TH CRIT-SHELL 1 \"\" \"criticality-shell $pkgver\" \"User Commands\""
+    sed -e 's/\\/\\e/g' -e "s/^\\([.']\\)/\\\\\\&\\1/" -e 's/^[A-Z][A-Z '"'"']*$/.fi\n.SH "&"\n.nf/' "$src/docs/crit-shell.txt"
+  } > "$pkgdir/usr/share/man/man1/crit-shell.1"
+
+  # a restart that keeps the old shell's picture up until the new one is drawn
+  cat > "$pkgdir/usr/bin/crit-shell-restart" <<EOF
+#!/bin/sh
+exec /bin/sh $share/hypr/restart.sh "\$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/crit-shell-restart"
+
+  install -Dm644 "$src/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
