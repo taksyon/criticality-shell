@@ -192,7 +192,7 @@ Item {
             x: Tokens.t(20)
             y: Tokens.t(16)
             width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            height: Math.max(Tokens.t(44), tools.height)
 
             Rectangle {
                 width: Tokens.t(4)
@@ -218,9 +218,13 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
             }
-            Row {
+            // two rows of five: in one row of ten they ran over the title
+            Grid {
+                id: tools
+
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
+                columns: 5
                 spacing: Tokens.t(6)
 
                 SetButton {

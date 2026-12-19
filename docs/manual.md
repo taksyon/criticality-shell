@@ -1298,8 +1298,9 @@ running system is behind its flake. Hover it for the panel:
 
 - **The verdict**: REBUILD PENDING, RESTART PENDING or UP TO DATE, with the
   running generation, when it was switched to, and the NixOS version. A
-  rebuild is pending when a `.nix` file the flake's git repository tracks under the
-  flake's directory (its submodules too) has changed since the switch (the
+  rebuild is pending when a file the build reads has changed since the switch
+  (tracked under the flake's directory, less docs and live-linked configs;
+  a submodule counts once it has a new commit) (the
   newest few are listed), or when `flake.lock` pins a different nixpkgs
   from the one the system was built with. A restart is pending when the
   running kernel, initrd or modules aren't the switched-to system's.

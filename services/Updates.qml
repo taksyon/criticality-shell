@@ -9,8 +9,13 @@ import qs.config
 // Update status, for a NixOS system built from a flake: how old the flake's
 // inputs are, and whether the system is behind its own source.
 //
-// A rebuild is pending when a .nix file the flake's git repository tracks
-// under the flake's directory (its submodules too) has changed since the running
+// A rebuild is pending when a file the build reads has changed: one the
+// flake's git repository tracks under the flake's directory, less docs
+// (*.md, licences, git's own files) and the live-linked configs (anything
+// a link under ~/.config, ~/.local/share or ~/.claude resolves to: in use
+// without a rebuild), or a submodule with a commit since (the build takes
+// its committed tree, so an uncommitted edit there doesn't count). It has
+// changed since the running
 // system was last switched to (the system profile's link was last set: a
 // rebuild that changes nothing makes no new generation), or when the
 // lock pins a different nixpkgs from the one the system was built with
@@ -161,7 +166,7 @@ rm -f "$1"`, "sh", mark, `hl.exec_cmd([==[${line}]==], { float = true, center = 
     Process {
         id: probe
 
-        command: ["sh", "-c", `
+        command: ["bash", "-c", `
 flake=$1
 [ -e /run/current-system/nixos-version ] || { echo nixos=0; exit 0; }
 echo nixos=1
@@ -192,7 +197,39 @@ done
 echo reboot=$reboot
 cd "$flake" 2>/dev/null || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
-git ls-files -z --recurse-submodules -- '*.nix' 2>/dev/null | xargs -0 -r stat -c '%Y %n' 2>/dev/null | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 5) print "file=" $0 } END { print "changed=" n+0 }'
+top=$(git rev-parse --show-toplevel)
+# live-linked: Home Manager links a few configs straight to the checkout
+# (liveSource), so an edit there is in use at once. Every link under the
+# config dirs that resolves into the repository marks its path as live.
+live=$(find "$HOME/.config" "$HOME/.local/share" "$HOME/.claude" -maxdepth 4 -type l 2>/dev/null |
+  while read -r l; do
+    t=$(readlink -f "$l")
+    case "$t" in "$top"/*) echo "$t" ;; esac
+  done | sort -u)
+# the submodules: the flake builds each from its committed tree, so only
+# a commit there (not an edit) needs a rebuild
+subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
+{
+  for m in $subs; do
+    c=$(git -C "$m" log -1 --format=%ct 2>/dev/null) || continue
+    echo "$c $m (new commits)"
+  done
+  git ls-files -z 2>/dev/null | xargs -0 -r stat -c '%Y %n' 2>/dev/null |
+    while read -r t f; do
+      # what the build never reads: docs, notes, git's own files
+      case "$f" in
+        *.md | *.MD | LICENSE* | COPYING* | .git* | */.git* | .editorconfig | */TODO* | TODO*) continue ;;
+      esac
+      for m in $subs; do [ "$f" = "$m" ] && continue 2; done
+      abs="$PWD/$f"
+      if [ -n "$live" ]; then
+        while read -r L; do
+          case "$abs" in "$L" | "$L"/*) continue 2 ;; esac
+        done <<<"$live"
+      fi
+      echo "$t $f"
+    done
+} | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 5) print "file=" $0 } END { print "changed=" n+0 }'
 `, "crit-updates", root.flake]
         stdout: StdioCollector {
             onStreamFinished: {

@@ -469,9 +469,13 @@ find one, arrows and Enter to start it.
 ## updates
 
 Update status for a NixOS system built from a flake: the bar's updates lamp
-and its panel. A rebuild is pending when a `.nix` file that the flake's git
-repository tracks under the flake's directory (its submodules too) has
-changed since the running system was switched to, or when `flake.lock` pins
+and its panel. A rebuild is pending when a file the build reads has changed
+since the running system was switched to: one the flake's git repository
+tracks under the flake's directory, less docs (`*.md`, licences, git's own
+files) and live-linked configs (anything a link under `~/.config`,
+`~/.local/share` or `~/.claude` resolves to, in use without a rebuild), or a
+submodule with a new commit (the build takes its committed tree, so an
+uncommitted edit there doesn't count); or when `flake.lock` pins
 a different nixpkgs from the one the system was built with. A restart is
 pending when the running kernel isn't the switched-to system's. The panel
 lists the flake's inputs oldest first, amber past half of
