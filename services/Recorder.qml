@@ -15,7 +15,8 @@ import qs.config
 // Saved as Recording_<date>.mp4 in recording.directory (default
 // Videos/Recordings). Hardware encoding (VA-API) is tried first when
 // recording.hardware is on; if the encoder won't start, it falls back to
-// software at once. Stopping sends SIGINT, so wf-recorder finishes the file.
+// software at once. Stopping sends SIGINT, so wf-recorder finishes the file,
+// and with recording.trimAfter the trimmer opens on it (modules/tools).
 //   criticality-shell ipc call record toggle | start | stop
 Singleton {
     id: root
@@ -30,6 +31,8 @@ Singleton {
     property bool recording: false
     property real startedAt: 0
     property string lastFile: ""
+    // a recording has been written
+    signal saved(string file)
 
     function start(): void {
         if (proc.running)
@@ -132,8 +135,10 @@ echo "SAVED $file"
         }
         onExited: code => {
             root.recording = false;
-            if (code === 0 && root.lastFile)
+            if (code === 0 && root.lastFile) {
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-i", "video-x-generic", "Recording saved", root.lastFile]);
+                root.saved(root.lastFile);
+            }
             else if (code === 5)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "Couldn't mix the sound and the microphone (pactl)"]);
             else if (code !== 3)

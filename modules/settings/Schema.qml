@@ -940,7 +940,8 @@ QtObject {
                             title: "Screen recording",
                             fields: [
                                 tx("recording.directory", "", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings"),
-                                ck("recording.hardware", true, "Encode on the GPU", "VA-API when it can; software if not.")
+                                ck("recording.hardware", true, "Encode on the GPU", "VA-API when it can; software if not."),
+                                ck("recording.trimAfter", true, "Trim after recording", "A finished recording opens in the trimmer, to cut off its ends. Off: only the notification.")
                             ]
                         }
                     ]

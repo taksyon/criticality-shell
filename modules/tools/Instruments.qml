@@ -13,16 +13,111 @@ import qs.services
 //               points, in logical and in physical pixels
 //   MAGNIFIER   a lens over a still copy of the focused screen
 //   ARCHIVE     the screenshots and recordings, newest first
-// The QR code and the archive show in windows of their own (QrWindow,
-// ArchiveWindow); the ruler and the magnifier are Lens. Nothing here runs
-// until one is asked for.
-//   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|close>
+//   TRIM        a video with its two ends cut off (ffmpeg)
+// The QR code, the archive and the trimmer show in windows of their own
+// (QrWindow, ArchiveWindow, TrimWindow); the ruler and the magnifier are
+// Lens. Nothing here runs until one is asked for.
+//   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|trim|close>
+//   crit-shell ipc call instruments trimfile <path>
 Singleton {
     id: root
 
     // "", "ruler" or "magnifier": the overlay that is up
     property string lens: ""
     property bool archiveOpen: false
+
+    // the trimmer: open on trimFile, or on its list of videos while that
+    // is empty
+    property bool trimOpen: false
+    property string trimFile: ""
+    readonly property bool trimBusy: cutter.running
+    // a cut has ended: the file written ("" when it failed), and whether
+    // it replaced the one it was cut from
+    signal trimDone(string path, bool over)
+
+    function openTrim(path: string): void {
+        let f = (path || "").trim().replace(/^file:\/\//, "");
+        if (f.startsWith("~"))
+            f = (Quickshell.env("HOME") || "") + f.slice(1);
+        trimFile = f;
+        trimOpen = true;
+    }
+
+    function closeTrim(): void {
+        trimOpen = false;
+        trimFile = "";
+    }
+
+    // Cut `file` down to `length` seconds from `start`. As it stands the
+    // streams are copied, which is at once and loses nothing, but can only
+    // begin on a keyframe: the cut begins at the last one before `start`.
+    // `exact` encodes it again and begins on the frame asked for. `over`
+    // puts the result in the file's place (the original goes to the trash);
+    // otherwise it is saved beside it as <name>_trim.
+    function cut(file: string, start: real, length: real, exact: bool, over: bool): void {
+        if (cutter.running || !file || length <= 0)
+            return;
+        cutter.over = over;
+        cutter.command = ["sh", "-c", cutScript, "trim", file, start.toFixed(3), length.toFixed(3), exact ? "1" : "0", over ? "1" : "0"];
+        cutter.running = true;
+    }
+
+    readonly property string cutScript: `
+command -v ffmpeg >/dev/null || exit 127
+src=$1 start=$2 len=$3 exact=$4 over=$5
+[ -f "$src" ] || exit 2
+dir=$(dirname -- "$src") name=$(basename -- "$src")
+ext=\${name##*.} stem=\${name%.*}
+tmp="$dir/.$stem.trim.$$.$ext"
+trap 'rm -f -- "$tmp"' EXIT
+if [ "$exact" = 1 ]; then
+    case $ext in
+    webm | WEBM) codec="-c:v libvpx-vp9 -crf 30 -b:v 0 -c:a libopus" ;;
+    *) codec="-c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 192k" ;;
+    esac
+    ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:v -map '0:a?' $codec "$tmp" || exit 4
+else
+    ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:v -map '0:a?' -c copy -avoid_negative_ts make_zero "$tmp" || exit 4
+fi
+[ -s "$tmp" ] || exit 4
+if [ "$over" = 1 ]; then
+    out=$src
+    gio trash -- "$src" 2>/dev/null
+    mv -f -- "$tmp" "$out" || exit 5
+else
+    out="$dir/\${stem}_trim.$ext" n=1
+    while [ -e "$out" ]; do
+        n=$((n + 1))
+        out="$dir/\${stem}_trim$n.$ext"
+    done
+    mv -- "$tmp" "$out" || exit 5
+fi
+printf '%s' "$out"`
+
+    Process {
+        id: cutter
+
+        property bool over: false
+
+        stdout: StdioCollector {
+            id: cutOut
+        }
+        stderr: StdioCollector {
+            id: cutErr
+        }
+        onExited: code => {
+            if (code === 0) {
+                Sounds.play("copy");
+                Toasts.show(cutter.over ? "Video trimmed" : "Trimmed copy saved", cutOut.text, "content_cut", "ok", -1);
+                root.trimDone(cutOut.text, cutter.over);
+                return;
+            }
+            Sounds.play("toast-error");
+            const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the video" : (cutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
+            Toasts.show("Video not trimmed", why, "content_cut", "error", -1);
+            root.trimDone("", cutter.over);
+        }
+    }
 
     // the QR window: "read" (text found in a region) or "make" (a code
     // made from text); open while either is set
@@ -193,9 +288,19 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function archive(): void {
             root.archiveOpen = !root.archiveOpen;
         }
+        function trim(): void {
+            if (root.trimOpen)
+                root.closeTrim();
+            else
+                root.openTrim("");
+        }
+        function trimfile(path: string): void {
+            root.openTrim(path);
+        }
         function close(): void {
             root.lens = "";
             root.archiveOpen = false;
+            root.closeTrim();
             root.qrMode = "";
         }
     }

@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell
+import qs.config
+import qs.services
 
 // The windows of the tool rack's later instruments (Instruments.qml): each
 // made only while it is out, so none costs anything put away.
@@ -32,5 +34,21 @@ Scope {
         active: Instruments.archiveOpen
 
         ArchiveWindow {}
+    }
+
+    LazyLoader {
+        active: Instruments.trimOpen
+
+        TrimWindow {}
+    }
+
+    // a recording just made goes straight to the trimmer
+    Connections {
+        target: Recorder
+
+        function onSaved(file: string): void {
+            if (Config.recording.trimAfter)
+                Instruments.openTrim(file);
+        }
     }
 }

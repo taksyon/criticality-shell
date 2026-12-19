@@ -502,6 +502,8 @@ Singleton {
                 property string directory: ""
                 // encode on the GPU (VA-API) when it can; software if not
                 property bool hardware: true
+                // open a finished recording in the trimmer, to cut its ends
+                property bool trimAfter: true
             }
 
             // the notification daemon: popups at the top right, and the

@@ -27,7 +27,7 @@ import qs.components
 //                         alone opens the log
 //   :wo <text>            hang a work order (a leading ! is high, !! urgent)
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
-//   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive
+//   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive :trim
 //                         the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
 //   :settings :network :bluetooth :alarms
@@ -196,6 +196,12 @@ Item {
             icon: "photo_library",
             detail: "Archive: screenshots and recordings",
             tool: "archive"
+        },
+        {
+            name: "trim",
+            icon: "content_cut",
+            detail: "Trim: cut the ends off a video",
+            tool: "trim"
         },
         {
             name: "settings",

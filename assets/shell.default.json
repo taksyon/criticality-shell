@@ -217,7 +217,8 @@
     },
     "recording": {
         "directory": "",
-        "hardware": true
+        "hardware": true,
+        "trimAfter": true
     },
     "notifications": {
         "enabled": true,

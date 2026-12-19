@@ -266,6 +266,14 @@ Item {
             on: Config.tools.enabled
         },
         {
+            key: "trim",
+            icon: "content_cut",
+            name: "TRIM",
+            words: "video cut crop clip recording editor ends",
+            lamp: Colours.uranium,
+            on: Config.tools.enabled
+        },
+        {
             key: "text",
             icon: "document_scanner",
             name: "TEXT GRAB",

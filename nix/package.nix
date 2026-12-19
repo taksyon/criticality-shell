@@ -32,6 +32,7 @@
   git,
   tesseract,
   wf-recorder,
+  ffmpeg-headless,
   slurp,
   grim,
   zbar,
@@ -104,6 +105,9 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper ${lib.getExe quickshell} $out/bin/crit-shell \
       --prefix QML_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
       --prefix QML2_IMPORT_PATH : $out/${qt6.qtbase.qtQmlPrefix} \
+      --suffix QML_IMPORT_PATH : ${qt6.qtmultimedia}/${qt6.qtbase.qtQmlPrefix} \
+      --suffix QML2_IMPORT_PATH : ${qt6.qtmultimedia}/${qt6.qtbase.qtQmlPrefix} \
+      --suffix QT_PLUGIN_PATH : ${qt6.qtmultimedia}/${qt6.qtbase.qtPluginPrefix} \
       --suffix PATH : ${
         lib.makeBinPath [
           brightnessctl
@@ -120,6 +124,9 @@ stdenv.mkDerivation (finalAttrs: {
           # directory, pactl to mix sound and mic; rfkill for airplane mode
           wf-recorder
           slurp
+          # the trimmer's cuts and its strip of frames (the video itself is
+          # played by Qt Multimedia, on the import and plugin paths above)
+          ffmpeg-headless
           # the tool rack's QR read (a region shot read by zbarimg) and
           # QR make; the calendar's subscriptions (curl); the file
           # manager's trash (gio)

@@ -211,6 +211,13 @@ Item {
             name: "ARCHIVE",
             detail: "SHOTS · RECORDINGS",
             lamp: Colours.accent
+        },
+        {
+            key: "trim",
+            icon: "content_cut",
+            name: "TRIM",
+            detail: "VIDEO · CUT THE ENDS",
+            lamp: Colours.uranium
         }
     ]
 
@@ -332,6 +339,10 @@ Item {
         case "archive":
             close();
             Instruments.archiveOpen = true;
+            return;
+        case "trim":
+            close();
+            Instruments.openTrim("");
             return;
         default:
             closeNow();

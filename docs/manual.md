@@ -134,7 +134,7 @@ DejaVu Sans (for symbols Hack lacks), STIX Two Math (the graphing calculator's) 
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
 calculator's sums) and libvterm (the terminal tray's screen) for the shell to run, and for the tool rack `cliphist`,
-`hyprpicker` and `tesseract` with English (a `tesseract` earlier on your
+`hyprpicker`, `ffmpeg` and Qt Multimedia (the trimmer) and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
 
@@ -454,7 +454,8 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "recording": {
     "directory": "",            // "" is Recordings/ in your XDG videos directory
-    "hardware": true            // encode on the GPU (VA-API) when it can; else the CPU
+    "hardware": true,           // encode on the GPU (VA-API) when it can; else the CPU
+    "trimAfter": true           // open a finished recording in the trimmer
   },
   "notifications": {
     "enabled": true,            // false: leave notifications to another daemon
@@ -1080,7 +1081,9 @@ you touch the bottom edge there (`controls.showOnHover`), or with
   the recording and taken down after it. Files go to `recording.directory`
   (default: Recordings/ in your XDG videos directory), and a notification says
   where. The frame mark blinks red while it runs. Encoding is on the GPU
-  (VA-API) when it can be, else on the CPU (`recording.hardware`).
+  (VA-API) when it can be, else on the CPU (`recording.hardware`). A finished
+  recording opens in the [trimmer](#trimmer), to cut off its ends
+  (`recording.trimAfter`; off for only the notification).
 - **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
   minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
   inhibitor, so hypridle and similar daemons respect it.
@@ -1715,7 +1718,7 @@ Escape or a click elsewhere puts it away.
    name for reads UNKNOWN (key code 248); `tools.keyNames` gives a key code
    a name of your own.
 
-The third row, with no number keys:
+The rest, with no number keys:
 
 - **QR read**: pick a region; `zbarimg` reads its QR code, shown with COPY
   and (for a link) OPEN.
@@ -1726,12 +1729,15 @@ The third row, with no number keys:
 - **Magnifier**: a 2× to 16× lens over a still of the screen (wheel or
   +/-).
 - **Archive**: your screenshots and recordings, newest first: open, copy
-  the path, delete to the trash (pressed twice).
+  the path, delete to the trash (pressed twice); TRIM takes a recording to
+  the trimmer.
+- **Trim**: the [trimmer](#trimmer), on its list of your videos.
 
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
-`stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`),
-`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|close>`,
+`stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`,
+`trim`),
+`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|trim|close>`,
 or as a [launcher command](#launcher).
 
 The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
@@ -1751,6 +1757,52 @@ wl-paste --type image --watch cliphist store
 crit-shell ipc call tools toggle        # or open, close
 crit-shell ipc call tools clipboard     # straight to the clipboard history
 ```
+
+### Trimmer
+
+A window that cuts the two ends off a video and nothing more. It opens by
+itself on a recording you have just made (`recording.trimAfter`), from TRIM
+on the tool rack or the apps rack, from the archive's TRIM key, as `:trim`
+in the launcher, or on any file:
+
+```bash
+crit-shell ipc call instruments trim                  # the list of videos
+crit-shell ipc call instruments trimfile ~/Videos/clip.mp4
+```
+
+With no file it lists your videos, newest first (the recordings directory,
+then your XDG videos directory), and takes a path typed or pasted into the
+field above the list. Enter or a second click opens one.
+
+The video plays over a strip of its frames with a green handle at each end.
+What lies between the handles is kept, and plays round and round; the rest
+is dimmed. Drag a handle and the picture follows it, or click the strip to
+move the playhead and press SET IN or SET OUT. The readings give the
+playhead, both ends, what is kept and what is cut.
+
+| Key | Does |
+|---|---|
+| Space, or a click on the picture | play, pause |
+| I, O | the start, the end, at the playhead |
+| ← → | a second back or on (with Shift, a tenth) |
+| Home, End | to the start or the end of what is kept |
+| R | both handles back to the ends |
+| Ctrl+S | SAVE COPY |
+| Escape | close |
+
+SAVE COPY writes `<name>_trim` beside the video. SAVE OVER, pressed twice,
+puts the cut in the video's place; the original goes to the trash. Either
+way the video's streams are copied as they are, which takes a moment even
+for hours of video and loses nothing. A copy can only begin on a keyframe,
+though, so the start falls back to the last one before your handle (up to
+a couple of seconds, by how the video was encoded); the end is where you
+put it. EXACT encodes the video again instead (H.264 and AAC; VP9 and Opus
+for a .webm) and begins on the very frame, at the cost of the time that
+takes.
+
+It needs `ffmpeg`, and Qt Multimedia with its FFmpeg backend to play the
+video; the Nix package brings both. Without Qt Multimedia the window says
+so and the rest of the shell is as it was.
 
 ## On-screen keyboard
 

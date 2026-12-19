@@ -205,8 +205,9 @@ COMMANDS
     files toggle|close          the Fuel handling file manager
     files open [dir]            open it, on that directory
     mimic toggle|open|close     the mimic panel: every workspace at once
-    instruments <name>          qrread, qrmake, ruler, magnifier, archive
-                                (the tool rack's third row), or close
+    instruments <name>          qrread, qrmake, ruler, magnifier, archive,
+                                trim (the tool rack's later rows), or close
+    instruments trimfile <path> the trimmer, on that video
     alarm add <HH:MM> <days> <label>
                                 a wake alarm (days: mon-fri, sat,sun,
                                 weekdays, weekends, daily)

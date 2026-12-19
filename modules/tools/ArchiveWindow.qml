@@ -11,7 +11,8 @@ import qs.components
 // shutter (screenshot.directory) and the recorder (recording.directory)
 // save them. A picture shows as a thumbnail (decoded small, off the UI
 // thread); a recording as a film plate with its size. Click picks one:
-// OPEN hands it to its app, COPY PATH puts the path on the clipboard,
+// OPEN hands it to its app, TRIM takes a recording to the trimmer, COPY
+// PATH puts the path on the clipboard,
 // DELETE asks once more before it goes to the trash (gio trash; rm where
 // there's no trash). Double-click opens. The list is read when the window
 // opens and after a delete, and never otherwise.
@@ -250,7 +251,7 @@ done | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 600`, "archive", Config.scr
                     spacing: Tokens.s(8)
 
                     Txt {
-                        width: win.width - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 3 - Tokens.s(110) * 3
+                        width: win.width - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 4 - Tokens.s(110) * 4
                         height: Tokens.s(40)
                         elide: Text.ElideMiddle
                         text: win.confirming ? "DELETE " + (win.pick?.name ?? "") + "? PRESS DELETE AGAIN" : (win.pick?.path ?? "Pick a capture")
@@ -261,6 +262,12 @@ done | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 600`, "archive", Config.scr
                         enabled: !!win.pick
                         text: "OPEN"
                         onClicked: Instruments.open(win.pick.path)
+                    }
+                    Key {
+                        width: Tokens.s(110)
+                        enabled: !!win.pick?.video
+                        text: "TRIM"
+                        onClicked: Instruments.openTrim(win.pick.path)
                     }
                     Key {
                         width: Tokens.s(110)
