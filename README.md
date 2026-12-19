@@ -200,6 +200,12 @@ one out.
   ([manual](docs/manual.md#window-switcher))
 - **Units**, **processes** and **spent fuel pool** (a disk-usage treemap)
   windows. ([manual](docs/manual.md#units-storage-and-processes))
+- **Effluent monitor**: a network monitor of every connection, listening
+  port and program on the network, with interface strip charts and amber
+  and red marks on suspicious traffic (programs run from `/tmp`, new open
+  ports, backdoor and mining-pool ports, scans, a blocklist), each with its
+  reason and a trust key; optionally watched in the background, tripping
+  an annunciator window. ([manual](docs/manual.md#effluent-monitor))
 - **Plant room**: NixOS generations with diff-closures, switch and delete,
   per-input flake updates and garbage collection. ([manual](docs/manual.md#plant-room))
 - **Displays**: drag-to-arrange screens, mode, scale, rotation, mirroring,

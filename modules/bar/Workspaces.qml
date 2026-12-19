@@ -231,6 +231,10 @@ Item {
                 return;
             }
             if (root.wide) {
+                // already there: a re-layout that lands on the same cell
+                // must not fire the spark again
+                if (targetX === fromX && Math.abs(targetTop - railTop) < 0.5)
+                    return;
                 // the rail goes straight there; the spark is the motion
                 topAnim.stop();
                 bottomAnim.stop();

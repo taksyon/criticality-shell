@@ -25,6 +25,7 @@ Singleton {
     readonly property alias polkit: adapter.polkit
     readonly property alias drives: adapter.drives
     readonly property alias network: adapter.network
+    readonly property alias netmon: adapter.netmon
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
@@ -704,6 +705,31 @@ Singleton {
                     // for 10 s)
                     property bool alarm: true
                 }
+            }
+
+            // the effluent monitor: the network monitor's window and its
+            // marks on suspicious traffic (services/NetMon.qml)
+            property JsonObject netmon: JsonObject {
+                // read in the background too, every `interval` seconds,
+                // and trip the annunciator's EFFLUENT RADIATION HI window
+                // on a red mark. Off: read only while the window is open
+                property bool watch: false
+                property int interval: 10
+                // seconds between reads while the window is open
+                property int refresh: 2
+                // remote ports marked red: cleartext remote shells (23),
+                // IRC (6667-6669), mining pools (3333, 5555, 7777,
+                // 14444), the usual backdoors (1337, 4444, 31337)
+                property list<int> ports: [23, 1337, 3333, 4444, 5555, 6667, 6668, 6669, 7777, 14444, 31337]
+                // a file of IPs and CIDRs to mark red, one a line, # for
+                // comments; nothing is fetched. Takes a leading ~
+                property string blocklist: ""
+                // internet hosts one program may reach in a minute before
+                // it is marked (scanning, beaconing); 0 never
+                property int fanout: 60
+                // look the internet hosts' names up (getent hosts), while
+                // the window is open
+                property bool resolve: true
             }
 
             // removable drives (UDisks): the bar's drive lamp and its panel

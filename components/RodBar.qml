@@ -22,6 +22,10 @@ Item {
     // a bright line across the track at the level, standing proud of it
     property bool marker: false
     property color markerColour: Colours.bright
+    // cells fade on a level change; off for a value stepped by the ambient
+    // tick (the charge sweep), where each step would become a run of
+    // full-rate frames over the whole window
+    property bool animate: true
 
     signal moved(real value)
 
@@ -45,7 +49,7 @@ Item {
 
             Behavior on color {
                 // only while shown: hidden, it would still redraw the window
-                enabled: root.visible
+                enabled: root.visible && root.animate
                 CAnim { duration: Tokens.anim.fast }
             }
         }

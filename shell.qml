@@ -25,6 +25,7 @@ import qs.modules.mimic
 import qs.modules.shiftlog
 import qs.modules.tools
 import qs.modules.processes
+import qs.modules.netmon
 import qs.modules.storage
 import qs.modules.units
 import qs.modules.polkit
@@ -216,6 +217,12 @@ ShellRoot {
         active: Processes.windowOpen
 
         ProcessesWindow {}
+    }
+
+    LazyLoader {
+        active: NetMon.windowOpen
+
+        NetMonWindow {}
     }
 
     LazyLoader {

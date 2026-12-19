@@ -328,6 +328,15 @@ is the whole file at its defaults, to copy and start from (it is made from
       "alarm": true            // trip the annunciator's VPN window when a VPN drops without the lever (10 s grace)
     }
   },
+  "netmon": {
+    "watch": false,             // read in the background and trip EFFLUENT RADIATION HI on a red mark
+    "interval": 10,             // seconds between background reads
+    "refresh": 2,               // seconds between reads while the window is open
+    "ports": [23, 1337, 3333, 4444, 5555, 6667, 6668, 6669, 7777, 14444, 31337], // remote ports marked red
+    "blocklist": "",            // a file of IPs and CIDRs to mark red; nothing is downloaded
+    "fanout": 60,               // internet hosts a minute before a program is marked; 0 never
+    "resolve": true             // reverse DNS for internet hosts, while the window is open
+  },
   "polkit": {
     "enabled": true             // the shell is the polkit agent; false leaves it to another
   },
@@ -1096,12 +1105,74 @@ crit-shell ipc call displays reset    # forget the kept layouts
   panel, the profiles to pick from where there are several, and the
   CONTAINMENT VPN LOST window when one drops without the lever
   (`crit-shell ipc call vpn up | down | toggle | status`).
+- **Effluent monitor** (`crit-shell ipc call netmon toggle | open | close
+  | status`, or EFFLUENT on the apparatus rack): the machine's network
+  traffic, and marks on what looks suspicious. See
+  [Effluent monitor](#effluent-monitor).
 - **Touch**: a tap on a bar item pins its popout (tap it again, or
   elsewhere, to put it away), and the drawers come out with a one-finger
   swipe from their edge: down from the top for the dashboard, up from the
   bottom for the launcher and control panel, left from the right frame's
   slots for the event log, calculator and timer. The reverse swipe on the
   plate puts them back.
+
+### Effluent monitor
+
+A network monitor, named for a plant's stack monitor. It reads
+`ss -tuanpiH` and `/proc/net/dev` without privileges, every
+`netmon.refresh` seconds while its window is open and not at all once it
+is shut (unless `netmon.watch` is on). Process names and PIDs show only
+for your own processes; other users' and the kernel's sockets show as
+"not yours".
+
+- **CONNECTIONS**: each socket talking somewhere: the program, TCP or
+  UDP, the remote host (by name where reverse DNS has one,
+  `netmon.resolve`) and port, the state and the rate (TCP only, from the
+  socket's byte counters). **PORTS**: each one listening, and on which
+  address. **PROGRAMS**: both totalled by process (connections, distinct
+  hosts, ports open, rate, marks); pick one to see its connections.
+- SEARCH finds a program, address, host name, port or PID; MARKED keeps
+  only what is marked; LOCAL shows loopback traffic, hidden otherwise.
+  SORT by marks, rate or name. The order holds still while the pointer is
+  on the table.
+- On the right: the busiest interface's traffic in and out as strip
+  charts (pick another below them), then the picked socket: its program's
+  file, both ends, every mark on it with its reason, and COPY, LOOKUP
+  (opens `bgp.he.net` for the address in the browser, only on a click),
+  TRUST HOST, TRUST PROGRAM, SIGNALS (the processes window on it) and
+  TERMINATE (SIGTERM, held).
+
+The marks are rules of thumb, not detection. Each is amber (worth a look)
+or red (looks like trouble), with its reason:
+
+| Rule | Mark | When |
+|---|---|---|
+| `exe` | red | The program runs from `/tmp`, `/var/tmp`, `/dev/shm` or `~/.cache`, or its file was deleted after it started. Amber for a deleted file in `/nix/store`, which an upgrade and garbage collection leave behind. Amber too for an AppImage (`/tmp/.mount_*`), trusted by its program name since the mount changes each launch. |
+| `blocklist` | red | The remote address is in the `netmon.blocklist` file. |
+| `port` | red | The remote port is in `netmon.ports` (telnet, IRC, mining pools, backdoor ports). Amber on the LAN. |
+| `ssh` | amber | Port 22, from a program that isn't an SSH client (ssh, scp, sftp, rsync, git, mosh, sshfs). |
+| `listener` | amber | A port open on every interface that wasn't open before. |
+| `talker` | amber | A program reaching the internet that never has before. |
+| `fanout` | amber | A program reached more than `netmon.fanout` internet hosts in the last minute. |
+| `scan` | red | A program is opening connections (SYN-SENT) to ten or more distinct host:ports at once, on two reads in a row. |
+
+Loopback traffic is never marked for where it goes, and the LAN only for
+its port. Tor and VPNs aren't marked for being what they are. The first
+ten minutes of reading ever are the baseline (LEARNING at the foot of the
+window): the ports opened and the programs on the internet then count as
+known, so `listener` and `talker` mark only what is new after it. TRUST THIS on a mark takes its own key as known (the
+program and port, the port opened, the program); TRUST HOST silences every
+mark on that address, TRUST PROGRAM every mark on that program. A trusted
+mark stays listed, greyed, with UNTRUST. All of it is kept in
+`$XDG_STATE_HOME/criticality/netmon.json`; delete the file to take a new
+baseline.
+
+With `netmon.watch` on, the same read runs every `netmon.interval`
+seconds in the background, and a red mark that isn't trusted trips the
+annunciator's EFFLUENT RADIATION HI window (`netmon`, in the AUXILIARY
+column); a new one rings it again after ACK, and a line of its report
+opens the monitor on that socket. `crit-shell ipc call netmon status`
+prints the counts and every mark.
 
 ### Shift log, file manager and the mimic panel
 

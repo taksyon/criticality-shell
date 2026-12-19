@@ -41,6 +41,8 @@
   python3,
   xdg-user-dirs,
   util-linux,
+  iproute2,
+  getent,
   pciutils,
   pulseaudio,
   coreutils,
@@ -145,6 +147,9 @@ stdenv.mkDerivation (finalAttrs: {
           # external screens' brightness (DDC/CI); the tablet-mode switch
           ddcutil
           libinput
+          # the effluent monitor's sockets (ss) and host names (getent)
+          iproute2
+          getent
         ]
       } \
       --set-default CRITICALITY_PYTHON "${python3.withPackages (ps: [ ps.pillow ])}/bin/python3" \

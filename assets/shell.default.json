@@ -324,6 +324,27 @@
             "alarm": true
         }
     },
+    "netmon": {
+        "watch": false,
+        "interval": 10,
+        "refresh": 2,
+        "ports": [
+            23,
+            1337,
+            3333,
+            4444,
+            5555,
+            6667,
+            6668,
+            6669,
+            7777,
+            14444,
+            31337
+        ],
+        "blocklist": "",
+        "fanout": 60,
+        "resolve": true
+    },
     "drives": {
         "enabled": true,
         "automount": false,

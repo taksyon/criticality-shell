@@ -170,6 +170,14 @@ Item {
             on: true
         },
         {
+            key: "netmon",
+            icon: "radar",
+            name: "EFFLUENT",
+            words: "network monitor traffic connections sockets ports firewall suspicious netstat",
+            lamp: Colours.accent,
+            on: true
+        },
+        {
             key: "units",
             icon: "account_tree",
             name: "UNITS",
@@ -427,6 +435,9 @@ Item {
             return;
         case "processes":
             Processes.windowOpen = true;
+            return;
+        case "netmon":
+            NetMon.windowOpen = true;
             return;
         case "units":
             Units.show("", null);

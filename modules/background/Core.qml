@@ -78,7 +78,7 @@ Rectangle {
         width: root.side * 1.5
         height: width
         layer.enabled: true
-        opacity: 0.25 + 0.55 * root.activity * (root.running ? Pulse.wave(9, 0.85, 1) : 1)
+        opacity: 0.25 + 0.55 * root.activity * (root.running && root.visible ? Pulse.wave(9, 0.85, 1) : 1)
 
         ShapePath {
             strokeWidth: -1

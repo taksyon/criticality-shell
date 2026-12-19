@@ -50,6 +50,8 @@ import qs.config
 //   drive      a drive reporting SMART trouble (through UDisks)
 //   burnup     the flake.lock pin older than alarms.flakeDays
 //   restart    NixOS: the running kernel isn't the installed system's
+//   vpn        a VPN dropped without the lever (network.vpn.alarm)
+//   netmon     the effluent monitor's red marks (netmon.watch)
 //
 // And six windows for scripts (`aux`): a backup that failed, a VPN that
 // dropped, a CI run gone red. `alarms trip <key> <legend> <text>` trips one
@@ -69,10 +71,10 @@ Singleton {
     // every lamp lights: the board's TEST key, held
     property bool lampTest: false
 
-    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, vpn, aux0, aux1, aux2, aux3, aux4, aux5]
+    readonly property var tiles: [outlet, pressure, load, battery, charger, dispatch, units, userUnits, journal, trip, volume, drive, burnup, restart, vpn, netmon, aux0, aux1, aux2, aux3, aux4, aux5]
     // the windows scripts trip, in the order they are handed out
     readonly property var aux: [aux0, aux1, aux2, aux3, aux4, aux5]
-    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "vpn"]
+    readonly property var builtIn: ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "vpn", "netmon"]
 
     // The board as it is laid out: a column to a system, four windows
     // down. `null` is a spare window, blank until something wants it: the
@@ -97,19 +99,20 @@ Singleton {
                 tiles: [aux1.key ? aux1 : null, volume, drive, burnup]
             }
         ];
-        // the VPN window (network.vpn.alarm) takes the AUXILIARY column's
-        // top window; the sixth script then spills into a column of its own
-        const more = vpn.fitted ? [vpn, aux2, aux3, aux4] : [aux2, aux3, aux4, aux5];
-        if (more.some(t => t.key && t.fitted))
-            cols.push({
-                title: "AUXILIARY",
-                tiles: more.map(t => t.key && t.fitted ? t : null)
-            });
-        if (vpn.fitted && aux5.key)
-            cols.push({
-                title: "AUXILIARY",
-                tiles: [aux5, null, null, null]
-            });
+        // the VPN window (network.vpn.alarm) and the effluent monitor's
+        // (netmon.watch) take the AUXILIARY column's top windows; the
+        // scripts' last ones then spill into a column of their own
+        const all = [vpn, netmon].filter(t => t.fitted).concat([aux2, aux3, aux4, aux5]);
+        for (let i = 0; i < all.length; i += 4) {
+            const more = all.slice(i, i + 4);
+            while (more.length < 4)
+                more.push(null);
+            if (more.some(t => t && t.key && t.fitted))
+                cols.push({
+                    title: "AUXILIARY",
+                    tiles: more.map(t => t && t.key && t.fitted ? t : null)
+                });
+        }
         return cols;
     }
 
@@ -571,6 +574,21 @@ Singleton {
         active: Network.vpnDropped
         detail: active ? Network.vpnDroppedName + " dropped" : ""
         report: active ? [`${Network.vpnDroppedName} went down without the VPN lever and didn't come back within 10 seconds.`, "Bring it up again with the VPN lever on the network panel, or `crit-shell ipc call vpn up`."] : []
+    }
+    Tile {
+        id: netmon
+
+        key: "netmon"
+        legend: "EFFLUENT\nRADIATION HI"
+        what: "Suspicious network traffic"
+        fitted: Config.netmon.watch
+        active: NetMon.redCount > 0
+        // a new red trust key rings it again after ACK, not one more socket
+        level: NetMon.redKeys
+        detail: active ? NetMon.alarmLines[0] + (NetMon.redCount > 1 ? ` (+${NetMon.redCount - 1})` : "") : ""
+        report: NetMon.alarmLines
+        // the effluent monitor, on the socket the line is about
+        open: line => NetMon.show(NetMon.marks.find(m => m.line === line)?.id ?? "")
     }
 
     // ---- the windows scripts trip -------------------------------------------

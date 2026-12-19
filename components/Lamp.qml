@@ -35,13 +35,15 @@ Item {
         border.color: root.showLit ? root.lampColour : root.hovered ? Colours.edgeStrong : "transparent"
         border.width: 1
 
-        // only while shown: hidden, they would still redraw the window
+        // only while shown: hidden, they would still redraw the window. A
+        // flash is a hard switch, as an annunciator's is: a fade on each
+        // phase would turn a 2 Hz blink into ~20 full-window redraws a second
         Behavior on color {
-            enabled: root.visible
+            enabled: root.visible && !flash.running
             CAnim { duration: Tokens.anim.fast }
         }
         Behavior on border.color {
-            enabled: root.visible
+            enabled: root.visible && !flash.running
             CAnim { duration: Tokens.anim.fast }
         }
     }

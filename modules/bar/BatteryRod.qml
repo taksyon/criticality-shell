@@ -68,6 +68,8 @@ Item {
             // while charging, a sweep of light climbs the rod
             value: root.charging ? Math.max(root.level, root.chargeSweep) : root.level
             colour: root.tone
+            // the sweep steps on the ambient tick: no fade per step
+            animate: !root.charging
             offColour: Colours.surface0
         }
     }

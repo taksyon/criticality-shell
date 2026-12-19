@@ -218,7 +218,7 @@ function M.setup(opts)
     -- The settings windows are windows like any other: it floats, at the
     -- size it asks for, instead of taking a tile.
     hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings|Alarm history|Graphing calculator|Plant room|Displays|Units|Spent fuel pool|Processes|Shift Log|Fuel handling|QR code|Capture archive)$" },
+        match = { class = "^(org\\.quickshell)$", title = "^(Shell settings|Network settings|Bluetooth settings|Alarm history|Graphing calculator|Plant room|Displays|Units|Spent fuel pool|Processes|Effluent monitor|Shift Log|Fuel handling|QR code|Capture archive)$" },
         float = true,
         center = true,
     })

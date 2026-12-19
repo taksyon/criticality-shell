@@ -331,6 +331,24 @@ network panel and control panel, and the annunciator's VPN window.
 |---|---|---|
 | `vpn.alarm` | `true` | Trip the annunciator's CONTAINMENT VPN LOST window when a VPN that was up goes down without the shell's lever and stays down for 10 s. |
 
+## netmon
+
+The effluent monitor: the network monitor's window (the apparatus rack's
+EFFLUENT key, `crit-shell ipc call netmon toggle`) and its marks on
+traffic that looks suspicious. Nothing is read while the window is shut,
+unless `watch` is on. The marks are rules of thumb, explained in the
+[manual](manual.md#effluent-monitor).
+
+| Key | Default | What it does |
+|---|---|---|
+| `watch` | `false` | Read the sockets in the background too, every `interval` seconds, and trip the annunciator's EFFLUENT RADIATION HI window (`netmon`) on a red mark that isn't trusted. |
+| `interval` | `10` | Seconds between background reads. |
+| `refresh` | `2` | Seconds between reads while the window is open. |
+| `ports` | `[23, 1337, 3333, 4444, 5555, 6667, 6668, 6669, 7777, 14444, 31337]` | Remote ports marked red (amber on the LAN): telnet, IRC, mining pools (stratum), the usual backdoor ports. |
+| `blocklist` | `""` | A file of IP addresses and CIDR ranges (`203.0.113.7`, `198.51.100.0/24`, `2001:db8::/32`), one a line, `#` for comments. A connection to one is marked red. Nothing is downloaded: fill it yourself. `~` works; the file is watched. |
+| `fanout` | `60` | A program that reaches more internet hosts than this in a minute is marked amber (scanning, beaconing). Browsers can come close: trust the program if it does. `0` never. |
+| `resolve` | `true` | Show internet hosts by name, looked up with `getent hosts` (reverse DNS), while the window is open. |
+
 ## polkit
 
 | Key | Default | What it does |
@@ -742,6 +760,8 @@ The windows:
 | `drive` | STORAGE POOL INTEGRITY | A drive reports SMART trouble, read through UDisks. |
 | `burnup` | FUEL BURNUP HI | The `flakeLock` pin is older than `flakeDays`. |
 | `restart` | RESTART REQUIRED | On NixOS, the running kernel isn't the one the current system has installed. |
+| `vpn` | CONTAINMENT VPN LOST | A VPN went down without the shell's lever and stayed down for 10 s (`network.vpn.alarm`). |
+| `netmon` | EFFLUENT RADIATION HI | With `netmon.watch` on, the effluent monitor has a red mark that isn't trusted. A new one rings it again after ACK; a report line opens the monitor on it. |
 
 Red windows are alarms and amber ones (`load`, `battery`, `charger`, `dispatch`, `userUnits`,
 `volume`, `burnup`, `restart`) are warnings.

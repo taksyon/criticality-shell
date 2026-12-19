@@ -75,7 +75,7 @@ QtObject {
         }, more ?? {}));
     }
 
-    readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch"]
+    readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch", "netmon"]
 
     readonly property var sections: [
         {
@@ -657,6 +657,22 @@ QtObject {
                             title: "VPN",
                             fields: [
                                 sw("network.vpn.alarm", true, "VPN dropped alarm", "Trip the annunciator's VPN window when a VPN goes down without the shell's lever and stays down for 10 seconds.")
+                            ]
+                        },
+                        {
+                            title: "Effluent monitor",
+                            fields: [
+                                sw("netmon.watch", false, "Watch in the background", "Read the sockets every few seconds even with the window shut, and trip the annunciator's EFFLUENT RADIATION HI window on a red mark. Off: nothing is read while the window is shut."),
+                                sp("netmon.interval", 10, "Watch every", "Seconds between reads in the background.", 2, 600, 1, "s"),
+                                sp("netmon.refresh", 2, "Refresh every", "Seconds between reads while the window is open.", 1, 60, 1, "s"),
+                                f("ints", "netmon.ports", [23, 1337, 3333, 4444, 5555, 6667, 6668, 6669, 7777, 14444, 31337], "Watched ports", "Remote ports marked red: telnet, IRC, mining pools, the usual backdoors. Amber on the LAN.", {
+                                    min: 1,
+                                    max: 65535,
+                                    unit: ""
+                                }),
+                                tx("netmon.blocklist", "", "Blocklist", "A file of IP addresses and CIDR ranges to mark red, one a line, # for comments. Nothing is downloaded.", "~/.config/criticality/blocklist.txt"),
+                                sp("netmon.fanout", 60, "Hosts a minute", "Internet hosts one program may reach in a minute before it is marked as scanning or beaconing. 0: never.", 0, 1000, 5, ""),
+                                ck("netmon.resolve", true, "Look up host names", "Show internet hosts by name (a reverse DNS lookup through getent), while the window is open.")
                             ]
                         }
                     ]

@@ -1,0 +1,858 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import Criticality
+import qs.config
+import qs.services
+import qs.components
+import qs.modules.settings
+
+// THE EFFLUENT MONITOR (services/NetMon): the machine's network traffic,
+// and the marks on what looks suspicious.
+//   - The TABLE on the left, three ways: CONNECTIONS (each socket that
+//     talks to somewhere), PORTS (each one listening) and PROGRAMS (the
+//     two, totalled by process; picking one shows its connections).
+//     SEARCH finds a program, an address, a host name, a port or a PID;
+//     MARKED keeps only what is marked, LOCAL shows loopback traffic too.
+//     While the pointer is on the table its order holds still.
+//   - On the right: the busiest interface's traffic in and out, the rest
+//     beside it, and what is picked: where it goes, every mark on it with
+//     why, and what can be done (trust, copy, look the address up, the
+//     program's signals).
+Item {
+    id: root
+
+    // Escape: for the window it is in to go
+    signal dismissed
+
+    focus: true
+    Keys.onEscapePressed: root.dismissed()
+
+    Component.onCompleted: NetMon.listeners++
+    Component.onDestruction: NetMon.listeners--
+
+    // "conns", "ports" or "programs"
+    property string tab: "conns"
+    // "marks", "rate" or "name"
+    property string sortBy: "marks"
+    property string query: ""
+    property bool markedOnly: false
+    property bool local: false
+    // a program picked in PROGRAMS: its pid ("?" for those not yours)
+    property string program: ""
+    property string programName: ""
+    // the interface charted ("" the busiest)
+    property string iface: ""
+
+    property var frozen: null
+
+    function worst(o: var): int {
+        // a program: its counts
+        if (o.red !== undefined)
+            return o.red > 0 ? 2 : o.amber > 0 ? 1 : 0;
+        let w = 0;
+        for (const m of o.marks ?? [])
+            if (!m.trustedBy)
+                w = Math.max(w, m.sev === "red" ? 2 : 1);
+        return w;
+    }
+
+    function hostOf(c: var): string {
+        return NetMon.names[c.rip] ?? "";
+    }
+
+    function matches(o: var, q: string): bool {
+        if (!q)
+            return true;
+        const hay = [o.name, o.pid, o.rip, o.rport, o.lport, o.lip, hostOf(o)].join(" ").toLowerCase();
+        return hay.indexOf(q) >= 0;
+    }
+
+    function compare(a: var, b: var): int {
+        switch (sortBy) {
+        case "rate":
+            return (b.rate ?? 0) - (a.rate ?? 0) || a.name.localeCompare(b.name);
+        case "name":
+            return (a.name || "~").localeCompare(b.name || "~") || (a.pid ?? 0) - (b.pid ?? 0);
+        default:
+            return worst(b) - worst(a) || (b.red ?? 0) - (a.red ?? 0) || (b.amber ?? 0) - (a.amber ?? 0) || (b.rate ?? 0) - (a.rate ?? 0) || (a.name || "~").localeCompare(b.name || "~");
+        }
+    }
+
+    readonly property var ordered: {
+        const q = query.trim().toLowerCase();
+        let l;
+        if (tab === "programs") {
+            l = NetMon.programs.filter(p => matches(p, q) && (!markedOnly || p.red + p.amber > 0));
+        } else {
+            const src = tab === "ports" ? NetMon.ports : NetMon.conns;
+            l = src.filter(c => {
+                if (program && String(c.pid || "?") !== program)
+                    return false;
+                if (!local && (tab === "ports" ? c.lip === "127.0.0.1" || c.lip === "::1" || c.lip.startsWith("127.") : c.scope === "loop"))
+                    return false;
+                if (markedOnly && worst(c) === 0)
+                    return false;
+                return matches(c, q);
+            });
+        }
+        return l.sort(compare);
+    }
+    readonly property var rows: {
+        if (!frozen)
+            return ordered;
+        const key = o => o.id ?? o.key;
+        const by = {};
+        for (const o of ordered)
+            by[key(o)] = o;
+        return frozen.map(f => by[key(f)] ?? Object.assign({}, f, {
+                gone: true
+            }));
+    }
+
+    ListModel {
+        id: slots
+    }
+    onRowsChanged: {
+        while (slots.count < rows.length)
+            slots.append({});
+        if (slots.count > rows.length)
+            slots.remove(rows.length, slots.count - rows.length);
+    }
+
+    readonly property var picked: NetMon.conns.find(c => c.id === NetMon.picked) ?? NetMon.ports.find(c => c.id === NetMon.picked) ?? null
+
+    // the table's widths go with the text: the font scale grows them
+    function textWidth(s: string): real {
+        return Math.ceil(fm.advanceWidth(s)) + Tokens.t(4);
+    }
+    FontMetrics {
+        id: fm
+
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+    }
+    readonly property real wPid: textWidth("0000000")
+    readonly property real wProto: textWidth("PROTO") + Tokens.t(12)
+    readonly property real wState: textWidth("CLOSE-WAIT")
+    readonly property real wRate: textWidth("999.9M/s")
+    readonly property real wPort: textWidth("65535")
+    readonly property real wCount: textWidth("HOSTS") + Tokens.t(12)
+
+    // the table's columns: a width (over 1, in pixels) or a share of what
+    // is left (1 or under)
+    readonly property var columns: tab === "programs" ? [
+        {
+            h: "PROCESS",
+            w: 1
+        },
+        {
+            h: "PID",
+            w: wPid
+        },
+        {
+            h: "CONN",
+            w: wCount,
+            r: true
+        },
+        {
+            h: "HOSTS",
+            w: wCount,
+            r: true
+        },
+        {
+            h: "OPEN",
+            w: wCount,
+            r: true
+        },
+        {
+            h: "RATE",
+            w: wRate,
+            r: true
+        }
+    ] : tab === "ports" ? [
+        {
+            h: "PORT",
+            w: wPort
+        },
+        {
+            h: "PROTO",
+            w: wProto
+        },
+        {
+            h: "ADDRESS",
+            w: 0.5
+        },
+        {
+            h: "PROCESS",
+            w: 0.5
+        },
+        {
+            h: "PID",
+            w: wPid
+        }
+    ] : [
+        {
+            h: "PROCESS",
+            w: 0.35
+        },
+        {
+            h: "PROTO",
+            w: wProto
+        },
+        {
+            h: "REMOTE",
+            w: 0.65
+        },
+        {
+            h: "STATE",
+            w: wState
+        },
+        {
+            h: "RATE",
+            w: wRate,
+            r: true
+        }
+    ]
+
+    function cells(o: var): var {
+        if (!o)
+            return [];
+        if (tab === "programs")
+            return [o.name || "not yours", o.pid || "—", o.conns, o.hosts, o.listening, NetMon.rate(o.rate)];
+        if (tab === "ports")
+            return [o.lport, o.proto.toUpperCase(), o.wide ? (o.lip === "0.0.0.0" ? "every network · IPv4" : o.lip === "::" ? "every network · IPv6" : "every network") : o.lip, o.name || "not yours", o.pid || "—"];
+        const host = hostOf(o);
+        return [o.name || "not yours", o.proto.toUpperCase(), (host || o.rip) + ":" + o.rport, o.state, NetMon.rate(o.rate)];
+    }
+
+    function markColour(w: int): color {
+        return w === 2 ? Colours.displayAccent : w === 1 ? Colours.displayHazard : "transparent";
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Colours.base
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: Tokens.s(16)
+        spacing: Tokens.s(16)
+
+        // ---- the table ------------------------------------------------
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: Tokens.s(8)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.s(6)
+
+                Repeater {
+                    model: [
+                        {
+                            key: "conns",
+                            text: "CONNECTIONS"
+                        },
+                        {
+                            key: "ports",
+                            text: "PORTS"
+                        },
+                        {
+                            key: "programs",
+                            text: "PROGRAMS"
+                        }
+                    ]
+
+                    Key {
+                        required property var modelData
+
+                        implicitHeight: Tokens.t(28)
+                        text: modelData.text
+                        fontSize: Tokens.font.tiny
+                        latch: true
+                        lit: root.tab === modelData.key
+                        lamp: Colours.coolant
+                        onClicked: {
+                            Sounds.play("tab");
+                            root.frozen = null;
+                            root.tab = modelData.key;
+                            if (modelData.key === "programs")
+                                root.program = "";
+                        }
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Txt {
+                    text: "SORT"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Repeater {
+                    model: [
+                        {
+                            key: "marks",
+                            text: "MARKS"
+                        },
+                        {
+                            key: "rate",
+                            text: "RATE"
+                        },
+                        {
+                            key: "name",
+                            text: "NAME"
+                        }
+                    ]
+
+                    Key {
+                        required property var modelData
+
+                        implicitHeight: Tokens.t(28)
+                        text: modelData.text
+                        fontSize: Tokens.font.tiny
+                        latch: true
+                        lit: root.sortBy === modelData.key
+                        lamp: Colours.hazard
+                        onClicked: {
+                            root.frozen = null;
+                            root.sortBy = modelData.key;
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.s(6)
+
+                Txt {
+                    text: "SEARCH"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                SetField {
+                    Layout.fillWidth: true
+                    scratch: true
+                    hint: "program, address, host, port or PID"
+                    onTextChanged: {
+                        root.frozen = null;
+                        root.query = text;
+                    }
+                }
+                Key {
+                    implicitHeight: Tokens.t(26)
+                    text: "MARKED"
+                    fontSize: Tokens.font.tiny
+                    latch: true
+                    lit: root.markedOnly
+                    lamp: Colours.accent
+                    onClicked: {
+                        root.frozen = null;
+                        root.markedOnly = !root.markedOnly;
+                    }
+                }
+                Key {
+                    implicitHeight: Tokens.t(26)
+                    text: "LOCAL"
+                    fontSize: Tokens.font.tiny
+                    latch: true
+                    lit: root.local
+                    lamp: Colours.ion
+                    onClicked: {
+                        root.frozen = null;
+                        root.local = !root.local;
+                    }
+                }
+            }
+
+            // the program picked from PROGRAMS, put away by its key
+            Key {
+                visible: root.program !== "" && root.tab !== "programs"
+                implicitHeight: Tokens.t(24)
+                icon: "close"
+                iconSize: 14
+                text: "PROGRAM · " + root.programName.toUpperCase()
+                fontSize: Tokens.font.tiny
+                onClicked: {
+                    root.frozen = null;
+                    root.program = "";
+                }
+            }
+
+            // column heads
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.s(8)
+                Layout.rightMargin: Tokens.s(8)
+                spacing: Tokens.s(8)
+
+                Item {
+                    implicitWidth: Tokens.t(8)
+                }
+                Repeater {
+                    model: root.columns
+
+                    Txt {
+                        required property var modelData
+
+                        Layout.preferredWidth: modelData.w > 1 ? modelData.w : 0
+                        Layout.minimumWidth: modelData.w > 1 ? modelData.w : 0
+                        Layout.fillWidth: modelData.w <= 1
+                        Layout.horizontalStretchFactor: modelData.w <= 1 ? Math.round(modelData.w * 100) : -1
+                        horizontalAlignment: modelData.r ? Text.AlignRight : Text.AlignLeft
+                        text: modelData.h
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                color: Colours.display
+                border.color: Colours.displayEdge
+                border.width: 1
+
+                ListView {
+                    id: view
+
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    clip: true
+                    model: slots
+                    boundsBehavior: Flickable.StopAtBounds
+                    reuseItems: true
+
+                    HoverHandler {
+                        onHoveredChanged: root.frozen = hovered ? root.ordered.slice() : null
+                    }
+
+                    delegate: Rectangle {
+                        id: row
+
+                        required property int index
+                        readonly property var o: root.rows[index] ?? null
+                        readonly property bool gone: !!o?.gone
+                        readonly property int worst: o ? root.worst(o) : 0
+                        readonly property bool chosen: !!o && root.tab !== "programs" && o.id === NetMon.picked
+                        readonly property var texts: root.cells(o)
+
+                        width: view.width
+                        height: Tokens.t(24)
+                        color: chosen ? Colours.alpha(Colours.coolant, 0.18) : hover.hovered ? Colours.alpha(Colours.displayText, 0.06) : "transparent"
+
+                        HoverHandler {
+                            id: hover
+                        }
+                        TapHandler {
+                            onTapped: {
+                                if (!row.o)
+                                    return;
+                                Sounds.play("tab");
+                                if (root.tab === "programs") {
+                                    root.frozen = null;
+                                    root.program = row.o.key;
+                                    root.programName = row.o.name || "not yours";
+                                    root.tab = "conns";
+                                } else {
+                                    NetMon.picked = row.o.id;
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Tokens.s(8)
+                            anchors.rightMargin: Tokens.s(8)
+                            spacing: Tokens.s(8)
+                            opacity: row.gone ? 0.4 : 1
+
+                            // the worst mark: red, amber, or none
+                            Rectangle {
+                                implicitWidth: Tokens.t(8)
+                                implicitHeight: Tokens.t(8)
+                                radius: width / 2
+                                color: root.markColour(row.worst)
+                                border.color: row.worst > 0 ? root.markColour(row.worst) : Colours.displayEdge
+                                border.width: 1
+                            }
+                            Repeater {
+                                model: root.columns
+
+                                Txt {
+                                    required property var modelData
+                                    required property int index
+
+                                    Layout.preferredWidth: modelData.w > 1 ? modelData.w : 0
+                                    Layout.minimumWidth: modelData.w > 1 ? modelData.w : 0
+                                    Layout.fillWidth: modelData.w <= 1
+                                    Layout.horizontalStretchFactor: modelData.w <= 1 ? Math.round(modelData.w * 100) : -1
+                                    horizontalAlignment: modelData.r ? Text.AlignRight : Text.AlignLeft
+                                    text: row.texts[index] ?? ""
+                                    // the program, lit when it is the user's
+                                    color: index === 0 && root.tab !== "ports" ? (row.o?.pid ? Colours.displayText : Colours.displayLabel) : modelData.h === "RATE" ? Colours.displayCoolant : Colours.displayText
+                                    font.family: Tokens.font.mono
+                                    font.pixelSize: Tokens.font.small
+                                    font.weight: modelData.h === "RATE" ? Font.Bold : Font.Normal
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Txt {
+                    anchors.centerIn: parent
+                    visible: root.rows.length === 0
+                    text: NetMon.readAt <= 0 ? "READING…" : root.markedOnly ? "NOTHING MARKED" : "NOTHING HERE"
+                    label: true
+                    color: Colours.displayLabel
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.s(12)
+
+                Txt {
+                    Layout.fillWidth: true
+                    text: `${root.ordered.length} SHOWN · ${NetMon.conns.length} CONNECTIONS · ${NetMon.ports.length} LISTENING`
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                    elide: Text.ElideRight
+                }
+                Txt {
+                    text: `${NetMon.redCount} RED`
+                    label: true
+                    color: NetMon.redCount > 0 ? Colours.accent : Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    text: `${NetMon.amberCount} AMBER`
+                    label: true
+                    color: NetMon.amberCount > 0 ? Colours.hazard : Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    text: `${NetMon.trustedMarks.length} TRUSTED`
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    text: (NetMon.learning ? "LEARNING · " : "") + (NetMon.watching ? "WATCH ON" : "WATCH OFF")
+                    label: true
+                    color: NetMon.watching ? Colours.coolant : Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+        }
+
+        // ---- the traffic and the picked one ----------------------------
+        Flickable {
+            Layout.preferredWidth: Tokens.t(360)
+            Layout.fillHeight: true
+            contentHeight: side.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: side
+
+                width: parent.width
+                spacing: Tokens.s(8)
+
+                readonly property var shownIface: NetMon.ifaces.find(i => i.name === root.iface) ?? NetMon.ifaces[0] ?? null
+                readonly property var hist: shownIface ? (NetMon.history[shownIface.name] ?? null) : null
+
+                Txt {
+                    text: "STACK FLOW" + (side.shownIface ? " · " + side.shownIface.name : "")
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    text: side.shownIface ? `IN ${NetMon.rate(side.shownIface.rx)}` : "NO INTERFACES"
+                    color: Colours.subtext0
+                    font.pixelSize: Tokens.font.tiny
+                    font.family: Tokens.font.mono
+                }
+                StripChart {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Tokens.s(54)
+                    capacity: NetMon.historyLength
+                    lo: 0
+                    hi: Math.max(1024, ...(side.hist?.rx ?? [])) * 1.2
+                    samples: side.hist?.rx ?? []
+                    filled: true
+                    color: Colours.lit(Colours.coolant)
+                    penColor: Colours.lit(Colours.sky)
+                    gridColor: Colours.displayGrid
+                    gridRows: 2
+                    gridColumns: 9
+                    backgroundColor: Colours.display
+                    borderColor: Colours.displayEdge
+                    lineWidth: 1
+                }
+                Txt {
+                    text: side.shownIface ? `OUT ${NetMon.rate(side.shownIface.tx)}` : ""
+                    visible: !!side.shownIface
+                    color: Colours.subtext0
+                    font.pixelSize: Tokens.font.tiny
+                    font.family: Tokens.font.mono
+                }
+                StripChart {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Tokens.s(54)
+                    visible: !!side.shownIface
+                    capacity: NetMon.historyLength
+                    lo: 0
+                    hi: Math.max(1024, ...(side.hist?.tx ?? [])) * 1.2
+                    samples: side.hist?.tx ?? []
+                    filled: true
+                    color: Colours.lit(Colours.hazard)
+                    penColor: Colours.lit(Colours.peach)
+                    gridColor: Colours.displayGrid
+                    gridRows: 2
+                    gridColumns: 9
+                    backgroundColor: Colours.display
+                    borderColor: Colours.displayEdge
+                    lineWidth: 1
+                }
+                // every interface: pick one to chart it
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Tokens.s(4)
+
+                    Repeater {
+                        model: NetMon.ifaces
+
+                        Key {
+                            required property var modelData
+
+                            implicitHeight: Tokens.t(22)
+                            text: modelData.name
+                            asWritten: true
+                            fontSize: Tokens.font.tiny
+                            latch: true
+                            lit: side.shownIface?.name === modelData.name
+                            lamp: Colours.coolant
+                            onClicked: root.iface = modelData.name
+                        }
+                    }
+                }
+
+                Divider {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Tokens.s(6)
+                }
+
+                // what is picked
+                Txt {
+                    Layout.fillWidth: true
+                    text: root.picked ? (root.picked.name || "NOT YOURS") : "NOTHING PICKED"
+                    label: !root.picked || !root.picked.name
+                    color: root.picked ? Colours.text : Colours.engraving
+                    font.pixelSize: root.picked?.name ? Tokens.font.large : Tokens.font.small
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    visible: !!root.picked
+                    text: !root.picked ? "" : root.picked.pid ? `PID ${root.picked.pid} · ${root.picked.proto.toUpperCase()}` : root.picked.state === "TIME-WAIT" ? `${root.picked.proto.toUpperCase()} · CLOSED, WAITING OUT STRAY PACKETS` : `${root.picked.proto.toUpperCase()} · ANOTHER USER'S, OR THE KERNEL'S`
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                    wrapMode: Text.WordWrap
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    visible: !!root.picked?.pid && !!NetMon.exes[root.picked.pid]
+                    text: root.picked?.pid ? (NetMon.exes[root.picked.pid] ?? "") : ""
+                    color: Colours.subtext0
+                    font.family: Tokens.font.mono
+                    font.pixelSize: Tokens.font.tiny
+                    wrapMode: Text.WrapAnywhere
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    visible: !!root.picked
+                    text: !root.picked ? "" : root.picked.rip !== undefined ? `${root.picked.lip}:${root.picked.lport}\n→ ${root.picked.rip}:${root.picked.rport}` + (root.hostOf(root.picked) ? `\n  ${root.hostOf(root.picked)}` : "") : `LISTENING ON ${root.picked.wide ? "EVERY NETWORK" : root.picked.lip} · PORT ${root.picked.lport}`
+                    color: Colours.text
+                    font.family: Tokens.font.mono
+                    font.pixelSize: Tokens.font.small
+                    wrapMode: Text.WrapAnywhere
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    visible: root.picked?.rip !== undefined
+                    text: root.picked?.rip === undefined ? "" : `${root.picked.scope === "net" ? "INTERNET" : root.picked.scope === "lan" ? "LOCAL NETWORK" : "THIS MACHINE"} · ${root.picked.state} · ${NetMon.rate(root.picked.rate)}`
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                    wrapMode: Text.WordWrap
+                }
+
+                // every mark on it, with why
+                Txt {
+                    visible: !!root.picked
+                    Layout.topMargin: Tokens.s(4)
+                    text: (root.picked?.marks.length ?? 0) > 0 ? "MARKS" : "NO MARKS"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Repeater {
+                    model: root.picked?.marks ?? []
+
+                    Rectangle {
+                        id: markRow
+
+                        required property var modelData
+                        readonly property bool quiet: modelData.trustedBy !== ""
+                        readonly property color tone: modelData.sev === "red" ? Colours.accent : Colours.hazard
+
+                        Layout.fillWidth: true
+                        implicitHeight: markCol.implicitHeight + Tokens.s(12)
+                        color: Colours.alpha(quiet ? Colours.engraving : tone, 0.1)
+                        border.color: quiet ? Colours.edge : tone
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: markCol
+
+                            anchors.fill: parent
+                            anchors.margins: Tokens.s(6)
+                            spacing: Tokens.s(4)
+
+                            Txt {
+                                Layout.fillWidth: true
+                                text: (markRow.quiet ? "TRUSTED · " : markRow.modelData.sev === "red" ? "RED · " : "AMBER · ") + markRow.modelData.rule
+                                label: true
+                                color: markRow.quiet ? Colours.engraving : markRow.tone
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Txt {
+                                Layout.fillWidth: true
+                                text: markRow.modelData.reason
+                                color: markRow.quiet ? Colours.subtext0 : Colours.text
+                                font.pixelSize: Tokens.font.small
+                                wrapMode: Text.WordWrap
+                            }
+                            Key {
+                                implicitHeight: Tokens.t(24)
+                                text: markRow.quiet ? "UNTRUST" : "TRUST THIS"
+                                fontSize: Tokens.font.tiny
+                                onClicked: {
+                                    Sounds.play("tab");
+                                    if (markRow.quiet)
+                                        NetMon.untrust(markRow.modelData.trustedBy);
+                                    else
+                                        NetMon.trust(markRow.modelData.trust);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Tokens.s(4)
+                    visible: !!root.picked
+                    columns: 2
+                    columnSpacing: Tokens.s(6)
+                    rowSpacing: Tokens.s(6)
+
+                    readonly property bool remote: root.picked?.rip !== undefined && root.picked?.scope !== "loop"
+                    readonly property string rkey: root.picked?.rip ? "r:" + root.picked.rip : ""
+                    readonly property string akey: root.picked?.name ? "a:" + root.picked.name : ""
+
+                    Key {
+                        Layout.fillWidth: true
+                        implicitHeight: Tokens.t(28)
+                        visible: parent.remote
+                        icon: "content_copy"
+                        iconSize: 16
+                        text: "COPY"
+                        fontSize: Tokens.font.tiny
+                        onClicked: NetMon.copy(root.picked.rip.indexOf(":") >= 0 ? `[${root.picked.rip}]:${root.picked.rport}` : `${root.picked.rip}:${root.picked.rport}`)
+                    }
+                    Key {
+                        Layout.fillWidth: true
+                        implicitHeight: Tokens.t(28)
+                        visible: parent.remote && root.picked?.scope === "net"
+                        icon: "travel_explore"
+                        iconSize: 16
+                        text: "LOOKUP"
+                        fontSize: Tokens.font.tiny
+                        onClicked: NetMon.lookup(root.picked.rip)
+                    }
+                    Key {
+                        Layout.fillWidth: true
+                        implicitHeight: Tokens.t(28)
+                        visible: parent.remote
+                        latch: true
+                        lit: !!NetMon.known[parent.rkey]
+                        lamp: Colours.coolant
+                        text: "TRUST HOST"
+                        fontSize: Tokens.font.tiny
+                        onClicked: lit ? NetMon.untrust(parent.rkey) : NetMon.trust(parent.rkey)
+                    }
+                    Key {
+                        Layout.fillWidth: true
+                        implicitHeight: Tokens.t(28)
+                        visible: !!root.picked?.name
+                        latch: true
+                        lit: !!NetMon.known[parent.akey]
+                        lamp: Colours.coolant
+                        text: "TRUST PROGRAM"
+                        fontSize: Tokens.font.tiny
+                        onClicked: lit ? NetMon.untrust(parent.akey) : NetMon.trust(parent.akey)
+                    }
+                    Key {
+                        Layout.fillWidth: true
+                        implicitHeight: Tokens.t(28)
+                        visible: NetMon.canSignal(root.picked?.pid ?? 0)
+                        icon: "memory"
+                        iconSize: 16
+                        text: "SIGNALS"
+                        fontSize: Tokens.font.tiny
+                        onClicked: NetMon.signals(root.picked.pid)
+                    }
+                }
+                HoldButton {
+                    Layout.fillWidth: true
+                    implicitHeight: Tokens.t(40)
+                    visible: NetMon.canSignal(root.picked?.pid ?? 0)
+                    label: "TERMINATE"
+                    detail: "SIGTERM · HOLD"
+                    icon: "block"
+                    accent: Colours.accent
+                    onActivated: NetMon.terminate(root.picked.pid, root.picked.name)
+                }
+                Txt {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Tokens.s(6)
+                    text: "Marks are rules of thumb, not proof: a red one is worth a look, not a verdict."
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
+    }
+}

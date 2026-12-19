@@ -192,6 +192,10 @@ COMMANDS
                                 CPU, memory, name or PID, tree by parent,
                                 signals to your own processes (KILL is
                                 held); also the FUEL CHANNELS panel's key
+    netmon toggle|open|close    the effluent monitor: connections, ports
+                                and programs on the network, with marks
+                                on suspicious traffic and why
+    netmon status               the counts and every mark, red first
     shiftlog toggle|open|close  the shift log window (today's page)
     shiftlog today|show <day>   open it on today, or on a YYYY-MM-DD
     shiftlog add <text>         a note on today's page, stamped now

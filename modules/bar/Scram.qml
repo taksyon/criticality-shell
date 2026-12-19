@@ -141,7 +141,8 @@ Item {
 
             SequentialAnimation on pulse {
                 loops: Animation.Infinite
-                running: root.open && root.progress === 0
+                // only while the guard is actually on screen
+                running: root.open && root.progress === 0 && glow.visible && (QsWindow.window?.visible ?? false)
 
                 NumberAnimation { to: 0.15; duration: 400 }
                 NumberAnimation { to: 0.85; duration: 400 }
