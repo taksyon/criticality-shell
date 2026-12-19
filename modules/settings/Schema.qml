@@ -540,7 +540,8 @@ QtObject {
                                     ordered: false,
                                     hint: "player name"
                                 }),
-                                tx("dashboard.media.workspace", "music", "App workspace", "The special workspace a music app opens on when SOURCE starts it (Hyprland), so it takes no tile where you are. Empty starts it on the current workspace.", "special workspace name")
+                                tx("dashboard.media.workspace", "music", "App workspace", "The special workspace a music app opens on when SOURCE starts it (Hyprland), so it takes no tile where you are; the view goes to it once it is up. Empty starts it on the current workspace.", "special workspace name"),
+                                tx("dashboard.media.ciderToken", "~/.config/criticality/cider-token", "Cider token file", "A file holding a Cider app token, for the deck's playlists of Cider (in Cider: Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file")
                             ]
                         },
                         {

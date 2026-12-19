@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""The tape deck's playlists: what a music player offers, and playing one.
+
+    playlists.py list <bus name>        one JSON object on stdout
+    playlists.py play <bus name> <id>
+
+Three ways in, tried in this order for the player named:
+
+  cider   Cider's own local API (127.0.0.1:10767), for a player whose bus
+          name says Cider. It wants an app token (Cider: Settings >
+          Connectivity > Manage External Application Access), read from
+          the file $CRITICALITY_CIDER_TOKEN names.
+  broker  the cider-library-api broker (127.0.0.1:10800), where that is
+          set up: it holds the token itself.
+  mpris   org.mpris.MediaPlayer2.Playlists, the standard interface, for
+          any player that has it (Strawberry, Rhythmbox, ...), by busctl.
+
+`list` prints {"ok": true, "via": ..., "playlists": [{"id", "name"}]} or
+{"ok": false, "reason": "UPPER CASE, FOR THE DECK"}. An id carries its way
+in ("mpris:/org/...", "cider:p.abc"), and `play` takes it back.
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+CIDER = "http://127.0.0.1:10767/api/v1"
+BROKER = "http://127.0.0.1:10800"
+PATH = "/org/mpris/MediaPlayer2"
+IFACE = "org.mpris.MediaPlayer2.Playlists"
+
+
+class Refused(Exception):
+    pass
+
+
+def post(url, body, headers=None, timeout=6):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            text = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raise Refused("HTTP %d %s" % (e.code, e.read().decode("utf-8", "replace")[:120]))
+    except OSError as e:
+        raise Refused("unreachable: %s" % e)
+    try:
+        return json.loads(text) if text.strip() else {}
+    except ValueError:
+        return {}
+
+
+def token():
+    path = os.path.expanduser(os.environ.get("CRITICALITY_CIDER_TOKEN", ""))
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def cider_list(tok):
+    out, path = [], "/v1/me/library/playlists?limit=100"
+    for _ in range(20):
+        got = post(CIDER + "/amapi/run-v3", {"path": path}, {"apptoken": tok})
+        # Cider wraps Apple's answer in "data"; Apple's own list is "data" too
+        body = got.get("data", got) if isinstance(got.get("data"), dict) else got
+        for p in body.get("data") or []:
+            name = (p.get("attributes") or {}).get("name")
+            if p.get("id") and name:
+                out.append({"id": "cider:" + p["id"], "name": name})
+        path = body.get("next")
+        if not path:
+            break
+    return out
+
+
+def broker_list():
+    got = post(BROKER + "/rpc", {"op": "playlist.list", "args": {"all": True}}, timeout=20)
+    if not got.get("ok"):
+        raise Refused(str((got.get("error") or {}).get("code") or (got.get("error") or {}).get("message") or "refused"))
+    return [{"id": "broker:" + p["id"], "name": p["name"]} for p in got["result"].get("playlists", []) if p.get("id") and p.get("name")]
+
+
+def busctl(*args):
+    r = subprocess.run(["busctl", "--user", "--json=short", *args], capture_output=True, text=True, timeout=8)
+    if r.returncode != 0:
+        raise Refused(r.stderr.strip()[:160] or "busctl failed")
+    return json.loads(r.stdout) if r.stdout.strip() else {}
+
+
+def mpris_list(bus):
+    count = busctl("get-property", bus, PATH, IFACE, "PlaylistCount").get("data", 0)
+    got = busctl("call", bus, PATH, IFACE, "GetPlaylists", "uusb", "0", str(max(1, min(500, int(count) or 500))), "Alphabetical", "false")
+    rows = (got.get("data") or [[]])[0]
+    return [{"id": "mpris:" + r[0], "name": r[1]} for r in rows if r and r[1]]
+
+
+def listing(bus):
+    reason = ""
+    if "cider" in bus.lower():
+        tok = token()
+        if tok:
+            try:
+                return {"ok": True, "via": "cider", "playlists": cider_list(tok)}
+            except Refused as e:
+                reason = "CIDER REFUSED THE TOKEN" if "403" in str(e) or "401" in str(e) else "CIDER'S API: " + str(e).upper()[:60]
+        else:
+            reason = "CIDER WANTS AN APP TOKEN"
+        try:
+            return {"ok": True, "via": "broker", "playlists": broker_list()}
+        except Refused:
+            pass
+    try:
+        return {"ok": True, "via": "mpris", "playlists": mpris_list(bus)}
+    except (Refused, ValueError, subprocess.TimeoutExpired):
+        return {"ok": False, "reason": reason or "THIS SOURCE LISTS NO PLAYLISTS"}
+
+
+def play(bus, ident):
+    via, _, key = ident.partition(":")
+    if via == "mpris":
+        busctl("call", bus, PATH, IFACE, "ActivatePlaylist", "o", key)
+        return
+    base, headers = (CIDER, {"apptoken": token()}) if via == "cider" else (BROKER + "/cider/v1", {})
+    last = None
+    # a library playlist by its address first; then by type, as the docs
+    # play a song
+    for path, body in (("/playback/play-item-href", {"href": "/v1/me/library/playlists/" + key}),
+                       ("/playback/play-item", {"type": "library-playlists", "id": key}),
+                       ("/playback/play-item", {"type": "playlists", "id": key})):
+        try:
+            post(base + path, body, headers)
+            return
+        except Refused as e:
+            last = e
+    raise last
+
+
+def main(argv):
+    if len(argv) >= 3 and argv[1] == "list":
+        print(json.dumps(listing(argv[2])))
+        return 0
+    if len(argv) >= 4 and argv[1] == "play":
+        try:
+            play(argv[2], argv[3])
+        except (Refused, ValueError, subprocess.TimeoutExpired) as e:
+            print(json.dumps({"ok": False, "reason": str(e)[:160]}))
+            return 1
+        print(json.dumps({"ok": True}))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

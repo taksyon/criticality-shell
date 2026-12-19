@@ -149,7 +149,8 @@ one out.
   ([manual](docs/manual.md#dashboard))
   - overview: shift clock, month, core, now playing, weather;
   - tape deck media page: cover art, reels that wind as the track plays,
-    real VU meters and spectrum from the audio output, and a SOURCE selector;
+    real VU meters and spectrum from the audio output, a SOURCE selector and
+    the source's playlists;
   - performance board: dials, per-core rods, flux and network recorders,
     storage, battery and GPU bays (a suspended GPU is left asleep);
   - weather monitoring from Open-Meteo, with a wind vane, barometer and a

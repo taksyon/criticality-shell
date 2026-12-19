@@ -63,6 +63,8 @@ COMMANDS
                                 deck marked *
     media source <name>         put a player on the deck, or start the
                                 app and put it on
+    media playlists             the playlists of the source on the deck
+    media playlist <name>       play one of them
     media next|prev             the next or previous source
     media toggle                play or pause what's on the deck
 

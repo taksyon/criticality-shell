@@ -265,7 +265,8 @@ ignored.
 | `preferred` | `[]` | Players in order of preference, as `["cider", "spotify"]`. Until you pick a source on the deck (the pick is kept across restarts), the first of these that is playing takes the deck, else the first running. |
 | `apps` | `[]` | The music apps the SOURCE list offers to start when they aren't running, by desktop entry id or name. `[]` finds them: apps in the Music category, audio players that aren't video players, and the usual names (Cider, Spotify, Tidal, Strawberry, Rhythmbox, ...). |
 | `hidden` | `[]` | Players left off the deck altogether, as `["chromium"]` for a browser's tabs. |
-| `workspace` | `"music"` | The special workspace a music app opens on when the SOURCE list starts it (Hyprland): it comes up there without taking a tile on the workspace you are on, and without the view going to it. Its cell on the bar (MU) or `togglespecialworkspace music` shows it. `""` starts the app on the current workspace. An app that was already running stays where it is. |
+| `workspace` | `"music"` | The special workspace a music app opens on when the SOURCE list starts it (Hyprland): it comes up there without taking a tile on the workspace you are on, and without the view going to it. Its cell on the bar (MU) or `togglespecialworkspace music` shows it. `""` starts the app on the current workspace. An app that was already running stays where it is. Once the app's window is up it is moved there if it came up elsewhere (a wrapper, a hand-over to another process), and the view goes to it. |
+| `ciderToken` | `"~/.config/criticality/cider-token"` | A file holding a Cider app token and nothing else, for the deck's playlist key when Cider is the source (Cider: Settings > Connectivity > Manage External Application Access). Players with the standard MPRIS playlists interface need no token. Keep the file out of any repository. |
 
 ## osd
 

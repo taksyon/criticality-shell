@@ -124,9 +124,10 @@ Singleton {
         next[e.id] = (next[e.id] ?? 0) + 1;
         counts = next;
         store.setText(JSON.stringify(counts));
-        const ask = Hyprland.usingLua ? ["hyprctl", "eval", `hl.exec_cmd([==[${line}]==], { workspace = "${workspace} silent" })`] : ["hyprctl", "dispatch", "exec", `[workspace ${workspace} silent] ${line}`];
+        const ask = Hyprland.usingLua ? ["hyprctl", "eval", "--", `hl.exec_cmd([==[${line}]==], { workspace = "${workspace} silent" })`] : ["hyprctl", "dispatch", "exec", `[workspace ${workspace} silent] ${line}`];
         Quickshell.execDetached({
-            command: ["sh", "-c", 'n=$1; shift; out=$("$@" 2>/dev/null) && [ "$out" = ok ] && exit 0; shift $n; exec "$@"', "sh", String(ask.length), ...ask, ...cmd],
+            // Hyprland's answer is "ok", or the app is started from here
+            command: ["sh", "-c", 'a=$1; b=$2; c=$3; shift 3; [ "$(hyprctl $a $b "$c" 2>/dev/null)" = ok ] || exec "$@"', "sh", ...ask.slice(1), ...cmd],
             workingDirectory: e.workingDirectory || Quickshell.env("HOME")
         });
     }

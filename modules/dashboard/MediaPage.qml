@@ -27,9 +27,20 @@ Item {
     // the source selector is up over the reels
     property bool selecting: false
 
+    // the playlists of the source on the deck are up over the reels
+    property bool listing: false
+
+    onListingChanged: if (listing) {
+        selecting = false;
+        Players.loadPlaylists();
+    }
+    onSelectingChanged: if (selecting)
+        listing = false
     // the page going away puts the selector away too
-    onLiveChanged: if (!live)
-        selecting = false
+    onLiveChanged: if (!live) {
+        selecting = false;
+        listing = false;
+    }
 
     implicitHeight: panel.implicitHeight
 
@@ -483,6 +494,125 @@ Item {
                             font.pixelSize: Tokens.font.tiny
                         }
                     }
+                    // ---- playlists, over the reels ----
+                    // what the source offers; a click plays one
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 10
+                        visible: opacity > 0
+                        opacity: root.listing ? 1 : 0
+                        color: Colours.display
+                        border.color: Colours.displayEdge
+                        border.width: 1
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Tokens.anim.fast
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.listing = false
+                        }
+
+                        Txt {
+                            id: plTitle
+
+                            x: Tokens.s(10)
+                            y: Tokens.s(6)
+                            text: "PLAYLISTS"
+                            label: true
+                            color: Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(10)
+                            anchors.left: plTitle.right
+                            anchors.leftMargin: Tokens.s(10)
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                            y: Tokens.s(6)
+                            text: Players.playlistsBusy ? "READING…" : Players.playlists.length + "  ·  " + String(root.player?.identity ?? "").toUpperCase()
+                            label: true
+                            color: Players.playlistsBusy ? Colours.displayHazard : Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                        }
+
+                        ListView {
+                            id: playlistList
+
+                            x: Tokens.s(4)
+                            y: plTitle.y + plTitle.height + Tokens.s(4)
+                            width: parent.width - Tokens.s(8)
+                            height: parent.height - y - Tokens.s(4)
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: root.listing ? Players.playlists : []
+
+                            delegate: Item {
+                                id: pl
+
+                                required property var modelData
+
+                                width: ListView.view.width
+                                height: Tokens.s(26)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: plMouse.containsMouse ? Colours.alpha(Colours.displayText, 0.07) : "transparent"
+                                }
+                                Icon {
+                                    id: plIcon
+
+                                    x: Tokens.s(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "queue_music"
+                                    size: 16
+                                    color: Colours.displayLabel
+                                }
+                                Txt {
+                                    anchors.left: plIcon.right
+                                    anchors.leftMargin: Tokens.s(8)
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Tokens.s(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: pl.modelData.name
+                                    elide: Text.ElideRight
+                                    color: Colours.alpha(Colours.displayText, 0.9)
+                                    font.pixelSize: Tokens.font.small
+                                }
+                                MouseArea {
+                                    id: plMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Sounds.play("tape-seek");
+                                        Players.playPlaylist(pl.modelData.id);
+                                        root.listing = false;
+                                    }
+                                }
+                            }
+
+                            Coast {
+                                target: playlistList
+                            }
+                        }
+                        Txt {
+                            anchors.centerIn: playlistList
+                            width: playlistList.width - Tokens.s(16)
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            visible: !Players.playlistsBusy && Players.playlists.length === 0
+                            text: Players.playlistsNote || "NO PLAYLISTS"
+                            label: true
+                            color: Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                    }
                 }
 
                 // ---- what's playing ----------------------------------
@@ -600,6 +730,15 @@ Item {
                         icon: "chevron_right"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(1)
+                    }
+                    // the source's playlists, over the reels
+                    Key {
+                        width: Tokens.s(40)
+                        icon: "queue_music"
+                        latch: true
+                        lit: root.listing
+                        enabled: !!root.player
+                        onClicked: root.listing = !root.listing
                     }
                     // the source selector, over the reels
                     Key {

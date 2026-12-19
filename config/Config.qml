@@ -390,6 +390,11 @@ Singleton {
                     // source selector opens on (Hyprland); "" starts it
                     // on the workspace you are on
                     property string workspace: "music"
+                    // a file holding a Cider app token, for the deck's
+                    // playlists (Cider: Settings > Connectivity > Manage
+                    // External Application Access). Keep it out of any
+                    // repository.
+                    property string ciderToken: "~/.config/criticality/cider-token"
                 }
             }
 

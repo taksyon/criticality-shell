@@ -19,6 +19,8 @@ import qs.components
 // instead: the coolant rule standing at the left, the name beside it and the
 // window's title in small grey under it, both cut to the bar's width. As on
 // the bar's other wide entries, the panel opens on a click, not on hover.
+// A name that would lose more than seven letters to the cut stands up the
+// bar there too, as on the narrow one (hover for the panel).
 Item {
     id: root
 
@@ -43,12 +45,29 @@ Item {
         return (entry?.name || appClass.split(".").pop()).toUpperCase();
     }
     readonly property bool empty: !window
+    // Wide, the name lies flat only if most of it fits: cut by more than
+    // `flatCut` letters it would say too little ("VISUAL…"), so it stands
+    // up the bar instead, as on the narrow one, where it has the length.
+    readonly property int flatCut: 7
+    readonly property real flatRoom: width - Tokens.s(6) * 2 - 2 - Tokens.s(6)
+    readonly property int lettersCut: appName.length > 0 && flatMeasure.advanceWidth > flatRoom ? Math.ceil((flatMeasure.advanceWidth - flatRoom) / (flatMeasure.advanceWidth / appName.length)) + 1 : 0
+    readonly property bool flat: wide && (empty || lettersCut <= flatCut)
+
+    TextMetrics {
+        id: flatMeasure
+
+        text: root.appName
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+        font.weight: Font.Bold
+        font.letterSpacing: Tokens.font.tracking
+    }
     // px at ui 1, as the bar's width is
     readonly property int maxLength: Tokens.s(Config.bar.activeWindow.maxLength)
     // the room the name has, and the least worth writing a cut name in
     readonly property real room: height - Tokens.s(12) * 2
     readonly property real minLength: Tokens.s(56)
-    readonly property bool compact: !wide && !empty && name.implicitWidth > room && room < minLength
+    readonly property bool compact: !flat && !empty && name.implicitWidth > room && room < minLength
     // "NO LOAD" is written whole or not at all
     readonly property bool idleFits: room >= idle.implicitWidth
 
@@ -62,7 +81,7 @@ Item {
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)
     HoverHandler {
-        onHoveredChanged: if (hovered && (root.wide || !legendHover.hovered))
+        onHoveredChanged: if (hovered && (root.flat || !legendHover.hovered))
             root.popouts.hoverOpen("", null)
     }
 
@@ -70,7 +89,7 @@ Item {
     Item {
         id: flat
 
-        visible: root.wide
+        visible: root.flat
         anchors.verticalCenter: parent.verticalCenter
         x: Tokens.s(6)
         width: root.width - x * 2
@@ -114,7 +133,7 @@ Item {
     }
 
     TapHandler {
-        enabled: root.wide && !root.empty
+        enabled: root.flat && !root.empty
         cursorShape: Qt.PointingHandCursor
         onTapped: if (root.popouts.current === root.popoutName)
             root.popouts.close(true)
@@ -128,7 +147,7 @@ Item {
         anchors.centerIn: parent
         // with no length at all, not even the mark: it would lie over the
         // plates either side
-        visible: !root.wide && (!root.compact || root.height >= mark.height)
+        visible: !root.flat && (!root.compact || root.height >= mark.height)
         width: root.compact ? mark.width : Math.max(name.height, Tokens.s(10))
         height: root.compact ? mark.height + Tokens.s(4) : root.textLength + Tokens.s(10)
 
@@ -139,7 +158,7 @@ Item {
         HoverHandler {
             id: legendHover
 
-            enabled: !root.wide
+            enabled: !root.flat
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen(root.empty ? "" : root.popoutName, legend)
         }

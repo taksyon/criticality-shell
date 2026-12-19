@@ -678,8 +678,14 @@ Item {
                 // open (or switch to) it; clicked while open, it closes
                 if (cell.isSpecial)
                     Hypr.toggleSpecial(cell.specialName);
-                else if (!cell.active)
-                    Hypr.focusWorkspace(cell.wsId);
+                else {
+                    // a way out of a special workspace: a click on any
+                    // ordinary one puts the special away first
+                    if (root.special)
+                        Hypr.toggleSpecial(Hypr.trimSpecial(root.special.name));
+                    if (!cell.active)
+                        Hypr.focusWorkspace(cell.wsId);
+                }
             }
         }
     }

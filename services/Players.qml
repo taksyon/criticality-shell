@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import qs.config
 
@@ -19,10 +20,13 @@ import qs.config
 // (dashboard.media.apps, or the installed ones that look like music
 // players), which start when picked and take the deck once they appear.
 //   crit-shell ipc call media sources | source <name> | next | prev
+//   crit-shell ipc call media playlists | playlist <name>
 Singleton {
     id: root
 
-    readonly property var all: Mpris.players.values
+    // (playerctld is a stand-in for whichever player was last used, and
+    // goes on naming it after it has quit: never a source of its own)
+    readonly property var all: Mpris.players.values.filter(p => !/\.playerctld$/.test(String(p.dbusName ?? "")))
     // the players on offer, less the hidden ones (a browser tab, VS Code)
     readonly property var list: all.filter(p => !matchesAny(p, Config.dashboard.media.hidden))
     property MprisPlayer picked: null
@@ -162,6 +166,14 @@ Singleton {
             // on its own special workspace, out of the way of the tiles
             const ws = Config.dashboard.media.workspace.trim();
             Apps.launchOn(src.entry, ws ? "special:" + ws : "");
+            if (ws && Hypr.available) {
+                const e = src.entry;
+                awaiting = {
+                    workspace: "special:" + ws,
+                    keys: [e.startupClass, String(e.id ?? "").replace(/\.desktop$/, "").split(".").pop(), e.name].map(k => String(k ?? "").toLowerCase().trim()).filter(k => k.length >= 3),
+                    until: Date.now() + 40000
+                };
+            }
         }
         save();
     }
@@ -202,6 +214,127 @@ Singleton {
         onTriggered: root.starting = ""
     }
 
+    // ---- the started app's window ----------------------------------------
+
+    // An app started from the selector is put on the music workspace by
+    // Hyprland as it starts, but the rule goes by the process started, and
+    // some apps hand over to another (a wrapper, one already half up). So
+    // its window is looked for by class: once up it is moved there if it
+    // came up elsewhere, and the view goes to it.
+    // { workspace, keys, until }
+    property var awaiting: null
+
+    function seeWindows(text: string): void {
+        const a = awaiting;
+        if (!a)
+            return;
+        let clients = [], monitors = [];
+        try {
+            const parts = text.split("\n@@\n");
+            clients = JSON.parse(parts[0]);
+            monitors = JSON.parse(parts[1] ?? "[]");
+        } catch (e) {
+            return;
+        }
+        const c = clients.find(w => w.mapped !== false && [w.class, w.initialClass].some(n => {
+                const k = String(n ?? "").toLowerCase();
+                return k.length > 0 && a.keys.some(key => k === key || k.includes(key));
+            }));
+        if (!c)
+            return;
+        awaiting = null;
+        const addr = String(c.address);
+        if (c.workspace?.name !== a.workspace)
+            Hypr.dispatch(Hyprland.usingLua ? `hl.dsp.window.move({ window = ${Hypr.lua("address:" + addr)}, workspace = ${Hypr.lua(a.workspace)}, follow = false })` : `movetoworkspacesilent ${a.workspace},address:${addr}`);
+        // out with the workspace, unless it is the one showing
+        const shown = monitors.find(m => m.focused)?.specialWorkspace?.name ?? "";
+        if (shown !== a.workspace)
+            Hypr.toggleSpecial(Hypr.trimSpecial(a.workspace));
+        Hypr.focusWindow(addr);
+    }
+
+    Process {
+        id: windows
+
+        command: ["sh", "-c", "hyprctl clients -j; printf '\\n@@\\n'; hyprctl monitors -j"]
+        stdout: StdioCollector {
+            onStreamFinished: root.seeWindows(text)
+        }
+    }
+    Timer {
+        interval: 600
+        repeat: true
+        running: !!root.awaiting
+        onTriggered: {
+            if (Date.now() > root.awaiting.until)
+                root.awaiting = null;
+            else if (!windows.running)
+                windows.running = true;
+        }
+    }
+
+    // ---- playlists ---------------------------------------------------------
+
+    // What the source on the deck offers as playlists (playlists.py, beside
+    // this file: the standard MPRIS interface, or Cider's own API), read
+    // when the deck asks: [{ id, name }]. `playlistsNote` says why there
+    // are none.
+    property var playlists: []
+    property string playlistsNote: ""
+    property string playlistsFor: ""
+    readonly property bool playlistsBusy: lister.running
+    readonly property string helper: Quickshell.shellDir + "/services/playlists.py"
+    readonly property var helperEnv: ({
+            CRITICALITY_CIDER_TOKEN: Config.dashboard.media.ciderToken
+        })
+
+    function loadPlaylists(): void {
+        const bus = String(active?.dbusName ?? "");
+        if (!bus) {
+            playlists = [];
+            playlistsNote = "NO SOURCE";
+            return;
+        }
+        if (lister.running)
+            return;
+        if (playlistsFor !== bus)
+            playlists = [];
+        playlistsFor = bus;
+        playlistsNote = "";
+        lister.command = ["setpriv", "--pdeathsig", "TERM", Quickshell.env("CRITICALITY_PYTHON") || "python3", helper, "list", bus];
+        lister.running = true;
+    }
+    function playPlaylist(id: string): void {
+        const bus = String(active?.dbusName ?? "");
+        if (bus && id)
+            Quickshell.execDetached({
+                command: [Quickshell.env("CRITICALITY_PYTHON") || "python3", helper, "play", bus, id],
+                environment: helperEnv
+            });
+    }
+    function playlistNamed(name: string): var {
+        const n = String(name).toLowerCase();
+        return playlists.find(p => p.name.toLowerCase() === n) ?? playlists.find(p => p.name.toLowerCase().includes(n)) ?? null;
+    }
+
+    Process {
+        id: lister
+
+        environment: root.helperEnv
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let got = null;
+                try {
+                    got = JSON.parse(text);
+                } catch (e) {}
+                if (root.playlistsFor !== String(root.active?.dbusName ?? ""))
+                    return;
+                root.playlists = got?.ok ? got.playlists : [];
+                root.playlistsNote = got?.ok ? (got.playlists.length === 0 ? "NO PLAYLISTS" : "") : String(got?.reason ?? "THIS SOURCE LISTS NO PLAYLISTS");
+            }
+        }
+    }
+
     function save(): void {
         store.setText(JSON.stringify({
             source: root.pickedApp
@@ -235,6 +368,19 @@ Singleton {
                 return "no source called " + name;
             root.choose(s);
             return s.player ? "on the deck: " + s.name : "starting " + s.name;
+        }
+        // the playlists read last (the deck's PLAYLISTS key reads them;
+        // so does `playlists` here, for the next call)
+        function playlists(): string {
+            root.loadPlaylists();
+            return root.playlists.map(p => p.name).join("\n") || root.playlistsNote || "reading: ask again";
+        }
+        function playlist(name: string): string {
+            const p = root.playlistNamed(name);
+            if (!p)
+                return "no playlist called " + name + " (run playlists first)";
+            root.playPlaylist(p.id);
+            return "playing " + p.name;
         }
         function next(): void {
             root.select(1);
@@ -275,6 +421,9 @@ Singleton {
     }
 
     onActiveChanged: {
+        playlists = [];
+        playlistsNote = "";
+        playlistsFor = "";
         trackStart = 0;
         startedBlind = false;
         elapsed = 0;
