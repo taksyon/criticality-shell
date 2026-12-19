@@ -386,6 +386,10 @@ Singleton {
                     // players left off the deck altogether, matched as for
                     // preferred: ["chromium"] for a browser's tabs
                     property list<string> hidden: []
+                    // the special workspace a music app started from the
+                    // source selector opens on (Hyprland); "" starts it
+                    // on the workspace you are on
+                    property string workspace: "music"
                 }
             }
 

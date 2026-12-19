@@ -159,7 +159,9 @@ Singleton {
             pickedApp = String(src.entry.id ?? "").toLowerCase().replace(/\.desktop$/, "");
             starting = src.entry.name;
             startTimeout.restart();
-            Apps.launch(src.entry);
+            // on its own special workspace, out of the way of the tiles
+            const ws = Config.dashboard.media.workspace.trim();
+            Apps.launchOn(src.entry, ws ? "special:" + ws : "");
         }
         save();
     }

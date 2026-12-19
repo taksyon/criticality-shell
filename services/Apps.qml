@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Criticality
 import qs.config
 
@@ -97,6 +98,37 @@ Singleton {
             i++;
         }
         return i === w.length ? score : 0;
+    }
+
+    // Start it on a workspace of Hyprland's by name ("special:music"),
+    // without going there. Hyprland starts it, with the rule; elsewhere,
+    // or if Hyprland won't, it starts where a window usually goes.
+    function launchOn(e: DesktopEntry, workspace: string): void {
+        if (!e)
+            return;
+        if (!workspace || !Hypr.available) {
+            launch(e);
+            return;
+        }
+        let cmd = [...e.command];
+        if (e.runInTerminal)
+            cmd = [...Config.launcher.terminal, ...cmd];
+        cmd = [...Config.launcher.prefix, ...cmd];
+        const quote = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+        const line = (e.workingDirectory ? "cd " + quote(e.workingDirectory) + " && " : "") + cmd.map(quote).join(" ");
+        if (line.includes("]==]") || /["\\\n]/.test(workspace)) {
+            launch(e);
+            return;
+        }
+        const next = Object.assign({}, counts);
+        next[e.id] = (next[e.id] ?? 0) + 1;
+        counts = next;
+        store.setText(JSON.stringify(counts));
+        const ask = Hyprland.usingLua ? ["hyprctl", "eval", `hl.exec_cmd([==[${line}]==], { workspace = "${workspace} silent" })`] : ["hyprctl", "dispatch", "exec", `[workspace ${workspace} silent] ${line}`];
+        Quickshell.execDetached({
+            command: ["sh", "-c", 'n=$1; shift; out=$("$@" 2>/dev/null) && [ "$out" = ok ] && exit 0; shift $n; exec "$@"', "sh", String(ask.length), ...ask, ...cmd],
+            workingDirectory: e.workingDirectory || Quickshell.env("HOME")
+        });
     }
 
     function launch(e: DesktopEntry): void {

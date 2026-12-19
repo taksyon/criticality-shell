@@ -539,7 +539,8 @@ QtObject {
                                 ls("dashboard.media.hidden", [], "Hidden players", "Players left off the deck altogether, matched as above: chromium for a browser's tabs.", {
                                     ordered: false,
                                     hint: "player name"
-                                })
+                                }),
+                                tx("dashboard.media.workspace", "music", "App workspace", "The special workspace a music app opens on when SOURCE starts it (Hyprland), so it takes no tile where you are. Empty starts it on the current workspace.", "special workspace name")
                             ]
                         },
                         {
