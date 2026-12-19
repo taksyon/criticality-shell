@@ -232,7 +232,8 @@ one out.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**: every screen freezes, then drag a region,
   click a window or press Enter. A darkroom preview copies or saves, and a
-  retouching desk draws on the shot. ([manual](docs/manual.md#screenshots))
+  retouching desk draws on the shot, and a pen stroke held still snaps to a
+  clean line, arrow, rectangle or ellipse. ([manual](docs/manual.md#screenshots))
 - **Screen recorder** with wf-recorder: screen or region, optionally with
   desktop audio and the mic mixed in, VA-API first.
 - **Glyph register**: emoji, Unicode symbols and Nerd Font glyphs, with

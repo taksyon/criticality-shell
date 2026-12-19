@@ -981,6 +981,8 @@ Scope {
                         fill: root.fill
                         density: win.dpr
                         fontFamily: Tokens.font.mono
+                        smart: Config.screenshot.smartShapes
+                        onShapeSnapped: Sounds.play("tick")
                         // the picker: the colour into hand, then back to
                         // the tool it was taken up from
                         onPicked: colour => root.setInk(colour)

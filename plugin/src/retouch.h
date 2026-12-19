@@ -9,13 +9,18 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 // The darkroom's retouching desk: a picture (a screenshot) with marks drawn
 // over it. The item shows the picture, fitted to its own size, and takes
 // the pointer while a tool is in hand:
 //
-//   pen        a freehand line
+//   pen        a freehand line. With `smart`, held still at its end it
+//              turns into what it was drawn as: a straight line, an
+//              arrow (a line with a head scribbled at its end), a
+//              rectangle or an ellipse (a closed loop). A line's end
+//              then follows the pointer until it is let go
 //   line       a straight one (Shift: in 15 degree steps)
 //   arrow      a line with a head at the end you drag to
 //   rect       a rectangle (Shift: a square); filled with `fill`
@@ -56,6 +61,8 @@ class Retouch : public QQuickPaintedItem
     // so a line is as heavy on a 2x screen's shot as on a 1x one's
     Q_PROPERTY(qreal density READ density WRITE setDensity NOTIFY densityChanged)
     Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY fontFamilyChanged)
+    // a pen stroke held still at its end becomes a clean shape
+    Q_PROPERTY(bool smart READ smart WRITE setSmart NOTIFY smartChanged)
     // the picture's size as it stands (after any crop); empty with none
     Q_PROPERTY(QSize imageSize READ imageSize NOTIFY imageSizeChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
@@ -90,6 +97,8 @@ public:
     QSize imageSize() const { return m_crop.size(); }
     bool canUndo() const { return !m_past.isEmpty(); }
     bool canRedo() const { return !m_future.isEmpty(); }
+    bool smart() const { return m_smart; }
+    void setSmart(bool smart);
     bool edited() const { return !m_marks.isEmpty(); }
     bool selected() const { return m_selected >= 0; }
     int revision() const { return m_revision; }
@@ -125,6 +134,9 @@ Q_SIGNALS:
     void fillChanged();
     void densityChanged();
     void fontFamilyChanged();
+    void smartChanged();
+    // a held pen stroke became a shape: "line", "arrow", "rect", "ellipse"
+    void shapeSnapped(const QString &shape);
     void imageSizeChanged();
     void changed();
     void typingChanged();
@@ -185,6 +197,8 @@ private:
     void select(int index);
     void bump();
     void setTyping(bool typing);
+    // the pen stroke being drawn, as the shape it looks like (false: none)
+    bool recognise();
 
     QString m_source;
     QString m_tool;
@@ -220,5 +234,9 @@ private:
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;
     bool m_typing = false;
+    bool m_smart = true;
+    bool m_snapped = false; // the live stroke has been made a shape
+    QTimer m_hold;          // the pen held still this long: recognise()
+    QPointF m_holdAt;       // where it has been resting
     int m_revision = 0;
 };

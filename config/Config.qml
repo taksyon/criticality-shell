@@ -884,6 +884,10 @@ Singleton {
                 // the text grab's languages, for tesseract's -l: "eng",
                 // "eng+deu", ... (each needs its tesseract language data)
                 property string textLanguages: "eng"
+                // the editor's pen: a stroke held still at its end
+                // becomes the line, arrow, rectangle or ellipse it was
+                // drawn as
+                property bool smartShapes: true
             }
         }
     }

@@ -417,6 +417,7 @@
         "directory": "",
         "autoSave": false,
         "editor": [],
-        "textLanguages": "eng"
+        "textLanguages": "eng",
+        "smartShapes": true
     }
 }

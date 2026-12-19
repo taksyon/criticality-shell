@@ -388,6 +388,7 @@ is the whole file at its defaults, to copy and start from (it is made from
   "screenshot": {
     "directory": "",            // "" is Screenshots/ in your XDG pictures directory
     "autoSave": false,          // save every shot there at once; off: only from the preview
+    "smartShapes": true,        // the editor's pen: hold still at a stroke's end for a clean shape
     "editor": [],               // e.g. ["satty", "--filename", "{file}", "--output-filename",
                                 //   "{dir}/Screenshot_%Y-%m-%d_%H-%M-%S.png", "--copy-command", "wl-copy"]
                                 // an outside editor, on Shift+E in the preview: {file} is the
@@ -2165,7 +2166,7 @@ shortcut come up beside the tray.
 
 | Key | Tool | |
 | --- | --- | --- |
-| `P` | pen | freehand |
+| `P` | pen | freehand; held still at the end, it becomes the shape it was drawn as (below) |
 | `L` | line | straight; Shift turns it in 15° steps |
 | `A` | arrow | the head at the end you drag to |
 | `R` | rectangle | Shift: a square; `F` fills it |
@@ -2179,6 +2180,24 @@ shortcut come up beside the tray.
 | `X` | crop | drag out what to keep |
 | `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour or weight key changes it |
 | `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
+
+**Smart shapes** (`screenshot.smartShapes`). Draw with the pen and, before
+letting go, hold still for half a second: a tick, and the stroke becomes the
+clean shape it was drawn as, in the pen's colour and weight.
+
+- A roughly straight stroke becomes a straight line (level or plumb if it
+  was within 4° of it). Keep the button down and its end follows the pointer,
+  so it can still be aimed (Shift: in 15° steps).
+- A straight stroke with a head scribbled at its end (out, then a short
+  back-and-forth round the tip, all in one stroke) becomes an arrow pointing
+  at the tip.
+- A loop that ends near where it began becomes an ellipse or a rectangle,
+  whichever its outline keeps closer to; one nearly as wide as it is tall
+  becomes a circle or a square. Rectangles come out upright, not tilted.
+
+Anything else stays as drawn, and so does a stroke let go without the hold.
+The shape is a mark like one from its own tool: the select tool moves and
+resizes it, and one undo takes it off.
 
 A picked-up mark has a handle at each corner and side of its box, or at each
 end of a line or arrow. Shift keeps a box's proportions and turns a line's end

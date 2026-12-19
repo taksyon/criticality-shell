@@ -67,6 +67,135 @@ Retouch::Retouch(QQuickItem *parent)
 {
     setAntialiasing(true);
     setAcceptedMouseButtons(Qt::NoButton);
+    m_hold.setSingleShot(true);
+    m_hold.setInterval(450);
+    connect(&m_hold, &QTimer::timeout, this, [this] {
+        if (m_drawing && !m_snapped && m_live.kind == Pen && recognise())
+            update();
+    });
+}
+
+void Retouch::setSmart(bool smart)
+{
+    if (smart == m_smart)
+        return;
+    m_smart = smart;
+    if (!smart)
+        m_hold.stop();
+    Q_EMIT smartChanged();
+}
+
+// What the pen stroke was meant as, if it was drawn like one of these:
+//   a line     it never strays far from the straight run between its ends
+//   an arrow   a straight shaft out to its farthest point, then a short
+//              scribble back round that point (the head)
+//   a loop     it ends near where it began: an ellipse if its points keep
+//              to the ellipse in its box, a rectangle if they keep to the
+//              box's sides
+// The stroke is replaced by the clean shape (the stroke's colour and
+// weight; never filled). Anything else stays as drawn.
+bool Retouch::recognise()
+{
+    const QList<QPointF> &pts = m_live.points;
+    if (pts.size() < 6)
+        return false;
+    qreal length = 0;
+    // (QRectF::united takes no notice of a rectangle without a size)
+    qreal left = pts.first().x(), right = left, top = pts.first().y(), bottom = top;
+    for (qsizetype i = 1; i < pts.size(); ++i) {
+        length += QLineF(pts[i - 1], pts[i]).length();
+        left = std::min(left, pts[i].x());
+        right = std::max(right, pts[i].x());
+        top = std::min(top, pts[i].y());
+        bottom = std::max(bottom, pts[i].y());
+    }
+    const QRectF box(QPointF(left, top), QPointF(right, bottom));
+    const qreal diagonal = std::hypot(box.width(), box.height());
+    // too small to mean anything
+    if (length < 24 * m_density || diagonal < 16 * m_density)
+        return false;
+    const QPointF a = pts.first(), b = pts.last();
+    const qreal chord = QLineF(a, b).length();
+    const auto strays = [&pts](qsizetype from, qsizetype to, const QPointF &p, const QPointF &q) {
+        qreal most = 0;
+        for (qsizetype i = from; i <= to; ++i)
+            most = std::max(most, distanceTo(pts[i], p, q));
+        return most;
+    };
+    // level or plumb when it is nearly so
+    const auto squared = [](const QPointF &p, QPointF q) {
+        const QLineF line(p, q);
+        const qreal off = std::fmod(line.angle(), 90.0);
+        if (std::min(off, 90.0 - off) < 4.0) {
+            if (std::abs(q.x() - p.x()) > std::abs(q.y() - p.y()))
+                q.setY(p.y());
+            else
+                q.setX(p.x());
+        }
+        return q;
+    };
+    Mark shape = m_live;
+    shape.fill = false;
+    QString name;
+
+    if (chord > 0 && length <= chord * 1.15 && strays(0, pts.size() - 1, a, b) <= std::max(chord * 0.06, 3 * m_density)) {
+        shape.kind = Line;
+        shape.points = {a, squared(a, b)};
+        name = QStringLiteral("line");
+    } else {
+        // an arrow: out to the farthest point, then the head
+        qsizetype tip = 0;
+        qreal reach = 0, walked = 0, toTip = 0;
+        for (qsizetype i = 1; i < pts.size(); ++i) {
+            walked += QLineF(pts[i - 1], pts[i]).length();
+            const qreal d = QLineF(a, pts[i]).length();
+            if (d > reach) {
+                reach = d;
+                tip = i;
+                toTip = walked;
+            }
+        }
+        const qreal after = length - toTip;
+        bool head = tip >= 3 && tip < pts.size() - 2 && toTip <= reach * 1.12 && after >= reach * 0.12 && after <= reach * 1.1
+            && strays(0, tip, a, pts[tip]) <= std::max(reach * 0.07, 3 * m_density);
+        // the head stays round the tip
+        for (qsizetype i = tip + 1; head && i < pts.size(); ++i)
+            head = QLineF(pts[tip], pts[i]).length() <= reach * 0.5;
+        if (head) {
+            shape.kind = Arrow;
+            shape.points = {a, a + (squared(a, pts[tip]) - a)};
+            name = QStringLiteral("arrow");
+        } else if (chord <= diagonal * 0.3 && length >= diagonal * 1.8 && box.width() > 6 * m_density && box.height() > 6 * m_density) {
+            // a loop: which outline its points keep to
+            const QPointF c = box.center();
+            const qreal rx = box.width() / 2, ry = box.height() / 2;
+            qreal round = 0, square = 0;
+            for (const QPointF &p : pts) {
+                const qreal nx = (p.x() - c.x()) / rx, ny = (p.y() - c.y()) / ry;
+                round += std::abs(std::hypot(nx, ny) - 1);
+                square += 1 - std::max(std::abs(nx), std::abs(ny));
+            }
+            round /= pts.size();
+            square /= pts.size();
+            if (std::min(round, square) > 0.2)
+                return false;
+            QRectF out = box;
+            // nearly a square or a circle: one
+            if (std::abs(out.width() - out.height()) <= 0.12 * std::max(out.width(), out.height())) {
+                const qreal side = (out.width() + out.height()) / 2;
+                out = QRectF(c.x() - side / 2, c.y() - side / 2, side, side);
+            }
+            shape.kind = round < square ? Ellipse : Rect;
+            shape.points = {out.topLeft(), out.bottomRight()};
+            name = shape.kind == Ellipse ? QStringLiteral("ellipse") : QStringLiteral("rect");
+        } else {
+            return false;
+        }
+    }
+    m_live = shape;
+    m_snapped = true;
+    Q_EMIT shapeSnapped(name);
+    return true;
 }
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
@@ -107,6 +236,7 @@ void Retouch::setTool(const QString &tool)
     if (tool == m_tool)
         return;
     commit();
+    m_hold.stop();
     m_drawing = m_moving = m_picking = false;
     m_resizing = NoHandle;
     select(-1);
@@ -765,6 +895,7 @@ void Retouch::commit()
 
 void Retouch::cancel()
 {
+    m_hold.stop();
     m_drawing = false;
     m_live = {};
     setTyping(false);
@@ -819,6 +950,8 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         return;
     }
     m_live = {};
+    m_snapped = false;
+    m_holdAt = at;
     m_live.kind = kind;
     m_live.colour = m_colour;
     m_live.fill = m_fill;
@@ -874,11 +1007,28 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
         return;
     const QPointF at = toImage(x, y);
     const QPointF from = m_live.points.first();
+    if (m_snapped) {
+        // a stroke made a shape: a line's end still follows the pointer
+        // (once it moves on from where it rested), the others are as
+        // they were recognised
+        if (m_live.kind == Line && QLineF(m_holdAt, at).length() > 4 * m_density) {
+            m_holdAt = QPointF(-1e9, -1e9);
+            m_live.points.last() = constrain ? snapped(from, at) : at;
+            update();
+        }
+        return;
+    }
     switch (m_live.kind) {
     case Pen:
         // (the second point was a copy of the first, to make it a line)
         if (QLineF(m_live.points.last(), at).length() >= 0.75)
             m_live.points.append(at);
+        // held still at the end: the shape it was drawn as. A hand at
+        // rest still trembles, so only a real move starts the wait again
+        if (m_smart && (QLineF(m_holdAt, at).length() > 3 * m_density || !m_hold.isActive())) {
+            m_holdAt = at;
+            m_hold.start();
+        }
         break;
     case Line:
     case Arrow:
@@ -925,7 +1075,9 @@ void Retouch::release(qreal x, qreal y, bool constrain)
     if (!m_drawing)
         return;
     drag(x, y, constrain);
+    m_hold.stop();
     m_drawing = false;
+    m_snapped = false;
     const Mark m = m_live;
     m_live = {};
     const QPointF a = m.points.first(), b = m.points.last();
