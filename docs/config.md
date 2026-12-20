@@ -40,6 +40,7 @@ The sections:
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
 - [calculator](#calculator): the keypad from the right edge
+- [assistant](#assistant): Claude on a plate from the right edge
 - [timer](#timer): the timer and stopwatch from the right edge
 - [terminal](#terminal): the terminal tray under the dashboard
 - [toasts](#toasts): short status messages from the bottom edge
@@ -553,6 +554,24 @@ A keypad out of the right frame that works sums out with `bc -l`
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
+
+## assistant
+
+Claude on a tall plate out of the right frame, through the Claude Code CLI
+and the account it is signed in to (`criticality:assistant`, or
+`crit-shell ipc call assistant toggle`). Two tabs: CLAUDE only talks;
+CLAUDE CODE reads files and runs commands, and asks first. See the
+[manual](manual.md#assistant).
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
+| `handle` | `true` | A lit slot in the right frame, between the event log's and the gauges, that opens and closes it. It glows while a reply is coming and flashes red while leave is asked. |
+| `width` | `520` | How wide the plate's text is, in px before the shell's own scaling. Never more than half the screen. |
+| `command` | `"claude"` | The Claude Code CLI: a name on `PATH`, or a path. |
+| `model` | `""` | The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"` or a model's full name. Empty leaves it to the CLI. |
+| `codeModel` | `""` | The same, for the CLAUDE CODE tab. |
+| `directory` | `"~"` | Where CLAUDE CODE works: files in it are read without asking, anything outside it is asked about. `~` is the home directory. A conversation belongs to the directory it began in; change this and the next message starts a new one. |
 
 ## timer
 

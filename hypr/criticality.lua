@@ -48,6 +48,7 @@ M.keys = {
     clipboard        = "SUPER + V",       -- the clipboard history (cliphist)
     emoji            = "SUPER + Period",
     calculator       = "XF86Calculator",
+    assistant        = false,             -- the assistant plate (Claude)
     timer            = false,             -- the timer and stopwatch plate
     stopwatch        = false,
     terminal         = false,             -- the dashboard's terminal tray

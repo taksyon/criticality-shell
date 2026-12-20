@@ -20,6 +20,7 @@ import qs.config
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
+//   qs -c criticality ipc call assistant toggle      (or open, close, chat, code)
 //   qs -c criticality ipc call timer toggle          (or open, close, start 5m; services/Chrono.qml)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call calendar toggle       (or open, close, add)
@@ -201,6 +202,10 @@ Singleton {
     // the calculator on the focused monitor
     signal calcRequested(bool toggle)
     signal calcCloseRequested
+    // the assistant (Claude) on the focused monitor; tab "chat", "code" or
+    // "" for the one it was on
+    signal assistantRequested(bool toggle, string tab)
+    signal assistantCloseRequested
     // the timer and stopwatch on the focused monitor; mode "timer",
     // "stopwatch", or "" for the one shown last (Chrono has their IPC)
     signal chronoRequested(bool toggle, string mode)
@@ -442,6 +447,39 @@ Singleton {
         }
     }
 
+    // criticality-shell ipc call assistant toggle | open | close | chat | code
+    //                                       | ask <text> | askCode <text>
+    IpcHandler {
+        target: "assistant"
+
+        function toggle(): void {
+            root.assistantRequested(true, "");
+        }
+        function open(): void {
+            root.assistantRequested(false, "");
+        }
+        function close(): void {
+            root.assistantCloseRequested();
+        }
+        // straight to one tab
+        function chat(): void {
+            root.assistantRequested(false, "chat");
+        }
+        function code(): void {
+            root.assistantRequested(false, "code");
+        }
+        // put a question to Claude (or to Claude Code) and bring the plate
+        // out: "busy" while a reply is still coming
+        function ask(text: string): string {
+            root.assistantRequested(false, "chat");
+            return Assistant.chat.send(text) ? "sent" : "busy";
+        }
+        function askCode(text: string): string {
+            root.assistantRequested(false, "code");
+            return Assistant.code.send(text) ? "sent" : "busy";
+        }
+    }
+
     // criticality-shell ipc call terminal toggle | open | close
     IpcHandler {
         target: "terminal"
@@ -463,6 +501,14 @@ Singleton {
         name: "terminal"
         description: "Toggle the dashboard's terminal tray"
         onPressed: root.terminalRequested(true)
+    }
+
+    // bind with hl.dsp.global("criticality:assistant")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "assistant"
+        description: "Toggle the assistant (Claude)"
+        onPressed: root.assistantRequested(true, "")
     }
 
     // bind with hl.dsp.global("criticality:calculator")

@@ -9,6 +9,7 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.bar
+import qs.modules.assistant
 import qs.modules.calculator
 import qs.modules.chrono
 import qs.modules.popouts
@@ -120,7 +121,7 @@ PanelWindow {
     // the moment it opened. The grab below moves the keyboard here anyway.
     // (A touch on the bar lets go of its popout's pin while the finger is
     // down; the keyboard and the focus grab are kept through it.)
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || planner.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || assistant.wantsKeyboard || planner.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -193,6 +194,12 @@ PanelWindow {
             item: chronoHandle
         }
         Region {
+            item: assistHitbox
+        }
+        Region {
+            item: assistHandle
+        }
+        Region {
             item: tools.hitbox
         }
         Region {
@@ -224,6 +231,7 @@ PanelWindow {
             tools.close();
             calc.close(true);
             chrono.close(true);
+            assistant.close(true);
             planner.close();
         }
     }
@@ -258,6 +266,7 @@ PanelWindow {
             tools.close();
             calc.close();
             chrono.close();
+            assistant.close();
         }
     }
 
@@ -438,6 +447,7 @@ PanelWindow {
             apps.close();
             calc.close();
             chrono.close();
+            assistant.close();
             if (toggle)
                 log.toggle();
             else
@@ -456,7 +466,7 @@ PanelWindow {
                 ShellState.dismissed++;
                 return;
             }
-            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen))
+            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen || assistant.isOpen))
                 return;
             popouts.close(true);
             dash.close(true);
@@ -468,6 +478,7 @@ PanelWindow {
             tools.close();
             calc.close(true);
             chrono.close(true);
+            assistant.close(true);
             ShellState.dismissed++;
         }
 
@@ -501,6 +512,7 @@ PanelWindow {
             log.close();
             tools.close();
             chrono.close(true);
+            assistant.close();
             if (toggle)
                 calc.toggle();
             else
@@ -522,6 +534,7 @@ PanelWindow {
             log.close();
             tools.close();
             calc.close(true);
+            assistant.close();
             if (toggle)
                 chrono.toggle(mode);
             else
@@ -530,6 +543,28 @@ PanelWindow {
 
         function onChronoCloseRequested(): void {
             chrono.close(true);
+        }
+
+        function onAssistantRequested(toggle: bool, tab: string): void {
+            if (!win.focused || win.fullscreen) {
+                assistant.close(true);
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            emoji.close();
+            log.close();
+            tools.close();
+            calc.close();
+            chrono.close();
+            if (toggle)
+                assistant.toggle(tab);
+            else
+                assistant.open(tab);
+        }
+
+        function onAssistantCloseRequested(): void {
+            assistant.close(true);
         }
 
         function onToolsRequested(toggle: bool, page: string): void {
@@ -585,7 +620,7 @@ PanelWindow {
         topEdge: win.topEdge
         bottomEdge: win.bottomEdge
         thickness: win.thickness
-        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, logTag, calcTag, chronoTag]
+        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag]
     }
 
     // under the drawers: they come out over it
@@ -849,6 +884,29 @@ PanelWindow {
         slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
     }
 
+    // the assistant (Claude): its slot in the right frame between the event
+    // log's and the gauges
+    AssistantPlate {
+        id: assistant
+
+        anchors.fill: parent
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: assistant.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+        thickness: win.thickness
+        // half way between the log's slot and the gauges' strip
+        handleY: {
+            const top = log.handle.y + log.handle.height;
+            const bottom = osd.centreY - Tokens.s(80);
+            return Math.max(top + Tokens.s(10), (top + bottom) / 2 - assistant.handle.height / 2);
+        }
+    }
+
     // the level gauges: after the log, the calculator and the timer, so
     // their plate comes out over those
     Osd {
@@ -943,6 +1001,21 @@ PanelWindow {
             id: chronoTag
 
             of: chrono.tag
+        }
+        Flipped {
+            id: assistHitbox
+
+            of: assistant.hitbox
+        }
+        Flipped {
+            id: assistHandle
+
+            of: assistant.handle
+        }
+        Flipped {
+            id: assistTag
+
+            of: assistant.tag
         }
     }
 
@@ -1167,6 +1240,16 @@ PanelWindow {
         direction: chrono.atTop ? "up" : win.barRight ? "left" : "right"
         distance: Tokens.s(60)
         onSwiped: chrono.close(true)
+    }
+    TouchSwipe {
+        x: win.barRight ? assistHandle.x : assistant.handle.x - width + assistant.handle.width
+        y: assistant.handle.y
+        width: Math.max(assistant.handle.width, Tokens.s(12))
+        height: assistant.handle.height
+        visible: assistant.handle.width > 0
+        direction: win.barRight ? "right" : "left"
+        onSwiped: if (!assistant.isOpen)
+            ShellState.assistantRequested(false, "")
     }
 
     Shortcut {

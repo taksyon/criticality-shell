@@ -37,6 +37,7 @@ Singleton {
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
     readonly property alias calculator: adapter.calculator
+    readonly property alias assistant: adapter.assistant
     readonly property alias timer: adapter.timer
     readonly property alias nightLight: adapter.nightLight
     readonly property alias updates: adapter.updates
@@ -540,6 +541,25 @@ Singleton {
                 // the lit slot in the right frame, below the gauges, that
                 // brings it out
                 property bool handle: true
+            }
+
+            // the assistant: Claude on a plate out of the right frame, through
+            // the Claude Code CLI and its sign-in (services/Assistant.qml)
+            property JsonObject assistant: JsonObject {
+                property bool enabled: true
+                // the lit slot in the right frame that brings it out
+                property bool handle: true
+                // how wide the plate's text is, before scaling; never more
+                // than half the screen
+                property int width: 520
+                // the Claude Code CLI
+                property string command: "claude"
+                // the model on the CLAUDE tab and on the CLAUDE CODE tab
+                // ("sonnet", "opus", a full name); "" for the CLI's own
+                property string model: ""
+                property string codeModel: ""
+                // where CLAUDE CODE works; "~" is the home directory
+                property string directory: "~"
             }
 
             // the timer and the stopwatch: a plate out of the right frame,

@@ -233,6 +233,15 @@
         "enabled": true,
         "handle": true
     },
+    "assistant": {
+        "enabled": true,
+        "handle": true,
+        "width": 520,
+        "command": "claude",
+        "model": "",
+        "codeModel": "",
+        "directory": "~"
+    },
     "timer": {
         "enabled": true,
         "handle": true,

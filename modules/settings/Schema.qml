@@ -616,6 +616,18 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Assistant",
+                            fields: [
+                                sw("assistant.enabled", true, "Assistant", "Claude on a plate out of the right frame, through the Claude Code CLI and the account it is signed in to. Two tabs: CLAUDE only talks; CLAUDE CODE reads files and runs commands, and asks first."),
+                                ck("assistant.handle", true, "Handle", "The lit slot in the right frame that brings it out. It glows while a reply is coming and flashes when leave is asked."),
+                                sp("assistant.width", 520, "Width", "How wide the plate's text is, before scaling. Never more than half the screen.", 320, 1200, 20, "px"),
+                                tx("assistant.command", "claude", "Command", "The Claude Code CLI."),
+                                tx("assistant.model", "", "Model, CLAUDE", "sonnet, opus, haiku or a model's full name. Empty: the CLI's own."),
+                                tx("assistant.codeModel", "", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tab."),
+                                tx("assistant.directory", "~", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory.")
+                            ]
+                        },
+                        {
                             title: "Timer and stopwatch",
                             fields: [
                                 sw("timer.enabled", true, "Timer and stopwatch", "A plate out of the right frame, below the calculator: a timer with a bell, and a stopwatch with laps."),

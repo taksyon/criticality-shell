@@ -180,6 +180,10 @@ one out.
 - **Calculator** worked by `bc -l` with an f(x) bank, and a **chronometer**
   (timer with microwave-style entry, stopwatch with laps).
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
+- **Assistant**: Claude on a plate out of the frame, through the Claude Code
+  CLI and its sign-in (no API key). One tab only talks; the other is Claude
+  Code, reading files and running commands, and asking leave on the plate
+  first. ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks you can drag.
   ([manual](docs/manual.md#level-gauges))
 - **Notifications**: cards from the right edge, a tall event log with

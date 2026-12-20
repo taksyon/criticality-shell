@@ -512,6 +512,15 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // the keypad out of the right frame; sums by bc
     "handle": true              // the lit slot in the right frame, below the gauges
   },
+  "assistant": {
+    "enabled": true,            // Claude on a plate out of the right frame, through the Claude Code CLI
+    "handle": true,             // the lit slot in the right frame, between the log's and the gauges
+    "width": 520,               // how wide its text is, before scaling; never over half the screen
+    "command": "claude",        // the Claude Code CLI
+    "model": "",                // the CLAUDE tab's model ("sonnet", "opus", ...); "" for the CLI's own
+    "codeModel": "",            // the CLAUDE CODE tab's
+    "directory": "~"            // where CLAUDE CODE works
+  },
   "timer": {
     "enabled": true,            // the timer and stopwatch out of the right frame
     "handle": true,             // the lit slot in the right frame, below the calculator's
@@ -1686,6 +1695,68 @@ The mathematics is set in STIX Two Math, which the Nix package brings
 (`CRITICALITY_MATH_FONT` points at `STIXTwoMath-Regular.otf`; elsewhere
 install the font, or the grapher falls back to a slanted serif).
 
+## Assistant
+
+Claude, on a tall plate out of the right frame: click its slot (between the
+event log's and the gauges), bind the global shortcut `criticality:assistant`,
+or run `crit-shell ipc call assistant toggle` (no key is bound by default:
+`keys = { assistant = "SUPER + C" }` in the shell's Hyprland module binds
+one). It goes through the
+[Claude Code](https://claude.com/claude-code) CLI (`claude`, which must be
+installed) and whatever account that is signed in to, so there is no API
+key to set: sign in once with `claude auth login` in a terminal. What it
+uses comes out of that account's allowance, the same as Claude Code in a
+terminal does; the header shows how much of the five hours and of the week
+is used. Nothing is read from a browser's claude.ai session.
+
+Two tabs, each a conversation of its own:
+
+- **CLAUDE** only talks. It has no tools: it can't read a file, run a
+  command or browse, and it gets none of the machine's Claude Code set-up
+  (settings, MCP servers, CLAUDE.md, skills).
+- **CLAUDE CODE** is Claude Code as it is in a terminal, working in
+  `assistant.directory` (the home directory unless you say otherwise), with
+  your own settings, MCP servers and skills. It reads files in that
+  directory without asking. Before anything it would stop and ask about in
+  a terminal (a command, a write, a file somewhere else), the plate asks
+  LEAVE TO USE with what it is about to do: ALLOW (Enter) lets that one go,
+  ALWAYS lets that tool go for the rest of the conversation, REFUSE
+  (Escape) tells it no. The slot in the frame flashes red while leave is
+  waited on with the plate away. Each tool it uses is listed with a lamp:
+  amber while it runs, green done, red failed.
+
+Type and press Enter; Shift+Enter starts a new line. The reply is written
+out as it comes, code on glass with a key to copy it, and a key on each
+message (under the pointer) copies the whole of it. Links open in the
+browser; pictures in a reply are shown as links and never fetched.
+
+| Key | Does |
+|---|---|
+| Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |
+| Shift+Enter | A new line |
+| Escape | REFUSE while leave is asked; else clear what is typed, then put the plate away |
+| Ctrl+C | Stop the reply (with nothing selected) |
+| Ctrl+N | Start the conversation on this tab afresh |
+| Ctrl+Tab | The other tab |
+| Page Up / Page Down | Scroll the conversation |
+
+The lock key in the header keeps the plate out, as on the calculator: a
+click elsewhere then only takes the keyboard away. The key beside it starts
+a new conversation. Conversations are kept across restarts
+(`~/.local/state/criticality/assistant.json`, and Claude Code's own
+sessions), and a turn runs as one `claude -p` process that is gone when its
+reply is in, so nothing idles in between.
+
+A question can be put from a script or a keybind:
+
+```sh
+crit-shell ipc call assistant ask "what does EAGAIN mean?"
+crit-shell ipc call assistant askCode "why did the last nixos-rebuild fail?"
+```
+
+`assistant.model` and `assistant.codeModel` pick the model for each tab
+(`sonnet`, `opus`, `haiku`, or a full name); empty leaves it to the CLI.
+
 ## Timer and stopwatch
 
 A plate out of the right side of the frame, from a lit slot below the
@@ -2555,6 +2626,7 @@ crit-shell ipc call polkit status       # the polkit agent; or cancel
 crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as the shell reads them
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
+crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…"
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
