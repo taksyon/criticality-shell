@@ -449,6 +449,7 @@ Singleton {
 
     // criticality-shell ipc call assistant toggle | open | close | chat | code
     //                                       | ask <text> | askCode <text>
+    //                                       | attach <file> | attachCode <file> | dictate
     IpcHandler {
         target: "assistant"
 
@@ -477,6 +478,20 @@ Singleton {
         function askCode(text: string): string {
             root.assistantRequested(false, "code");
             return Assistant.code.send(text) ? "sent" : "busy";
+        }
+        // a file (a picture, a PDF, text) to go with the next message
+        function attach(path: string): void {
+            root.assistantRequested(false, "chat");
+            Assistant.chat.attach(path);
+        }
+        function attachCode(path: string): void {
+            root.assistantRequested(false, "code");
+            Assistant.code.attach(path);
+        }
+        // start dictating, or stop and have it written out
+        function dictate(): void {
+            root.assistantRequested(false, "");
+            Assistant.dictate();
         }
     }
 

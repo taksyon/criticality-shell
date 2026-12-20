@@ -45,6 +45,7 @@
   util-linux,
   iproute2,
   getent,
+  whisper-cpp,
   pciutils,
   pulseaudio,
   coreutils,
@@ -158,6 +159,9 @@ stdenv.mkDerivation (finalAttrs: {
           # the effluent monitor's sockets (ss) and host names (getent)
           iproute2
           getent
+          # the assistant's dictation (whisper-cli; the model is the
+          # user's to fetch: assistant.dictation names it)
+          whisper-cpp
         ]
       } \
       --set-default CRITICALITY_PYTHON "${python3.withPackages (ps: [ ps.pillow ])}/bin/python3" \

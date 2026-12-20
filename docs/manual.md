@@ -519,7 +519,9 @@ is the whole file at its defaults, to copy and start from (it is made from
     "command": "claude",        // the Claude Code CLI
     "model": "",                // the CLAUDE tab's model ("sonnet", "opus", ...); "" for the CLI's own
     "codeModel": "",            // the CLAUDE CODE tab's
-    "directory": "~"            // where CLAUDE CODE works
+    "directory": "~",           // where CLAUDE CODE works
+    "dictation": ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]
+                                // writes out what was dictated: the recording is added to the end
   },
   "timer": {
     "enabled": true,            // the timer and stopwatch out of the right frame
@@ -1725,6 +1727,41 @@ Two tabs, each a conversation of its own:
   waited on with the plate away. Each tool it uses is listed with a lamp:
   amber while it runs, green done, red failed.
 
+Under the conversation is a row of keys:
+
+- **Attach** (the paperclip) lists the files of the working directory on
+  the plate: click through the folders and pick one. Pictures (PNG, JPEG,
+  GIF, WebP, up to 4.5 MB) and PDFs go to Claude as they are, and so do
+  text files on the CLAUDE tab (up to 300 kB); on the CLAUDE CODE tab any
+  other file is named by its path, for Claude Code to read itself. What is
+  attached shows as a tag over the keys until the message is sent; its ✕
+  takes it off. **Ctrl+V** with a picture on the clipboard (a screenshot,
+  a copied image) attaches it, and so do files copied in a file manager;
+  words are pasted as words.
+- **/** lists Claude Code's slash commands (its own, and your skills and
+  plugins' once a turn has run); picking one puts it in what you are
+  typing. The CLAUDE tab has none.
+- The **model** key lists the models (default, fable, opus, sonnet, haiku)
+  and the efforts (default, low to max). Each tab keeps its own choice;
+  "default" is `assistant.model` / `assistant.codeModel`, then the CLI's.
+- The **mode** key is Claude Code's permission mode, the next at each
+  press: MANUAL (it asks leave, as above), AUTO (Claude Code's own auto
+  mode decides what needs asking), EDITS (file edits go through unasked;
+  commands are still asked), PLAN (it only plans, and asks leave to leave
+  the plan). Pressed during a turn, it changes over at once.
+- The **microphone** starts dictation; press it again (or Ctrl+D) and what
+  you said is typed in where the cursor is. The sound is recorded with
+  `parecord` and written out on this machine by `assistant.dictation`, by
+  default [whisper.cpp](https://github.com/ggml-org/whisper.cpp)'s
+  `whisper-cli` with the model at
+  `~/.local/share/whisper/ggml-base.en.bin`, which you fetch yourself
+  (`whisper-cpp-download-ggml-model base.en`); nothing is sent anywhere.
+
+In the header, the clock key (Ctrl+H) lists the tab's past conversations:
+starting a new one (the key beside it, Ctrl+N) puts the one on the plate
+away there, picking one brings it back to carry on, and the bin on a row
+forgets it. The last 40 on each tab are kept.
+
 Type and press Enter; Shift+Enter starts a new line. The reply is written
 out as it comes, code on glass with a key to copy it, and a key on each
 message (under the pointer) copies the whole of it. Links open in the
@@ -1734,15 +1771,18 @@ browser; pictures in a reply are shown as links and never fetched.
 |---|---|
 | Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |
 | Shift+Enter | A new line |
-| Escape | REFUSE while leave is asked; else clear what is typed, then put the plate away |
+| Escape | Put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away |
 | Ctrl+C | Stop the reply (with nothing selected) |
-| Ctrl+N | Start the conversation on this tab afresh |
+| Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
+| Ctrl+H | The past conversations |
+| Ctrl+V | Paste: a picture or copied files as attachments, words as words |
+| Ctrl+D | Dictate; again to stop and have it typed in |
 | Ctrl+Tab | The other tab |
 | Page Up / Page Down | Scroll the conversation |
 
 The lock key in the header keeps the plate out, as on the calculator: a
-click elsewhere then only takes the keyboard away. The key beside it starts
-a new conversation. Conversations are kept across restarts
+click elsewhere then only takes the keyboard away. Conversations are kept
+across restarts
 (`~/.local/state/criticality/assistant.json`, and Claude Code's own
 sessions), and a turn runs as one `claude -p` process that is gone when its
 reply is in, so nothing idles in between.
@@ -1752,10 +1792,13 @@ A question can be put from a script or a keybind:
 ```sh
 crit-shell ipc call assistant ask "what does EAGAIN mean?"
 crit-shell ipc call assistant askCode "why did the last nixos-rebuild fail?"
+crit-shell ipc call assistant attach ~/Pictures/shot.png   # with the next message; attachCode for the other tab
+crit-shell ipc call assistant dictate                      # start, or stop and type it in
 ```
 
-`assistant.model` and `assistant.codeModel` pick the model for each tab
-(`sonnet`, `opus`, `haiku`, or a full name); empty leaves it to the CLI.
+`assistant.model` and `assistant.codeModel` are each tab's model while the
+model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
+empty leaves it to the CLI.
 
 ## Timer and stopwatch
 
@@ -2626,7 +2669,7 @@ crit-shell ipc call polkit status       # the polkit agent; or cancel
 crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as the shell reads them
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
-crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…"
+crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close

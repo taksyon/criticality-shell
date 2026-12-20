@@ -624,7 +624,8 @@ QtObject {
                                 tx("assistant.command", "claude", "Command", "The Claude Code CLI."),
                                 tx("assistant.model", "", "Model, CLAUDE", "sonnet, opus, haiku or a model's full name. Empty: the CLI's own."),
                                 tx("assistant.codeModel", "", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tab."),
-                                tx("assistant.directory", "~", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory.")
+                                tx("assistant.directory", "~", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory."),
+                                ls("assistant.dictation", ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"], "Dictation command", "One word to a row. The recording (a WAV file) is added to the end, and what the command prints is typed in. Empty: no dictation.", {})
                             ]
                         },
                         {

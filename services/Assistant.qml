@@ -20,6 +20,14 @@ import qs.config
 //          (a command, a write, a file outside the directory) is asked on
 //          the panel: `ask` holds the question, respond() answers it.
 //
+// A message can carry pictures, PDFs and text files (attach, pasteClip):
+// they go to Claude as content blocks beside the words. On the code tab a
+// file that is none of those is named by its path, for Claude Code to read.
+// Each tab has its own model and effort (pickModel, effort), the code tab
+// a permission mode (mode), and each keeps its past conversations
+// (archive, resume). dictate() records the microphone and has a speech
+// recogniser (assistant.dictation: whisper.cpp) write it out.
+//
 // A turn is one process: started with the conversation's session id
 // (--resume), handed the message on stdin, and gone once its result is in.
 // So nothing idles between turns, and a conversation outlasts the shell.
@@ -50,6 +58,33 @@ Singleton {
     property real used5h: -1
     property real used7d: -1
 
+    readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || home + "/.cache") + "/criticality/assistant"
+
+    // the clipboard held words, not a picture or files: paste them as usual
+    signal pasteText
+    // what was dictated, to go in where the cursor is
+    signal dictated(string text)
+    // "", "rec" (the microphone is open) or "work" (being written out)
+    property string dictating: ""
+    // a word about the last dictation that came to nothing
+    property string dictationNote: ""
+
+    readonly property var models: ["", "fable", "opus", "sonnet", "haiku"]
+    readonly property var efforts: ["", "low", "medium", "high", "xhigh", "max"]
+    // the code tab's permission modes, as the plate names them, and the CLI's
+    readonly property var modes: ({
+            manual: "manual",
+            auto: "auto",
+            edits: "acceptEdits",
+            plan: "plan"
+        })
+    // what a slash command can be until the CLI has said what it has
+    readonly property var stockCommands: ["compact", "context", "cost", "init", "review", "security-review"]
+
+    function expand(path: string): string {
+        return path === "~" ? home : path.startsWith("~/") ? home + path.slice(1) : path;
+    }
+
     readonly property Channel chat: chatChannel
     readonly property Channel code: codeChannel
     readonly property bool busy: chat.busy || code.busy
@@ -67,7 +102,7 @@ Singleton {
     // what a tool is being used on, in a line
     function summary(tool: string, input: var): string {
         const i = input ?? {};
-        const said = i.command ?? i.file_path ?? i.notebook_path ?? i.pattern ?? i.url ?? i.query ?? i.description ?? i.prompt ?? i.skill;
+        const said = i.command ?? i.plan ?? i.file_path ?? i.notebook_path ?? i.pattern ?? i.url ?? i.query ?? i.description ?? i.prompt ?? i.skill;
         if (said !== undefined)
             return String(said);
         const raw = JSON.stringify(i);
@@ -92,6 +127,74 @@ Singleton {
             // the first turn says otherwise)
             root.signedIn = root.installed && (j ? !!j.loggedIn : code === 0);
             root.plan = String(j?.subscriptionType ?? "");
+        }
+    }
+
+    // services/assistant-attach.sh reads a file to attach, and the clipboard
+    readonly property string attachScript: Quickshell.shellDir + "/services/assistant-attach.sh"
+
+    // ---- dictation ----
+
+    // start, or stop and write out what was said
+    function dictate(): void {
+        if (dictating === "rec") {
+            recorder.stopping = true;
+            recorder.running = false;
+        } else if (dictating === "") {
+            dictationNote = "";
+            recorder.command = ["sh", "-c", 'mkdir -p "$1" && exec parecord --rate=16000 --channels=1 --format=s16le --file-format=wav "$1/dictation.wav"', "sh", cacheDir];
+            recorder.stopping = false;
+            recorder.running = true;
+            dictating = "rec";
+        }
+    }
+
+    Process {
+        id: recorder
+
+        property bool stopping: false
+
+        onExited: {
+            if (root.dictating !== "rec")
+                return;
+            // it left by itself: no sound server, no microphone
+            if (!stopping) {
+                root.dictating = "";
+                root.dictationNote = "THE MICROPHONE WOULD NOT OPEN";
+                return;
+            }
+            const cmd = Array.from(Config.assistant.dictation ?? []).map(a => root.expand(String(a)));
+            if (cmd.length === 0) {
+                root.dictating = "";
+                return;
+            }
+            root.dictating = "work";
+            writer.command = ["sh", "-c", 'command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', "sh"].concat(cmd, [root.cacheDir + "/dictation.wav"]);
+            writer.running = true;
+        }
+    }
+
+    Process {
+        id: writer
+
+        stdout: StdioCollector {
+            id: writerSaid
+        }
+        stderr: StdioCollector {
+            id: writerErr
+        }
+        onExited: code => {
+            root.dictating = "";
+            Quickshell.execDetached(["rm", "-f", "--", root.cacheDir + "/dictation.wav"]);
+            // (whisper marks silence and noises in brackets)
+            const text = writerSaid.text.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+            if (code === 0 && text !== "") {
+                root.dictated(text);
+            } else {
+                root.dictationNote = code === 127 ? "NO SPEECH RECOGNISER: " + (Config.assistant.dictation?.[0] ?? "") : code !== 0 ? "DICTATION FAILED" : "NOTHING HEARD";
+                if (code !== 0)
+                    Logger.warn("assistant", `dictation: exit ${code}: ${writerErr.text.trim().split("\n").pop()}`);
+            }
         }
     }
 
@@ -124,13 +227,168 @@ Singleton {
         property bool stopped: false
         property string errors: ""
 
-        readonly property string directory: {
-            if (!tools)
-                return root.stateDir + "/assistant";
-            const d = String(Config.assistant.directory || "");
-            return d === "" || d === "~" ? root.home : d.startsWith("~/") ? root.home + d.slice(1) : d;
+        readonly property string directory: tools ? root.expand(String(Config.assistant.directory || "~")) : root.stateDir + "/assistant"
+        // picked on the plate; "" leaves it to the config, then to the CLI
+        property string pickModel: ""
+        property string effort: ""
+        readonly property string model: pickModel || String((tools ? Config.assistant.codeModel : Config.assistant.model) || "")
+        // manual | auto | edits | plan (the code tab's)
+        property string mode: "manual"
+        // slash commands, as the CLI named them at the last turn
+        property var commands: []
+        // waiting to go with the next message:
+        // {name, path, kind: image | pdf | text | path, media, data, temp}
+        property var attachments: []
+        property var reading: []
+        // conversations put away: {title, at, session, dir, log}
+        property var archive: []
+
+        function setMode(m: string): void {
+            if (!(m in root.modes))
+                return;
+            mode = m;
+            // a turn under way changes over at once
+            if (busy)
+                proc.say({
+                    type: "control_request",
+                    request_id: "mode-" + Date.now(),
+                    request: {
+                        subtype: "set_permission_mode",
+                        mode: root.modes[m]
+                    }
+                });
+            root.save();
         }
-        readonly property string model: String((tools ? Config.assistant.codeModel : Config.assistant.model) || "")
+
+        // ---- attachments ----
+
+        function attach(path: string, temp = false): void {
+            if (path === "" || attachments.some(a => a.path === path) || reading.some(r => r.path === path))
+                return;
+            reading = reading.concat([{
+                    path: path,
+                    temp: temp
+                }]);
+            readNext();
+        }
+
+        function readNext(): void {
+            if (reader.running || reading.length === 0)
+                return;
+            reader.command = ["sh", root.attachScript, "read", reading[0].path, key];
+            reader.running = true;
+        }
+
+        function detach(i: int): void {
+            const a = attachments[i];
+            if (a?.temp)
+                Quickshell.execDetached(["rm", "-f", "--", a.path]);
+            attachments = attachments.filter((_, n) => n !== i);
+        }
+
+        // a picture or files off the clipboard; words are left to the plate
+        function pasteClip(): void {
+            if (!clip.running)
+                clip.running = true;
+        }
+
+        readonly property Process reader: Process {
+            stdout: StdioCollector {
+                id: readSaid
+            }
+            onExited: {
+                const job = ch.reading[0];
+                ch.reading = ch.reading.slice(1);
+                const out = readSaid.text;
+                const nl = out.indexOf("\n");
+                const head = (nl < 0 ? out : out.slice(0, nl)).split(" ");
+                const data = nl < 0 ? "" : out.slice(nl + 1);
+                const name = job.path.split("/").pop();
+                if (head[0] === "B")
+                    ch.attachments = ch.attachments.concat([{
+                            name: name,
+                            path: job.path,
+                            kind: head[1] === "application/pdf" ? "pdf" : "image",
+                            media: head[1],
+                            data: data.trim(),
+                            temp: job.temp
+                        }]);
+                else if (head[0] === "T")
+                    ch.attachments = ch.attachments.concat([{
+                            name: name,
+                            path: job.path,
+                            kind: "text",
+                            data: data,
+                            temp: job.temp
+                        }]);
+                else if (head[0] === "P")
+                    ch.attachments = ch.attachments.concat([{
+                            name: name,
+                            path: job.path,
+                            kind: "path",
+                            temp: false
+                        }]);
+                else
+                    ch.add("note", name + ": " + (head.slice(1).join(" ") || "could not be read"));
+                ch.readNext();
+            }
+        }
+
+        readonly property Process clip: Process {
+            command: ["sh", root.attachScript, "clip", root.cacheDir]
+            stdout: StdioCollector {
+                id: clipSaid
+            }
+            onExited: {
+                let any = false;
+                for (const line of clipSaid.text.split("\n")) {
+                    if (line.startsWith("I ")) {
+                        ch.attach(line.slice(2), true);
+                        any = true;
+                    } else if (line.startsWith("F ")) {
+                        ch.attach(line.slice(2));
+                        any = true;
+                    }
+                }
+                if (!any)
+                    root.pasteText();
+            }
+        }
+
+        // ---- past conversations ----
+
+        function shelve(): void {
+            let title = "";
+            for (let i = 0; i < log.count && title === ""; i++)
+                if (log.get(i).role === "you")
+                    title = log.get(i).body.split("\n")[0].slice(0, 120);
+            if (title === "")
+                return;
+            archive = [{
+                    title: title,
+                    at: Date.now(),
+                    session: session,
+                    dir: sessionDir,
+                    log: dump().log
+                }].concat(archive).slice(0, 40);
+        }
+
+        // take one back out: what is on the plate is put away in its place
+        function resume(i: int): void {
+            const old = archive[i];
+            if (!old || busy)
+                return;
+            archive = archive.filter((_, n) => n !== i);
+            shelve();
+            clear();
+            restore(old);
+            root.save();
+        }
+
+        function forget(i: int): void {
+            archive = archive.filter((_, n) => n !== i);
+            root.save();
+        }
 
         function add(role: string, body: string, tag = "", outcome = "", ref = ""): int {
             log.append({
@@ -145,9 +403,10 @@ Singleton {
 
         function send(text: string): bool {
             const said = text.trim();
-            if (busy || said === "" || proc.running)
+            const sent = attachments;
+            if (busy || (said === "" && sent.length === 0) || proc.running || reading.length > 0)
                 return false;
-            add("you", said);
+            add("you", said + (sent.length > 0 ? (said === "" ? "" : "\n") + "⎘ " + sent.map(a => a.name).join(", ") : ""));
             busy = true;
             stopped = false;
             status = "STARTING";
@@ -163,15 +422,56 @@ Singleton {
                 args = args.concat(["--resume", session]);
             if (model !== "")
                 args = args.concat(["--model", model]);
+            if (effort !== "")
+                args = args.concat(["--effort", effort]);
             if (tools)
-                args = args.concat(["--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterPlanMode,ExitPlanMode,EnterWorktree,ExitWorktree", "--append-system-prompt", "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow."]);
+                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow."]);
             else
                 args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
+            // the pictures and papers first, then the words
+            const content = [];
+            const paths = [];
+            for (const a of sent) {
+                if (a.kind === "image")
+                    content.push({
+                        type: "image",
+                        source: {
+                            type: "base64",
+                            media_type: a.media,
+                            data: a.data
+                        }
+                    });
+                else if (a.kind === "pdf")
+                    content.push({
+                        type: "document",
+                        source: {
+                            type: "base64",
+                            media_type: a.media,
+                            data: a.data
+                        }
+                    });
+                else if (a.kind === "text")
+                    content.push({
+                        type: "text",
+                        text: "File " + a.name + ":\n```\n" + a.data + "\n```"
+                    });
+                else
+                    paths.push(a.path);
+                if (a.temp)
+                    Quickshell.execDetached(["rm", "-f", "--", a.path]);
+            }
+            const words = said + (paths.length > 0 ? (said === "" ? "" : "\n\n") + "Attached files:\n" + paths.map(f => "- " + f).join("\n") : "");
+            if (words !== "")
+                content.push({
+                    type: "text",
+                    text: words
+                });
+            attachments = [];
             proc.message = JSON.stringify({
                 type: "user",
                 message: {
                     role: "user",
-                    content: said
+                    content: content
                 }
             });
             proc.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
@@ -207,6 +507,8 @@ Singleton {
                 if (m.subtype === "init") {
                     session = String(m.session_id ?? session);
                     sessionDir = directory;
+                    if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0)
+                        commands = m.slash_commands.map(c => String(c)).sort();
                     status = "THINKING";
                 }
                 break;
@@ -391,21 +693,27 @@ Singleton {
             root.save();
         }
 
-        // a new conversation
+        // a new conversation; the one on the plate is put away (archive)
         function reset(): void {
+            shelve();
+            clear();
+            root.save();
+        }
+
+        function clear(): void {
             stopped = true;
             kill.stop();
             if (proc.running)
                 proc.running = false;
             log.clear();
             session = "";
+            sessionDir = "";
             always = [];
             busy = false;
             ask = null;
             status = "";
             live = -1;
             pending = "";
-            root.save();
         }
 
         function dump(): var {
@@ -423,6 +731,14 @@ Singleton {
                 session: session,
                 dir: sessionDir,
                 log: rows
+            };
+        }
+
+        function prefs(): var {
+            return {
+                model: pickModel,
+                effort: effort,
+                mode: mode
             };
         }
 
@@ -503,9 +819,13 @@ Singleton {
     function save(): void {
         if (!loaded)
             return;
+        const all = c => Object.assign(c.dump(), {
+                prefs: c.prefs(),
+                archive: c.archive
+            });
         store.setText(JSON.stringify({
-            chat: chatChannel.dump(),
-            code: codeChannel.dump()
+            chat: all(chatChannel),
+            code: all(codeChannel)
         }));
     }
 
@@ -518,8 +838,14 @@ Singleton {
         onLoaded: {
             try {
                 const j = JSON.parse(text());
-                chatChannel.restore(j.chat);
-                codeChannel.restore(j.code);
+                for (const [c, was] of [[chatChannel, j.chat], [codeChannel, j.code]]) {
+                    c.restore(was);
+                    c.pickModel = String(was?.prefs?.model ?? "");
+                    c.effort = String(was?.prefs?.effort ?? "");
+                    if (String(was?.prefs?.mode ?? "") in root.modes)
+                        c.mode = was.prefs.mode;
+                    c.archive = Array.isArray(was?.archive) ? was.archive : [];
+                }
             } catch (err) {}
             root.loaded = true;
         }

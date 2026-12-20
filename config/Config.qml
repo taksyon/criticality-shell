@@ -560,6 +560,9 @@ Singleton {
                 property string codeModel: ""
                 // where CLAUDE CODE works; "~" is the home directory
                 property string directory: "~"
+                // dictation: the recording (a WAV file) is added to the end of
+                // this and what it prints is typed in; [] for none
+                property list<string> dictation: ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]
             }
 
             // the timer and the stopwatch: a plate out of the right frame,

@@ -183,7 +183,9 @@ one out.
 - **Assistant**: Claude on a plate out of the frame, through the Claude Code
   CLI and its sign-in (no API key). One tab only talks; the other is Claude
   Code, reading files and running commands, and asking leave on the plate
-  first. ([manual](docs/manual.md#assistant))
+  first. Pictures and files attach from a list or the clipboard; model,
+  effort and permission mode are keys on the plate; dictation by
+  whisper.cpp; past conversations kept. ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks you can drag.
   ([manual](docs/manual.md#level-gauges))
 - **Notifications**: cards from the right edge, a tall event log with

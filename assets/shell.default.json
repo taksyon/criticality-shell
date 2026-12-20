@@ -240,7 +240,15 @@
         "command": "claude",
         "model": "",
         "codeModel": "",
-        "directory": "~"
+        "directory": "~",
+        "dictation": [
+            "whisper-cli",
+            "-nt",
+            "-np",
+            "-m",
+            "~/.local/share/whisper/ggml-base.en.bin",
+            "-f"
+        ]
     },
     "timer": {
         "enabled": true,

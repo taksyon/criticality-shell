@@ -572,6 +572,7 @@ CLAUDE CODE reads files and runs commands, and asks first. See the
 | `model` | `""` | The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"` or a model's full name. Empty leaves it to the CLI. |
 | `codeModel` | `""` | The same, for the CLAUDE CODE tab. |
 | `directory` | `"~"` | Where CLAUDE CODE works: files in it are read without asking, anything outside it is asked about. `~` is the home directory. A conversation belongs to the directory it began in; change this and the next message starts a new one. |
+| `dictation` | `["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]` | The command that writes out what was dictated: the recording (a 16 kHz WAV file) is added to the end, and what it prints is typed in. `~` is the home directory. The default is whisper.cpp with its base English model, which has to be fetched to that path (`whisper-cpp-download-ggml-model base.en`). `[]` for no dictation. |
 
 ## timer
 

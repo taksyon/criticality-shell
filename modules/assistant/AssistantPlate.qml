@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
@@ -23,6 +24,13 @@ import qs.components
 // brings it back. Ctrl+N starts the conversation afresh, Ctrl+Tab changes
 // tab, Ctrl+C stops a reply. While leave is asked, Enter gives it and
 // Escape refuses.
+//
+// Under the conversation, a row of keys: attach a file (a small file list
+// on the plate), slash commands, the model and effort, the permission
+// mode, and dictation. Ctrl+V pastes a picture or copied files off the
+// clipboard as attachments (words as words). The header has the past
+// conversations, a new one, and the lock. Lists (files, commands, models,
+// history) are shown in the conversation's place: `sheet`.
 Item {
     id: root
 
@@ -61,6 +69,50 @@ Item {
     property string tab: "chat"
     readonly property var talk: Assistant.channel(tab)
     readonly property bool ready: Assistant.installed && Assistant.signedIn
+    // a list in the conversation's place: "" | history | commands | model | files
+    property string sheet: ""
+    onTabChanged: sheet = ""
+    onIsOpenChanged: if (!isOpen)
+        sheet = ""
+    // the file list's directory, and what is in it (directories end in /)
+    property string browseDir: ""
+    property var browseList: []
+
+    function toggleSheet(name: string): void {
+        sheet = sheet === name ? "" : name;
+        if (sheet === "files")
+            browse(browseDir || root.talk.directory);
+        engage();
+    }
+
+    function browse(dir: string): void {
+        browseDir = dir.replace(/\/+$/, "") || "/";
+        lister.running = false;
+        lister.command = ["ls", "-1pL", "--group-directories-first", "--", browseDir];
+        lister.running = true;
+    }
+
+    Process {
+        id: lister
+
+        stdout: StdioCollector {
+            onStreamFinished: root.browseList = text.split("\n").filter(n => n !== "")
+        }
+    }
+
+    Connections {
+        target: Assistant
+        enabled: root.isOpen
+
+        function onPasteText(): void {
+            entry.paste();
+        }
+        function onDictated(text: string): void {
+            const gap = entry.cursorPosition > 0 && !/\s$/.test(entry.text.slice(0, entry.cursorPosition)) ? " " : "";
+            entry.insert(entry.cursorPosition, gap + text);
+            root.engage();
+        }
+    }
 
     function open(which = ""): void {
         if (!Config.assistant.enabled)
@@ -111,6 +163,178 @@ Item {
     // becomes its link, so nothing is fetched from wherever a reply says.
     function safe(md: string): string {
         return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
+    }
+
+    // A list shown in the conversation's place: a title, a key to put it
+    // away, and rows to pick from. items: [{head, label, detail, icon, lit}]
+    // (`head`: a heading, not a choice).
+    component Sheet: Item {
+        id: sheetRoot
+
+        property string title
+        property var items: []
+        property bool removable: false
+        property string empty: ""
+        signal picked(int index)
+        signal removed(int index)
+
+        anchors.fill: parent
+
+        Txt {
+            width: parent.width - shut.width - Tokens.s(8)
+            height: shut.height
+            elide: Text.ElideLeft
+            text: sheetRoot.title
+            label: true
+            // (a path in it stays as it is spelt)
+            font.capitalization: Font.MixedCase
+            color: Colours.peach
+            font.pixelSize: Tokens.font.tiny
+        }
+        Key {
+            id: shut
+
+            anchors.right: parent.right
+            width: Tokens.s(26)
+            height: Tokens.s(22)
+            cut: Tokens.s(4)
+            icon: "close"
+            iconSize: 13
+            onClicked: {
+                root.sheet = "";
+                root.engage();
+            }
+        }
+
+        Flickable {
+            id: sheetView
+
+            y: shut.height + Tokens.s(8)
+            width: parent.width
+            height: parent.height - y
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: sheetRows.height
+
+            Column {
+                id: sheetRows
+
+                width: sheetView.width - Tokens.s(8)
+
+                Repeater {
+                    model: sheetRoot.items
+
+                    Item {
+                        id: line
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool head: !!modelData.head
+
+                        width: sheetRows.width
+                        height: head ? Tokens.s(30) : Math.max(Tokens.s(34), name.implicitHeight + Tokens.s(12))
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.topMargin: 1
+                            anchors.bottomMargin: 1
+                            visible: !line.head && (lineArea.containsMouse || !!line.modelData.lit)
+                            color: Colours.alpha(Colours.peach, line.modelData.lit ? 0.16 : 0.08)
+                        }
+                        Rectangle {
+                            visible: !!line.modelData.lit
+                            width: Tokens.s(2)
+                            height: parent.height - 2
+                            y: 1
+                            color: Colours.peach
+                        }
+                        Icon {
+                            id: glyph
+
+                            visible: !line.head && !!line.modelData.icon
+                            x: Tokens.s(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: line.modelData.icon ?? ""
+                            size: 14
+                            color: Colours.label
+                        }
+                        Txt {
+                            id: name
+
+                            x: line.head ? 0 : glyph.visible ? Tokens.s(32) : Tokens.s(10)
+                            width: Math.max(0, more.x - x - Tokens.s(8))
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenterOffset: line.head ? Tokens.s(4) : 0
+                            text: line.modelData.label ?? ""
+                            elide: Text.ElideRight
+                            label: line.head
+                            color: line.head ? Colours.engraving : line.modelData.lit ? Colours.bright : Colours.text
+                            font.pixelSize: line.head ? Tokens.font.tiny : Tokens.font.small
+                        }
+                        Txt {
+                            id: more
+
+                            x: parent.width - width - (drop.visible ? drop.width + Tokens.s(14) : Tokens.s(8))
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: line.modelData.detail ?? ""
+                            label: true
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        MouseArea {
+                            id: lineArea
+
+                            anchors.fill: parent
+                            enabled: !line.head
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                sheetRoot.picked(line.index);
+                                root.engage();
+                            }
+                        }
+                        Icon {
+                            id: drop
+
+                            visible: sheetRoot.removable && !line.head && (lineArea.containsMouse || dropArea.containsMouse)
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "delete"
+                            size: 14
+                            color: dropArea.containsMouse ? Colours.accent : Colours.label
+
+                            MouseArea {
+                                id: dropArea
+
+                                anchors.fill: parent
+                                anchors.margins: -Tokens.s(6)
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    sheetRoot.removed(line.index);
+                                    root.engage();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Coast {
+                target: sheetView
+            }
+        }
+
+        Txt {
+            anchors.centerIn: parent
+            visible: sheetRoot.items.length === 0 && sheetRoot.empty !== ""
+            text: sheetRoot.empty
+            label: true
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.small
+        }
     }
 
     // a small lamp: steady, or blinking while something is under way
@@ -268,7 +492,7 @@ Item {
                     Txt {
                         id: usage
 
-                        anchors.right: freshKey.left
+                        anchors.right: pastKey.left
                         anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
                         visible: Assistant.used5h >= 0
@@ -277,7 +501,26 @@ Item {
                         color: Math.max(Assistant.used5h, Assistant.used7d) >= 0.9 ? Colours.accent : Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
-                    // a new conversation on this tab
+                    // this tab's past conversations
+                    Key {
+                        id: pastKey
+
+                        anchors.right: freshKey.left
+                        anchors.rightMargin: Tokens.s(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -1
+                        width: Tokens.s(26)
+                        height: Tokens.s(22)
+                        cut: Tokens.s(4)
+                        icon: "history"
+                        iconSize: 14
+                        latch: true
+                        lit: root.sheet === "history"
+                        lamp: Colours.peach
+                        onClicked: root.toggleSheet("history")
+                    }
+                    // a new conversation on this tab (this one is kept, under
+                    // the history key)
                     Key {
                         id: freshKey
 
@@ -293,6 +536,7 @@ Item {
                         enabled: root.talk.log.count > 0
                         onClicked: {
                             root.talk.reset();
+                            root.sheet = "";
                             root.engage();
                         }
                     }
@@ -386,6 +630,7 @@ Item {
                         }
 
                         anchors.fill: parent
+                        visible: root.sheet === ""
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         contentWidth: width
@@ -643,7 +888,7 @@ Item {
 
                     // how far down the conversation you are
                     Rectangle {
-                        visible: view.contentHeight > view.height
+                        visible: root.sheet === "" && view.contentHeight > view.height
                         x: parent.width - 2
                         y: view.visibleArea.yPosition * parent.height
                         width: 2
@@ -655,7 +900,7 @@ Item {
                     Column {
                         anchors.centerIn: parent
                         width: parent.width - Tokens.s(40)
-                        visible: root.talk.log.count === 0
+                        visible: root.sheet === "" && root.talk.log.count === 0
                         spacing: Tokens.s(10)
 
                         Icon {
@@ -682,6 +927,115 @@ Item {
                             font.capitalization: Font.MixedCase
                             font.pixelSize: Tokens.font.tiny
                             color: Colours.surface2
+                        }
+                    }
+                }
+
+                // ---- the lists that stand in for the conversation ----
+                Item {
+                    x: listBox.x
+                    y: listBox.y
+                    width: listBox.width
+                    height: listBox.height
+
+                    Sheet {
+                        visible: root.sheet === "history"
+                        title: (root.tab === "code" ? "CLAUDE CODE" : "CLAUDE") + " · PAST CONVERSATIONS"
+                        empty: "NONE PUT AWAY YET"
+                        removable: true
+                        items: root.talk.archive.map(a => ({
+                                    label: a.title,
+                                    detail: Qt.formatDateTime(new Date(a.at), "d MMM hh:mm"),
+                                    icon: "chat_bubble"
+                                }))
+                        onPicked: index => {
+                            root.talk.resume(index);
+                            root.sheet = "";
+                            view.stick = true;
+                        }
+                        onRemoved: index => root.talk.forget(index)
+                    }
+                    Sheet {
+                        id: commandSheet
+
+                        readonly property var names: root.talk.commands.length > 0 ? root.talk.commands : Assistant.stockCommands
+
+                        visible: root.sheet === "commands"
+                        title: "COMMANDS"
+                        items: commandSheet.names.map(c => ({
+                                    label: "/" + c
+                                }))
+                        // into what is being typed, for anything to be added
+                        onPicked: index => {
+                            entry.text = "/" + commandSheet.names[index] + " ";
+                            entry.cursorPosition = entry.length;
+                            root.sheet = "";
+                        }
+                    }
+                    Sheet {
+                        id: modelSheet
+
+                        readonly property var choices: [
+                            {
+                                head: true,
+                                label: "MODEL"
+                            }
+                        ].concat(Assistant.models.map(m => ({
+                                    label: m === "" ? "default" : m,
+                                    detail: m === "" ? ((root.tab === "code" ? Config.assistant.codeModel : Config.assistant.model) || "the CLI's own") : "",
+                                    lit: root.talk.pickModel === m,
+                                    model: m
+                                })), [
+                            {
+                                head: true,
+                                label: "EFFORT"
+                            }
+                        ], Assistant.efforts.map(e => ({
+                                    label: e === "" ? "default" : e,
+                                    lit: root.talk.effort === e,
+                                    effort: e
+                                })))
+
+                        visible: root.sheet === "model"
+                        title: "MODEL AND EFFORT"
+                        items: modelSheet.choices
+                        onPicked: index => {
+                            const it = modelSheet.choices[index];
+                            if (it.model !== undefined)
+                                root.talk.pickModel = it.model;
+                            else
+                                root.talk.effort = it.effort;
+                            Assistant.save();
+                        }
+                    }
+                    Sheet {
+                        id: fileSheet
+
+                        readonly property var choices: (root.browseDir === "/" ? [] : [
+                                {
+                                    label: "..",
+                                    icon: "arrow_upward",
+                                    up: true
+                                }
+                            ]).concat(root.browseList.map(n => ({
+                                    label: n.replace(/\/$/, ""),
+                                    icon: n.endsWith("/") ? "folder" : "draft",
+                                    dir: n.endsWith("/")
+                                })))
+
+                        visible: root.sheet === "files"
+                        title: "ATTACH · " + root.browseDir.replace(Assistant.home, "~")
+                        items: fileSheet.choices
+                        onPicked: index => {
+                            const it = fileSheet.choices[index];
+                            if (it.up) {
+                                root.browse(root.browseDir.replace(/\/[^\/]*$/, "") || "/");
+                            } else if (it.dir) {
+                                root.browse((root.browseDir === "/" ? "" : root.browseDir) + "/" + it.label);
+                            } else {
+                                root.talk.attach((root.browseDir === "/" ? "" : root.browseDir) + "/" + it.label);
+                                root.sheet = "";
+                            }
                         }
                     }
                 }
@@ -780,17 +1134,17 @@ Item {
                             id: busyLamp
 
                             anchors.verticalCenter: parent.verticalCenter
-                            blink: root.talk.busy
-                            color: !root.talk.busy ? Colours.surface2 : root.talk.ask !== null ? Colours.accent : Colours.hazard
+                            blink: root.talk.busy || Assistant.dictating !== ""
+                            color: Assistant.dictating === "rec" ? Colours.accent : Assistant.dictating === "work" ? Colours.hazard : !root.talk.busy ? Colours.surface2 : root.talk.ask !== null ? Colours.accent : Colours.hazard
                         }
                         Txt {
                             x: busyLamp.width + Tokens.s(8)
                             width: Math.max(0, hint.x - x - Tokens.s(8))
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
-                            text: !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.busy ? root.talk.status : (root.talk.model || "READY")
+                            text: Assistant.dictating === "rec" ? "LISTENING · THE MIC KEY STOPS" : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.busy ? root.talk.status : root.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
                             label: true
-                            color: root.talk.busy ? Colours.hazard : Colours.engraving
+                            color: root.talk.busy || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
                             font.pixelSize: Tokens.font.tiny
                         }
                         Txt {
@@ -802,6 +1156,151 @@ Item {
                             label: true
                             color: Colours.surface2
                             font.pixelSize: Tokens.font.tiny
+                        }
+                    }
+
+                    // what goes with the next message
+                    Flow {
+                        width: parent.width
+                        spacing: Tokens.s(6)
+                        visible: root.talk.attachments.length > 0
+
+                        Repeater {
+                            model: root.talk.attachments
+
+                            Rectangle {
+                                id: chip
+
+                                required property var modelData
+                                required property int index
+
+                                width: Math.min(parent.width, chipRow.width + Tokens.s(14))
+                                height: Tokens.s(24)
+                                color: Colours.alpha(Colours.peach, 0.1)
+                                border.width: 1
+                                border.color: Colours.alpha(Colours.peach, 0.5)
+
+                                Row {
+                                    id: chipRow
+
+                                    x: Tokens.s(7)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Tokens.s(6)
+
+                                    Icon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: chip.modelData.kind === "image" ? "image" : chip.modelData.kind === "pdf" ? "picture_as_pdf" : "draft"
+                                        size: 12
+                                        color: Colours.peach
+                                    }
+                                    Txt {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Math.min(implicitWidth, Tokens.s(200))
+                                        elide: Text.ElideMiddle
+                                        text: chip.modelData.name
+                                        font.pixelSize: Tokens.font.tiny
+                                    }
+                                    Icon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "close"
+                                        size: 12
+                                        color: chipShut.containsMouse ? Colours.accent : Colours.label
+
+                                        MouseArea {
+                                            id: chipShut
+
+                                            anchors.fill: parent
+                                            anchors.margins: -Tokens.s(5)
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                root.talk.detach(chip.index);
+                                                root.engage();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // attach · commands · model and effort · mode · dictate
+                    Row {
+                        id: bank
+
+                        readonly property real small: Tokens.s(38)
+
+                        width: parent.width
+                        spacing: Tokens.s(6)
+
+                        Key {
+                            width: bank.small
+                            height: Tokens.s(30)
+                            cut: Tokens.s(4)
+                            icon: "attach_file"
+                            iconSize: 15
+                            latch: true
+                            lit: root.sheet === "files"
+                            lamp: Colours.peach
+                            onClicked: root.toggleSheet("files")
+                        }
+                        // slash commands: Claude Code's (the other tab has none)
+                        Key {
+                            width: bank.small
+                            height: Tokens.s(30)
+                            cut: Tokens.s(4)
+                            text: "/"
+                            fontSize: Tokens.font.body
+                            enabled: root.tab === "code"
+                            latch: true
+                            lit: root.sheet === "commands"
+                            lamp: Colours.peach
+                            onClicked: root.toggleSheet("commands")
+                        }
+                        Key {
+                            width: Math.max(0, bank.width - bank.small * 3 - modeKey.width - bank.spacing * 4)
+                            height: Tokens.s(30)
+                            cut: Tokens.s(4)
+                            text: (root.talk.model || "MODEL") + (root.talk.effort ? " · " + root.talk.effort : "")
+                            fontSize: Tokens.font.tiny
+                            latch: true
+                            lit: root.sheet === "model"
+                            lamp: Colours.peach
+                            onClicked: root.toggleSheet("model")
+                        }
+                        // the permission mode: each press, the next
+                        Key {
+                            id: modeKey
+
+                            readonly property var order: ["manual", "auto", "edits", "plan"]
+
+                            width: Tokens.s(92)
+                            height: Tokens.s(30)
+                            cut: Tokens.s(4)
+                            text: root.tab === "code" ? root.talk.mode : "NO TOOLS"
+                            fontSize: Tokens.font.tiny
+                            enabled: root.tab === "code"
+                            led: root.tab === "code"
+                            lit: root.tab === "code" && root.talk.mode !== "manual"
+                            lamp: root.talk.mode === "plan" ? Colours.coolant : root.talk.mode === "auto" ? Colours.accent : Colours.hazard
+                            onClicked: {
+                                root.talk.setMode(order[(order.indexOf(root.talk.mode) + 1) % order.length]);
+                                root.engage();
+                            }
+                        }
+                        Key {
+                            width: bank.small
+                            height: Tokens.s(30)
+                            cut: Tokens.s(4)
+                            icon: Assistant.dictating === "rec" ? "stop" : "mic"
+                            iconSize: 15
+                            lit: Assistant.dictating !== ""
+                            lamp: Assistant.dictating === "rec" ? Colours.accent : Colours.hazard
+                            enabled: Assistant.dictating !== "work"
+                            onClicked: {
+                                Assistant.dictate();
+                                root.engage();
+                            }
                         }
                     }
 
@@ -860,7 +1359,9 @@ Item {
                                         const asking = root.talk.ask !== null;
                                         if (event.key === Qt.Key_Escape) {
                                             // (locked, the last Escape only lets go of the keyboard)
-                                            if (asking)
+                                            if (root.sheet !== "")
+                                                root.sheet = "";
+                                            else if (asking)
                                                 root.talk.respond(false);
                                             else if (entry.text !== "")
                                                 entry.clear();
@@ -873,7 +1374,16 @@ Item {
                                                 root.send();
                                         } else if (ctrl && event.key === Qt.Key_C && entry.selectedText === "") {
                                             root.talk.stop();
+                                        } else if (ctrl && event.key === Qt.Key_V) {
+                                            // a picture or files become attachments;
+                                            // words come back to be pasted (pasteText)
+                                            root.talk.pasteClip();
+                                        } else if (ctrl && event.key === Qt.Key_H) {
+                                            root.toggleSheet("history");
+                                        } else if (ctrl && event.key === Qt.Key_D) {
+                                            Assistant.dictate();
                                         } else if (ctrl && event.key === Qt.Key_N) {
+                                            root.sheet = "";
                                             root.talk.reset();
                                         } else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
                                             root.tab = root.tab === "chat" ? "code" : "chat";
@@ -917,7 +1427,7 @@ Item {
                             iconSize: 18
                             lit: root.talk.busy
                             lamp: Colours.accent
-                            enabled: root.talk.busy || (root.ready && entry.text.trim() !== "")
+                            enabled: root.talk.busy || (root.ready && (entry.text.trim() !== "" || root.talk.attachments.length > 0))
                             onClicked: {
                                 if (root.talk.busy)
                                     root.talk.stop();
