@@ -87,7 +87,8 @@ Each area links to its section of the [manual](docs/manual.md).
   its own launch key, and the control panel to the top right). From about
   90 px wide
   (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
-  battery lie on their side, and panels open on a click instead of hover.
+  battery lie on their side, and panels open on a click instead of hover
+  (`bar.clickToOpen` makes any bar work that way).
   ([manual](docs/manual.md#whats-on-the-bar))
 - **Live reactor core logo.** Its rings spin faster as CPU load rises; past
   the temperature limit it SCRAMs, dimming and showing a red trefoil.

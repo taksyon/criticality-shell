@@ -69,7 +69,7 @@ Item {
 
     HoverHandler {
         onHoveredChanged: if (hovered)
-            root.popouts.hoverOpen(root.popoutName, root)
+            root.popouts.hoverOpen(Config.bar.clickToOpen ? "" : root.popoutName, root)
     }
 
     MouseArea {

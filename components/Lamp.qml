@@ -22,6 +22,8 @@ Item {
     property int iconSize: 17
     // on the bar: flash in a small window of its own
     property bool lift: false
+    // the hand over it: it does something on a click
+    property bool pointing: true
 
     readonly property bool glowing: lit || Alarms.lampTest
     readonly property bool showLit: Alarms.lampTest || (lit && (!alarm || flash.phase))
@@ -106,7 +108,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: root.pointing ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: m => root.clicked(m)
         onWheel: w => root.wheel(w)
     }

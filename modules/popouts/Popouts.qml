@@ -110,6 +110,9 @@ Item {
     function hoverOpen(name: string, item: Item): void {
         if (pinned || locked || held)
             return;
+        // bar.clickToOpen: hover only ever closes (a click opens)
+        if (name && Config.bar.clickToOpen)
+            return;
         closeTimer.stop();
         if (!name) {
             current = "";

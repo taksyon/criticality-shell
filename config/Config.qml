@@ -144,6 +144,9 @@ Singleton {
                 property string side: "left"
                 // px at ui 1: the bar's thickness along the top or bottom
                 property int height: 44
+                // the entries' panels open on a click only, never on hover
+                // (as they always do on a wide bar)
+                property bool clickToOpen: false
                 property list<string> entries: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                 property list<string> excludedScreens: []
 

@@ -87,6 +87,9 @@ Item {
     // lamp's panel opens on a click, not on hover (see Bar.qml), and the
     // click's own action moves to the middle or right button.
     property bool wide: false
+    // panels open on a click (a wide bar, or bar.clickToOpen), and the
+    // click's own action moves to the middle or right button
+    property bool clicks: wide
     property bool horizontal: false
     readonly property int columns: wide ? 2 : 1
     readonly property int cellGap: Tokens.s(3)
@@ -127,7 +130,7 @@ Item {
     }
     // a panel: on hover on the usual bar, by a click on a wide one
     function hover(name: string, item: Item): void {
-        if (!wide)
+        if (!clicks)
             root.popouts.hoverOpen(name, item);
     }
     // any lamp at all over the rod (the grid of none is left out, gap and all)
@@ -198,6 +201,7 @@ Item {
                 k: 1
                 visible: root.capsOn
                 text: "CAPS"
+                pointing: false
                 lit: true
                 lampColour: Colours.hazard
                 onHoveredChanged: if (hovered)
@@ -207,6 +211,7 @@ Item {
                 k: 2
                 visible: root.numOn
                 text: "NUM"
+                pointing: false
                 lit: true
                 lampColour: Colours.coolant
                 onHoveredChanged: if (hovered)
@@ -230,7 +235,7 @@ Item {
                 visible: root.kbOn
                 text: Hypr.kbLayout
                 colour: Colours.label
-                onClicked: if (root.wide)
+                onClicked: if (root.clicks)
                     root.popouts.openPinned("kblayout", kbLamp)
                 onHoveredChanged: if (hovered)
                     root.hover("kblayout", kbLamp)
@@ -248,9 +253,9 @@ Item {
                 lampColour: output && Audio.muted ? Colours.accent : Colours.hazard
                 onClicked: m => {
                     // wide: left opens the panel, middle mutes the output
-                    if (root.wide && m.button === Qt.LeftButton)
+                    if (root.clicks && m.button === Qt.LeftButton)
                         root.popouts.openPinned("audio", audioLamp);
-                    else if (root.wide && m.button === Qt.MiddleButton && output)
+                    else if (root.clicks && m.button === Qt.MiddleButton && output)
                         Audio.toggleMute();
                     else if (m.button !== Qt.LeftButton || !output)
                         Audio.toggleSourceMute();
@@ -297,7 +302,7 @@ Item {
                 // dropped VPN
                 alarm: vpnShown && Network.vpnDropped
                 lampColour: Colours.accent
-                onClicked: if (root.wide)
+                onClicked: if (root.clicks)
                     root.popouts.openPinned("network", netLamp)
                 onHoveredChanged: if (hovered)
                     root.hover("network", netLamp)
@@ -314,9 +319,9 @@ Item {
                 colour: !adapter?.enabled ? Colours.engraving : anyConnected ? Colours.coolant : Colours.label
                 // wide: left opens the panel, right switches the radio
                 onClicked: m => {
-                    if (root.wide && m.button === Qt.LeftButton)
+                    if (root.clicks && m.button === Qt.LeftButton)
                         root.popouts.openPinned("bluetooth", btLamp);
-                    else if (adapter && (!root.wide || m.button === Qt.RightButton))
+                    else if (adapter && (!root.clicks || m.button === Qt.RightButton))
                         Radios.setBluetooth(!adapter.enabled);
                 }
                 onHoveredChanged: if (hovered)
@@ -335,10 +340,10 @@ Item {
                 lampColour: Notifs.alarm ? Colours.accent : Colours.hazard
                 onClicked: m => {
                     // wide: left opens the panel, middle the event log
-                    if (root.wide && m.button === Qt.LeftButton) {
+                    if (root.clicks && m.button === Qt.LeftButton) {
                         if (!Notifs.logOpen)
                             root.popouts.openPinned("notifs", notifLamp);
-                    } else if (m.button === (root.wide ? Qt.MiddleButton : Qt.LeftButton)) {
+                    } else if (m.button === (root.clicks ? Qt.MiddleButton : Qt.LeftButton)) {
                         root.popouts.close();
                         ShellState.logRequested(true);
                     } else {
@@ -450,7 +455,7 @@ Item {
             inline: root.horizontal
             across: root.rowSide
             visible: root.batteryOn
-            onClicked: if (root.wide)
+            onClicked: if (root.clicks)
                 root.popouts.openPinned("battery", battery)
             onHoveredChanged: if (hovered)
                 root.hover("battery", battery)

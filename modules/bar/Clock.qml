@@ -25,6 +25,8 @@ Item {
     // has it); looseHeight is the height with it, whichever way tight is
     property bool tight: false
     property bool wide: false
+    // the calendar opens on a click, not on hover (from the bar)
+    property bool clicks: wide
     property bool horizontal: false
     readonly property bool dated: Config.bar.clock.showDate && !tight
     // lying along the bar: the digits' height, from the plate's
@@ -298,10 +300,10 @@ Item {
 
     HoverHandler {
         onHoveredChanged: if (hovered)
-            root.popouts.hoverOpen(root.wide ? "" : root.popoutName, root.wide ? null : root)
+            root.popouts.hoverOpen(root.clicks ? "" : root.popoutName, root.clicks ? null : root)
     }
     TapHandler {
-        enabled: root.wide
+        enabled: root.clicks
         cursorShape: Qt.PointingHandCursor
         onTapped: if (root.popouts.current === root.popoutName)
             root.popouts.close(true)

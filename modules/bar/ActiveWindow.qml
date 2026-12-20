@@ -36,6 +36,8 @@ Item {
     readonly property string popoutName: "window"
     readonly property bool shown: Hypr.available
     property bool wide: false
+    // the details open on a click, not on hover (from the bar)
+    property bool clicks: wide
     property bool horizontal: false
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
@@ -160,7 +162,7 @@ Item {
 
             enabled: root.horizontal
             onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen(root.empty ? "" : root.popoutName, row)
+                root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, row)
         }
 
         Rectangle {
@@ -202,13 +204,15 @@ Item {
         }
     }
 
+    // flat, or lying along the bar with clicks: the whole entry is the
+    // legend's (lying along the bar it is only as long as its line)
     TapHandler {
-        enabled: root.flat && !root.horizontal && !root.empty
+        enabled: !root.empty && (root.horizontal ? root.clicks : root.flat)
         cursorShape: Qt.PointingHandCursor
         onTapped: if (root.popouts.current === root.popoutName)
             root.popouts.close(true)
         else
-            root.popouts.openPinned(root.popoutName, flat)
+            root.popouts.openPinned(root.popoutName, root.horizontal ? row : flat)
     }
 
     Item {
@@ -230,7 +234,16 @@ Item {
 
             enabled: !root.flat
             onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen(root.empty ? "" : root.popoutName, legend)
+                root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, legend)
+        }
+        // standing up the bar with clicks: only the legend opens it
+        TapHandler {
+            enabled: !root.flat && root.clicks && !root.empty
+            cursorShape: Qt.PointingHandCursor
+            onTapped: if (root.popouts.current === root.popoutName)
+                root.popouts.close(true)
+            else
+                root.popouts.openPinned(root.popoutName, legend)
         }
 
         Txt {

@@ -41,6 +41,10 @@ Item {
     // (never lying along the top or bottom: there the bar is only as tall
     // as a lamp)
     readonly property bool wide: !horizontal && (Tokens.bar.inner - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
+    // the entries' panels open on a click, not on hover: on a wide bar, or
+    // everywhere with bar.clickToOpen. Handed to every entry that has a
+    // `clicks` property.
+    readonly property bool clicks: wide || Config.bar.clickToOpen
     readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
 
     // the item a popout should line up with, for popouts opened over IPC
@@ -150,6 +154,13 @@ Item {
                 Layout.preferredWidth: root.horizontal ? (modelData === "spacer" ? -1 : length) : across
                 Layout.preferredHeight: root.horizontal ? across : (modelData === "spacer" ? -1 : length)
                 visible: fitted
+
+                Binding {
+                    when: entry.item?.clicks !== undefined
+                    target: entry.item
+                    property: "clicks"
+                    value: root.clicks
+                }
 
                 Binding {
                     when: entry.item?.tight !== undefined

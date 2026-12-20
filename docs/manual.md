@@ -48,6 +48,12 @@ output on a middle click and the mic on a right click, Bluetooth switches
 its radio on a right click, and notifications open the event log on a
 middle click and silence on a right click.
 
+`bar.clickToOpen` does the same on any bar: no entry opens its panel on
+hover, only on a click (the core, the window legend, the lamps, the
+battery, the clock and the wattmeter), with the lamps' own clicks moved to
+the middle and right buttons as above. Every entry that opens a panel shows
+the pointing hand.
+
 A panel that comes out of the bar goes back in when the pointer leaves, or,
 if you clicked for it, on Escape or a click elsewhere. The lock key in its
 header keeps it out through all of that and gives the keyboard back, so you
@@ -282,6 +288,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "width": 52,               // px; ~90+ puts the lamps two abreast
     "side": "left",             // or "right", "top", "bottom"
     "height": 44,               // px: a top or bottom bar's height
+    "clickToOpen": false,       // panels open on a click only, never on hover
     "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
     "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]
