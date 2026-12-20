@@ -2228,6 +2228,16 @@ security.pam.services.criticality-face.text = ''
 '';
 ```
 
+Neither can be tried without end: after 5 fingers that don't match, or 5
+looks of the camera, the reader and the camera stay off for the rest of the
+lock (waking from sleep doesn't bring them back) and the console says
+PASSKEY REQUIRED. The passkey opens it, and the next lock starts afresh.
+
+The doors take a moment to shut, and the machine doesn't go to sleep until
+Hyprland has said the lock is up. When the shell comes back up under a
+locked session (after a crash), the doors are shut from the start, so the
+desktop never shows through.
+
 ## Two-key authorisation
 
 The shell is the session's polkit agent (`polkit.enabled`): when a program

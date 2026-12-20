@@ -1,3 +1,4 @@
+// modules/lock/Auth.qml
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -43,6 +44,27 @@ Scope {
     // a few in a row and the reader stays off until the next lock
     property int duds: 0
     property double scanStarted: 0
+
+    // Finger misses and face looks are counted per lock (resume doesn't
+    // reset them), and past the cap the reader and the camera stay off
+    // until the passkey opens the lock: a finger or a face alone can't
+    // be tried without end.
+    readonly property int maxFingerMisses: 5
+    readonly property int maxLooks: 5
+    property int fingerMisses: 0
+    property int looks: 0
+    readonly property bool biometricsSpent: fingerMisses >= maxFingerMisses || looks >= maxLooks
+    onBiometricsSpentChanged: {
+        if (!biometricsSpent)
+            return;
+        Logger.warn("lock", "fingerprint and face off until the passkey");
+        rescan.stop();
+        if (finger.active)
+            finger.abort();
+        if (face.active)
+            face.abort();
+        message = "PASSKEY REQUIRED";
+    }
 
     readonly property bool busy: phase === "checking" || phase === "granted"
     readonly property bool fault: ["rejected", "lockout", "error"].includes(phase)
@@ -109,9 +131,10 @@ Scope {
 
     // one look at whoever is in front of the camera
     function look(): void {
-        if (!armed || !faceReady || phase === "granted" || face.active)
+        if (!armed || !faceReady || biometricsSpent || phase === "granted" || face.active)
             return;
         lookedAt = Date.now();
+        looks++;
         if (!face.start())
             Logger.warn("lock", "face check would not start");
     }
@@ -129,7 +152,7 @@ Scope {
     }
 
     function scan(): void {
-        if (!armed || phase === "granted" || finger.active)
+        if (!armed || biometricsSpent || phase === "granted" || finger.active)
             return;
         scanStarted = Date.now();
         if (!finger.start())
@@ -138,7 +161,7 @@ Scope {
 
     // a scan ended without a match: start the next one
     function scanEnded(why: string): void {
-        if (!armed)
+        if (!armed || biometricsSpent)
             return;
         if (Date.now() - scanStarted < 3000) {
             if (++duds >= 3) {
@@ -174,6 +197,8 @@ Scope {
         phase = "idle";
         message = "";
         faults = 0;
+        fingerMisses = 0;
+        looks = 0;
         sent = false;
         cool.stop();
     }
@@ -256,6 +281,7 @@ Scope {
             if (["idle", "rejected"].includes(root.phase) || (root.phase === "error" && miss)) {
                 root.message = message.toUpperCase();
                 if (miss) {
+                    root.fingerMisses++;
                     root.phase = "rejected";
                     root.faults++;
                     root.rejected();
@@ -342,9 +368,9 @@ Scope {
         onTriggered: {
             if (root.fault)
                 root.phase = "idle";
-            // a prompt keeps its question
+            // a prompt keeps its question, and spent biometrics their notice
             if (root.phase === "idle")
-                root.message = "";
+                root.message = root.biometricsSpent ? "PASSKEY REQUIRED" : "";
         }
     }
 }

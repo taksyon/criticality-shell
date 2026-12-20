@@ -1,3 +1,4 @@
+// modules/lock/LockSurface.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -70,8 +71,10 @@ WlSessionLockSurface {
     }
 
     Component.onCompleted: {
-        // a screen plugged in while locked shuts at once, with no gap
-        if (lockScreen.secure)
+        // a screen plugged in while locked shuts at once, with no gap, and
+        // so does every screen when the shell comes back up under a lock
+        // (a crash): the desktop mustn't show through the opening doors
+        if (lockScreen.secure || lockScreen.recovering)
             shut = want;
         ready = true;
         drive();

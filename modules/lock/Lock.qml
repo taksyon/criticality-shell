@@ -1,3 +1,4 @@
+// modules/lock/Lock.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -27,6 +28,12 @@ Scope {
     property bool secure: false
     // passkey accepted: the doors are opening, the lock releases after
     property bool unsealing: false
+    // sealing again after a restart under a locked session: no door stroke
+    property bool recovering: false
+    // asleep is waiting on the compositor's word that the lock is up
+    property bool sleepWaitsOnSecure: false
+    onSecureChanged: if (secure && sleepWaitsOnSecure)
+        releaseIfSecure()
     // the screen that gets the operator console, picked when locking
     property string consoleScreen: ""
     readonly property string hostName: hostFile.text().trim()
@@ -150,6 +157,7 @@ Scope {
             root.locked = false;
             root.secure = false;
             root.unsealing = false;
+            root.recovering = false;
             authenticator.reset();
         }
     }
@@ -188,7 +196,22 @@ Scope {
         id: letSleep
 
         interval: 2000
-        onTriggered: logind.releaseSleep()
+        onTriggered: root.releaseIfSecure()
+    }
+
+    // Sleep goes ahead only once Hyprland says the lock is up. Until then
+    // the delay inhibitor stays held; logind's own InhibitDelayMaxSec is
+    // the last word if the compositor never answers.
+    function releaseIfSecure(): void {
+        if (secure) {
+            sleepWaitsOnSecure = false;
+            letSleep.stop();
+            shown.stop();
+            logind.releaseSleep();
+        } else {
+            sleepWaitsOnSecure = true;
+            Logger.warn("lock", "sleep held: the lock isn't confirmed yet");
+        }
     }
     // a few frames, for the black over the shut doors to reach the screen
     // (set in doorsMet)
@@ -196,10 +219,7 @@ Scope {
         id: shown
 
         interval: 160
-        onTriggered: {
-            letSleep.stop();
-            logind.releaseSleep();
-        }
+        onTriggered: root.releaseIfSecure()
     }
 
     LogindSession {
@@ -220,6 +240,7 @@ Scope {
                 // only the backstop, should no surface ever say so
                 letSleep.restart();
             } else if (!sleeping) {
+                root.sleepWaitsOnSecure = false;
                 letSleep.stop();
                 root.holdSleep();
             } else {
@@ -268,8 +289,10 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    if (JSON.parse(text).locked === true)
+                    if (JSON.parse(text).locked === true) {
+                        root.recovering = true;
                         root.seal();
+                    }
                 } catch (e) {}
             }
         }

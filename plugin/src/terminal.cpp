@@ -1,3 +1,4 @@
+// plugin/src/terminal.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "terminal.h"
 
@@ -740,6 +741,15 @@ void Terminal::paste(const QString &text)
     QString t = text;
     t.replace(QLatin1String("\r\n"), QLatin1String("\r"));
     t.replace(QLatin1Char('\n'), QLatin1Char('\r'));
+    // Control characters other than tab and return are dropped: an ESC in
+    // the clipboard could end the paste brackets early (ESC[201~) and have
+    // the rest run as typed, and the C1 range holds the 8-bit CSI.
+    t.removeIf([](QChar c) {
+        const ushort u = c.unicode();
+        return (u < 0x20 && u != '\t' && u != '\r') || (u >= 0x7f && u <= 0x9f);
+    });
+    if (t.isEmpty())
+        return;
     // (the brackets only reach a program that asked for them)
     vterm_keyboard_start_paste(m_vt);
     write(t.toUtf8());
