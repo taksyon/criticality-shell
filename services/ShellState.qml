@@ -121,9 +121,10 @@ Singleton {
     signal closeRequested
     // Put away whatever is out and has the keyboard: the cheatsheet alone
     // if it is up (it lies over the rest), then the calendar alone if it
-    // is (the dashboard stays), else the panels, the tool rack, the
-    // screenshot preview. Whoever closes something counts it in
-    // `dismissed`, so dismiss() can say whether anything was.
+    // is (the dashboard stays), else the panels, the tool rack, an armed
+    // shutter (the preview is a window, closed as one). Whoever closes
+    // something counts it in `dismissed`, so dismiss() can say whether
+    // anything was.
     signal dismissRequested
     property int dismissed: 0
 

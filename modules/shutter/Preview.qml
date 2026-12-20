@@ -12,16 +12,19 @@ import qs.services
 import qs.components
 
 // The darkroom: a shot just taken, held up on a plate before anything is
-// done with it. Nothing is on disk yet (unless screenshot.autoSave is on);
+// done with it. A window like the shell's others (it floats, centred, on
+// the workspace it was taken on, and stays there), not an overlay. Nothing is on disk yet (unless screenshot.autoSave is on);
 // the shot sits in the runtime directory, in memory, until it's saved here
 // or the preview closes.
 //   C copy   S save   E edit   Enter copy and close
-//   Esc, or a click outside: close
+//   Esc, or the window closed: close
 //
 // E brings out the retouching desk: a tray of tools slides out of the
 // plate's left side and one of colours and weights out of its right, the
 // way the terminal's does from under the dashboard, and the shot can be
-// drawn on (Retouch, in the plugin). Copy and save then take the shot with
+// drawn on (Retouch, in the plugin). The tools stand in groups: picking
+// (select, crop, the colour picker), drawing, shapes, text, covering up,
+// and erasing with undo; the screen ruler's key is at the head of the tray. Copy and save then take the shot with
 // its marks. Shift+E hands it to screenshot.editor instead, if one is set
 // (none is by default).
 //
@@ -56,7 +59,8 @@ Scope {
     property string tool: "pen"
     // the one to go back to after the picker
     property string lastTool: "pen"
-    property int weight: 2
+    // fine to start with
+    property int weight: 1
     property bool fill: false
     // the colour in hand, and where the wheel stands (which a grey's hue
     // and black's saturation can't be read back from)
@@ -67,22 +71,37 @@ Scope {
     // the six kept colours, "#rrggbb" each; "" for a place not yet filled
     property var inks: ["", "", "", "", "", ""]
 
-    readonly property var tools: [
-        { name: "pen", icon: "draw", key: "P", tip: "Pen" },
-        { name: "line", icon: "horizontal_rule", key: "L", tip: "Line" },
-        { name: "arrow", icon: "north_east", key: "A", tip: "Arrow" },
-        { name: "rect", icon: "crop_square", key: "R", tip: "Rectangle" },
-        { name: "ellipse", icon: "circle", key: "O", tip: "Ellipse" },
-        { name: "text", icon: "title", key: "T", tip: "Text" },
-        { name: "marker", label: "number", icon: "counter_1", key: "N", tip: "Number" },
-        { name: "highlight", icon: "format_ink_highlighter", key: "H", tip: "Highlighter" },
-        { name: "blur", icon: "blur_on", key: "B", tip: "Blur" },
-        { name: "pixelate", icon: "grid_on", key: "M", tip: "Pixelate" },
-        { name: "spotlight", icon: "flashlight_on", key: "D", tip: "Spotlight" },
-        { name: "crop", icon: "crop", key: "X", tip: "Crop" },
-        { name: "select", icon: "arrow_selector_tool", key: "V", tip: "Select" },
-        { name: "picker", label: "pick colour", icon: "colorize", key: "I", tip: "Colour picker" }
+    // in the tray's groups, in order
+    readonly property var groups: [
+        { title: "PICK", tools: [
+            { name: "select", icon: "arrow_selector_tool", key: "V", tip: "Select" },
+            { name: "crop", icon: "crop", key: "X", tip: "Crop" },
+            { name: "picker", label: "pick colour", icon: "colorize", key: "I", tip: "Colour picker" }
+        ] },
+        { title: "DRAW", tools: [
+            { name: "pen", icon: "draw", key: "P", tip: "Pen" },
+            { name: "highlight", icon: "format_ink_highlighter", key: "H", tip: "Highlighter" },
+            { name: "line", icon: "horizontal_rule", key: "L", tip: "Line" },
+            { name: "arrow", icon: "north_east", key: "A", tip: "Arrow" }
+        ] },
+        { title: "SHAPE", tools: [
+            { name: "rect", icon: "crop_square", key: "R", tip: "Rectangle" },
+            { name: "ellipse", icon: "circle", key: "O", tip: "Ellipse" }
+        ] },
+        { title: "TEXT", tools: [
+            { name: "text", icon: "title", key: "T", tip: "Text" },
+            { name: "marker", label: "number", icon: "counter_1", key: "N", tip: "Number" }
+        ] },
+        { title: "COVER", tools: [
+            { name: "blur", icon: "blur_on", key: "B", tip: "Blur" },
+            { name: "pixelate", icon: "grid_on", key: "M", tip: "Pixelate" },
+            { name: "spotlight", icon: "flashlight_on", key: "D", tip: "Spotlight" }
+        ] },
+        { title: "ERASE", tools: [
+            { name: "eraser", icon: "ink_eraser", key: "W", tip: "Eraser: wipe marks off" }
+        ] }
     ]
+    readonly property var tools: groups.reduce((all, g) => all.concat(g.tools), [])
     // the scheme's colours, then paper and ink; keys 1 to 9 and 0
     readonly property var palette: [Colours.red, Colours.peach, Colours.yellow, Colours.green, Colours.teal, Colours.blue, Colours.mauve, Colours.pink, "#ffffff", "#000000"]
 
@@ -217,6 +236,11 @@ Scope {
         close();
     }
 
+    // the screen ruler, over everything (this window included)
+    function ruler(): void {
+        ShellState.toolRunRequested("ruler", 0);
+    }
+
     function tilde(p: string): string {
         const home = Quickshell.env("HOME");
         return home && p.startsWith(home + "/") ? "~" + p.slice(home.length) : p;
@@ -255,37 +279,32 @@ Scope {
     LazyLoader {
         active: root.showing
 
-        PanelWindow {
+        // A window of its own: on the workspace it was taken on, under
+        // other windows when they are raised over it. The shell's windows
+        // float, centred (criticality.lua). Its size has room for both
+        // trays out from the start, so bringing them out never resizes it.
+        FloatingWindow {
             id: win
 
             screen: root.screen
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            anchors {
-                left: true
-                right: true
-                top: true
-                bottom: true
-            }
-
-            WlrLayershell.namespace: "criticality-preview"
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            title: "Exposure"
+            color: Colours.crust
 
             readonly property real dpr: screen?.devicePixelRatio || 1
+            // the screen's room, which the shot is fitted to
+            readonly property real screenW: screen?.width ?? 1600
+            readonly property real screenH: screen?.height ?? 900
+            readonly property real margin: Tokens.s(16)
+            // the trays' room either side of the plate
+            readonly property real toolRoom: toolTray.width - rim
+            readonly property real inkRoom: inkTray.width - rim
 
-            // the room round it dims; a click there puts it away
-            Rectangle {
-                anchors.fill: parent
-                color: Colours.alpha(Colours.shadow, 0.55)
-            }
-            // (not with marks on the shot: they would go with it)
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onClicked: if (!root.editing && !root.edited)
-                    root.close()
-            }
+            implicitWidth: Math.ceil(toolRoom + plate.width + inkRoom + margin * 2)
+            implicitHeight: Math.ceil(plate.height + margin * 2)
+
+            // closed by the window manager (its close key): put away
+            onClosed: root.close()
+            Component.onCompleted: plate.forceActiveFocus()
 
             // ---- the retouching desk's trays ------------------------
             // Each is a plate of its own that slides out from under the
@@ -305,7 +324,7 @@ Scope {
             }
 
             // both the same height: that of whichever holds more
-            readonly property real trayAlong: Math.max(toolGrid.height + trayPad + toolActions.height, inkColumn.height) + trayPad * 2
+            readonly property real trayAlong: Math.max(toolColumn.height + trayPad + toolActions.height, inkColumn.height) + trayPad * 2
 
             // ---- what the key under the pointer is ------------------
             // (shown by `tip`, below, a moment after the pointer stops on
@@ -372,7 +391,7 @@ Scope {
                     cutEnd: Tokens.s(8)
                     notchAt: 0.8
                     along: win.trayAlong
-                    out: toolGrid.width + win.trayPad * 2 + win.rim
+                    out: toolColumn.width + win.trayPad * 2 + win.rim
                     accent: Colours.accent
 
                     MouseArea {
@@ -380,28 +399,84 @@ Scope {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                     }
 
-                    Grid {
-                        id: toolGrid
+                    // the ruler, then the tools in their groups: a legend
+                    // over each, its keys three to a row
+                    Column {
+                        id: toolColumn
+
+                        readonly property real keyWidth: Tokens.s(48)
+                        readonly property real gap: Tokens.s(6)
 
                         x: win.trayPad
                         y: toolTray.gusset + win.trayPad
-                        columns: 2
-                        spacing: Tokens.s(6)
+                        width: keyWidth * 3 + gap * 2
+                        spacing: Tokens.s(8)
+
+                        Key {
+                            id: rulerKey
+
+                            width: parent.width
+                            icon: "straighten"
+                            text: "RULER"
+                            iconSize: 16
+                            onClicked: root.ruler()
+                            onHoveredChanged: win.hint(rulerKey, "Measure the screen", "G", -1, hovered)
+                        }
 
                         Repeater {
-                            model: root.tools
+                            model: root.groups
 
-                            Key {
-                                id: toolKey
+                            Column {
+                                id: group
 
                                 required property var modelData
 
-                                icon: modelData.icon
-                                latch: true
-                                lit: root.tool === modelData.name
-                                lamp: Colours.accent
-                                onClicked: root.pick(modelData.name)
-                                onHoveredChanged: win.hint(toolKey, modelData.tip, modelData.key, -1, hovered)
+                                spacing: Tokens.s(4)
+
+                                // GROUP ─────
+                                Item {
+                                    width: toolColumn.width
+                                    height: legend.implicitHeight
+
+                                    Txt {
+                                        id: legend
+
+                                        text: group.modelData.title
+                                        label: true
+                                        color: Colours.engraving
+                                        font.pixelSize: Tokens.font.tiny
+                                    }
+                                    Rectangle {
+                                        anchors.left: legend.right
+                                        anchors.leftMargin: Tokens.s(6)
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: legend.verticalCenter
+                                        height: 1
+                                        color: Colours.edge
+                                    }
+                                }
+                                Grid {
+                                    columns: 3
+                                    spacing: toolColumn.gap
+
+                                    Repeater {
+                                        model: group.modelData.tools
+
+                                        Key {
+                                            id: toolKey
+
+                                            required property var modelData
+
+                                            width: toolColumn.keyWidth
+                                            icon: modelData.icon
+                                            latch: true
+                                            lit: root.tool === modelData.name
+                                            lamp: Colours.accent
+                                            onClicked: root.pick(modelData.name)
+                                            onHoveredChanged: win.hint(toolKey, modelData.tip, modelData.key, -1, hovered)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -412,7 +487,7 @@ Scope {
 
                         x: win.trayPad
                         y: toolTray.gusset + win.trayAlong - win.trayPad - height
-                        width: toolGrid.width
+                        width: toolColumn.width
                         spacing: Tokens.s(6)
 
                         Row {
@@ -801,21 +876,25 @@ Scope {
                 readonly property size pixels: root.touched && retouch.imageSize.width > 0 ? retouch.imageSize : shot.sourceSize
                 readonly property real natW: pixels.width / win.dpr
                 readonly property real natH: pixels.height / win.dpr
-                readonly property real fit: natW > 0 && natH > 0 ? Math.min(1, win.width * 0.66 / natW, win.height * 0.6 / natH) : 1
+                readonly property real fit: natW > 0 && natH > 0 ? Math.min(1, win.screenW * 0.6 / natW, win.screenH * 0.6 / natH) : 1
                 readonly property real shotW: Math.max(1, Math.round(natW * fit))
                 readonly property real shotH: Math.max(1, Math.round(natH * fit))
 
-                anchors.centerIn: parent
+                // centred in the window (with room for the trays), should
+                // it be bigger than it asked for (tiled)
+                x: Math.round(Math.max(win.margin, (win.width - win.toolRoom - width - win.inkRoom) / 2) + win.toolRoom)
+                y: Math.round(Math.max(win.margin, (win.height - height) / 2))
                 // everything on it but the shot
                 readonly property real chrome: header.height + keyRow.height + hints.height + pad * 2 - Tokens.s(4) + Tokens.s(12) * 2 + Tokens.s(18) + 2
 
                 // The desk's least width grows with the UI only as far as the
                 // screen leaves room for a tray either side: the UI's cap
                 // allows for the dashboard, which is narrower than this.
-                readonly property real deskRoom: win.width - toolTray.width - inkTray.width + win.rim * 2 - pad * 2 - Tokens.s(8) * 2
+                readonly property real deskRoom: win.screenW * 0.9 - toolTray.width - inkTray.width + win.rim * 2 - pad * 2 - Tokens.s(8) * 2
                 readonly property real deskWidth: Math.min(Tokens.s(880), Math.max(880, deskRoom))
 
-                width: Math.max(stage.width, keyRow.implicitWidth, root.editing ? deskWidth : Tokens.s(460)) + pad * 2
+                // always the desk's width: the window never resizes for it
+                width: Math.max(stage.width, keyRow.implicitWidth, deskWidth) + pad * 2
                 height: chrome + stage.height
                 focus: true
 
@@ -865,6 +944,8 @@ Scope {
                             root.desk.remove();
                         else if (k === Qt.Key_F)
                             root.fill = !root.fill;
+                        else if (k === Qt.Key_G)
+                            root.ruler();
                         else if (k === Qt.Key_BracketLeft)
                             root.weight = Math.max(1, root.weight - 1);
                         else if (k === Qt.Key_BracketRight)
@@ -949,7 +1030,7 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: header.y + header.height + Tokens.s(12)
                     width: Math.max(plate.shotW, Tokens.s(160))
-                    height: Math.max(plate.shotH, root.editing ? toolTray.height + win.trayDrop + Tokens.s(14) - plate.chrome : Tokens.s(90))
+                    height: Math.max(plate.shotH, toolTray.height + win.trayDrop + Tokens.s(14) - plate.chrome)
                 }
                 Item {
                     id: frame
@@ -1081,7 +1162,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? root.tools.slice(0, 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\n" + root.tools.slice(7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\nF FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? root.tools.slice(0, 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\n" + root.tools.slice(7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

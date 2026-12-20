@@ -238,7 +238,7 @@ Item {
 
             x: 1
             // its frame side stays on the frame edge; the rest slides out
-            y: root.fromTop ? 1 - root.bodyHeight * (1 - root.reveal) : root.frameEdge - root.bodyHeight * root.reveal - clipper.y
+            y: root.fromTop ? 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) : root.frameEdge - root.bodyHeight * root.reveal - clipper.y
             width: root.bodyWidth + root.gusset * 2
             height: root.bodyHeight
 

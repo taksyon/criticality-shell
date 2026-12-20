@@ -748,10 +748,12 @@ PanelWindow {
         id: launcher
 
         anchors.fill: parent
-        underBar: win.barSide === "bottom"
-        // in the bottom-left corner, by the bar's launch key, rather than
-        // centred (the apparatus rack's corner: the rack is its tab there)
-        atCorner: win.barSide === "bottom"
+        // in the left corner by the bar's launch key along a top or bottom
+        // bar, rather than centred (the apparatus rack's corner: the rack
+        // is its tab there); down out of the top under a top bar
+        atCorner: win.barHorizontal
+        fromTop: win.barSide === "top"
+        underBar: win.barSide === (fromTop ? "top" : "bottom")
         slotless: win.barHorizontal
         onIsOpenChanged: if (isOpen || win.focused)
             ShellState.launcherOpen = isOpen
@@ -820,8 +822,11 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        // below the gauges' drawer, clear of its plate and hover strip
+        // below the gauges' drawer, clear of its plate and hover strip;
+        // along a bottom bar, in the top frame near the left corner
         handleY: osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
+        atTop: win.barSide === "bottom"
+        slotX: win.leftEdge + Tokens.border.rounding + Tokens.s(40)
     }
 
     // the timer and stopwatch: their slot under the calculator's
@@ -834,6 +839,8 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         handleY: calc.handle.y + calc.handle.height + Tokens.s(10)
+        atTop: calc.atTop
+        slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
     }
 
     // over the drawers: it comes off the dashboard
@@ -950,9 +957,9 @@ PanelWindow {
         width: launcher.hitbox.width
         height: launcher.hitbox.height
         visible: launcher.hitbox.visible
-        direction: "down"
+        direction: launcher.fromTop ? "up" : "down"
         distance: Tokens.s(60)
-        armed: launcher.listAtTop
+        armed: launcher.fromTop || launcher.listAtTop
         onSwiped: launcher.close(true)
     }
 
@@ -1019,12 +1026,12 @@ PanelWindow {
         onSwiped: log.close()
     }
     TouchSwipe {
-        x: calc.handle.x - width + calc.handle.width
+        x: calc.atTop ? calc.handle.x : calc.handle.x - width + calc.handle.width
         y: calc.handle.y
-        width: Math.max(calc.handle.width, Tokens.s(12))
-        height: calc.handle.height
+        width: calc.atTop ? calc.handle.width : Math.max(calc.handle.width, Tokens.s(12))
+        height: calc.atTop ? Math.max(calc.handle.height, Tokens.s(12)) : calc.handle.height
         visible: calc.handle.width > 0
-        direction: "left"
+        direction: calc.atTop ? "down" : "left"
         onSwiped: if (!calc.isOpen)
             ShellState.calcRequested(false)
     }
@@ -1034,17 +1041,17 @@ PanelWindow {
         width: calc.hitbox.width
         height: calc.hitbox.height
         visible: calc.hitbox.visible
-        direction: "right"
+        direction: calc.atTop ? "up" : "right"
         distance: Tokens.s(60)
         onSwiped: calc.close(true)
     }
     TouchSwipe {
-        x: chrono.handle.x - width + chrono.handle.width
+        x: chrono.atTop ? chrono.handle.x : chrono.handle.x - width + chrono.handle.width
         y: chrono.handle.y
-        width: Math.max(chrono.handle.width, Tokens.s(12))
-        height: chrono.handle.height
+        width: chrono.atTop ? chrono.handle.width : Math.max(chrono.handle.width, Tokens.s(12))
+        height: chrono.atTop ? Math.max(chrono.handle.height, Tokens.s(12)) : chrono.handle.height
         visible: chrono.handle.width > 0
-        direction: "left"
+        direction: chrono.atTop ? "down" : "left"
         onSwiped: if (!chrono.isOpen)
             ShellState.chronoRequested(false, "")
     }
@@ -1054,7 +1061,7 @@ PanelWindow {
         width: chrono.hitbox.width
         height: chrono.hitbox.height
         visible: chrono.hitbox.visible
-        direction: "right"
+        direction: chrono.atTop ? "up" : "right"
         distance: Tokens.s(60)
         onSwiped: chrono.close(true)
     }

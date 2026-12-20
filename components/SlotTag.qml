@@ -3,7 +3,8 @@ import QtQuick
 import qs.config
 import qs.services
 
-// A tiny plate out of the right frame beside a FrameSlot, with a symbol for
+// A tiny plate out of the right frame beside a FrameSlot (down out of the
+// top frame under one lying `across` it), with a symbol for
 // what the slot opens: out while the pointer is on the slot, silently.
 // Give its geometry to the frame's `openings`, as for any plate.
 Item {
@@ -24,20 +25,23 @@ Item {
         Anim { duration: Tokens.anim.fast }
     }
 
-    x: slot.x + 1 - width
-    y: Math.round(slot.y + slot.height / 2 - height / 2)
-    width: (out + 1) * reveal
-    height: along + gusset * 2
+    readonly property bool down: slot.across
+
+    x: down ? Math.round(slot.x + slot.width / 2 - width / 2) : slot.x + 1 - width
+    y: down ? slot.y + slot.height - 1 : Math.round(slot.y + slot.height / 2 - height / 2)
+    width: down ? along + gusset * 2 : (out + 1) * reveal
+    height: down ? (out + 1) * reveal : along + gusset * 2
     clip: true
     visible: reveal > 0
 
     Item {
-        x: root.width - root.out
-        width: root.out
-        height: parent.height
+        x: root.down ? 0 : root.width - root.out
+        y: root.down ? root.height - root.out : 0
+        width: root.down ? parent.width : root.out
+        height: root.down ? root.out : parent.height
 
         MachinedPlate {
-            edge: "right"
+            edge: root.down ? "top" : "right"
             along: root.along
             out: root.out
             gusset: root.gusset

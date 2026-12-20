@@ -420,7 +420,7 @@ bool Retouch::recognise()
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
-    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker"};
+    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
@@ -457,7 +457,7 @@ void Retouch::setTool(const QString &tool)
         return;
     commit();
     m_hold.stop();
-    m_drawing = m_moving = m_picking = false;
+    m_drawing = m_moving = m_picking = m_erasing = false;
     m_resizing = NoHandle;
     select(-1);
     m_tool = tool;
@@ -742,6 +742,7 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
     case Crop:
     case Select:
     case Picker:
+    case Eraser:
     case None:
         break;
     }
@@ -965,6 +966,24 @@ void Retouch::select(int index)
     update();
 }
 
+void Retouch::eraseAt(const QPointF &at)
+{
+    // as much room as the select tool gives, and the eraser's own width
+    const qreal room = 5 * m_density + lineWidth();
+    for (int i = int(m_marks.size()) - 1; i >= 0; --i) {
+        if (m_marks[i].kind == Crop || !hits(m_marks[i], at, room))
+            continue;
+        // the whole drag goes back with one undo
+        if (!m_erased)
+            checkpoint();
+        m_erased = true;
+        m_marks.removeAt(i);
+        rebuild();
+        update();
+        return;
+    }
+}
+
 void Retouch::checkpoint()
 {
     m_past.append(m_marks);
@@ -1185,6 +1204,13 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         pickAt(at);
         return;
     }
+    if (kind == Eraser) {
+        select(-1);
+        m_erasing = true;
+        m_erased = false;
+        eraseAt(at);
+        return;
+    }
     if (kind == Select) {
         m_resizing = NoHandle;
         m_moving = m_moved = false;
@@ -1235,6 +1261,10 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
 {
     if (m_picking) {
         pickAt(toImage(x, y));
+        return;
+    }
+    if (m_erasing) {
+        eraseAt(toImage(x, y));
         return;
     }
     if (m_resizing != NoHandle && m_selected >= 0) {
@@ -1316,6 +1346,13 @@ void Retouch::release(qreal x, qreal y, bool constrain)
     if (m_picking) {
         m_picking = false;
         Q_EMIT pickEnded();
+        return;
+    }
+    if (m_erasing) {
+        eraseAt(toImage(x, y));
+        m_erasing = false;
+        if (m_erased)
+            bump();
         return;
     }
     if (m_resizing != NoHandle) {

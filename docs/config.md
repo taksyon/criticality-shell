@@ -125,7 +125,7 @@ The bar down the left (or right) side of the screen.
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
-| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right; the dashboard at the top. Under a bottom bar the launcher comes up at the bottom left (the `launcher` entry puts a key for it on the bar), the apparatus rack becomes the launcher's APPARATUS tab, and the control panel comes down from the top right. Hover strips on the bar's edge lie along its inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. |
+| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right; the dashboard at the top. Along a top or bottom bar the launcher sits in the left corner, joined to the left frame (the `launcher` entry puts a key for it on the bar). Under a bottom bar the apparatus rack becomes the launcher's APPARATUS tab, the control panel comes down from the top right, and the calculator and timer slots move to the top frame near the left corner. Hover strips on the bar's edge lie along its inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. |
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
@@ -288,8 +288,8 @@ out of the right side of the frame when a level changes.
 
 ## launcher
 
-The app launcher, which rises from the bottom edge (at the left under a
-bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
+The app launcher, which rises from the bottom edge (in the left corner
+along a top or bottom bar, coming down from under a top one). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
 
 | Key | Default | What it does |
 |---|---|---|

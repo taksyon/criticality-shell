@@ -26,7 +26,13 @@ On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
 right: the workspace cells in a row with the rail along the screen edge,
 the active window's name and title right after them, the tray, lamps,
 clock and SCRAM at the end. Popouts drop down from a top bar and rise from
-a bottom one. The dashboard comes down from under a top bar. Under a bottom
+a bottom one, over the item that opened them; near either end of the
+screen one fits into that corner instead, flush with the side frame and
+braced into it. The window panel lines up with the end of the workspaces. The dashboard comes down from under a top bar. Along a top or
+bottom bar the launcher sits in the left corner, joined to the left frame
+as well as the bar's edge, and comes out from under the bar (down from a
+top one). Under a bottom bar the calculator's and timer's slots move to the
+top frame near the left corner, and their plates come down from there. Under a bottom
 bar the launcher comes up in the bottom-left corner instead of the middle
 (put `launcher` first in `bar.entries` for a key beside it; along a top or
 bottom bar it has no slot or hover strip in the frame, so the key, its
@@ -1583,7 +1589,8 @@ or suspend, shut down, or nothing); plugging in calls it off.
 ## Calculator
 
 A keypad on a small plate out of the right side of the frame, below the
-volume and brightness gauges: click the lit slot there, press the
+volume and brightness gauges (down out of the top frame near the left
+corner, along a bottom bar): click the lit slot there, press the
 calculator key (the global shortcut `criticality:calculator`) or run
 `crit-shell ipc call calc toggle`. `bc -l` does the sums, so anything it
 understands can be typed as well as keyed: brackets, `2^64`, `sqrt(2)`,
@@ -1669,7 +1676,7 @@ install the font, or the grapher falls back to a slanted serif).
 ## Timer and stopwatch
 
 A plate out of the right side of the frame, from a lit slot below the
-calculator's: click the slot, use the tool rack's TIMER or STOPWATCH key
+calculator's (beside it in the top frame, along a bottom bar): click the slot, use the tool rack's TIMER or STOPWATCH key
 (`:timer`, `:stopwatch` in the launcher), the global shortcuts
 `criticality:timer` and `criticality:stopwatch` (no keys by default), or
 `crit-shell ipc call timer toggle`. The hourglass and stopwatch keys in its
@@ -2375,13 +2382,18 @@ sighted. Esc, a right click or the shortcut again puts the shutter away.
 The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
 as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
-Enter copies and closes, Esc or a click outside closes. Until you save it the
+Enter copies and closes, Esc closes. The preview is a window like the
+shell's others: it floats, centred, on the workspace the shot was taken on
+and stays there when you switch away; your close-window key closes it too.
+Until you save it the
 shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.
 
 **The retouching desk.** With **E** (or the EDIT key) two trays slide out of
 the preview's sides: tools, undo, redo and CLEAR on the left; colours, line
-weight and FILL on the right. Draw on the shot with the pointer; copy and save
+weight (fine to start with) and FILL on the right. The tools stand in groups:
+PICK, DRAW, SHAPE, TEXT, COVER and ERASE, under a RULER key (**G**) that lays
+the screen ruler over everything to measure. Draw on the shot with the pointer; copy and save
 then take the shot with its marks, at full size. E or Esc puts the trays away
 (the marks stay), Esc again closes. Rest the pointer on a key and its name and
 shortcut come up beside the tray.
@@ -2391,6 +2403,7 @@ shortcut come up beside the tray.
 | `P` | pen | freehand; held still at the end, it becomes the shape it was drawn as (below) |
 | `L` | line | straight; Shift turns it in 15° steps |
 | `A` | arrow | the head at the end you drag to |
+| `W` | eraser | drag over marks to take them off (never the shot or a crop); Ctrl+Z puts back the whole stroke |
 | `R` | rectangle | Shift: a square; `F` fills it |
 | `O` | ellipse | Shift: a circle; `F` fills it |
 | `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it) |

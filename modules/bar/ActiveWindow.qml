@@ -34,6 +34,10 @@ Item {
     required property HyprlandMonitor monitor
     required property Item popouts
     readonly property string popoutName: "window"
+    // lying along the bar, the panel lines up its left edge with the end of
+    // the entry before this one (the workspaces): the bar's gap back
+    readonly property string popoutAlign: horizontal ? "start" : ""
+    readonly property real popoutLead: horizontal ? (parent?.parent?.columnSpacing ?? 0) : 0
     readonly property bool shown: Hypr.available
     property bool wide: false
     // the details open on a click, not on hover (from the bar)
@@ -162,7 +166,7 @@ Item {
 
             enabled: root.horizontal
             onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, row)
+                root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, root)
         }
 
         Rectangle {
@@ -212,7 +216,7 @@ Item {
         onTapped: if (root.popouts.current === root.popoutName)
             root.popouts.close(true)
         else
-            root.popouts.openPinned(root.popoutName, root.horizontal ? row : flat)
+            root.popouts.openPinned(root.popoutName, root.horizontal ? root : flat)
     }
 
     Item {

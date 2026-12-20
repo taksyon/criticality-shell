@@ -30,6 +30,10 @@ Item {
     // in the frame's corner: joined to the adjoining frame edge at its
     // start (the top, for a side plate) as well. See Geom.plate().
     property bool corner: false
+    // run the other way along the frame edge: its start (and so a
+    // `corner`) at the right of a top or bottom plate, the bottom of a
+    // side one
+    property bool reversed: false
 
     readonly property bool horizontal: edge === "top" || edge === "bottom"
     readonly property var geo: Geom.plate(horizontal ? "top" : "left", along, out, {
@@ -55,8 +59,8 @@ Item {
         transform: Scale {
             origin.x: root.width / 2
             origin.y: root.height / 2
-            xScale: root.edge === "right" ? -1 : 1
-            yScale: root.edge === "bottom" ? -1 : 1
+            xScale: (root.edge === "right") !== (root.horizontal && root.reversed) ? -1 : 1
+            yScale: (root.edge === "bottom") !== (!root.horizontal && root.reversed) ? -1 : 1
         }
 
         // the plate: black at the frame, a dull sheen at the far edge

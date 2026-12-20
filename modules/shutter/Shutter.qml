@@ -159,11 +159,12 @@ Scope {
     Connections {
         target: ShellState
 
+        // (not the preview: it is a window, closed as one, and may be on
+        // another workspace than the window being closed)
         function onDismissRequested(): void {
-            if (!root.armed && !preview.showing)
+            if (!root.armed)
                 return;
             root.disarm();
-            preview.close();
             ShellState.dismissed++;
         }
 

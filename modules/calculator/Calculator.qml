@@ -41,6 +41,10 @@ Item {
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: width - thickness
+    // In the top frame instead (along a bottom bar): its slot lies along
+    // the top frame at `slotX`, and the plate comes down out of it.
+    property bool atTop: false
+    property real slotX: thickness
 
     readonly property real keyWidth: Tokens.s(52)
     readonly property real keyHeight: Tokens.s(38)
@@ -63,6 +67,12 @@ Item {
     readonly property real bodyHeight: content.implicitHeight + gap * 2
     // level with its slot, as far as the frame allows
     readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
+    // across, out of the top: under its slot, as far as the frame allows
+    readonly property real plateX: inCorner ? thickness : Math.min(width - thickness - Tokens.s(8) - bodyWidth - gusset * 2, handle.x + handle.width / 2 - bodyWidth / 2 - gusset)
+    // pushed into the top-left corner: joined to the left frame as well
+    // (MachinedPlate's corner), braced into it below
+    readonly property bool inCorner: atTop && handle.x + handle.width / 2 - bodyWidth / 2 - gusset < thickness + Tokens.s(40)
+    readonly property real brace: inCorner ? gusset : 0
 
     // what is being keyed in, as shown (× ÷ − for * / -)
     property string entry: ""
@@ -269,26 +279,27 @@ Item {
         soundOut: "panel-out"
         soundIn: "panel-in"
         kick: kick
-        axis: "x"
-        outward: -1
+        axis: root.atTop ? "y" : "x"
+        outward: root.atTop ? 1 : -1
     }
 
     Item {
         id: clipper
 
-        x: root.frameEdge + 1 - width
-        y: root.plateY
-        width: (root.bodyWidth + 2) * root.reveal
-        height: root.bodyHeight + root.gusset * 2
+        x: root.atTop ? root.plateX : root.frameEdge + 1 - width
+        y: root.atTop ? root.thickness - 1 : root.plateY
+        width: root.atTop ? root.bodyWidth + root.gusset * (root.inCorner ? 1 : 2) : (root.bodyWidth + 2) * root.reveal
+        height: root.atTop ? (root.bodyHeight + root.brace + 2) * root.reveal : root.bodyHeight + root.gusset * 2
         clip: true
         visible: root.reveal > 0
 
         Item {
             id: drawer
 
-            x: root.frameEdge - root.bodyWidth * root.reveal - clipper.x
-            width: root.bodyWidth
-            height: parent.height
+            x: root.atTop ? 0 : root.frameEdge - root.bodyWidth * root.reveal - clipper.x
+            y: root.atTop ? 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) : 0
+            width: root.atTop ? parent.width : root.bodyWidth
+            height: root.atTop ? root.bodyHeight + root.brace : parent.height
 
             transform: Translate {
                 id: kick
@@ -299,16 +310,27 @@ Item {
             Rectangle {
                 visible: Colours.panelOpacity >= 1
                 z: 10
-                x: root.frameEdge - clipper.x - drawer.x - kick.x
-                width: 1
+                x: root.atTop ? 0 : root.frameEdge - clipper.x - drawer.x - kick.x
+                y: root.atTop ? -drawer.y - kick.y : 0
+                width: root.atTop ? parent.width : 1
+                height: root.atTop ? 1 : parent.height
+                color: Colours.frame
+            }
+
+            // the left frame's hairline, where a corner plate joins it
+            Rectangle {
+                visible: root.inCorner && Colours.panelOpacity >= 1
+                x: -1
+                width: 1.5
                 height: parent.height
                 color: Colours.frame
             }
 
             MachinedPlate {
-                edge: "right"
-                along: root.bodyHeight
-                out: root.bodyWidth
+                edge: root.atTop ? "top" : "right"
+                corner: root.inCorner
+                along: root.atTop ? root.bodyWidth : root.bodyHeight
+                out: root.atTop ? root.bodyHeight : root.bodyWidth
                 gusset: root.gusset
                 cutStart: Tokens.s(18)
                 cutEnd: Tokens.s(10)
@@ -325,8 +347,8 @@ Item {
             Column {
                 id: content
 
-                x: root.gap
-                y: root.gusset + root.gap
+                x: root.atTop ? (root.inCorner ? 0 : root.gusset) + root.gap : root.gap
+                y: root.atTop ? root.gap : root.gusset + root.gap
                 width: root.bodyWidth - root.gap * 2
                 spacing: Tokens.s(10)
 
@@ -530,13 +552,14 @@ Item {
         }
     }
 
-    // the slot in the right frame that brings it out
+    // the slot in the right frame (or the top) that brings it out
     FrameSlot {
         id: handle
 
-        x: root.width - width
-        y: Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
+        x: root.atTop ? root.slotX : root.width - width
+        y: root.atTop ? 0 : Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
+        across: root.atTop
         on: Config.calculator.enabled && Config.calculator.handle && root.thickness > 2
         lamp: Colours.coolant
         lit: root.isOpen

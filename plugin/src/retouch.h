@@ -40,6 +40,8 @@
 //              colour or weight is given to it
 //   picker     the colour under the pointer, sent out as picked(); it
 //              draws nothing
+//   eraser     takes off every mark the pointer passes over (not a crop,
+//              and never the picture itself); one drag is one undo
 //
 // Marks are kept as a list, in the picture's own pixels, so undo and redo
 // are exact and save() writes the picture at full size whatever size it is
@@ -154,7 +156,7 @@ protected:
     void hoverMoveEvent(QHoverEvent *event) override;
 
 private:
-    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, None };
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, None };
     // a handle of the mark picked up: the sides of its box it moves, or
     // an end of a line
     enum Handle { NoHandle = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, First = 16, Last = 32 };
@@ -198,6 +200,8 @@ private:
     int handleAt(qreal x, qreal y) const;
     Mark resized(const Mark &from, const QRectF &box, int handle, const QPointF &by, const QPointF &at, bool constrain) const;
     void pickAt(const QPointF &at);
+    // the eraser: the topmost mark under it off
+    void eraseAt(const QPointF &at);
     void select(int index);
     void bump();
     void setTyping(bool typing);
@@ -236,6 +240,8 @@ private:
     Mark m_origin;             // the mark as it was when it was taken
     QRectF m_originBox;
     bool m_picking = false;
+    bool m_erasing = false;
+    bool m_erased = false; // this drag of the eraser has taken one off
     int m_cursor = -1;
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;

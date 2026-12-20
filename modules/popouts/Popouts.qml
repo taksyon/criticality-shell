@@ -245,11 +245,38 @@ Item {
         enabled: root.reveal > 0.99
         Anim { duration: Tokens.anim.normal }
     }
-    // a horizontal bar's: along it, centred on the item
+    // A horizontal bar's: along it, centred on the item, or from its left
+    // edge when the item asks (`popoutAlign: "start"`, the window legend;
+    // `popoutLead` px further back, to the entry before it).
+    // One that would come within `snap` of either end of the screen sits
+    // in that corner instead (`corner`), joined to the side frame as well
+    // as the bar's: flush with it, a pixel into it, and braced up (down,
+    // from a top bar) along it with a gusset, as the event log is in its
+    // corner.
+    readonly property real anchorLeft: {
+        if (!anchorItem)
+            return width / 2;
+        anchorItem.x;
+        anchorItem.width;
+        return anchorItem.mapToItem(root, -(anchorItem.popoutLead ?? 0), 0).x;
+    }
+    readonly property real wantX: anchorItem?.popoutAlign === "start" ? anchorLeft : anchorX - bodyWidth / 2
+    readonly property real snap: Tokens.s(120)
+    readonly property string corner: !horizontal ? "" : wantX + bodyWidth > width - thickness - snap ? "right" : wantX < thickness + snap ? "left" : ""
+    // the plate's lengths before and after the body (its gussets), and how
+    // far a corner's brace runs along the side frame past the body
+    readonly property real leadPad: corner === "left" ? 0 : rounding
+    readonly property real tailPad: corner === "right" ? 0 : rounding
+    readonly property real rise: corner !== "" ? rounding : 0
+    readonly property real plateLength: bodyWidth + leadPad + tailPad
     readonly property real bodyX: {
+        if (corner === "right")
+            return width - thickness + 1 - bodyWidth;
+        if (corner === "left")
+            return thickness - 1;
         const left = thickness + rounding;
         const right = width - thickness - rounding - bodyWidth;
-        return Math.round(Math.max(left, Math.min(right, anchorX - bodyWidth / 2)));
+        return Math.round(Math.max(left, Math.min(right, wantX)));
     }
     property real animatedX: bodyX
 
@@ -267,8 +294,8 @@ Item {
 
         x: root.horizontal ? clipper.x + drawer.x : root.barRight ? clipper.x + clipper.width - width : clipper.x
         y: !root.horizontal ? clipper.y : root.barBottom ? clipper.y + clipper.height - height : clipper.y
-        width: root.horizontal ? root.bodyWidth + root.rounding * 2 : (root.bodyWidth + 2) * root.shown
-        height: root.horizontal ? (root.bodyHeight + 2) * root.shown : clipper.height
+        width: root.horizontal ? root.plateLength : (root.bodyWidth + 2) * root.shown
+        height: root.horizontal ? (root.bodyHeight + root.rise + 2) * root.shown : clipper.height
     }
     Item {
         id: overhangBox
@@ -277,19 +304,19 @@ Item {
         // from a right one; from a horizontal bar, to the wider side
         readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && (!root.trayLeft || root.overhang.x < 0)
 
-        x: clipper.x + drawer.x + (root.horizontal ? root.rounding : 0) + root.gap + root.overhang.x
-        y: clipper.y + drawer.y + (root.horizontal ? 0 : root.rounding) + root.gap + root.overhang.y
+        x: clipper.x + drawer.x + (root.horizontal ? root.leadPad : 0) + root.gap + root.overhang.x
+        y: clipper.y + drawer.y + (root.horizontal ? (root.barBottom ? root.rise : 0) : root.rounding) + root.gap + root.overhang.y
         width: out ? root.overhang.width : 0
         height: out ? root.overhang.height : 0
     }
     Item {
         id: clipper
 
-        x: root.horizontal ? root.animatedX - root.rounding - (root.trayLeft ? root.trayExtra : 0) : root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
+        x: root.horizontal ? root.animatedX - root.leadPad - (root.trayLeft ? root.trayExtra : 0) : root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
         y: !root.horizontal ? root.animatedY - root.rounding : root.barBottom ? root.height - root.barWidth + 1 - height : root.barWidth - 1
         // (wider by what the panel ejects past the plate)
-        width: root.horizontal ? root.bodyWidth + root.rounding * 2 + root.trayExtra : (root.bodyWidth + 2) * root.shown + root.trayExtra
-        height: root.horizontal ? (root.bodyHeight + 2) * root.shown : root.bodyHeight + root.rounding * 2
+        width: root.horizontal ? root.plateLength + root.trayExtra : (root.bodyWidth + 2) * root.shown + root.trayExtra
+        height: root.horizontal ? (root.bodyHeight + root.rise + 2) * root.shown : root.bodyHeight + root.rounding * 2
         clip: true
         visible: root.reveal > 0
 
@@ -308,9 +335,9 @@ Item {
             id: drawer
 
             x: root.horizontal ? (root.trayLeft ? root.trayExtra : 0) : root.barRight ? clipper.width - 1 - root.bodyWidth * root.shown : 1 - root.bodyWidth * (1 - root.shown)
-            y: !root.horizontal ? 0 : root.barBottom ? clipper.height - 1 - root.bodyHeight * root.shown : 1 - root.bodyHeight * (1 - root.shown)
-            width: root.horizontal ? root.bodyWidth + root.rounding * 2 : root.bodyWidth
-            height: root.horizontal ? root.bodyHeight : parent.height
+            y: !root.horizontal ? 0 : root.barBottom ? clipper.height - 1 - (root.bodyHeight + root.rise) * root.shown : 1 - (root.bodyHeight + root.rise) * (1 - root.shown)
+            width: root.horizontal ? root.plateLength : root.bodyWidth
+            height: root.horizontal ? root.bodyHeight + root.rise : parent.height
 
             transform: Translate {
                 id: kick
@@ -322,7 +349,7 @@ Item {
             Rectangle {
                 visible: Colours.panelOpacity >= 1
                 x: root.horizontal ? 0 : root.barRight ? root.bodyWidth - 0.5 : -1
-                y: !root.horizontal ? 0 : root.barBottom ? root.bodyHeight - 0.5 : -1
+                y: !root.horizontal ? 0 : root.barBottom ? root.bodyHeight + root.rise - 0.5 : -1
                 width: root.horizontal ? parent.width : 1.5
                 height: root.horizontal ? 1.5 : parent.height
                 color: Colours.frame
@@ -333,6 +360,8 @@ Item {
                 along: root.horizontal ? root.bodyWidth : root.bodyHeight
                 out: root.horizontal ? root.bodyHeight : root.bodyWidth
                 gusset: root.rounding
+                corner: root.corner !== ""
+                reversed: root.corner === "right"
                 accent: loader.item?.accent ?? Colours.accent
             }
 
@@ -345,10 +374,10 @@ Item {
 
                 z: 100
 
-                x: root.horizontal ? root.rounding : 0
-                y: root.horizontal ? 0 : root.rounding
+                x: root.horizontal ? root.leadPad : 0
+                y: root.horizontal ? (root.barBottom ? root.rise : 0) : root.rounding
                 width: root.horizontal ? root.bodyWidth : parent.width
-                height: root.horizontal ? parent.height : parent.height - root.rounding * 2
+                height: root.horizontal ? root.bodyHeight : parent.height - root.rounding * 2
             }
             Item {
                 parent: glitchHost
@@ -384,8 +413,8 @@ Item {
                     target: scroller
                 }
 
-                x: root.horizontal ? root.rounding + root.gap : root.gap
-                y: root.horizontal ? root.gap : root.rounding + root.gap
+                x: root.horizontal ? root.leadPad + root.gap : root.gap
+                y: root.horizontal ? (root.barBottom ? root.rise : 0) + root.gap : root.rounding + root.gap
                 width: root.contentWidth
                 height: root.bodyHeight - root.gap * 2
                 contentWidth: root.contentWidth

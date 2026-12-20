@@ -100,15 +100,22 @@ Item {
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
-    // in the bottom-left corner (the apparatus rack's place) under a
-    // bottom bar
+    // In the frame's left corner along a top or bottom bar: the plate
+    // joined to the left frame as well as the bar's edge (no gusset there,
+    // one bracing it into the left frame above or below instead)
     property bool atCorner: false
+    // driven down out of the top frame (under a top bar) rather than up
+    // out of the bottom
+    property bool fromTop: false
+    // the gusset bracing a corner plate into the left frame: so much more
+    // plate across the edge it comes out of
+    readonly property real brace: atCorner ? gusset : 0
     // no slot in the frame and no hover strip: along a top or bottom bar
     // (the bar's launch key, the shortcut and the edge swipe bring it up)
     property bool slotless: false
     // centred on the screen, not on the room right of the bar; kept clear
     // of the bar should the screen be too narrow for that
-    readonly property real centreX: Math.round(atCorner ? leftEdge + gusset + Tokens.s(28) + bodyWidth / 2 : Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
+    readonly property real centreX: Math.round(atCorner ? leftEdge + bodyWidth / 2 : Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0
@@ -799,7 +806,7 @@ Item {
         stroke: Tokens.anim.launcherStroke
         kick: kick
         axis: "y"
-        outward: -1
+        outward: root.fromTop ? 1 : -1
     }
 
     // the strip of bottom frame that brings it up (launcher.showOnHover);
@@ -1012,10 +1019,10 @@ Item {
     Item {
         id: clipper
 
-        x: root.centreX - root.bodyWidth / 2 - root.gusset - 1
-        y: root.frameEdge + 1 - height
-        width: root.bodyWidth + root.gusset * 2 + 2
-        height: (root.bodyHeight + 2) * root.reveal
+        x: root.atCorner ? root.leftEdge - 1 : root.centreX - root.bodyWidth / 2 - root.gusset - 1
+        y: root.fromTop ? root.thickness - 1 : root.frameEdge + 1 - height
+        width: root.bodyWidth + root.gusset * (root.atCorner ? 1 : 2) + 2
+        height: (root.bodyHeight + root.brace + 2) * root.reveal
         clip: true
         visible: root.reveal > 0
 
@@ -1041,9 +1048,10 @@ Item {
 
             x: 1
             // its frame side stays on the frame edge; the rest rises out
-            y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
-            width: root.bodyWidth + root.gusset * 2
-            height: root.bodyHeight + root.past
+            // (out of the top: its top on the frame, the rest coming down)
+            y: root.fromTop ? 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) : root.frameEdge - root.bodyHeight * root.reveal - root.brace - clipper.y
+            width: root.bodyWidth + root.gusset * (root.atCorner ? 1 : 2)
+            height: root.bodyHeight + root.past + root.brace
 
             transform: Translate {
                 id: kick
@@ -1054,7 +1062,7 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                y: root.bodyHeight + root.past - 0.25
+                y: root.fromTop ? -1 : drawer.height - 0.25
                 width: parent.width
                 height: 1.5
                 color: Colours.frame
@@ -1067,14 +1075,24 @@ Item {
             Rectangle {
                 visible: Colours.panelOpacity >= 1
                 z: 10
-                y: root.frameEdge - clipper.y - drawer.y - kick.y
+                y: root.fromTop ? -drawer.y - kick.y : root.frameEdge - clipper.y - drawer.y - kick.y
                 width: parent.width
                 height: 1
                 color: Colours.frame
             }
 
+            // and the left frame's hairline, where a corner plate joins it
+            Rectangle {
+                visible: root.atCorner && Colours.panelOpacity >= 1
+                x: -1
+                width: 1.5
+                height: parent.height
+                color: Colours.frame
+            }
+
             MachinedPlate {
-                edge: "bottom"
+                edge: root.fromTop ? "top" : "bottom"
+                corner: root.atCorner
                 along: root.bodyWidth
                 out: root.bodyHeight + root.past
                 gusset: root.gusset
@@ -1087,8 +1105,10 @@ Item {
             Item {
                 id: console_
 
-                x: root.gusset + root.gap
-                y: root.gap
+                x: (root.atCorner ? 0 : root.gusset) + root.gap
+                // below the corner's brace; out of the top, carried down
+                // by the overshoot
+                y: root.gap + (root.fromTop ? root.past : root.brace)
                 width: Tokens.s(Math.max(420, Config.launcher.width))
                 height: header.height + field.height + listBox.height + footer.height + Tokens.s(10) * 3
 
