@@ -23,7 +23,10 @@ From top to bottom:
 
 On a wide bar (`bar.width` where the status lamps go two abreast, about
 90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,
-the tray lies in one row and the battery on its side. Status lamps, tray,
+the tray lies in one row and the battery on its side. The workspace rail
+stands at the left of the active cell, and a switch runs it like current
+round the edges of the hexes between, into its place by the new cell, where
+it draws in to the rail again. Status lamps, tray,
 battery and workspaces then open their panels on a click, not on hover, so
 the pointer can cross them on its way to a panel. There, audio mutes the
 output on a middle click and the mic on a right click, Bluetooth switches

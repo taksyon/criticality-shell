@@ -27,9 +27,10 @@ import qs.components
 // when you leave it.
 // On a wide bar (bar.width, `wide` from the bar) the cells grow with it and
 // sit two to a row, an odd last one centred under the pair; the rail stands
-// at the left of the active cell. A switch there sends a spark of current
-// from the old cell to the new round the outside of the hexes between, as on
-// a circuit board, and the rail lights where it lands.
+// at the left of the active cell. A switch there sends the rail itself, like
+// current on a circuit board, from the old cell round the outside of the
+// hexes between and into its place by the new one, drawing in behind itself
+// until it is just the rail again.
 Item {
     id: root
 
@@ -176,7 +177,9 @@ Item {
         property real noise2: 0
 
         visible: (root.inSpecial || (root.activeIndex >= 0 && !root.special)) && !spark.running
-        x: targetX
+        // where it was last placed: a switch moves x and the top a frame
+        // apart, and the rail mustn't show at the new x and the old height
+        x: fromX
         y: shownTop
         width: 2
         height: shownBottom - shownTop
@@ -193,7 +196,7 @@ Item {
         Timer {
             interval: 40
             repeat: true
-            running: rail.moving
+            running: rail.moving || spark.running
             onTriggered: {
                 rail.noise = Math.random();
                 rail.noise2 = Math.random();
@@ -295,21 +298,30 @@ Item {
         }
     }
 
-    // Wide bar: the switch as a pulse of current. From the side of the old
-    // cell it runs round the outside of the hexes between, along their
-    // edges, to the side of the new cell, where the rail lights. Hairline
-    // traces lit up behind a bright head; nothing here is made visible or
-    // animated outside a switch.
+    // Wide bar: the switch as the rail itself, run like current along a
+    // circuit board. The old rail sets off from one end, round the outside
+    // of the hexes between along their edges, and into the new rail's spot
+    // from its near end; the trailing end follows behind, so the line
+    // stretches along the traces and draws back in to exactly the rail as it
+    // lands. Nothing here is made visible or animated outside a switch.
     Item {
         id: spark
 
-        // the route's corners, root's coordinates
+        // the route's corners, root's coordinates; the first leg is the old
+        // rail and the last the new one
         property var pts: []
         property var lens: []
         property real total: 1
-        property real progress: 0
-        // the traces fade once the head has landed
-        property real glow: 1
+        // the old rail's length and the new one's, at the two ends
+        property real firstLen: 0
+        property real lastLen: 0
+        // the leading end's way from the old rail to the far end of the
+        // new, and the trailing end's from the old rail's start to the new
+        // rail's: 0 to 1, the trailing end slower
+        property real headP: 0
+        property real tailP: 0
+        readonly property real headD: firstLen + (total - firstLen) * headP
+        readonly property real tailD: Math.min(headD - 2, (total - lastLen) * tailP)
         readonly property bool running: run.running
 
         anchors.fill: parent
@@ -333,8 +345,9 @@ Item {
         // The route keeps to a track drawn just outside every hex: each
         // cell's outline pushed out a little, joined to its neighbours'
         // where two tracks come close. The shortest way along that from
-        // the old rail to the new one, so the spark runs round the cells
-        // in hexagon lines and never through one.
+        // either end of the old rail to either end of the new, so the line
+        // runs round the cells in hexagon lines and never through one; the
+        // rails themselves go on at both ends.
         function travel(x0: real, top0: real, bottom0: real, x1: real, top1: real, bottom1: real): void {
             const cs = root.cellSize;
             const pitch = cs + root.cellGap;
@@ -342,14 +355,16 @@ Item {
             // the track's clearance: under half the gap between two tips
             const R = r + Math.max(1.5, Math.min(Tokens.s(3), (pitch - 2 * r) / 2));
             const keep = r * 0.9;
-            const start = Qt.point(x0, (top0 + bottom0) / 2);
-            const end = Qt.point(x1, (top1 + bottom1) / 2);
+            // the rail is 2 px wide from its x: the route runs down its middle
+            const oldEnds = [Qt.point(x0 + 1, top0), Qt.point(x0 + 1, bottom0)];
+            const newEnds = [Qt.point(x1 + 1, top1), Qt.point(x1 + 1, bottom1)];
             // the cells it leaves and lands on stand where the rail says they
             // do, whatever the list makes of them mid-change
-            const ends = [Qt.point(x0 + Tokens.s(4) + cs / 2, start.y), Qt.point(x1 + Tokens.s(4) + cs / 2, end.y)];
+            const ends = [Qt.point(x0 + Tokens.s(4) + cs / 2, (top0 + bottom0) / 2), Qt.point(x1 + Tokens.s(4) + cs / 2, (top1 + bottom1) / 2)];
             const centres = hexes().filter(h => !ends.some(c => Math.hypot(h.x - c.x, h.y - c.y) < cs * 0.6));
             centres.push(ends[0]);
-            if (Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y) >= 1)
+            const sameCell = Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y) < 1;
+            if (!sameCell)
                 centres.push(ends[1]);
 
             const nodes = [];
@@ -379,9 +394,10 @@ Item {
                 return false;
             };
 
-            const from = add(start);
-            const to = add(end);
-            const owner = [-1, -1];
+            // 0, 1: the old rail's top and bottom; 2, 3: the new rail's
+            for (const e of oldEnds.concat(newEnds))
+                add(e);
+            const owner = [-1, -1, -1, -1];
             for (let k = 0; k < centres.length; k++) {
                 const c = centres[k];
                 const first = nodes.length;
@@ -396,61 +412,66 @@ Item {
                     if (!blocked(nodes[u], nodes[v], k))
                         join(u, v);
                 }
-                // the rail taps the middle of its cell's left side
-                for (const [at, node] of [[start, from], [end, to]]) {
-                    if (Math.abs(c.y - at.y) > 1 || Math.abs(c.x - cs / 2 - Tokens.s(4) - at.x) > 1)
-                        continue;
-                    const tap = add(Qt.point(c.x - R * Math.cos(Math.PI / 6), c.y));
-                    owner.push(k);
-                    join(tap, first + 4);
-                    join(tap, first + 5);
-                    join(node, tap);
-                }
             }
             // Bridges where two cells' tracks come close, then the cheapest
             // way through. A long bridge costs several times its length, so
             // the route keeps to the hexes' lines and takes one only where
-            // nothing else crosses (the gap down to the special cells).
-            let dist = [];
-            let prev = [];
-            {
-                for (let i = 2; i < nodes.length; i++) {
-                    for (let j = i + 1; j < nodes.length; j++) {
-                        if (owner[i] === owner[j])
-                            continue;
-                        const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
-                        if (d < cs * 2 && !blocked(nodes[i], nodes[j], -1))
-                            join(i, j, d < R * 0.8 ? 1 : 5);
+            // nothing else crosses (the gap down to the special cells). A
+            // rail's ends tap the nearest track they reach without crossing
+            // a hex, whichever cell's, or the other rail's ends straight
+            // down the same column: always onward from the end, so the line
+            // never doubles back on itself.
+            const onward = (e, n) => e % 2 === 0 ? nodes[n].y <= nodes[e].y + 0.5 : nodes[n].y >= nodes[e].y - 0.5;
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i < 2 ? 2 : Math.max(4, i + 1); j < nodes.length; j++) {
+                    if (owner[i] === owner[j] && (i >= 4 || j >= 4))
+                        continue;
+                    const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+                    if (i < 4) {
+                        const ok = j >= 4 ? d < cs * 0.75 : Math.abs(nodes[i].x - nodes[j].x) < 0.5 && onward(j, i);
+                        if (ok && onward(i, j) && !blocked(nodes[i], nodes[j], -1))
+                            join(i, j);
+                    } else if (d < cs * 2 && !blocked(nodes[i], nodes[j], -1)) {
+                        join(i, j, d < R * 0.8 ? 1 : 5);
                     }
                 }
+            }
 
-                // shortest way through
-                dist = nodes.map(() => Infinity);
-                prev = nodes.map(() => -1);
-                const done = nodes.map(() => false);
-                dist[from] = 0;
-                for (;;) {
-                    let u = -1;
-                    for (let i = 0; i < nodes.length; i++)
-                        if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u]))
-                            u = i;
-                    if (u < 0 || u === to)
-                        break;
-                    done[u] = true;
-                    for (const [v, d] of links[u]) {
-                        if (dist[u] + d < dist[v]) {
-                            dist[v] = dist[u] + d;
-                            prev[v] = u;
-                        }
+            // shortest way through, from either end of the old rail to the
+            // nearer end of the new
+            const dist = nodes.map(() => Infinity);
+            const prev = nodes.map(() => -1);
+            const done = nodes.map(() => false);
+            dist[0] = dist[1] = 0;
+            let reached = -1;
+            for (;;) {
+                let u = -1;
+                for (let i = 0; i < nodes.length; i++)
+                    if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u]))
+                        u = i;
+                if (u < 0)
+                    break;
+                if (u === 2 || u === 3) {
+                    reached = u;
+                    break;
+                }
+                done[u] = true;
+                for (const [v, d] of links[u]) {
+                    if (dist[u] + d < dist[v]) {
+                        dist[v] = dist[u] + d;
+                        prev[v] = u;
                     }
                 }
             }
             let p = [];
-            if (dist[to] < Infinity) {
-                for (let n = to; n >= 0; n = prev[n])
+            if (reached >= 0) {
+                for (let n = reached; n >= 0; n = prev[n])
                     p.unshift(nodes[n]);
+                // set off along the whole old rail, and run the whole new one
+                p.unshift(p[0] === nodes[0] ? nodes[1] : nodes[0]);
+                p.push(reached === 2 ? nodes[3] : nodes[2]);
             } else {
-                p = [start, end];
+                p = [oldEnds[0], oldEnds[1], newEnds[0], newEnds[1]];
             }
 
             const l = [];
@@ -462,21 +483,28 @@ Item {
             }
             if (t < 1)
                 return;
+            run.stop();
             // emptied first: the two are read together, and never out of step
             lens = [];
             pts = p;
             lens = l;
             total = t;
-            // a longer way round takes a little longer, within reason
-            dash.duration = Tokens.anim.spatial * Math.max(1.2, Math.min(2.2, t / (cs * 2.5)));
-            run.restart();
+            firstLen = l[0];
+            lastLen = l[l.length - 1];
+            headP = 0;
+            tailP = 0;
+            // a longer way round takes a little longer, within reason; the
+            // trailing end takes longer still, and draws the line in at the end
+            headRun.duration = Tokens.anim.spatial * Math.max(1.2, Math.min(2.2, t / (cs * 2.5)));
+            tailRun.duration = headRun.duration * 1.4;
+            run.start();
         }
-        // the head's place at a distance along the route
+        // a place at a distance along the route
         function at(d: real): point {
             let left = d;
             for (let i = 0; i < lens.length; i++) {
                 if (left <= lens[i] || i === lens.length - 1) {
-                    const f = lens[i] > 0 ? Math.min(1, left / lens[i]) : 1;
+                    const f = lens[i] > 0 ? Math.max(0, Math.min(1, left / lens[i])) : 1;
                     const a = pts[i], b = pts[i + 1];
                     return Qt.point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f);
                 }
@@ -488,72 +516,86 @@ Item {
         SequentialAnimation {
             id: run
 
-            PropertyAction { target: spark; property: "glow"; value: 1 }
-            NumberAnimation {
-                id: dash
+            ParallelAnimation {
+                NumberAnimation {
+                    id: headRun
 
-                target: spark
-                property: "progress"
-                from: 0
-                to: 1
-                duration: Tokens.anim.spatial * 1.4
-                easing.type: Easing.InOutQuad
-            }
-            NumberAnimation {
-                target: spark
-                property: "glow"
-                to: 0
-                duration: Tokens.anim.fast
+                    target: spark
+                    property: "headP"
+                    from: 0
+                    to: 1
+                    easing.type: Easing.InOutQuad
+                }
+                NumberAnimation {
+                    id: tailRun
+
+                    target: spark
+                    property: "tailP"
+                    from: 0
+                    to: 1
+                    easing.type: Easing.InOutCubic
+                }
             }
             ScriptAction { script: lockOn.restart() }
         }
 
-        // the traces, lit as far as the head has gone
+        // the line, from its trailing end to its leading one: the rail's
+        // colour and width, so it lands as the rail and hands over to it
         Repeater {
             model: spark.running ? spark.lens.length : 0
 
             Rectangle {
+                id: leg
+
                 required property int index
 
                 readonly property point a: spark.pts[index]
                 readonly property point b: spark.pts[index + 1]
+                readonly property real len: spark.lens[index]
                 readonly property real before: spark.lens.slice(0, index).reduce((x, y) => x + y, 0)
-                readonly property real lit: Math.max(0, Math.min(spark.lens[index], spark.progress * spark.total - before))
+                readonly property real s0: Math.max(0, Math.min(len, spark.tailD - before))
+                readonly property real s1: Math.max(0, Math.min(len, spark.headD - before))
+                readonly property real ux: len > 0 ? (b.x - a.x) / len : 0
+                readonly property real uy: len > 0 ? (b.y - a.y) / len : 0
 
-                visible: lit > 0
-                x: a.x
-                y: a.y - 1
-                width: lit + 1
+                visible: s1 > s0
+                x: a.x + ux * s0
+                y: a.y + uy * s0 - 1
+                // a pixel over at a corner, so the legs meet
+                width: s1 - s0 + (s1 >= len && index < spark.lens.length - 1 ? 1 : 0)
                 height: 2
                 antialiasing: true
                 transform: Rotation {
                     origin.x: 0
                     origin.y: 1
-                    angle: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+                    angle: Math.atan2(leg.uy, leg.ux) * 180 / Math.PI
                 }
-                color: Colours.alpha(root.railTone, 0.55 * spark.glow)
+                color: root.railTone
+                // drops out now and then on the way, like the rail
+                opacity: spark.headP < 1 && rail.noise > 0.85 ? 0.3 : 1
             }
         }
-        // the head: a bright block with a teal echo, stepping on the rail's grid
+        // the leading end: a bright block with a teal echo, stepping on the
+        // rail's grid
         Rectangle {
-            readonly property point p: spark.at(spark.progress * spark.total)
+            readonly property point p: spark.at(spark.headD)
 
             x: Math.round(p.x / 2) * 2 - 2
             y: Math.round(p.y / 2) * 2 - 2
             width: 6
             height: 6
             color: Colours.bright
-            opacity: spark.progress < 1 ? 1 : 0
+            opacity: spark.headP < 1 ? 1 : 0
         }
         Rectangle {
-            readonly property point p: spark.at(Math.max(0, spark.progress * spark.total - Tokens.s(10)))
+            readonly property point p: spark.at(Math.max(spark.tailD, spark.headD - Tokens.s(10)))
 
             x: p.x - 1
             y: p.y - 1
             width: 4
             height: 4
             color: Colours.alpha(Colours.coolant, 0.75)
-            opacity: spark.progress < 1 ? 1 : 0
+            opacity: spark.headP < 1 ? 1 : 0
         }
     }
 
