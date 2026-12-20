@@ -22,6 +22,13 @@ From top to bottom:
 | `clock` | Seven-segment hours, minutes and seconds, with the date (before the digits on a top or bottom bar). | Shift calendar |
 | `power` | The SCRAM button. Click to lift its glass guard and open the plant power panel; with the guard up, hold the red button 1 s to trip (it asks to confirm). Shutting down, from here or the panel, plays a short trip alarm and shuts the containment doors first. | Plant power control |
 
+The bar can be dragged to another edge: press on it anywhere, with the
+pointer or a finger, and carry it well off the bar. Each edge of the
+screen then shows where the bar would stand, the one nearest the pointer
+lit, and letting go there moves it (it writes `bar.side` to `shell.json`;
+letting go back on its own edge changes nothing). A click on a bar item is
+still a click: the bar only lifts once the press has left it.
+
 With the bar on the right (`bar.side`), the level gauges, the event log,
 the calculator and the timer come out of the left frame instead of the
 right, mirrored, and the window's name reads downwards on the bar. The

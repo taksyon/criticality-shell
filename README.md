@@ -81,7 +81,8 @@ Each area links to its section of the [manual](docs/manual.md).
 
 ### The bar
 
-- **Control-room bar** on any edge of the screen (`bar.side`): up the
+- **Control-room bar** on any edge of the screen (`bar.side`, or drag
+  the bar there): up the
   left or right, or along the top or bottom, with its entries set by
   `bar.entries` (a bottom bar moves the launcher to the bottom left, by
   its own launch key, and the control panel to the top right). From about

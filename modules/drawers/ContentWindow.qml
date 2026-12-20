@@ -71,6 +71,11 @@ PanelWindow {
     // lifts (a finger hovers only while it is down), and as long as what
     // the touch opened is out. See barTouch.
     property bool barTouched: false
+    // The bar pulled off its edge by the pointer or a finger (see barPull):
+    // while it is held, `barTarget` is the edge it would drop on, the
+    // nearest to the pointer.
+    property bool barLifted: false
+    property string barTarget: "left"
     property real barReveal: barOpen ? 1 : 0
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
@@ -668,7 +673,7 @@ PanelWindow {
             screen: win.screen
             monitor: win.monitor
             popouts: popouts
-            opacity: win.barReveal
+            opacity: win.barReveal * (win.barLifted ? 0.4 : 1)
             // hidden once off the screen: its core would go on redrawing
             // the window under a fullscreen game
             visible: win.barReveal > 0 && win.frameShown
@@ -726,6 +731,74 @@ PanelWindow {
                     popouts.close(true);
                 else
                     popouts.pinned = true;
+            }
+        }
+
+        // The bar dragged to another edge. A press on the bar that is
+        // carried well off it lifts the bar: each edge of the screen then
+        // shows where the bar would stand, the nearest to the pointer lit,
+        // and letting go there writes bar.side (back on its own edge
+        // changes nothing). The press is only watched, so the bar's items
+        // still get their clicks: one let go this far from its item isn't
+        // a click. The pointer goes on being reported past the bar until
+        // the button is let go.
+        // Laid over the bar, after it, to see the press first: a handler
+        // under the item that takes a press is never shown it.
+        Item {
+            anchors.fill: parent
+
+            PointHandler {
+                id: barPull
+
+                // how far off the bar before it lifts
+                readonly property real reach: Tokens.s(72)
+
+                acceptedButtons: Qt.LeftButton
+                enabled: win.frameShown && !win.fullscreen
+
+                function nearest(p: point): string {
+                    const to = {
+                        left: p.x,
+                        right: win.width - p.x,
+                        top: p.y,
+                        bottom: win.height - p.y
+                    };
+                    // the one it is on keeps it until another is clearly nearer
+                    let best = win.barTarget;
+                    for (const side of ["left", "right", "top", "bottom"])
+                        if (to[side] < to[best] - Tokens.s(24))
+                            best = side;
+                    return best;
+                }
+
+                onPointChanged: {
+                    if (!active)
+                        return;
+                    const p = point.scenePosition;
+                    if (!win.barLifted) {
+                        const off = win.barSide === "left" ? p.x - win.barWidth : win.barSide === "right" ? win.width - win.barWidth - p.x : win.barSide === "top" ? p.y - win.barWidth : win.height - win.barWidth - p.y;
+                        if (off < reach)
+                            return;
+                        win.barTarget = win.barSide;
+                        win.barLifted = true;
+                        popouts.close(true);
+                    }
+                    win.barTarget = nearest(p);
+                }
+                onActiveChanged: {
+                    if (active || !win.barLifted)
+                        return;
+                    win.barLifted = false;
+                    if (win.barTarget === win.barSide)
+                        return;
+                    // moved at once; the file's change follows and says the same
+                    Config.bar.side = win.barTarget;
+                    const why = ShellJson.put("bar.side", win.barTarget);
+                    if (why)
+                        Toasts.show("Bar side not saved", why, "error", "error", -1);
+                }
+                // taken away (the session locking under it): nothing moves
+                onCanceled: win.barLifted = false
             }
         }
 
@@ -1250,6 +1323,59 @@ PanelWindow {
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!assistant.isOpen)
             ShellState.assistantRequested(false, "")
+    }
+
+    // Where the bar can stand, while it is lifted: a strip on each edge
+    // as thick as the bar would be there, the one it would drop on lit.
+    Item {
+        id: barLanding
+
+        anchors.fill: parent
+        visible: opacity > 0
+        opacity: win.barLifted ? 1 : 0
+
+        Behavior on opacity {
+            Anim {
+                duration: Tokens.anim.fast
+            }
+        }
+
+        Repeater {
+            model: ["left", "right", "top", "bottom"]
+
+            Rectangle {
+                id: strip
+
+                required property string modelData
+                readonly property bool flat: modelData === "top" || modelData === "bottom"
+                readonly property bool lit: win.barTarget === modelData
+                readonly property bool home: win.barSide === modelData
+                readonly property real across: Tokens.s(Math.max(40, flat ? Config.bar.height : Config.bar.width))
+
+                x: modelData === "right" ? barLanding.width - width : 0
+                y: modelData === "bottom" ? barLanding.height - height : 0
+                width: flat ? barLanding.width : across
+                height: flat ? across : barLanding.height
+                z: lit ? 1 : 0
+                color: Qt.alpha(Colours.tertiary, lit ? 0.22 : 0)
+                border.width: Math.max(1, Tokens.s(lit ? 2 : 1))
+                border.color: Qt.alpha(Colours.tertiary, lit ? 1 : 0.5)
+
+                Behavior on color {
+                    CAnim {}
+                }
+
+                Txt {
+                    anchors.centerIn: parent
+                    rotation: strip.flat ? 0 : strip.modelData === "left" ? -90 : 90
+                    label: true
+                    visible: strip.lit
+                    color: Colours.tertiary
+                    font.pixelSize: Tokens.font.body
+                    text: strip.home ? "BAR STAYS " + strip.modelData : "BAR TO " + strip.modelData
+                }
+            }
+        }
     }
 
     Shortcut {
