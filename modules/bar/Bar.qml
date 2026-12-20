@@ -47,8 +47,11 @@ Item {
     readonly property bool clicks: wide || Config.bar.clickToOpen
     // what stands on it. Up a side the launcher has its slot in the bottom
     // frame, so its key isn't shown there: the core logo takes its place
+    // (and the dashboard's key only stands on a top bar, which the
+    // dashboard comes down from under; anywhere else it has its hover strip
+    // in the top frame)
     readonly property var shown: {
-        const all = Config.bar.entries;
+        const all = Config.bar.entries.filter(e => e !== "dashboard" || side === "top");
         const at = all.indexOf("launcher");
         if (horizontal || at < 0)
             return all;
@@ -233,6 +236,8 @@ Item {
                         return spacer;
                     case "launcher":
                         return launchKey;
+                    case "dashboard":
+                        return dashKey;
                     }
                     Logger.warn("bar", "unknown entry in bar.entries: " + modelData);
                     return null;
@@ -308,6 +313,14 @@ Item {
 
         LaunchKey {
             popouts: root.popouts
+        }
+    }
+    Component {
+        id: dashKey
+
+        LaunchKey {
+            popouts: root.popouts
+            dash: true
         }
     }
     Component {

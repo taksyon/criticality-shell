@@ -147,7 +147,7 @@ Singleton {
                 // the entries' panels open on a click only, never on hover
                 // (as they always do on a wide bar)
                 property bool clickToOpen: false
-                property list<string> entries: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
+                property list<string> entries: ["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                 property list<string> excludedScreens: []
 
                 property JsonObject workspaces: JsonObject {

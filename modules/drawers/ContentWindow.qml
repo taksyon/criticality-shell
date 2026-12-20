@@ -730,6 +730,8 @@ PanelWindow {
         leftEdge: win.leftEdge
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
+        onIsOpenChanged: if (isOpen || win.focused)
+            ShellState.dashboardOpen = isOpen
         held: planner.isOpen
     }
 

@@ -309,7 +309,9 @@ Item {
         // zero-sized when off, so the input mask lets the top edge through
         width: !visible ? 0 : root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(Tokens.s(240), root.bodyWidth * 0.5)
         height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
-        visible: root.available && Config.dashboard.showOnHover
+        // (not under a top bar: the pointer is at that edge all the time,
+        // for the bar. The bar's `dashboard` key brings it down there.)
+        visible: root.available && Config.dashboard.showOnHover && !root.underBar
 
         HoverHandler {
             id: triggerHover

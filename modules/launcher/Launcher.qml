@@ -224,6 +224,20 @@ Item {
     // still; only a real move should pick a row.
     property var pointerAt: null
 
+    // The row the keys had chosen, while the pointer has picked another: the
+    // choice goes back to it when the pointer leaves the plate, so a row is
+    // lit by the pointer only while the pointer is there. -1: the lit row
+    // is the keys' own.
+    property int keyRow: -1
+
+    function pointerLeft(): void {
+        if (keyRow < 0)
+            return;
+        if (!commanding && !racking && results.length > 0)
+            list.currentIndex = Math.min(keyRow, results.length - 1);
+        keyRow = -1;
+    }
+
     function pointerMoved(p: point): bool {
         const was = pointerAt;
         pointerAt = p;
@@ -385,6 +399,7 @@ Item {
                 });
         }
         results = out;
+        keyRow = -1;
         const again = was ? out.findIndex(r => r.key === was.key) : -1;
         if (again >= 0) {
             list.currentIndex = again;
@@ -453,6 +468,7 @@ Item {
         if (results.length === 0)
             return;
         coast.stop();
+        keyRow = -1;
         list.currentIndex = Math.max(0, Math.min(results.length - 1, list.currentIndex + by));
     }
 
@@ -487,8 +503,10 @@ Item {
             keys.current = r;
         else if (commanding)
             deck.move(0, r - deck.currentIndex);
-        else
+        else {
+            keyRow = -1;
             list.currentIndex = r;
+        }
     }
 
     // in normal mode the cursor sits on a character, not after the last
@@ -1036,6 +1054,8 @@ Item {
             id: plateHover
 
             onHoveredChanged: {
+                if (!hovered)
+                    root.pointerLeft();
                 if (hovered)
                     closeTimer.stop();
                 else if (!root.pinned)
@@ -1641,8 +1661,11 @@ Item {
             // only a real move picks the row, so the pointer resting on
             // the list doesn't fight the arrow keys
             onPositionChanged: m => {
-                if (root.pointerMoved(mapToItem(root, m.x, m.y)))
+                if (root.pointerMoved(mapToItem(root, m.x, m.y)) && list.currentIndex !== row.index) {
+                    if (root.keyRow < 0)
+                        root.keyRow = list.currentIndex;
                     list.currentIndex = row.index;
+                }
             }
             onClicked: m => root.launch(row.index, root.how(m.modifiers))
         }

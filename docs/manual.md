@@ -35,7 +35,7 @@ the active window's name and title right after them, the tray, lamps,
 clock and SCRAM at the end. Popouts drop down from a top bar and rise from
 a bottom one, over the item that opened them; near either end of the
 screen one fits into that corner instead, flush with the side frame and
-braced into it. The window panel lines up with the end of the workspaces. A panel opened while the launcher is out comes out beside the launcher's plate, not over it. The dashboard comes down from under a top bar. Along a top or
+braced into it. The window panel lines up with the end of the workspaces. A panel opened while the launcher is out comes out beside the launcher's plate, not over it. The dashboard comes down from under a top bar, on the bar's `dashboard` key (the top edge has no hover strip for it there). Along a top or
 bottom bar the launcher sits in the left corner, joined to the left frame
 as well as the bar's edge, and comes out from under the bar (down from a
 top one). Under a bottom bar the calculator's and timer's slots move to the
@@ -302,7 +302,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "side": "left",             // or "right", "top", "bottom"
     "height": 44,               // px: a top or bottom bar's height
     "clickToOpen": false,       // panels open on a click only, never on hover
-    "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
+    "entries": ["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
     "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]
     "workspaces": {

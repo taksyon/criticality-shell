@@ -11,6 +11,11 @@ import qs.components
 // base line in it, the plate rising out of the frame. Lit in the accent
 // while the launcher is up, on whichever screen.
 //
+// `dash` makes it the dashboard's key instead (the bar entry "dashboard",
+// on a top bar, where the dashboard comes down from under the bar and has
+// no hover strip): the same cap, with an instrument panel in the hex, bars
+// hanging from a rail. Lit while the dashboard is down.
+//
 // Under a bottom bar the launcher comes up in the bottom-left corner (with
 // the apparatus as its second tab), so the key is best first on the bar,
 // by it.
@@ -19,10 +24,11 @@ Item {
 
     required property Item popouts
     readonly property string popoutName: ""
-    readonly property bool shown: Config.launcher.enabled
+    property bool dash: false
+    readonly property bool shown: dash ? Config.dashboard.enabled : Config.launcher.enabled
     property bool horizontal: false
 
-    readonly property bool lit: ShellState.launcherOpen
+    readonly property bool lit: dash ? ShellState.dashboardOpen : ShellState.launcherOpen
     readonly property real skirt: Tokens.s(3)
     readonly property real cut: Tokens.s(6)
     readonly property real travel: mouse.pressed ? skirt : lit ? Math.round(skirt * 2 / 3) : 0
@@ -102,9 +108,48 @@ Item {
                     ]
                 }
             }
+            // the dashboard's: a rail, and three readouts hanging from it
+            ShapePath {
+                strokeColor: root.dash ? glyph.ink : "transparent"
+                strokeWidth: glyph.line * 1.25
+                fillColor: "transparent"
+                capStyle: ShapePath.FlatCap
+
+                startX: glyph.cx - glyph.r * 0.5
+                startY: glyph.cy - glyph.r * 0.4
+
+                PathLine {
+                    x: glyph.cx + glyph.r * 0.5
+                    y: glyph.cy - glyph.r * 0.4
+                }
+                PathMove {
+                    x: glyph.cx - glyph.r * 0.32
+                    y: glyph.cy - glyph.r * 0.4
+                }
+                PathLine {
+                    x: glyph.cx - glyph.r * 0.32
+                    y: glyph.cy + glyph.r * 0.12
+                }
+                PathMove {
+                    x: glyph.cx
+                    y: glyph.cy - glyph.r * 0.4
+                }
+                PathLine {
+                    x: glyph.cx
+                    y: glyph.cy + glyph.r * 0.46
+                }
+                PathMove {
+                    x: glyph.cx + glyph.r * 0.32
+                    y: glyph.cy - glyph.r * 0.4
+                }
+                PathLine {
+                    x: glyph.cx + glyph.r * 0.32
+                    y: glyph.cy - glyph.r * 0.04
+                }
+            }
             // the launch chevron, and the base line it rises from
             ShapePath {
-                strokeColor: glyph.ink
+                strokeColor: root.dash ? "transparent" : glyph.ink
                 strokeWidth: glyph.line * 1.25
                 fillColor: "transparent"
                 capStyle: ShapePath.FlatCap
@@ -119,7 +164,7 @@ Item {
                 }
             }
             ShapePath {
-                strokeColor: glyph.ink
+                strokeColor: root.dash ? "transparent" : glyph.ink
                 strokeWidth: glyph.line * 1.25
                 fillColor: "transparent"
                 capStyle: ShapePath.FlatCap
@@ -143,6 +188,6 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onPressed: Sounds.play("key-down")
         onReleased: Sounds.play("key-up")
-        onClicked: ShellState.launcherRequested(true)
+        onClicked: root.dash ? ShellState.dashboardRequested(-1, true) : ShellState.launcherRequested(true)
     }
 }

@@ -59,6 +59,8 @@ Singleton {
     property bool displaysWindowOpen: false
     // the launcher is up (on whichever screen has it), for the bar's key
     property bool launcherOpen: false
+    // the dashboard is down, on whichever screen (the bar's dashboard key)
+    property bool dashboardOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {
