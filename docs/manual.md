@@ -2272,6 +2272,46 @@ binds Alt's release to `criticality:switcherCommit` for when it doesn't.
 crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
 ```
 
+## Fuel map
+
+A four-finger swipe up on the touchpad zooms the focused screen straight
+out to the FUEL MAP: every workspace in a line of cards, the one you were
+on in the middle. Each card is the screen in small with its windows at
+their places (a live picture on the card in hand and on the one you're
+on), and under it the programs on that workspace, each in a colour of its
+own that is the same on every card. Keep the fingers down and carry on
+sideways to run along the line; let go and it zooms into the card picked,
+which takes you to that workspace. A swipe straight up and off lands you
+back where you were.
+
+Opened any other way, the arrows (or `h`/`l`, Tab) pick a card, Enter
+goes there, `1`-`9` go straight to one, a click or a tap on a card goes
+there, and Escape or a click off the cards zooms back into the workspace
+you were on.
+
+The swipe comes from Hyprland, which writes it to
+`$XDG_RUNTIME_DIR/criticality-fuelmap` as one line, `<id> live <x>` while
+the fingers are down and `<id> done <x>` when they lift (`x` the sideways
+travel since they landed, left negative; a new `<id>` for each swipe).
+`fuelmap.swipeDistance` is how far a workspace is. In a Lua config:
+
+```lua
+local file, x, id, n = os.getenv("XDG_RUNTIME_DIR") .. "/criticality-fuelmap", 0, "", 0
+local function put(state)
+    local f = io.open(file, "w")
+    if f then f:write(id .. " " .. state .. " " .. math.floor(x) .. "\n"); f:close() end
+end
+hl.gesture({ fingers = 4, direction = "up", action = {
+    start  = function() n = n + 1; id = os.time() .. "." .. n; x = 0; put("live") end,
+    update = function(e) x = x + e.delta.x; put("live") end,
+    finish = function() put("done") end,
+} })
+```
+
+```bash
+crit-shell ipc call fuelmap toggle      # or open, close
+```
+
 ## Cheatsheet
 
 OPERATING PROCEDURES, the card of key controls kept at the desk, comes up

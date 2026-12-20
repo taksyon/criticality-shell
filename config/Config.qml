@@ -30,6 +30,7 @@ Singleton {
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
+    readonly property alias fuelmap: adapter.fuelmap
     readonly property alias screenshot: adapter.screenshot
     readonly property alias controls: adapter.controls
     readonly property alias apps: adapter.apps
@@ -501,6 +502,14 @@ Singleton {
                 // a copied password is wiped from the clipboard after this
                 // many seconds (0: left there)
                 property int clearAfter: 45
+            }
+
+            // the line of workspaces, zoomed out to (a four-finger swipe up)
+            property JsonObject fuelmap: JsonObject {
+                property bool enabled: true
+                // how far the fingers go sideways, in touchpad units, to
+                // move one workspace along the line
+                property real swipeDistance: 200
             }
 
             // the control panel out of the bottom frame, near the right corner

@@ -34,6 +34,7 @@ import qs.modules.radios
 import qs.modules.settings
 import qs.modules.shutter
 import qs.modules.switcher
+import qs.modules.fuelmap
 
 ShellRoot {
     id: root
@@ -158,6 +159,12 @@ ShellRoot {
         active: ShellState.switcherOpen
 
         Switcher {}
+    }
+
+    LazyLoader {
+        active: FuelMap.open
+
+        FuelMapWindow {}
     }
 
     LazyLoader {

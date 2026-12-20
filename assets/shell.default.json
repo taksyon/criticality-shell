@@ -211,6 +211,10 @@
         "passwords": "",
         "clearAfter": 45
     },
+    "fuelmap": {
+        "enabled": true,
+        "swipeDistance": 200
+    },
     "controls": {
         "enabled": true,
         "showOnHover": true

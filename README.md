@@ -221,6 +221,10 @@ one out.
   drag a window to another board to move it.
 - **Window switcher** (Alt+Tab) with live pictures, type to filter.
   ([manual](docs/manual.md#window-switcher))
+- **Fuel map**: a four-finger swipe up zooms out to the line of
+  workspaces, each card with its windows and their programs in colour;
+  swipe on sideways and let go to zoom into another.
+  ([manual](docs/manual.md#fuel-map))
 - **Units**, **processes** and **spent fuel pool** (a disk-usage treemap)
   windows. ([manual](docs/manual.md#units-storage-and-processes))
 - **Effluent monitor**: a network monitor of every connection, listening

@@ -27,6 +27,7 @@ The sections:
 - [dashboard](#dashboard): the panel from the top edge
 - [osd](#osd): the level gauges from the right edge
 - [launcher](#launcher): the app launcher from the bottom edge
+- [fuelmap](#fuelmap): the line of workspaces, zoomed out to
 - [drives](#drives): removable drives (the bar's drive lamp)
 - [polkit](#polkit): the polkit authentication agent
 - [lock](#lock): the lock screen
@@ -311,6 +312,19 @@ pocket over a bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`a
 | `webSearch` | `"https://duckduckgo.com/?q={}"` | The last row of every search: the words, searched on the web. `{}` is where they go. `""` leaves the row off. |
 | `passwords` | `""` | The password manager `:pass` looks in: `"rbw"` (Bitwarden), `"pass"`, `"gopass"` or `"op"` (1Password's CLI). `""` takes the first of those installed. |
 | `clearAfter` | `45` | Seconds before a password or code that `:pass` copied is cleared from the clipboard, unless something else was copied since. `0` leaves it there. |
+
+## fuelmap
+
+The fuel map: the line of workspaces, zoomed out to. A four-finger swipe up
+on the touchpad opens it (Hyprland's gestures write the swipe to
+`$XDG_RUNTIME_DIR/criticality-fuelmap`); carry on sideways to run along the
+line, and let go to go to the workspace picked. `crit-shell ipc call fuelmap
+toggle` (or `open`, `close`) opens it from a key.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves the fuel map shut, whatever asks for it. |
+| `swipeDistance` | `200` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. |
 
 ## drives
 

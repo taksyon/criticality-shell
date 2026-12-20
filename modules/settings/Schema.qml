@@ -850,6 +850,25 @@ QtObject {
             ]
         },
         {
+            id: "fuelmap",
+            title: "Fuel map",
+            icon: "view_carousel",
+            pages: [
+                {
+                    title: "Fuel map",
+                    groups: [
+                        {
+                            title: "Fuel map",
+                            fields: [
+                                sw("fuelmap.enabled", true, "Fuel map", "The line of workspaces, zoomed out to with a four-finger swipe up: swipe on sideways to pick one, and let go to go there."),
+                                sp("fuelmap.swipeDistance", 200, "Swipe per workspace", "How far the fingers go sideways, in touchpad units, to move one workspace along the line.", 60, 600, 10, "")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             id: "terminal",
             title: "Terminal",
             icon: "terminal",
