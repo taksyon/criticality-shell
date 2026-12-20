@@ -5,7 +5,7 @@ import qs.config
 import qs.services
 
 // A lit slot machined into the right frame (or, `across`, lying along the
-// top frame), which brings a drawer out when clicked: a strip lit from its middle, like a lamp behind it; dim at rest,
+// top frame), which brings a drawer out when clicked: a strip lit from its middle, like a lamp behind it; shining softly at rest,
 // brighter under the pointer, fully lit while `lit`,
 // flashing while `flashing`. Its light spreads a little along the frame.
 Item {
@@ -21,7 +21,7 @@ Item {
     property bool lit: false
     // flashing, for something urgent
     property bool flashing: false
-    readonly property real glow: !on ? 0 : flashing && !flash.phase ? 0.15 : lit ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.7 : 0.3
+    readonly property real glow: !on ? 0 : flashing && !flash.phase ? 0.15 : lit ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.78 : 0.5
 
     readonly property bool hovered: grip.containsMouse
 
@@ -36,7 +36,7 @@ Item {
 
     // its light, spread along the frame above and below the slot: a
     // radial fade kept inside the frame, so it never lies over the
-    // windows beside it; none while it's dim
+    // windows beside it; fainter at rest, none in a flash's dark half
     Shape {
         id: glowShape
 
@@ -45,7 +45,7 @@ Item {
         y: handle.height / 2 - height / 2
         width: handle.across ? handle.width + Tokens.s(40) : handle.width
         height: handle.across ? handle.height : handle.height + Tokens.s(40)
-        opacity: Math.max(0, handle.glow - 0.3) / 0.7
+        opacity: Math.max(0, handle.glow - 0.15) / 0.85
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {

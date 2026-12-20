@@ -10,7 +10,8 @@ import qs.modules.dashboard
 
 // UPDATES: whether the running NixOS system is behind its flake, and how
 // old the flake's inputs are (services/Updates.qml). The status says why a
-// rebuild or a restart is pending; the inputs run oldest first, amber past
+// rebuild or a restart is pending, in a readout that keeps its height
+// whatever a check finds, so nothing on the panel moves under the pointer; the inputs run oldest first, amber past
 // half of alarms.flakeDays and red past it. REBUILD and UPDATE INPUTS
 // slide a terminal out of the panel's far side (a quarter of the screen
 // wide, lines wrapping) and run updates.rebuild or updates.update in it:
@@ -192,49 +193,65 @@ Item {
                     }
                 }
             }
-            // why
-            Repeater {
-                model: Updates.reasons
-
-                Txt {
-                    required property string modelData
-
-                    Layout.fillWidth: true
-                    text: "▸ " + modelData
-                    label: true
-                    color: main.tone
-                    font.pixelSize: Tokens.font.tiny
-                    wrapMode: Text.Wrap
-                }
-            }
-            // the newest of the changed files
+            // why, and the newest of the changed files: a readout of a set
+            // number of lines, so the panel keeps its size (and everything
+            // on it its place) when a check comes back with something else
             Display {
+                id: why
+
+                readonly property int rows: 6
+                readonly property var lines: {
+                    const out = Updates.reasons.map(r => ({ text: "▸ " + r, why: true }));
+                    const files = Updates.changedFiles;
+                    // (the last line says how many more there are)
+                    const room = rows - out.length;
+                    const shown = Updates.changed > room ? room - 1 : Math.min(files.length, room);
+                    for (const f of files.slice(0, Math.max(0, shown)))
+                        out.push({ text: f, why: false });
+                    if (Updates.changed > shown && Updates.changed > 0)
+                        out.push({ text: "+ " + (Updates.changed - Math.max(0, shown)) + " MORE", more: true });
+                    return out.slice(0, rows);
+                }
+
                 Layout.fillWidth: true
-                visible: Updates.changedFiles.length > 0
                 padX: Tokens.s(8)
                 padY: Tokens.s(5)
 
-                Column {
+                Item {
                     width: parent.width
+                    implicitHeight: line.implicitHeight * why.rows
 
-                    Repeater {
-                        model: Updates.changedFiles
+                    // (one line's height)
+                    Txt {
+                        id: line
 
-                        Txt {
-                            required property string modelData
-
-                            width: parent.width
-                            text: modelData
-                            color: Colours.displayText
-                            font.pixelSize: Tokens.font.tiny
-                            elide: Text.ElideLeft
-                        }
+                        visible: false
+                        text: "X"
+                        font.pixelSize: Tokens.font.tiny
                     }
                     Txt {
-                        visible: Updates.changed > Updates.changedFiles.length
-                        text: "+ " + (Updates.changed - Updates.changedFiles.length) + " MORE"
+                        anchors.centerIn: parent
+                        visible: why.lines.length === 0
+                        text: !Updates.checked ? "CHECKING…" : "NOTHING CHANGED SINCE THE SWITCH"
                         color: Colours.displayLabel
                         font.pixelSize: Tokens.font.tiny
+                    }
+                    Column {
+                        width: parent.width
+
+                        Repeater {
+                            model: why.lines
+
+                            Txt {
+                                required property var modelData
+
+                                width: parent.width
+                                text: modelData.text
+                                color: modelData.why ? Colours.lit(main.tone) : modelData.more ? Colours.displayLabel : Colours.displayText
+                                font.pixelSize: Tokens.font.tiny
+                                elide: modelData.why || modelData.more ? Text.ElideRight : Text.ElideLeft
+                            }
+                        }
                     }
                 }
             }

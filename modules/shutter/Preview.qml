@@ -82,11 +82,16 @@ Scope {
             { name: "pen", icon: "draw", key: "P", tip: "Pen" },
             { name: "highlight", icon: "format_ink_highlighter", key: "H", tip: "Highlighter" },
             { name: "line", icon: "horizontal_rule", key: "L", tip: "Line" },
+            { name: "dashed", icon: "line_style", key: "K", tip: "Dashed line" },
+            { name: "dotted", icon: "more_horiz", key: "J", tip: "Dotted line" },
             { name: "arrow", icon: "north_east", key: "A", tip: "Arrow" }
         ] },
         { title: "SHAPE", tools: [
             { name: "rect", icon: "crop_square", key: "R", tip: "Rectangle" },
-            { name: "ellipse", icon: "circle", key: "O", tip: "Ellipse" }
+            { name: "ellipse", icon: "circle", key: "O", tip: "Ellipse" },
+            { name: "triangle", icon: "change_history", key: "Y", tip: "Triangle" },
+            { name: "pentagon", icon: "pentagon", key: "U", tip: "Pentagon" },
+            { name: "hexagon", icon: "hexagon", key: "Q", tip: "Hexagon" }
         ] },
         { title: "TEXT", tools: [
             { name: "text", icon: "title", key: "T", tip: "Text" },
@@ -1162,7 +1167,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? root.tools.slice(0, 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\n" + root.tools.slice(7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

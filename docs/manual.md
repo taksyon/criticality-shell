@@ -2402,10 +2402,15 @@ shortcut come up beside the tray.
 | --- | --- | --- |
 | `P` | pen | freehand; held still at the end, it becomes the shape it was drawn as (below) |
 | `L` | line | straight; Shift turns it in 15° steps |
+| `K` | dashed line | a line in dashes |
+| `J` | dotted line | a line in round dots |
 | `A` | arrow | the head at the end you drag to |
 | `W` | eraser | drag over marks to take them off (never the shot or a crop); Ctrl+Z puts back the whole stroke |
 | `R` | rectangle | Shift: a square; `F` fills it |
 | `O` | ellipse | Shift: a circle; `F` fills it |
+| `Y` | triangle | fitted to the box dragged out, a corner up; Shift: equilateral; `F` fills it |
+| `U` | pentagon | the same, five sides; Shift: regular |
+| `Q` | hexagon | the same, six sides; Shift: regular |
 | `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it) |
 | `N` | number | a numbered disc at each click: 1, 2, 3, ... |
 | `H` | highlight | a see-through block of the colour |

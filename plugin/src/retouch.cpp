@@ -418,12 +418,58 @@ bool Retouch::recognise()
     return true;
 }
 
+namespace {
+int dashOf(const QString &tool)
+{
+    return tool == QLatin1String("dashed") ? 1 : tool == QLatin1String("dotted") ? 2 : 0;
+}
+
+int sidesOf(const QString &tool)
+{
+    return tool == QLatin1String("triangle") ? 3 : tool == QLatin1String("pentagon") ? 5 : tool == QLatin1String("hexagon") ? 6 : 0;
+}
+
+// how tall a regular polygon's box is for its width, one corner up
+qreal aspectOf(int sides)
+{
+    qreal l = 0, r = 0, t = 0, b = 0;
+    for (int i = 0; i < sides; ++i) {
+        const qreal at = -M_PI / 2 + 2 * M_PI * i / sides;
+        l = std::min(l, std::cos(at));
+        r = std::max(r, std::cos(at));
+        t = std::min(t, std::sin(at));
+        b = std::max(b, std::sin(at));
+    }
+    return (b - t) / (r - l);
+}
+
+// a regular polygon, one corner up, stretched to fill the box
+QPolygonF polygonIn(const QRectF &box, int sides)
+{
+    QPolygonF unit;
+    for (int i = 0; i < sides; ++i) {
+        const qreal t = -M_PI / 2 + 2 * M_PI * i / sides;
+        unit << QPointF(std::cos(t), std::sin(t));
+    }
+    const QRectF from = unit.boundingRect();
+    QPolygonF out;
+    for (const QPointF &u : unit)
+        out << QPointF(box.left() + (u.x() - from.left()) / from.width() * box.width(), box.top() + (u.y() - from.top()) / from.height() * box.height());
+    return out;
+}
+} // namespace
+
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
     static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
+    // a line with another stroke, a rect with other corners
+    if (dashOf(tool) > 0)
+        return Line;
+    if (sidesOf(tool) > 0)
+        return Rect;
     return None;
 }
 
@@ -612,6 +658,14 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         break;
     }
     case Line:
+        if (m.dash == 1) {
+            pen.setCapStyle(Qt::FlatCap);
+            pen.setDashPattern({3, 2.2});
+        } else if (m.dash == 2) {
+            // round dots: no length to a dash, its caps the dot
+            pen.setDashPattern({0.01, 2.2});
+        }
+        p.setPen(pen);
         p.drawLine(a, b);
         break;
     case Arrow: {
@@ -661,7 +715,9 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
             pen.setJoinStyle(Qt::MiterJoin);
             p.setPen(pen);
         }
-        if (m.kind == Rect)
+        if (m.kind == Rect && m.sides > 0)
+            p.drawPolygon(polygonIn(box, m.sides));
+        else if (m.kind == Rect)
             p.drawRect(box);
         else
             p.drawEllipse(box);
@@ -824,6 +880,13 @@ bool Retouch::hits(const Mark &m, const QPointF &at, qreal room) const
     case Spotlight: {
         if (m.kind == Rect && m.fill)
             return true;
+        if (m.kind == Rect && m.sides > 0) {
+            const QPolygonF shape = polygonIn(QRectF(m.points.first(), m.points.last()).normalized(), m.sides);
+            for (qsizetype i = 0; i < shape.size(); ++i)
+                if (distanceTo(at, shape[i], shape[(i + 1) % shape.size()]) <= reach + 3 * m_density)
+                    return true;
+            return false;
+        }
         const qreal in = reach + 3 * m_density;
         const QRectF inside = coreOf(m).adjusted(in, in, -in, -in);
         return !inside.isValid() || !inside.contains(at);
@@ -1241,6 +1304,8 @@ void Retouch::press(qreal x, qreal y, bool constrain)
     m_live.kind = kind;
     m_live.colour = m_colour;
     m_live.fill = m_fill;
+    m_live.sides = sidesOf(m_tool);
+    m_live.dash = dashOf(m_tool);
     m_live.points = {at};
     if (kind == Text) {
         m_live.width = textHeight();
@@ -1326,7 +1391,14 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
         break;
     case Rect:
     case Ellipse: {
-        const QRectF box = boxOf(from, at, constrain);
+        QRectF box = boxOf(from, at, constrain);
+        if (constrain && m_live.kind == Rect && m_live.sides > 0) {
+            // regular, not stretched to a square: the short side gives way
+            const qreal aspect = aspectOf(m_live.sides);
+            const qreal w = aspect > 1 ? box.width() / aspect : box.width();
+            const qreal h = aspect > 1 ? box.height() : box.height() * aspect;
+            box = QRectF(at.x() < from.x() ? box.right() - w : box.left(), at.y() < from.y() ? box.bottom() - h : box.top(), w, h);
+        }
         // the corner dragged, not the box's own bottom right
         m_live.points.last() = QPointF(at.x() < from.x() ? box.left() : box.right(), at.y() < from.y() ? box.top() : box.bottom());
         break;

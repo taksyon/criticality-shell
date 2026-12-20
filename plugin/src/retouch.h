@@ -175,6 +175,11 @@ private:
         // a pen mark that is a closed figure with corners (a triangle, a
         // star): its points the corners, the first again at the end
         bool sharp = false;
+        // a rect that is a regular polygon fitted to its box instead, one
+        // corner up (3, 5 or 6); 0 for a plain rectangle
+        int sides = 0;
+        // a line's stroke: 0 solid, 1 dashed, 2 dotted
+        int dash = 0;
         QString text;
         int number = 0;
     };
