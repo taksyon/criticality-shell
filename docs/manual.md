@@ -14,7 +14,8 @@ From top to bottom:
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
-| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it. `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
+| `launcher` | Not in the default list. The launch key: a hex with a launch chevron in it, lit while the [launcher](#launcher) is up. Best first on a bottom bar, where the launcher comes up in the corner beside it. | Click to bring the launcher up or put it away |
+| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it (on a top or bottom bar, lying along it right after the entry before it, with the window's title). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
@@ -23,12 +24,15 @@ From top to bottom:
 
 On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
 right: the workspace cells in a row with the rail along the screen edge,
-the active window's name in the middle, the tray, lamps, clock and SCRAM
-at the end. Popouts drop down from a top bar and rise from a bottom one.
-The dashboard comes down from under a top bar, and the launcher, apparatus
-rack and control panel come up from under a bottom one; their hover strips
-lie along the bar's inner edge and open after a short rest there, so the
-pointer can cross them on its way to the bar.
+the active window's name and title right after them, the tray, lamps,
+clock and SCRAM at the end. Popouts drop down from a top bar and rise from
+a bottom one. The dashboard comes down from under a top bar. Under a bottom
+bar the launcher comes up in the bottom-left corner instead of the middle
+(put `launcher` first in `bar.entries` for a key beside it), the apparatus
+rack has no plate of its own and is the launcher's APPARATUS tab (Super+A
+opens it there), and the control panel comes down from the top frame at
+the right. Hover strips that lie along the bar's inner edge open after a
+short rest there, so the pointer can cross them on its way to the bar.
 
 On a wide bar (`bar.width` where the status lamps go two abreast, about
 90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,
@@ -1130,6 +1134,10 @@ edge under it to bring it up, swipe up there on a touchscreen, or use
 give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
 
+The same keys are the launcher's APPARATUS tab. Under a bottom bar that is
+the only place they are: the launcher takes this corner, the rack has no
+plate, and its shortcut and `apps` IPC open the launcher on that tab.
+
 
 ### Vigilance device
 
@@ -2080,6 +2088,12 @@ first, and the apps you launch most come first among equals. With nothing
 typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
+
+The tabs in its header, PROGRAMS and APPARATUS, change what the line
+searches (Ctrl+Tab, or a click on one). APPARATUS shows the
+[apparatus rack](#apparatus-rack)'s keys, as many across as fit: type to
+find one, the arrows (or Tab) move between them, Enter or a click starts
+it. A command (`:`) works from either tab. The launcher opens on PROGRAMS.
 
 The lock key in its header keeps it up: an app launched leaves it there with
 a fresh line for the next, and Esc or a click elsewhere only takes the

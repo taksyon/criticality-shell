@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.apps
 import "Convert.js" as Convert
 
 // Launch control: a plate driven up out of the bottom of the frame with a
@@ -43,6 +44,11 @@ import "Convert.js" as Convert
 //   file      files in your home (launcher.files); Enter opens, Shift+Enter
 //             opens its folder
 //   web       the words in launcher.webSearch, last
+//
+// Its second tab, APPARATUS, holds the shell's own apps and instruments as
+// the apparatus rack's keys (modules/apps); the line searches those there.
+// Ctrl+Tab or a click on a tab's legend changes tab; `ipc call apps open`
+// opens it on that tab when the rack has no plate of its own (a bottom bar).
 Item {
     id: root
 
@@ -94,9 +100,12 @@ Item {
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
+    // in the bottom-left corner (the apparatus rack's place) under a
+    // bottom bar
+    property bool atCorner: false
     // centred on the screen, not on the room right of the bar; kept clear
     // of the bar should the screen be too narrow for that
-    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
+    readonly property real centreX: Math.round(atCorner ? leftEdge + gusset + Tokens.s(28) + bodyWidth / 2 : Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0
@@ -120,10 +129,56 @@ Item {
     // a line starting with ":" is a command (CommandDeck)
     readonly property bool commanding: search.text.startsWith(":")
 
+    // the tab shown: "programs" or "apparatus" (apps.enabled)
+    property string tab: "programs"
+    readonly property bool hasRack: Config.apps.enabled
+    // the apparatus keys stand in the list's place (a command still takes
+    // the line over)
+    readonly property bool racking: tab === "apparatus" && hasRack && !commanding
+
+    readonly property AppRack rack: AppRack {
+        query: root.racking ? search.text : ""
+        omit: ["launcher"]
+    }
+
+    function setTab(t: string): void {
+        if (t === tab || (t === "apparatus" && !hasRack))
+            return;
+        tab = t;
+        keys.current = 0;
+        vimInList = false;
+        refresh();
+        engage();
+    }
+
+    // open on a tab: the rack's own shortcut and IPC when it has no plate
+    function openOn(t: string): void {
+        if (isOpen && tab === t) {
+            close(true);
+            return;
+        }
+        if (!isOpen)
+            open();
+        setTab(t);
+    }
+
+    // start one of the rack's keys
+    function launchRack(key: string): void {
+        if (locked) {
+            search.text = "";
+            refresh();
+        } else {
+            close(true);
+        }
+        rack.launch(key);
+    }
+
     function open(): void {
         if (!Config.launcher.enabled)
             return;
         closeTimer.stop();
+        if (!isOpen)
+            tab = "programs";
         pinned = true;
         prepare();
         isOpen = true;
@@ -148,6 +203,7 @@ Item {
     function prepare(): void {
         coast.stop();
         vimReset();
+        keys.current = 0;
         search.text = "";
         refresh();
         pointerAt = null;
@@ -244,14 +300,15 @@ Item {
 
     // a new line: start the file search for it, and list what's found
     function refresh(): void {
-        Finder.findFiles(commanding ? "" : search.text);
+        keys.current = 0;
+        Finder.findFiles(commanding || racking ? "" : search.text);
         build(false);
     }
 
     // `keep`: the same line, more come in (files, exchange rates): stay on
     // the row that was picked
     function build(keep: bool): void {
-        if (commanding) {
+        if (commanding || racking) {
             results = [];
             return;
         }
@@ -333,6 +390,12 @@ Item {
             deck.activate(-1, how);
             return;
         }
+        if (racking) {
+            const k = keys.picked();
+            if (k)
+                launchRack(k.key);
+            return;
+        }
         const r = results[index];
         // a conversion still waiting on its rates does nothing yet
         if (!r || ((r.kind === "calc" || r.kind === "convert") && !r.copy))
@@ -373,6 +436,10 @@ Item {
             deck.move(0, by);
             return;
         }
+        if (racking) {
+            keys.move(0, by);
+            return;
+        }
         if (results.length === 0)
             return;
         coast.stop();
@@ -399,14 +466,16 @@ Item {
     }
 
     function row(): int {
-        return commanding ? deck.currentIndex : list.currentIndex;
+        return commanding ? deck.currentIndex : racking ? keys.current : list.currentIndex;
     }
     function rows(): int {
-        return commanding ? deck.count : results.length;
+        return commanding ? deck.count : racking ? rack.shown.length : results.length;
     }
     function setRow(i: int): void {
         const r = Math.max(0, Math.min(rows() - 1, i));
-        if (commanding)
+        if (racking)
+            keys.current = r;
+        else if (commanding)
             deck.move(0, r - deck.currentIndex);
         else
             list.currentIndex = r;
@@ -625,6 +694,10 @@ Item {
         // down in a command's results: h and l go sideways through the
         // wallpapers, which are laid out in a grid; in the lists there is
         // no sideways, so l chooses the row, as Return does
+        if (vimInList && racking && (t === "h" || t === "l")) {
+            keys.move(t === "l" ? count : -count, 0);
+            return;
+        }
         if (vimInList && commanding && (t === "h" || t === "l")) {
             if (deck.view === "wallpaper")
                 deck.move(t === "l" ? count : -count, 0);
@@ -1035,12 +1108,65 @@ Item {
                         color: root.commanding ? Colours.hazard : Colours.accent
                     }
                     Txt {
+                        id: title
+
                         x: Tokens.s(12)
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.commanding ? deck.title : "LAUNCH CONTROL"
                         color: Colours.text
                         font.pixelSize: Tokens.font.body
                         font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    // the tabs: PROGRAMS | APPARATUS (Ctrl+Tab)
+                    Row {
+                        anchors.left: title.right
+                        anchors.leftMargin: Tokens.s(18)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s(6)
+                        visible: root.hasRack && !root.commanding
+
+                        Repeater {
+                            model: [["programs", "PROGRAMS"], ["apparatus", "APPARATUS"]]
+
+                            Item {
+                                id: tabKey
+
+                                required property var modelData
+                                readonly property bool on: root.tab === modelData[0]
+
+                                width: legend.implicitWidth + Tokens.s(16)
+                                height: header.height
+
+                                CutBox {
+                                    anchors.fill: parent
+                                    tl: Tokens.s(5)
+                                    br: Tokens.s(5)
+                                    color: tabKey.on ? Colours.alpha(Colours.accent, 0.12) : "transparent"
+                                    borderColor: tabKey.on ? Colours.alpha(Colours.accent, 0.6) : tabMouse.containsMouse ? Colours.edgeStrong : Colours.edge
+                                }
+                                Txt {
+                                    id: legend
+
+                                    anchors.centerIn: parent
+                                    text: tabKey.modelData[1]
+                                    label: true
+                                    font.pixelSize: Tokens.font.tiny
+                                    font.weight: tabKey.on ? Font.Bold : Font.Normal
+                                    color: tabKey.on ? Colours.accent : tabMouse.containsMouse ? Colours.bright : Colours.engraving
+                                }
+                                MouseArea {
+                                    id: tabMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.pinned = true;
+                                        root.setTab(tabKey.modelData[0]);
+                                    }
+                                }
+                            }
+                        }
                     }
                     // the lock: a latching key that keeps the plate up
                     Key {
@@ -1066,7 +1192,7 @@ Item {
                         anchors.right: lockKey.left
                         anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.commanding ? deck.tally : Apps.entries.length + " PROGRAMS"
+                        text: root.commanding ? deck.tally : root.racking ? root.rack.apps.filter(a => a.on && !root.rack.omit.includes(a.key)).length + " UNITS" : Apps.entries.length + " PROGRAMS"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -1144,6 +1270,12 @@ Item {
                             root.pinned = true;
                             coast.stop();
                             const ctrl = event.modifiers & Qt.ControlModifier;
+                            // the other tab
+                            if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && root.hasRack && !root.commanding) {
+                                root.setTab(root.tab === "programs" ? "apparatus" : "programs");
+                                event.accepted = true;
+                                return;
+                            }
                             // the colour selector's own: the arrows work
                             // it, and Escape goes back to the plates
                             if (root.commanding && deck.pickKey(event.key, event.modifiers, root.vimNormal)) {
@@ -1163,6 +1295,12 @@ Item {
                                 root.launch(list.currentIndex, root.how(event.modifiers));
                             else if (root.commanding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
                                 deck.move(event.key === Qt.Key_Tab ? 1 : -1, 0);
+                            // across the keys: Tab, and the arrows off the
+                            // ends of the line
+                            else if (root.racking && (event.key === Qt.Key_Tab || (event.key === Qt.Key_Right && search.cursorPosition === search.text.length) || (ctrl && event.key === Qt.Key_L)))
+                                keys.move(1, 0);
+                            else if (root.racking && (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Left && search.cursorPosition === 0) || (ctrl && event.key === Qt.Key_H)))
+                                keys.move(-1, 0);
                             else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N)))
                                 root.move(1);
                             else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
@@ -1195,7 +1333,7 @@ Item {
                         Txt {
                             visible: search.text.length === 0
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "ENTER PROGRAM DESIGNATION"
+                            text: root.racking ? "ENTER APPARATUS DESIGNATION" : "ENTER PROGRAM DESIGNATION"
                             label: true
                             font.pixelSize: Tokens.font.small
                             color: Colours.engraving
@@ -1209,9 +1347,10 @@ Item {
                         anchors.rightMargin: Tokens.s(14)
                         anchors.verticalCenter: parent.verticalCenter
                         // empty, it says how to reach the commands
-                        text: search.text.length === 0 ? "TYPE : FOR COMMANDS" : root.commanding ? "" : root.hits === 0 ? (Finder.fileSearching ? "SEARCHING…" : "NO MATCH") : root.hits + " FOUND"
+                        readonly property int found: root.racking ? root.rack.shown.length : root.hits
+                        text: search.text.length === 0 ? "TYPE : FOR COMMANDS" : root.commanding ? "" : found === 0 ? (Finder.fileSearching && !root.racking ? "SEARCHING…" : "NO MATCH") : found + " FOUND"
                         label: true
-                        color: search.text.length === 0 ? Colours.alpha(Colours.engraving, 0.75) : root.hits === 0 ? Colours.accent : Colours.engraving
+                        color: search.text.length === 0 ? Colours.alpha(Colours.engraving, 0.75) : found === 0 ? Colours.accent : Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
@@ -1248,7 +1387,7 @@ Item {
                         id: list
 
                         anchors.fill: parent
-                        visible: !root.commanding
+                        visible: !root.commanding && !root.racking
                         clip: true
                         model: root.results
                         boundsBehavior: Flickable.StopAtBounds
@@ -1267,7 +1406,7 @@ Item {
 
                     // a rod at the right edge: how far down the list you are
                     Rectangle {
-                        visible: !root.commanding && list.contentHeight > list.height
+                        visible: list.visible && list.contentHeight > list.height
                         x: parent.width - 2
                         y: list.visibleArea.yPosition * parent.height
                         width: 2
@@ -1275,9 +1414,24 @@ Item {
                         color: Colours.alpha(Colours.accent, 0.6)
                     }
 
+                    // the APPARATUS tab: the rack's keys, as many across
+                    // as fit (scrolling when there are more rows than room)
+                    RackKeys {
+                        id: keys
+
+                        visible: root.racking
+                        x: Math.round((parent.width - width) / 2)
+                        width: gridWidth
+                        height: parent.height
+                        rack: root.rack
+                        columns: fit(parent.width)
+                        showPick: !root.vimNormal || root.vimInList
+                        onLaunched: key => root.launchRack(key)
+                    }
+
                     Txt {
                         anchors.centerIn: parent
-                        visible: !root.commanding && root.results.length === 0
+                        visible: list.visible && root.results.length === 0
                         text: "NO PROGRAM ON FILE"
                         label: true
                         font.pixelSize: Tokens.font.small
@@ -1312,7 +1466,7 @@ Item {
                             font.weight: Font.Bold
                         }
                         Txt {
-                            text: root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   " + root.action) + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : "↑↓ SELECT   " + root.action + (root.vimKeys ? "   ESC NORMAL" : "   ESC ABORT")
+                            text: root.racking ? (root.vimNormal ? "H J K L SELECT   I A EDIT   ↵ START   ESC ABORT" : "↑↓←→ SELECT   ↵ START   ^TAB PROGRAMS" + (root.vimKeys ? "   ESC NORMAL" : "   ESC ABORT")) : root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   " + root.action) + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : "↑↓ SELECT   " + root.action + (root.vimKeys ? "   ESC NORMAL" : "   ESC ABORT")
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny
@@ -1321,8 +1475,8 @@ Item {
                     Txt {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        readonly property int at: root.commanding ? (deck.count > 0 ? deck.currentIndex : -1) : list.currentIndex
-                        text: (root.commanding ? "SLOT " : "ROUTE ") + (at + 1).toString().padStart(2, "0")
+                        readonly property int at: root.commanding ? (deck.count > 0 ? deck.currentIndex : -1) : root.racking ? (root.rack.shown.length > 0 ? keys.current : -1) : list.currentIndex
+                        text: (root.commanding ? "SLOT " : root.racking ? "UNIT " : "ROUTE ") + (at + 1).toString().padStart(2, "0")
                         visible: at >= 0
                         label: true
                         color: Colours.engraving

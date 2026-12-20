@@ -17,6 +17,9 @@ import qs.components
 // under it to bring it up; opened by the shortcut or IPC it stays up until
 // a click elsewhere or Escape. The mark in the frame where it lives turns
 // into a blinking red lamp while a recording runs.
+//
+// Under a bottom bar (`fromTop`) it lives in the top frame instead, at the
+// same place from the right, and comes down out of it.
 Item {
     id: root
 
@@ -26,6 +29,8 @@ Item {
     // so it opens only once the pointer rests there (`dwell` ms).
     property bool underBar: false
     readonly property int dwell: 350
+    // driven down out of the top frame rather than up out of the bottom
+    property bool fromTop: false
 
     property bool isOpen: false
     property bool pinned: false
@@ -36,6 +41,8 @@ Item {
     // two lever tiles and the gap between
     readonly property real rowWidth: Tokens.s(170) * 2 + Tokens.s(8)
     readonly property real frameEdge: height - thickness
+    // the frame edge the plate comes out of
+    readonly property real outEdge: fromTop ? thickness : frameEdge
     // the plate's right end, in from the corner
     readonly property real rightX: width - thickness - gusset - Tokens.s(28)
 
@@ -43,7 +50,7 @@ Item {
     property real reveal: 0
     readonly property real bodyWidth: content.implicitWidth + gap * 2
     // no taller than the screen leaves above the frame
-    readonly property real bodyHeight: Math.min(content.implicitHeight + gap * 2, frameEdge - Tokens.s(24))
+    readonly property real bodyHeight: Math.min(content.implicitHeight + gap * 2, height - thickness * 2 - Tokens.s(24))
 
     // the clock for the record timer and keep-awake countdown
     property real now: Date.now()
@@ -85,7 +92,7 @@ Item {
         soundIn: "panel-in"
         kick: kick
         axis: "y"
-        outward: -1
+        outward: root.fromTop ? 1 : -1
     }
 
     Timer {
@@ -153,7 +160,7 @@ Item {
         property bool blink: true
 
         x: root.rightX - root.bodyWidth / 2 - width / 2
-        y: root.height - root.thickness / 2 - height / 2
+        y: (root.fromTop ? root.thickness / 2 : root.height - root.thickness / 2) - height / 2
         width: Recorder.recording ? Tokens.s(26) : Tokens.s(34)
         height: 2
         visible: Config.controls.enabled && root.thickness > 2
@@ -169,12 +176,12 @@ Item {
         }
     }
 
-    // the strip of bottom frame that brings it up
+    // the strip of frame that brings it out
     Item {
         id: trigger
 
         x: root.rightX - root.bodyWidth / 2 - width / 2
-        y: root.height - height
+        y: root.fromTop ? 0 : root.height - height
         // zero-sized when off, so the input mask lets the edge through
         width: visible ? Math.max(Tokens.s(160), root.bodyWidth * 0.6) : 0
         height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
@@ -211,7 +218,7 @@ Item {
         x: root.rightX - root.bodyWidth - root.gusset - 1
         width: root.bodyWidth + root.gusset * 2 + 2
         height: (root.bodyHeight + 2) * root.reveal
-        y: root.frameEdge + 1 - height
+        y: root.fromTop ? root.outEdge - 1 : root.frameEdge + 1 - height
         clip: true
         visible: root.reveal > 0
 
@@ -230,8 +237,8 @@ Item {
             id: drawer
 
             x: 1
-            // its frame side stays on the frame edge; the rest slides up
-            y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
+            // its frame side stays on the frame edge; the rest slides out
+            y: root.fromTop ? 1 - root.bodyHeight * (1 - root.reveal) : root.frameEdge - root.bodyHeight * root.reveal - clipper.y
             width: root.bodyWidth + root.gusset * 2
             height: root.bodyHeight
 
@@ -244,7 +251,7 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                y: root.bodyHeight - 0.25
+                y: root.fromTop ? -1 : root.bodyHeight - 0.25
                 width: parent.width
                 height: 1.5
                 color: Colours.frame
@@ -257,14 +264,14 @@ Item {
             Rectangle {
                 visible: Colours.panelOpacity >= 1
                 z: 10
-                y: root.frameEdge - clipper.y - drawer.y - kick.y
+                y: root.fromTop ? -drawer.y - kick.y : root.frameEdge - clipper.y - drawer.y - kick.y
                 width: parent.width
                 height: 1
                 color: Colours.frame
             }
 
             MachinedPlate {
-                edge: "bottom"
+                edge: root.fromTop ? "top" : "bottom"
                 along: root.bodyWidth
                 out: root.bodyHeight
                 gusset: root.gusset

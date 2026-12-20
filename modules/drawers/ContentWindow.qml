@@ -382,6 +382,18 @@ PanelWindow {
                 return;
             }
             popouts.close();
+            // the rack is the launcher's tab here
+            if (apps.docked) {
+                dash.close();
+                controls.close();
+                emoji.close();
+                tools.close();
+                if (toggle || !launcher.isOpen)
+                    launcher.openOn("apparatus");
+                else
+                    launcher.setTab("apparatus");
+                return;
+            }
             launcher.close();
             controls.close();
             emoji.close();
@@ -737,6 +749,11 @@ PanelWindow {
 
         anchors.fill: parent
         underBar: win.barSide === "bottom"
+        // in the bottom-left corner, by the bar's launch key, rather than
+        // centred (the apparatus rack's corner: the rack is its tab there)
+        atCorner: win.barSide === "bottom"
+        onIsOpenChanged: if (isOpen || win.focused)
+            ShellState.launcherOpen = isOpen
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -748,7 +765,10 @@ PanelWindow {
         id: controls
 
         anchors.fill: parent
-        underBar: win.barSide === "bottom"
+        // down from the top-right under a bottom bar, out of the launcher's
+        // way and clear of the bar
+        fromTop: win.barSide === "bottom"
+        underBar: win.barSide === (fromTop ? "top" : "bottom")
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -761,7 +781,7 @@ PanelWindow {
         id: apps
 
         anchors.fill: parent
-        underBar: win.barSide === "bottom"
+        docked: win.barSide === "bottom"
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -935,15 +955,16 @@ PanelWindow {
         onSwiped: launcher.close(true)
     }
 
-    // the control panel: up from its stretch of the bottom edge (its
-    // rods run up and down, so a tap elsewhere puts it away, not a stroke)
+    // the control panel: up from its stretch of the bottom edge (down from
+    // the top's, under a bottom bar; its rods run up and down, so a tap
+    // elsewhere puts it away, not a stroke)
     TouchSwipe {
         x: controls.trigger.x
-        y: controls.trigger.y - height + controls.trigger.height
+        y: controls.fromTop ? controls.trigger.y : controls.trigger.y - height + controls.trigger.height
         width: controls.trigger.width
         height: Math.max(controls.trigger.height, Tokens.s(12))
         visible: controls.trigger.visible
-        direction: "up"
+        direction: controls.fromTop ? "down" : "up"
         onSwiped: openControls()
         onTapped: openControls()
 

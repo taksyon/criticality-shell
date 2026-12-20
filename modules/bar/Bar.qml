@@ -28,7 +28,10 @@ Item {
     // the edge it stands on: "left", "right", "top" or "bottom"
     property string side: "left"
     // the active window's legend takes the bar's free length itself (so it
-    // can sit centred in it); then the spacer has nothing left to fill
+    // can sit centred in it); then the spacer has nothing left to fill.
+    // Along the top or bottom it is only as long as its line, right after
+    // what comes before it (the workspaces), and the spacer fills: it
+    // still gives way first when the bar is short, down to nothing.
     // A wide bar (bar.width): once half the plate is as wide as a lamp on
     // the usual bar, the status lamps and workspace cells go two abreast,
     // the tray lies in one row and the battery on its side. Then hovering
@@ -123,7 +126,7 @@ Item {
                 required property string modelData
 
                 Layout.alignment: root.horizontal ? Qt.AlignVCenter : Qt.AlignHCenter
-                readonly property bool fills: modelData === "spacer" ? !root.legendFills : modelData === "activeWindow"
+                readonly property bool fills: modelData === "spacer" ? !root.legendFills || root.horizontal : modelData === "activeWindow"
 
                 // an idle spacer is dropped, so it adds no gap either
                 readonly property bool fitted: (item?.shown ?? true) && (modelData !== "spacer" || fills)
@@ -141,6 +144,9 @@ Item {
                 Layout.fillWidth: root.horizontal && fills
                 Layout.minimumHeight: root.horizontal ? -1 : reserve
                 Layout.minimumWidth: root.horizontal ? reserve : -1
+                // lying along the bar the legend grows to its line and no
+                // further, nor past what the other entries leave it
+                Layout.maximumWidth: root.horizontal && modelData === "activeWindow" ? Math.max(0, Math.min(length, root.lengthFor(entry))) : Number.POSITIVE_INFINITY
                 Layout.preferredWidth: root.horizontal ? (modelData === "spacer" ? -1 : length) : across
                 Layout.preferredHeight: root.horizontal ? across : (modelData === "spacer" ? -1 : length)
                 visible: fitted
@@ -200,6 +206,8 @@ Item {
                         return power;
                     case "spacer":
                         return spacer;
+                    case "launcher":
+                        return launchKey;
                     }
                     Logger.warn("bar", "unknown entry in bar.entries: " + modelData);
                     return null;
@@ -267,6 +275,13 @@ Item {
         id: clock
 
         Clock {
+            popouts: root.popouts
+        }
+    }
+    Component {
+        id: launchKey
+
+        LaunchKey {
             popouts: root.popouts
         }
     }

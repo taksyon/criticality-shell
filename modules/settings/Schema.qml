@@ -209,7 +209,7 @@ QtObject {
                                 }),
                                 sp("bar.height", 44, "Height", "The bar's height along the top or bottom of the screen (never under 40).", 40, 120, 1, "px"),
                                 ls("bar.entries", ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"], "Entries", "What the bar holds, top to bottom.", {
-                                    opts: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
+                                    opts: ["logo", "launcher", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                                 }),
                                 ls("bar.excludedScreens", [], "Screens without a bar", "Outputs that get no bar, by name (DP-3, eDP-1).", {
                                     ordered: false,

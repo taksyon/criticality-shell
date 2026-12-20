@@ -1,0 +1,211 @@
+// modules/apps/RackKeys.qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.config
+import qs.services
+import qs.components
+
+// The apparatus keys (an AppRack's), `columns` to a row, as the rack's plate
+// and the launcher's APPARATUS tab show them: a big key each, the picked
+// one lit in its lamp colour. Taller than the room it is given, it scrolls
+// (and keeps the picked key in view). A click says `launched`; the keyboard
+// is its holder's, which moves `current` with move().
+Item {
+    id: root
+
+    required property AppRack rack
+    readonly property var shown: rack.shown
+    property int columns: 5
+    // the key picked by the keyboard, in `shown`
+    property int current: 0
+    // the picked key is lit (while the keyboard is here)
+    property bool showPick: true
+
+    // a key fits the longest legend at any font scale
+    readonly property real tileWidth: Math.max(Tokens.s(88), Math.ceil(widest.implicitWidth) + Tokens.s(16))
+    readonly property real tileHeight: Tokens.s(24) + Tokens.s(8) + Math.ceil(widest.implicitHeight) + Tokens.s(12) * 2 + Tokens.s(3)
+    // the full row across, however few are found
+    readonly property real gridWidth: tileWidth * columns + Tokens.s(8) * (columns - 1)
+    readonly property real gridHeight: grid.height
+
+    signal launched(string key)
+
+    implicitWidth: gridWidth
+    implicitHeight: shown.length > 0 ? grid.height : none.implicitHeight
+
+    onShownChanged: current = Math.max(0, Math.min(current, shown.length - 1))
+
+    // the most keys that fit across `room`
+    function fit(room: real): int {
+        return Math.max(1, Math.floor((room + Tokens.s(8)) / (tileWidth + Tokens.s(8))));
+    }
+
+    function move(dx: int, dy: int): void {
+        const n = shown.length;
+        if (n === 0)
+            return;
+        if (dy !== 0) {
+            const next = current + dy * columns;
+            // up off the top row, down off the bottom: stay put
+            if (next >= 0 && next < n)
+                current = next;
+            else if (dy > 0 && Math.floor(current / columns) < Math.floor((n - 1) / columns))
+                current = n - 1; // into a short last row
+        } else {
+            current = (current + dx + n) % n;
+        }
+    }
+
+    // the one picked, to start with Enter
+    function picked(): var {
+        return shown[current] ?? null;
+    }
+
+    // the widest legend, for the keys' width
+    Txt {
+        id: widest
+
+        visible: false
+        text: root.rack.apps.reduce((a, b) => b.name.length > a.length ? b.name : a, "")
+        label: true
+        font.pixelSize: Tokens.font.tiny
+        font.weight: Font.Bold
+    }
+
+    // taller than the screen (a large font scale on a short
+    // screen): the plate stops at the top and its keys scroll
+    Flickable {
+        id: scroller
+
+        Coast {
+            target: scroller
+        }
+
+        width: grid.width
+        height: parent.height
+        contentWidth: grid.width
+        contentHeight: grid.height
+        clip: contentHeight > height
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+
+        Grid {
+            id: grid
+
+            columns: root.columns
+            spacing: Tokens.s(8)
+            // the full five across, however few are found
+            width: root.tileWidth * root.columns + spacing * (root.columns - 1)
+
+            Repeater {
+                model: root.shown
+
+                Item {
+                    id: tile
+
+                    required property var modelData
+                    required property int index
+                    readonly property bool picked: root.showPick && index === root.current
+                    readonly property real skirt: Tokens.s(3)
+                    readonly property real cut: Tokens.s(8)
+
+                    width: root.tileWidth
+                    height: root.tileHeight
+
+                    // the picked key keeps in view in a
+                    // scrolling plate
+                    onPickedChanged: if (picked && scroller.interactive) {
+                        if (y < scroller.contentY)
+                            scroller.contentY = y;
+                        else if (y + height > scroller.contentY + scroller.height)
+                            scroller.contentY = y + height - scroller.height;
+                    }
+
+                    CutBox {
+                        y: tile.skirt
+                        width: parent.width
+                        height: parent.height - tile.skirt
+                        tl: tile.cut
+                        br: tile.cut
+                        color: Colours.crust
+                        borderColor: Colours.edge
+                    }
+
+                    Item {
+                        width: parent.width
+                        height: parent.height - tile.skirt
+                        y: mouse.pressed ? tile.skirt : 0
+
+                        Behavior on y {
+                            Anim { duration: Tokens.anim.fast }
+                        }
+
+                        CutBox {
+                            anchors.fill: parent
+                            tl: tile.cut
+                            br: tile.cut
+                            color: mouse.pressed ? Colours.surface0 : tile.picked ? Colours.lampFill(tile.modelData.lamp) : Colours.plateRaised
+                            borderColor: tile.picked ? tile.modelData.lamp : mouse.containsMouse ? Colours.edgeStrong : Colours.edge
+                        }
+
+                        // the lamp strip over the legend
+                        Rectangle {
+                            x: tile.cut + Tokens.s(4)
+                            y: Tokens.s(5)
+                            width: parent.width - tile.cut * 2 - Tokens.s(8)
+                            height: 2
+                            color: tile.picked || mouse.containsMouse ? tile.modelData.lamp : Colours.surface1
+                        }
+
+                        Column {
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: Tokens.s(2)
+                            spacing: Tokens.s(6)
+
+                            Icon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: tile.modelData.icon
+                                size: 24
+                                fill: tile.picked ? 1 : 0
+                                color: tile.picked ? Qt.lighter(tile.modelData.lamp, 1.15) : mouse.containsMouse ? Colours.bright : Colours.text
+                            }
+                            Txt {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Math.min(implicitWidth, root.tileWidth - Tokens.s(8))
+                                elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignHCenter
+                                text: tile.modelData.name
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                                color: tile.picked ? Qt.lighter(tile.modelData.lamp, 1.2) : mouse.containsMouse ? Colours.bright : Colours.label
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: mouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onPressed: Sounds.play("key-down")
+                        onReleased: Sounds.play("key-up")
+                        onClicked: root.launched(tile.modelData.key)
+                    }
+                }
+            }
+        }
+    }
+
+    // nothing found
+    Txt {
+        id: none
+
+        visible: root.shown.length === 0
+        text: "NO SUCH APPARATUS"
+        label: true
+        color: Colours.engraving
+    }
+}

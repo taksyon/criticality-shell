@@ -57,6 +57,8 @@ Singleton {
     property bool plantRoomOpen: false
     // the displays window (modules/displays): crit-shell ipc call displays
     property bool displaysWindowOpen: false
+    // the launcher is up (on whichever screen has it), for the bar's key
+    property bool launcherOpen: false
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {

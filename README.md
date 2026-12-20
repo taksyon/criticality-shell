@@ -83,7 +83,9 @@ Each area links to its section of the [manual](docs/manual.md).
 
 - **Control-room bar** on any edge of the screen (`bar.side`): up the
   left or right, or along the top or bottom, with its entries set by
-  `bar.entries`. From about 90 px wide
+  `bar.entries` (a bottom bar moves the launcher to the bottom left, by
+  its own launch key, and the control panel to the top right). From about
+  90 px wide
   (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
   battery lie on their side, and panels open on a click instead of hover.
   ([manual](docs/manual.md#whats-on-the-bar))
@@ -167,7 +169,8 @@ one out.
   record key, keep-awake, night light, and volume and brightness rods.
   ([manual](docs/manual.md#control-panel))
 - **Apparatus rack** (Super+A): a key for every app in the shell, with
-  search and arrow-key navigation. ([manual](docs/manual.md#apparatus-rack))
+  search and arrow-key navigation, also the launcher's APPARATUS tab.
+  ([manual](docs/manual.md#apparatus-rack))
 - **Launch control (launcher)**: apps ranked by use, sums, unit and currency
   conversion (ECB rates), windows, files and web searches, optional vim
   keys. The `:` command deck browses wallpapers and colour schemes, searches

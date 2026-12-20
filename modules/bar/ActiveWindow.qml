@@ -24,10 +24,10 @@ import qs.components
 // bar there too, as on the narrow one (hover for the panel).
 //
 // Along the top or bottom of the screen (`horizontal`) it always lies
-// flat, centred in the free length: the rule, the name, and the title
-// after it on the same line, cut to the room there is (never more than
-// three times bar.activeWindow.maxLength). Hover for the panel, as on the
-// usual bar.
+// flat, right after the entry before it (the workspaces): the rule, the
+// name, and the title after it on the same line, as long as that line and
+// cut to the room there is (never more than three times
+// bar.activeWindow.maxLength). Hover for the panel, as on the usual bar.
 Item {
     id: root
 
@@ -82,7 +82,8 @@ Item {
     // as long as the text, but never more than maxLength or the room there is
     readonly property real textLength: Math.max(0, Math.min(maxLength, room, empty ? idle.implicitWidth : name.implicitWidth))
 
-    implicitWidth: Tokens.bar.inner
+    // along the bar: as long as its line
+    implicitWidth: horizontal ? Math.ceil(Math.min(row.natural, row.most)) + Tokens.s(6) * 2 : Tokens.bar.inner
     // wide: room for both lines at any text size
     implicitHeight: horizontal ? Tokens.bar.inner : wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
 
@@ -140,15 +141,17 @@ Item {
         }
     }
 
-    // lying along the bar: "| NAME  title" on one line, centred
+    // lying along the bar: "| NAME  title" on one line, from the left
     Item {
         id: row
 
-        readonly property real room: Math.min(root.width - Tokens.s(6) * 2, Tokens.s(Config.bar.activeWindow.maxLength) * 3)
+        readonly property real most: Tokens.s(Config.bar.activeWindow.maxLength) * 3
+        readonly property real room: Math.min(root.width - Tokens.s(6) * 2, most)
         readonly property real natural: 2 + Tokens.s(6) + rowName.implicitWidth + (rowTitle.visible ? Tokens.s(10) + rowTitle.implicitWidth : 0)
 
         visible: root.horizontal
-        anchors.centerIn: parent
+        x: Tokens.s(6)
+        anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, Math.min(room, natural))
         height: Math.max(Tokens.s(10), rowName.implicitHeight)
 

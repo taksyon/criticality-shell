@@ -125,7 +125,7 @@ The bar down the left (or right) side of the screen.
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
-| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right; the dashboard at the top; the launcher, apparatus rack and control panel at the bottom. Their hover strips then lie along the bar's inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. |
+| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right; the dashboard at the top. Under a bottom bar the launcher comes up at the bottom left (the `launcher` entry puts a key for it on the bar), the apparatus rack becomes the launcher's APPARATUS tab, and the control panel comes down from the top right. Hover strips on the bar's edge lie along its inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
@@ -136,7 +136,8 @@ Bar entries:
 |---|---|
 | `logo` | The reactor core, which spins faster as CPU load rises. Hover for the core monitor. |
 | `workspaces` | One cell per workspace, plus cells for special workspaces. |
-| `activeWindow` | The focused app's name, reading up the bar. |
+| `launcher` | Not in the default list. A key that brings the launcher up, lit while it is. Best first on a bottom bar, where the launcher comes up beside it. |
+| `activeWindow` | The focused app's name, reading up the bar (on a top or bottom bar, lying along it after the entry before it, with the window's title). |
 | `spacer` | Pushes everything after it to the bottom. If `activeWindow` is in the list, that entry takes the free space instead. |
 | `tray` | System tray icons. |
 | `status` | Status lamps (alarms, lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
@@ -286,7 +287,8 @@ out of the right side of the frame when a level changes.
 
 ## launcher
 
-The app launcher, which rises from the bottom edge.
+The app launcher, which rises from the bottom edge (at the left under a
+bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
 
 | Key | Default | What it does |
 |---|---|---|
@@ -466,11 +468,12 @@ The apparatus rack that comes up from the bottom of the frame at the left,
 across the launcher from the control panel: a key for each of the shell's
 own apps and instruments (the grapher, calculator, calendar, timer, shift
 log, files, the system windows, the tool rack's tools, and so on). Type to
-find one, arrows and Enter to start it.
+find one, arrows and Enter to start it. The same keys are the launcher's
+APPARATUS tab; under a bottom bar that is all there is of the rack.
 
 | Key | Default | What it does |
 |---|---|---|
-| `enabled` | `true` | `false` turns the rack off. |
+| `enabled` | `true` | `false` turns the rack off, and the launcher's APPARATUS tab with it. |
 | `showOnHover` | `true` | Bring the rack up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut. |
 
 ## updates
