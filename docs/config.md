@@ -34,8 +34,8 @@ The sections:
 - [displays](#displays): the displays window
 - [tablet](#tablet): a convertible's tablet mode and auto-rotate
 - [screenshot](#screenshot): the screenshot tool and preview
-- [controls](#controls): the control panel from the bottom right
-- [apps](#apps): the apparatus rack, the shell's own apps, from the bottom left
+- [controls](#controls): the control panel, in a hot corner
+- [apps](#apps): the apparatus rack, the shell's own apps, in a hot corner
 - [updates](#updates): NixOS update status (the bar's updates lamp) and the plant room
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
@@ -128,7 +128,7 @@ The bar down the left (or right) side of the screen.
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
-| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. Along a top or bottom bar the launcher sits in the left corner, joined to the left frame (the `launcher` entry puts a key for it on the bar). Under a bottom bar the apparatus rack becomes the launcher's APPARATUS tab, the control panel comes down from the top right, and the calculator and timer slots move to the top frame near the left corner. Hover strips on the bar's edge lie along its inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. Dragging the bar off its edge and dropping it on another sets this. |
+| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. Along a top or bottom bar the launcher sits in the left corner, joined to the left frame (the `launcher` entry puts a key for it on the bar). The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Hover strips on the bar's edge lie along its inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. Dragging the bar off its edge and dropping it on another sets this. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. |
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
 | `entries` | `["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
@@ -460,28 +460,31 @@ The screenshot tool and its preview window.
 
 ## controls
 
-The control panel that comes up from the bottom of the frame at the right:
-switches for Wi-Fi, Bluetooth, the microphone and airplane mode, the screen
+The control panel, out of a hot corner of the frame away from the bar (top
+right with the bar on the left or bottom, top left with it on the right,
+bottom right with it on top): switches for Wi-Fi, Bluetooth, the microphone and airplane mode, the screen
 recorder, keep-awake, and volume and brightness.
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns the control panel off. |
-| `showOnHover` | `true` | Bring the panel up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
+| `showOnHover` | `true` | Bring the panel out when the pointer goes into its corner (no mark shows it). It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
 
 ## apps
 
-The apparatus rack that comes up from the bottom of the frame at the left,
-across the launcher from the control panel: a key for each of the shell's
+The apparatus rack, out of the other hot corner on the control panel's side
+of the screen (bottom right with the bar on the left, bottom left with it
+on the right or on top, top left with it at the bottom): a key for each of
+the shell's
 own apps and instruments (the grapher, calculator, calendar, timer, shift
 log, files, the system windows, the tool rack's tools, and so on). Type to
 find one, arrows and Enter to start it. The same keys are the launcher's
-APPARATUS tab; under a bottom bar that is all there is of the rack.
+APPARATUS tab too.
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns the rack off, and the launcher's APPARATUS tab with it. |
-| `showOnHover` | `true` | Bring the rack up when the pointer touches the bottom edge below it. It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut. |
+| `showOnHover` | `true` | Bring the rack out when the pointer goes into its corner (no mark shows it). It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut. |
 
 ## updates
 

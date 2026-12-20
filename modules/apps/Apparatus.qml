@@ -7,9 +7,10 @@ import qs.services
 import qs.components
 
 // The apparatus rack: every one of the shell's own apps and instruments as
-// a big key on a plate driven up out of the bottom frame near the left
-// corner, on the other side of the launcher from the control panel. Touch
-// the bottom edge under it to bring it up (as the control panel does);
+// a big key on a plate driven out of a corner of the frame. Like the
+// control panel it lives in a hot corner with no mark (`fromTop`,
+// `atRight`: the window picks the corner from bar.side): the pointer in the
+// corner brings it out, a finger's stroke in from there or a tap too;
 // opened by its shortcut or IPC it stays up, with the keyboard: type to
 // pick out keys by name, arrows move between them, Enter starts one,
 // Escape or a click elsewhere puts it away.
@@ -20,31 +21,25 @@ Item {
     id: root
 
     required property real thickness
-    // The bar is on this edge (bar.side): the hover strip lies along its
-    // inner edge, which the pointer crosses on its way to the bar's items,
-    // so it opens only once the pointer rests there (`dwell` ms).
-    property bool underBar: false
-    readonly property int dwell: 350
-    // No plate of its own: under a bottom bar the launcher takes this
-    // corner, and the rack is its APPARATUS tab instead.
-    property bool docked: false
-    readonly property bool on: Config.apps.enabled && !docked
-    required property real leftEdge
-    // where the launcher's strip of bottom edge starts: this one's own
-    // strip stops short of it, so the two never share the edge
-    property real limitX: width
+    // its corner: driven down out of the top frame rather than up out of
+    // the bottom, in the right corner or the left
+    property bool fromTop: false
+    property bool atRight: false
+    readonly property bool on: Config.apps.enabled
 
     property bool isOpen: false
     property bool pinned: false
     readonly property alias hitbox: clipper
-    readonly property alias trigger: trigger
-    readonly property bool triggerHovered: triggerHover.hovered
+    // the hot corner's legs, in the top or bottom frame and the side frame
+    readonly property alias trigger: corner.along
+    readonly property alias triggerSide: corner.side
+    readonly property bool triggerHovered: corner.hovered
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
-    // the plate's left end, in from the corner (the control panel's
-    // `rightX`, mirrored)
-    readonly property real leftX: leftEdge + gusset + Tokens.s(28)
+    // in the corner: no gusset at the side frame, one bracing it into the
+    // side frame instead, so much more plate across the edge it comes out of
+    readonly property real brace: gusset
 
     // 0 in the frame .. 1 up; driven by `Drive`, never bound
     property real reveal: 0
@@ -52,7 +47,7 @@ Item {
     // the title line, the keys (or the line saying none were found) and
     // the margins; no taller than the screen leaves above the frame
     readonly property real keysHeight: keys.implicitHeight
-    readonly property real bodyHeight: Math.min(head.height + Tokens.s(10) + keysHeight + gap * 2, frameEdge - Tokens.s(24))
+    readonly property real bodyHeight: Math.min(head.height + Tokens.s(10) + keysHeight + gap * 2, height - thickness * 2 - brace - Tokens.s(24))
 
     // the keys, five to a row
     readonly property int columns: 5
@@ -115,74 +110,44 @@ Item {
         soundIn: "panel-in"
         kick: kick
         axis: "y"
-        outward: -1
+        outward: root.fromTop ? 1 : -1
     }
 
     Timer {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !triggerHover.hovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !corner.hovered && !plateHover.hovered)
             root.close()
     }
 
 
-    // ---- where it lives: a mark in the bottom frame ----
-    Rectangle {
-        x: root.leftX + root.bodyWidth / 2 - width / 2
-        y: root.height - root.thickness / 2 - height / 2
-        width: Tokens.s(34)
-        height: 2
-        visible: root.on && root.thickness > 2
-        color: Colours.overlay0
-        opacity: 0.7
-    }
+    // ---- where it lives: a corner, unmarked ----
+    CornerTrigger {
+        id: corner
 
-    // the strip of bottom frame that brings it up, short of the launcher's
-    Item {
-        id: trigger
+        thickness: root.thickness
+        fromTop: root.fromTop
+        atRight: root.atRight
+        on: root.on && Config.apps.showOnHover && root.thickness > 0
 
-        readonly property real want: Math.max(Tokens.s(160), root.bodyWidth * 0.6)
-
-        x: Math.max(root.leftEdge, root.leftX + root.bodyWidth / 2 - want / 2)
-        y: root.height - height
-        // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.max(0, Math.min(root.leftX + root.bodyWidth / 2 + want / 2, root.limitX - Tokens.s(8)) - x) : 0
-        height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
-        visible: root.on && Config.apps.showOnHover && root.thickness > 0
-
-        HoverHandler {
-            id: triggerHover
-
-            onHoveredChanged: {
-                if (hovered && root.underBar) {
-                    dwellTimer.restart();
-                } else if (hovered) {
-                    root.open(false);
-                } else {
-                    dwellTimer.stop();
-                    if (!root.pinned)
-                        closeTimer.restart();
-                }
+        onHoveredChanged: {
+            if (hovered) {
+                root.open(false);
+            } else if (!root.pinned) {
+                closeTimer.restart();
             }
         }
-    }
-
-    Timer {
-        id: dwellTimer
-
-        interval: root.dwell
-        onTriggered: if (triggerHover.hovered)
-            root.open(false)
     }
 
     Item {
         id: clipper
 
-        x: root.leftX - root.gusset - 1
-        width: root.bodyWidth + root.gusset * 2 + 2
-        height: (root.bodyHeight + 2) * root.reveal
-        y: root.frameEdge + 1 - height
+        // from a pixel inside the side frame: its hairline stops across it
+        x: root.atRight ? root.width - root.thickness + 1 - width : root.thickness - 1
+        width: root.bodyWidth + root.gusset + 2
+        height: (root.bodyHeight + root.brace + 2) * root.reveal
+        y: root.fromTop ? root.thickness - 1 : root.frameEdge + 1 - height
         clip: true
         visible: root.reveal > 0
 
@@ -201,10 +166,10 @@ Item {
             id: drawer
 
             x: 1
-            // its frame side stays on the frame edge; the rest slides up
-            y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
-            width: root.bodyWidth + root.gusset * 2
-            height: root.bodyHeight
+            // its frame side stays on the frame edge; the rest slides out
+            y: root.fromTop ? 1 - (root.bodyHeight + root.brace) * (1 - Math.min(1, root.reveal)) : root.frameEdge - (root.bodyHeight + root.brace) * root.reveal - clipper.y
+            width: root.bodyWidth + root.gusset
+            height: root.bodyHeight + root.brace
 
             transform: Translate {
                 id: kick
@@ -215,7 +180,7 @@ Item {
             // control panel does; only over an opaque frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                y: root.bodyHeight - 0.25
+                y: root.fromTop ? -1 : drawer.height - 0.25
                 width: parent.width
                 height: 1.5
                 color: Colours.frame
@@ -223,14 +188,25 @@ Item {
             Rectangle {
                 visible: Colours.panelOpacity >= 1
                 z: 10
-                y: root.frameEdge - clipper.y - drawer.y - kick.y
+                y: root.fromTop ? -drawer.y - kick.y : root.frameEdge - clipper.y - drawer.y - kick.y
                 width: parent.width
                 height: 1
                 color: Colours.frame
             }
 
+            // and the side frame's hairline, where the plate joins it
+            Rectangle {
+                visible: Colours.panelOpacity >= 1
+                x: root.atRight ? drawer.width - 0.5 : -1
+                width: 1.5
+                height: parent.height
+                color: Colours.frame
+            }
+
             MachinedPlate {
-                edge: "bottom"
+                edge: root.fromTop ? "top" : "bottom"
+                corner: true
+                reversed: root.atRight
                 along: root.bodyWidth
                 out: root.bodyHeight
                 gusset: root.gusset
@@ -241,8 +217,10 @@ Item {
             }
 
             Item {
-                x: root.gusset + root.gap
-                y: root.gap
+                // clear of the far end's gusset, and of the brace under a
+                // plate from the bottom
+                x: (root.atRight ? root.gusset : 0) + root.gap
+                y: root.gap + (root.fromTop ? 0 : root.brace)
                 width: keys.gridWidth
                 height: root.bodyHeight - root.gap * 2
 

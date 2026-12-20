@@ -45,15 +45,13 @@ screen one fits into that corner instead, flush with the side frame and
 braced into it. The window panel lines up with the end of the workspaces. A panel opened while the launcher is out comes out beside the launcher's plate, not over it. The dashboard comes down from under a top bar, on the bar's `dashboard` key (the top edge has no hover strip for it there). Along a top or
 bottom bar the launcher sits in the left corner, joined to the left frame
 as well as the bar's edge, and comes out from under the bar (down from a
-top one). Under a bottom bar the calculator's and timer's slots move to the
-top frame near the left corner, and their plates come down from there. Under a bottom
+top one). Under a bottom
 bar the launcher comes up in the bottom-left corner instead of the middle
 (put `launcher` first in `bar.entries` for a key beside it; along a top or
 bottom bar it has no slot or hover strip in the frame, so the key, its
-shortcut or the edge swipe bring it up), the apparatus
-rack has no plate of its own and is the launcher's APPARATUS tab (Super+A
-opens it there), and the control panel comes down from the top frame at
-the right. Hover strips that lie along the bar's inner edge open after a
+shortcut or the edge swipe bring it up). The control panel and the
+apparatus rack live in [hot corners](#hot-corners) away from the bar,
+wherever it stands. Hover strips that lie along the bar's inner edge open after a
 short rest there, so the pointer can cross them on its way to the bar.
 
 On a wide bar (`bar.width` where the status lamps go two abreast, about
@@ -482,12 +480,12 @@ is the whole file at its defaults, to copy and start from (it is made from
     "textLanguages": "eng"      // the text grab's tesseract languages: "eng+deu", ...
   },
   "controls": {
-    "enabled": true,            // the control panel at the bottom right
-    "showOnHover": true         // touch the bottom edge there to bring it up
+    "enabled": true,            // the control panel, in a hot corner (see Hot corners)
+    "showOnHover": true         // the pointer in its corner brings it out
   },
   "apps": {
-    "enabled": true,            // the apparatus rack (the shell's own apps) at the bottom left
-    "showOnHover": true         // touch the bottom edge there to bring it up
+    "enabled": true,            // the apparatus rack (the shell's own apps), in a hot corner
+    "showOnHover": true         // the pointer in its corner brings it out
   },
   "updates": {
     "enabled": true,            // NixOS update status: the bar's updates lamp
@@ -1182,12 +1180,37 @@ with [ip-api.com](https://ip-api.com), as Caelestia does; set a place name or
 `"lat,lon"` to skip that lookup. It's fetched only while the dashboard is
 open, at most every `refreshMinutes`.
 
+## Hot corners
+
+The control panel and the apparatus rack live in two corners of the frame,
+with nothing to mark them: push the pointer into the corner and the plate
+comes out of it, joined to both frame edges there (a pointer thrown at a
+corner stops in it, so it's the easiest place on the screen to reach). The
+plate goes again when the pointer leaves the corner and the plate, unless
+it was opened by its shortcut, IPC or touch. On a touchscreen a stroke in
+from the corner's stretch of the top or bottom frame, or a tap there,
+brings it out.
+
+The corners are the ones away from the bar:
+
+| `bar.side` | Control panel | Apparatus rack |
+|---|---|---|
+| `"left"` | top right | bottom right |
+| `"right"` | top left | bottom left |
+| `"bottom"` | top right | top left |
+| `"top"` | bottom right | bottom left |
+
+The corner takes a short stretch of the top or bottom frame and a shorter
+one of the side frame, clear of the slots in it. While the control panel
+is out over the top-right corner, notification cards step back into the
+frame until it goes. `controls.showOnHover` and `apps.showOnHover` set to
+`false` leave a corner dead.
+
 ## Control panel
 
-The auxiliary bus comes up out of the bottom of the frame at the right, when
-you touch the bottom edge there (`controls.showOnHover`), or with
-`crit-shell ipc call controls toggle` or the global shortcut
-`criticality:controls`. On it:
+The auxiliary bus comes out of its [hot corner](#hot-corners) (top right
+with the bar on the left), or with `crit-shell ipc call controls toggle` or
+the global shortcut `criticality:controls`. On it:
 
 - **Toggle switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
   airplane mode (every radio, through rfkill): a chrome bat-handle lever through
@@ -1199,7 +1222,7 @@ you touch the bottom edge there (`controls.showOnHover`), or with
   input). With both on, they're mixed into one track through a sink made for
   the recording and taken down after it. Files go to `recording.directory`
   (default: Recordings/ in your XDG videos directory), and a notification says
-  where. The frame mark blinks red while it runs. Encoding is on the GPU
+  where. A red lamp blinks in the control panel's corner while it runs. Encoding is on the GPU
   (VA-API) when it can be, else on the CPU (`recording.hardware`). A finished
   recording opens in the [trimmer](#trimmer), to cut off its ends
   (`recording.trimAfter`; off for only the notification).
@@ -1221,22 +1244,20 @@ crit-shell ipc call keepAwake off
 
 ### Apparatus rack
 
-Across the launcher from the control panel, a plate comes up out of the
-bottom frame near the left corner with a key for each of the shell's own
+A plate out of its [hot corner](#hot-corners) (bottom right with the bar on
+the left) with a key for each of the shell's own
 apps: the dashboard, files, the terminal, settings, the grapher, the
 calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
 Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
-rack and each of its tools, and the on-screen keyboard. Touch the bottom
-edge under it to bring it up, swipe up there on a touchscreen, or use
+rack and each of its tools, and the on-screen keyboard. Push the pointer
+into its corner, stroke in from there on a touchscreen, or use
 `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut
 (Super+A by default), which
 give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
 
-The same keys are the launcher's APPARATUS tab. Under a bottom bar that is
-the only place they are: the launcher takes this corner, the rack has no
-plate, and its shortcut and `apps` IPC open the launcher on that tab.
+The same keys are the launcher's APPARATUS tab too.
 
 
 ### Vigilance device
@@ -1362,7 +1383,8 @@ crit-shell ipc call displays reset    # forget the kept layouts
 - **Touch**: a tap on a bar item pins its popout (tap it again, or
   elsewhere, to put it away), and the drawers come out with a one-finger
   swipe from their edge: down from the top for the dashboard, up from the
-  bottom for the launcher and control panel, left from the right frame's
+  bottom for the launcher, in from their corners for the control panel and
+  apparatus rack, left from the right frame's
   slots for the event log, calculator and timer. The reverse swipe on the
   plate puts them back.
 
@@ -1678,8 +1700,7 @@ or suspend, shut down, or nothing); plugging in calls it off.
 ## Calculator
 
 A keypad on a small plate out of the right side of the frame, below the
-volume and brightness gauges (down out of the top frame near the left
-corner, along a bottom bar): click the lit slot there, press the
+volume and brightness gauges: click the lit slot there, press the
 calculator key (the global shortcut `criticality:calculator`) or run
 `crit-shell ipc call calc toggle`. `bc -l` does the sums, so anything it
 understands can be typed as well as keyed: brackets, `2^64`, `sqrt(2)`,

@@ -85,7 +85,7 @@ Each area links to its section of the [manual](docs/manual.md).
   the bar there): up the
   left or right, or along the top or bottom, with its entries set by
   `bar.entries` (a bottom bar moves the launcher to the bottom left, by
-  its own launch key, and the control panel to the top right). From about
+  its own launch key). From about
   90 px wide
   (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
   battery lie on their side, and panels open on a click instead of hover
@@ -174,10 +174,12 @@ one out.
   plugin) that ejects from under the dashboard and keeps its session.
   ([manual](docs/manual.md#terminal-tray))
 - **Control panel**: levers for Wi-Fi, Bluetooth, mic and airplane mode, a
-  record key, keep-awake, night light, and volume and brightness rods.
+  record key, keep-awake, night light, and volume and brightness rods, out
+  of an unmarked hot corner away from the bar.
   ([manual](docs/manual.md#control-panel))
 - **Apparatus rack** (Super+A): a key for every app in the shell, with
-  search and arrow-key navigation, also the launcher's APPARATUS tab.
+  search and arrow-key navigation, out of the other hot corner; also the
+  launcher's APPARATUS tab.
   ([manual](docs/manual.md#apparatus-rack))
 - **Launch control (launcher)**: apps ranked by use, sums, unit and currency
   conversion (ECB rates), windows, files and web searches, optional vim

@@ -615,14 +615,14 @@ QtObject {
                             title: "Control panel",
                             fields: [
                                 sw("controls.enabled", true, "Control panel", "The panel out of the bottom frame, near the right corner."),
-                                ck("controls.showOnHover", true, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it.")
+                                ck("controls.showOnHover", true, "Out of its corner", "It comes out when the pointer goes into its hot corner of the frame, away from the bar (no mark shows it).")
                             ]
                         },
                         {
                             title: "Apparatus rack",
                             fields: [
                                 sw("apps.enabled", true, "Apparatus rack", "The shell's own apps as keys, on a plate out of the bottom frame near the left corner."),
-                                ck("apps.showOnHover", true, "Up at the bottom edge", "It comes up when the pointer touches the bottom edge under it.")
+                                ck("apps.showOnHover", true, "Out of its corner", "It comes out when the pointer goes into its hot corner of the frame, away from the bar (no mark shows it).")
                             ]
                         },
                         {

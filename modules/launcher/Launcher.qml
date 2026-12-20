@@ -47,8 +47,7 @@ import "Convert.js" as Convert
 //
 // Its second tab, APPARATUS, holds the shell's own apps and instruments as
 // the apparatus rack's keys (modules/apps); the line searches those there.
-// Ctrl+Tab or a click on a tab's legend changes tab; `ipc call apps open`
-// opens it on that tab when the rack has no plate of its own (a bottom bar).
+// Ctrl+Tab or a click on a tab's legend changes tab.
 Item {
     id: root
 

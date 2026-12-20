@@ -9,49 +9,46 @@ import qs.config
 import qs.services
 import qs.components
 
-// The control panel: a plate driven up out of the bottom frame near the
-// right corner, with the quick switches (Wi-Fi, Bluetooth, microphone,
-// airplane mode) as console levers, a record key for the screen, keep-awake
-// with how long, the night light (its mode and warmth), and volume and
-// brightness rods. Touch the bottom edge
-// under it to bring it up; opened by the shortcut or IPC it stays up until
-// a click elsewhere or Escape. The mark in the frame where it lives turns
-// into a blinking red lamp while a recording runs.
-//
-// Under a bottom bar (`fromTop`) it lives in the top frame instead, at the
-// same place from the right, and comes down out of it.
+// The control panel: a plate driven out of a corner of the frame, with
+// the quick switches (Wi-Fi, Bluetooth, microphone, airplane mode) as
+// console levers, a record key for the screen, keep-awake with how long,
+// the night light (its mode and warmth), and volume and brightness rods.
+// It lives in a hot corner with no mark (`fromTop`, `atRight`: the window
+// picks the corner from bar.side, the top one across from the bar or, along
+// a top bar, the bottom right): the pointer in the corner brings it out, a
+// finger's stroke in from that stretch of frame or a tap there too. Opened
+// by the shortcut, IPC or touch it stays out until a click elsewhere or
+// Escape. While a recording runs a red lamp blinks in its corner.
 Item {
     id: root
 
     required property real thickness
-    // The bar is on this edge (bar.side): the hover strip lies along its
-    // inner edge, which the pointer crosses on its way to the bar's items,
-    // so it opens only once the pointer rests there (`dwell` ms).
-    property bool underBar: false
-    readonly property int dwell: 350
-    // driven down out of the top frame rather than up out of the bottom
+    // its corner: driven down out of the top frame rather than up out of
+    // the bottom, in the right corner or the left
     property bool fromTop: false
+    property bool atRight: true
 
     property bool isOpen: false
     property bool pinned: false
     readonly property alias hitbox: clipper
-    readonly property alias trigger: trigger
-    readonly property bool triggerHovered: triggerHover.hovered
+    // the hot corner's legs, in the top or bottom frame and the side frame
+    readonly property alias trigger: corner.along
+    readonly property alias triggerSide: corner.side
+    readonly property bool triggerHovered: corner.hovered
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     // two lever tiles and the gap between
     readonly property real rowWidth: Tokens.s(170) * 2 + Tokens.s(8)
     readonly property real frameEdge: height - thickness
-    // the frame edge the plate comes out of
-    readonly property real outEdge: fromTop ? thickness : frameEdge
-    // the plate's right end, in from the corner
-    readonly property real rightX: width - thickness - gusset - Tokens.s(28)
+    // in the corner: no gusset at the side frame, one bracing it into the
+    // side frame instead, so much more plate across the edge it comes out of
+    readonly property real brace: gusset
 
     // 0 in the frame .. 1 up; driven by `Drive`, never bound
     property real reveal: 0
     readonly property real bodyWidth: content.implicitWidth + gap * 2
     // no taller than the screen leaves above the frame
-    readonly property real bodyHeight: Math.min(content.implicitHeight + gap * 2, height - thickness * 2 - Tokens.s(24))
+    readonly property real bodyHeight: Math.min(content.implicitHeight + gap * 2, height - thickness * 2 - brace - Tokens.s(24))
 
     // the clock for the record timer and keep-awake countdown
     property real now: Date.now()
@@ -100,7 +97,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !triggerHover.hovered && !plateHover.hovered) {
+        onTriggered: if (!root.pinned && !corner.hovered && !plateHover.hovered) {
             root.isOpen = false;
             awake.expanded = false;
         }
@@ -154,22 +151,22 @@ Item {
         onTriggered: radios.refresh()
     }
 
-    // ---- where it lives: a mark in the bottom frame ----
+    // ---- where it lives: a corner, unmarked; a red lamp there while a
+    // recording runs ----
     Rectangle {
         id: mark
 
         property bool blink: true
 
-        x: root.rightX - root.bodyWidth / 2 - width / 2
+        x: root.atRight ? root.width - root.thickness - Tokens.s(14) - width : root.thickness + Tokens.s(14)
         y: (root.fromTop ? root.thickness / 2 : root.height - root.thickness / 2) - height / 2
-        width: Recorder.recording ? Tokens.s(26) : Tokens.s(34)
+        width: Tokens.s(26)
         height: 2
-        visible: Config.controls.enabled && root.thickness > 2
-        color: Recorder.recording ? (blink ? Colours.accent : Colours.accentDim) : Colours.overlay0
-        opacity: Recorder.recording ? 1 : 0.7
+        visible: Config.controls.enabled && root.thickness > 2 && Recorder.recording
+        color: blink ? Colours.accent : Colours.accentDim
 
         Timer {
-            running: Recorder.recording
+            running: mark.visible
             interval: 600
             repeat: true
             onTriggered: mark.blink = !mark.blink
@@ -177,49 +174,32 @@ Item {
         }
     }
 
-    // the strip of frame that brings it out
-    Item {
-        id: trigger
+    // the corner that brings it out
+    CornerTrigger {
+        id: corner
 
-        x: root.rightX - root.bodyWidth / 2 - width / 2
-        y: root.fromTop ? 0 : root.height - height
-        // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.max(Tokens.s(160), root.bodyWidth * 0.6) : 0
-        height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
-        visible: Config.controls.enabled && Config.controls.showOnHover && root.thickness > 0
+        thickness: root.thickness
+        fromTop: root.fromTop
+        atRight: root.atRight
+        on: Config.controls.enabled && Config.controls.showOnHover && root.thickness > 0
 
-        HoverHandler {
-            id: triggerHover
-
-            onHoveredChanged: {
-                if (hovered && root.underBar) {
-                    dwellTimer.restart();
-                } else if (hovered) {
-                    root.open(false);
-                } else {
-                    dwellTimer.stop();
-                    if (!root.pinned)
-                        closeTimer.restart();
-                }
+        onHoveredChanged: {
+            if (hovered) {
+                root.open(false);
+            } else if (!root.pinned) {
+                closeTimer.restart();
             }
         }
-    }
-
-    Timer {
-        id: dwellTimer
-
-        interval: root.dwell
-        onTriggered: if (triggerHover.hovered)
-            root.open(false)
     }
 
     Item {
         id: clipper
 
-        x: root.rightX - root.bodyWidth - root.gusset - 1
-        width: root.bodyWidth + root.gusset * 2 + 2
-        height: (root.bodyHeight + 2) * root.reveal
-        y: root.fromTop ? root.outEdge - 1 : root.frameEdge + 1 - height
+        // from a pixel inside the side frame: its hairline stops across it
+        x: root.atRight ? root.width - root.thickness + 1 - width : root.thickness - 1
+        width: root.bodyWidth + root.gusset + 2
+        height: (root.bodyHeight + root.brace + 2) * root.reveal
+        y: root.fromTop ? root.thickness - 1 : root.frameEdge + 1 - height
         clip: true
         visible: root.reveal > 0
 
@@ -239,9 +219,9 @@ Item {
 
             x: 1
             // its frame side stays on the frame edge; the rest slides out
-            y: root.fromTop ? 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) : root.frameEdge - root.bodyHeight * root.reveal - clipper.y
-            width: root.bodyWidth + root.gusset * 2
-            height: root.bodyHeight
+            y: root.fromTop ? 1 - (root.bodyHeight + root.brace) * (1 - Math.min(1, root.reveal)) : root.frameEdge - (root.bodyHeight + root.brace) * root.reveal - clipper.y
+            width: root.bodyWidth + root.gusset
+            height: root.bodyHeight + root.brace
 
             transform: Translate {
                 id: kick
@@ -252,7 +232,7 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                y: root.fromTop ? -1 : root.bodyHeight - 0.25
+                y: root.fromTop ? -1 : drawer.height - 0.25
                 width: parent.width
                 height: 1.5
                 color: Colours.frame
@@ -271,8 +251,19 @@ Item {
                 color: Colours.frame
             }
 
+            // and the side frame's hairline, where the plate joins it
+            Rectangle {
+                visible: Colours.panelOpacity >= 1
+                x: root.atRight ? drawer.width - 0.5 : -1
+                width: 1.5
+                height: parent.height
+                color: Colours.frame
+            }
+
             MachinedPlate {
                 edge: root.fromTop ? "top" : "bottom"
+                corner: true
+                reversed: root.atRight
                 along: root.bodyWidth
                 out: root.bodyHeight
                 gusset: root.gusset
@@ -291,8 +282,10 @@ Item {
                     target: plate
                 }
 
-                x: root.gusset + root.gap
-                y: root.gap
+                // clear of the far end's gusset, and of the brace under a
+                // plate from the bottom
+                x: (root.atRight ? root.gusset : 0) + root.gap
+                y: root.gap + (root.fromTop ? 0 : root.brace)
                 width: content.implicitWidth
                 height: root.bodyHeight - root.gap * 2
                 contentWidth: content.implicitWidth

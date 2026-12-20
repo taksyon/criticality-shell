@@ -173,10 +173,16 @@ PanelWindow {
             item: controls.trigger
         }
         Region {
+            item: controls.triggerSide
+        }
+        Region {
             item: apps.hitbox
         }
         Region {
             item: apps.trigger
+        }
+        Region {
+            item: apps.triggerSide
         }
         Region {
             item: emoji.hitbox
@@ -219,9 +225,6 @@ PanelWindow {
         }
         Region {
             item: bottomSense
-        }
-        Region {
-            item: topSense
         }
         Region {
             item: tools.hitbox
@@ -416,18 +419,6 @@ PanelWindow {
                 return;
             }
             popouts.close();
-            // the rack is the launcher's tab here
-            if (apps.docked) {
-                dash.close();
-                controls.close();
-                emoji.close();
-                tools.close();
-                if (toggle || !launcher.isOpen)
-                    launcher.openOn("apparatus");
-                else
-                    launcher.setTab("apparatus");
-                return;
-            }
             launcher.close();
             controls.close();
             emoji.close();
@@ -711,7 +702,7 @@ PanelWindow {
         id: toolEdgeSense
 
         live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2
-        also: log.handle.hovered || assistant.handle.hovered || osd.triggerHovered || (!calc.atTop && (calc.handle.hovered || chrono.handle.hovered))
+        also: log.handle.hovered || assistant.handle.hovered || osd.triggerHovered || calc.handle.hovered || chrono.handle.hovered
         x: win.barRight ? 0 : parent.width - width
         y: win.topEdge
         // zero-sized when off, so the input mask lets the edge through
@@ -727,18 +718,6 @@ PanelWindow {
         also: launcher.slotHovered || controls.triggerHovered || apps.triggerHovered
         x: win.leftEdge
         y: parent.height - height
-        width: live ? Math.max(0, parent.width - win.leftEdge - win.rightEdge) : 0
-        height: live ? Math.max(Tokens.s(4), win.thickness) : 0
-    }
-    // the top frame, where the calculator's and timer's slots lie under a
-    // bottom bar
-    EdgeWake {
-        id: topSense
-
-        live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2 && calc.atTop
-        also: calc.handle.hovered || chrono.handle.hovered
-        x: win.leftEdge
-        y: 0
         width: live ? Math.max(0, parent.width - win.leftEdge - win.rightEdge) : 0
         height: live ? Math.max(Tokens.s(4), win.thickness) : 0
     }
@@ -996,33 +975,35 @@ PanelWindow {
         thickness: win.thickness
     }
 
+    // The control panel and the apparatus rack live in hot corners away
+    // from the bar: the control panel in the top corner across from a side
+    // bar (top right under a bottom bar, bottom right under a top one), the
+    // rack in the bottom corner on the same side (top left under a bottom
+    // bar, bottom left under a top one).
     Controls {
         id: controls
 
         anchors.fill: parent
-        // down from the top-right under a bottom bar, out of the launcher's
-        // way and clear of the bar
-        fromTop: win.barSide === "bottom"
-        underBar: win.barSide === (fromTop ? "top" : "bottom")
+        fromTop: win.barSide !== "top"
+        atRight: win.barSide !== "right"
+        anchors.leftMargin: win.leftEdge - win.thickness
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
     }
 
-    // the apparatus rack: the bottom frame's other corner from the
-    // control panel's, across the launcher
     Apparatus {
         id: apps
 
         anchors.fill: parent
-        docked: win.barSide === "bottom"
+        fromTop: win.barSide === "bottom"
+        atRight: win.barSide === "left"
+        anchors.leftMargin: win.leftEdge - win.thickness
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
-        leftEdge: win.leftEdge
         thickness: win.thickness
-        limitX: launcher.trigger.width > 0 ? launcher.trigger.x : width
     }
 
     EmojiPicker {
@@ -1065,13 +1046,12 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        // below the gauges' drawer, clear of its plate and hover strip;
-        // along a bottom bar, in the top frame near the left corner
-        // (out of the service bay, level with its key there)
+        // below the gauges' drawer, clear of its plate and hover strip
+        // (out of the service bay, level with its key there). Under a bottom
+        // bar too: the top frame's left corner is the apparatus rack's
+        // (`atTop` would put the slot there)
         handleY: FrameTools.bay ? bay.centreOf("calc") : osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
-        edgeAwake: atTop ? topSense.awake : toolEdgeSense.awake
-        // (out of the bay it stays in the tool edge, level with its key)
-        atTop: win.barSide === "bottom" && !FrameTools.bay
+        edgeAwake: toolEdgeSense.awake
         slotX: win.leftEdge + Tokens.border.rounding + Tokens.s(40)
     }
 
@@ -1090,7 +1070,7 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         handleY: FrameTools.bay ? bay.centreOf("timer") : calc.handle.y + calc.handle.height + Tokens.s(10)
-        edgeAwake: atTop ? topSense.awake : toolEdgeSense.awake
+        edgeAwake: toolEdgeSense.awake
         atTop: calc.atTop
         slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
     }
@@ -1333,7 +1313,9 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        active: win.focused && !win.fullscreen
+        // stepped back into the frame while the control panel is out over
+        // their corner
+        active: win.focused && !win.fullscreen && !(controls.isOpen && controls.fromTop && controls.atRight)
     }
 
     // One-finger strokes on a touchscreen bring the drawers out from their
@@ -1406,15 +1388,15 @@ PanelWindow {
         onSwiped: launcher.close(true)
     }
 
-    // the control panel: up from its stretch of the bottom edge (down from
-    // the top's, under a bottom bar; its rods run up and down, so a tap
-    // elsewhere puts it away, not a stroke)
+    // the control panel: in from its corner's stretch of the top or bottom
+    // frame, or a tap there (its rods run up and down, so a tap elsewhere
+    // puts it away, not a stroke)
     TouchSwipe {
-        x: controls.trigger.x
+        x: controls.trigger.x + controls.x
         y: controls.fromTop ? controls.trigger.y : controls.trigger.y - height + controls.trigger.height
         width: controls.trigger.width
         height: Math.max(controls.trigger.height, Tokens.s(12))
-        visible: controls.trigger.visible
+        visible: controls.trigger.width > 0
         direction: controls.fromTop ? "down" : "up"
         onSwiped: openControls()
         onTapped: openControls()
@@ -1427,14 +1409,14 @@ PanelWindow {
         }
     }
 
-    // the apparatus rack: the same, at the other corner
+    // the apparatus rack: the same, at its corner
     TouchSwipe {
-        x: apps.trigger.x
-        y: apps.trigger.y - height + apps.trigger.height
+        x: apps.trigger.x + apps.x
+        y: apps.fromTop ? apps.trigger.y : apps.trigger.y - height + apps.trigger.height
         width: apps.trigger.width
         height: Math.max(apps.trigger.height, Tokens.s(12))
-        visible: apps.trigger.visible && apps.trigger.width > 0
-        direction: "up"
+        visible: apps.trigger.width > 0
+        direction: apps.fromTop ? "down" : "up"
         onSwiped: openApps()
         onTapped: openApps()
 
