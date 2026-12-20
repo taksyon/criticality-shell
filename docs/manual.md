@@ -22,13 +22,20 @@ From top to bottom:
 | `clock` | Seven-segment hours, minutes and seconds, with the date (before the digits on a top or bottom bar). | Shift calendar |
 | `power` | The SCRAM button. Click to lift its glass guard and open the plant power panel; with the guard up, hold the red button 1 s to trip (it asks to confirm). Shutting down, from here or the panel, plays a short trip alarm and shuts the containment doors first. | Plant power control |
 
+With the bar on the right (`bar.side`), the level gauges, the event log,
+the calculator and the timer come out of the left frame instead of the
+right, mirrored, and the window's name reads downwards on the bar. The
+gauges come out over the event log when both are out. Up either side the
+`launcher` key isn't shown (the launcher has its slot in the bottom frame
+there) and the core logo stands in its place.
+
 On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
 right: the workspace cells in a row with the rail along the screen edge,
 the active window's name and title right after them, the tray, lamps,
 clock and SCRAM at the end. Popouts drop down from a top bar and rise from
 a bottom one, over the item that opened them; near either end of the
 screen one fits into that corner instead, flush with the side frame and
-braced into it. The window panel lines up with the end of the workspaces. The dashboard comes down from under a top bar. Along a top or
+braced into it. The window panel lines up with the end of the workspaces. A panel opened while the launcher is out comes out beside the launcher's plate, not over it. The dashboard comes down from under a top bar. Along a top or
 bottom bar the launcher sits in the left corner, joined to the left frame
 as well as the bar's edge, and comes out from under the bar (down from a
 top one). Under a bottom bar the calculator's and timer's slots move to the

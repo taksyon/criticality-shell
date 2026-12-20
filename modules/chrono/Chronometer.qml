@@ -32,6 +32,10 @@ Item {
     id: root
 
     required property real thickness
+    // laid out for the right frame and shown mirrored in the left one (a
+    // bar on the right): the window flips this whole item, and what is
+    // read on the plate is flipped back
+    property bool mirrored: false
 
     property bool isOpen: false
     readonly property alias hitbox: clipper
@@ -57,7 +61,7 @@ Item {
     readonly property real bodyHeight: content.implicitHeight + gap * 2
     readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
     // across, out of the top: under its slot, as far as the frame allows
-    readonly property real plateX: inCorner ? thickness : Math.min(width - thickness - Tokens.s(8) - bodyWidth - gusset * 2, handle.x + handle.width / 2 - bodyWidth / 2 - gusset)
+    readonly property real plateX: inCorner ? thickness - 1 : Math.min(width - thickness - Tokens.s(8) - bodyWidth - gusset * 2, handle.x + handle.width / 2 - bodyWidth / 2 - gusset)
     // pushed into the top-left corner: joined to the left frame as well
     // (MachinedPlate's corner), braced into it below
     readonly property bool inCorner: atTop && handle.x + handle.width / 2 - bodyWidth / 2 - gusset < thickness + Tokens.s(40)
@@ -187,7 +191,9 @@ Item {
 
         x: root.atTop ? root.plateX : root.frameEdge + 1 - width
         y: root.atTop ? root.thickness - 1 : root.plateY
-        width: root.atTop ? root.bodyWidth + root.gusset * (root.inCorner ? 1 : 2) : (root.bodyWidth + 2) * root.reveal
+        // (a corner plate's window reaches a pixel into the left frame, over
+        // its hairline: the frame leaves the line out where a window crosses it)
+        width: root.atTop ? root.bodyWidth + root.gusset * (root.inCorner ? 1 : 2) + (root.inCorner ? 1 : 0) : (root.bodyWidth + 2) * root.reveal
         height: root.atTop ? (root.bodyHeight + root.brace + 2) * root.reveal : root.bodyHeight + root.gusset * 2
         clip: true
         visible: root.reveal > 0
@@ -195,9 +201,9 @@ Item {
         Item {
             id: drawer
 
-            x: root.atTop ? 0 : root.frameEdge - root.bodyWidth * root.reveal - clipper.x
+            x: root.atTop ? (root.inCorner ? 1 : 0) : root.frameEdge - root.bodyWidth * root.reveal - clipper.x
             y: root.atTop ? 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) : 0
-            width: root.atTop ? parent.width : root.bodyWidth
+            width: root.atTop ? parent.width - x : root.bodyWidth
             height: root.atTop ? root.bodyHeight + root.brace : parent.height
 
             transform: Translate {
@@ -247,6 +253,13 @@ Item {
 
             Column {
                 id: content
+
+                // (the window lays this module out mirrored, for the left
+                // frame: what is read stays the right way round)
+                transform: Scale {
+                    origin.x: content.width / 2
+                    xScale: root.mirrored ? -1 : 1
+                }
 
                 x: root.atTop ? (root.inCorner ? 0 : root.gusset) + root.gap : root.gap
                 y: root.atTop ? root.gap : root.gusset + root.gap
@@ -658,6 +671,7 @@ Item {
         icon: root.onTimer ? "hourglass_top" : "timer"
         accent: Colours.hazard
         suppressed: root.reveal > 0
+        mirrored: root.mirrored
     }
 
     Item {

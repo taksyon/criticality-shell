@@ -21,6 +21,10 @@ Item {
     id: root
 
     required property real thickness
+    // laid out for the right frame and shown mirrored in the left one (a
+    // bar on the right): the window flips this whole item, and what is
+    // read on the plate is flipped back
+    property bool mirrored: false
     // levels changing bring it out only where this is set (the focused screen)
     property bool follows: true
     // something on this screen already shows the volume (the audio popout)
@@ -256,6 +260,13 @@ Item {
 
             RowLayout {
                 id: gauges
+
+                // (the window lays this module out mirrored, for the left
+                // frame: what is read stays the right way round)
+                transform: Scale {
+                    origin.x: gauges.width / 2
+                    xScale: root.mirrored ? -1 : 1
+                }
 
                 x: root.gap + 2
                 y: root.gusset + root.gap

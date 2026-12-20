@@ -15,6 +15,8 @@ Item {
     property color accent: Colours.hazard
     // not while what the slot opens is out
     property bool suppressed: false
+    // shown mirrored (see the drawers' `mirrored`): the symbol flipped back
+    property bool mirrored: false
 
     readonly property real gusset: Tokens.s(6)
     readonly property real out: Tokens.s(34)
@@ -55,6 +57,10 @@ Item {
             text: root.icon
             size: 18
             color: root.accent
+            transform: Scale {
+                origin.x: width / 2
+                xScale: root.mirrored ? -1 : 1
+            }
         }
     }
 }

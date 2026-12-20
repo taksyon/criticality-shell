@@ -18,6 +18,10 @@ Item {
     id: root
 
     required property real thickness
+    // laid out for the right frame and shown mirrored in the left one (a
+    // bar on the right): the window flips this whole item, and what is
+    // read on the plate is flipped back
+    property bool mirrored: false
 
     property bool isOpen: false
     readonly property alias hitbox: clipper
@@ -140,6 +144,13 @@ Item {
 
             Item {
                 id: content
+
+                // (the window lays this module out mirrored, for the left
+                // frame: what is read stays the right way round)
+                transform: Scale {
+                    origin.x: content.width / 2
+                    xScale: root.mirrored ? -1 : 1
+                }
 
                 x: root.gusset + root.gap
                 y: root.gap
@@ -314,6 +325,7 @@ Item {
         icon: "receipt_long"
         accent: handle.lamp
         suppressed: root.reveal > 0
+        mirrored: root.mirrored
     }
 
     Item {

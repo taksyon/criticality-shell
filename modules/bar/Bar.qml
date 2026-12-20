@@ -45,6 +45,20 @@ Item {
     // everywhere with bar.clickToOpen. Handed to every entry that has a
     // `clicks` property.
     readonly property bool clicks: wide || Config.bar.clickToOpen
+    // what stands on it. Up a side the launcher has its slot in the bottom
+    // frame, so its key isn't shown there: the core logo takes its place
+    readonly property var shown: {
+        const all = Config.bar.entries;
+        const at = all.indexOf("launcher");
+        if (horizontal || at < 0)
+            return all;
+        const rest = all.filter(e => e !== "launcher");
+        if (!rest.includes("logo"))
+            return rest;
+        const out = rest.filter(e => e !== "logo");
+        out.splice(at, 0, "logo");
+        return out;
+    }
     readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
 
     // the item a popout should line up with, for popouts opened over IPC
@@ -122,7 +136,7 @@ Item {
         Repeater {
             id: entries
 
-            model: Config.bar.entries
+            model: root.shown
 
             Loader {
                 id: entry

@@ -145,10 +145,10 @@ PanelWindow {
             item: dash.channelsHitbox
         }
         Region {
-            item: osd.hitbox
+            item: osdHitbox
         }
         Region {
-            item: osd.trigger
+            item: osdTrigger
         }
         Region {
             item: launcher.hitbox
@@ -175,22 +175,22 @@ PanelWindow {
             item: emoji.hitbox
         }
         Region {
-            item: log.hitbox
+            item: logHitbox
         }
         Region {
-            item: log.handle
+            item: logHandle
         }
         Region {
-            item: calc.hitbox
+            item: calcHitbox
         }
         Region {
-            item: calc.handle
+            item: calcHandle
         }
         Region {
-            item: chrono.hitbox
+            item: chronoHitbox
         }
         Region {
-            item: chrono.handle
+            item: chronoHandle
         }
         Region {
             item: tools.hitbox
@@ -585,7 +585,7 @@ PanelWindow {
         topEdge: win.topEdge
         bottomEdge: win.bottomEdge
         thickness: win.thickness
-        openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, chrono.hitbox, log.tag, calc.tag, chrono.tag]
+        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, logTag, calcTag, chronoTag]
     }
 
     // under the drawers: they come out over it
@@ -715,6 +715,8 @@ PanelWindow {
         thickness: Math.max(win.thickness, Tokens.s(6))
         screen: win.screen
         barHovered: barHover.hovered
+        // beside the launcher's corner plate, not over it
+        avoidLeft: launcher.atCorner && launcher.isOpen ? launcher.hitbox.x + launcher.hitbox.width : 0
     }
 
     Dashboard {
@@ -729,19 +731,6 @@ PanelWindow {
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
         held: planner.isOpen
-    }
-
-    Osd {
-        id: osd
-
-        anchors.fill: parent
-        anchors.rightMargin: win.rightInset
-        anchors.topMargin: win.topInset
-        anchors.bottomMargin: win.bottomInset
-        thickness: win.thickness
-        follows: win.focused
-        // the audio popout shows the volume itself; the log covers it
-        quiet: popouts.current === "audio" || log.isOpen
     }
 
     Launcher {
@@ -808,7 +797,12 @@ PanelWindow {
         id: log
 
         anchors.fill: parent
-        anchors.rightMargin: win.rightInset
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: log.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
@@ -818,7 +812,12 @@ PanelWindow {
         id: calc
 
         anchors.fill: parent
-        anchors.rightMargin: win.rightInset
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: calc.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
@@ -834,13 +833,115 @@ PanelWindow {
         id: chrono
 
         anchors.fill: parent
-        anchors.rightMargin: win.rightInset
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: chrono.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         handleY: calc.handle.y + calc.handle.height + Tokens.s(10)
         atTop: calc.atTop
         slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
+    }
+
+    // the level gauges: after the log, the calculator and the timer, so
+    // their plate comes out over those
+    Osd {
+        id: osd
+
+        anchors.fill: parent
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: osd.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+        thickness: win.thickness
+        follows: win.focused
+        // the audio popout shows the volume itself
+        quiet: popouts.current === "audio"
+    }
+
+    // The gauges, the event log, the calculator and the timer are laid out
+    // for the right frame. Along a bar on the right they come out of the
+    // left frame instead: each is shown mirrored (and flips what is read on
+    // it back), and these stand where its parts then are, for the input
+    // mask, the frame's openings and the touch strips.
+    component Flipped: Item {
+        required property Item of
+
+        x: win.barRight ? parent.width - of.x - of.width : of.x
+        y: of.y
+        width: of.width
+        height: of.height
+        visible: of.visible
+    }
+    Item {
+        anchors.fill: parent
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+
+        Flipped {
+            id: osdHitbox
+
+            of: osd.hitbox
+        }
+        Flipped {
+            id: osdTrigger
+
+            of: osd.trigger
+        }
+        Flipped {
+            id: logHitbox
+
+            of: log.hitbox
+        }
+        Flipped {
+            id: logHandle
+
+            of: log.handle
+        }
+        Flipped {
+            id: logTag
+
+            of: log.tag
+        }
+        Flipped {
+            id: calcHitbox
+
+            of: calc.hitbox
+        }
+        Flipped {
+            id: calcHandle
+
+            of: calc.handle
+        }
+        Flipped {
+            id: calcTag
+
+            of: calc.tag
+        }
+        Flipped {
+            id: chronoHitbox
+
+            of: chrono.hitbox
+        }
+        Flipped {
+            id: chronoHandle
+
+            of: chrono.handle
+        }
+        Flipped {
+            id: chronoTag
+
+            of: chrono.tag
+        }
     }
 
     // over the drawers: it comes off the dashboard
@@ -1006,62 +1107,62 @@ PanelWindow {
     // the event log, the calculator and the timer: in from their slots in
     // the right frame, back out to the right off their plates
     TouchSwipe {
-        x: log.handle.x - width + log.handle.width
+        x: win.barRight ? logHandle.x : log.handle.x - width + log.handle.width
         y: log.handle.y
         width: Math.max(log.handle.width, Tokens.s(12))
         height: log.handle.height
         visible: log.handle.width > 0
-        direction: "left"
+        direction: win.barRight ? "right" : "left"
         onSwiped: if (!log.isOpen)
             ShellState.logRequested(false)
     }
     TouchSwipe {
-        x: log.hitbox.x
+        x: logHitbox.x
         y: log.hitbox.y
         width: log.hitbox.width
         height: log.hitbox.height
         visible: log.hitbox.visible
-        direction: "right"
+        direction: win.barRight ? "left" : "right"
         distance: Tokens.s(60)
         onSwiped: log.close()
     }
     TouchSwipe {
-        x: calc.atTop ? calc.handle.x : calc.handle.x - width + calc.handle.width
+        x: calc.atTop ? calc.handle.x : win.barRight ? calcHandle.x : calc.handle.x - width + calc.handle.width
         y: calc.handle.y
         width: calc.atTop ? calc.handle.width : Math.max(calc.handle.width, Tokens.s(12))
         height: calc.atTop ? Math.max(calc.handle.height, Tokens.s(12)) : calc.handle.height
         visible: calc.handle.width > 0
-        direction: calc.atTop ? "down" : "left"
+        direction: calc.atTop ? "down" : win.barRight ? "right" : "left"
         onSwiped: if (!calc.isOpen)
             ShellState.calcRequested(false)
     }
     TouchSwipe {
-        x: calc.hitbox.x
+        x: calcHitbox.x
         y: calc.hitbox.y
         width: calc.hitbox.width
         height: calc.hitbox.height
         visible: calc.hitbox.visible
-        direction: calc.atTop ? "up" : "right"
+        direction: calc.atTop ? "up" : win.barRight ? "left" : "right"
         distance: Tokens.s(60)
         onSwiped: calc.close(true)
     }
     TouchSwipe {
-        x: chrono.atTop ? chrono.handle.x : chrono.handle.x - width + chrono.handle.width
+        x: chrono.atTop ? chrono.handle.x : win.barRight ? chronoHandle.x : chrono.handle.x - width + chrono.handle.width
         y: chrono.handle.y
         width: chrono.atTop ? chrono.handle.width : Math.max(chrono.handle.width, Tokens.s(12))
         height: chrono.atTop ? Math.max(chrono.handle.height, Tokens.s(12)) : chrono.handle.height
         visible: chrono.handle.width > 0
-        direction: chrono.atTop ? "down" : "left"
+        direction: chrono.atTop ? "down" : win.barRight ? "right" : "left"
         onSwiped: if (!chrono.isOpen)
             ShellState.chronoRequested(false, "")
     }
     TouchSwipe {
-        x: chrono.hitbox.x
+        x: chronoHitbox.x
         y: chrono.hitbox.y
         width: chrono.hitbox.width
         height: chrono.hitbox.height
         visible: chrono.hitbox.visible
-        direction: chrono.atTop ? "up" : "right"
+        direction: chrono.atTop ? "up" : win.barRight ? "left" : "right"
         distance: Tokens.s(60)
         onSwiped: chrono.close(true)
     }

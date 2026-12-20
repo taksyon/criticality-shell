@@ -43,6 +43,10 @@ Item {
     // the details open on a click, not on hover (from the bar)
     property bool clicks: wide
     property bool horizontal: false
+    // the bar's side: standing up a bar on the right, the legend reads
+    // downwards (its back to the screen's edge), not upwards
+    property string side: "left"
+    readonly property bool down: side === "right"
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
     readonly property string appClass: String(window?.lastIpcObject?.class ?? "")
@@ -255,12 +259,14 @@ Item {
 
             visible: !root.empty && !root.compact
             // a horizontal legend turned a quarter left, reading upwards
+            // (a quarter right, reading downwards, on a bar on the right)
             transform: [
                 Rotation {
-                    angle: -90
+                    angle: root.down ? 90 : -90
                 },
                 Translate {
-                    y: name.width
+                    x: root.down ? name.height : 0
+                    y: root.down ? legend.height - name.width : name.width
                 }
             ]
             width: root.textLength
@@ -279,10 +285,11 @@ Item {
             x: (name.height - height) / 2
             transform: [
                 Rotation {
-                    angle: -90
+                    angle: root.down ? 90 : -90
                 },
                 Translate {
-                    y: idle.width
+                    x: root.down ? idle.height : 0
+                    y: root.down ? legend.height - idle.width : idle.width
                 }
             ]
             text: "NO LOAD"
@@ -314,11 +321,12 @@ Item {
             }
         }
 
-        // a coolant rule marks where the legend starts, at its foot; wider
-        // than the letters are tall, so it can't be read as an I
+        // a coolant rule marks where the legend starts, at its foot (its
+        // head, reading downwards); wider than the letters are tall, so it
+        // can't be read as an I
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
+            y: root.down ? 0 : parent.height - height
             visible: !root.compact && (!root.empty || root.idleFits)
             width: Tokens.s(22)
             height: 2
