@@ -1,3 +1,4 @@
+// modules/drawers/Exclusions.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

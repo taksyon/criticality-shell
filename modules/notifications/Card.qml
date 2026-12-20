@@ -1,3 +1,4 @@
+// modules/notifications/Card.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

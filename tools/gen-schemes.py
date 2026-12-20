@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/gen-schemes.py
 """Generate the grey, high-contrast and sanrio schemes:
 assets/scheme/criticality-{dark,light}-{grey,high-contrast,sanrio}.txt.
 

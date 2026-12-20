@@ -1,3 +1,4 @@
+// modules/bar/OutputMeter.qml
 import QtQuick
 import Criticality
 import qs.config

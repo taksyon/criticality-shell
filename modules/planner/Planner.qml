@@ -1,3 +1,4 @@
+// modules/planner/Planner.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

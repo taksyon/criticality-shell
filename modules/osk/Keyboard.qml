@@ -1,3 +1,4 @@
+// modules/osk/Keyboard.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

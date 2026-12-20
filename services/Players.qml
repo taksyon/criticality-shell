@@ -1,3 +1,4 @@
+// services/Players.qml
 pragma Singleton
 
 import QtQuick
@@ -26,6 +27,17 @@ Singleton {
 
     // (playerctld is a stand-in for whichever player was last used, and
     // goes on naming it after it has quit: never a source of its own)
+    // A player's cover as the deck may load it: a file, or a picture
+    // Quickshell holds. Never one off the network: any player (a web page's
+    // media session too) names its own artUrl, and the shell would go and
+    // fetch whatever it said, as Notifs.iconSource refuses to for icons.
+    function artSource(url: var): string {
+        const u = String(url ?? "");
+        if (u.startsWith("/"))
+            return "file://" + u;
+        return /^(file|image|qrc):/i.test(u) ? u : "";
+    }
+
     readonly property var all: Mpris.players.values.filter(p => !/\.playerctld$/.test(String(p.dbusName ?? "")))
     // the players on offer, less the hidden ones (a browser tab, VS Code)
     readonly property var list: all.filter(p => !matchesAny(p, Config.dashboard.media.hidden))

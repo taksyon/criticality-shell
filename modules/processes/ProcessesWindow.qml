@@ -1,3 +1,4 @@
+// modules/processes/ProcessesWindow.qml
 import QtQuick
 import Quickshell
 import qs.config

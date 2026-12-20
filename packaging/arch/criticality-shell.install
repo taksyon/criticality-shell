@@ -1,3 +1,4 @@
+# packaging/arch/criticality-shell.install
 # The performance page reads an Intel GPU's load through crit-gpu-sampler,
 # which needs CAP_PERFMON for it. Without the capability the page simply
 # has no GPU load for such a card.

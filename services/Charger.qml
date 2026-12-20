@@ -1,3 +1,4 @@
+// services/Charger.qml
 pragma Singleton
 
 import QtQuick

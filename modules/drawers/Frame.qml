@@ -1,3 +1,4 @@
+// modules/drawers/Frame.qml
 import QtQuick
 import QtQuick.Shapes
 import qs.config

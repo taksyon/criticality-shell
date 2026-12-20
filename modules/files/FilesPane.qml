@@ -1,3 +1,4 @@
+// modules/files/FilesPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

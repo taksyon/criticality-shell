@@ -1,3 +1,4 @@
+// modules/settings/Store.qml
 import QtQuick
 import Quickshell.Io
 import Criticality

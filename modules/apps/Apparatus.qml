@@ -1,3 +1,4 @@
+// modules/apps/Apparatus.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

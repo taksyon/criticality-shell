@@ -1,3 +1,4 @@
+// modules/plantroom/PlantPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

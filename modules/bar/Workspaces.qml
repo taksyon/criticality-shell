@@ -1,3 +1,4 @@
+// modules/bar/Workspaces.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

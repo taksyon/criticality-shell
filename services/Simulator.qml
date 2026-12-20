@@ -1,3 +1,4 @@
+// services/Simulator.qml
 pragma Singleton
 
 import QtQuick

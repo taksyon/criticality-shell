@@ -1,3 +1,4 @@
+// services/Mimic.qml
 pragma Singleton
 
 import QtQuick

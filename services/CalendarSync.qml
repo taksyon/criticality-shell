@@ -1,3 +1,4 @@
+// services/CalendarSync.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 

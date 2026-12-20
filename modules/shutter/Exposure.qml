@@ -1,3 +1,4 @@
+// modules/shutter/Exposure.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

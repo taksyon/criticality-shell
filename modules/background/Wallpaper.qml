@@ -1,3 +1,4 @@
+// modules/background/Wallpaper.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

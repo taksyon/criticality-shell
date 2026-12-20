@@ -1,3 +1,4 @@
+// modules/dashboard/TerminalTray.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

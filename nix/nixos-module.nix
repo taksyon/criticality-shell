@@ -1,3 +1,4 @@
+# nix/nixos-module.nix
 self:
 {
   config,

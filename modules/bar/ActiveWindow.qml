@@ -1,3 +1,4 @@
+// modules/bar/ActiveWindow.qml
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland

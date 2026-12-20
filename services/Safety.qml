@@ -1,3 +1,4 @@
+// services/Safety.qml
 pragma Singleton
 
 import QtQuick

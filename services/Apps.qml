@@ -1,3 +1,4 @@
+// services/Apps.qml
 pragma Singleton
 
 import QtQuick

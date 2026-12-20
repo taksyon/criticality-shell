@@ -1,3 +1,4 @@
+// modules/notifications/Popups.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

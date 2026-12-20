@@ -1,3 +1,4 @@
+// config/Assets.qml
 pragma Singleton
 
 import QtQuick

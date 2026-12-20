@@ -1,3 +1,4 @@
+// services/Network.qml
 pragma Singleton
 
 import QtQuick

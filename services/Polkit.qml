@@ -1,3 +1,4 @@
+// services/Polkit.qml
 pragma Singleton
 
 import QtQuick

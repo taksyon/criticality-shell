@@ -1,3 +1,4 @@
+// modules/files/FilesWindow.qml
 import QtQuick
 import Quickshell
 import qs.config

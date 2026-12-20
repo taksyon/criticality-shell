@@ -1,3 +1,4 @@
+# nix/local.nix
 # package.nix, built from this checkout instead of the GitHub release:
 #   pkgs.callPackage ./nix/local.nix { }
 { callPackage, lib }:

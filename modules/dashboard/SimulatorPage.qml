@@ -1,3 +1,4 @@
+// modules/dashboard/SimulatorPage.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

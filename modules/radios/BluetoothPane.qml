@@ -1,3 +1,4 @@
+// modules/radios/BluetoothPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

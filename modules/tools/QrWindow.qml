@@ -1,3 +1,4 @@
+// modules/tools/QrWindow.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,3 +1,4 @@
+// components/Geom.qml
 pragma Singleton
 
 import QtQuick

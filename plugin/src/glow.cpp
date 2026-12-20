@@ -1,3 +1,4 @@
+// plugin/src/glow.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "glow.h"
 

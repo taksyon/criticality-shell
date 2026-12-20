@@ -1,3 +1,4 @@
+// modules/controls/Controls.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

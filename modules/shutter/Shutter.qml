@@ -1,3 +1,4 @@
+// modules/shutter/Shutter.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

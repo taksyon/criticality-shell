@@ -1,3 +1,4 @@
+// components/PowerOn.qml
 import QtQuick
 import qs.config
 

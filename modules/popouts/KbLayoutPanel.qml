@@ -1,3 +1,4 @@
+// modules/popouts/KbLayoutPanel.qml
 import QtQuick
 import QtQuick.Layouts
 import qs.config

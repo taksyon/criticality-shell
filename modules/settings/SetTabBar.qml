@@ -1,3 +1,4 @@
+// modules/settings/SetTabBar.qml
 import QtQuick
 import QtQuick.Templates as T
 import qs.components

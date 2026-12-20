@@ -1,3 +1,4 @@
+// services/Colours.qml
 pragma Singleton
 
 import QtQuick

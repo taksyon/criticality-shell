@@ -1,3 +1,4 @@
+// modules/popouts/ChannelsList.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

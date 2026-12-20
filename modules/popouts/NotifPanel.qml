@@ -1,3 +1,4 @@
+// modules/popouts/NotifPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

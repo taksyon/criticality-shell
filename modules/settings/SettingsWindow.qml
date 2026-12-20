@@ -1,3 +1,4 @@
+// modules/settings/SettingsWindow.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

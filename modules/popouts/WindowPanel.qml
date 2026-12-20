@@ -1,3 +1,4 @@
+// modules/popouts/WindowPanel.qml
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

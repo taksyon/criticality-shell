@@ -1,3 +1,4 @@
+// modules/settings/Schema.qml
 import QtQuick
 import qs.services
 

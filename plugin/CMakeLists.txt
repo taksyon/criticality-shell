@@ -1,3 +1,4 @@
+# plugin/CMakeLists.txt
 # Criticality QML module: native pieces of the shell.
 #   PlantMonitor  CPU / memory / temperature / load, read from /proc and /sys
 #   LockKeys      Caps Lock / Num Lock from the keyboard LEDs (any compositor)

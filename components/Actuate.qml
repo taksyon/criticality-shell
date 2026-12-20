@@ -1,3 +1,4 @@
+// components/Actuate.qml
 import QtQuick
 import qs.config
 

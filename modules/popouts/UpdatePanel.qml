@@ -1,3 +1,4 @@
+// modules/popouts/UpdatePanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,3 +1,4 @@
+// modules/files/FilesTerminal.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

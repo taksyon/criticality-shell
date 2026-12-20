@@ -1,3 +1,4 @@
+// modules/tools/InstrumentWindows.qml
 import QtQuick
 import Quickshell
 import qs.config

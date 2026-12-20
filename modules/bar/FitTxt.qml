@@ -1,3 +1,4 @@
+// modules/bar/FitTxt.qml
 import QtQuick
 import qs.config
 import qs.components

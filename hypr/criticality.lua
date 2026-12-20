@@ -1,3 +1,4 @@
+-- hypr/criticality.lua
 -- criticality.lua: what criticality-shell needs from a Hyprland Lua config
 -- (Hyprland 0.57+). Your config stays yours; this only adds the shell's part:
 --

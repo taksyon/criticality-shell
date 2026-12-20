@@ -1,3 +1,4 @@
+// plugin/src/inputmethod.cpp
 #include "inputmethod.h"
 
 #include <QDebug>

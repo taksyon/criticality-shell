@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/gen-words.py
 """The on-screen keyboard's swipe-typing word list.
 
     gen-words.py OUT [LANG] [COUNT]

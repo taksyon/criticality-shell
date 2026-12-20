@@ -1,3 +1,4 @@
+// components/Dial.qml
 import QtQuick
 import Criticality
 import qs.config

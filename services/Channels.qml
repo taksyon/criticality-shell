@@ -1,3 +1,4 @@
+// services/Channels.qml
 pragma Singleton
 
 import QtQuick

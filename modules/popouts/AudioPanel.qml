@@ -1,3 +1,4 @@
+// modules/popouts/AudioPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

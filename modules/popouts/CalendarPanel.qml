@@ -1,3 +1,4 @@
+// modules/popouts/CalendarPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

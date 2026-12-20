@@ -1,3 +1,4 @@
+// modules/settings/SetCombo.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

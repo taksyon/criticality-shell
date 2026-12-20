@@ -1,3 +1,4 @@
+// components/Divider.qml
 import QtQuick
 import qs.services
 

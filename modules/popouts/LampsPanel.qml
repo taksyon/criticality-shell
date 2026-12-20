@@ -1,3 +1,4 @@
+// modules/popouts/LampsPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

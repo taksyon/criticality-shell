@@ -1,3 +1,4 @@
+// services/Toasts.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 

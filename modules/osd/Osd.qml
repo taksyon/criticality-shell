@@ -1,3 +1,4 @@
+// modules/osd/Osd.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

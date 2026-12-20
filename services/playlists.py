@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# services/playlists.py
 """The tape deck's playlists: what a music player offers, and playing one.
 And, for Cider, what MPRIS has no word for: the track's place in your
 favourites and library, and autoplay.

@@ -1,3 +1,4 @@
+// plugin/src/hexcell.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "hexcell.h"
 

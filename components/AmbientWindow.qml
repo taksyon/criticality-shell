@@ -1,3 +1,4 @@
+// components/AmbientWindow.qml
 import QtQuick
 import Quickshell
 import Quickshell.Wayland

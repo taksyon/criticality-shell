@@ -1,3 +1,4 @@
+// services/Storage.qml
 pragma Singleton
 
 import QtQuick

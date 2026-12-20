@@ -1,3 +1,4 @@
+// modules/settings/SetKnob.qml
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Templates as T

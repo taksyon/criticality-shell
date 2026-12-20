@@ -1,3 +1,4 @@
+// modules/launcher/Launcher.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

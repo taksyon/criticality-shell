@@ -1,3 +1,4 @@
+// modules/storage/StoragePane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

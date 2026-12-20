@@ -1,3 +1,4 @@
+// modules/radios/Nm.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

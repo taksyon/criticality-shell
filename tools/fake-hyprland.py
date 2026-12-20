@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/fake-hyprland.py
 """A stand-in for Hyprland's IPC, for previewing the bar without Hyprland.
 
 It serves the two sockets Quickshell's Hyprland module talks to

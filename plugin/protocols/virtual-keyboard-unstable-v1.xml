@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- plugin/protocols/virtual-keyboard-unstable-v1.xml -->
 <protocol name="virtual_keyboard_unstable_v1">
   <copyright>
     Copyright © 2008-2011  Kristian Høgsberg

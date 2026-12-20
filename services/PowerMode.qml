@@ -1,3 +1,4 @@
+// services/PowerMode.qml
 pragma Singleton
 
 import QtQuick

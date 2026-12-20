@@ -1,3 +1,4 @@
+// modules/radios/NetworkWindow.qml
 import QtQuick
 import Quickshell
 import qs.config

@@ -1,3 +1,4 @@
+// services/Weather.qml
 pragma Singleton
 
 import QtQuick

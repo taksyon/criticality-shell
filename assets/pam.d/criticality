@@ -1,4 +1,5 @@
 #%PAM-1.0
+# assets/pam.d/criticality
 # The lock screen's password check: the account's own password, nothing
 # else. pam_unix runs the setuid unix_chkpwd helper to read the shadow file,
 # so it works from an unprivileged shell. Set lock.pamService to use one of

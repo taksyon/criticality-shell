@@ -1,3 +1,4 @@
+// config/Config.qml
 pragma Singleton
 
 import QtQuick

@@ -1,3 +1,4 @@
+// services/Lamps.qml
 pragma Singleton
 
 import QtQuick

@@ -1,3 +1,4 @@
+// modules/popouts/CoreMonitor.qml
 import QtQuick
 import QtQuick.Layouts
 import Criticality

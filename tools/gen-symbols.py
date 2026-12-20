@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/gen-symbols.py
 """Build assets/symbols.tsv, the symbol side of the emoji picker: Unicode
 symbols (arrows, maths, Greek, currency, box drawing, ...) by group, named
 from Python's own Unicode database, with CLDR's English keywords.

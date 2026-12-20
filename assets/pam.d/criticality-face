@@ -1,4 +1,5 @@
 #%PAM-1.0
+# assets/pam.d/criticality-face
 # The lock screen's face check (Howdy), run beside the password one: one
 # look when the lock goes up, on waking, and on a key after a while. Needs
 # pam_howdy in PAM's module directory; where it isn't (NixOS), make a service

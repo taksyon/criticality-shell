@@ -1,3 +1,4 @@
+// modules/launcher/ColourChooser.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

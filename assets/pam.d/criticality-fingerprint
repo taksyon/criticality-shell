@@ -1,4 +1,5 @@
 #%PAM-1.0
+# assets/pam.d/criticality-fingerprint
 # The lock screen's fingerprint check, run beside the password one (PAM asks
 # one thing at a time, so the two can't share a stack). No limit on tries or
 # time: the lock stops it when it opens. Needs pam_fprintd in PAM's module

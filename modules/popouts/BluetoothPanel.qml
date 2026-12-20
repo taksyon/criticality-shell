@@ -1,3 +1,4 @@
+// modules/popouts/BluetoothPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

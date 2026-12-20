@@ -1,3 +1,4 @@
+// services/Pulse.qml
 pragma Singleton
 
 import QtQuick

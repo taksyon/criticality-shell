@@ -1,3 +1,4 @@
+// services/Logging.qml
 pragma Singleton
 
 import QtQuick

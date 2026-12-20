@@ -1,3 +1,4 @@
+// services/Hypr.qml
 pragma Singleton
 
 import QtQuick

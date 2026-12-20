@@ -1,3 +1,4 @@
+// services/NixStore.qml
 pragma Singleton
 
 import QtQuick

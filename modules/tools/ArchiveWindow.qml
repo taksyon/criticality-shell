@@ -1,3 +1,4 @@
+// modules/tools/ArchiveWindow.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

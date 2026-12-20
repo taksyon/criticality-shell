@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/check-settings.py
 """Compare the settings window's schema with config/Config.qml.
 
 Every key in Config.qml must have a field in modules/settings/Schema.qml

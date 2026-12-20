@@ -1,3 +1,4 @@
+// services/Chrono.qml
 pragma Singleton
 
 import QtQuick

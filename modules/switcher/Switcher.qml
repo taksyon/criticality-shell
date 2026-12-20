@@ -1,3 +1,4 @@
+// modules/switcher/Switcher.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

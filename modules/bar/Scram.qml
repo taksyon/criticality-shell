@@ -1,3 +1,4 @@
+// modules/bar/Scram.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

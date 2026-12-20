@@ -1,3 +1,4 @@
+// services/Session.qml
 pragma Singleton
 
 import QtQuick

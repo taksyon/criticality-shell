@@ -1,3 +1,4 @@
+// modules/emoji/EmojiPicker.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

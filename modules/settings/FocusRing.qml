@@ -1,3 +1,4 @@
+// modules/settings/FocusRing.qml
 import QtQuick
 import qs.config
 import qs.services

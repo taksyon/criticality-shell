@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/gen-nerd.py
 """Make assets/nerd.tsv, the glyph register's Nerd Fonts table (its NF key).
 
 Every glyph Nerd Fonts adds to a font, by the class nerdfonts.com lists it

@@ -1,3 +1,4 @@
+// modules/background/Core.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

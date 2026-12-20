@@ -1,3 +1,4 @@
+// services/NetMon.qml
 pragma Singleton
 
 import QtQuick

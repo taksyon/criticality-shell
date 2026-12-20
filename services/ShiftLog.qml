@@ -1,3 +1,4 @@
+// services/ShiftLog.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 

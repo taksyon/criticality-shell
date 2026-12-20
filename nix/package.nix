@@ -1,3 +1,4 @@
+# nix/package.nix
 # Written as it would sit in nixpkgs (pkgs/by-name/cr/criticality-shell/
 # package.nix): it builds the tagged release from GitHub. nix/local.nix
 # builds this checkout with it instead (the flake, and anyone importing the

@@ -1,3 +1,4 @@
+// modules/popouts/ChannelsPanel.qml
 import QtQuick
 import qs.config
 import qs.services

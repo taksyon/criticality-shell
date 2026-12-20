@@ -1,3 +1,4 @@
+// modules/dashboard/VuMeter.qml
 import QtQuick
 import qs.config
 import qs.services

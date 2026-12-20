@@ -1,3 +1,4 @@
+// services/Clipboard.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 

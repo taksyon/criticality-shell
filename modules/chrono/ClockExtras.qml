@@ -1,3 +1,4 @@
+// modules/chrono/ClockExtras.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

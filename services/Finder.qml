@@ -1,3 +1,4 @@
+// services/Finder.qml
 pragma Singleton
 
 import QtQuick

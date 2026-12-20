@@ -1,3 +1,4 @@
+# flake.nix
 {
   description = "Criticality: a reactor-control-room status bar for Hyprland, built on Quickshell";
 

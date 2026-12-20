@@ -1,3 +1,4 @@
+// modules/settings/SetToolButton.qml
 import QtQuick
 import QtQuick.Templates as T
 import qs.config

@@ -1,3 +1,4 @@
+// modules/tools/TrimDeck.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

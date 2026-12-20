@@ -1,3 +1,4 @@
+// modules/netmon/NetMonWindow.qml
 import QtQuick
 import Quickshell
 import qs.config

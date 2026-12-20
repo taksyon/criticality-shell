@@ -1,3 +1,4 @@
+// modules/plantroom/PlantRoom.qml
 import QtQuick
 import Quickshell
 import qs.config

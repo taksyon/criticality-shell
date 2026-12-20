@@ -1,3 +1,4 @@
+// helper/crit-gpu-sampler.c
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // crit-gpu-sampler: the performance page's privileged view of an Intel GPU.

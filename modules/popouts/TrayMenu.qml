@@ -1,3 +1,4 @@
+// modules/popouts/TrayMenu.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

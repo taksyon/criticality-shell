@@ -1,3 +1,4 @@
+// modules/displays/DisplaysPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

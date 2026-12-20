@@ -1,3 +1,4 @@
+// services/Idle.qml
 pragma Singleton
 
 import QtQuick

@@ -1,3 +1,4 @@
+// modules/calculator/Calculator.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

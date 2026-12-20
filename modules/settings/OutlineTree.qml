@@ -1,3 +1,4 @@
+// modules/settings/OutlineTree.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

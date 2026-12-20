@@ -1,3 +1,4 @@
+// modules/dashboard/PerformancePage.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

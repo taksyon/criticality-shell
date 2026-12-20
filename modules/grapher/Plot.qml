@@ -1,3 +1,4 @@
+// modules/grapher/Plot.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

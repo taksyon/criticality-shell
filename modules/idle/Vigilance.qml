@@ -1,3 +1,4 @@
+// modules/idle/Vigilance.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

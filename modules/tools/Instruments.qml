@@ -1,3 +1,4 @@
+// modules/tools/Instruments.qml
 pragma Singleton
 
 import QtQuick

@@ -1,3 +1,4 @@
+// components/TouchSwipe.qml
 import QtQuick
 import qs.config
 

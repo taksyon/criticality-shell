@@ -1,3 +1,4 @@
+// components/OperatorBadge.qml
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes

@@ -1,3 +1,4 @@
+// plugin/src/inputmethod.h
 #pragma once
 
 #include <QHash>

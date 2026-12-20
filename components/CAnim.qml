@@ -1,3 +1,4 @@
+// components/CAnim.qml
 import QtQuick
 import qs.config
 

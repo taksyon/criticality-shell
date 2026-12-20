@@ -1,3 +1,4 @@
+// modules/radios/NetworkPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

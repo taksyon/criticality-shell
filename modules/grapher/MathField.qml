@@ -1,3 +1,4 @@
+// modules/grapher/MathField.qml
 import QtQuick
 import Quickshell
 import qs.config

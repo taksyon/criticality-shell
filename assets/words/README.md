@@ -1,3 +1,4 @@
+<!-- assets/words/README.md -->
 # Word lists
 
 `en.txt` is the on-screen keyboard's swipe-typing list: the 40,000

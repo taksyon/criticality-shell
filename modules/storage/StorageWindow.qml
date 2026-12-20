@@ -1,3 +1,4 @@
+// modules/storage/StorageWindow.qml
 import QtQuick
 import Quickshell
 import qs.config

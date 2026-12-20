@@ -1,3 +1,4 @@
+// modules/lock/SessionDoors.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

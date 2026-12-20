@@ -1,3 +1,4 @@
+// modules/popouts/AlarmPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,3 +1,4 @@
+// components/CutBox.qml
 import QtQuick
 import QtQuick.Shapes
 import qs.services

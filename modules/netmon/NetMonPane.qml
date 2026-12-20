@@ -1,3 +1,4 @@
+// modules/netmon/NetMonPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

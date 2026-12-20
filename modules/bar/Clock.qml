@@ -1,3 +1,4 @@
+// modules/bar/Clock.qml
 import QtQuick
 import Criticality
 import qs.config

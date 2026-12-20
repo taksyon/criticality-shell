@@ -1,3 +1,4 @@
+// components/TextScroll.qml
 import QtQuick
 import Quickshell
 import qs.services

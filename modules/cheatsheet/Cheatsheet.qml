@@ -1,3 +1,4 @@
+// modules/cheatsheet/Cheatsheet.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

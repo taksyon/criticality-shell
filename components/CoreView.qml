@@ -1,3 +1,4 @@
+// components/CoreView.qml
 import QtQuick
 import qs.config
 import qs.services

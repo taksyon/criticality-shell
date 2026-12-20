@@ -1,3 +1,4 @@
+<!-- docs/config.md -->
 # shell.json reference
 
 Criticality Shell reads its settings from `$XDG_CONFIG_HOME/criticality/shell.json`

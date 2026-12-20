@@ -1,3 +1,4 @@
+// services/NightLight.qml
 pragma Singleton
 
 import QtQuick

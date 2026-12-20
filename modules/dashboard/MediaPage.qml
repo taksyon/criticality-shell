@@ -1,3 +1,4 @@
+// modules/dashboard/MediaPage.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -64,7 +65,7 @@ Item {
             ArtWindow {
                 width: Tokens.s(236)
                 height: Tokens.s(236)
-                source: root.player?.trackArtUrl ?? ""
+                source: Players.artSource(root.player?.trackArtUrl)
             }
 
             Column {

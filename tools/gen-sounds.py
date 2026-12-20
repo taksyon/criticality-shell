@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/gen-sounds.py
 """Synthesise the shell's sound set into assets/sounds/.
 
 Every sound is built here from a few parts, the way the panels are drawn

@@ -1,3 +1,4 @@
+// modules/osk/Swipe.js
 .pragma library
 
 // Swipe typing: which word a finger's path over the letter keys spells.

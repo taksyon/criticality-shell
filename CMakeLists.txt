@@ -1,3 +1,4 @@
+# CMakeLists.txt
 cmake_minimum_required(VERSION 3.21)
 # C for the wayland-scanner code of the on-screen keyboard's protocols
 project(criticality-shell VERSION 0.10.0 LANGUAGES C CXX)

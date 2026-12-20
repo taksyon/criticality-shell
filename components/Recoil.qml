@@ -1,3 +1,4 @@
+// components/Recoil.qml
 import QtQuick
 import qs.config
 

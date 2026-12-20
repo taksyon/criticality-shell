@@ -1,3 +1,4 @@
+// modules/dashboard/OverviewPage.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -373,7 +374,7 @@ Item {
                         width: Tokens.s(96)
                         height: Tokens.s(96)
                         cut: Tokens.s(10)
-                        source: media.player?.trackArtUrl ?? ""
+                        source: Players.artSource(media.player?.trackArtUrl)
                     }
 
                     Column {

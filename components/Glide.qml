@@ -1,3 +1,4 @@
+// components/Glide.qml
 import QtQuick
 import qs.config
 

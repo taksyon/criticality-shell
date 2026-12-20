@@ -1,3 +1,4 @@
+// modules/popouts/NetworkPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

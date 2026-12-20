@@ -1,3 +1,4 @@
+// services/ShellState.qml
 pragma Singleton
 
 import QtQuick

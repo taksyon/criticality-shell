@@ -1,3 +1,4 @@
+// shell.qml
 //@ pragma UseQApplication
 //@ pragma ShellId criticality
 //@ pragma DefaultEnv QS_NO_RELOAD_POPUP=1

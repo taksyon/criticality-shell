@@ -1,4 +1,5 @@
 #!/bin/sh
+# hypr/restart.sh
 # Restart criticality-shell without the screen going bare (Hyprland, Lua
 # config):
 #

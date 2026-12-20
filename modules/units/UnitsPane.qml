@@ -1,3 +1,4 @@
+// modules/units/UnitsPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

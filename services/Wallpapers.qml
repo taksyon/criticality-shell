@@ -1,3 +1,4 @@
+// services/Wallpapers.qml
 pragma Singleton
 
 import QtQuick

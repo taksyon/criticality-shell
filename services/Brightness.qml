@@ -1,3 +1,4 @@
+// services/Brightness.qml
 pragma Singleton
 
 import QtQuick

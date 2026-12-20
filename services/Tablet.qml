@@ -1,3 +1,4 @@
+// services/Tablet.qml
 pragma Singleton
 
 import QtQuick

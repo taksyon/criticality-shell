@@ -1,3 +1,4 @@
+// modules/tools/TrimWindow.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

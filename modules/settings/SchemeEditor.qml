@@ -1,3 +1,4 @@
+// modules/settings/SchemeEditor.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

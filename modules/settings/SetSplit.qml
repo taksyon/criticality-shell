@@ -1,3 +1,4 @@
+// modules/settings/SetSplit.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

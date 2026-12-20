@@ -1,3 +1,4 @@
+// services/Vault.qml
 pragma Singleton
 
 import QtQuick

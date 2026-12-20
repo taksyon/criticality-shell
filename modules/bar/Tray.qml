@@ -1,3 +1,4 @@
+// modules/bar/Tray.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,3 +1,4 @@
+// modules/popouts/Popouts.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

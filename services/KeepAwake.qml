@@ -1,3 +1,4 @@
+// services/KeepAwake.qml
 pragma Singleton
 
 import QtQuick

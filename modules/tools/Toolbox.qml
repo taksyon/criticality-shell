@@ -1,3 +1,4 @@
+// modules/tools/Toolbox.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,3 +1,4 @@
+// plugin/src/powermeter.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "powermeter.h"
 

@@ -1,3 +1,4 @@
+// services/Notifs.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 

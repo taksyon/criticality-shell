@@ -1,3 +1,4 @@
+// modules/bar/BatteryRod.qml
 import QtQuick
 import Quickshell.Services.UPower
 import qs.config

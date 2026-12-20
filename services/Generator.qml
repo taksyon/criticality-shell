@@ -1,3 +1,4 @@
+// services/Generator.qml
 pragma Singleton
 
 import QtQuick

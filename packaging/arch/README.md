@@ -1,3 +1,4 @@
+<!-- packaging/arch/README.md -->
 # Arch Linux packages
 
 Two PKGBUILDs, each built from source with `makepkg`:

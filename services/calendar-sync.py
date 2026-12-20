@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# services/calendar-sync.py
 """Read-only calendar subscriptions for the shift calendar.
 
 services/CalendarSync.qml runs this. It fetches each subscription's ICS

@@ -1,3 +1,4 @@
+// modules/shiftlog/ShiftLogPane.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

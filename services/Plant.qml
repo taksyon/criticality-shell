@@ -1,3 +1,4 @@
+// services/Plant.qml
 pragma Singleton
 
 import QtQuick

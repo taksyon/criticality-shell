@@ -1,3 +1,4 @@
+// modules/dashboard/WeatherPage.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

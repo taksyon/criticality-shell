@@ -1,3 +1,4 @@
+// modules/popouts/SessionPanel.qml
 import QtQuick
 import QtQuick.Layouts
 import Criticality

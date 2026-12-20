@@ -1,3 +1,4 @@
+// modules/settings/RecordsEditor.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

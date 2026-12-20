@@ -1,3 +1,4 @@
+// services/Agenda.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 

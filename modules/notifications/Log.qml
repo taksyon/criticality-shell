@@ -1,3 +1,4 @@
+// modules/notifications/Log.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

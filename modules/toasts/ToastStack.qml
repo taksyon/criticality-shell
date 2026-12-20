@@ -1,3 +1,4 @@
+// modules/toasts/ToastStack.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

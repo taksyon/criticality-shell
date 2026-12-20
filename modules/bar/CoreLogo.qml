@@ -1,3 +1,4 @@
+// modules/bar/CoreLogo.qml
 import QtQuick
 import Quickshell
 import qs.config

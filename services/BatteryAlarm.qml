@@ -1,3 +1,4 @@
+// services/BatteryAlarm.qml
 pragma Singleton
 
 import QtQuick

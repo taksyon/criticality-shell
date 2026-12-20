@@ -1,3 +1,4 @@
+<!-- README.md -->
 # Criticality Shell
 
 **A Hyprland desktop shell styled as a nuclear reactor control room.**

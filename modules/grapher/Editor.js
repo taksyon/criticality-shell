@@ -1,3 +1,4 @@
+// modules/grapher/Editor.js
 .pragma library
 
 // A line of mathematics as it is typed: kept as it is written on paper,

@@ -1,3 +1,4 @@
+// modules/bar/StatusLamps.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

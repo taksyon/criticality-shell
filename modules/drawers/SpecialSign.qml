@@ -1,3 +1,4 @@
+// modules/drawers/SpecialSign.qml
 import QtQuick
 import Quickshell.Hyprland
 import qs.config

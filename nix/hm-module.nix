@@ -1,3 +1,4 @@
+# nix/hm-module.nix
 self:
 {
   config,

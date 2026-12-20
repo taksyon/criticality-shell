@@ -1,3 +1,4 @@
+// services/Displays.qml
 pragma Singleton
 
 import QtQuick

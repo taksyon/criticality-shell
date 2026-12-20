@@ -1,3 +1,4 @@
+// modules/polkit/AuthPlate.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

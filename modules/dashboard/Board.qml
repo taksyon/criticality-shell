@@ -1,3 +1,4 @@
+// modules/dashboard/Board.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

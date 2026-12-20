@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# tools/gen-emoji.py
 """Build assets/emoji.tsv, the emoji picker's table, from Unicode's
 emoji-test.txt and CLDR's English annotations (search keywords).
 

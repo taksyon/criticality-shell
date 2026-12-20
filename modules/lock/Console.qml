@@ -1,3 +1,4 @@
+// modules/lock/Console.qml
 import QtQuick
 import QtQuick.Layouts
 import Criticality

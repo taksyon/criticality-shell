@@ -1,3 +1,4 @@
+// modules/shiftlog/ShiftLogWindow.qml
 import QtQuick
 import Quickshell
 import qs.config

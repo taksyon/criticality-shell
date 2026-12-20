@@ -1,3 +1,4 @@
+// modules/drawers/ContentWindow.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

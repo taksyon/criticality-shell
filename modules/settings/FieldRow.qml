@@ -1,3 +1,4 @@
+// modules/settings/FieldRow.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

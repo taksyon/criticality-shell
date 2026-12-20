@@ -1,3 +1,4 @@
+// modules/settings/SetMenuBar.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

@@ -1,3 +1,4 @@
+// modules/mimic/MimicPanel.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick
