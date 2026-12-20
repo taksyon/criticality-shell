@@ -159,6 +159,9 @@ Singleton {
 
     // the lock screen (modules/lock) listens for this
     signal lockRequested
+    // the shell is about to put the machine to sleep (Session.sleepWith):
+    // the lock lets go of the fingerprint reader
+    signal sleepComing
     // the session is locked (the lock screen sets it): the idle countdown
     // stands down
     property bool sessionLocked: false

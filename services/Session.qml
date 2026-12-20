@@ -126,11 +126,39 @@ Singleton {
     }
 
     function suspend(): void {
-        run(Config.session.suspend);
+        sleepWith(Config.session.suspend);
     }
 
     function hibernate(): void {
-        run(Config.session.hibernate);
+        sleepWith(Config.session.hibernate);
+    }
+
+    // A command that puts the machine to sleep. Under a lock the fingerprint
+    // reader is waiting for a finger, and fprintd has to be let go of before
+    // logind's word reaches it: a scan cut off by the sleep itself leaves
+    // fprintd holding the reader open, and every scan after the wake fails
+    // until fprintd exits. So the lock is told first (ShellState.sleepComing)
+    // and the command waits a moment.
+    function sleepWith(command: var): void {
+        const cmd = Array.from(command ?? []);
+        if (cmd.length === 0)
+            return;
+        if (!ShellState.sessionLocked) {
+            run(cmd);
+            return;
+        }
+        ShellState.sleepComing();
+        toSleep.command = cmd;
+        toSleep.restart();
+    }
+
+    Timer {
+        id: toSleep
+
+        property var command: []
+
+        interval: 700
+        onTriggered: root.run(command)
     }
 
     function reboot(): void {

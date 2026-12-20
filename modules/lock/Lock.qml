@@ -247,9 +247,10 @@ Scope {
                 logind.releaseSleep();
             }
             // the reader sleeps too: start a fresh scan on waking
+            rearm.stop();
             authenticator.disarm();
             if (!sleeping && root.locked && !root.unsealing)
-                authenticator.arm();
+                authenticator.arm(1500);
         }
     }
 
@@ -258,6 +259,24 @@ Scope {
 
         function onLockRequested(): void {
             root.seal();
+        }
+
+        // the reader is let go of before the machine sleeps, not by it
+        // (Session.sleepWith); waking arms it again
+        function onSleepComing(): void {
+            authenticator.disarm();
+            rearm.restart();
+        }
+    }
+
+    // the sleep that was coming never came: the reader back on
+    Timer {
+        id: rearm
+
+        interval: 15000
+        onTriggered: {
+            if (root.locked && !root.unsealing && !root.sleeping && !authenticator.armed)
+                authenticator.arm();
         }
     }
 

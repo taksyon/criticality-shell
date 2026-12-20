@@ -2300,11 +2300,23 @@ off for the rest of the lock (waking from sleep doesn't bring them back) and
 the console says so (FINGERPRINT OFF · PASSKEY REQUIRED). The passkey opens
 it, and the next lock starts afresh.
 
-A reader that stops answering (fprintd fails every scan for a few seconds
-after the machine wakes, for one) isn't left off: after three scans in a
-row that fail at once it rests 15 seconds, then tries again, resting
-longer each time up to two minutes. The console says FINGERPRINT READER
-NOT ANSWERING while it rests.
+A reader that stops answering isn't left off: after three scans in a row
+that fail at once it rests 40 seconds, then tries again, resting longer
+each time up to two minutes. The console says FINGERPRINT READER NOT
+ANSWERING and when the next try is.
+
+The usual cause is fprintd: when the machine goes to sleep with a scan
+running, fprintd is left holding the reader open and refuses every scan
+after the wake until it exits, which it does once nothing has asked it
+for 30 seconds (hence the 40). The shell lets go of the reader before a
+sleep it starts itself (idle, SUSPEND, HIBERNATE), so that doesn't come
+up; a sleep from outside (the lid, `systemctl suspend`) can still catch a
+scan. To have the reader back at once after those too, stop fprintd on
+resume and the next scan starts a fresh one. On NixOS:
+
+```nix
+powerManagement.resumeCommands = "${pkgs.systemd}/bin/systemctl stop fprintd.service || true";
+```
 
 The doors take a moment to shut, and the machine doesn't go to sleep until
 Hyprland has said the lock is up. When the shell comes back up under a

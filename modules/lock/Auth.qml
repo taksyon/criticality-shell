@@ -41,9 +41,12 @@ Scope {
     property double lookedAt: 0
 
     // scans that ended at once (no reader, no service, fprintd down, ...);
-    // a few in a row and the reader rests a while, then is tried again:
-    // after a wake from sleep fprintd can fail every scan for a few
-    // seconds, and that used to leave the reader off for the whole lock
+    // a few in a row and the reader rests a while, then is tried again.
+    // The usual cause: the machine went to sleep with a scan running, so
+    // fprintd couldn't close the reader, and after the wake it refuses
+    // every claim (already open) until it exits, which it does once
+    // nothing has called it for 30 s. So a rest is never shorter than
+    // that: a try sooner fails and keeps the stuck fprintd alive.
     property int duds: 0
     property double scanStarted: 0
     // a finger is enrolled (fprintd-list), so the reader is wanted
@@ -89,7 +92,7 @@ Scope {
         if (fingerFault)
             return "FINGERPRINT OFF · SERVICE WANTS TYPING";
         if (fingerResting)
-            return "FINGERPRINT READER NOT ANSWERING · TRYING AGAIN SHORTLY";
+            return `FINGERPRINT READER NOT ANSWERING · TRYING AGAIN IN ${Math.round(rest.interval / 1000)} S`;
         return "";
     }
 
@@ -144,7 +147,9 @@ Scope {
         }
     }
 
-    function arm(): void {
+    // `wait` (ms) holds the reader back a moment: just after a wake, while
+    // what the system does about fprintd on resume is still under way
+    function arm(wait = 0): void {
         if (armed)
             return;
         armed = true;
@@ -153,8 +158,14 @@ Scope {
         fingerFault = false;
         fingerResting = false;
         // only with a finger enrolled: no reader, no fprintd, no scanning
-        if (Config.lock.fingerprint)
-            enrolled.running = true;
+        if (Config.lock.fingerprint) {
+            if (wait > 0) {
+                settle.interval = wait;
+                settle.restart();
+            } else {
+                enrolled.running = true;
+            }
+        }
         if (Config.lock.face)
             howdy.running = true;
     }
@@ -174,6 +185,7 @@ Scope {
 
     function disarm(): void {
         armed = false;
+        settle.stop();
         rescan.stop();
         rest.stop();
         fingerResting = false;
@@ -200,9 +212,9 @@ Scope {
             return;
         if (Date.now() - scanStarted < 3000) {
             if (++duds >= 3) {
-                // rest, then try again: 15 s, 30, 60, then every 2 min
+                // rest, then try again: 40 s, 80, then every 2 min
                 duds = 0;
-                rest.interval = Math.min(120000, 15000 * Math.pow(2, rests));
+                rest.interval = Math.min(120000, 40000 * Math.pow(2, rests));
                 rests++;
                 fingerResting = true;
                 Logger.warn("lock", `fingerprint reader resting ${rest.interval / 1000} s: ${why}`);
@@ -392,6 +404,12 @@ Scope {
                     root.scan();
             }
         }
+    }
+
+    Timer {
+        id: settle
+
+        onTriggered: enrolled.running = true
     }
 
     // the reader's rest after a run of failed scans (scanEnded)

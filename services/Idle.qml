@@ -227,7 +227,7 @@ Singleton {
             Logger.info("idle", "sleep");
             const cmd = root.sleepCommand;
             if (cmd.length > 0)
-                Quickshell.execDetached(cmd);
+                Session.sleepWith(cmd);
             else
                 Session.suspend();
         }
