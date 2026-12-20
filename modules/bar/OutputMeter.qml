@@ -23,8 +23,8 @@ Item {
     readonly property bool charge: !Generator.reading && Generator.charging && Generator.chargeWatts > 0
     property bool horizontal: false
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(6) * 2 : Tokens.bar.inner
-    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + Tokens.s(6) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + Tokens.s(6) * 2
 
     Plate {
         anchors.fill: parent
@@ -42,7 +42,7 @@ Item {
         verticalItemAlignment: Grid.AlignVCenter
 
         Display {
-            width: root.horizontal ? Tokens.s(52) : Tokens.bar.inner - Tokens.s(5) * 2
+            width: root.horizontal ? Tokens.s(52) : Tokens.bar.innerOf(root.horizontal) - Tokens.s(5) * 2
             padX: 2
             padY: Tokens.s(4)
             cut: Tokens.s(3)

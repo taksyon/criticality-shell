@@ -13,6 +13,8 @@ Item {
 
     required property Item popouts
     readonly property string popoutName: "core"
+    // lying along a top or bottom bar (from the bar): sized to its height
+    property bool horizontal: false
     readonly property bool shown: true
 
     // the fuel channels open where the core monitor does
@@ -20,7 +22,7 @@ Item {
         return name === "channels" ? root : null;
     }
 
-    implicitWidth: Tokens.bar.width - Tokens.s(2) * 2
+    implicitWidth: Tokens.bar.widthOf(root.horizontal) - Tokens.s(2) * 2
     implicitHeight: implicitWidth
 
     // The core turns all the time, and anything that moves in the frame
@@ -30,7 +32,7 @@ Item {
     // the bar or the frame slides, the frame window draws it (`still`),
     // which carries on from where the other had got to.
     readonly property var win: QsWindow.window
-    readonly property bool steady: !!win && win.barReveal === 1 && win.frameReveal === 1 && Config.appearance.animateCore && Pulse.running
+    readonly property bool steady: !!win && win.barReveal === 1 && win.frameReveal === 1 && !win.barLifted && Config.appearance.animateCore && Pulse.running
     // this item's corner on the screen, found once the bar has settled
     property point origin
     property bool placed: false

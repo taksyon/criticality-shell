@@ -94,8 +94,8 @@ Item {
     readonly property int columns: wide ? 2 : 1
     readonly property int cellGap: Tokens.s(3)
     // lying along the bar: a square as tall as the plate leaves room for
-    readonly property real rowSide: Tokens.bar.inner - Tokens.s(4) * 2
-    readonly property real lampWidth: horizontal ? rowSide : columns === 2 ? Math.floor((Tokens.bar.inner - cellGap * 3) / 2) : Tokens.bar.inner - cellGap * 2
+    readonly property real rowSide: Tokens.bar.innerOf(root.horizontal) - Tokens.s(4) * 2
+    readonly property real lampWidth: horizontal ? rowSide : columns === 2 ? Math.floor((Tokens.bar.innerOf(root.horizontal) - cellGap * 3) / 2) : Tokens.bar.innerOf(root.horizontal) - cellGap * 2
     // on a wide bar each lamp is a square, centred in its column: as wide
     // as the column, capped so a very wide bar leaves room for the SCRAM
     // below
@@ -136,8 +136,8 @@ Item {
     // any lamp at all over the rod (the grid of none is left out, gap and all)
     readonly property bool anyLamp: lampCount > 0
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(4) * 2 : Tokens.bar.inner
-    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + Tokens.s(5) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(4) * 2 : Tokens.bar.innerOf(root.horizontal)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + Tokens.s(5) * 2
 
     Behavior on implicitHeight {
         enabled: !root.horizontal

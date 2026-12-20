@@ -34,7 +34,7 @@ Item {
     readonly property real chargeSweep: charging && Pulse.running ? (Pulse.time % 1.8) / 1.8 : 0
     property bool flash: true
 
-    implicitWidth: inline ? lift.implicitWidth : Tokens.bar.inner - Tokens.s(3) * 2
+    implicitWidth: inline ? lift.implicitWidth : Tokens.bar.innerOf(root.horizontal) - Tokens.s(3) * 2
     implicitHeight: inline ? across : horizontal ? lift.implicitHeight : Tokens.s(52)
 
     // while it flashes or the charge sweeps, a small window of its own

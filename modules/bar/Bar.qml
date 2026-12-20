@@ -40,7 +40,7 @@ Item {
     // every entry that has a `wide` property.
     // (never lying along the top or bottom: there the bar is only as tall
     // as a lamp)
-    readonly property bool wide: !horizontal && (Tokens.bar.inner - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
+    readonly property bool wide: !horizontal && (Tokens.bar.innerOf(false) - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
     // the entries' panels open on a click, not on hover: on a wide bar, or
     // everywhere with bar.clickToOpen. Handed to every entry that has a
     // `clicks` property.

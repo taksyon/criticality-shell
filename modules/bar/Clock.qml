@@ -30,13 +30,13 @@ Item {
     property bool horizontal: false
     readonly property bool dated: Config.bar.clock.showDate && !tight
     // lying along the bar: the digits' height, from the plate's
-    readonly property real rowDigits: Math.max(Tokens.s(12), Tokens.bar.inner - Tokens.s(4) * 2 - Tokens.s(3) * 2)
+    readonly property real rowDigits: Math.max(Tokens.s(12), Tokens.bar.innerOf(root.horizontal) - Tokens.s(4) * 2 - Tokens.s(3) * 2)
     // (lying along the bar its length with the date, as looseHeight is)
     readonly property real looseWidth: glass.width + (Config.bar.clock.showDate ? rowDate.implicitWidth + column.columnSpacing : 0) + Tokens.s(8) * 2
     readonly property real looseHeight: glass.height + (Config.bar.clock.showDate ? (wide ? wideDate.implicitHeight : date.implicitHeight) + column.rowSpacing : 0) + Tokens.s(8) * 2
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(8) * 2 : Tokens.bar.inner
-    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + Tokens.s(8) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(8) * 2 : Tokens.bar.innerOf(root.horizontal)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + Tokens.s(8) * 2
 
     Plate {
         anchors.fill: parent
@@ -65,7 +65,7 @@ Item {
 
             // (lying along the bar, as long as its line at full height: from
             // the measures below, as its own size would chase the glass's)
-            width: root.horizontal ? rowHhmmFull.implicitWidth + (Config.bar.clock.showSeconds ? Tokens.s(3) + rowSecsFull.implicitWidth : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(3) + Tokens.s(24)) + Tokens.s(4) * 2 + 2 : Tokens.bar.inner - Tokens.s(5) * 2
+            width: root.horizontal ? rowHhmmFull.implicitWidth + (Config.bar.clock.showSeconds ? Tokens.s(3) + rowSecsFull.implicitWidth : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(3) + Tokens.s(24)) + Tokens.s(4) * 2 + 2 : Tokens.bar.innerOf(root.horizontal) - Tokens.s(5) * 2
             height: implicitHeight
             active: true
             face: Component {
@@ -236,7 +236,7 @@ Item {
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Tokens.bar.inner - Tokens.s(6) * 2
+                width: Tokens.bar.innerOf(root.horizontal) - Tokens.s(6) * 2
                 height: 1
                 color: Colours.edge
             }

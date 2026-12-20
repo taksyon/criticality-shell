@@ -31,16 +31,16 @@ Item {
     // hovering the tray leaves an open panel be (see Bar.qml).
     property bool wide: false
     property bool horizontal: false
-    readonly property real room: Tokens.bar.inner - Tokens.s(5) * 2
+    readonly property real room: Tokens.bar.innerOf(root.horizontal) - Tokens.s(5) * 2
     readonly property int gap: wide ? Tokens.s(3) : Tokens.s(6)
     function fit(perRow: int): real {
         return Math.min(Tokens.s(26), Math.floor((room - gap * (perRow - 1)) / perRow));
     }
     readonly property int columns: horizontal ? Math.max(1, items.length) : !wide ? 1 : fit(items.length) >= Tokens.s(18) ? Math.max(1, items.length) : Math.max(1, Math.ceil(items.length / 2))
-    readonly property real cell: horizontal ? Math.min(Tokens.s(26), Tokens.bar.inner - Tokens.s(4) * 2) : wide ? fit(columns) : Tokens.s(26)
+    readonly property real cell: horizontal ? Math.min(Tokens.s(26), Tokens.bar.innerOf(root.horizontal) - Tokens.s(4) * 2) : wide ? fit(columns) : Tokens.s(26)
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(5) * 2 : Tokens.bar.inner
-    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + (wide ? Tokens.s(5) : Tokens.s(7)) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(5) * 2 : Tokens.bar.innerOf(root.horizontal)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + (wide ? Tokens.s(5) : Tokens.s(7)) * 2
 
     function anchorFor(name: string): Item {
         return null;

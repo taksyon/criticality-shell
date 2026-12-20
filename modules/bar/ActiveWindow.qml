@@ -98,9 +98,9 @@ Item {
     readonly property real textLength: Math.max(0, Math.min(maxLength, room, empty ? idle.implicitWidth : name.implicitWidth))
 
     // along the bar: as long as its line
-    implicitWidth: horizontal ? Math.ceil(Math.min(row.natural, row.most)) + Tokens.s(6) * 2 : Tokens.bar.inner
+    implicitWidth: horizontal ? Math.ceil(Math.min(row.natural, row.most)) + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
     // wide: room for both lines at any text size
-    implicitHeight: horizontal ? Tokens.bar.inner : wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)

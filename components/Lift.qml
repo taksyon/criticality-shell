@@ -28,7 +28,9 @@ Item {
     property real pad: 0
 
     readonly property var win: QsWindow.window
-    readonly property bool steady: active && visible && !!win && (win.barReveal ?? 1) === 1 && (win.frameReveal ?? 1) === 1
+    // (not while the bar is carried: the bar, and the copy of it that
+    // follows the pointer, move)
+    readonly property bool steady: active && visible && !!win && (win.barReveal ?? 1) === 1 && (win.frameReveal ?? 1) === 1 && !(win.barLifted ?? false)
     // this item's corner on the screen, found once the bar has settled
     property point origin
     property bool placed: false

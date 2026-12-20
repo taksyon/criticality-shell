@@ -77,6 +77,18 @@ PanelWindow {
     // nearest to the pointer.
     property bool barLifted: false
     property string barTarget: "left"
+    // the press on the bar is held (it may yet lift it), and where the
+    // pointer is while it is lifted
+    property bool barHeld: false
+    property point barCarryAt
+    // the pointer is in the lit strip, where letting go drops the bar
+    // (anywhere else it goes back to its own edge)
+    readonly property bool barInReach: {
+        const p = barCarryAt;
+        const flat = barTarget === "top" || barTarget === "bottom";
+        const off = barTarget === "left" ? p.x : barTarget === "right" ? width - p.x : barTarget === "top" ? p.y : height - p.y;
+        return off <= Tokens.s(Math.max(40, flat ? Config.bar.height : Config.bar.width)) + Tokens.s(24);
+    }
     property real barReveal: barOpen ? 1 : 0
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
@@ -807,7 +819,8 @@ PanelWindow {
             screen: win.screen
             monitor: win.monitor
             popouts: popouts
-            opacity: win.barReveal * (win.barLifted ? 0.4 : 1)
+            // carried off (see barGhost): what's left is its imprint
+            opacity: win.barReveal * (win.barLifted ? 0.12 : 1)
             // hidden once off the screen: its core would go on redrawing
             // the window under a fullscreen game
             visible: win.barReveal > 0 && win.frameShown
@@ -869,10 +882,11 @@ PanelWindow {
         }
 
         // The bar dragged to another edge. A press on the bar that is
-        // carried well off it lifts the bar: each edge of the screen then
-        // shows where the bar would stand, the nearest to the pointer lit,
-        // and letting go there writes bar.side (back on its own edge
-        // changes nothing). The press is only watched, so the bar's items
+        // carried well off it lifts the bar, which goes with the pointer
+        // (barGhost): each edge of the screen then shows where the bar
+        // would stand, the nearest to the pointer lit, and letting go in
+        // that strip writes bar.side (back on its own edge, or anywhere
+        // short of the strip, changes nothing). The press is only watched, so the bar's items
         // still get their clicks: one let go this far from its item isn't
         // a click. The pointer goes on being reported past the bar until
         // the button is let go.
@@ -913,6 +927,7 @@ PanelWindow {
                     if (!active)
                         return;
                     const p = point.scenePosition;
+                    win.barCarryAt = p;
                     if (!win.barLifted) {
                         const off = win.barSide === "left" ? p.x - win.barWidth : win.barSide === "right" ? win.width - win.barWidth - p.x : win.barSide === "top" ? p.y - win.barWidth : win.height - win.barWidth - p.y;
                         if (off < reach)
@@ -928,6 +943,7 @@ PanelWindow {
                         released = true;
                 }
                 onActiveChanged: {
+                    win.barHeld = active;
                     if (active)
                         released = false;
                     else
@@ -941,7 +957,7 @@ PanelWindow {
                     if (active || !win.barLifted)
                         return;
                     win.barLifted = false;
-                    if (!released || !enabled || win.barTarget === win.barSide)
+                    if (!released || !enabled || !win.barInReach || win.barTarget === win.barSide)
                         return;
                     // moved at once; the file's change follows and says the same
                     Config.bar.side = win.barTarget;
@@ -1598,7 +1614,8 @@ PanelWindow {
     }
 
     // Where the bar can stand, while it is lifted: a strip on each edge
-    // as thick as the bar would be there, the one it would drop on lit.
+    // as thick as the bar would be there, the nearest lit, and lit up
+    // once the pointer is in it, where letting go drops the bar there.
     Item {
         id: barLanding
 
@@ -1629,7 +1646,8 @@ PanelWindow {
                 width: flat ? barLanding.width : across
                 height: flat ? across : barLanding.height
                 z: lit ? 1 : 0
-                color: Qt.alpha(Colours.tertiary, lit ? 0.22 : 0)
+                // brighter once letting go there would drop it
+                color: Qt.alpha(Colours.tertiary, !lit ? 0 : win.barInReach ? 0.3 : 0.1)
                 border.width: Math.max(1, Tokens.s(lit ? 2 : 1))
                 border.color: Qt.alpha(Colours.tertiary, lit ? 1 : 0.5)
 
@@ -1645,6 +1663,94 @@ PanelWindow {
                     color: Colours.tertiary
                     font.pixelSize: Tokens.font.body
                     text: strip.home ? "BAR STAYS " + strip.modelData : "BAR TO " + strip.modelData
+                }
+            }
+        }
+    }
+
+    // The bar carried by the pointer: a copy of it, drawn as it will stand
+    // on the edge it would drop on, the one lit. Taken off its edge it
+    // shrinks as it comes away, and goes with the pointer; turned towards
+    // another edge it swings round to lie as it would there (its first
+    // entry first); brought up to that edge it grows back to its full
+    // length and settles into its place there, so it is placed already
+    // when it is let go in the lit strip. (Made as the bar is pressed,
+    // little by little, to be there when it lifts; nothing on it takes the
+    // pointer.)
+    Loader {
+        id: barGhost
+
+        anchors.fill: parent
+        active: win.barHeld || win.barLifted
+        asynchronous: true
+        visible: win.barLifted && status === Loader.Ready
+
+        sourceComponent: Item {
+            id: carry
+
+            readonly property point at: win.barCarryAt
+            readonly property string side: win.barTarget
+            readonly property bool flat: side === "top" || side === "bottom"
+            readonly property real across: Tokens.bar.widthOf(flat)
+            // its place on that edge
+            readonly property rect dock: side === "left" ? Qt.rect(0, 0, across, height) : side === "right" ? Qt.rect(width - across, 0, across, height) : side === "top" ? Qt.rect(0, 0, width, across) : Qt.rect(0, height - across, width, across)
+            // how far the pointer is out past where the bar would reach
+            readonly property real off: (side === "left" ? at.x : side === "right" ? width - at.x : side === "top" ? at.y : height - at.y) - across
+            // 0 well away from the edge .. 1 at it, eased
+            readonly property real near: {
+                const t = Math.max(0, Math.min(1, 1 - off / Tokens.s(280)));
+                return t * t * (3 - 2 * t);
+            }
+            readonly property real least: 0.3
+
+            anchors.fill: parent
+
+            // swung round, from lying the other way, when it turns to an
+            // edge across from the last
+            onFlatChanged: {
+                swing.stop();
+                plate.rotation = flat ? 90 : -90;
+                swing.start();
+            }
+
+            NumberAnimation {
+                id: swing
+
+                target: plate
+                property: "rotation"
+                to: 0
+                duration: 420 * Tokens.anim.speed
+                easing.type: Easing.OutBack
+            }
+
+            Item {
+                id: plate
+
+                width: carry.dock.width
+                height: carry.dock.height
+                // centred on the pointer, drawn into its place as it nears
+                x: carry.at.x + (carry.dock.x + carry.dock.width / 2 - carry.at.x) * carry.near - width / 2
+                y: carry.at.y + (carry.dock.y + carry.dock.height / 2 - carry.at.y) * carry.near - height / 2
+                scale: carry.least + (1 - carry.least) * carry.near
+                layer.enabled: true
+                layer.smooth: true
+                layer.mipmap: true
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: Colours.frame
+                    border.width: Math.max(1, Tokens.s(1.5) / plate.scale)
+                    border.color: Colours.alpha(Colours.tertiary, 0.85)
+                }
+
+                Bar {
+                    anchors.fill: parent
+                    enabled: false
+                    horizontal: carry.flat
+                    side: carry.side
+                    screen: win.screen
+                    monitor: win.monitor
+                    popouts: popouts
                 }
             }
         }
