@@ -81,14 +81,21 @@ PanelWindow {
     // pointer is while it is lifted
     property bool barHeld: false
     property point barCarryAt
-    // the pointer is in the lit strip, where letting go drops the bar
-    // (anywhere else it goes back to its own edge)
+    // the pointer is in the lit strip or near enough to it (the carried
+    // bar has begun to grow back to its length there), where letting go
+    // snaps the bar into place on that edge (anywhere else it goes back
+    // to its own)
     readonly property bool barInReach: {
         const p = barCarryAt;
         const flat = barTarget === "top" || barTarget === "bottom";
         const off = barTarget === "left" ? p.x : barTarget === "right" ? width - p.x : barTarget === "top" ? p.y : height - p.y;
-        return off <= Tokens.s(Math.max(40, flat ? Config.bar.height : Config.bar.width)) + Tokens.s(24);
+        return off <= Tokens.s(Math.max(40, flat ? Config.bar.height : Config.bar.width)) + barSnapReach;
     }
+    readonly property real barSnapReach: Tokens.s(200)
+    // let go: the carried bar runs on into its place (0 .. 1), then the
+    // bar stands there
+    property real barSnap: 0
+    property bool barDropping: false
     property real barReveal: barOpen ? 1 : 0
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
@@ -112,19 +119,21 @@ PanelWindow {
     readonly property real topInset: topEdge - thickness
     readonly property real bottomInset: bottomEdge - thickness
 
-    // A top or bottom bar has a pocket where its spacer lies, between the
-    // window's name and the tray: its edge angles down to the frame there
-    // and back up (Frame). The drawer on that edge comes out of it, the
-    // dashboard under a top bar and the launcher over a bottom one: its
-    // hover strip and slot in the frame at the pocket's floor. As the plate
-    // comes out the pocket closes over, so it comes out of a straight edge.
-    // No pocket where the spacer leaves too little room between the
-    // slants for that.
+    // The bar has a pocket where its spacer lies, between the window's
+    // name and the tray: its edge angles back to the frame there and out
+    // again (Frame). Along the top or bottom the drawer on that edge comes
+    // out of it, the dashboard under a top bar and the launcher over a
+    // bottom one: its hover strip and slot in the frame at the pocket's
+    // floor. As the plate comes out the pocket closes over, so it comes
+    // out of a straight edge. Up a side it is only the cut. No pocket
+    // where the spacer leaves too little room between the slants for a
+    // drawer, along the top or bottom; up a side a short spacer makes a
+    // shallower cut.
     readonly property real pocketReach: barWidth - thickness
     readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * pocketReach
-    readonly property bool pocketed: barHorizontal && barEnabled && Config.bar.entries.includes("spacer") && pocketFloor >= Tokens.s(160)
+    readonly property bool pocketed: barEnabled && Config.bar.entries.includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
-    readonly property real pocketShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : launcher.reveal))
+    readonly property real pocketShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : barSide === "bottom" ? launcher.reveal : 0))
 
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
@@ -697,6 +706,7 @@ PanelWindow {
         pocketFrom: bar.pocketFrom
         pocketTo: bar.pocketTo
         pocketDepth: win.pocketReach * (1 - win.pocketShut)
+        pocketFloorMin: Tokens.s(24)
         openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 
@@ -952,18 +962,43 @@ PanelWindow {
                 }
 
                 // The bar is let go, or taken from the hand: only a real
-                // release over another edge moves it.
+                // release near another edge moves it. Either way the
+                // carried bar runs on into its place (that edge's, or back
+                // on its own) before the bar stands there.
                 function settle(): void {
-                    if (active || !win.barLifted)
+                    if (active || !win.barLifted || barSnapping.running)
                         return;
+                    win.barDropping = released && enabled && win.barInReach && win.barTarget !== win.barSide;
+                    if (!win.barDropping)
+                        win.barTarget = win.barSide;
+                    barSnapping.restart();
+                }
+                function land(): void {
                     win.barLifted = false;
-                    if (!released || !enabled || !win.barInReach || win.barTarget === win.barSide)
+                    win.barSnap = 0;
+                    if (!win.barDropping)
                         return;
+                    win.barDropping = false;
                     // moved at once; the file's change follows and says the same
                     Config.bar.side = win.barTarget;
                     const why = ShellJson.put("bar.side", win.barTarget);
                     if (why)
                         Toasts.show("Bar side not saved", why, "error", "error", -1);
+                }
+            }
+            SequentialAnimation {
+                id: barSnapping
+
+                NumberAnimation {
+                    target: win
+                    property: "barSnap"
+                    from: 0
+                    to: 1
+                    duration: 360 * Tokens.anim.speed
+                    easing.type: Easing.OutCubic
+                }
+                ScriptAction {
+                    script: barPull.land()
                 }
             }
         }
@@ -1326,6 +1361,17 @@ PanelWindow {
             onSwiped: bay.show(true)
             onTapped: bay.show(true)
         }
+        // the rail: a stroke on it back toward its edge puts it away
+        TouchSwipe {
+            x: bayHitbox.x
+            y: bayHitbox.y
+            width: bayHitbox.width
+            height: bayHitbox.height
+            visible: bayHitbox.visible && bay.shown
+            direction: win.barRight ? "left" : "right"
+            distance: Tokens.s(48)
+            onSwiped: bay.hide()
+        }
     }
 
     // over the drawers: it comes off the dashboard
@@ -1529,11 +1575,37 @@ PanelWindow {
         }
     }
 
+    // the control panel and the apparatus rack: a stroke on the plate
+    // back toward the frame it came out of puts it away (armed only where
+    // its rows can't scroll that way)
+    TouchSwipe {
+        x: controls.x + controls.hitbox.x
+        y: controls.y + controls.hitbox.y
+        width: controls.hitbox.width
+        height: controls.hitbox.height
+        visible: controls.hitbox.visible && controls.isOpen
+        direction: controls.fromTop ? "up" : "down"
+        distance: Tokens.s(60)
+        armed: controls.canStow
+        onSwiped: controls.close()
+    }
+    TouchSwipe {
+        x: apps.x + apps.hitbox.x
+        y: apps.y + apps.hitbox.y
+        width: apps.hitbox.width
+        height: apps.hitbox.height
+        visible: apps.hitbox.visible && apps.isOpen
+        direction: apps.fromTop ? "up" : "down"
+        distance: Tokens.s(60)
+        armed: apps.canStow
+        onSwiped: apps.close()
+    }
+
     // the event log, the calculator and the timer: in from their slots in
     // the right frame, back out to the right off their plates
     TouchSwipe {
         x: win.barRight ? logHandle.x : log.handle.x - width + log.handle.width
-        y: log.handle.y
+        y: win.topInset + log.handle.y
         width: Math.max(log.handle.width, Tokens.s(12))
         height: log.handle.height
         visible: log.handle.width > 0
@@ -1543,7 +1615,7 @@ PanelWindow {
     }
     TouchSwipe {
         x: logHitbox.x
-        y: log.hitbox.y
+        y: win.topInset + log.hitbox.y
         width: log.hitbox.width
         height: log.hitbox.height
         visible: log.hitbox.visible
@@ -1553,7 +1625,7 @@ PanelWindow {
     }
     TouchSwipe {
         x: calc.atTop ? calc.handle.x : win.barRight ? calcHandle.x : calc.handle.x - width + calc.handle.width
-        y: calc.handle.y
+        y: win.topInset + calc.handle.y
         width: calc.atTop ? calc.handle.width : Math.max(calc.handle.width, Tokens.s(12))
         height: calc.atTop ? Math.max(calc.handle.height, Tokens.s(12)) : calc.handle.height
         visible: calc.handle.width > 0
@@ -1563,7 +1635,7 @@ PanelWindow {
     }
     TouchSwipe {
         x: calcHitbox.x
-        y: calc.hitbox.y
+        y: win.topInset + calc.hitbox.y
         width: calc.hitbox.width
         height: calc.hitbox.height
         visible: calc.hitbox.visible
@@ -1573,7 +1645,7 @@ PanelWindow {
     }
     TouchSwipe {
         x: chrono.atTop ? chrono.handle.x : win.barRight ? chronoHandle.x : chrono.handle.x - width + chrono.handle.width
-        y: chrono.handle.y
+        y: win.topInset + chrono.handle.y
         width: chrono.atTop ? chrono.handle.width : Math.max(chrono.handle.width, Tokens.s(12))
         height: chrono.atTop ? Math.max(chrono.handle.height, Tokens.s(12)) : chrono.handle.height
         visible: chrono.handle.width > 0
@@ -1583,7 +1655,7 @@ PanelWindow {
     }
     TouchSwipe {
         x: chronoHitbox.x
-        y: chrono.hitbox.y
+        y: win.topInset + chrono.hitbox.y
         width: chrono.hitbox.width
         height: chrono.hitbox.height
         visible: chrono.hitbox.visible
@@ -1593,7 +1665,7 @@ PanelWindow {
     }
     TouchSwipe {
         x: win.barRight ? assistHandle.x : assistant.handle.x - width + assistant.handle.width
-        y: assistant.handle.y
+        y: win.topInset + assistant.handle.y
         width: Math.max(assistant.handle.width, Tokens.s(12))
         height: assistant.handle.height
         visible: assistant.handle.width > 0
@@ -1696,10 +1768,12 @@ PanelWindow {
             readonly property rect dock: side === "left" ? Qt.rect(0, 0, across, height) : side === "right" ? Qt.rect(width - across, 0, across, height) : side === "top" ? Qt.rect(0, 0, width, across) : Qt.rect(0, height - across, width, across)
             // how far the pointer is out past where the bar would reach
             readonly property real off: (side === "left" ? at.x : side === "right" ? width - at.x : side === "top" ? at.y : height - at.y) - across
-            // 0 well away from the edge .. 1 at it, eased
+            // 0 well away from the edge .. 1 at it, eased; let go, it runs
+            // on to 1 (barSnap)
             readonly property real near: {
                 const t = Math.max(0, Math.min(1, 1 - off / Tokens.s(280)));
-                return t * t * (3 - 2 * t);
+                const eased = t * t * (3 - 2 * t);
+                return eased + (1 - eased) * win.barSnap;
             }
             readonly property real least: 0.3
 

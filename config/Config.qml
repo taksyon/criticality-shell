@@ -509,7 +509,7 @@ Singleton {
                 property bool enabled: true
                 // how far the fingers go sideways, in touchpad units, to
                 // move one workspace along the line
-                property real swipeDistance: 200
+                property real swipeDistance: 110
             }
 
             // the control panel out of the bottom frame, near the right corner

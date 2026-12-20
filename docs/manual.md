@@ -15,8 +15,8 @@ From top to bottom:
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
 | `launcher` | Not in the default list, and no key: the [launcher](#launcher) has its slot in the frame. Up a side bar it says where the core logo goes instead (the logo moves to its place). | |
-| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it (on a top or bottom bar, lying along it right after the entry before it; `bar.activeWindow.title` adds the window's title after the name). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
-| `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
+| `activeWindow` | The app's name, reading up the bar right under the entry before it (the workspaces), as long as the name (on a top or bottom bar, lying along it right after the entry before it; `bar.activeWindow.title` adds the window's title after the name). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
+| `spacer` | Pushes everything after it to the bottom (or the right). The bar's pocket is cut where it lies. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
 | `clock` | Seven-segment hours, minutes and seconds, with the date (before the digits on a top or bottom bar). | Shift calendar |
@@ -28,9 +28,11 @@ the pointer, shrinking as it leaves its edge, and each edge of the screen
 shows where it could stand, the one nearest the pointer lit. Turned
 towards an edge across from the last, the bar swings round to lie as it
 would there; brought up to that edge it grows back to its full length and
-settles into its place, and the strip lights up. Letting go in the lit
-strip moves it there (it writes `bar.side` to `shell.json`); letting go
-anywhere short of the strip, or back on its own edge, changes nothing. A
+settles into its place, and the strip lights up. Letting go once the
+strip is lit up (in it, or near enough that the bar has begun to grow
+back) snaps the bar into its place there and moves it (it writes
+`bar.side` to `shell.json`); letting go anywhere further off, or back on
+its own edge, sends it back into its own place and changes nothing. A
 click on a bar item is still a click: the bar only lifts once the press
 has left it. Nothing opens on hover while the bar is carried.
 
@@ -48,9 +50,10 @@ fits into that corner instead, flush with the side frame and braced into
 it. The window panel lines up with the end of the workspaces.
 
 Between the window's name and the tray (where the `spacer` lies) the bar
-has a pocket cut in it: its edge angles out to the frame at 45° and back
-in at the tray, so the frame itself shows there. The drawer on the bar's
-edge comes out of the pocket. Under a top bar that is the dashboard:
+has a pocket cut in it, on any edge: its edge angles out to the frame at
+45° and back in at the tray, so the frame itself shows there. Up a side,
+that's all it is. Along the top or bottom, the drawer on the bar's edge
+comes out of the pocket. Under a top bar that is the dashboard:
 rest the pointer on the top edge of the screen in the pocket to bring it
 down. Over a bottom bar it is the launcher, with its slot down in the
 bottom frame at the pocket's floor (hover, click or drag it, as on the
@@ -1402,7 +1405,10 @@ crit-shell ipc call displays reset    # forget the kept layouts
   their corners, and the service bay's the tool edge (`border.tools`
   `"bay"`). With the tools in slots, a stroke in from a slot brings out
   the event log, the calculator, the timer or the assistant. A stroke back
-  to the edge on the dashboard's or the launcher's plate puts it away.
+  to the edge on the dashboard's, the launcher's, the control panel's or
+  the apparatus rack's plate puts it away (on the panel and the rack, once
+  their rows have no further to scroll that way), and so does one on the
+  bay's rail back toward its edge.
   The gesture daemon (Hyprland's) takes three fingers and more; one is the
   shell's.
 
@@ -1867,7 +1873,11 @@ away there, picking one brings it back to carry on, and the bin on a row
 forgets it. The last 40 on each tab are kept.
 
 Type and press Enter; Shift+Enter starts a new line. The reply is written
-out as it comes, code on glass with a key to copy it, and a key on each
+out as it comes, code on glass with a key to copy it (coloured by the
+language its fence names: Rust, Python, JavaScript and TypeScript, QML,
+C and C++, Go, Java and its kin, Lua, Nix, shell, SQL, JSON, YAML, TOML,
+HTML and XML, CSS and diffs; anything else gets strings, numbers, comments
+and the common keywords), and a key on each
 message (under the pointer) copies the whole of it. Links open in the
 browser; pictures in a reply are shown as links and never fetched.
 
@@ -2274,15 +2284,19 @@ crit-shell ipc call switcher toggle     # the window switcher; or open, close, n
 
 ## Fuel map
 
-A four-finger swipe up on the touchpad zooms the focused screen straight
-out to the FUEL MAP: every workspace in a line of cards, the one you were
-on in the middle. Each card is the screen in small with its windows at
-their places (a live picture on the card in hand and on the one you're
-on), and under it the programs on that workspace, each in a colour of its
-own that is the same on every card. Keep the fingers down and carry on
-sideways to run along the line; let go and it zooms into the card picked,
-which takes you to that workspace. A swipe straight up and off lands you
-back where you were.
+A four-finger swipe up on the touchpad draws the focused screen out to
+the FUEL MAP as the fingers go up: every workspace in a line of cards, the
+one you were on in the middle. You have hold of the whole of it: bring the
+fingers back down and it goes back into the screen with them. Each card is
+the screen in small with its windows at their places (a live picture on
+the card in hand and on the one you're on), and under it the programs on
+that workspace, each in a colour of its own that is the same on every
+card. Keep the fingers down and carry on sideways to run along the line:
+the card you're on grows a little and the one you leave shrinks back. Let
+go and it zooms into the card picked, which takes you to that workspace;
+let go with the fingers brought most of the way back down and it zooms
+back into the one you were on, with nothing changed. A swipe straight up
+and off lands you back where you were too.
 
 Opened any other way, the arrows (or `h`/`l`, Tab) pick a card, Enter
 goes there, `1`-`9` go straight to one, a click or a tap on a card goes
@@ -2290,20 +2304,22 @@ there, and Escape or a click off the cards zooms back into the workspace
 you were on.
 
 The swipe comes from Hyprland, which writes it to
-`$XDG_RUNTIME_DIR/criticality-fuelmap` as one line, `<id> live <x>` while
-the fingers are down and `<id> done <x>` when they lift (`x` the sideways
-travel since they landed, left negative; a new `<id>` for each swipe).
-`fuelmap.swipeDistance` is how far a workspace is. In a Lua config:
+`$XDG_RUNTIME_DIR/criticality-fuelmap` as one line, `<id> live <x> <y>`
+while the fingers are down and `<id> done <x> <y>` when they lift (`x` and
+`y` the travel since they landed, left and up negative; a new `<id>` for
+each swipe). `fuelmap.swipeDistance` is how far a workspace is across, and
+160 units up is all the way out (without `<y>`, it's all the way out at
+once). In a Lua config:
 
 ```lua
-local file, x, id, n = os.getenv("XDG_RUNTIME_DIR") .. "/criticality-fuelmap", 0, "", 0
+local file, x, y, id, n = os.getenv("XDG_RUNTIME_DIR") .. "/criticality-fuelmap", 0, 0, "", 0
 local function put(state)
     local f = io.open(file, "w")
-    if f then f:write(id .. " " .. state .. " " .. math.floor(x) .. "\n"); f:close() end
+    if f then f:write(("%s %s %d %d\n"):format(id, state, math.floor(x), math.floor(y))); f:close() end
 end
 hl.gesture({ fingers = 4, direction = "up", action = {
-    start  = function() n = n + 1; id = os.time() .. "." .. n; x = 0; put("live") end,
-    update = function(e) x = x + e.delta.x; put("live") end,
+    start  = function() n = n + 1; id = os.time() .. "." .. n; x, y = 0, 0; put("live") end,
+    update = function(e) x, y = x + e.delta.x, y + e.delta.y; put("live") end,
     finish = function() put("done") end,
 } })
 ```

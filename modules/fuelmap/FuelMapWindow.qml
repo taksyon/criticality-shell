@@ -15,11 +15,15 @@ import qs.components
 // back into the card of the workspace it shows, among the others; under
 // each card the programs on that workspace, each in its own colour (the
 // same on every card, and on the windows drawn in the card at their
-// places). The four-finger swipe up opens it and the same fingers run
-// along the line (services/FuelMap); letting go zooms into the card
-// picked, which goes to that workspace. Opened by hand: the arrows, a
-// click or a tap pick and go, Enter goes, Escape or a click off the cards
-// zooms back into the workspace you were on.
+// places). The four-finger swipe up draws it out of the screen as the
+// fingers go up (and back into it as they come down), and the same
+// fingers run along the line (services/FuelMap): the card they are on
+// grows and the one they leave shrinks back, and the line leans into the
+// card picked. Letting go zooms into that card, which goes to that
+// workspace, or, brought back down first, into the one you were on.
+// Opened by hand: the arrows, a click or a tap pick and go, Enter goes,
+// Escape or a click off the cards zooms back into the workspace you were
+// on.
 PanelWindow {
     id: root
 
@@ -56,6 +60,34 @@ PanelWindow {
     // the card it opened on, which the fingers run on from
     property real start: 0
     readonly property int picked: Math.max(0, Math.min(count - 1, Math.round(at)))
+    // where the line is drawn: at the card picked, leaning a little the way
+    // the fingers go on, and gliding to the next as it is picked
+    property real view: picked + (at - picked) * 0.35
+    property bool placed: false
+    Behavior on view {
+        enabled: root.placed
+
+        NumberAnimation {
+            duration: 160 * Tokens.anim.speed
+            easing.type: Easing.OutCubic
+        }
+    }
+    // opened by the fingers: the zoom is theirs until they let go
+    property bool fingered: false
+    // brought most of the way back down, letting go changes nothing: the
+    // line leans back onto the card you are on as they come down, so it
+    // is that card it would go back into (`aimed`)
+    property real lean: FuelMap.steered && fingered ? Math.max(0, Math.min(1, (FuelMap.rise - 0.35) / 0.3)) : 1
+    Behavior on lean {
+        enabled: root.placed
+
+        NumberAnimation {
+            duration: 160 * Tokens.anim.speed
+            easing.type: Easing.OutCubic
+        }
+    }
+    readonly property real drawn: start + (view - start) * lean
+    readonly property int aimed: lean >= 0.5 ? picked : Math.round(start)
     // the line at that card: 0 the screen itself, 1 zoomed out to the line
     property real zoom: 0
     property bool leaving: false
@@ -146,9 +178,14 @@ PanelWindow {
     Component.onCompleted: {
         start = here - 1;
         at = start + (FuelMap.steered || FuelMap.landing ? FuelMap.drift : 0);
-        zoomOut.start();
+        fingered = FuelMap.steered;
+        if (fingered)
+            zoom = FuelMap.rise;
+        else
+            zoomOut.start();
         if (FuelMap.landing)
             go(picked);
+        placed = true;
     }
 
     NumberAnimation {
@@ -192,7 +229,15 @@ PanelWindow {
             if (FuelMap.steered)
                 root.pick(root.start + FuelMap.drift);
         }
-        function onLanded(): void {
+        function onRiseChanged(): void {
+            if (FuelMap.steered && root.fingered && !root.leaving)
+                root.zoom = FuelMap.rise;
+        }
+        function onLanded(back: bool): void {
+            if (back) {
+                root.back();
+                return;
+            }
             root.pick(root.start + FuelMap.drift);
             root.go(root.picked);
         }
@@ -255,7 +300,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.height / 2 - root.cardH / 2 - Tokens.s(70)
         opacity: root.zoom
-        text: "FUEL MAP   ·   " + String(root.picked + 1).padStart(2, "0") + " OF " + String(root.count).padStart(2, "0")
+        text: "FUEL MAP   ·   " + String(root.aimed + 1).padStart(2, "0") + " OF " + String(root.count).padStart(2, "0")
         label: true
         color: Colours.text
         font.pixelSize: Tokens.font.body
@@ -288,7 +333,7 @@ PanelWindow {
                 required property int index
                 readonly property int ws: index + 1
                 readonly property var wins: root.windows[ws] ?? []
-                readonly property bool chosen: index === root.picked
+                readonly property bool chosen: index === root.aimed
                 readonly property bool current: ws === root.here
                 // the programs on it, each once, the most windows first
                 readonly property var progs: {
@@ -305,12 +350,25 @@ PanelWindow {
                     return Object.values(by).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
                 }
 
-                x: root.width / 2 + (index - root.at) * root.pitch - root.cardW / 2
+                // the card picked stands a little larger than the rest, and
+                // the rest a little smaller, out on the line (none of it as
+                // it zooms into the screen)
+                property real grow: chosen ? 1 : 0
+                Behavior on grow {
+                    NumberAnimation {
+                        duration: 200 * Tokens.anim.speed
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                x: root.width / 2 + (index - root.drawn) * root.pitch - root.cardW / 2
                 y: root.height / 2 - root.cardH / 2
                 width: root.cardW
                 height: root.cardH
+                z: grow
+                scale: 1 + (0.12 * grow - 0.08 * (1 - grow)) * root.zoom
                 // far off along the line, nothing to draw
-                visible: Math.abs(index - root.at) * root.pitch * line.scaleNow < root.width + root.pitch
+                visible: Math.abs(index - root.drawn) * root.pitch * line.scaleNow < root.width + root.pitch
 
                 // the card: the screen in small, the windows at their places
                 Rectangle {

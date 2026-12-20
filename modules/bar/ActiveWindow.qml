@@ -8,9 +8,10 @@ import qs.components
 
 // The focused window's app, written up the bar like a panel legend in teal
 // capitals, reading bottom to top. Only the name: a title can be any length.
-// The entry takes the bar's free length (Bar.qml) and the legend sits centred
-// in it, so a longer name never moves anything else. Hover the legend for
-// the title and details.
+// The entry is as long as the name (up to bar.activeWindow.maxLength),
+// right under what comes before it (the workspaces); the spacer after it
+// takes the bar's free length, where the frame cuts the bar's pocket.
+// Hover the legend for the title and details.
 //
 // With the bar too short for even a stub of the name (a small screen, or
 // one scaled well up), the legend gives way to a mark across the bar, an
@@ -99,8 +100,10 @@ Item {
 
     // along the bar: as long as its line
     implicitWidth: horizontal ? Math.ceil(Math.min(row.natural, row.most)) + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
-    // wide: room for both lines at any text size
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
+    // wide and flat: room for both lines at any text size; standing up
+    // the bar, as long as the name (the layout may give it less: then it
+    // is cut, or marked)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : root.flat ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Math.max(Tokens.s(40), Math.ceil(Math.min(root.maxLength, root.empty ? idle.implicitWidth : name.implicitWidth)) + Tokens.s(10) + Tokens.s(12) * 2)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)

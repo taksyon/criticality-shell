@@ -213,7 +213,7 @@
     },
     "fuelmap": {
         "enabled": true,
-        "swipeDistance": 200
+        "swipeDistance": 110
     },
     "controls": {
         "enabled": true,

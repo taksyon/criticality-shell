@@ -27,11 +27,10 @@ Item {
     property bool horizontal: false
     // the edge it stands on: "left", "right", "top" or "bottom"
     property string side: "left"
-    // the active window's legend takes the bar's free length itself (so it
-    // can sit centred in it); then the spacer has nothing left to fill.
-    // Along the top or bottom it is only as long as its line, right after
-    // what comes before it (the workspaces), and the spacer fills: it
-    // still gives way first when the bar is short, down to nothing.
+    // the active window's legend is only as long as its name (its line,
+    // along the top or bottom), right after what comes before it (the
+    // workspaces), and the spacer fills: it still gives way first when the
+    // bar is short, down to nothing. The bar's pocket is cut there.
     // A wide bar (bar.width): once half the plate is as wide as a lamp on
     // the usual bar, the status lamps and workspace cells go two abreast,
     // the tray lies in one row and the battery on its side. Then hovering
@@ -64,15 +63,14 @@ Item {
         out.splice(at, 0, "logo");
         return out;
     }
-    readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
 
-    // Along the top or bottom: where the spacer lies, from the end of what
-    // comes before it (the active window's name) to the start of what
-    // comes after (the tray), in the bar's own coordinates; the window cuts
-    // the bar's pocket there (Frame). Both 0 with no spacer.
+    // Where the spacer lies, along the bar, from the end of what comes
+    // before it (the active window's name) to the start of what comes
+    // after (the tray), in the bar's own coordinates; the window cuts the
+    // bar's pocket there (Frame). Both 0 with no spacer.
     property Item spacerItem: null
-    readonly property real pocketFrom: horizontal && spacerItem?.visible ? spacerItem.parent.x + grid.x : 0
-    readonly property real pocketTo: horizontal && spacerItem?.visible ? pocketFrom + spacerItem.width : 0
+    readonly property real pocketFrom: !spacerItem?.visible ? 0 : horizontal ? spacerItem.parent.x + grid.x : spacerItem.parent.y + grid.y
+    readonly property real pocketTo: !spacerItem?.visible ? 0 : pocketFrom + (horizontal ? spacerItem.width : spacerItem.height)
 
     // the item a popout should line up with, for popouts opened over IPC
     function anchorFor(name: string): Item {
@@ -159,7 +157,7 @@ Item {
                 required property string modelData
 
                 Layout.alignment: root.horizontal ? Qt.AlignVCenter : Qt.AlignHCenter
-                readonly property bool fills: modelData === "spacer" ? !root.legendFills || root.horizontal : modelData === "activeWindow"
+                readonly property bool fills: modelData === "spacer"
 
                 // an idle spacer is dropped, so it adds no gap either
                 readonly property bool fitted: (item?.shown ?? true) && (modelData !== "spacer" || fills)
@@ -167,9 +165,9 @@ Item {
                 readonly property real looseLength: (root.horizontal ? item?.looseWidth : item?.looseHeight) ?? length
                 readonly property real across: (root.horizontal ? item?.implicitHeight : item?.implicitWidth) ?? 0
                 // on the wide bar the active window's two-line legend needs
-                // its full height: it is reserved, never squeezed into the
-                // plates beside it
-                readonly property real reserve: fills && root.wide && modelData === "activeWindow" ? length : 0
+                // its full height: it is never squeezed into the plates
+                // beside it
+                readonly property real reserve: root.wide && modelData === "activeWindow" && (item?.flat ?? false) ? length : 0
 
                 // (lying along the bar, the spacer spans it across too, so
                 // its hover covers the empty bar)
@@ -180,6 +178,7 @@ Item {
                 // lying along the bar the legend grows to its line and no
                 // further, nor past what the other entries leave it
                 Layout.maximumWidth: root.horizontal && modelData === "activeWindow" ? Math.max(0, Math.min(length, root.lengthFor(entry))) : Number.POSITIVE_INFINITY
+                Layout.maximumHeight: !root.horizontal && modelData === "activeWindow" ? Math.max(reserve, Math.min(length, root.lengthFor(entry))) : Number.POSITIVE_INFINITY
                 Layout.preferredWidth: root.horizontal ? (modelData === "spacer" ? -1 : length) : across
                 Layout.preferredHeight: root.horizontal ? across : (modelData === "spacer" ? -1 : length)
                 visible: fitted

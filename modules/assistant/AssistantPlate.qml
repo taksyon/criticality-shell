@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
+import "Highlight.js" as Highlight
 
 // The assistant: a tall plate driven out of the right side of the frame,
 // with Claude on it (services/Assistant.qml, through the Claude Code CLI
@@ -367,7 +368,24 @@ Item {
 
     // A reply, cut where it is laid out apart: each paragraph (Text gives
     // Markdown's no room between them), and each fenced block of code,
-    // which goes on glass as written. [{code, text}]
+    // which goes on glass as written, in the colours of the language its
+    // fence names (Highlight.js). [{code, text, lang}]
+    // the code's colours, on the display glass (dark in every scheme, so
+    // the light schemes' darker inks give way to brighter ones there)
+    readonly property var ink: ({
+            text: String(Colours.displayText),
+            keyword: String(Colours.isLight ? "#c99bff" : Colours.mauve),
+            string: String(Colours.displayUranium),
+            number: String(Colours.isLight ? "#ffa66b" : Colours.peach),
+            comment: String(Colours.displayLabel),
+            fn: String(Colours.isLight ? "#7cb4ff" : Colours.blue),
+            type: String(Colours.displayHazard),
+            key: String(Colours.displayCoolant),
+            add: String(Colours.displayUranium),
+            del: String(Colours.displayAccent),
+            meta: String(Colours.isLight ? "#ff8fc7" : Colours.pink)
+        })
+
     function parts(md: string): var {
         const out = [];
         const prose = t => {
@@ -379,14 +397,15 @@ Item {
                     });
         };
         // a fence at the start of a line, to its end or the reply's so far
-        const fence = /(^|\n)[ \t]*```[^\n`]*\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
+        const fence = /(^|\n)[ \t]*```([^\n`]*)\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
         let at = 0;
         let m;
         while ((m = fence.exec(md)) !== null) {
             prose(md.slice(at, m.index));
             out.push({
                 code: true,
-                text: m[2]
+                text: m[3],
+                lang: m[2].trim()
             });
             at = fence.lastIndex;
         }
@@ -789,8 +808,8 @@ Item {
                                                         id: codeText
 
                                                         width: parent.width - Tokens.s(18)
-                                                        textFormat: Text.PlainText
-                                                        text: part.modelData.code ? part.modelData.text : ""
+                                                        textFormat: Text.RichText
+                                                        text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.ink) : ""
                                                         wrapMode: Text.WrapAnywhere
                                                         color: Colours.displayText
                                                         font.family: Tokens.font.mono

@@ -129,7 +129,7 @@ The bar down the left (or right) side of the screen.
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
-| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. A top or bottom bar has a pocket cut in it where the `spacer` lies, its edge angled out to the frame and back: the dashboard comes down out of it under a top bar (rest the pointer on the screen's top edge there) and the launcher up out of it over a bottom one (its slot is in the bottom frame there). With no room for a pocket that drawer has no hover strip or slot. The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Dragging the bar off its edge and dropping it on another sets this. |
+| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. The bar has a pocket cut in it where the `spacer` lies, its edge angled out to the frame and back: the dashboard comes down out of it under a top bar (rest the pointer on the screen's top edge there) and the launcher up out of it over a bottom one (its slot is in the bottom frame there). With no room for a pocket that drawer has no hover strip or slot. The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Dragging the bar off its edge and dropping it on another sets this. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. |
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
@@ -142,8 +142,8 @@ Bar entries:
 | `logo` | The reactor core, which spins faster as CPU load rises. Hover for the core monitor. |
 | `workspaces` | One cell per workspace, plus cells for special workspaces. |
 | `launcher` | Not in the default list. Up a side bar, where the core `logo` goes (it moves to this place). The launcher has no key on the bar: its slot is in the frame, or in the pocket of a bottom bar. (`dashboard`, a key that once was, is passed over.) |
-| `activeWindow` | The focused app's name, reading up the bar (on a top or bottom bar, lying along it after the entry before it). |
-| `spacer` | Pushes everything after it to the bottom. If `activeWindow` is in the list, that entry takes the free space instead. On a top or bottom bar the bar's pocket is cut where it lies. |
+| `activeWindow` | The focused app's name, reading up the bar right under the entry before it (on a top or bottom bar, lying along it after the entry before it). |
+| `spacer` | Pushes everything after it to the bottom (or the right). The bar's pocket is cut where it lies. |
 | `tray` | System tray icons. |
 | `status` | Status lamps (alarms, lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
 | `clock` | The time and date. |
@@ -316,15 +316,17 @@ pocket over a bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`a
 ## fuelmap
 
 The fuel map: the line of workspaces, zoomed out to. A four-finger swipe up
-on the touchpad opens it (Hyprland's gestures write the swipe to
-`$XDG_RUNTIME_DIR/criticality-fuelmap`); carry on sideways to run along the
-line, and let go to go to the workspace picked. `crit-shell ipc call fuelmap
-toggle` (or `open`, `close`) opens it from a key.
+on the touchpad draws it out of the screen as the fingers go up (Hyprland's
+gestures write the swipe to `$XDG_RUNTIME_DIR/criticality-fuelmap`); carry
+on sideways to run along the line, and let go to go to the workspace
+picked, or bring the fingers back down first to change nothing.
+`crit-shell ipc call fuelmap toggle` (or `open`, `close`) opens it from a
+key.
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves the fuel map shut, whatever asks for it. |
-| `swipeDistance` | `200` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. |
+| `swipeDistance` | `110` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. (All the way out of the screen is 160 units up.) |
 
 ## drives
 

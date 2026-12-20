@@ -17,6 +17,8 @@ Item {
     required property AppRack rack
     readonly property var shown: rack.shown
     property int columns: 5
+    readonly property bool atStart: scroller.atYBeginning
+    readonly property bool atEnd: scroller.atYEnd
     // the key picked by the keyboard, in `shown`
     property int current: 0
     // the picked key is lit (while the keyboard is here)

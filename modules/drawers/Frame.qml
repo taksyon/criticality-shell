@@ -8,9 +8,9 @@ import qs.components
 // The screen border: solid black outside an inner rectangle with its corners
 // cut at 45° (border.rounding is the cut), a hairline along the inner edge
 // and, optionally, the corner brackets with a red pip from the GRUB /
-// Plymouth screens. A top or bottom bar has a pocket cut in it (`pocket`):
-// its edge angles out to the frame and back at 45°, so the frame proper
-// shows between, where a drawer comes out of it.
+// Plymouth screens. The bar has a pocket cut in it (`pocket`): its edge
+// angles out to the frame and back at 45°, so the frame proper shows
+// between (where a drawer comes out of it, along the top or bottom).
 Item {
     id: root
 
@@ -26,13 +26,16 @@ Item {
     readonly property rect inner: Qt.rect(leftEdge, topEdge, width - leftEdge - rightEdge, height - topEdge - bottomEdge)
     readonly property real cut: Math.min(rounding, inner.width / 2, inner.height / 2)
 
-    // The bar's pocket: in the top or bottom edge ("top", "bottom", or ""
-    // for none), its mouth from `pocketFrom` to `pocketTo` along the bar's
-    // inner edge, `pocketDepth` deep (as far as the frame at the most).
+    // The bar's pocket: in the edge it stands on ("top", "bottom", "left",
+    // "right", or "" for none), its mouth from `pocketFrom` to `pocketTo`
+    // along the bar's inner edge, `pocketDepth` deep (as far as the frame
+    // at the most).
     property string pocket: ""
     property real pocketFrom: 0
     property real pocketTo: 0
     property real pocketDepth: 0
+    // the least floor it keeps: a short mouth makes a shallower pocket
+    property real pocketFloorMin: 2
 
     readonly property var innerPath: outline(inner.x, inner.y, inner.width, inner.height, 0)
     readonly property var edgePath: outline(inner.x - 0.5, inner.y - 0.5, inner.width + 1, inner.height + 1, 0.5)
@@ -46,9 +49,10 @@ Item {
         const add = (px, py) => pts.push(Qt.point(px, py));
         // the slant's shift along the edge for an offset of k across it
         const slant = k * (Math.SQRT2 - 1);
-        const from = Math.max(pocketFrom, x + c);
-        const to = Math.min(pocketTo, x + w - c);
-        const d = Math.min(pocketDepth, (to - from) / 2 - 1);
+        const upright = pocket === "left" || pocket === "right";
+        const from = Math.max(pocketFrom, (upright ? y : x) + c);
+        const to = Math.min(pocketTo, upright ? y + h - c : x + w - c);
+        const d = Math.min(pocketDepth, (to - from - pocketFloorMin) / 2);
         const cuts = pocket !== "" && d > 0.5;
         add(x + c, y);
         if (cuts && pocket === "top") {
@@ -59,6 +63,12 @@ Item {
         }
         add(x + w - c, y);
         add(x + w, y + c);
+        if (cuts && pocket === "right") {
+            add(x + w, from - slant);
+            add(x + w + d, from + d - slant);
+            add(x + w + d, to - d + slant);
+            add(x + w, to + slant);
+        }
         add(x + w, y + h - c);
         add(x + w - c, y + h);
         if (cuts && pocket === "bottom") {
@@ -69,6 +79,12 @@ Item {
         }
         add(x + c, y + h);
         add(x, y + h - c);
+        if (cuts && pocket === "left") {
+            add(x, to + slant);
+            add(x - d, to - d + slant);
+            add(x - d, from + d - slant);
+            add(x, from - slant);
+        }
         add(x, y + c);
         add(x + c, y);
         return pts;

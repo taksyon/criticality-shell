@@ -30,6 +30,9 @@ Item {
     property bool isOpen: false
     property bool pinned: false
     readonly property alias hitbox: clipper
+    // a stroke on the plate back toward the frame puts it away, unless its
+    // keys would scroll that way instead (ContentWindow)
+    readonly property bool canStow: fromTop ? keys.atEnd : keys.atStart
     // the hot corner's legs, in the top or bottom frame and the side frame
     readonly property alias trigger: corner.along
     readonly property alias triggerSide: corner.side
