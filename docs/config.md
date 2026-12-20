@@ -493,7 +493,7 @@ lists the flake's inputs oldest first, amber past half of
 | `enabled` | `true` | `false` turns the checks and the lamp off. |
 | `flake` | `""` | The flake's directory. `""` is the directory of `alarms.flakeLock` (`/etc/nixos` when that is unset). Takes a leading `~`. |
 | `rebuild` | `"sudo nixos-rebuild switch --flake {flake}"` | The panel's REBUILD key runs this with `sh -c` in a terminal that slides out of the panel; `{flake}` is the directory above. When it finishes, Enter closes the terminal and the panel, and the status is checked again. `crit-shell ipc call updates rebuild` still opens it in a terminal window (`launcher.terminal`, after `launcher.prefix`). |
-| `update` | `"nix flake update --flake {flake}"` | The UPDATE INPUTS key's command, run the same way. |
+| `update` | `"nix flake update --flake {flake}"` | The UPDATE INPUTS key's command, run the same way (in the panel's terminal; over IPC, `crit-shell ipc call updates update`, in a terminal window). |
 | `interval` | `10` | Minutes between checks. It also checks when `flake.lock` changes and when the panel opens. |
 
 The [plant room](../README.md#plant-room)'s keys run these the same way, in

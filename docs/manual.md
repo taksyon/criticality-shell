@@ -447,7 +447,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "enabled": true,            // NixOS update status: the bar's updates lamp
     "flake": "",                // the flake's directory; "" is alarms.flakeLock's
     "rebuild": "sudo nixos-rebuild switch --flake {flake}",  // the REBUILD key, in the panel's terminal
-    "update": "nix flake update --flake {flake}",            // the UPDATE INPUTS key
+    "update": "nix flake update --flake {flake}",            // the UPDATE INPUTS key, in the panel's terminal
     "interval": 10,             // minutes between checks
     // the plant room's keys: {input}, {generation}, {generations}, {days}
     "updateInput": "nix flake update {input} --flake {flake}",
@@ -1420,16 +1420,15 @@ running system is behind its flake. Hover it for the panel:
 - **The flake's inputs**, oldest first, with their revision, where they come
   from and how long ago they were updated: amber past half of
   `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).
-- **REBUILD** slides a terminal out of the panel's far side, a quarter of
-  the screen wide with long lines wrapping, and runs `updates.rebuild`
-  (`sudo nixos-rebuild switch --flake {flake}`) in it: type the sudo
-  password there. The panel stays out, and keeps the keyboard, until the
-  rebuild has finished; then Enter closes the terminal and the panel, and
-  the status is checked again. **UPDATE INPUTS** opens a terminal window
-  (`launcher.terminal`) on `updates.update` (`nix flake update --flake
-  {flake}`), which waits for Enter when it's done. `{flake}` is the
-  flake's directory, `updates.flake` or else where `alarms.flakeLock` is.
-  The last key checks again now.
+- **REBUILD** and **UPDATE INPUTS** slide a terminal out of the panel's
+  far side, a quarter of the screen wide with long lines wrapping, and run
+  `updates.rebuild` (`sudo nixos-rebuild switch --flake {flake}`) or
+  `updates.update` (`nix flake update --flake {flake}`) in it: type the
+  sudo password there. The panel stays out, and keeps the keyboard, until
+  the command has finished; then Enter closes the terminal and the panel,
+  and the status is checked again. `{flake}` is the flake's directory,
+  `updates.flake` or else where `alarms.flakeLock` is. The last key checks
+  again now.
 
 - **Plant room…** opens the plant room (below).
 

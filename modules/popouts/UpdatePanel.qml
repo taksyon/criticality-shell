@@ -11,13 +11,12 @@ import qs.modules.dashboard
 // UPDATES: whether the running NixOS system is behind its flake, and how
 // old the flake's inputs are (services/Updates.qml). The status says why a
 // rebuild or a restart is pending; the inputs run oldest first, amber past
-// half of alarms.flakeDays and red past it. REBUILD slides a terminal out
-// of the panel's far side (a quarter of the screen wide, lines wrapping)
-// and runs updates.rebuild in it: type the sudo password there. The panel
-// stays out and keeps the keyboard while it runs; once it has finished,
-// Enter closes the terminal and the panel. UPDATE INPUTS opens a terminal
-// window on updates.update; the plant room (modules/plantroom) has the
-// rest.
+// half of alarms.flakeDays and red past it. REBUILD and UPDATE INPUTS
+// slide a terminal out of the panel's far side (a quarter of the screen
+// wide, lines wrapping) and run updates.rebuild or updates.update in it:
+// type the sudo password there. The panel stays out and keeps the keyboard
+// while it runs; once it has finished, Enter closes the terminal and the
+// panel. The plant room (modules/plantroom) has the rest.
 Item {
     id: root
 
@@ -42,9 +41,11 @@ Item {
 
     // the terminal is out (or wanted out)
     property bool termOpen: false
-    // the rebuild's script, fixed when it starts
+    // what runs in it ("rebuild" or "update") and its script, fixed when
+    // it starts
+    property string which: ""
     property string script: ""
-    // a rebuild is running: the popout holds (Popouts.held)
+    // a rebuild or update is running: the popout holds (Popouts.held)
     readonly property bool holding: termOpen && (term.item?.running ?? false)
 
     // how far the terminal is out past the panel's edge, for Popouts (as
@@ -61,12 +62,13 @@ Item {
     implicitWidth: main.implicitWidth
     implicitHeight: main.implicitHeight
 
-    function rebuild(): void {
+    function runHere(what: string): void {
         if (termOpen)
             return;
-        const s = Updates.script("rebuild");
+        const s = Updates.script(what);
         if (!s)
             return;
+        which = what;
         script = s;
         termOpen = true;
         Sounds.move("tray-out");
@@ -116,7 +118,7 @@ Item {
 
                 sourceComponent: TerminalTray {
                     fill: true
-                    name: "nixos-rebuild"
+                    name: root.which === "update" ? "nix flake update" : "nixos-rebuild"
                     program: "/bin/sh"
                     arguments: ["-c", root.script]
                     focused: hasKeys
@@ -313,17 +315,14 @@ Item {
                     led: true
                     lit: Updates.pending
                     lamp: Colours.hazard
-                    onClicked: root.rebuild()
+                    onClicked: root.runHere("rebuild")
                 }
                 Key {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Tokens.s(34)
                     text: "UPDATE INPUTS"
                     enabled: !root.termOpen
-                    onClicked: {
-                        Updates.run("update");
-                        root.done();
-                    }
+                    onClicked: root.runHere("update")
                 }
                 Key {
                     Layout.preferredWidth: Tokens.s(44)

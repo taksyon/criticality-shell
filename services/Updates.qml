@@ -25,9 +25,9 @@ import qs.config
 // updates.interval minutes, when flake.lock changes, and when the panel
 // opens.
 //
-// REBUILD on the panel runs updates.rebuild in the panel's own terminal
-// (script()). UPDATE, and both over IPC, open a terminal (launcher.terminal)
-// on updates.update and updates.rebuild, with {flake} put in for the flake's
+// REBUILD and UPDATE on the panel run updates.rebuild and updates.update in
+// the panel's own terminal (script()). Over IPC they open a terminal
+// (launcher.terminal) on the same commands, with {flake} put in for the flake's
 // directory (under Hyprland, floating in the middle of the screen); it is
 // checked again once that terminal closes.
 //   crit-shell ipc call updates status | check | rebuild | update
