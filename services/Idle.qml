@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Services.Mpris
 import Criticality
 import qs.config
 
@@ -22,6 +23,13 @@ import qs.config
 //              count starts again. At nought, the session locks
 //   screenOff  the screens off (Hyprland DPMS); on again with any input
 //   sleep      idle.sleepCommand, or session.suspend
+//
+// Sound and playing media hold all of it off too (idle.holdOnAudio,
+// idle.holdOnVideo), as keep-awake does: the counts start again from
+// nought when it stops. Sound is an app's output stream that is running
+// (not paused: pactl's `corked`), looked at every few seconds while any
+// app has a stream at all; media is an MPRIS player that says it is
+// playing, which is a video in a browser or a player, sound or none.
 //
 // 0 turns any of them off. idle.hosts gives a machine its own: a host
 // name to the keys that differ there ({ "tower": { "lock": 600, "dim": 0 } }),
@@ -47,7 +55,49 @@ Singleton {
     readonly property int sleepAt: Math.max(0, Number(opt("sleep")) || 0)
     readonly property var sleepCommand: Array.from(opt("sleepCommand") ?? [])
 
-    readonly property bool enabled: wanted && !KeepAwake.active
+    // an app is making sound; a media player is playing
+    property bool sounding: false
+    readonly property bool playing: Mpris.players.values.some(p => p.isPlaying)
+    readonly property string heldBy: !!opt("holdOnAudio") && sounding ? "sound playing" : !!opt("holdOnVideo") && playing ? "media playing" : ""
+
+    readonly property bool enabled: wanted && !KeepAwake.active && heldBy === ""
+    onHeldByChanged: if (wanted)
+        Logger.info("idle", heldBy ? "held: " + heldBy : "no longer held")
+
+    // which of the apps' streams are running. PipeWire's nodes say a
+    // stream is there, not whether it plays (a paused tab keeps its own)
+    readonly property bool listening: wanted && !!opt("holdOnAudio") && Audio.allStreams.some(n => !String(n.name ?? "").startsWith("criticality-"))
+    onListeningChanged: {
+        if (listening)
+            soundProbe.running = true;
+        else
+            sounding = false;
+    }
+    Timer {
+        running: root.listening
+        interval: 8000
+        repeat: true
+        onTriggered: soundProbe.running = true
+    }
+    Process {
+        id: soundProbe
+
+        command: ["pactl", "-f", "json", "list", "sink-inputs"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let on = false;
+                try {
+                    // (not the shell's own clicks and alarms, whose stream
+                    // is always open, nor any app's notification sounds)
+                    on = JSON.parse(text).some(s => {
+                        const p = s.properties ?? {};
+                        return s.corked === false && p["media.role"] !== "event" && !String(p["node.name"] ?? "").startsWith("criticality-");
+                    });
+                } catch (e) {}
+                root.sounding = on && root.listening;
+            }
+        }
+    }
     readonly property int lockAt: Math.max(0, Number(opt("lock")) || 0)
     readonly property int warning: lockAt > 0 ? Math.max(0, Math.min(Number(opt("warning")) || 0, lockAt - 5)) : 0
 
@@ -201,6 +251,8 @@ Singleton {
                 return "off (idle.enabled)";
             if (KeepAwake.active)
                 return "held awake (keepAwake)";
+            if (root.heldBy)
+                return "held: " + root.heldBy;
             const at = [["dim", root.dimAt], ["lock", root.lockAt], ["screens off", root.screenOffAt], ["sleep", root.sleepAt]].filter(a => a[1] > 0).map(a => `${a[0]} at ${a[1]} s`).join(", ");
             return (root.counting ? `LOCKING IN ${root.left} s; ` : "") + (at || "no timeouts") + (Object.keys(root.host).length > 0 ? ` (idle.hosts.${root.hostName})` : "");
         }

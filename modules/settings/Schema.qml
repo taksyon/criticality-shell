@@ -887,6 +887,8 @@ QtObject {
                                 ls("idle.sleepCommand", [], "Sleep command", "Run instead of suspending, one word to a row (systemctl, suspend-then-hibernate). Empty: the session's suspend.", {
                                     hint: "argument"
                                 }),
+                                sw("idle.holdOnAudio", true, "Wait while sound plays", "No dimming, lock or sleep while an app is making sound. The counts start again when it stops."),
+                                sw("idle.holdOnVideo", true, "Wait while media plays", "The same while a media player says it is playing: a video in a browser or a player, with sound or without."),
                                 f("map", "idle.hosts", ({}), "Per machine", "A machine's own timeouts, where one shell.json serves several: its host name, and the keys that differ there as JSON, such as { \"lock\": 600, \"dim\": 0 }.", {
                                     keyLabel: "Host name",
                                     valueLabel: "Its settings (JSON)",

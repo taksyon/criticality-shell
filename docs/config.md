@@ -417,6 +417,8 @@ inhibitors (a playing video) hold it all off. See
 | `screenOff` | `0` | Turn the screens off (DPMS) after this long; any input turns them on. |
 | `sleep` | `0` | Suspend after this long, with the session's suspend command. |
 | `sleepCommand` | `[]` | Run this instead of suspending, as in `["systemctl", "suspend-then-hibernate"]`. |
+| `holdOnAudio` | `true` | Hold all of it off (dimming, the lock, screens off, sleep) while an app is making sound: an output stream that is running, not a paused one. Looked at every few seconds; the counts start again when the sound stops. |
+| `holdOnVideo` | `true` | The same while a media player says it is playing (MPRIS): a video in a browser or a player, with sound or without. |
 | `hosts` | `{}` | A machine's own settings, for one shell.json shared between several: a host name (as in `/etc/hostname`) to the keys of this section that differ there, as in `{ "tower": { "lock": 600, "dim": 0, "sleepCommand": ["systemctl", "hibernate"] } }`. Keys it leaves out stay as above. `crit-shell ipc call idle status` says what is in force. |
 
 ## displays

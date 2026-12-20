@@ -437,6 +437,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "screenOff": 0,             // seconds to the screens going off (DPMS); 0 never
     "sleep": 0,                 // seconds to suspend; 0 never
     "sleepCommand": [],         // run instead of suspending: ["systemctl", "suspend-then-hibernate"]
+    "holdOnAudio": true,        // nothing of it while an app is making sound
+    "holdOnVideo": true,        // nor while a media player is playing
     "hosts": {}                 // a machine's own: { "tower": { "lock": 600, "dim": 0 } }, by host name
   },
   "displays": {
@@ -1171,7 +1173,11 @@ screens go off, and after `idle.sleep` the machine suspends (or runs
 every screen and counts `idle.warning` seconds away, ticking for the last
 five: any key, any movement, or its ACKNOWLEDGE key stops it, the way a
 train driver's vigilance device wants a hand on it. Keep-awake holds the
-whole thing off, and so do idle inhibitors (a playing video). Turn
+whole thing off, and so do idle inhibitors (a playing video), an app
+making sound (`idle.holdOnAudio`) and a media player that is playing
+(`idle.holdOnVideo`, a video in a browser with or without sound); the
+counts start again from nought when it stops. `crit-shell ipc call idle
+status` says what is holding it. Turn
 hypridle's own timeouts off when turning this on, or both act. The dimming
 and the brightness coming back are the shell's own doing, so the level panel
 stays in for them.

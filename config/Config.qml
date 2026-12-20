@@ -835,6 +835,10 @@ Singleton {
                 // (["systemctl", "suspend-then-hibernate"])
                 property int sleep: 0
                 property list<string> sleepCommand: []
+                // nothing of it while an app is making sound, or while a
+                // media player is playing (a video, sound or none)
+                property bool holdOnAudio: true
+                property bool holdOnVideo: true
                 // a machine's own: its host name to the keys that differ
                 // there, { "tower": { "lock": 600, "dim": 0 } }
                 property var hosts: ({})
