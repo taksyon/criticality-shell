@@ -95,10 +95,14 @@ Singleton {
         readonly property int xl: root.s(18)
     }
 
-    // bar.width and border.* in the settings are px at ui 1
+    // bar.width, bar.height and border.* in the settings are px at ui 1
     readonly property QtObject bar: QtObject {
-        readonly property int width: root.s(Math.max(40, Config.bar.width))
-        readonly property int inner: width - root.s(6) * 2 // width of the plates inside the bar
+        // along the top or bottom of the screen (bar.side), not up a side
+        readonly property bool horizontal: Config.bar.side === "top" || Config.bar.side === "bottom"
+        // the bar's thickness across the screen edge: bar.width standing up
+        // a side, bar.height lying along the top or bottom
+        readonly property int width: root.s(Math.max(40, horizontal ? Config.bar.height : Config.bar.width))
+        readonly property int inner: width - root.s(6) * 2 // across the plates inside the bar
         readonly property int padding: root.s(8)
     }
 

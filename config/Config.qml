@@ -139,8 +139,11 @@ Singleton {
                 // px at ui 1; a wide bar (about 90 and up) holds its lamps
                 // two abreast and its tray icons side by side
                 property int width: 52
-                // the side of the screen the bar stands on: "left" or "right"
+                // the edge of the screen the bar stands on: "left", "right",
+                // "top" or "bottom"
                 property string side: "left"
+                // px at ui 1: the bar's thickness along the top or bottom
+                property int height: 44
                 property list<string> entries: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                 property list<string> excludedScreens: []
 

@@ -19,6 +19,11 @@ Item {
     required property ShellScreen screen
     required property HyprlandMonitor monitor
     required property Item popouts
+    // lying along the top or bottom of the screen (bar.side), its entries
+    // left to right, rather than standing up a side
+    property bool horizontal: false
+    // the edge it stands on: "left", "right", "top" or "bottom"
+    property string side: "left"
     // the active window's legend takes the bar's free length itself (so it
     // can sit centred in it); then the spacer has nothing left to fill
     // A wide bar (bar.width): once half the plate is as wide as a lamp on

@@ -74,16 +74,24 @@ PanelWindow {
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
     readonly property real barWidth: frameReveal * (Tokens.border.thickness + (Tokens.bar.width - Tokens.border.thickness) * barReveal)
-    // The bar stands on the left of the screen or the right (bar.side).
-    // The drawers that hang from the right edge (gauges, control panel,
-    // log, calculator, timer, notifications) are laid out in an area cut
-    // short by `rightInset`, so with the bar there they come out from
-    // under it as they would from the frame; with it on the left nothing
-    // moves. Those on the left take `leftEdge`.
-    readonly property bool barRight: Config.bar.side === "right"
-    readonly property real leftEdge: barRight ? thickness : barWidth
-    readonly property real rightEdge: barRight ? barWidth : thickness
+    // The bar stands on one edge of the screen (bar.side): left, right,
+    // top or bottom; `barWidth` is how far it reaches in from that edge.
+    // The drawers are laid out in an area cut short by the insets, so those
+    // hanging from the bar's edge (the gauges, log, calculator and timer on
+    // the right; the dashboard at the top; the launcher, apparatus rack and
+    // control panel at the bottom) come out from under it as they would
+    // from the frame; on the other edges nothing moves. Those on the left
+    // take `leftEdge`.
+    readonly property string barSide: ["left", "right", "top", "bottom"].includes(Config.bar.side) ? Config.bar.side : "left"
+    readonly property bool barRight: barSide === "right"
+    readonly property bool barHorizontal: barSide === "top" || barSide === "bottom"
+    readonly property real leftEdge: barSide === "left" ? barWidth : thickness
+    readonly property real rightEdge: barSide === "right" ? barWidth : thickness
+    readonly property real topEdge: barSide === "top" ? barWidth : thickness
+    readonly property real bottomEdge: barSide === "bottom" ? barWidth : thickness
     readonly property real rightInset: rightEdge - thickness
+    readonly property real topInset: topEdge - thickness
+    readonly property real bottomInset: bottomEdge - thickness
 
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
@@ -91,9 +99,10 @@ PanelWindow {
     // fullscreen left them stretched behind the bar afterwards, until the
     // workspace was switched.
     readonly property int exclusiveBar: barEnabled && persistent ? Tokens.bar.width : Tokens.border.thickness
-    readonly property int exclusiveLeft: barRight ? Tokens.border.thickness : exclusiveBar
-    readonly property int exclusiveRight: barRight ? exclusiveBar : Tokens.border.thickness
-    readonly property int exclusiveOther: Tokens.border.thickness
+    readonly property int exclusiveLeft: barSide === "left" ? exclusiveBar : Tokens.border.thickness
+    readonly property int exclusiveRight: barSide === "right" ? exclusiveBar : Tokens.border.thickness
+    readonly property int exclusiveTop: barSide === "top" ? exclusiveBar : Tokens.border.thickness
+    readonly property int exclusiveBottom: barSide === "bottom" ? exclusiveBar : Tokens.border.thickness
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -561,6 +570,8 @@ PanelWindow {
         visible: win.frameShown
         leftEdge: win.leftEdge
         rightEdge: win.rightEdge
+        topEdge: win.topEdge
+        bottomEdge: win.bottomEdge
         thickness: win.thickness
         openings: [popouts.hitbox, dash.hitbox, osd.hitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, log.hitbox, calc.hitbox, chrono.hitbox, log.tag, calc.tag, chrono.tag]
     }
@@ -573,6 +584,8 @@ PanelWindow {
         monitor: win.monitor
         leftEdge: win.leftEdge
         rightEdge: win.rightEdge
+        topEdge: win.topEdge
+        bottomEdge: win.bottomEdge
         thickness: win.thickness
         suppressed: win.fullscreen || !Hypr.available
     }
@@ -581,8 +594,9 @@ PanelWindow {
         id: barArea
 
         x: win.barRight ? parent.width - width : 0
-        width: win.barWidth
-        height: parent.height
+        y: win.barSide === "bottom" ? parent.height - height : 0
+        width: win.barHorizontal ? parent.width : win.barWidth
+        height: win.barHorizontal ? win.barWidth : parent.height
         clip: true
 
         HoverHandler {
@@ -598,9 +612,12 @@ PanelWindow {
             id: bar
 
             // slides out of the frame on its side
-            x: win.barRight ? 0 : win.barWidth - width
-            width: Tokens.bar.width
-            height: parent.height
+            x: win.barHorizontal ? 0 : win.barRight ? 0 : win.barWidth - width
+            y: !win.barHorizontal ? 0 : win.barSide === "bottom" ? 0 : win.barWidth - height
+            width: win.barHorizontal ? parent.width : Tokens.bar.width
+            height: win.barHorizontal ? Tokens.bar.width : parent.height
+            horizontal: win.barHorizontal
+            side: win.barSide
             screen: win.screen
             monitor: win.monitor
             popouts: popouts
@@ -627,7 +644,7 @@ PanelWindow {
             property bool spent: false
 
             anchors.fill: parent
-            direction: win.barRight ? "right" : "left"
+            direction: win.barSide === "bottom" ? "down" : win.barSide === "top" ? "up" : win.barSide
 
             onTouchingChanged: {
                 if (touching) {
@@ -693,6 +710,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
@@ -704,6 +723,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         follows: win.focused
         // the audio popout shows the volume itself; the log covers it
@@ -715,6 +736,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
     }
@@ -724,6 +747,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
     }
 
@@ -734,6 +759,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
         limitX: launcher.trigger.width > 0 ? launcher.trigger.x : width
@@ -744,6 +771,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
     }
@@ -753,6 +782,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
     }
 
@@ -761,6 +792,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip
         handleY: osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
@@ -772,6 +805,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         handleY: calc.handle.y + calc.handle.height + Tokens.s(10)
     }
@@ -782,6 +817,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
         available: Config.calendar.enabled && !win.fullscreen
@@ -794,6 +831,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
     }
 
@@ -802,6 +841,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
         active: win.focused
@@ -814,6 +855,8 @@ PanelWindow {
 
         anchors.fill: parent
         anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         active: win.focused && !win.fullscreen
     }

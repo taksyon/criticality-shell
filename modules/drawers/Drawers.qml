@@ -19,7 +19,8 @@ Variants {
             screen: scope.modelData
             leftZone: win.exclusiveLeft
             rightZone: win.exclusiveRight
-            zone: win.exclusiveOther
+            topZone: win.exclusiveTop
+            bottomZone: win.exclusiveBottom
         }
 
         ContentWindow {

@@ -187,7 +187,7 @@ QtObject {
                             fields: [
                                 sw("bar.persistent", true, "Always shown", "Off: the bar hides to a thin strip and slides out on hover."),
                                 sp("bar.width", 52, "Width", "The bar's width (never under 40). From about 90 the status lamps sit two abreast.", 40, 160, 1, "px"),
-                                f("combo", "bar.side", "left", "Side", "The side of the screen the bar stands on. The drawers on that edge come out from under it.", {
+                                f("combo", "bar.side", "left", "Side", "The edge of the screen the bar stands on. The drawers on that edge come out from under it.", {
                                     opts: [
                                         {
                                             v: "left",
@@ -196,9 +196,18 @@ QtObject {
                                         {
                                             v: "right",
                                             l: "Right"
+                                        },
+                                        {
+                                            v: "top",
+                                            l: "Top"
+                                        },
+                                        {
+                                            v: "bottom",
+                                            l: "Bottom"
                                         }
                                     ]
                                 }),
+                                sp("bar.height", 44, "Height", "The bar's height along the top or bottom of the screen (never under 40).", 40, 120, 1, "px"),
                                 ls("bar.entries", ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"], "Entries", "What the bar holds, top to bottom.", {
                                     opts: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                                 }),
