@@ -299,7 +299,12 @@ QtObject {
                                 sp("plant.tempWarn", 0, "Warn at", "The temperature that reads as high. 0: 5 °C under the sensor's critical limit (85 without one).", 0, 150, 1, "°C"),
                                 sp("plant.tempMax", 105, "Full scale", "The top of the temperature dial.", 40, 150, 1, "°C"),
                                 sl("plant.loadWarn", 0.85, "Load warning", "The CPU load that reads as high.", 0, 1, 0.01, true),
-                                sp("plant.channels", 8, "Fuel channels", "Processes listed on the fuel channel panel.", 1, 40, 1, "")
+                                sp("plant.channels", 8, "Fuel channels", "Processes listed on the fuel channel panel.", 1, 40, 1, ""),
+                                f("map", "plant.hosts", ({}), "Per machine", "A machine's own warning temperature and sensor, where one shell.json serves several: its host name, and the keys that differ there as JSON, such as { \"tempWarn\": 98 }.", {
+                                    keyLabel: "Host name",
+                                    valueLabel: "Its settings (JSON)",
+                                    json: true
+                                })
                             ]
                         },
                         {

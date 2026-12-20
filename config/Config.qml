@@ -234,6 +234,8 @@ Singleton {
                 property string unitName: "UNIT 01"
                 // processes listed on the fuel channel panel
                 property int channels: 8
+                // a machine's own tempWarn and sensor, by host name
+                property var hosts: ({})
             }
 
             // the annunciator board: alarms for what nothing else watches

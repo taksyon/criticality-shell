@@ -27,15 +27,17 @@ Singleton {
 
     // (playerctld is a stand-in for whichever player was last used, and
     // goes on naming it after it has quit: never a source of its own)
-    // A player's cover as the deck may load it: a file, or a picture
-    // Quickshell holds. Never one off the network: any player (a web page's
-    // media session too) names its own artUrl, and the shell would go and
-    // fetch whatever it said, as Notifs.iconSource refuses to for icons.
+    // A player's cover as the deck may load it: a file, a picture
+    // Quickshell holds, or one off the web (Cider, Spotify and web players
+    // only ever name covers by https address). Any other scheme is refused.
+    // Unlike a notification's icon (Notifs.iconSource), a cover is fetched
+    // from the network: a player, a web page's media session too, can make
+    // the shell call out to the address it names, when the deck shows it.
     function artSource(url: var): string {
         const u = String(url ?? "");
         if (u.startsWith("/"))
             return "file://" + u;
-        return /^(file|image|qrc):/i.test(u) ? u : "";
+        return /^(file|image|qrc|https?):/i.test(u) ? u : "";
     }
 
     readonly property var all: Mpris.players.values.filter(p => !/\.playerctld$/.test(String(p.dbusName ?? "")))

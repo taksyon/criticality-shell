@@ -88,7 +88,8 @@
         "tempMax": 105,
         "loadWarn": 0.85,
         "unitName": "UNIT 01",
-        "channels": 8
+        "channels": 8,
+        "hosts": {}
     },
     "alarms": {
         "enabled": true,

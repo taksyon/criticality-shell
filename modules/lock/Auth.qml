@@ -41,9 +41,19 @@ Scope {
     property double lookedAt: 0
 
     // scans that ended at once (no reader, no service, fprintd down, ...);
-    // a few in a row and the reader stays off until the next lock
+    // a few in a row and the reader rests a while, then is tried again:
+    // after a wake from sleep fprintd can fail every scan for a few
+    // seconds, and that used to leave the reader off for the whole lock
     property int duds: 0
     property double scanStarted: 0
+    // a finger is enrolled (fprintd-list), so the reader is wanted
+    property bool fingerEnrolled: false
+    // resting after a run of failed scans (rest timer)
+    property bool fingerResting: false
+    // rests in this lock: each is longer, up to two minutes
+    property int rests: 0
+    // the service wants typing, so it isn't one for a finger: off for the lock
+    property bool fingerFault: false
 
     // Finger misses and face looks are counted per lock (resume doesn't
     // reset them), and past the cap the reader and the camera stay off
@@ -59,11 +69,28 @@ Scope {
             return;
         Logger.warn("lock", "fingerprint and face off until the passkey");
         rescan.stop();
+        rest.stop();
+        fingerResting = false;
         if (finger.active)
             finger.abort();
         if (face.active)
             face.abort();
-        message = "PASSKEY REQUIRED";
+    }
+
+    // what the lock screen says of the reader and the camera when they're
+    // off; "" while they're working (or there's neither)
+    readonly property string biometricNotice: {
+        const finger = Config.lock.fingerprint && fingerEnrolled;
+        const face = Config.lock.face && faceReady;
+        if (biometricsSpent && (finger || face))
+            return (finger && face ? "FINGERPRINT AND FACE" : finger ? "FINGERPRINT" : "FACE") + " OFF · PASSKEY REQUIRED";
+        if (!finger)
+            return "";
+        if (fingerFault)
+            return "FINGERPRINT OFF · SERVICE WANTS TYPING";
+        if (fingerResting)
+            return "FINGERPRINT READER NOT ANSWERING · TRYING AGAIN SHORTLY";
+        return "";
     }
 
     readonly property bool busy: phase === "checking" || phase === "granted"
@@ -83,7 +110,7 @@ Scope {
         buffer += text;
         // a key after a while: someone is at the console again
         if (Date.now() - lookedAt > 15000)
-            look();
+            look(true);
     }
 
     function backspace(): void {
@@ -122,6 +149,9 @@ Scope {
             return;
         armed = true;
         duds = 0;
+        rests = 0;
+        fingerFault = false;
+        fingerResting = false;
         // only with a finger enrolled: no reader, no fprintd, no scanning
         if (Config.lock.fingerprint)
             enrolled.running = true;
@@ -129,12 +159,15 @@ Scope {
             howdy.running = true;
     }
 
-    // one look at whoever is in front of the camera
-    function look(): void {
+    // one look at whoever is in front of the camera. Only looks a key asked
+    // for count towards maxLooks: the ones the lock takes by itself (going
+    // up, waking) would use them up over a night of wakes with no one there.
+    function look(asked = false): void {
         if (!armed || !faceReady || biometricsSpent || phase === "granted" || face.active)
             return;
         lookedAt = Date.now();
-        looks++;
+        if (asked)
+            looks++;
         if (!face.start())
             Logger.warn("lock", "face check would not start");
     }
@@ -142,6 +175,8 @@ Scope {
     function disarm(): void {
         armed = false;
         rescan.stop();
+        rest.stop();
+        fingerResting = false;
         enrolled.running = false;
         if (finger.active)
             finger.abort();
@@ -152,7 +187,7 @@ Scope {
     }
 
     function scan(): void {
-        if (!armed || biometricsSpent || phase === "granted" || finger.active)
+        if (!armed || biometricsSpent || fingerFault || fingerResting || phase === "granted" || finger.active)
             return;
         scanStarted = Date.now();
         if (!finger.start())
@@ -161,11 +196,17 @@ Scope {
 
     // a scan ended without a match: start the next one
     function scanEnded(why: string): void {
-        if (!armed || biometricsSpent)
+        if (!armed || biometricsSpent || fingerFault)
             return;
         if (Date.now() - scanStarted < 3000) {
             if (++duds >= 3) {
-                Logger.warn("lock", "fingerprint reader off until the next lock: " + why);
+                // rest, then try again: 15 s, 30, 60, then every 2 min
+                duds = 0;
+                rest.interval = Math.min(120000, 15000 * Math.pow(2, rests));
+                rests++;
+                fingerResting = true;
+                Logger.warn("lock", `fingerprint reader resting ${rest.interval / 1000} s: ${why}`);
+                rest.restart();
                 return;
             }
         } else {
@@ -268,7 +309,7 @@ Scope {
             if (!responseRequired)
                 return;
             Logger.warn("lock", "fingerprint service asked for a response: " + message);
-            root.duds = 3;
+            root.fingerFault = true;
             abort();
         }
 
@@ -346,9 +387,20 @@ Scope {
         command: ["fprintd-list", Quickshell.env("USER") ?? ""]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (/#\d+:/.test(text))
+                root.fingerEnrolled = /#\d+:/.test(text);
+                if (root.fingerEnrolled)
                     root.scan();
             }
+        }
+    }
+
+    // the reader's rest after a run of failed scans (scanEnded)
+    Timer {
+        id: rest
+
+        onTriggered: {
+            root.fingerResting = false;
+            root.scan();
         }
     }
 
@@ -368,9 +420,9 @@ Scope {
         onTriggered: {
             if (root.fault)
                 root.phase = "idle";
-            // a prompt keeps its question, and spent biometrics their notice
+            // a prompt keeps its question
             if (root.phase === "idle")
-                root.message = root.biometricsSpent ? "PASSKEY REQUIRED" : "";
+                root.message = "";
         }
     }
 }

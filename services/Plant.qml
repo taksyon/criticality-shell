@@ -3,6 +3,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Criticality
 import qs.config
 
@@ -36,9 +37,21 @@ Singleton {
     property var coreFlux: []
     readonly property int fluxCapacity: 90
 
+    // plant.hosts gives a machine its own tempWarn and sensor, as
+    // idle.hosts does its timeouts: { "yoga9i": { "tempWarn": 98 } }
+    readonly property string hostName: hostFile.text().trim()
+    readonly property var host: {
+        const h = Config.plant.hosts?.[hostName];
+        return h !== null && typeof h === "object" ? h : ({});
+    }
+    function opt(key: string): var {
+        return key in host ? host[key] : Config.plant[key];
+    }
+
     // plant.tempWarn, or with it at 0 a little under the sensor's own
     // critical limit (where the CPU throttles); 85 if it reports none
-    readonly property real tempWarn: Config.plant.tempWarn > 0 ? Config.plant.tempWarn : pm.temperatureLimit > 0 ? pm.temperatureLimit - 5 : 85
+    readonly property real tempWarnSet: Number(opt("tempWarn")) || 0
+    readonly property real tempWarn: tempWarnSet > 0 ? tempWarnSet : pm.temperatureLimit > 0 ? pm.temperatureLimit - 5 : 85
     readonly property bool overTemp: hasTemperature && temperature >= tempWarn
     readonly property bool highLoad: power >= Config.plant.loadWarn
 
@@ -51,11 +64,19 @@ Singleton {
     // how hard the rings spin in the logo: idle drift to full tilt
     readonly property real activity: Math.min(1, 0.15 + power * 1.1)
 
+    FileView {
+        id: hostFile
+
+        path: "/etc/hostname"
+        blockLoading: true
+        printErrors: false
+    }
+
     PlantMonitor {
         id: pm
 
         interval: Config.plant.interval
-        sensorHint: Config.plant.sensor
+        sensorHint: String(root.opt("sensor") ?? "")
 
         onUpdated: {
             const next = 0.6 * root.population + 0.4 * Math.max(0.02, cpuUsage);

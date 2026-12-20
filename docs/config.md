@@ -220,6 +220,7 @@ all read from it.
 | `loadWarn` | `0.85` | CPU load, from 0 to 1, at which the load gauges and per-core rods turn to the warning colour. |
 | `unitName` | `"UNIT 01"` | The name stencilled on the dashboard, core monitor and lock screen. |
 | `channels` | `8` | How many processes the fuel channel panel lists, from 3 to 16. |
+| `hosts` | `{}` | A machine's own settings, for one shell.json shared between several: a host name (as in `/etc/hostname`) to the keys of this section that differ there. Only `tempWarn` and `sensor` are read from it, as in `{ "yoga9i": { "tempWarn": 98 } }`. |
 
 ## session
 

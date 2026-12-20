@@ -163,6 +163,17 @@ Panel {
             font.letterSpacing: 1.4
         }
 
+        // the fingerprint reader or the camera, when they're off
+        Txt {
+            Layout.fillWidth: true
+            visible: root.auth.biometricNotice.length > 0
+            text: root.auth.biometricNotice
+            wrapMode: Text.WordWrap
+            color: Colours.hazard
+            font.pixelSize: Tokens.font.small
+            font.letterSpacing: 1.4
+        }
+
         Txt {
             Layout.alignment: Qt.AlignHCenter
             text: "ENTER  UNSEAL   ·   ESC  CLEAR"
