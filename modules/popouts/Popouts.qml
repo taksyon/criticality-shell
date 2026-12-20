@@ -44,6 +44,9 @@ Item {
     readonly property bool lockable: current !== "session" && current !== "traymenu"
 
     readonly property bool isOpen: current !== ""
+    // the panel can't go now (the update panel while its rebuild runs):
+    // nothing closes it or puts another in its place
+    readonly property bool held: loader.item?.holding ?? false
     // the plate, for the input mask and the frame's opening, and whatever
     // a panel ejects past it (the core monitor's tray): `overhang` in the
     // panel, a rect in its own coordinates
@@ -90,7 +93,7 @@ Item {
     }
 
     function hoverOpen(name: string, item: Item): void {
-        if (pinned || locked)
+        if (pinned || locked || held)
             return;
         closeTimer.stop();
         if (!name) {
@@ -104,6 +107,8 @@ Item {
 
     function openPinned(name: string, item: Item, data: var): void {
         closeTimer.stop();
+        if (held)
+            return;
         if ((pinned || locked) && current === name && payload === (data ?? null)) {
             close(true);
             return;
@@ -117,6 +122,8 @@ Item {
 
     // `force`: close even when locked (its own bar item, IPC, fullscreen)
     function close(force = false): void {
+        if (held)
+            return;
         if (locked && !force) {
             // only the keyboard is given up
             pinned = false;
@@ -140,6 +147,8 @@ Item {
     // channels): same place, pinned or not as it was
     function swap(name: string): void {
         closeTimer.stop();
+        if (held)
+            return;
         payload = null;
         current = name;
     }
@@ -161,7 +170,7 @@ Item {
 
         interval: 260
         onTriggered: {
-            if (!root.barHovered && !popHover.hovered && !root.pinned && !root.locked)
+            if (!root.barHovered && !popHover.hovered && !root.pinned && !root.locked && !root.held)
                 root.current = "";
         }
     }
@@ -229,9 +238,11 @@ Item {
     Item {
         id: overhangBox
 
-        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && !root.barRight
+        // past the plate's far edge: rightward from a left bar, leftward
+        // from a right one
+        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && (!root.barRight || root.overhang.x < 0)
 
-        x: clipper.x + 1 + root.gap + root.overhang.x
+        x: clipper.x + drawer.x + root.gap + root.overhang.x
         y: clipper.y + root.rounding + root.gap + root.overhang.y
         width: out ? root.overhang.width : 0
         height: out ? root.overhang.height : 0
@@ -242,7 +253,7 @@ Item {
         x: root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
         y: root.animatedY - root.rounding
         // (wider by what the panel ejects past the plate)
-        width: (root.bodyWidth + 2) * root.shown + (overhangBox.out ? Math.max(0, root.overhang.x + root.overhang.width - root.contentWidth - root.gap) : 0)
+        width: (root.bodyWidth + 2) * root.shown + (!overhangBox.out ? 0 : root.barRight ? Math.max(0, -root.overhang.x - root.gap) : Math.max(0, root.overhang.x + root.overhang.width - root.contentWidth - root.gap))
         height: root.bodyHeight + root.rounding * 2
         clip: true
         visible: root.reveal > 0
@@ -498,6 +509,14 @@ Item {
         id: updatesComp
 
         UpdatePanel {
+            screenWidth: root.screen?.width ?? Tokens.s(1600)
+            barRight: root.barRight
+            rim: root.gap
+            // running a rebuild: keep the popout, and give it the keyboard
+            onPin: {
+                root.locked = false;
+                root.pinned = true;
+            }
             onDone: root.close(true)
         }
     }

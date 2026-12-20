@@ -25,8 +25,9 @@ import qs.config
 // updates.interval minutes, when flake.lock changes, and when the panel
 // opens.
 //
-// REBUILD and UPDATE on the panel open a terminal (launcher.terminal) on
-// updates.rebuild and updates.update, with {flake} put in for the flake's
+// REBUILD on the panel runs updates.rebuild in the panel's own terminal
+// (script()). UPDATE, and both over IPC, open a terminal (launcher.terminal)
+// on updates.update and updates.rebuild, with {flake} put in for the flake's
 // directory (under Hyprland, floating in the middle of the screen); it is
 // checked again once that terminal closes.
 //   crit-shell ipc call updates status | check | rebuild | update
@@ -103,6 +104,16 @@ Singleton {
     // is started here and goes wherever the compositor puts a window.
     function run(which: string): void {
         runCommand(which, (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join(quote(flake)));
+    }
+    // one of the commands as a script for the update panel's own terminal
+    // (sh -c): it reports how it went, then waits for Enter, and exits with
+    // the command's status. "" when the command is set to nothing.
+    function script(which: string): string {
+        const cmd = (which === "update" ? Config.updates.update : Config.updates.rebuild).split("{flake}").join(quote(flake));
+        if (!cmd.trim())
+            return "";
+        Logger.info("updates", `${which} (panel): ${cmd}`);
+        return cmd + "\nst=$?\necho\nif [ $st -eq 0 ]; then printf '\\033[1;32m[ DONE ]\\033[0m  Enter closes this panel.'; else printf '\\033[1;31m[ FAILED: %s ]\\033[0m  Enter closes this panel.' $st; fi\nread -r _\nexit $st";
     }
     // any command, the same way (the plant room's keys: one input's
     // update, a switch to another generation, garbage collection)

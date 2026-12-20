@@ -20,7 +20,8 @@ import qs.components
 //
 // The file manager docks one too (modules/files/FilesTerminal): fill sizes
 // the screen from the room it is given instead of terminal.columns/rows,
-// and directory is where the shell starts.
+// and directory is where the shell starts. The update panel runs a rebuild
+// in one (program and arguments).
 Item {
     id: root
 
@@ -34,6 +35,10 @@ Item {
     property string directory: ""
     // what the strip calls it
     property string name: "Terminal"
+    // what runs in it: the configured shell, or a command (the update
+    // panel's rebuild: "/bin/sh" and ["-c", script])
+    property string program: Config.terminal.shell
+    property list<string> arguments: []
 
     readonly property real roomRows: ((fill ? height : maxHeight) - strip.height - Tokens.s(8) - glass.padY * 2) / term.cellSize.height
     readonly property int columns: fill ? Math.max(20, Math.floor((width - glass.padX * 2) / term.cellSize.width)) : Math.max(20, Math.min(300, Config.terminal.columns))
@@ -44,8 +49,8 @@ Item {
 
     // a button went down on the screen
     signal pressed
-    // the shell ended (exit, Ctrl+D)
-    signal ended
+    // the shell ended (exit, Ctrl+D), with its exit status
+    signal ended(int status)
 
     function start(): void {
         term.start();
@@ -134,7 +139,8 @@ Item {
             height: cellSize.height * root.rows
             font.family: Tokens.font.mono
             font.pixelSize: Math.max(6, Math.round(Config.terminal.fontSize * Tokens.font.scale))
-            program: Config.terminal.shell
+            program: root.program
+            arguments: root.arguments
             workingDirectory: root.directory
             scrollback: Config.terminal.scrollback
             foreground: Colours.displayText
@@ -144,7 +150,7 @@ Item {
 
             onPressed: root.pressed()
             onBell: Sounds.play("bell")
-            onExited: root.ended()
+            onExited: status => root.ended(status)
             onSelected: text => Quickshell.execDetached(["wl-copy", "--primary", "--", text])
             onCopyRequested: {
                 const text = selectedText();

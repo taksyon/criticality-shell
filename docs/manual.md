@@ -446,7 +446,7 @@ is the whole file at its defaults, to copy and start from (it is made from
   "updates": {
     "enabled": true,            // NixOS update status: the bar's updates lamp
     "flake": "",                // the flake's directory; "" is alarms.flakeLock's
-    "rebuild": "sudo nixos-rebuild switch --flake {flake}",  // the REBUILD key, in a terminal
+    "rebuild": "sudo nixos-rebuild switch --flake {flake}",  // the REBUILD key, in the panel's terminal
     "update": "nix flake update --flake {flake}",            // the UPDATE INPUTS key
     "interval": 10,             // minutes between checks
     // the plant room's keys: {input}, {generation}, {generations}, {days}
@@ -1420,12 +1420,16 @@ running system is behind its flake. Hover it for the panel:
 - **The flake's inputs**, oldest first, with their revision, where they come
   from and how long ago they were updated: amber past half of
   `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).
-- **REBUILD** opens a terminal (`launcher.terminal`) on `updates.rebuild`
-  (`sudo nixos-rebuild switch --flake {flake}`), **UPDATE INPUTS** on
-  `updates.update` (`nix flake update --flake {flake}`); `{flake}` is the
+- **REBUILD** slides a terminal out of the panel's far side, a quarter of
+  the screen wide with long lines wrapping, and runs `updates.rebuild`
+  (`sudo nixos-rebuild switch --flake {flake}`) in it: type the sudo
+  password there. The panel stays out, and keeps the keyboard, until the
+  rebuild has finished; then Enter closes the terminal and the panel, and
+  the status is checked again. **UPDATE INPUTS** opens a terminal window
+  (`launcher.terminal`) on `updates.update` (`nix flake update --flake
+  {flake}`), which waits for Enter when it's done. `{flake}` is the
   flake's directory, `updates.flake` or else where `alarms.flakeLock` is.
-  The terminal waits for Enter when it's done, and the status is checked
-  again once it closes. The last key checks again now.
+  The last key checks again now.
 
 - **Plant room…** opens the plant room (below).
 

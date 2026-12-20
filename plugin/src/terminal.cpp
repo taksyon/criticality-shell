@@ -222,6 +222,14 @@ void Terminal::setProgram(const QString &p)
     Q_EMIT programChanged();
 }
 
+void Terminal::setArguments(const QStringList &a)
+{
+    if (a == m_args)
+        return;
+    m_args = a;
+    Q_EMIT argumentsChanged();
+}
+
 void Terminal::setScrollback(int lines)
 {
     lines = std::clamp(lines, 0, 100000);
@@ -552,7 +560,13 @@ void Terminal::start()
     for (auto &e : env)
         envp.push_back(e.data());
     envp.push_back(nullptr);
-    char *argv[] = {const_cast<char *>(name.constData()), nullptr};
+    std::vector<QByteArray> args{name};
+    for (const QString &a : m_args)
+        args.push_back(a.toLocal8Bit());
+    std::vector<char *> argv;
+    for (auto &a : args)
+        argv.push_back(a.data());
+    argv.push_back(nullptr);
 
     // a new session starts on a clean screen
     vterm_screen_reset(m_screen, 1);
@@ -586,7 +600,7 @@ void Terminal::start()
             if (chdir("/") != 0)
                 _exit(126);
         }
-        execve(shell.constData(), argv, envp.data());
+        execve(shell.constData(), argv.data(), envp.data());
         _exit(127);
     }
 

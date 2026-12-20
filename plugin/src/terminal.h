@@ -8,6 +8,7 @@
 #include <QList>
 #include <QPoint>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
@@ -51,6 +52,8 @@ class Terminal : public LazyPaintedItem
     Q_PROPERTY(QVariantList palette READ palette WRITE setPalette NOTIFY coloursChanged)
     // what to run: "" is $SHELL
     Q_PROPERTY(QString program READ program WRITE setProgram NOTIFY programChanged)
+    // what to pass it, after its name (read at start())
+    Q_PROPERTY(QStringList arguments READ arguments WRITE setArguments NOTIFY argumentsChanged)
     // where the program starts (empty: home); read at start()
     Q_PROPERTY(QString workingDirectory READ workingDirectory WRITE setWorkingDirectory NOTIFY workingDirectoryChanged)
     Q_PROPERTY(int scrollback READ scrollback WRITE setScrollback NOTIFY scrollbackChanged)
@@ -82,6 +85,8 @@ public:
     void setPalette(const QVariantList &p);
     QString program() const { return m_program; }
     void setProgram(const QString &p);
+    QStringList arguments() const { return m_args; }
+    void setArguments(const QStringList &a);
     QString workingDirectory() const { return m_workDir; }
     void setWorkingDirectory(const QString &d);
     int scrollback() const { return m_limit; }
@@ -110,6 +115,7 @@ Q_SIGNALS:
     void fontChanged();
     void coloursChanged();
     void programChanged();
+    void argumentsChanged();
     void workingDirectoryChanged();
     void scrollbackChanged();
     void runningChanged();
@@ -188,6 +194,7 @@ private:
     QColor m_selection = QColor(0x4f, 0xd8, 0xc4, 0x60);
     QVariantList m_palette;
     QString m_program;
+    QStringList m_args;
     QString m_workDir;
     QString m_title;
     QByteArray m_titleBuf;
