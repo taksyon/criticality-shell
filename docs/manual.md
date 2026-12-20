@@ -741,9 +741,10 @@ there while they are put away:
   The rail has a fixed place and a fixed order, so each key lines up with
   its own stretch of frame: a click on the frame there, without waiting
   for the rail, opens that tool at once. A click anywhere else on the tool
-  edge shows the rail, as does a finger's stroke in from it (the rail then
-  waits five seconds for its tap) and `crit-shell ipc call bay toggle`
-  (`open`, `close`).
+  edge shows the rail and holds it out until a click elsewhere, as do a
+  finger on the edge (a tap, or a stroke either way: no tool opens under
+  it, so the rail waits for a tap on a key or elsewhere) and
+  `crit-shell ipc call bay toggle` (`open`, `close`).
 
   A tool that wants looking at puts a flag out of the frame at its key's
   place: steady amber for Claude waiting for leave, flashing red for a
@@ -1193,9 +1194,9 @@ with nothing to mark them: push the pointer into the corner and the plate
 comes out of it, joined to both frame edges there (a pointer thrown at a
 corner stops in it, so it's the easiest place on the screen to reach). The
 plate goes again when the pointer leaves the corner and the plate, unless
-it was opened by its shortcut, IPC or touch. On a touchscreen a stroke in
-from the corner's stretch of the top or bottom frame, or a tap there,
-brings it out.
+it was opened by its shortcut, IPC or touch. On a touchscreen a tap in the
+corner, or a stroke from it any way (along either edge or out of it),
+brings it out to stay until a tap elsewhere.
 
 The corners are the ones away from the bar:
 
@@ -1257,7 +1258,7 @@ calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
 Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
 rack and each of its tools, and the on-screen keyboard. Push the pointer
-into its corner, stroke in from there on a touchscreen, or use
+into its corner, tap or stroke from there on a touchscreen, or use
 `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut
 (Super+A by default), which
 give it the keyboard: type to find a key, arrows to move, Enter to start
@@ -1387,12 +1388,18 @@ crit-shell ipc call displays reset    # forget the kept layouts
   traffic, and marks on what looks suspicious. See
   [Effluent monitor](#effluent-monitor).
 - **Touch**: a tap on a bar item pins its popout (tap it again, or
-  elsewhere, to put it away), and the drawers come out with a one-finger
-  swipe from their edge: down from the top for the dashboard, up from the
-  bottom for the launcher, in from their corners for the control panel and
-  apparatus rack, left from the right frame's
-  slots for the event log, calculator and timer. The reverse swipe on the
-  plate puts them back.
+  elsewhere, to put it away). Each drawer has a touch zone at its place on
+  the edge, the frame and the gap the windows leave beside it: a tap there,
+  or a one-finger stroke from it any way, brings the drawer out to stay
+  until a tap elsewhere. The dashboard's is on the top edge above it (the
+  pocket of a top bar), the launcher's on the bottom edge under it (the
+  pocket of a bottom bar), the control panel's and the apparatus rack's
+  their corners, and the service bay's the tool edge (`border.tools`
+  `"bay"`). With the tools in slots, a stroke in from a slot brings out
+  the event log, the calculator, the timer or the assistant. A stroke back
+  to the edge on the dashboard's or the launcher's plate puts it away.
+  The gesture daemon (Hyprland's) takes three fingers and more; one is the
+  shell's.
 
 ### Effluent monitor
 

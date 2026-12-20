@@ -7,12 +7,13 @@ import qs.config
 // gets the touch as it would, and the mouse never comes here at all. Lay
 // it over what it watches, after it, so it sees the touch first.
 // `swiped` fires on lifting the finger after a stroke at least `distance`
-// long and mostly along `direction`; `tapped` after one that hardly moved.
+// long and mostly along `direction` (any way at all for "any"); `tapped`
+// after one that hardly moved.
 // (Two fingers and more are the gesture daemon's, through Hyprland.)
 Item {
     id: root
 
-    // the way the stroke goes: "left", "right", "up" or "down"
+    // the way the stroke goes: "left", "right", "up", "down" or "any"
     property string direction: "left"
     property real distance: Tokens.s(36)
     // read as the finger lands: a stroke begun while it's false counts for
@@ -45,6 +46,13 @@ Item {
                 return;
             root.live = false;
             const t = root.travel;
+            if (root.direction === "any") {
+                if (t.length() >= root.distance)
+                    root.swiped();
+                else if (Math.abs(t.x) < Tokens.s(10) && Math.abs(t.y) < Tokens.s(10))
+                    root.tapped();
+                return;
+            }
             const flat = root.direction === "left" || root.direction === "right";
             const along = root.direction === "left" ? -t.x : root.direction === "right" ? t.x : root.direction === "up" ? -t.y : t.y;
             const across = Math.abs(flat ? t.y : t.x);

@@ -241,6 +241,27 @@ PanelWindow {
             item: bottomSense
         }
         Region {
+            item: dashZone
+        }
+        Region {
+            item: launcherZone
+        }
+        Region {
+            item: controlsZone.along
+        }
+        Region {
+            item: controlsZone.side
+        }
+        Region {
+            item: appsZone.along
+        }
+        Region {
+            item: appsZone.side
+        }
+        Region {
+            item: bayZone
+        }
+        Region {
             item: tools.hitbox
         }
         Region {
@@ -292,7 +313,7 @@ PanelWindow {
     // the emoji picker. So is the cheatsheet, which lies over all this: a
     // click beside it puts only the card away, the next one the rest)
     HyprlandFocusGrab {
-        active: win.wantsKeyboard
+        active: win.wantsKeyboard || bay.held
         windows: [win, Osk.window, ShellState.cheatsheetWindow].filter(w => w)
         onCleared: {
             popouts.close();
@@ -309,6 +330,7 @@ PanelWindow {
             calc.close();
             chrono.close();
             assistant.close();
+            bay.hide();
         }
     }
 
@@ -1273,16 +1295,20 @@ PanelWindow {
 
             of: bay.flagbox
         }
-        // a finger's stroke in from anywhere on the tool edge brings the
-        // bay's rail out, to wait for its tap
+        // a finger on the tool edge, a tap or a stroke either way, brings
+        // the bay's rail out, held until a tap elsewhere (see the touch
+        // zones below)
         TouchSwipe {
-            x: win.barRight ? bayEdge.x : bayEdge.x - width + bayEdge.width
+            id: bayZone
+
+            x: win.barRight ? bayEdge.x : bayEdge.x + bayEdge.width - width
             y: bayEdge.y
-            width: Math.max(bayEdge.width, Tokens.s(12))
+            width: bayEdge.width > 0 ? win.touchDepth : 0
             height: bayEdge.height
-            visible: bayEdge.width > 0
-            direction: win.barRight ? "right" : "left"
+            direction: "any"
+            onTouchingChanged: bay.fingered = touching
             onSwiped: bay.show(true)
+            onTapped: bay.show(true)
         }
     }
 
@@ -1338,23 +1364,31 @@ PanelWindow {
         active: win.focused && !win.fullscreen && !(controls.isOpen && controls.fromTop && controls.atRight)
     }
 
-    // One-finger strokes on a touchscreen bring the drawers out from their
-    // edges and send them back, as the mouse does with the slots and the
-    // hover strips (a finger hovers only while it's down, so a strip's
-    // hover brought a drawer out and put it away again at once). Each
-    // only watches its stretch of the edge or the plate, over it; what's
-    // under it still gets the touch, so taps on slots and keys and flicks
-    // in lists go on working. Opened by touch, a drawer is pinned, as if
-    // opened by its shortcut: a tap elsewhere puts it away.
+    // A finger on a touchscreen. A finger hovers only while it's down, so
+    // a hover strip brought a drawer out and put it away again at once:
+    // each drawer has a touch zone at its place on the edge instead, and a
+    // tap there or a stroke from it, any way, brings it out pinned, as if
+    // opened by its shortcut; it stays until a tap elsewhere (the focus
+    // grab above). The zones keep to the frame and the gap the windows
+    // leave beside it (`touchDepth`), so they take no touch from a window.
+    // Each only watches, over what it covers; what's under it still gets
+    // the touch, but a slot there (the launcher's, the bay's keys) leaves
+    // it to the zone (`fingered`), or the tap would also be its click and
+    // put the drawer straight back. (Hyprland's gesture daemon leaves one
+    // finger to the shell.) A stroke back to the edge off a plate puts the
+    // dashboard and the launcher away.
+    readonly property real touchDepth: thickness + Tokens.s(10)
 
-    // the dashboard: down from the top edge, back up
+    // the dashboard: on the top edge above it, or the top bar's pocket
     TouchSwipe {
-        x: dash.trigger.x
-        y: dash.trigger.y
-        width: dash.trigger.width
-        height: Math.max(dash.trigger.height, Tokens.s(12))
-        visible: dash.trigger.visible
-        direction: "down"
+        id: dashZone
+
+        readonly property bool on: dash.available && !(win.barSide === "top" && !win.pocketed)
+
+        width: !on ? 0 : win.barSide === "top" ? win.pocketFloor : Math.max(Tokens.s(240), dash.bodyWidth * 0.5)
+        height: !on ? 0 : win.barSide === "top" ? win.topEdge : win.touchDepth
+        x: dash.x + dash.centreX - width / 2
+        direction: "any"
         onSwiped: openDash()
         onTapped: openDash()
 
@@ -1365,8 +1399,8 @@ PanelWindow {
         }
     }
     TouchSwipe {
-        x: dash.hitbox.x
-        y: dash.hitbox.y
+        x: dash.x + dash.hitbox.x
+        y: dash.y + dash.hitbox.y
         width: dash.hitbox.width
         height: dash.hitbox.height
         visible: dash.hitbox.visible
@@ -1375,16 +1409,20 @@ PanelWindow {
         onSwiped: dash.close(true)
     }
 
-    // the launcher: up from its stretch of the bottom edge (its slot, when
-    // there is one, already follows a finger dragging it), back down from
-    // the plate, once its list is at the top
+    // the launcher: on the bottom edge under it, or the bottom bar's
+    // pocket (its slot there steps aside), back down from the plate, once
+    // its list is at the top
     TouchSwipe {
-        x: launcher.trigger.x
-        y: launcher.trigger.y - height + launcher.trigger.height
-        width: launcher.trigger.width
-        height: Math.max(launcher.trigger.height, Tokens.s(12))
-        visible: launcher.trigger.visible && launcher.handle.width === 0
-        direction: "up"
+        id: launcherZone
+
+        readonly property bool on: Config.launcher.enabled && win.frameShown && !win.fullscreen && !(win.barSide === "bottom" && !win.pocketed)
+
+        width: !on ? 0 : win.barSide === "bottom" ? win.pocketFloor : Math.max(Tokens.s(240), launcher.bodyWidth * 0.6)
+        height: !on ? 0 : win.barSide === "bottom" ? win.bottomEdge : win.touchDepth
+        x: launcher.x + launcher.centreX - width / 2
+        y: win.height - height
+        direction: "any"
+        onTouchingChanged: launcher.fingered = touching
         onSwiped: openLauncher()
         onTapped: openLauncher()
 
@@ -1397,8 +1435,8 @@ PanelWindow {
         }
     }
     TouchSwipe {
-        x: launcher.hitbox.x
-        y: launcher.hitbox.y
+        x: launcher.x + launcher.hitbox.x
+        y: launcher.y + launcher.hitbox.y
         width: launcher.hitbox.width
         height: launcher.hitbox.height
         visible: launcher.hitbox.visible
@@ -1408,39 +1446,66 @@ PanelWindow {
         onSwiped: launcher.close(true)
     }
 
-    // the control panel: in from its corner's stretch of the top or bottom
-    // frame, or a tap there (its rods run up and down, so a tap elsewhere
-    // puts it away, not a stroke)
-    TouchSwipe {
-        x: controls.trigger.x + controls.x
-        y: controls.fromTop ? controls.trigger.y : controls.trigger.y - height + controls.trigger.height
-        width: controls.trigger.width
-        height: Math.max(controls.trigger.height, Tokens.s(12))
-        visible: controls.trigger.width > 0
-        direction: controls.fromTop ? "down" : "up"
-        onSwiped: openControls()
-        onTapped: openControls()
+    // The control panel and the apparatus rack: their corner, a leg along
+    // the top or bottom frame and a shorter one down the side (clear of
+    // the slots and the bay's edge there). A stroke from it any way, or a
+    // tap, brings the drawer out.
+    component CornerZone: Item {
+        id: zone
 
-        function openControls(): void {
+        property bool fromTop: false
+        property bool atRight: true
+        property bool on: true
+        readonly property alias along: alongLeg
+        readonly property alias side: sideLeg
+
+        signal touched
+
+        anchors.fill: parent
+
+        TouchSwipe {
+            id: alongLeg
+
+            x: zone.atRight ? zone.width - width : 0
+            y: zone.fromTop ? 0 : zone.height - height
+            width: zone.on ? win.thickness + Tokens.s(110) : 0
+            height: zone.on ? win.touchDepth : 0
+            direction: "any"
+            onSwiped: zone.touched()
+            onTapped: zone.touched()
+        }
+        TouchSwipe {
+            id: sideLeg
+
+            x: zone.atRight ? zone.width - width : 0
+            y: zone.fromTop ? alongLeg.height : zone.height - alongLeg.height - height
+            width: zone.on ? win.touchDepth : 0
+            height: zone.on ? Tokens.s(36) : 0
+            direction: "any"
+            onSwiped: zone.touched()
+            onTapped: zone.touched()
+        }
+    }
+    CornerZone {
+        id: controlsZone
+
+        fromTop: controls.fromTop
+        atRight: controls.atRight
+        on: Config.controls.enabled && win.frameShown && !win.fullscreen
+        onTouched: {
             popouts.close();
             launcher.close();
             apps.close();
             controls.open(true);
         }
     }
+    CornerZone {
+        id: appsZone
 
-    // the apparatus rack: the same, at its corner
-    TouchSwipe {
-        x: apps.trigger.x + apps.x
-        y: apps.fromTop ? apps.trigger.y : apps.trigger.y - height + apps.trigger.height
-        width: apps.trigger.width
-        height: Math.max(apps.trigger.height, Tokens.s(12))
-        visible: apps.trigger.width > 0
-        direction: apps.fromTop ? "down" : "up"
-        onSwiped: openApps()
-        onTapped: openApps()
-
-        function openApps(): void {
+        fromTop: apps.fromTop
+        atRight: apps.atRight
+        on: Config.apps.enabled && win.frameShown && !win.fullscreen
+        onTouched: {
             popouts.close();
             launcher.close();
             controls.close();

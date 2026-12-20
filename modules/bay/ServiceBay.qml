@@ -18,8 +18,9 @@ import qs.components
 // back in. The rail has a fixed place and a fixed order, so each key lines
 // up with its own stretch of frame: a click on the frame there, without
 // waiting for the rail, opens that tool at once. A click anywhere else on
-// the tool edge, or a finger's stroke in from it (the window's TouchSwipe),
-// shows the rail.
+// the tool edge shows the rail, held out until a click elsewhere, as does
+// a finger on the edge (a tap, or a stroke either way: the window's touch
+// zone, which has the touch, so no tool opens under it).
 //
 // What merely goes on (unread events, a running timer) is read on the
 // rail and lights nothing in the frame. A tool that wants looking at puts
@@ -52,8 +53,11 @@ Item {
 
     // the rail is out
     property bool shown: false
-    // and stays without the pointer on it (a finger brought it, or IPC)
+    // and stays without the pointer on it (a click or a finger brought
+    // it, or IPC), until a click elsewhere (the window's focus grab)
     property bool held: false
+    // a finger is on the edge (the window's touch zone has it)
+    property bool fingered: false
     // 0 in the frame .. 1 out
     property real reveal: shown && on ? 1 : 0
 
@@ -205,10 +209,8 @@ Item {
         if (!on)
             return;
         shown = true;
-        if (hold) {
+        if (hold)
             held = true;
-            rest.restart();
-        }
     }
 
     function hide(): void {
@@ -216,7 +218,6 @@ Item {
         held = false;
         dwell.stop();
         away.stop();
-        rest.stop();
     }
 
     function toggle(): void {
@@ -279,17 +280,6 @@ Item {
         onTriggered: if (!root.hot && !root.held)
             root.hide()
     }
-    // a rail a finger brought waits this long for its tap
-    Timer {
-        id: rest
-
-        interval: 5000
-        onTriggered: {
-            root.held = false;
-            if (!root.hot)
-                root.hide();
-        }
-    }
     Timer {
         id: blink
 
@@ -342,6 +332,7 @@ Item {
             y: root.bodyTop - edge.y
             width: parent.width
             height: root.along
+            enabled: !root.fingered
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onContainsMouseChanged: {

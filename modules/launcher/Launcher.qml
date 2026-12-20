@@ -93,6 +93,9 @@ Item {
     property bool slotless: false
     // no hover strip for now (the bar is being carried)
     property bool quiet: false
+    // a finger is on its stretch of the edge: the window's touch zone
+    // there has it, so the slot doesn't take the touch for a click
+    property bool fingered: false
     // centred on the screen, not on the room right of the bar; kept clear
     // of the bar should the screen be too narrow for that
     readonly property real centreX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - 2), leftEdge + bodyWidth / 2 + gusset + 2))
@@ -973,7 +976,7 @@ Item {
             anchors.fill: parent
             // a bit taller than the frame
             anchors.topMargin: -Tokens.s(4)
-            enabled: handle.on
+            enabled: handle.on && !root.fingered
             hoverEnabled: true
             cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
