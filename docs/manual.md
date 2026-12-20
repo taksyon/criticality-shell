@@ -2410,8 +2410,8 @@ Enter; Esc goes back to the plates and leaves the wallpaper as it was.
 
 A click or touch on the bare wallpaper lands on it and does nothing, where
 on nothing at all Hyprland would take the keyboard from the focused window.
-So a swipe in from a screen edge (for the on-screen keyboard, say) leaves
-the text field you were in focused.
+So a swipe in from a screen edge (for the launcher, say) leaves the text
+field you were in focused.
 
 ## Lock screen
 
