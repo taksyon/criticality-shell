@@ -20,7 +20,10 @@ import qs.services
 // ScrollEnd. Each one is decided at its first move: of the views under the
 // fingers (this one, and any inside it), the innermost that can go that
 // way takes the whole of it. If none can, it is passed on: sideways to a
-// notification's swipe, say, or up to a view round this one.
+// notification's swipe, say, or up to a view round this one. But a scroll
+// along this view's own way, which it can't take only because it is at
+// its end, is kept and does nothing: passed on, it reached the view's own
+// wheel handling, which threw a list at its bottom back to the top.
 MouseArea {
     id: root
 
@@ -34,7 +37,7 @@ MouseArea {
     readonly property real gain: Scroll.gain(inWindow)
 
     // this gesture: undecided, ours, or passed on; and the view it moves
-    property int owns: 0 // 0 undecided, 1 ours, -1 not ours
+    property int owns: 0 // 0 undecided, 1 ours, -1 not ours, 2 held at an end
     property Flickable active: null
     // recent movement: {t, x, y} in px of content
     property var samples: []
@@ -74,6 +77,16 @@ MouseArea {
         if (Math.abs(dy) >= Math.abs(dx))
             return f.flickableDirection !== Flickable.HorizontalFlick && bottom > top && (dy < 0 ? f.contentY > top + 0.5 : f.contentY < bottom - 0.5);
         return f.flickableDirection !== Flickable.VerticalFlick && right > left && (dx < 0 ? f.contentX > left + 0.5 : f.contentX < right - 0.5);
+    }
+
+    // does `f` scroll along the way of (dx, dy) at all (whether or not it
+    // can go further)
+    function runsAlong(f: var, dx: real, dy: real): bool {
+        if (!f.interactive || !f.visible)
+            return false;
+        if (Math.abs(dy) >= Math.abs(dx))
+            return f.flickableDirection !== Flickable.HorizontalFlick && f.contentHeight > f.height + 0.5;
+        return f.flickableDirection !== Flickable.VerticalFlick && f.contentWidth > f.width + 0.5;
     }
 
     // the views under (x, y) in this one's content, innermost first, then
@@ -150,6 +163,10 @@ MouseArea {
             owns = 0;
             return;
         case Qt.ScrollEnd:
+            if (owns === 2) {
+                owns = 0;
+                return;
+            }
             if (owns !== 1) {
                 owns = 0;
                 w.accepted = false;
@@ -186,8 +203,10 @@ MouseArea {
             return;
         if (owns === 0) {
             active = viewsAt(w.x, w.y).find(f => canMove(f, dx, dy)) ?? null;
-            owns = active ? 1 : -1;
+            owns = active ? 1 : runsAlong(target, dx, dy) ? 2 : -1;
         }
+        if (owns === 2)
+            return;
         if (owns !== 1 || !active) {
             w.accepted = false;
             return;
