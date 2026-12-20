@@ -158,7 +158,7 @@ Singleton {
                 // the entries' panels open on a click only, never on hover
                 // (as they always do on a wide bar)
                 property bool clickToOpen: false
-                property list<string> entries: ["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
+                property list<string> entries: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                 property list<string> excludedScreens: []
 
                 property JsonObject workspaces: JsonObject {
@@ -190,6 +190,10 @@ Singleton {
                 property JsonObject activeWindow: JsonObject {
                     // longest the app name may run down the bar, in px
                     property int maxLength: 180
+                    // the window's title beside the app's name (lying
+                    // along a top or bottom bar) or under it (lying flat on
+                    // a wide bar); false: the name alone
+                    property bool title: false
                 }
 
                 property JsonObject tray: JsonObject {

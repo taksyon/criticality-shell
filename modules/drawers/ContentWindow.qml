@@ -100,6 +100,20 @@ PanelWindow {
     readonly property real topInset: topEdge - thickness
     readonly property real bottomInset: bottomEdge - thickness
 
+    // A top or bottom bar has a pocket where its spacer lies, between the
+    // window's name and the tray: its edge angles down to the frame there
+    // and back up (Frame). The drawer on that edge comes out of it, the
+    // dashboard under a top bar and the launcher over a bottom one: its
+    // hover strip and slot in the frame at the pocket's floor. As the plate
+    // comes out the pocket closes over, so it comes out of a straight edge.
+    // No pocket where the spacer leaves too little room between the
+    // slants for that.
+    readonly property real pocketReach: barWidth - thickness
+    readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * pocketReach
+    readonly property bool pocketed: barHorizontal && barEnabled && Config.bar.entries.includes("spacer") && pocketFloor >= Tokens.s(160)
+    readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
+    readonly property real pocketShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : launcher.reveal))
+
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
     // the windows already there when it comes back: dropping it for
@@ -645,6 +659,10 @@ PanelWindow {
         topEdge: win.topEdge
         bottomEdge: win.bottomEdge
         thickness: win.thickness
+        pocket: win.pocketed ? win.barSide : ""
+        pocketFrom: bar.pocketFrom
+        pocketTo: bar.pocketTo
+        pocketDepth: win.pocketReach * (1 - win.pocketShut)
         openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 
@@ -933,15 +951,18 @@ PanelWindow {
         thickness: Math.max(win.thickness, Tokens.s(6))
         screen: win.screen
         barHovered: barHover.hovered
-        // beside the launcher's corner plate, not over it
-        avoidLeft: launcher.atCorner && launcher.isOpen ? launcher.hitbox.x + launcher.hitbox.width : 0
     }
 
     Dashboard {
         id: dash
 
         anchors.fill: parent
-        underBar: win.barSide === "top"
+        // out of a top bar's pocket
+        centreAt: win.barSide === "top" && win.pocketed ? win.pocketCentre : -1
+        triggerLift: win.barSide === "top" ? win.topInset : 0
+        triggerRoom: win.barSide === "top" && win.pocketed ? win.pocketFloor : -1
+        stripless: win.barSide === "top" && !win.pocketed
+        quiet: win.barLifted
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -959,13 +980,12 @@ PanelWindow {
         edgeAwake: bottomSense.awake
 
         anchors.fill: parent
-        // in the left corner by the bar's launch key along a top or bottom
-        // bar, rather than centred (the apparatus rack's corner: the rack
-        // is its tab there); down out of the top under a top bar
-        atCorner: win.barHorizontal
-        fromTop: win.barSide === "top"
-        underBar: win.barSide === (fromTop ? "top" : "bottom")
-        slotless: win.barHorizontal
+        // out of a bottom bar's pocket
+        centreAt: win.barSide === "bottom" && win.pocketed ? win.pocketCentre : -1
+        slotDrop: win.barSide === "bottom" ? win.bottomInset : 0
+        slotRoom: win.barSide === "bottom" && win.pocketed ? win.pocketFloor : -1
+        slotless: win.barSide === "bottom" && !win.pocketed
+        quiet: win.barLifted
         onIsOpenChanged: if (isOpen || win.focused)
             ShellState.launcherOpen = isOpen
         anchors.rightMargin: win.rightInset
@@ -1382,9 +1402,9 @@ PanelWindow {
         width: launcher.hitbox.width
         height: launcher.hitbox.height
         visible: launcher.hitbox.visible
-        direction: launcher.fromTop ? "up" : "down"
+        direction: "down"
         distance: Tokens.s(60)
-        armed: launcher.fromTop || launcher.listAtTop
+        armed: launcher.listAtTop
         onSwiped: launcher.close(true)
     }
 
@@ -1499,6 +1519,17 @@ PanelWindow {
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!assistant.isOpen)
             ShellState.assistantRequested(false, "")
+    }
+
+    // While the bar is carried nothing it passes over opens: this lies
+    // over everything and takes the hover from it all (Qt gives the hover
+    // to the topmost item under the pointer and its parents only), so the
+    // hover strips, slots and corners all let go.
+    Item {
+        anchors.fill: parent
+        visible: win.barLifted
+
+        HoverHandler {}
     }
 
     // Where the bar can stand, while it is lifted: a strip on each edge

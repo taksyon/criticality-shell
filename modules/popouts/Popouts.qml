@@ -31,10 +31,6 @@ Item {
     required property real thickness
     required property ShellScreen screen
     property bool barHovered
-    // along a horizontal bar: how far in from the left something already
-    // stands in the corner (the launcher's plate, while it is out); a panel
-    // that would lie over it comes out beside it instead. 0 for nothing.
-    property real avoidLeft: 0
     // the bar's side (bar.side): on the right the drawer comes out leftward;
     // from a bar along the top it drops down, from one along the bottom it
     // rises up, centred on its bar item
@@ -266,7 +262,7 @@ Item {
     }
     readonly property real wantX: anchorItem?.popoutAlign === "start" ? anchorLeft : anchorX - bodyWidth / 2
     readonly property real snap: Tokens.s(120)
-    readonly property string corner: !horizontal ? "" : wantX + bodyWidth > width - thickness - snap ? "right" : avoidLeft <= 0 && wantX < thickness + snap ? "left" : ""
+    readonly property string corner: !horizontal ? "" : wantX + bodyWidth > width - thickness - snap ? "right" : wantX < thickness + snap ? "left" : ""
     // the plate's lengths before and after the body (its gussets), and how
     // far a corner's brace runs along the side frame past the body
     readonly property real leadPad: corner === "left" ? 0 : rounding
@@ -278,7 +274,7 @@ Item {
             return width - thickness + 1 - bodyWidth;
         if (corner === "left")
             return thickness - 1;
-        const left = Math.max(thickness, avoidLeft) + rounding;
+        const left = thickness + rounding;
         const right = Math.max(left, width - thickness - rounding - bodyWidth);
         return Math.round(Math.max(left, Math.min(right, wantX)));
     }

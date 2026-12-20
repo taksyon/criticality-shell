@@ -53,11 +53,6 @@ Item {
 
     required property real leftEdge
     required property real thickness
-    // The bar is on this edge (bar.side): the hover strip lies along its
-    // inner edge, which the pointer crosses on its way to the bar's items,
-    // so it opens only once the pointer rests there (`dwell` ms).
-    property bool underBar: false
-    readonly property int dwell: 350
 
     property bool isOpen: false
     // border.tools "dark": the pointer is against the bottom frame (the
@@ -79,48 +74,28 @@ Item {
     // the plate away rather than scrolling (the window's TouchSwipe)
     readonly property bool listAtTop: root.commanding || list.atYBeginning
     // the pointer on the bottom edge under it (launcher.showOnHover)
-    readonly property bool edgeTouched: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
+    readonly property bool edgeHovered: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
     // the pointer is on its slot or hover strip (they take the hover from
     // the window's own strip under them: see EdgeWake there)
     readonly property bool slotHovered: triggerHover.hovered || grip.containsMouse
-    // ...at once, or after the dwell under the bar
-    property bool edgeHovered: false
-    onEdgeTouchedChanged: {
-        if (!edgeTouched) {
-            dwellTimer.stop();
-            edgeHovered = false;
-        } else if (underBar) {
-            dwellTimer.restart();
-        } else {
-            edgeHovered = true;
-        }
-    }
-
-    Timer {
-        id: dwellTimer
-
-        interval: root.dwell
-        onTriggered: root.edgeHovered = root.edgeTouched
-    }
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
-    // In the frame's left corner along a top or bottom bar: the plate
-    // joined to the left frame as well as the bar's edge (no gusset there,
-    // one bracing it into the left frame above or below instead)
-    property bool atCorner: false
-    // driven down out of the top frame (under a top bar) rather than up
-    // out of the bottom
-    property bool fromTop: false
-    // the gusset bracing a corner plate into the left frame: so much more
-    // plate across the edge it comes out of
-    readonly property real brace: atCorner ? gusset : 0
-    // no slot in the frame and no hover strip: along a top or bottom bar
-    // (the bar's launch key, the shortcut and the edge swipe bring it up)
+    // Over a bottom bar it comes out of the bar's pocket (the window's,
+    // see Frame): centred on it (`centreAt`), its slot and hover strip down
+    // in the bottom frame there, `slotDrop` below the bar's inner edge the
+    // plate rises from, and no wider than the pocket's floor (`slotRoom`).
+    // With no pocket there (`slotless`) only the shortcut and a finger
+    // bring it up.
+    property real centreAt: -1
+    property real slotDrop: 0
+    property real slotRoom: -1
     property bool slotless: false
+    // no hover strip for now (the bar is being carried)
+    property bool quiet: false
     // centred on the screen, not on the room right of the bar; kept clear
     // of the bar should the screen be too narrow for that
-    readonly property real centreX: Math.round(atCorner ? leftEdge + bodyWidth / 2 : Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
+    readonly property real centreX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - 2), leftEdge + bodyWidth / 2 + gusset + 2))
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0
@@ -829,20 +804,24 @@ Item {
         stroke: Tokens.anim.launcherStroke
         kick: kick
         axis: "y"
-        outward: root.fromTop ? 1 : -1
+        outward: -1
     }
 
     // the strip of bottom frame that brings it up (launcher.showOnHover);
-    // the slot, when there is one, sits on top of it and counts as well
+    // the slot, when there is one, sits on top of it and counts as well.
+    // Out of a bar's pocket, once it is up the strip reaches up to the
+    // plate, over the bar that has closed the pocket.
     Item {
         id: trigger
 
+        readonly property real most: root.slotRoom >= 0 ? root.slotRoom : Number.POSITIVE_INFINITY
+
         x: root.centreX - width / 2
-        y: root.frameEdge
+        y: root.frameEdge + (root.isOpen ? 0 : root.slotDrop)
         // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.max(Tokens.s(240), root.bodyWidth * 0.6) : 0
-        height: visible ? root.thickness : 0
-        visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0 && !root.slotless
+        width: visible ? Math.min(most, Math.max(Tokens.s(240), root.bodyWidth * 0.6)) : 0
+        height: visible ? root.thickness + (root.isOpen ? root.slotDrop : 0) : 0
+        visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0 && !root.slotless && !root.quiet
 
         HoverHandler {
             id: triggerHover
@@ -970,9 +949,9 @@ Item {
         }
 
         x: root.centreX - width / 2
-        y: root.frameEdge
+        y: root.frameEdge + root.slotDrop
         // zero-sized when off, so the input mask lets the edge through
-        width: on ? Tokens.s(240) : 0
+        width: on ? Math.min(Tokens.s(240), trigger.most - Tokens.s(20)) : 0
         height: on ? root.thickness : 0
 
         SlotFace {
@@ -1044,10 +1023,10 @@ Item {
     Item {
         id: clipper
 
-        x: root.atCorner ? root.leftEdge - 1 : root.centreX - root.bodyWidth / 2 - root.gusset - 1
-        y: root.fromTop ? root.thickness - 1 : root.frameEdge + 1 - height
-        width: root.bodyWidth + root.gusset * (root.atCorner ? 1 : 2) + 2
-        height: (root.bodyHeight + root.brace + 2) * root.reveal
+        x: root.centreX - root.bodyWidth / 2 - root.gusset - 1
+        y: root.frameEdge + 1 - height
+        width: root.bodyWidth + root.gusset * 2 + 2
+        height: (root.bodyHeight + 2) * root.reveal
         clip: true
         visible: root.reveal > 0
 
@@ -1075,10 +1054,9 @@ Item {
 
             x: 1
             // its frame side stays on the frame edge; the rest rises out
-            // (out of the top: its top on the frame, the rest coming down)
-            y: root.fromTop ? 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) : root.frameEdge - root.bodyHeight * root.reveal - root.brace - clipper.y
-            width: root.bodyWidth + root.gusset * (root.atCorner ? 1 : 2)
-            height: root.bodyHeight + root.past + root.brace
+            y: root.frameEdge - root.bodyHeight * root.reveal - clipper.y
+            width: root.bodyWidth + root.gusset * 2
+            height: root.bodyHeight + root.past
 
             transform: Translate {
                 id: kick
@@ -1089,7 +1067,7 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                y: root.fromTop ? -1 : drawer.height - 0.25
+                y: drawer.height - 0.25
                 width: parent.width
                 height: 1.5
                 color: Colours.frame
@@ -1102,24 +1080,14 @@ Item {
             Rectangle {
                 visible: Colours.panelOpacity >= 1
                 z: 10
-                y: root.fromTop ? -drawer.y - kick.y : root.frameEdge - clipper.y - drawer.y - kick.y
+                y: root.frameEdge - clipper.y - drawer.y - kick.y
                 width: parent.width
                 height: 1
                 color: Colours.frame
             }
 
-            // and the left frame's hairline, where a corner plate joins it
-            Rectangle {
-                visible: root.atCorner && Colours.panelOpacity >= 1
-                x: -1
-                width: 1.5
-                height: parent.height
-                color: Colours.frame
-            }
-
             MachinedPlate {
-                edge: root.fromTop ? "top" : "bottom"
-                corner: root.atCorner
+                edge: "bottom"
                 along: root.bodyWidth
                 out: root.bodyHeight + root.past
                 gusset: root.gusset
@@ -1132,10 +1100,8 @@ Item {
             Item {
                 id: console_
 
-                x: (root.atCorner ? 0 : root.gusset) + root.gap
-                // below the corner's brace; out of the top, carried down
-                // by the overshoot
-                y: root.gap + (root.fromTop ? root.past : root.brace)
+                x: root.gusset + root.gap
+                y: root.gap
                 width: Tokens.s(Math.max(420, Config.launcher.width))
                 height: header.height + field.height + listBox.height + footer.height + Tokens.s(10) * 3
 

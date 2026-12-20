@@ -227,7 +227,7 @@ QtObject {
                                 sw("bar.clickToOpen", false, "Click to open panels", "The bar's entries open their panels on a click, never on hover (as on a wide bar). A lamp's own click then moves to the middle or right button."),
                                 sp("bar.height", 44, "Height", "The bar's height along the top or bottom of the screen (never under 40).", 40, 120, 1, "px"),
                                 ls("bar.entries", ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"], "Entries", "What the bar holds, top to bottom.", {
-                                    opts: ["logo", "launcher", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
+                                    opts: ["logo", "launcher", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                                 }),
                                 ls("bar.excludedScreens", [], "Screens without a bar", "Outputs that get no bar, by name (DP-3, eDP-1).", {
                                     ordered: false,
@@ -239,6 +239,7 @@ QtObject {
                             title: "Window title, tray and wheel",
                             fields: [
                                 sp("bar.activeWindow.maxLength", 180, "Window title length", "The longest the app name may run down the bar.", 40, 600, 10, "px"),
+                                ck("bar.activeWindow.title", false, "Window title beside the name", "Along a top or bottom bar, the focused window's title after the app's name (under it on a wide bar). Off: the name alone."),
                                 ls("bar.tray.hidden", [], "Hidden tray items", "Tray items left out, by a part of their id or title (any case): \"blueman\" where the Bluetooth panel stands in for Blueman's applet.", {
                                     ordered: false,
                                     hint: "part of an id or title"

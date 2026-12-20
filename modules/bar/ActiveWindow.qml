@@ -17,17 +17,19 @@ import qs.components
 // ellipsis and a chevron towards the panel that has the name in full.
 //
 // On a wide bar (bar.width, `wide` from the bar) the legend lies flat
-// instead: the coolant rule standing at the left, the name beside it and the
-// window's title in small grey under it, both cut to the bar's width. As on
+// instead: the coolant rule standing at the left, the name beside it and
+// (bar.activeWindow.title) the window's title in small grey under it, both
+// cut to the bar's width. As on
 // the bar's other wide entries, the panel opens on a click, not on hover.
 // A name that would lose more than seven letters to the cut stands up the
 // bar there too, as on the narrow one (hover for the panel).
 //
 // Along the top or bottom of the screen (`horizontal`) it always lies
 // flat, right after the entry before it (the workspaces): the rule, the
-// name, and the title after it on the same line, as long as that line and
-// cut to the room there is (never more than three times
-// bar.activeWindow.maxLength). Hover for the panel, as on the usual bar.
+// name, and (bar.activeWindow.title) the title after it on the same line,
+// as long as that line and cut to the room there is (never more than three
+// times bar.activeWindow.maxLength). Hover for the panel, as on the usual
+// bar.
 Item {
     id: root
 
@@ -63,6 +65,9 @@ Item {
         return (entry?.name || appClass.split(".").pop()).toUpperCase();
     }
     readonly property bool empty: !window
+    // the window's title beside the name, or under it (lying flat), with
+    // bar.activeWindow.title, where it says more than the name
+    readonly property bool titled: Config.bar.activeWindow.title && !empty && !!window?.title && window.title.toUpperCase() !== appName
     // Wide, the name lies flat only if most of it fits: cut by more than
     // `flatCut` letters it would say too little ("VISUAL…"), so it stands
     // up the bar instead, as on the narrow one, where it has the length.
@@ -141,7 +146,7 @@ Item {
                 font.letterSpacing: Tokens.font.tracking
             }
             Txt {
-                visible: !root.empty && !!root.window?.title && root.window.title.toUpperCase() !== root.appName
+                visible: root.titled
                 width: parent.width
                 elide: Text.ElideRight
                 text: root.window?.title ?? ""
@@ -200,7 +205,7 @@ Item {
         Txt {
             id: rowTitle
 
-            visible: !root.empty && !!root.window?.title && root.window.title.toUpperCase() !== root.appName
+            visible: root.titled
             anchors.left: rowName.right
             anchors.leftMargin: Tokens.s(10)
             anchors.right: parent.right

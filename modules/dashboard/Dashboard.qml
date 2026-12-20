@@ -28,11 +28,18 @@ Item {
 
     required property real leftEdge
     required property real thickness
-    // The bar is on this edge (bar.side): the hover strip lies along its
-    // inner edge, which the pointer crosses on its way to the bar's items,
-    // so it opens only once the pointer rests there (`dwell` ms).
-    property bool underBar: false
-    readonly property int dwell: 350
+    // Under a top bar it comes down out of the bar's pocket (the window's,
+    // see Frame): centred on it (`centreAt`), its hover strip up in the top
+    // frame there, `triggerLift` above the bar's inner edge the plate
+    // drops from, and no wider than the pocket's floor (`triggerRoom`).
+    // With no pocket there (`stripless`) only the shortcut and a finger
+    // bring it down.
+    property real centreAt: -1
+    property real triggerLift: 0
+    property real triggerRoom: -1
+    property bool stripless: false
+    // no hover strip for now (the bar is being carried)
+    property bool quiet: false
     property bool available: true
 
     property bool isOpen: false
@@ -72,7 +79,7 @@ Item {
     readonly property real gap: Tokens.s(14)
     // the middle of the screen, as the launcher and the calendar are (and
     // clear of the bar on a screen too narrow for that)
-    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + Tokens.s(8)))
+    readonly property real centreX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - Tokens.s(8)), leftEdge + bodyWidth / 2 + gusset + Tokens.s(8)))
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
     property real reveal: 0
@@ -300,42 +307,32 @@ Item {
 
     // the strip of frame above the plate that brings it down. Once it's
     // down the strip runs the plate's whole width, so the pointer can run
-    // along the edge to the corners (the lock key) without it going up.
+    // along the edge to the corners (the lock key) without it going up
+    // (out of a bar's pocket: as wide as the pocket, and down to the plate
+    // over the bar that has closed the pocket).
     Item {
         id: trigger
 
+        readonly property real most: root.triggerRoom >= 0 ? root.triggerRoom : Number.POSITIVE_INFINITY
+
         x: root.centreX - width / 2
-        y: 0
+        y: -root.triggerLift
         // zero-sized when off, so the input mask lets the top edge through
-        width: !visible ? 0 : root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(Tokens.s(240), root.bodyWidth * 0.5)
-        height: visible ? Math.max(Tokens.s(4), root.thickness) : 0
-        // (not under a top bar: the pointer is at that edge all the time,
-        // for the bar. The bar's `dashboard` key brings it down there.)
-        visible: root.available && Config.dashboard.showOnHover && !root.underBar
+        width: !visible ? 0 : Math.min(most, root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(Tokens.s(240), root.bodyWidth * 0.5))
+        height: visible ? Math.max(Tokens.s(4), root.thickness) + (root.isOpen ? root.triggerLift : 0) : 0
+        visible: root.available && Config.dashboard.showOnHover && !root.stripless && !root.quiet
 
         HoverHandler {
             id: triggerHover
 
             onHoveredChanged: {
-                if (hovered && root.underBar) {
-                    dwellTimer.restart();
-                } else if (hovered) {
+                if (hovered) {
                     root.open(-1, false);
-                } else {
-                    dwellTimer.stop();
-                    if (!root.pinned)
-                        closeTimer.restart();
+                } else if (!root.pinned) {
+                    closeTimer.restart();
                 }
             }
         }
-    }
-
-    Timer {
-        id: dwellTimer
-
-        interval: root.dwell
-        onTriggered: if (triggerHover.hovered)
-            root.open(-1, false)
     }
 
     Item {

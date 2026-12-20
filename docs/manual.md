@@ -14,8 +14,8 @@ From top to bottom:
 |---|---|---|
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
-| `launcher` | Not in the default list. The launch key: a hex with a launch chevron in it, lit while the [launcher](#launcher) is up. Best first on a bottom bar, where the launcher comes up in the corner beside it. | Click to bring the launcher up or put it away |
-| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it (on a top or bottom bar, lying along it right after the entry before it, with the window's title). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
+| `launcher` | Not in the default list, and no key: the [launcher](#launcher) has its slot in the frame. Up a side bar it says where the core logo goes instead (the logo moves to its place). | |
+| `activeWindow` | The app's name, reading up the bar, centred in the space between the entries above and below it (on a top or bottom bar, lying along it right after the entry before it; `bar.activeWindow.title` adds the window's title after the name). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
@@ -32,27 +32,33 @@ still a click: the bar only lifts once the press has left it.
 With the bar on the right (`bar.side`), the level gauges, the event log,
 the calculator and the timer come out of the left frame instead of the
 right, mirrored, and the window's name reads downwards on the bar. The
-gauges come out over the event log when both are out. Up either side the
-`launcher` key isn't shown (the launcher has its slot in the bottom frame
-there) and the core logo stands in its place.
+gauges come out over the event log when both are out.
 
 On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
 right: the workspace cells in a row with the rail along the screen edge,
-the active window's name and title right after them, the tray, lamps,
-clock and SCRAM at the end. Popouts drop down from a top bar and rise from
-a bottom one, over the item that opened them; near either end of the
-screen one fits into that corner instead, flush with the side frame and
-braced into it. The window panel lines up with the end of the workspaces. A panel opened while the launcher is out comes out beside the launcher's plate, not over it. The dashboard comes down from under a top bar, on the bar's `dashboard` key (the top edge has no hover strip for it there). Along a top or
-bottom bar the launcher sits in the left corner, joined to the left frame
-as well as the bar's edge, and comes out from under the bar (down from a
-top one). Under a bottom
-bar the launcher comes up in the bottom-left corner instead of the middle
-(put `launcher` first in `bar.entries` for a key beside it; along a top or
-bottom bar it has no slot or hover strip in the frame, so the key, its
-shortcut or the edge swipe bring it up). The control panel and the
-apparatus rack live in [hot corners](#hot-corners) away from the bar,
-wherever it stands. Hover strips that lie along the bar's inner edge open after a
-short rest there, so the pointer can cross them on its way to the bar.
+the active window's name right after them, the tray, lamps, clock and
+SCRAM at the end. Popouts drop down from a top bar and rise from a bottom
+one, over the item that opened them; near either end of the screen one
+fits into that corner instead, flush with the side frame and braced into
+it. The window panel lines up with the end of the workspaces.
+
+Between the window's name and the tray (where the `spacer` lies) the bar
+has a pocket cut in it: its edge angles out to the frame at 45° and back
+in at the tray, so the frame itself shows there. The drawer on the bar's
+edge comes out of the pocket. Under a top bar that is the dashboard:
+rest the pointer on the top edge of the screen in the pocket to bring it
+down. Over a bottom bar it is the launcher, with its slot down in the
+bottom frame at the pocket's floor (hover, click or drag it, as on the
+frame). The plate comes out of the bar's edge, centred on the pocket, and
+the pocket fills in behind it as it comes, so the bar's edge runs
+straight over it while it is out; put away, the pocket opens again. The
+other of the two keeps its usual place on the free edge: the launcher at
+the bottom middle under a top bar, the dashboard at the top middle over a
+bottom one. With too little room for a pocket (the bar crowded, or no
+`spacer` in `bar.entries`) there is none, and that drawer comes out on
+its shortcut or a finger only. The control panel and the apparatus rack
+live in [hot corners](#hot-corners) away from the bar, wherever it
+stands.
 
 On a wide bar (`bar.width` where the status lamps go two abreast, about
 90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,

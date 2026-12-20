@@ -128,10 +128,10 @@ The bar down the left (or right) side of the screen.
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
-| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. Along a top or bottom bar the launcher sits in the left corner, joined to the left frame (the `launcher` entry puts a key for it on the bar). The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Hover strips on the bar's edge lie along its inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. Dragging the bar off its edge and dropping it on another sets this. |
+| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. A top or bottom bar has a pocket cut in it where the `spacer` lies, its edge angled out to the frame and back: the dashboard comes down out of it under a top bar (rest the pointer on the screen's top edge there) and the launcher up out of it over a bottom one (its slot is in the bottom frame there). With no room for a pocket that drawer has no hover strip or slot. The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Dragging the bar off its edge and dropping it on another sets this. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. |
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
-| `entries` | `["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
+| `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
 
 Bar entries:
@@ -140,10 +140,9 @@ Bar entries:
 |---|---|
 | `logo` | The reactor core, which spins faster as CPU load rises. Hover for the core monitor. |
 | `workspaces` | One cell per workspace, plus cells for special workspaces. |
-| `dashboard` | A key that brings the dashboard down, lit while it is: an instrument panel in a hex cell. Only shown on a top bar, where the dashboard comes down from under the bar and the top edge has no hover strip for it (the pointer is at that edge for the bar all the time). |
-| `launcher` | Not in the default list. A key that brings the launcher up, lit while it is. Best first on a bottom bar, where the launcher comes up beside it (a panel opened while the launcher is up comes out beside its plate, not over it). Only along a top or bottom bar: up a side the launcher has its slot in the frame, the key isn't shown, and the core `logo` stands in its place. |
-| `activeWindow` | The focused app's name, reading up the bar (on a top or bottom bar, lying along it after the entry before it, with the window's title). |
-| `spacer` | Pushes everything after it to the bottom. If `activeWindow` is in the list, that entry takes the free space instead. |
+| `launcher` | Not in the default list. Up a side bar, where the core `logo` goes (it moves to this place). The launcher has no key on the bar: its slot is in the frame, or in the pocket of a bottom bar. (`dashboard`, a key that once was, is passed over.) |
+| `activeWindow` | The focused app's name, reading up the bar (on a top or bottom bar, lying along it after the entry before it). |
+| `spacer` | Pushes everything after it to the bottom. If `activeWindow` is in the list, that entry takes the free space instead. On a top or bottom bar the bar's pocket is cut where it lies. |
 | `tray` | System tray icons. |
 | `status` | Status lamps (alarms, lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
 | `clock` | The time and date. |
@@ -175,6 +174,7 @@ Bar entries:
 | Key | Default | What it does |
 |---|---|---|
 | `maxLength` | `180` | The longest the app's name may run down the bar, in px. Longer names are cut short. |
+| `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it on a wide one. `false` shows the name alone. |
 
 ### bar.status
 
@@ -252,7 +252,7 @@ weather pages.
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the dashboard. |
-| `showOnHover` | `true` | Lower it when the pointer touches the top edge of the screen. Not under a top bar: the bar's `dashboard` key lowers it there. With `false`, open it with a keybind (`crit-shell ipc call dashboard toggle`). |
+| `showOnHover` | `true` | Lower it when the pointer touches the top edge of the screen (under a top bar, the top edge in the bar's pocket). With `false`, open it with a keybind (`crit-shell ipc call dashboard toggle`). |
 | `swipeDistance` | `45` | How far a two-finger sideways swipe on the touchpad has to go to turn the page, in px of scrolling. Smaller turns pages sooner. |
 
 ### dashboard.weather
@@ -292,13 +292,13 @@ out of the right side of the frame when a level changes.
 
 ## launcher
 
-The app launcher, which rises from the bottom edge (in the left corner
-along a top or bottom bar, coming down from under a top one). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
+The app launcher, which rises from the bottom edge (out of the bar's
+pocket over a bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the launcher. |
-| `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). Never there with a top or bottom bar (nor the `showOnHover` strip): the bar's `launcher` key stands in. |
+| `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). Over a bottom bar it is in the bar's pocket (none with no room for a pocket, nor the `showOnHover` strip). |
 | `showOnHover` | `false` | Brings the launcher up when the pointer touches the bottom edge under it. It goes again when the pointer leaves the edge and the launcher, unless you've typed in it or clicked the slot; then it stays until Escape or a click elsewhere. Works with or without `handle`. |
 | `shown` | `7` | How many rows of apps show before the list scrolls. |
 | `width` | `640` | How wide the launcher is, in px. Like every size, it's scaled with the shell (`appearance.fontScale`). |

@@ -52,7 +52,8 @@
             "specialSign": true
         },
         "activeWindow": {
-            "maxLength": 180
+            "maxLength": 180,
+            "title": false
         },
         "tray": {
             "hidden": []

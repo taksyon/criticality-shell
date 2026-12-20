@@ -8,7 +8,9 @@ import qs.components
 // The screen border: solid black outside an inner rectangle with its corners
 // cut at 45° (border.rounding is the cut), a hairline along the inner edge
 // and, optionally, the corner brackets with a red pip from the GRUB /
-// Plymouth screens.
+// Plymouth screens. A top or bottom bar has a pocket cut in it (`pocket`):
+// its edge angles out to the frame and back at 45°, so the frame proper
+// shows between, where a drawer comes out of it.
 Item {
     id: root
 
@@ -23,20 +25,71 @@ Item {
 
     readonly property rect inner: Qt.rect(leftEdge, topEdge, width - leftEdge - rightEdge, height - topEdge - bottomEdge)
     readonly property real cut: Math.min(rounding, inner.width / 2, inner.height / 2)
-    readonly property var innerPath: Geom.box(inner.width, inner.height, cut, cut, cut, cut).map(p => Qt.point(p.x + inner.x, p.y + inner.y))
-    readonly property var edgePath: Geom.box(inner.width + 1, inner.height + 1, cut, cut, cut, cut).map(p => Qt.point(p.x + inner.x - 0.5, p.y + inner.y - 0.5))
 
-    // The drawers' visible windows (their hitboxes, in this item's
-    // coordinates): the hairline stops where one crosses it, so a plate
-    // joins the frame without a line through it. Covering the line with a
-    // strip of frame colour only works while the frame is opaque; a
-    // see-through one (appearance.transparency) shows it through the strip.
+    // The bar's pocket: in the top or bottom edge ("top", "bottom", or ""
+    // for none), its mouth from `pocketFrom` to `pocketTo` along the bar's
+    // inner edge, `pocketDepth` deep (as far as the frame at the most).
+    property string pocket: ""
+    property real pocketFrom: 0
+    property real pocketTo: 0
+    property real pocketDepth: 0
+
+    readonly property var innerPath: outline(inner.x, inner.y, inner.width, inner.height, 0)
+    readonly property var edgePath: outline(inner.x - 0.5, inner.y - 0.5, inner.width + 1, inner.height + 1, 0.5)
+
+    // the inner edge round (x, y, w, h), with the corners cut and the
+    // pocket in it; `k` is how far that is out from the edge itself (the
+    // hairline's half width: the pocket's sides move out with it too)
+    function outline(x: real, y: real, w: real, h: real, k: real): var {
+        const c = Math.min(cut, w / 2, h / 2);
+        const pts = [];
+        const add = (px, py) => pts.push(Qt.point(px, py));
+        // the slant's shift along the edge for an offset of k across it
+        const slant = k * (Math.SQRT2 - 1);
+        const from = Math.max(pocketFrom, x + c);
+        const to = Math.min(pocketTo, x + w - c);
+        const d = Math.min(pocketDepth, (to - from) / 2 - 1);
+        const cuts = pocket !== "" && d > 0.5;
+        add(x + c, y);
+        if (cuts && pocket === "top") {
+            add(from - slant, y);
+            add(from + d - slant, y - d);
+            add(to - d + slant, y - d);
+            add(to + slant, y);
+        }
+        add(x + w - c, y);
+        add(x + w, y + c);
+        add(x + w, y + h - c);
+        add(x + w - c, y + h);
+        if (cuts && pocket === "bottom") {
+            add(to + slant, y + h);
+            add(to - d + slant, y + h + d);
+            add(from + d - slant, y + h + d);
+            add(from - slant, y + h);
+        }
+        add(x + c, y + h);
+        add(x, y + h - c);
+        add(x, y + c);
+        add(x + c, y);
+        return pts;
+    }
+
+    // The drawers' visible windows (their hitboxes): the hairline stops
+    // where one crosses it, so a plate joins the frame without a line
+    // through it. Covering the line with a strip of frame colour only works
+    // while the frame is opaque; a see-through one (appearance.transparency)
+    // shows it through the strip. (Each is placed in its own drawer, which
+    // may stand in from the edge, under a bar: mapped here. Its drawer
+    // moves only with the bar, which moves the edge as well.)
     property list<Item> openings
     readonly property var edgeLines: {
         const holes = [];
-        for (const o of openings)
-            if (o.visible && o.width > 0 && o.height > 0)
-                holes.push(Qt.rect(o.x, o.y, o.width, o.height));
+        for (const o of openings) {
+            if (!o.visible || o.width <= 0 || o.height <= 0)
+                continue;
+            const at = o.parent.mapToItem(root, o.x, o.y);
+            holes.push(Qt.rect(at.x, at.y, o.width, o.height));
+        }
         return cutPath(edgePath, holes);
     }
 

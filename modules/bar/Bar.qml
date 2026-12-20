@@ -45,15 +45,17 @@ Item {
     // everywhere with bar.clickToOpen. Handed to every entry that has a
     // `clicks` property.
     readonly property bool clicks: wide || Config.bar.clickToOpen
-    // what stands on it. Up a side the launcher has its slot in the bottom
-    // frame, so its key isn't shown there: the core logo takes its place
-    // (and the dashboard's key only stands on a top bar, which the
-    // dashboard comes down from under; anywhere else it has its hover strip
-    // in the top frame)
+    // what stands on it. The launcher and the dashboard have no keys on
+    // it: they come out of the frame, or of the bar's pocket (see
+    // `pocketFrom`). Up a side the "launcher" entry says where the core
+    // logo goes, where the launcher's key used to be; "dashboard" is
+    // passed over (both were keys once).
     readonly property var shown: {
-        const all = Config.bar.entries.filter(e => e !== "dashboard" || side === "top");
+        const all = Config.bar.entries.filter(e => e !== "dashboard");
         const at = all.indexOf("launcher");
-        if (horizontal || at < 0)
+        if (horizontal)
+            return all.filter(e => e !== "launcher");
+        if (at < 0)
             return all;
         const rest = all.filter(e => e !== "launcher");
         if (!rest.includes("logo"))
@@ -63,6 +65,14 @@ Item {
         return out;
     }
     readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
+
+    // Along the top or bottom: where the spacer lies, from the end of what
+    // comes before it (the active window's name) to the start of what
+    // comes after (the tray), in the bar's own coordinates; the window cuts
+    // the bar's pocket there (Frame). Both 0 with no spacer.
+    property Item spacerItem: null
+    readonly property real pocketFrom: horizontal && spacerItem?.visible ? spacerItem.parent.x + grid.x : 0
+    readonly property real pocketTo: horizontal && spacerItem?.visible ? pocketFrom + spacerItem.width : 0
 
     // the item a popout should line up with, for popouts opened over IPC
     function anchorFor(name: string): Item {
@@ -123,6 +133,8 @@ Item {
 
     // a column down the bar, or a row along it: one cell per entry
     GridLayout {
+        id: grid
+
         readonly property real spacing: root.over > 0 && root.gaps > 0 ? Math.max(root.minGap, Math.floor(root.gap - root.over / root.gaps)) : root.gap
 
         anchors.fill: parent
@@ -234,10 +246,6 @@ Item {
                         return power;
                     case "spacer":
                         return spacer;
-                    case "launcher":
-                        return launchKey;
-                    case "dashboard":
-                        return dashKey;
                     }
                     Logger.warn("bar", "unknown entry in bar.entries: " + modelData);
                     return null;
@@ -250,6 +258,12 @@ Item {
         id: spacer
 
         Item {
+            id: gap
+
+            Component.onCompleted: root.spacerItem = gap
+            Component.onDestruction: if (root.spacerItem === gap)
+                root.spacerItem = null
+
             // the pointer crossing empty bar closes hover popouts
             HoverHandler {
                 onHoveredChanged: if (hovered)
@@ -306,21 +320,6 @@ Item {
 
         Clock {
             popouts: root.popouts
-        }
-    }
-    Component {
-        id: launchKey
-
-        LaunchKey {
-            popouts: root.popouts
-        }
-    }
-    Component {
-        id: dashKey
-
-        LaunchKey {
-            popouts: root.popouts
-            dash: true
         }
     }
     Component {
