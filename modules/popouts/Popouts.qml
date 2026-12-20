@@ -31,8 +31,15 @@ Item {
     required property real thickness
     required property ShellScreen screen
     property bool barHovered
-    // the bar's side (bar.side): on the right the drawer comes out leftward
+    // the bar's side (bar.side): on the right the drawer comes out leftward;
+    // from a bar along the top it drops down, from one along the bottom it
+    // rises up, centred on its bar item
     readonly property bool barRight: Config.bar.side === "right"
+    readonly property bool horizontal: Config.bar.side === "top" || Config.bar.side === "bottom"
+    readonly property bool barBottom: Config.bar.side === "bottom"
+    // which way a panel's side tray (`overhang`) goes: away from a right
+    // bar; from a horizontal one, toward the wider side of the screen
+    readonly property bool trayLeft: horizontal ? anchorX > width / 2 : barRight
 
     property string current: ""
     property Item anchorItem: null
@@ -58,6 +65,14 @@ Item {
     // room round the panel for the plate's bevel and bolts
     readonly property real gap: Math.max(Tokens.s(12), thickness + Tokens.s(4))
 
+    readonly property real anchorX: {
+        if (!anchorItem)
+            return width / 2;
+        // re-evaluate when the anchor moves (bar layout changes)
+        anchorItem.x;
+        anchorItem.width;
+        return anchorItem.mapToItem(root, anchorItem.width / 2, 0).x;
+    }
     readonly property real anchorY: {
         if (!anchorItem)
             return height / 2;
@@ -193,16 +208,19 @@ Item {
 
     // the stroke, on the glitch's grid
     function sample(): void {
-        const span = bodyWidth + 2;
+        const span = (horizontal ? bodyHeight : bodyWidth) + 2;
         shown = Math.max(0, Math.min(1, Math.round(reveal * span / glitch.step) * glitch.step / span));
     }
 
     // keeps the last content's size while sliding shut
     readonly property real contentWidth: Math.max(Tokens.s(60), loader.item?.implicitWidth ?? 0)
     readonly property real contentHeight: Math.max(Tokens.s(40), loader.item?.implicitHeight ?? 0)
-    property real bodyWidth: contentWidth + gap * 2
-    // no taller than the screen between the frame's edges
-    property real bodyHeight: Math.min(contentHeight + gap * 2, height - thickness * 2 - rounding * 2)
+    // no wider than the screen between the frame's edges (a horizontal
+    // bar's drawer runs along it)
+    property real bodyWidth: horizontal ? Math.min(contentWidth + gap * 2, width - thickness * 2 - rounding * 2) : contentWidth + gap * 2
+    // no taller than the screen between the frame's edges, or between a
+    // horizontal bar and the far edge
+    property real bodyHeight: Math.min(contentHeight + gap * 2, horizontal ? height - Tokens.bar.width - thickness - Tokens.s(4) : height - thickness * 2 - rounding * 2)
 
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99
@@ -224,37 +242,51 @@ Item {
         enabled: root.reveal > 0.99
         Anim { duration: Tokens.anim.normal }
     }
+    // a horizontal bar's: along it, centred on the item
+    readonly property real bodyX: {
+        const left = thickness + rounding;
+        const right = width - thickness - rounding - bodyWidth;
+        return Math.round(Math.max(left, Math.min(right, anchorX - bodyWidth / 2)));
+    }
+    property real animatedX: bodyX
+
+    Behavior on animatedX {
+        enabled: root.reveal > 0.99
+        Anim { duration: Tokens.anim.normal }
+    }
+    // what a side tray reaches past the plate, on its side
+    readonly property real trayExtra: !overhangBox.out ? 0 : trayLeft ? Math.max(0, -overhang.x - gap) : Math.max(0, overhang.x + overhang.width - contentWidth - gap)
 
     // the visible window of the drawer; everything outside is clipped away,
     // which is what makes it look like it slides out from under the bar
     Item {
         id: plateBox
 
-        x: root.barRight ? clipper.x + clipper.width - width : clipper.x
-        y: clipper.y
-        width: (root.bodyWidth + 2) * root.shown
-        height: clipper.height
+        x: root.horizontal ? clipper.x + drawer.x : root.barRight ? clipper.x + clipper.width - width : clipper.x
+        y: !root.horizontal ? clipper.y : root.barBottom ? clipper.y + clipper.height - height : clipper.y
+        width: root.horizontal ? root.bodyWidth + root.rounding * 2 : (root.bodyWidth + 2) * root.shown
+        height: root.horizontal ? (root.bodyHeight + 2) * root.shown : clipper.height
     }
     Item {
         id: overhangBox
 
         // past the plate's far edge: rightward from a left bar, leftward
-        // from a right one
-        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && (!root.barRight || root.overhang.x < 0)
+        // from a right one; from a horizontal bar, to the wider side
+        readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && (!root.trayLeft || root.overhang.x < 0)
 
-        x: clipper.x + drawer.x + root.gap + root.overhang.x
-        y: clipper.y + root.rounding + root.gap + root.overhang.y
+        x: clipper.x + drawer.x + (root.horizontal ? root.rounding : 0) + root.gap + root.overhang.x
+        y: clipper.y + drawer.y + (root.horizontal ? 0 : root.rounding) + root.gap + root.overhang.y
         width: out ? root.overhang.width : 0
         height: out ? root.overhang.height : 0
     }
     Item {
         id: clipper
 
-        x: root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
-        y: root.animatedY - root.rounding
+        x: root.horizontal ? root.animatedX - root.rounding - (root.trayLeft ? root.trayExtra : 0) : root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
+        y: !root.horizontal ? root.animatedY - root.rounding : root.barBottom ? root.height - root.barWidth + 1 - height : root.barWidth - 1
         // (wider by what the panel ejects past the plate)
-        width: (root.bodyWidth + 2) * root.shown + (!overhangBox.out ? 0 : root.barRight ? Math.max(0, -root.overhang.x - root.gap) : Math.max(0, root.overhang.x + root.overhang.width - root.contentWidth - root.gap))
-        height: root.bodyHeight + root.rounding * 2
+        width: root.horizontal ? root.bodyWidth + root.rounding * 2 + root.trayExtra : (root.bodyWidth + 2) * root.shown + root.trayExtra
+        height: root.horizontal ? (root.bodyHeight + 2) * root.shown : root.bodyHeight + root.rounding * 2
         clip: true
         visible: root.reveal > 0
 
@@ -272,9 +304,10 @@ Item {
         Item {
             id: drawer
 
-            x: root.barRight ? clipper.width - 1 - root.bodyWidth * root.shown : 1 - root.bodyWidth * (1 - root.shown)
-            width: root.bodyWidth
-            height: parent.height
+            x: root.horizontal ? (root.trayLeft ? root.trayExtra : 0) : root.barRight ? clipper.width - 1 - root.bodyWidth * root.shown : 1 - root.bodyWidth * (1 - root.shown)
+            y: !root.horizontal ? 0 : root.barBottom ? clipper.height - 1 - root.bodyHeight * root.shown : 1 - root.bodyHeight * (1 - root.shown)
+            width: root.horizontal ? root.bodyWidth + root.rounding * 2 : root.bodyWidth
+            height: root.horizontal ? root.bodyHeight : parent.height
 
             transform: Translate {
                 id: kick
@@ -285,37 +318,58 @@ Item {
             // instead, where this strip would only darken the frame)
             Rectangle {
                 visible: Colours.panelOpacity >= 1
-                x: root.barRight ? root.bodyWidth - 0.5 : -1
-                y: 0
-                width: 1.5
-                height: parent.height
+                x: root.horizontal ? 0 : root.barRight ? root.bodyWidth - 0.5 : -1
+                y: !root.horizontal ? 0 : root.barBottom ? root.bodyHeight - 0.5 : -1
+                width: root.horizontal ? parent.width : 1.5
+                height: root.horizontal ? 1.5 : parent.height
                 color: Colours.frame
             }
 
             MachinedPlate {
-                edge: root.barRight ? "right" : "left"
-                along: root.bodyHeight
-                out: root.bodyWidth
+                edge: root.horizontal ? (root.barBottom ? "bottom" : "top") : root.barRight ? "right" : "left"
+                along: root.horizontal ? root.bodyWidth : root.bodyHeight
+                out: root.horizontal ? root.bodyHeight : root.bodyWidth
                 gusset: root.rounding
                 accent: loader.item?.accent ?? Colours.accent
             }
 
-            GlitchHit {
-                id: glitch
+            // over the plate's body, not the gussets either side of it. The
+            // glitch throws its artefacts off its right edge, the leading
+            // one from a left bar: from a horizontal bar it is turned so
+            // that edge leads down (top bar) or up (bottom bar).
+            Item {
+                id: glitchHost
 
-                // over the plate's body, not the gussets above and below it
-                anchors.topMargin: root.rounding
-                anchors.bottomMargin: root.rounding
-                kick: kick
-                fade: drawer
-                tone: loader.item?.accent ?? Colours.accent
-                // a hint of bad signal, not a dropout: fewer, fainter
-                // artefacts, a shorter glitchy stretch on a finer grid
-                intensity: 0.4
-                span: 120
-                step: 2
-                moving: stroke.running
-                onTicked: root.sample()
+                z: 100
+
+                x: root.horizontal ? root.rounding : 0
+                y: root.horizontal ? 0 : root.rounding
+                width: root.horizontal ? root.bodyWidth : parent.width
+                height: root.horizontal ? parent.height : parent.height - root.rounding * 2
+            }
+            Item {
+                parent: glitchHost
+                x: !root.horizontal || root.barBottom ? 0 : glitchHost.width
+                y: root.horizontal && root.barBottom ? glitchHost.height : 0
+                width: root.horizontal ? glitchHost.height : glitchHost.width
+                height: root.horizontal ? glitchHost.width : glitchHost.height
+                transformOrigin: Item.TopLeft
+                rotation: !root.horizontal ? 0 : root.barBottom ? -90 : 90
+
+                GlitchHit {
+                    id: glitch
+
+                    kick: kick
+                    fade: drawer
+                    tone: loader.item?.accent ?? Colours.accent
+                    // a hint of bad signal, not a dropout: fewer, fainter
+                    // artefacts, a shorter glitchy stretch on a finer grid
+                    intensity: 0.4
+                    span: 120
+                    step: 2
+                    moving: stroke.running
+                    onTicked: root.sample()
+                }
             }
 
             // a panel taller than the screen (a large font scale on a
@@ -327,8 +381,8 @@ Item {
                     target: scroller
                 }
 
-                x: root.gap
-                y: root.rounding + root.gap
+                x: root.horizontal ? root.rounding + root.gap : root.gap
+                y: root.horizontal ? root.gap : root.rounding + root.gap
                 width: root.contentWidth
                 height: root.bodyHeight - root.gap * 2
                 contentWidth: root.contentWidth
@@ -478,6 +532,7 @@ Item {
 
         AlarmPanel {
             rim: root.gap
+            trayLeft: root.trayLeft
         }
     }
 
@@ -510,7 +565,7 @@ Item {
 
         UpdatePanel {
             screenWidth: root.screen?.width ?? Tokens.s(1600)
-            barRight: root.barRight
+            barRight: root.trayLeft
             rim: root.gap
             // running a rebuild: keep the popout, and give it the keyboard
             onPin: {

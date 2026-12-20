@@ -125,7 +125,8 @@ The bar down the left (or right) side of the screen.
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. |
-| `side` | `"left"` | The side of the screen the bar stands on: `"left"` or `"right"`. Popouts come out from the bar on that side; the drawers on the right edge (gauges, control panel, log, calculator, timer, notifications) come out from under it when it is there. |
+| `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right; the dashboard at the top; the launcher, apparatus rack and control panel at the bottom. Their hover strips then lie along the bar's inner edge, so they open only once the pointer rests there a moment (about a third of a second), not as it passes on its way to the bar. |
+| `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
 

@@ -21,6 +21,15 @@ From top to bottom:
 | `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
 | `power` | The SCRAM button. Click to lift its glass guard and open the plant power panel; with the guard up, hold the red button 1 s to trip (it asks to confirm). Shutting down, from here or the panel, plays a short trip alarm and shuts the containment doors first. | Plant power control |
 
+On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
+right: the workspace cells in a row with the rail along the screen edge,
+the active window's name in the middle, the tray, lamps, clock and SCRAM
+at the end. Popouts drop down from a top bar and rise from a bottom one.
+The dashboard comes down from under a top bar, and the launcher, apparatus
+rack and control panel come up from under a bottom one; their hover strips
+lie along the bar's inner edge and open after a short rest there, so the
+pointer can cross them on its way to the bar.
+
 On a wide bar (`bar.width` where the status lamps go two abreast, about
 90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,
 the tray lies in one row and the battery on its side. The workspace rail
@@ -265,7 +274,8 @@ is the whole file at its defaults, to copy and start from (it is made from
   "bar": {
     "persistent": true,         // false: hide to a strip, slide out on hover
     "width": 52,               // px; ~90+ puts the lamps two abreast
-    "side": "left",             // or "right"
+    "side": "left",             // or "right", "top", "bottom"
+    "height": 44,               // px: a top or bottom bar's height
     "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
     "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]

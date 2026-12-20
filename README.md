@@ -81,8 +81,9 @@ Each area links to its section of the [manual](docs/manual.md).
 
 ### The bar
 
-- **Vertical control-room bar** on the left or right edge (`bar.side`),
-  with its entries set by `bar.entries`. From about 90 px wide
+- **Control-room bar** on any edge of the screen (`bar.side`): up the
+  left or right, or along the top or bottom, with its entries set by
+  `bar.entries`. From about 90 px wide
   (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
   battery lie on their side, and panels open on a click instead of hover.
   ([manual](docs/manual.md#whats-on-the-bar))

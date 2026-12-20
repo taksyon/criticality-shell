@@ -28,6 +28,11 @@ Item {
 
     required property real leftEdge
     required property real thickness
+    // The bar is on this edge (bar.side): the hover strip lies along its
+    // inner edge, which the pointer crosses on its way to the bar's items,
+    // so it opens only once the pointer rests there (`dwell` ms).
+    property bool underBar: false
+    readonly property int dwell: 350
     property bool available: true
 
     property bool isOpen: false
@@ -310,12 +315,25 @@ Item {
             id: triggerHover
 
             onHoveredChanged: {
-                if (hovered)
+                if (hovered && root.underBar) {
+                    dwellTimer.restart();
+                } else if (hovered) {
                     root.open(-1, false);
-                else if (!root.pinned)
-                    closeTimer.restart();
+                } else {
+                    dwellTimer.stop();
+                    if (!root.pinned)
+                        closeTimer.restart();
+                }
             }
         }
+    }
+
+    Timer {
+        id: dwellTimer
+
+        interval: root.dwell
+        onTriggered: if (triggerHover.hovered)
+            root.open(-1, false)
     }
 
     Item {

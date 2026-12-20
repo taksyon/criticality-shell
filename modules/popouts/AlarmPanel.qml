@@ -38,7 +38,10 @@ Item {
     // how far the tray is out past the panel's edge, for Popouts (as the
     // core monitor's)
     property real shown: selected ? fold.width : 0
-    readonly property rect overhang: Qt.rect(main.width, tray.y, shown, tray.height)
+    readonly property rect overhang: Qt.rect(trayLeft ? -shown : main.width, tray.y, shown, tray.height)
+    // the tray goes out of the left edge instead (from Popouts: a panel off
+    // a horizontal bar's right half)
+    property bool trayLeft: false
     // the drawer's plate past the panel: Popouts' gap, which it passes in
     property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
 
@@ -130,8 +133,7 @@ Item {
         // its report is out: a mark on the side the tray leaves by
         Rectangle {
             visible: !!window.tile && root.selected === window.tile
-            anchors.right: parent.right
-            anchors.rightMargin: -Tokens.s(3)
+            x: root.trayLeft ? -Tokens.s(3) : parent.width - width + Tokens.s(3)
             anchors.verticalCenter: parent.verticalCenter
             width: 2
             height: parent.height - Tokens.s(12)
@@ -202,7 +204,7 @@ Item {
 
         readonly property real rim: root.rim
 
-        x: main.width
+        x: root.trayLeft ? -width : main.width
         y: Math.max(0, main.height - height - Tokens.s(6))
         width: fold.width
         height: fold.height
@@ -217,8 +219,8 @@ Item {
             readonly property var lines: !t ? [] : t.pages.length > 0 ? t.pages : t.say ? [t.say] : []
 
             // (never past the stop: a rebound would show a gap)
-            x: Math.min(0, root.shown - width)
-            edge: "left"
+            x: root.trayLeft ? Math.max(0, width - root.shown) : Math.min(0, root.shown - width)
+            edge: root.trayLeft ? "right" : "left"
             gusset: Tokens.s(10)
             cutStart: Tokens.s(14)
             cutEnd: Tokens.s(8)
@@ -229,9 +231,9 @@ Item {
             Column {
                 id: page
 
-                x: Tokens.s(18) + tray.rim
+                x: root.trayLeft ? Tokens.s(16) : Tokens.s(18) + tray.rim
                 y: fold.gusset + Tokens.s(14)
-                width: fold.width - x - Tokens.s(16)
+                width: fold.width - Tokens.s(34) - tray.rim
                 spacing: Tokens.s(8)
 
                 Txt {

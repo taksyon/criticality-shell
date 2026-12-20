@@ -10,9 +10,12 @@ import qs.config
 import qs.services
 import qs.components
 
-// The vertical bar. Entries come from Config.bar.entries, top to bottom;
-// "spacer" takes up the slack. Each entry reports hover to the popouts with
-// the name of the panel it opens (or "" for none).
+// The bar. Entries come from Config.bar.entries, top to bottom; "spacer"
+// takes up the slack. Each entry reports hover to the popouts with the name
+// of the panel it opens (or "" for none). Along the top or bottom of the
+// screen (`horizontal`, bar.side) the same entries run left to right, each
+// in a form that lies along the bar (handed `horizontal` and `side` as it
+// is `wide`), fitted along its length the same way.
 Item {
     id: root
 
@@ -32,7 +35,9 @@ Item {
     // those entries opens nothing: a click does, so the pointer can cross
     // the bar to a panel without tripping the items it passes. Handed to
     // every entry that has a `wide` property.
-    readonly property bool wide: (Tokens.bar.inner - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
+    // (never lying along the top or bottom: there the bar is only as tall
+    // as a lamp)
+    readonly property bool wide: !horizontal && (Tokens.bar.inner - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
     readonly property bool legendFills: Config.bar.entries.includes("activeWindow") && Hypr.available
 
     // the item a popout should line up with, for popouts opened over IPC
@@ -57,7 +62,7 @@ Item {
     // the clock gives up its date).
     readonly property int gap: Tokens.spacing.m
     readonly property int minGap: Math.min(gap, Tokens.s(4))
-    readonly property real room: height - (Tokens.border.thickness + Tokens.bar.padding) * 2
+    readonly property real room: (horizontal ? width : height) - (Tokens.border.thickness + Tokens.bar.padding) * 2
     // what the entries take: as they stand, or all at their full length
     // (which is what `tight` goes by, so it can't undo itself)
     function taken(loose: bool): real {
@@ -76,7 +81,7 @@ Item {
                 n++;
         return Math.max(0, n - 1);
     }
-    readonly property bool tight: height > 0 && taken(true) + gaps * minGap > room
+    readonly property bool tight: room > 0 && taken(true) + gaps * minGap > room
     readonly property real over: taken(false) + gaps * gap - room
     // Then the entries that can be drawn smaller (`maxLength`: the SCRAM
     // button) are given what the rest leave, at the least gaps: so the
@@ -92,11 +97,20 @@ Item {
         return room - length - gaps * minGap;
     }
 
-    ColumnLayout {
+    // a column down the bar, or a row along it: one cell per entry
+    GridLayout {
+        readonly property real spacing: root.over > 0 && root.gaps > 0 ? Math.max(root.minGap, Math.floor(root.gap - root.over / root.gaps)) : root.gap
+
         anchors.fill: parent
-        anchors.topMargin: Tokens.border.thickness + Tokens.bar.padding
-        anchors.bottomMargin: Tokens.border.thickness + Tokens.bar.padding
-        spacing: root.over > 0 && root.gaps > 0 ? Math.max(root.minGap, Math.floor(root.gap - root.over / root.gaps)) : root.gap
+        anchors.topMargin: root.horizontal ? 0 : Tokens.border.thickness + Tokens.bar.padding
+        anchors.bottomMargin: root.horizontal ? 0 : Tokens.border.thickness + Tokens.bar.padding
+        anchors.leftMargin: root.horizontal ? Tokens.border.thickness + Tokens.bar.padding : 0
+        anchors.rightMargin: root.horizontal ? Tokens.border.thickness + Tokens.bar.padding : 0
+        flow: root.horizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rows: root.horizontal ? 1 : -1
+        columns: root.horizontal ? -1 : 1
+        rowSpacing: spacing
+        columnSpacing: spacing
 
         Repeater {
             id: entries
@@ -108,22 +122,27 @@ Item {
 
                 required property string modelData
 
-                Layout.alignment: Qt.AlignHCenter
+                Layout.alignment: root.horizontal ? Qt.AlignVCenter : Qt.AlignHCenter
                 readonly property bool fills: modelData === "spacer" ? !root.legendFills : modelData === "activeWindow"
 
                 // an idle spacer is dropped, so it adds no gap either
                 readonly property bool fitted: (item?.shown ?? true) && (modelData !== "spacer" || fills)
-                readonly property real length: item?.implicitHeight ?? 0
-                readonly property real looseLength: item?.looseHeight ?? length
+                readonly property real length: (root.horizontal ? item?.implicitWidth : item?.implicitHeight) ?? 0
+                readonly property real looseLength: (root.horizontal ? item?.looseWidth : item?.looseHeight) ?? length
+                readonly property real across: (root.horizontal ? item?.implicitHeight : item?.implicitWidth) ?? 0
                 // on the wide bar the active window's two-line legend needs
                 // its full height: it is reserved, never squeezed into the
                 // plates beside it
                 readonly property real reserve: fills && root.wide && modelData === "activeWindow" ? length : 0
 
-                Layout.fillHeight: fills
-                Layout.minimumHeight: reserve
-                Layout.preferredWidth: item?.implicitWidth ?? 0
-                Layout.preferredHeight: modelData === "spacer" ? -1 : length
+                // (lying along the bar, the spacer spans it across too, so
+                // its hover covers the empty bar)
+                Layout.fillHeight: root.horizontal ? modelData === "spacer" : fills
+                Layout.fillWidth: root.horizontal && fills
+                Layout.minimumHeight: root.horizontal ? -1 : reserve
+                Layout.minimumWidth: root.horizontal ? reserve : -1
+                Layout.preferredWidth: root.horizontal ? (modelData === "spacer" ? -1 : length) : across
+                Layout.preferredHeight: root.horizontal ? across : (modelData === "spacer" ? -1 : length)
                 visible: fitted
 
                 Binding {
@@ -134,7 +153,21 @@ Item {
                 }
 
                 Binding {
-                    when: entry.modelData === "power" && root.height > 0
+                    when: entry.item?.horizontal !== undefined
+                    target: entry.item
+                    property: "horizontal"
+                    value: root.horizontal
+                }
+
+                Binding {
+                    when: entry.item?.side !== undefined
+                    target: entry.item
+                    property: "side"
+                    value: root.side
+                }
+
+                Binding {
+                    when: entry.modelData === "power" && root.room > 0
                     target: entry.item
                     property: "maxLength"
                     value: root.lengthFor(entry)

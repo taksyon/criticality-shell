@@ -48,6 +48,11 @@ Item {
 
     required property real leftEdge
     required property real thickness
+    // The bar is on this edge (bar.side): the hover strip lies along its
+    // inner edge, which the pointer crosses on its way to the bar's items,
+    // so it opens only once the pointer rests there (`dwell` ms).
+    property bool underBar: false
+    readonly property int dwell: 350
 
     property bool isOpen: false
     // opened to stay (shortcut, IPC, a click on the slot, a drag, or typed
@@ -66,7 +71,26 @@ Item {
     // the plate away rather than scrolling (the window's TouchSwipe)
     readonly property bool listAtTop: root.commanding || list.atYBeginning
     // the pointer on the bottom edge under it (launcher.showOnHover)
-    readonly property bool edgeHovered: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
+    readonly property bool edgeTouched: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
+    // ...at once, or after the dwell under the bar
+    property bool edgeHovered: false
+    onEdgeTouchedChanged: {
+        if (!edgeTouched) {
+            dwellTimer.stop();
+            edgeHovered = false;
+        } else if (underBar) {
+            dwellTimer.restart();
+        } else {
+            edgeHovered = true;
+        }
+    }
+
+    Timer {
+        id: dwellTimer
+
+        interval: root.dwell
+        onTriggered: root.edgeHovered = root.edgeTouched
+    }
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness

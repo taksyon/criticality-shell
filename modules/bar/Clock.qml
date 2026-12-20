@@ -10,7 +10,11 @@ import qs.components
 // window, then the date as engraved legends. Hover for the calendar. On a
 // wide bar (`wide` from the bar) it lies on its side: HH:MM on one line,
 // seconds beside, and the date as one legend ("FRI 18 DEC"); a click opens
-// the calendar there, as on the bar's other wide entries.
+// the calendar there, as on the bar's other wide entries. Along the top or
+// bottom of the screen (`horizontal`) it is one line: HH:MM and the seconds
+// behind their glass, as tall as the bar leaves room for, and the date
+// beside it as one legend, dropped first when the bar is short of length;
+// hover opens the calendar as on the usual bar.
 Item {
     id: root
 
@@ -21,23 +25,33 @@ Item {
     // has it); looseHeight is the height with it, whichever way tight is
     property bool tight: false
     property bool wide: false
+    property bool horizontal: false
     readonly property bool dated: Config.bar.clock.showDate && !tight
-    readonly property real looseHeight: glass.height + (Config.bar.clock.showDate ? (wide ? wideDate.implicitHeight : date.implicitHeight) + column.spacing : 0) + Tokens.s(8) * 2
+    // lying along the bar: the digits' height, from the plate's
+    readonly property real rowDigits: Math.max(Tokens.s(12), Tokens.bar.inner - Tokens.s(4) * 2 - Tokens.s(3) * 2)
+    // (lying along the bar its length with the date, as looseHeight is)
+    readonly property real looseWidth: glass.width + (Config.bar.clock.showDate ? rowDate.implicitWidth + column.columnSpacing : 0) + Tokens.s(8) * 2
+    readonly property real looseHeight: glass.height + (Config.bar.clock.showDate ? (wide ? wideDate.implicitHeight : date.implicitHeight) + column.rowSpacing : 0) + Tokens.s(8) * 2
 
-    implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + Tokens.s(8) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(8) * 2 : Tokens.bar.inner
+    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + Tokens.s(8) * 2
 
     Plate {
         anchors.fill: parent
         ticks: true
     }
 
-    Column {
+    // the glass over the date, or (lying along the bar) beside it
+    Grid {
         id: column
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Tokens.s(8)
-        spacing: 2
+        x: root.horizontal ? Tokens.s(8) : (parent.width - width) / 2
+        y: root.horizontal ? (parent.height - height) / 2 : Tokens.s(8)
+        columns: root.horizontal ? 2 : 1
+        rowSpacing: 2
+        columnSpacing: Tokens.s(8)
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
 
         // the digits, lit behind their own glass. They tick, so the glass
         // is drawn by a small window of its own (see Lift): a second going
@@ -45,20 +59,55 @@ Item {
         Lift {
             id: glass
 
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.bar.inner - Tokens.s(5) * 2
+            // (lying along the bar, as long as its line at full height: from
+            // the measures below, as its own size would chase the glass's)
+            width: root.horizontal ? rowHhmmFull.implicitWidth + (Config.bar.clock.showSeconds ? Tokens.s(3) + rowSecsFull.implicitWidth : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(3) + Tokens.s(24)) + Tokens.s(4) * 2 + 2 : Tokens.bar.inner - Tokens.s(5) * 2
             height: implicitHeight
             active: true
             face: Component {
                 Display {
-                    padX: 2
-                    padY: Tokens.s(5)
+                    padX: root.horizontal ? Tokens.s(4) : 2
+                    padY: root.horizontal ? Tokens.s(3) : Tokens.s(5)
                     cut: Tokens.s(3)
+
+                    // lying along the bar: one line at the height there is
+                    Row {
+                        visible: root.horizontal
+                        height: visible ? implicitHeight : 0
+                        spacing: Tokens.s(3)
+
+                        SevenSegment {
+                            id: rowHhmm
+
+                            height: root.rowDigits
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88:88" : Time.hours + ":" + Time.minutes
+                            color: Colours.displayAccent
+                            glow: Tokens.sf(7) * root.rowDigits / Tokens.s(27)
+                        }
+                        SevenSegment {
+                            visible: Config.bar.clock.showSeconds
+                            anchors.bottom: rowHhmm.bottom
+                            height: Math.round(root.rowDigits * 0.6)
+                            width: implicitWidth
+                            text: Alarms.lampTest ? "88" : Time.seconds
+                            color: Colours.displayHazard
+                            glow: Tokens.sf(5) * root.rowDigits / Tokens.s(27)
+                        }
+                        FitTxt {
+                            visible: !Config.bar.clock.twentyFourHour
+                            anchors.bottom: rowHhmm.bottom
+                            text: Time.amPm
+                            label: true
+                            color: Colours.displayHazard
+                            room: Tokens.s(24)
+                        }
+                    }
 
                     // wide: one line, the digits scaled down to fit across
                     // (out of the glass's measure while hidden: it sizes to its children)
                     Row {
-                        visible: root.wide
+                        visible: root.wide && !root.horizontal
                         height: visible ? implicitHeight : 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: Tokens.s(3)
@@ -97,7 +146,7 @@ Item {
                         }
                     }
                     Column {
-                        visible: !root.wide
+                        visible: !root.wide && !root.horizontal
                         height: visible ? implicitHeight : 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 2
@@ -140,12 +189,23 @@ Item {
             }
         }
 
+        // lying along the bar: the date as one legend beside the glass
+        FitTxt {
+            id: rowDate
+
+            visible: root.dated && root.horizontal
+            text: Time.format("ddd dd MMM").toUpperCase()
+            label: true
+            tracking: 1.5
+            color: Colours.bright
+            room: Tokens.s(120)
+        }
+
         Column {
             id: wideDate
 
             visible: root.dated && root.wide
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: column.spacing
+            spacing: column.rowSpacing
 
             Item {
                 width: 1
@@ -163,9 +223,8 @@ Item {
         Column {
             id: date
 
-            visible: root.dated && !root.wide
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: column.spacing
+            visible: root.dated && !root.wide && !root.horizontal
+            spacing: column.rowSpacing
 
             Item {
                 width: 1
@@ -201,6 +260,22 @@ Item {
                 tracking: 1.5
             }
         }
+    }
+
+    // the line's measures lying along the bar (never drawn)
+    SevenSegment {
+        id: rowHhmmFull
+
+        visible: false
+        height: root.rowDigits
+        text: "88:88"
+    }
+    SevenSegment {
+        id: rowSecsFull
+
+        visible: false
+        height: Math.round(root.rowDigits * 0.6)
+        text: "88"
     }
 
     // the wide line's measures at full height (never drawn)

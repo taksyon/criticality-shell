@@ -11,7 +11,8 @@ import qs.components
 // dashes. Hidden where nothing can be read at all. Not on the bar unless
 // "output" is put in bar.entries: the battery's panel (power supply) has
 // the same reading, and this is for a machine without a battery lamp.
-// Hover for that panel; click to pin it.
+// Hover for that panel; click to pin it. Along the top or bottom of the
+// screen (`horizontal`) the unit stands beside the reading.
 Item {
     id: root
 
@@ -20,24 +21,28 @@ Item {
     readonly property bool shown: Generator.available
 
     readonly property bool charge: !Generator.reading && Generator.charging && Generator.chargeWatts > 0
+    property bool horizontal: false
 
-    implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + Tokens.s(6) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(6) * 2 : Tokens.bar.inner
+    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + Tokens.s(6) * 2
 
     Plate {
         anchors.fill: parent
     }
 
-    Column {
+    // a column, or (lying along the bar) a row
+    Grid {
         id: column
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Tokens.s(6)
+        x: root.horizontal ? Tokens.s(6) : (parent.width - width) / 2
+        y: root.horizontal ? (parent.height - height) / 2 : Tokens.s(6)
+        columns: root.horizontal ? 2 : 1
         spacing: Tokens.s(3)
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
 
         Display {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.bar.inner - Tokens.s(5) * 2
+            width: root.horizontal ? Tokens.s(52) : Tokens.bar.inner - Tokens.s(5) * 2
             padX: 2
             padY: Tokens.s(4)
             cut: Tokens.s(3)
@@ -52,7 +57,6 @@ Item {
             }
         }
         FitTxt {
-            anchors.horizontalCenter: parent.horizontalCenter
             text: Generator.reading ? "MWe" : root.charge ? "CHG" : "GRID"
             label: true
             // the unit keeps its case

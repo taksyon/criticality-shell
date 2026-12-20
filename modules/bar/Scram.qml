@@ -13,6 +13,8 @@ import qs.components
 // panel drops it again. With the guard up, holding the button down (a ring
 // fills round it) asks "are you sure?", and YES trips the plant: a short
 // alarm, the containment doors, then the machine goes down (Session.scram).
+// Along the top or bottom of the screen (`horizontal`) it is sized to the
+// bar's height instead, guard room and all.
 Item {
     id: root
 
@@ -32,8 +34,13 @@ Item {
     // shape: on a bar out of length (large text, a wide bar on a short
     // screen) it is drawn smaller, and never past the bottom of the screen.
     property real maxLength: Infinity
+    property bool horizontal: false
     readonly property real looseHeight: Math.round(Tokens.bar.inner * 1.28)
-    readonly property real w: Math.max(Tokens.s(28), Math.min(Tokens.bar.inner, Math.floor(maxLength / 1.28)))
+    // (lying along the bar its length is only its width: the height is what
+    // holds it)
+    // (it takes the bar's whole height, past the plates' margins, as the
+    // core does)
+    readonly property real w: horizontal ? Math.max(Tokens.s(20), Math.min(Math.floor((Tokens.bar.width - Tokens.s(4)) / 1.28), maxLength)) : Math.max(Tokens.s(28), Math.min(Tokens.bar.inner, Math.floor(maxLength / 1.28)))
     // room above the plate for the lifted guard
     readonly property real headroom: Math.round(w * 0.28)
 

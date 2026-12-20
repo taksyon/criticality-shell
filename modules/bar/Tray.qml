@@ -13,7 +13,9 @@ import qs.components
 // items) opens the item's menu as a pinned popout, middle click is the
 // secondary action, and the wheel scrolls. Items named in bar.tray.hidden
 // (by a part of their id or title) are left out: an applet whose job a
-// panel on the bar already does can keep running without its icon.
+// panel on the bar already does can keep running without its icon. Along
+// the top or bottom of the screen (`horizontal`) the icons run in one row,
+// as tall as the bar leaves room for.
 Item {
     id: root
 
@@ -28,16 +30,17 @@ Item {
     // second row once one row would make them too small to hit. There
     // hovering the tray leaves an open panel be (see Bar.qml).
     property bool wide: false
+    property bool horizontal: false
     readonly property real room: Tokens.bar.inner - Tokens.s(5) * 2
     readonly property int gap: wide ? Tokens.s(3) : Tokens.s(6)
     function fit(perRow: int): real {
         return Math.min(Tokens.s(26), Math.floor((room - gap * (perRow - 1)) / perRow));
     }
-    readonly property int columns: !wide ? 1 : fit(items.length) >= Tokens.s(18) ? Math.max(1, items.length) : Math.max(1, Math.ceil(items.length / 2))
-    readonly property real cell: wide ? fit(columns) : Tokens.s(26)
+    readonly property int columns: horizontal ? Math.max(1, items.length) : !wide ? 1 : fit(items.length) >= Tokens.s(18) ? Math.max(1, items.length) : Math.max(1, Math.ceil(items.length / 2))
+    readonly property real cell: horizontal ? Math.min(Tokens.s(26), Tokens.bar.inner - Tokens.s(4) * 2) : wide ? fit(columns) : Tokens.s(26)
 
-    implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + (wide ? Tokens.s(5) : Tokens.s(7)) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(5) * 2 : Tokens.bar.inner
+    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + (wide ? Tokens.s(5) : Tokens.s(7)) * 2
 
     function anchorFor(name: string): Item {
         return null;

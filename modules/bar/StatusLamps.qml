@@ -44,6 +44,10 @@ import qs.components
 //                critical one; a struck-out bell while silenced. Hover
 //                for the latest few, click for the event log (the hover
 //                panel goes), right-click to silence
+// Along the top or bottom of the screen (`horizontal`) the lamps run in one
+// row of squares as tall as the bar leaves room for, the battery lying at
+// the end of it with its percentage beside it; hover opens the panels as
+// on the usual bar.
 Item {
     id: root
 
@@ -83,14 +87,17 @@ Item {
     // lamp's panel opens on a click, not on hover (see Bar.qml), and the
     // click's own action moves to the middle or right button.
     property bool wide: false
+    property bool horizontal: false
     readonly property int columns: wide ? 2 : 1
     readonly property int cellGap: Tokens.s(3)
-    readonly property real lampWidth: columns === 2 ? Math.floor((Tokens.bar.inner - cellGap * 3) / 2) : Tokens.bar.inner - cellGap * 2
+    // lying along the bar: a square as tall as the plate leaves room for
+    readonly property real rowSide: Tokens.bar.inner - Tokens.s(4) * 2
+    readonly property real lampWidth: horizontal ? rowSide : columns === 2 ? Math.floor((Tokens.bar.inner - cellGap * 3) / 2) : Tokens.bar.inner - cellGap * 2
     // on a wide bar each lamp is a square, centred in its column: as wide
     // as the column, capped so a very wide bar leaves room for the SCRAM
     // below
-    readonly property real lampHeight: wide ? Math.min(lampWidth, Tokens.s(38)) : Tokens.s(28)
-    readonly property real lampSide: wide ? lampHeight : lampWidth
+    readonly property real lampHeight: horizontal ? rowSide : wide ? Math.min(lampWidth, Tokens.s(38)) : Tokens.s(28)
+    readonly property real lampSide: wide || horizontal ? lampHeight : lampWidth
     readonly property int lampIcon: Math.round(17 * lampHeight / Tokens.s(28))
     // which fixed lamps are fitted, in order; each takes the next slot
     readonly property list<bool> fitted: [alarmsOn, capsOn, numOn, layerOn, kbOn, audioOn || micOn, netOn, vpnOn, btOn, notifsOn, updatesOn, drivesOn]
@@ -104,6 +111,8 @@ Item {
         return n;
     }
     function cellX(slot: int): real {
+        if (horizontal)
+            return slot * (lampWidth + cellGap);
         if (columns === 1)
             return 0;
         // the odd one out at the end sits centred
@@ -112,6 +121,8 @@ Item {
         return (slot % 2) * (lampWidth + cellGap);
     }
     function cellY(slot: int): real {
+        if (horizontal)
+            return 0;
         return Math.floor(slot / columns) * (lampHeight + cellGap);
     }
     // a panel: on hover on the usual bar, by a click on a wide one
@@ -122,10 +133,15 @@ Item {
     // any lamp at all over the rod (the grid of none is left out, gap and all)
     readonly property bool anyLamp: lampCount > 0
 
-    implicitWidth: Tokens.bar.inner
-    implicitHeight: column.implicitHeight + Tokens.s(5) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(4) * 2 : Tokens.bar.inner
+    implicitHeight: horizontal ? Tokens.bar.inner : column.implicitHeight + Tokens.s(5) * 2
 
     Behavior on implicitHeight {
+        enabled: !root.horizontal
+        Anim { duration: Tokens.anim.fast }
+    }
+    Behavior on implicitWidth {
+        enabled: root.horizontal
         Anim { duration: Tokens.anim.fast }
     }
 
@@ -137,24 +153,26 @@ Item {
         anchors.fill: parent
     }
 
-    Column {
+    // the lamps over the battery, or (lying along the bar) beside it
+    Grid {
         id: column
 
         // held by its foot: when a lamp is fitted the block grows upward
         // (the bar's slack is above it), so the lamps under the new one
         // stay where they are and the ones over it ride up
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Tokens.s(5)
+        x: root.horizontal ? Tokens.s(4) : (parent.width - width) / 2
+        y: root.horizontal ? (parent.height - height) / 2 : parent.height - height - Tokens.s(5)
+        columns: root.horizontal ? 2 : 1
         spacing: Tokens.s(3)
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
 
         // laid out by hand (slotOf/cellX/cellY): a Grid can't centre an
         // odd last lamp
         Item {
-            anchors.horizontalCenter: parent.horizontalCenter
             visible: root.anyLamp
-            width: root.columns === 2 ? root.lampWidth * 2 + root.cellGap : root.lampWidth
-            height: Math.ceil(root.lampCount / root.columns) * (root.lampHeight + root.cellGap) - root.cellGap
+            width: root.horizontal ? root.lampCount * (root.lampWidth + root.cellGap) - root.cellGap : root.columns === 2 ? root.lampWidth * 2 + root.cellGap : root.lampWidth
+            height: root.horizontal ? root.lampHeight : Math.ceil(root.lampCount / root.columns) * (root.lampHeight + root.cellGap) - root.cellGap
 
             GridLamp {
                 id: alarmLamp
@@ -428,8 +446,9 @@ Item {
         BatteryRod {
             id: battery
 
-            anchors.horizontalCenter: parent.horizontalCenter
             horizontal: root.wide
+            inline: root.horizontal
+            across: root.rowSide
             visible: root.batteryOn
             onClicked: if (root.wide)
                 root.popouts.openPinned("battery", battery)

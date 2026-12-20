@@ -22,6 +22,12 @@ import qs.components
 // the bar's other wide entries, the panel opens on a click, not on hover.
 // A name that would lose more than seven letters to the cut stands up the
 // bar there too, as on the narrow one (hover for the panel).
+//
+// Along the top or bottom of the screen (`horizontal`) it always lies
+// flat, centred in the free length: the rule, the name, and the title
+// after it on the same line, cut to the room there is (never more than
+// three times bar.activeWindow.maxLength). Hover for the panel, as on the
+// usual bar.
 Item {
     id: root
 
@@ -30,6 +36,7 @@ Item {
     readonly property string popoutName: "window"
     readonly property bool shown: Hypr.available
     property bool wide: false
+    property bool horizontal: false
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
     readonly property string appClass: String(window?.lastIpcObject?.class ?? "")
@@ -52,7 +59,7 @@ Item {
     readonly property int flatCut: 7
     readonly property real flatRoom: width - Tokens.s(6) * 2 - 2 - Tokens.s(6)
     readonly property int lettersCut: appName.length > 0 && flatMeasure.advanceWidth > flatRoom ? Math.ceil((flatMeasure.advanceWidth - flatRoom) / (flatMeasure.advanceWidth / appName.length)) + 1 : 0
-    readonly property bool flat: wide && (empty || lettersCut <= flatCut)
+    readonly property bool flat: horizontal || (wide && (empty || lettersCut <= flatCut))
 
     TextMetrics {
         id: flatMeasure
@@ -77,12 +84,12 @@ Item {
 
     implicitWidth: Tokens.bar.inner
     // wide: room for both lines at any text size
-    implicitHeight: wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
+    implicitHeight: horizontal ? Tokens.bar.inner : wide ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Tokens.s(40)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)
     HoverHandler {
-        onHoveredChanged: if (hovered && (root.flat || !legendHover.hovered))
+        onHoveredChanged: if (hovered && (root.horizontal ? !rowHover.hovered : (root.flat || !legendHover.hovered)))
             root.popouts.hoverOpen("", null)
     }
 
@@ -90,7 +97,7 @@ Item {
     Item {
         id: flat
 
-        visible: root.flat
+        visible: root.flat && !root.horizontal
         anchors.verticalCenter: parent.verticalCenter
         x: Tokens.s(6)
         width: root.width - x * 2
@@ -133,8 +140,67 @@ Item {
         }
     }
 
+    // lying along the bar: "| NAME  title" on one line, centred
+    Item {
+        id: row
+
+        readonly property real room: Math.min(root.width - Tokens.s(6) * 2, Tokens.s(Config.bar.activeWindow.maxLength) * 3)
+        readonly property real natural: 2 + Tokens.s(6) + rowName.implicitWidth + (rowTitle.visible ? Tokens.s(10) + rowTitle.implicitWidth : 0)
+
+        visible: root.horizontal
+        anchors.centerIn: parent
+        width: Math.max(0, Math.min(room, natural))
+        height: Math.max(Tokens.s(10), rowName.implicitHeight)
+
+        HoverHandler {
+            id: rowHover
+
+            enabled: root.horizontal
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen(root.empty ? "" : root.popoutName, row)
+        }
+
+        Rectangle {
+            id: rowRule
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: 2
+            height: Math.max(Tokens.s(10), rowName.implicitHeight - Tokens.s(4))
+            color: root.empty ? Colours.surface2 : Colours.coolant
+        }
+        Txt {
+            id: rowName
+
+            anchors.left: rowRule.right
+            anchors.leftMargin: Tokens.s(6)
+            anchors.verticalCenter: parent.verticalCenter
+            // the name before the title: it gives up only what the rule
+            // and the room leave it
+            width: Math.min(implicitWidth, row.width - x)
+            elide: Text.ElideRight
+            text: root.empty ? "NO LOAD" : root.appName
+            color: root.empty ? Colours.engraving : Colours.coolant
+            font.pixelSize: root.empty ? Tokens.font.tiny : Tokens.font.small
+            font.weight: Font.Bold
+            font.letterSpacing: Tokens.font.tracking
+        }
+        Txt {
+            id: rowTitle
+
+            visible: !root.empty && !!root.window?.title && root.window.title.toUpperCase() !== root.appName
+            anchors.left: rowName.right
+            anchors.leftMargin: Tokens.s(10)
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            elide: Text.ElideRight
+            text: root.window?.title ?? ""
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.tiny
+        }
+    }
+
     TapHandler {
-        enabled: root.flat && !root.empty
+        enabled: root.flat && !root.horizontal && !root.empty
         cursorShape: Qt.PointingHandCursor
         onTapped: if (root.popouts.current === root.popoutName)
             root.popouts.close(true)

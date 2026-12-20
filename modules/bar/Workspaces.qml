@@ -31,6 +31,11 @@ import qs.components
 // current on a circuit board, from the old cell round the outside of the
 // hexes between and into its place by the new one, drawing in behind itself
 // until it is just the rail again.
+// Along the top or bottom of the screen (`horizontal`, bar.side) the cells
+// run in one row, shrunk to the bar's height, with the special ones after
+// them; the rail lies along the bar's outer edge of the row (above the
+// cells on a top bar, below on a bottom one) and makes the same stepped,
+// glitchy stretch along it. The specials' drawer slides out to the right.
 Item {
     id: root
 
@@ -70,17 +75,29 @@ Item {
     }
 
     property bool wide: false
+    // lying along the top or bottom of the screen, and which
+    property bool horizontal: false
+    property string side: "left"
     readonly property int cellGap: wide ? Tokens.s(5) : 1
     // two abreast, clear of the rail at the plate's edge and between them
     // capped like the lamps, so a very wide bar leaves the SCRAM room
-    readonly property int cellSize: wide ? Math.max(Tokens.s(34), Math.min(Tokens.s(52), Math.floor((Tokens.bar.inner - Tokens.s(6) * 2 - cellGap) / 2))) : Tokens.s(34)
+    readonly property int cellSize: horizontal ? Math.max(Tokens.s(18), Tokens.bar.inner - Tokens.s(8)) : wide ? Math.max(Tokens.s(34), Math.min(Tokens.s(52), Math.floor((Tokens.bar.inner - Tokens.s(6) * 2 - cellGap) / 2))) : Tokens.s(34)
     readonly property int perRow: wide ? 2 : 1
     readonly property real gridWidth: perRow * cellSize + (perRow - 1) * cellGap
+    // a horizontal row of n cells, end to end
+    function rowLength(n: int): real {
+        return n > 0 ? n * cellSize + (n - 1) * cellGap : 0;
+    }
+    // horizontal: where the row stands across the plate, clear of the rail
+    // on the outer edge
+    readonly property real rowY: side === "bottom" ? Tokens.s(2) : Tokens.bar.inner - cellSize - Tokens.s(2)
     function gridHeight(n: int): real {
         const rows = Math.ceil(n / perRow);
         return rows > 0 ? rows * cellSize + (rows - 1) * cellGap : 0;
     }
     function cellX(i: int, n: int): real {
+        if (horizontal)
+            return i * (cellSize + cellGap);
         if (perRow === 1)
             return 0;
         if (i === n - 1 && n % 2 === 1)
@@ -88,6 +105,8 @@ Item {
         return (i % 2) * (cellSize + cellGap);
     }
     function cellY(i: int): real {
+        if (horizontal)
+            return 0;
         return Math.floor(i / perRow) * (cellSize + cellGap);
     }
     readonly property int activeIndex: ids.indexOf(activeId)
@@ -96,7 +115,8 @@ Item {
     readonly property bool drawerWanted: specials.length > 0 && (!Config.bar.workspaces.tuckSpecials || !!special)
     property real drawer: 0
     // the drawer's full height: the hairline, then the cells
-    readonly property real liveDrawerHeight: specialColumn.height + Tokens.s(11)
+    // (lying along the bar, its length out to the right)
+    readonly property real liveDrawerHeight: (horizontal ? specialColumn.width : specialColumn.height) + Tokens.s(11)
     // ...held while the drawer slides in: leaving a special workspace can
     // change the cells at the same moment (an empty one is forgotten, the
     // spare comes back), and the drawer would jump mid-slide
@@ -139,18 +159,29 @@ Item {
     }
 
     // the numbered cells, eased when their count changes
-    property real baseHeight: column.height + Tokens.s(6) + Tokens.s(4)
+    // (lying along the bar, along it: the row's length)
+    property real baseHeight: (horizontal ? column.width : column.height) + Tokens.s(6) + Tokens.s(4)
 
     Behavior on baseHeight {
         Anim {}
     }
 
-    implicitWidth: Tokens.bar.inner
-    implicitHeight: baseHeight + drawerHeight * drawer
+    implicitWidth: horizontal ? baseHeight + drawerHeight * drawer : Tokens.bar.inner
+    implicitHeight: horizontal ? Tokens.bar.inner : baseHeight + drawerHeight * drawer
 
+    // (lying along the bar the plate's red tab stands at its left end: across
+    // the top it would run beside the rail)
     Plate {
         anchors.fill: parent
-        accent: Colours.accent
+        accent: root.horizontal ? "transparent" : Colours.accent
+    }
+    Rectangle {
+        visible: root.horizontal
+        x: 1
+        y: 1
+        width: 2
+        height: parent.height - Tokens.s(5) - 2
+        color: Colours.accent
     }
 
     // the indicator rail
@@ -161,9 +192,11 @@ Item {
         property real railBottom: 0
         // where the special cell sits with the drawer out, so the rail
         // heads there while the drawer is still opening
-        readonly property real targetTop: root.inSpecial ? drawerBox.y + Tokens.s(11) + root.cellY(root.specialIndex) + Tokens.s(4) : column.y + root.cellY(root.activeIndex) + Tokens.s(4)
+        // (lying along the bar, "top" and "bottom" are its left and right
+        // ends, and x is across the bar: the rail is the same either way)
+        readonly property real targetTop: root.horizontal ? (root.inSpecial ? drawerBox.x + Tokens.s(11) + root.cellX(root.specialIndex, root.specials.length) + Tokens.s(4) : column.x + root.cellX(root.activeIndex, root.ids.length) + Tokens.s(4)) : root.inSpecial ? drawerBox.y + Tokens.s(11) + root.cellY(root.specialIndex) + Tokens.s(4) : column.y + root.cellY(root.activeIndex) + Tokens.s(4)
         // on a wide bar, at the left of the active cell's column
-        readonly property real targetX: !root.wide ? 2 : column.x - Tokens.s(4) + (root.inSpecial ? root.cellX(root.specialIndex, root.specials.length) : root.cellX(root.activeIndex, root.ids.length))
+        readonly property real targetX: root.horizontal ? (root.side === "bottom" ? column.y + root.cellSize + Tokens.s(2) - 2 : column.y - Tokens.s(2)) : !root.wide ? 2 : column.x - Tokens.s(4) + (root.inSpecial ? root.cellX(root.specialIndex, root.specials.length) : root.cellX(root.activeIndex, root.ids.length))
 
         // the rail is drawn on a coarse grid, so it jumps rather than glides
         // (counted from where it's going, so it comes to rest on the cell
@@ -179,10 +212,11 @@ Item {
         visible: (root.inSpecial || (root.activeIndex >= 0 && !root.special)) && !spark.running
         // where it was last placed: a switch moves x and the top a frame
         // apart, and the rail mustn't show at the new x and the old height
-        x: fromX
-        y: shownTop
-        width: 2
-        height: shownBottom - shownTop
+        // (lying along the bar it runs along x, at a height that stays)
+        x: root.horizontal ? shownTop : fromX
+        y: root.horizontal ? targetX : shownTop
+        width: root.horizontal ? shownBottom - shownTop : 2
+        height: root.horizontal ? 2 : shownBottom - shownTop
         // takes its colour from where it's going: the jump is part of the
         // glitch
         color: root.railTone
@@ -601,31 +635,41 @@ Item {
 
     // the rail's glitches: a displaced teal echo of it, and a stray block
     // of signal left somewhere along the path
+    // (lying along the bar, the same turned: along x, beside it in y)
     Rectangle {
+        readonly property real off: rail.noise2 > 0.5 ? 2 : -2
+        readonly property real along: rail.shownTop + Math.round((rail.noise - 0.5) * 4) * rail.step
+        readonly property real length: Math.max(2, (root.horizontal ? rail.width : rail.height) * (0.35 + rail.noise2 * 0.5))
+
         visible: rail.visible && rail.moving && rail.noise > 0.3
-        x: rail.x + (rail.noise2 > 0.5 ? 2 : -2)
-        y: rail.shownTop + Math.round((rail.noise - 0.5) * 4) * rail.step
-        width: 2
-        height: Math.max(2, rail.height * (0.35 + rail.noise2 * 0.5))
+        x: root.horizontal ? along : rail.x + off
+        y: root.horizontal ? rail.y + off : along
+        width: root.horizontal ? length : 2
+        height: root.horizontal ? 2 : length
         color: Colours.alpha(root.inSpecial ? Qt.lighter(root.railTone, 1.35) : Colours.coolant, 0.75)
     }
     Rectangle {
+        readonly property real off: rail.noise > 0.6 ? 2 : 0
+        readonly property real thick: rail.noise > 0.6 ? 6 : 2
+        readonly property real along: Math.round((rail.shownTop + (rail.noise - 0.5) * 3 * root.cellSize) / rail.step) * rail.step
+
         visible: rail.visible && rail.moving && rail.noise2 < 0.45
-        x: rail.x - (rail.noise > 0.6 ? 2 : 0)
-        y: Math.round((rail.shownTop + (rail.noise - 0.5) * 3 * root.cellSize) / rail.step) * rail.step
-        width: rail.noise > 0.6 ? 6 : 2
-        height: rail.step
+        x: root.horizontal ? along : rail.x - off
+        y: root.horizontal ? rail.y - off : along
+        width: root.horizontal ? rail.step : thick
+        height: root.horizontal ? thick : rail.step
         color: Colours.alpha(root.railTone, 0.6)
     }
 
     // laid out by hand (cellX/cellY): a Grid can't centre an odd last cell
+    // (lying along the bar: one row, from the plate's left end)
     Item {
         id: column
 
-        y: Tokens.s(6)
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: root.gridWidth
-        height: root.gridHeight(root.ids.length)
+        x: root.horizontal ? Tokens.s(6) : (parent.width - width) / 2
+        y: root.horizontal ? root.rowY : Tokens.s(6)
+        width: root.horizontal ? root.rowLength(root.ids.length) : root.gridWidth
+        height: root.horizontal ? root.cellSize : root.gridHeight(root.ids.length)
 
                 Repeater {
                     model: root.ids
@@ -646,37 +690,40 @@ Item {
 
             // the drawer: what's out of it shows, the rest is still inside the
             // plate above
+            // (lying along the bar it comes out to the right of the row)
             Item {
                 id: drawerBox
 
-                y: column.y + column.height
-                width: parent.width
-                height: root.drawerHeight * root.drawer
+                x: root.horizontal ? column.x + column.width : 0
+                y: root.horizontal ? 0 : column.y + column.height
+                width: root.horizontal ? root.drawerHeight * root.drawer : parent.width
+                height: root.horizontal ? parent.height : root.drawerHeight * root.drawer
                 clip: true
                 visible: root.drawer > 0
 
                 Item {
                     // the drawer's contents, pulled out from under the numbered cells
-                    y: -root.drawerHeight * (1 - root.drawer)
-                    width: parent.width
-                    height: root.drawerHeight
+                    x: root.horizontal ? -root.drawerHeight * (1 - root.drawer) : 0
+                    y: root.horizontal ? 0 : -root.drawerHeight * (1 - root.drawer)
+                    width: root.horizontal ? root.drawerHeight : parent.width
+                    height: root.horizontal ? parent.height : root.drawerHeight
 
                     // a hairline between the numbered cells and the special ones
                     Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: Tokens.s(5)
-                        width: root.cellSize - Tokens.s(5) * 2
-                        height: 1
+                        x: root.horizontal ? Tokens.s(5) : (parent.width - width) / 2
+                        y: root.horizontal ? column.y + Tokens.s(5) : Tokens.s(5)
+                        width: root.horizontal ? 1 : root.cellSize - Tokens.s(5) * 2
+                        height: root.horizontal ? root.cellSize - Tokens.s(5) * 2 : 1
                         color: Colours.edgeStrong
                     }
 
                     Item {
                         id: specialColumn
 
-                        y: Tokens.s(11)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: root.gridWidth
-                        height: root.gridHeight(root.specials.length)
+                        x: root.horizontal ? Tokens.s(11) : (parent.width - width) / 2
+                        y: root.horizontal ? column.y : Tokens.s(11)
+                        width: root.horizontal ? root.rowLength(root.specials.length) : root.gridWidth
+                        height: root.horizontal ? root.cellSize : root.gridHeight(root.specials.length)
 
                 Repeater {
                     model: root.specials

@@ -709,6 +709,7 @@ PanelWindow {
         id: dash
 
         anchors.fill: parent
+        underBar: win.barSide === "top"
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -735,6 +736,7 @@ PanelWindow {
         id: launcher
 
         anchors.fill: parent
+        underBar: win.barSide === "bottom"
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -746,6 +748,7 @@ PanelWindow {
         id: controls
 
         anchors.fill: parent
+        underBar: win.barSide === "bottom"
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -758,6 +761,7 @@ PanelWindow {
         id: apps
 
         anchors.fill: parent
+        underBar: win.barSide === "bottom"
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
