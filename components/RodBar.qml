@@ -29,6 +29,9 @@ Item {
     property bool animate: true
 
     signal moved(real value)
+    // the wheel nudges it only while this holds (a drawer that came out
+    // under a pointer that was scrolling something else holds it off)
+    property bool wheelArmed: true
 
     implicitWidth: vertical ? Tokens.s(10) : Tokens.s(240)
     implicitHeight: vertical ? Tokens.s(120) : Tokens.s(10)
@@ -97,6 +100,8 @@ Item {
         property real owed: 0
 
         onWheel: w => {
+            if (!root.wheelArmed)
+                return;
             const n = Scroll.notches(wheelArea, w, false);
             if (n !== 0)
                 root.moved(Math.max(0, Math.min(1, root.value + n * root.step)));

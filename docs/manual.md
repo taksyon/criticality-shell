@@ -19,7 +19,7 @@ From top to bottom:
 | `spacer` | Pushes everything after it to the bottom. With `activeWindow` in the list, that entry takes the free space instead. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
-| `clock` | Seven-segment hours, minutes and seconds, with the date. | Shift calendar |
+| `clock` | Seven-segment hours, minutes and seconds, with the date (before the digits on a top or bottom bar). | Shift calendar |
 | `power` | The SCRAM button. Click to lift its glass guard and open the plant power panel; with the guard up, hold the red button 1 s to trip (it asks to confirm). Shutting down, from here or the panel, plays a short trip alarm and shuts the containment doors first. | Plant power control |
 
 On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
@@ -28,7 +28,9 @@ the active window's name and title right after them, the tray, lamps,
 clock and SCRAM at the end. Popouts drop down from a top bar and rise from
 a bottom one. The dashboard comes down from under a top bar. Under a bottom
 bar the launcher comes up in the bottom-left corner instead of the middle
-(put `launcher` first in `bar.entries` for a key beside it), the apparatus
+(put `launcher` first in `bar.entries` for a key beside it; along a top or
+bottom bar it has no slot or hover strip in the frame, so the key, its
+shortcut or the edge swipe bring it up), the apparatus
 rack has no plate of its own and is the launcher's APPARATUS tab (Super+A
 opens it there), and the control panel comes down from the top frame at
 the right. Hover strips that lie along the bar's inner edge open after a
@@ -345,7 +347,7 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "osd": {
     "enabled": true,
-    "showOnHover": true,        // touch the right edge to bring the gauges out
+    "showOnHover": true,        // rest on the right edge to bring the gauges out
     "hideDelay": 900,           // ms they stay out after the last change
     "brightness": true,         // a backlight gauge, where there is a backlight
     "backlight": ""             // a /sys/class/backlight device; "" takes the first
@@ -2070,8 +2072,12 @@ the screen backlight as rod tracks. Volume runs to 150%, the last third in
 amber. It comes out by itself on the focused screen whenever either level
 changes, whatever changed it (keys, a touchpad gesture, `wpctl`, another app),
 and goes back in `osd.hideDelay` after the last change. It stays out while
-the pointer is on it. Touch the right edge to bring it out by hand. Drag,
-click or scroll a rod to set it; click the volume readout to mute.
+the pointer is on it. Rest the pointer on the right edge a moment (about a
+third of a second) to bring it out by hand: windows keep their scrollbars
+there, so passing over it does nothing. Drag, click or scroll a rod to set
+it; click the volume readout to mute. The wheel works a rod only once the
+pointer has moved since the plate came out, so a scroll meant for the
+window under it never changes a level.
 
 The backlight is read from `/sys/class/backlight` and set with `brightnessctl`
 (through logind, so no udev rule is needed). External monitors over DDC

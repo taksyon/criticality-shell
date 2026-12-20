@@ -103,6 +103,9 @@ Item {
     // in the bottom-left corner (the apparatus rack's place) under a
     // bottom bar
     property bool atCorner: false
+    // no slot in the frame and no hover strip: along a top or bottom bar
+    // (the bar's launch key, the shortcut and the edge swipe bring it up)
+    property bool slotless: false
     // centred on the screen, not on the room right of the bar; kept clear
     // of the bar should the screen be too narrow for that
     readonly property real centreX: Math.round(atCorner ? leftEdge + gusset + Tokens.s(28) + bodyWidth / 2 : Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
@@ -809,7 +812,7 @@ Item {
         // zero-sized when off, so the input mask lets the edge through
         width: visible ? Math.max(Tokens.s(240), root.bodyWidth * 0.6) : 0
         height: visible ? root.thickness : 0
-        visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0
+        visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0 && !root.slotless
 
         HoverHandler {
             id: triggerHover
@@ -926,7 +929,7 @@ Item {
     Item {
         id: handle
 
-        readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0
+        readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0 && !root.slotless
         property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : 0.55
         readonly property real glow: on ? level : 0
 

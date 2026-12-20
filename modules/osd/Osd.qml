@@ -12,8 +12,11 @@ import qs.components
 // the rod-position indicators on a reactor console. It comes out by itself
 // when either level changes (keys, a gesture, another app), stays while the
 // pointer is on it, and goes back in a moment after the last change. Touch
-// the right edge to bring it out by hand; drag, click or scroll a rod to set
-// it, click the readout to mute.
+// the right edge to bring it out by hand (it waits for the pointer to rest
+// there a moment: windows keep their scrollbars on that edge); drag, click
+// or scroll a rod to set it, click the readout to mute. The wheel sets a
+// rod only once the pointer has moved since the plate came out, so a
+// scroll meant for the window it came out over never reaches the levels.
 Item {
     id: root
 
@@ -37,6 +40,17 @@ Item {
     readonly property real bodyHeight: gauges.implicitHeight + gap * 2
 
     readonly property bool showBrightness: Config.osd.brightness && Brightness.available
+
+    // how long the pointer rests on the edge before it comes out
+    readonly property int dwell: 350
+    // the wheel works the rods: only after the pointer has moved on the
+    // plate since it came out (where it stood when it came out, on screen)
+    property bool wheelArmed: false
+    property var outAt: null
+    onIsOpenChanged: {
+        wheelArmed = false;
+        outAt = null;
+    }
 
     function show(): void {
         if (!Config.osd.enabled)
@@ -142,12 +156,22 @@ Item {
             id: triggerHover
 
             onHoveredChanged: {
-                if (hovered)
-                    root.show();
-                else
+                if (hovered) {
+                    dwellTimer.restart();
+                } else {
+                    dwellTimer.stop();
                     hideTimer.restart();
+                }
             }
         }
+    }
+
+    Timer {
+        id: dwellTimer
+
+        interval: root.dwell
+        onTriggered: if (triggerHover.hovered)
+            root.show()
     }
 
     // the visible window of the drawer, just inside the right frame edge
@@ -164,6 +188,17 @@ Item {
         HoverHandler {
             id: plateHover
 
+            // Qt sends hover moves as the plate slides under a pointer
+            // standing still: on screen it hasn't moved, so it isn't armed
+            onPointChanged: {
+                if (root.wheelArmed || !hovered)
+                    return;
+                const p = point.scenePosition;
+                if (!root.outAt)
+                    root.outAt = Qt.point(p.x, p.y);
+                else if (Math.abs(p.x - root.outAt.x) + Math.abs(p.y - root.outAt.y) >= 3)
+                    root.wheelArmed = true;
+            }
             onHoveredChanged: {
                 if (hovered)
                     hideTimer.stop();
@@ -235,6 +270,7 @@ Item {
                     muted: Audio.muted
                     colour: Colours.coolant
                     onAdjust: v => Audio.setVolume(v)
+                    wheelArmed: root.wheelArmed
                     onToggle: Audio.toggleMute()
                 }
 
@@ -245,6 +281,7 @@ Item {
                     value: Brightness.value
                     colour: Colours.hazard
                     onAdjust: v => Brightness.set(v)
+                    wheelArmed: root.wheelArmed
                 }
             }
         }
@@ -258,6 +295,7 @@ Item {
         property real value
         property real range: 1
         property bool muted
+        property bool wheelArmed: true
         property color colour
 
         signal adjust(real v)
@@ -316,6 +354,7 @@ Item {
                 overFrom: 1 / gauge.range
                 step: 0.05 / gauge.range
                 colour: gauge.muted ? Colours.surface2 : gauge.colour
+                wheelArmed: gauge.wheelArmed
                 overColour: gauge.muted ? Colours.surface2 : Colours.hazard
                 onMoved: v => gauge.adjust(v * gauge.range)
             }

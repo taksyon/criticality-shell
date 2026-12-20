@@ -752,6 +752,7 @@ PanelWindow {
         // in the bottom-left corner, by the bar's launch key, rather than
         // centred (the apparatus rack's corner: the rack is its tab there)
         atCorner: win.barSide === "bottom"
+        slotless: win.barHorizontal
         onIsOpenChanged: if (isOpen || win.focused)
             ShellState.launcherOpen = isOpen
         anchors.rightMargin: win.rightInset

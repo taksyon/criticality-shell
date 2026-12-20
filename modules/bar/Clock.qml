@@ -13,7 +13,7 @@ import qs.components
 // the calendar there, as on the bar's other wide entries. Along the top or
 // bottom of the screen (`horizontal`) it is one line: HH:MM and the seconds
 // behind their glass, as tall as the bar leaves room for, and the date
-// beside it as one legend, dropped first when the bar is short of length;
+// before it as one legend, dropped first when the bar is short of length;
 // hover opens the calendar as on the usual bar.
 Item {
     id: root
@@ -48,6 +48,8 @@ Item {
         x: root.horizontal ? Tokens.s(8) : (parent.width - width) / 2
         y: root.horizontal ? (parent.height - height) / 2 : Tokens.s(8)
         columns: root.horizontal ? 2 : 1
+        // lying along the bar: the date, then the digits
+        layoutDirection: root.horizontal ? Qt.RightToLeft : Qt.LeftToRight
         rowSpacing: 2
         columnSpacing: Tokens.s(8)
         horizontalItemAlignment: Grid.AlignHCenter

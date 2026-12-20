@@ -280,7 +280,7 @@ out of the right side of the frame when a level changes.
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the gauges. |
-| `showOnHover` | `true` | Bring the gauges out when the pointer touches the right edge of the screen. |
+| `showOnHover` | `true` | Bring the gauges out when the pointer rests on the right edge of the screen for a moment (about a third of a second). |
 | `hideDelay` | `900` | How long, in ms, the gauges stay out after the last change. |
 | `brightness` | `true` | A gauge for screen brightness, on machines with a backlight. |
 | `backlight` | `""` | Which device under `/sys/class/backlight` to read. `""` takes the first one. |
@@ -293,7 +293,7 @@ bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the launcher. |
-| `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). |
+| `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). Never there with a top or bottom bar (nor the `showOnHover` strip): the bar's `launcher` key stands in. |
 | `showOnHover` | `false` | Brings the launcher up when the pointer touches the bottom edge under it. It goes again when the pointer leaves the edge and the launcher, unless you've typed in it or clicked the slot; then it stays until Escape or a click elsewhere. Works with or without `handle`. |
 | `shown` | `7` | How many rows of apps show before the list scrolls. |
 | `width` | `640` | How wide the launcher is, in px. Like every size, it's scaled with the shell (`appearance.fontScale`). |
