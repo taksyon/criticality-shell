@@ -25,9 +25,10 @@ import qs.components
 // rail and lights nothing in the frame. A tool that wants looking at puts
 // a flag out of the frame at its key's place: steady amber for Claude
 // waiting for leave, flashing red for a timer ringing or a critical
-// notification. A click on the flag opens the tool. While some other
-// tool's plate is out the flag keeps to the frame, as a lamp lit in it at
-// the same place, so it never lies over what is being read.
+// notification. A click on the flag opens the tool. One flag is out at a
+// time, the most pressing; any other, and every one while some tool's
+// plate is out, keeps to the frame as a lamp lit in it at the same place,
+// so a flag never lies over what is being read.
 //
 // Laid out for the right frame, as the other plates there: the window
 // flips the whole item along a bar on the right (`mirrored` flips what is
@@ -45,6 +46,9 @@ Item {
 
     readonly property var tools: ["log", "assistant", "levels", "calc", "timer"].filter(k => root.has(k))
     readonly property bool on: FrameTools.bay && !suppressed && thickness > 2 && tools.length > 0
+
+    // the gauges put away (they have no closing request of their own)
+    signal levelsAway
 
     // the rail is out
     property bool shown: false
@@ -69,15 +73,13 @@ Item {
     // the rail's body: centred up the frame
     readonly property real bodyTop: Math.round(thickness + (height - thickness * 2) / 2 - along / 2)
 
-    // tools that want looking at: the first and last, for the flags' box
-    readonly property int firstFlag: covered ? -1 : tools.findIndex(k => root.flagged(k))
-    readonly property int lastFlag: {
-        if (covered)
+    // the tool whose flag is out: one ringing or critical before one
+    // waiting, then by its place on the rail
+    readonly property int flagAt: {
+        if (covered || shown)
             return -1;
-        for (let i = tools.length - 1; i >= 0; i--)
-            if (root.flagged(tools[i]))
-                return i;
-        return -1;
+        const now = tools.findIndex(k => root.condition(k) === "alarm");
+        return now >= 0 ? now : tools.findIndex(k => root.condition(k) === "wait");
     }
     readonly property bool alarmed: tools.some(k => root.condition(k) === "alarm")
     // some tool's plate is out: flags keep to the frame
@@ -234,13 +236,21 @@ Item {
             ShellState.assistantRequested(true, "");
             break;
         case "levels":
-            ShellState.osdRequested();
+            if (opened.levels)
+                levelsAway();
+            else
+                ShellState.osdRequested();
             break;
         case "calc":
             ShellState.calcRequested(true);
             break;
         case "timer":
-            ShellState.chronoRequested(!Chrono.ringing, Chrono.ringing ? "timer" : "");
+            // as its slot does: a press with the bell going and the plate
+            // out stops the bell
+            if (Chrono.ringing && opened.timer)
+                Chrono.quiet();
+            else
+                ShellState.chronoRequested(true, Chrono.ringing ? "timer" : "");
             break;
         }
     }
@@ -407,6 +417,8 @@ Item {
         required property string tool
         // the pointer is level with it, out on the frame
         property bool level: false
+        // the wheel's remainder (Scroll.notches keeps it here)
+        property real owed: 0
         readonly property string cond: root.condition(tool)
         readonly property color lamp: root.tint(cond)
         readonly property string says: root.readout(tool)
@@ -512,7 +524,8 @@ Item {
             onPressed: Sounds.play("key-down")
             onReleased: Sounds.play("key-up")
             onClicked: root.pick(key.tool)
-            // the wheel on LEVELS turns the volume, without the rods out
+            // the wheel on LEVELS turns the volume; the rods stay in (the
+            // window hushes the gauges while the rail is out)
             onWheel: w => {
                 if (key.tool !== "levels") {
                     w.accepted = false;
@@ -536,8 +549,7 @@ Item {
             required property string modelData
             required property int index
             readonly property string cond: root.condition(modelData)
-            readonly property bool wanted: root.on && root.flagged(modelData) && !root.opened[modelData]
-            readonly property bool up: wanted && !root.shown && !root.covered
+            readonly property bool up: root.on && root.flagAt === index
             readonly property real fg: Tokens.s(5)
             property real poke: up ? 1 : 0
 
@@ -569,6 +581,8 @@ Item {
                     accent: root.tint(flag.cond)
                 }
                 Icon {
+                    id: flagSymbol
+
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: -1
                     text: root.icon(flag.modelData)
@@ -577,7 +591,7 @@ Item {
                     color: root.tint(flag.cond)
                     opacity: flag.cond === "alarm" && !blink.phase ? 0.2 : 1
                     transform: Scale {
-                        origin.x: width / 2
+                        origin.x: flagSymbol.width / 2
                         xScale: root.mirrored ? -1 : 1
                     }
                 }
@@ -610,14 +624,15 @@ Item {
         }
     }
 
-    // what the flags cover, for the input mask and the frame's openings
+    // what the flag covers, for the input mask and the frame's openings
     Item {
         id: flagbox
 
-        visible: root.on && root.firstFlag >= 0 && !root.shown
+        visible: root.on && root.flagAt >= 0
         x: root.frameEdge - root.flagOut
-        y: visible ? root.zoneY(root.firstFlag) : 0
+        y: visible ? root.zoneY(root.flagAt) : 0
+        // zero-sized when off, so the input mask lets the window through
         width: visible ? root.flagOut + 1 : 0
-        height: visible ? root.zoneY(root.lastFlag) + root.keyH - y : 0
+        height: visible ? root.keyH : 0
     }
 }

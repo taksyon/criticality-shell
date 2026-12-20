@@ -38,6 +38,7 @@ Item {
     property bool pinned: false
     readonly property alias hitbox: clipper
     readonly property alias trigger: trigger
+    readonly property bool triggerHovered: triggerHover.hovered
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness

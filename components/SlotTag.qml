@@ -52,13 +52,15 @@ Item {
             accent: root.accent
         }
         Icon {
+            id: symbol
+
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: -1
             text: root.icon
             size: 18
             color: root.accent
             transform: Scale {
-                origin.x: width / 2
+                origin.x: symbol.width / 2
                 xScale: root.mirrored ? -1 : 1
             }
         }

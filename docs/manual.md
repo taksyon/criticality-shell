@@ -726,9 +726,13 @@ there while they are put away:
   the pointer on that stretch of frame and a rail of keys comes out: LOG,
   CLAUDE, LEVELS, CALC, TIMER, each with what its tool has to say (events
   unread, Claude busy or asking, the volume, time left). A key brings its
-  tool's plate out, level with the key, and the rail goes back in; a key
-  whose plate is out stands latched, and pressing it puts the plate away.
-  The wheel on LEVELS turns the volume without bringing the rods out.
+  tool's plate out and the rail goes back in: the assistant, the
+  calculator and the timer level with their keys (under a bottom bar too,
+  where their slots would otherwise move to the top frame), the event log
+  down the whole edge and the gauges at mid-height, as ever. A key whose
+  plate is out stands latched, and pressing it puts the plate away (on
+  TIMER with the bell going, it stops the bell first). The wheel on LEVELS
+  turns the volume without bringing the rods out.
 
   The rail has a fixed place and a fixed order, so each key lines up with
   its own stretch of frame: a click on the frame there, without waiting
@@ -740,8 +744,9 @@ there while they are put away:
   A tool that wants looking at puts a flag out of the frame at its key's
   place: steady amber for Claude waiting for leave, flashing red for a
   timer ringing or a critical notification. A click on it opens the tool.
-  While another tool's plate is out the flag keeps to the frame, as a lamp
-  lit in it at the same place. Colour on the rail says condition only
+  One flag is out at a time, the most pressing; any other, and every one
+  while some tool's plate is out, keeps to the frame as a lamp lit in it
+  at the same place. Colour on the rail says condition only
   (teal: going on, amber: waiting for you, red: now); the keys are
   otherwise all one metal.
 
@@ -749,9 +754,9 @@ there while they are put away:
   (`notifications.handle`, `assistant.handle`, `calculator.handle`,
   `timer.handle`) and `osd.enabled`.
 
-In `"dark"` and `"bay"` the launcher's slot in the bottom frame is unlit
-at rest too, wakes with the pointer against the bottom frame and is lit
-while the launcher is out. The idea of both is the dark cockpit rule:
+In `"dark"` and `"bay"` the launcher's slot in the bottom frame (it has
+one up a side bar) is unlit at rest too, wakes with the pointer against
+the bottom frame and is lit while the launcher is out. The idea of both is the dark cockpit rule:
 while all is well nothing at the edge of the screen is lit, so nothing
 there draws the eye from the window being worked in.
 

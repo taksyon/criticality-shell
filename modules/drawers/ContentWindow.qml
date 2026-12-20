@@ -221,6 +221,9 @@ PanelWindow {
             item: bottomSense
         }
         Region {
+            item: topSense
+        }
+        Region {
             item: tools.hitbox
         }
         Region {
@@ -654,6 +657,92 @@ PanelWindow {
         openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 
+    // The frame unlit at rest (border.tools "dark", "bay"): the pointer
+    // resting against an edge wakes the slots in it, which stay lit a
+    // moment after it has gone. Each is a strip of that edge UNDER the
+    // drawers: a hover handler laid over them would take the hover from
+    // every slot and hover strip beneath it (Qt gives hover to the topmost
+    // item and its parents only). So a slot or strip on the edge takes the
+    // hover from this one in turn, and says so through `also`.
+    component EdgeWake: Item {
+        id: sense
+
+        property bool live: false
+        // the pointer is on something else in this edge
+        property bool also: false
+        property bool awake: false
+        readonly property bool touched: live && (senseHover.hovered || also)
+
+        onLiveChanged: if (!live) {
+            wake.stop();
+            sleep.stop();
+            awake = false;
+        }
+        onTouchedChanged: {
+            if (touched) {
+                sleep.stop();
+                if (!awake)
+                    wake.restart();
+            } else {
+                wake.stop();
+                if (live)
+                    sleep.restart();
+            }
+        }
+
+        HoverHandler {
+            id: senseHover
+        }
+        Timer {
+            id: wake
+
+            interval: FrameTools.dwell
+            onTriggered: sense.awake = true
+        }
+        Timer {
+            id: sleep
+
+            interval: 600
+            onTriggered: sense.awake = false
+        }
+    }
+    // the tool edge: the right frame, or the left along a bar on the right
+    EdgeWake {
+        id: toolEdgeSense
+
+        live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2
+        also: log.handle.hovered || assistant.handle.hovered || osd.triggerHovered || (!calc.atTop && (calc.handle.hovered || chrono.handle.hovered))
+        x: win.barRight ? 0 : parent.width - width
+        y: win.topEdge
+        // zero-sized when off, so the input mask lets the edge through
+        width: live ? Math.max(Tokens.s(4), win.thickness) : 0
+        height: live ? Math.max(0, parent.height - win.topEdge - win.bottomEdge) : 0
+    }
+    // the bottom frame, for the launcher's slot (it has one only up a side
+    // bar)
+    EdgeWake {
+        id: bottomSense
+
+        live: FrameTools.dark && win.frameShown && !win.fullscreen && win.thickness > 2 && !win.barHorizontal
+        also: launcher.slotHovered || controls.triggerHovered || apps.triggerHovered
+        x: win.leftEdge
+        y: parent.height - height
+        width: live ? Math.max(0, parent.width - win.leftEdge - win.rightEdge) : 0
+        height: live ? Math.max(Tokens.s(4), win.thickness) : 0
+    }
+    // the top frame, where the calculator's and timer's slots lie under a
+    // bottom bar
+    EdgeWake {
+        id: topSense
+
+        live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2 && calc.atTop
+        also: calc.handle.hovered || chrono.handle.hovered
+        x: win.leftEdge
+        y: 0
+        width: live ? Math.max(0, parent.width - win.leftEdge - win.rightEdge) : 0
+        height: live ? Math.max(Tokens.s(4), win.thickness) : 0
+    }
+
     // under the drawers: they come out over it
     SpecialSign {
         id: specialSign
@@ -779,6 +868,10 @@ PanelWindow {
                 // how far off the bar before it lifts
                 readonly property real reach: Tokens.s(72)
 
+                // the button was let go (the grab can also be taken away:
+                // a window going fullscreen under it, the session locking)
+                property bool released: false
+
                 acceptedButtons: Qt.LeftButton
                 enabled: win.frameShown && !win.fullscreen
 
@@ -811,11 +904,25 @@ PanelWindow {
                     }
                     win.barTarget = nearest(p);
                 }
+                onGrabChanged: (transition, point) => {
+                    if (transition === PointerDevice.UngrabPassive)
+                        released = true;
+                }
                 onActiveChanged: {
+                    if (active)
+                        released = false;
+                    else
+                        // once both this and the grab's end have been told
+                        Qt.callLater(settle);
+                }
+
+                // The bar is let go, or taken from the hand: only a real
+                // release over another edge moves it.
+                function settle(): void {
                     if (active || !win.barLifted)
                         return;
                     win.barLifted = false;
-                    if (win.barTarget === win.barSide)
+                    if (!released || !enabled || win.barTarget === win.barSide)
                         return;
                     // moved at once; the file's change follows and says the same
                     Config.bar.side = win.barTarget;
@@ -823,8 +930,6 @@ PanelWindow {
                     if (why)
                         Toasts.show("Bar side not saved", why, "error", "error", -1);
                 }
-                // taken away (the session locking under it): nothing moves
-                onCanceled: win.barLifted = false
             }
         }
 
@@ -964,8 +1069,9 @@ PanelWindow {
         // along a bottom bar, in the top frame near the left corner
         // (out of the service bay, level with its key there)
         handleY: FrameTools.bay ? bay.centreOf("calc") : osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
-        edgeAwake: toolEdgeSense.awake
-        atTop: win.barSide === "bottom"
+        edgeAwake: atTop ? topSense.awake : toolEdgeSense.awake
+        // (out of the bay it stays in the tool edge, level with its key)
+        atTop: win.barSide === "bottom" && !FrameTools.bay
         slotX: win.leftEdge + Tokens.border.rounding + Tokens.s(40)
     }
 
@@ -984,7 +1090,7 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         handleY: FrameTools.bay ? bay.centreOf("timer") : calc.handle.y + calc.handle.height + Tokens.s(10)
-        edgeAwake: toolEdgeSense.awake
+        edgeAwake: atTop ? topSense.awake : toolEdgeSense.awake
         atTop: calc.atTop
         slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
     }
@@ -1031,8 +1137,9 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         follows: win.focused
-        // the audio popout shows the volume itself
-        quiet: popouts.current === "audio"
+        // the audio popout shows the volume itself, as does the service
+        // bay's LEVELS key while its rail is out
+        quiet: popouts.current === "audio" || bay.shown
     }
 
     // the service bay (border.tools "bay"): one rail of keys for the tools
@@ -1058,6 +1165,7 @@ PanelWindow {
                 calc: calc.isOpen,
                 timer: chrono.isOpen
             })
+        onLevelsAway: osd.hide()
     }
 
     // The gauges, the event log, the calculator and the timer are laid out
@@ -1409,70 +1517,6 @@ PanelWindow {
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!assistant.isOpen)
             ShellState.assistantRequested(false, "")
-    }
-
-    // The frame unlit at rest (border.tools "dark", "bay"): the pointer
-    // resting against an edge wakes the slots in it, which stay lit a
-    // moment after it has gone. Over the slots, and only watching: they
-    // still get the pointer.
-    component EdgeWake: Item {
-        id: sense
-
-        property bool live: false
-        property bool awake: false
-
-        onLiveChanged: if (!live) {
-            wake.stop();
-            sleep.stop();
-            awake = false;
-        }
-
-        HoverHandler {
-            onHoveredChanged: {
-                if (hovered) {
-                    sleep.stop();
-                    if (!sense.awake)
-                        wake.restart();
-                } else {
-                    wake.stop();
-                    sleep.restart();
-                }
-            }
-        }
-        Timer {
-            id: wake
-
-            interval: FrameTools.dwell
-            onTriggered: sense.awake = true
-        }
-        Timer {
-            id: sleep
-
-            interval: 600
-            onTriggered: sense.awake = false
-        }
-    }
-    // the tool edge: the right frame, or the left along a bar on the right
-    EdgeWake {
-        id: toolEdgeSense
-
-        live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2
-        x: win.barRight ? 0 : parent.width - width
-        y: win.topEdge
-        // zero-sized when off, so the input mask lets the edge through
-        width: live ? Math.max(Tokens.s(4), win.thickness) : 0
-        height: live ? Math.max(0, parent.height - win.topEdge - win.bottomEdge) : 0
-    }
-    // the bottom frame, for the launcher's slot (under a bottom bar it has
-    // none)
-    EdgeWake {
-        id: bottomSense
-
-        live: FrameTools.dark && win.frameShown && !win.fullscreen && win.thickness > 2 && win.barSide !== "bottom"
-        x: win.leftEdge
-        y: parent.height - height
-        width: live ? Math.max(0, parent.width - win.leftEdge - win.rightEdge) : 0
-        height: live ? Math.max(Tokens.s(4), win.thickness) : 0
     }
 
     // Where the bar can stand, while it is lifted: a strip on each edge

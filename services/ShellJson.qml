@@ -52,6 +52,7 @@ Singleton {
         onSaveFailed: err => {
             const why = FileViewError.toString(err);
             Logger.warn("config", `couldn't write ${Config.path}: ${why}`);
+            Toasts.show("Setting not saved", "shell.json can't be written: " + why, "error", "error", -1);
             root.failed(why);
         }
     }

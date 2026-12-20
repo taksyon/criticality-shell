@@ -81,6 +81,9 @@ Item {
     readonly property bool listAtTop: root.commanding || list.atYBeginning
     // the pointer on the bottom edge under it (launcher.showOnHover)
     readonly property bool edgeTouched: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
+    // the pointer is on its slot or hover strip (they take the hover from
+    // the window's own strip under them: see EdgeWake there)
+    readonly property bool slotHovered: triggerHover.hovered || grip.containsMouse
     // ...at once, or after the dwell under the bar
     property bool edgeHovered: false
     onEdgeTouchedChanged: {
