@@ -10,6 +10,7 @@ import qs.services
 import qs.components
 import qs.modules.bar
 import qs.modules.assistant
+import qs.modules.bay
 import qs.modules.calculator
 import qs.modules.chrono
 import qs.modules.popouts
@@ -205,6 +206,21 @@ PanelWindow {
             item: assistHandle
         }
         Region {
+            item: bayEdge
+        }
+        Region {
+            item: bayHitbox
+        }
+        Region {
+            item: bayFlagbox
+        }
+        Region {
+            item: toolEdgeSense
+        }
+        Region {
+            item: bottomSense
+        }
+        Region {
             item: tools.hitbox
         }
         Region {
@@ -237,6 +253,7 @@ PanelWindow {
             calc.close(true);
             chrono.close(true);
             assistant.close(true);
+            bay.hide();
             planner.close();
         }
     }
@@ -615,6 +632,15 @@ PanelWindow {
             if (win.focused)
                 osd.show();
         }
+
+        function onBayRequested(how: string): void {
+            if (!win.focused || how === "hide")
+                bay.hide();
+            else if (how === "toggle")
+                bay.toggle();
+            else
+                bay.show(true);
+        }
     }
 
     Frame {
@@ -625,7 +651,7 @@ PanelWindow {
         topEdge: win.topEdge
         bottomEdge: win.bottomEdge
         thickness: win.thickness
-        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag]
+        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 
     // under the drawers: they come out over it
@@ -846,6 +872,8 @@ PanelWindow {
     Launcher {
         id: launcher
 
+        edgeAwake: bottomSense.awake
+
         anchors.fill: parent
         // in the left corner by the bar's launch key along a top or bottom
         // bar, rather than centred (the apparatus rack's corner: the rack
@@ -916,6 +944,7 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
+        edgeAwake: toolEdgeSense.awake
     }
 
     Calculator {
@@ -933,7 +962,9 @@ PanelWindow {
         thickness: win.thickness
         // below the gauges' drawer, clear of its plate and hover strip;
         // along a bottom bar, in the top frame near the left corner
-        handleY: osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
+        // (out of the service bay, level with its key there)
+        handleY: FrameTools.bay ? bay.centreOf("calc") : osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
+        edgeAwake: toolEdgeSense.awake
         atTop: win.barSide === "bottom"
         slotX: win.leftEdge + Tokens.border.rounding + Tokens.s(40)
     }
@@ -952,7 +983,8 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        handleY: calc.handle.y + calc.handle.height + Tokens.s(10)
+        handleY: FrameTools.bay ? bay.centreOf("timer") : calc.handle.y + calc.handle.height + Tokens.s(10)
+        edgeAwake: toolEdgeSense.awake
         atTop: calc.atTop
         slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
     }
@@ -973,7 +1005,10 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         // half way between the log's slot and the gauges' strip
+        edgeAwake: toolEdgeSense.awake
         handleY: {
+            if (FrameTools.bay)
+                return bay.centreOf("assistant");
             const top = log.handle.y + log.handle.height;
             const bottom = osd.centreY - Tokens.s(80);
             return Math.max(top + Tokens.s(10), (top + bottom) / 2 - assistant.handle.height / 2);
@@ -998,6 +1033,31 @@ PanelWindow {
         follows: win.focused
         // the audio popout shows the volume itself
         quiet: popouts.current === "audio"
+    }
+
+    // the service bay (border.tools "bay"): one rail of keys for the tools
+    // above, in place of their slots; over their plates
+    ServiceBay {
+        id: bay
+
+        anchors.fill: parent
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: bay.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+        thickness: win.thickness
+        suppressed: win.fullscreen || !win.frameShown
+        opened: ({
+                log: log.isOpen,
+                assistant: assistant.isOpen,
+                levels: osd.isOpen,
+                calc: calc.isOpen,
+                timer: chrono.isOpen
+            })
     }
 
     // The gauges, the event log, the calculator and the timer are laid out
@@ -1089,6 +1149,32 @@ PanelWindow {
             id: assistTag
 
             of: assistant.tag
+        }
+        Flipped {
+            id: bayEdge
+
+            of: bay.edge
+        }
+        Flipped {
+            id: bayHitbox
+
+            of: bay.hitbox
+        }
+        Flipped {
+            id: bayFlagbox
+
+            of: bay.flagbox
+        }
+        // a finger's stroke in from anywhere on the tool edge brings the
+        // bay's rail out, to wait for its tap
+        TouchSwipe {
+            x: win.barRight ? bayEdge.x : bayEdge.x - width + bayEdge.width
+            y: bayEdge.y
+            width: Math.max(bayEdge.width, Tokens.s(12))
+            height: bayEdge.height
+            visible: bayEdge.width > 0
+            direction: win.barRight ? "right" : "left"
+            onSwiped: bay.show(true)
         }
     }
 
@@ -1323,6 +1409,70 @@ PanelWindow {
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!assistant.isOpen)
             ShellState.assistantRequested(false, "")
+    }
+
+    // The frame unlit at rest (border.tools "dark", "bay"): the pointer
+    // resting against an edge wakes the slots in it, which stay lit a
+    // moment after it has gone. Over the slots, and only watching: they
+    // still get the pointer.
+    component EdgeWake: Item {
+        id: sense
+
+        property bool live: false
+        property bool awake: false
+
+        onLiveChanged: if (!live) {
+            wake.stop();
+            sleep.stop();
+            awake = false;
+        }
+
+        HoverHandler {
+            onHoveredChanged: {
+                if (hovered) {
+                    sleep.stop();
+                    if (!sense.awake)
+                        wake.restart();
+                } else {
+                    wake.stop();
+                    sleep.restart();
+                }
+            }
+        }
+        Timer {
+            id: wake
+
+            interval: FrameTools.dwell
+            onTriggered: sense.awake = true
+        }
+        Timer {
+            id: sleep
+
+            interval: 600
+            onTriggered: sense.awake = false
+        }
+    }
+    // the tool edge: the right frame, or the left along a bar on the right
+    EdgeWake {
+        id: toolEdgeSense
+
+        live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2
+        x: win.barRight ? 0 : parent.width - width
+        y: win.topEdge
+        // zero-sized when off, so the input mask lets the edge through
+        width: live ? Math.max(Tokens.s(4), win.thickness) : 0
+        height: live ? Math.max(0, parent.height - win.topEdge - win.bottomEdge) : 0
+    }
+    // the bottom frame, for the launcher's slot (under a bottom bar it has
+    // none)
+    EdgeWake {
+        id: bottomSense
+
+        live: FrameTools.dark && win.frameShown && !win.fullscreen && win.thickness > 2 && win.barSide !== "bottom"
+        x: win.leftEdge
+        y: parent.height - height
+        width: live ? Math.max(0, parent.width - win.leftEdge - win.rightEdge) : 0
+        height: live ? Math.max(Tokens.s(4), win.thickness) : 0
     }
 
     // Where the bar can stand, while it is lifted: a strip on each edge

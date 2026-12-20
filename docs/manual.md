@@ -302,7 +302,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "evening": 150,             // minutes before sunset the warming starts
     "dusk": 30                  // minutes after sunset it is full
   },
-  "border": { "thickness": 8, "rounding": 14, "brackets": true },  // rounding: the gusset where a plate meets the frame
+  "border": { "thickness": 8, "rounding": 14, "brackets": true,   // rounding: the gusset where a plate meets the frame
+              "tools": "slots", "toolsDwell": 180 },              // tools: "slots", "dark" or "bay" (see Frame tools)
   "bar": {
     "persistent": true,         // false: hide to a strip, slide out on hover
     "width": 52,               // px; ~90+ puts the lamps two abreast
@@ -701,6 +702,58 @@ too. Switching scheme, or **Drop changes**, gives up what isn't saved.
 The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
+
+## Frame tools
+
+The event log, the assistant, the level gauges, the calculator and the
+timer come out of the right frame (the left, along a bar on the right),
+and the launcher out of the bottom. `border.tools` sets how they show
+there while they are put away:
+
+- `"slots"` (the default): a lit slot for each, shining softly at rest,
+  brighter under the pointer, fully lit while its plate is out or
+  something is going on (unread events, a running timer, Claude at work).
+- `"dark"`: the same slots in the same places, unlit at rest: no glow and
+  no colour, only the slot's engraving. Resting the pointer against an
+  edge of the screen (`border.toolsDwell`, 180 ms) wakes the slots in that
+  edge, which stay lit a moment after it has gone. A slot lights by itself
+  only when its tool wants looking at: steady for Claude waiting for
+  leave, flashing for a timer ringing or a critical notification. Unread
+  events and a running timer light nothing (the bar's lamps say those).
+  The gauges' mark shows only while they are out.
+- `"bay"`: no slots at all. One service bay at mid-height of the tool edge,
+  marked by two seam ticks in the frame's own line, holds all five. Rest
+  the pointer on that stretch of frame and a rail of keys comes out: LOG,
+  CLAUDE, LEVELS, CALC, TIMER, each with what its tool has to say (events
+  unread, Claude busy or asking, the volume, time left). A key brings its
+  tool's plate out, level with the key, and the rail goes back in; a key
+  whose plate is out stands latched, and pressing it puts the plate away.
+  The wheel on LEVELS turns the volume without bringing the rods out.
+
+  The rail has a fixed place and a fixed order, so each key lines up with
+  its own stretch of frame: a click on the frame there, without waiting
+  for the rail, opens that tool at once. A click anywhere else on the tool
+  edge shows the rail, as does a finger's stroke in from it (the rail then
+  waits five seconds for its tap) and `crit-shell ipc call bay toggle`
+  (`open`, `close`).
+
+  A tool that wants looking at puts a flag out of the frame at its key's
+  place: steady amber for Claude waiting for leave, flashing red for a
+  timer ringing or a critical notification. A click on it opens the tool.
+  While another tool's plate is out the flag keeps to the frame, as a lamp
+  lit in it at the same place. Colour on the rail says condition only
+  (teal: going on, amber: waiting for you, red: now); the keys are
+  otherwise all one metal.
+
+  Which tools have a key follows their own `handle` settings
+  (`notifications.handle`, `assistant.handle`, `calculator.handle`,
+  `timer.handle`) and `osd.enabled`.
+
+In `"dark"` and `"bay"` the launcher's slot in the bottom frame is unlit
+at rest too, wakes with the pointer against the bottom frame and is lit
+while the launcher is out. The idea of both is the dark cockpit rule:
+while all is well nothing at the edge of the screen is lit, so nothing
+there draws the eye from the window being worked in.
 
 ## Annunciator
 
@@ -2640,6 +2693,10 @@ crit-shell ipc call bar close
 
 ```bash
 crit-shell ipc call lock lock           # seal containment
+```
+
+```bash
+crit-shell ipc call bay toggle               # the service bay's rail (border.tools "bay"); or open, close
 ```
 
 ```bash

@@ -206,6 +206,9 @@ Singleton {
     // "" for the one it was on
     signal assistantRequested(bool toggle, string tab)
     signal assistantCloseRequested
+    // the service bay's rail on the focused monitor (border.tools "bay"):
+    // "show", "hide" or "toggle"
+    signal bayRequested(string how)
     // the timer and stopwatch on the focused monitor; mode "timer",
     // "stopwatch", or "" for the one shown last (Chrono has their IPC)
     signal chronoRequested(bool toggle, string mode)
@@ -450,6 +453,21 @@ Singleton {
     // criticality-shell ipc call assistant toggle | open | close | chat | code
     //                                       | ask <text> | askCode <text>
     //                                       | attach <file> | attachCode <file> | dictate
+    // crit-shell ipc call bay toggle | open | close
+    IpcHandler {
+        target: "bay"
+
+        function toggle(): void {
+            root.bayRequested("toggle");
+        }
+        function open(): void {
+            root.bayRequested("show");
+        }
+        function close(): void {
+            root.bayRequested("hide");
+        }
+    }
+
     IpcHandler {
         target: "assistant"
 

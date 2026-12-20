@@ -135,7 +135,8 @@ Item {
         y: root.centreY - height / 2
         width: 2
         height: Tokens.s(34)
-        visible: Config.osd.enabled && root.thickness > 2
+        // (dark: only while it is out; the service bay has its LEVELS key)
+        visible: Config.osd.enabled && root.thickness > 2 && !FrameTools.bay && (!FrameTools.dark || root.isOpen)
         color: root.isOpen ? Colours.coolant : Colours.overlay0
         opacity: root.isOpen ? 1 : 0.7
 
@@ -154,7 +155,7 @@ Item {
         // zero-sized when off, so the input mask lets the edge through
         width: visible ? Math.max(Tokens.s(4), root.thickness) : 0
         height: visible ? Math.max(Tokens.s(160), root.bodyHeight * 0.6) : 0
-        visible: Config.osd.enabled && Config.osd.showOnHover && root.thickness > 0
+        visible: Config.osd.enabled && Config.osd.showOnHover && root.thickness > 0 && !FrameTools.bay
 
         HoverHandler {
             id: triggerHover

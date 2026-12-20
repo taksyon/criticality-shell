@@ -61,6 +61,9 @@ Item {
     readonly property int dwell: 350
 
     property bool isOpen: false
+    // border.tools "dark": the pointer is against the bottom frame (the
+    // window says), which wakes the slot
+    property bool edgeAwake: false
     // opened to stay (shortcut, IPC, a click on the slot, a drag, or typed
     // in), not just brought up by the pointer on the edge
     property bool pinned: false
@@ -909,7 +912,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1
-                opacity: 0.4 + 0.6 * face.glow
+                opacity: FrameTools.dark ? Math.min(1, face.glow * 1.6) : 0.4 + 0.6 * face.glow
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
 
@@ -955,7 +958,9 @@ Item {
         id: handle
 
         readonly property bool on: Config.launcher.enabled && Config.launcher.handle && root.thickness > 0 && !root.slotless
-        property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : 0.55
+        // dark (border.tools): unlit at rest, soft while the pointer is
+        // against the bottom frame, lit while the launcher is out
+        property real level: grip.pressed || root.dragging ? 1 : grip.containsMouse ? 0.85 : !FrameTools.dark ? 0.55 : root.isOpen ? 0.55 : root.edgeAwake ? 0.4 : 0
         readonly property real glow: on ? level : 0
 
         Behavior on level {

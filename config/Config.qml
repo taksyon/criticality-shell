@@ -132,6 +132,16 @@ Singleton {
                 property int rounding: 14
                 // corner brackets with a red pip, as on the boot screens
                 property bool brackets: true
+                // how the tools in the frame (event log, assistant, level
+                // gauges, calculator, timer; the launcher's slot) show
+                // themselves: "slots" lit at rest, "dark" unlit until the
+                // pointer is against their edge or one wants looking at,
+                // "bay" one rail of labelled keys out of the middle of the
+                // tool edge and nothing else (services/FrameTools.qml)
+                property string tools: "slots"
+                // ms the pointer rests against an edge before "dark" wakes
+                // its slots or the "bay" puts its rail out
+                property int toolsDwell: 180
             }
 
             property JsonObject bar: JsonObject {

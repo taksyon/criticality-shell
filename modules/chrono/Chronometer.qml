@@ -44,6 +44,9 @@ Item {
     property bool locked: false
     property bool engaged: true
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
+    // border.tools "dark": the pointer is against this edge of the frame
+    // (the window says), which wakes the slot
+    property bool edgeAwake: false
     // where its slot is (the window puts it under the calculator's)
     property real handleY: height / 2
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
@@ -653,9 +656,12 @@ Item {
         y: root.atTop ? 0 : Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
         across: root.atTop
-        on: Config.timer.enabled && Config.timer.handle && root.thickness > 2
+        // (the service bay has its key instead: border.tools "bay")
+        on: Config.timer.enabled && Config.timer.handle && root.thickness > 2 && !FrameTools.bay
         lamp: Chrono.ringing ? Colours.accent : Colours.hazard
         lit: root.isOpen || Chrono.running || Chrono.swRunning
+        open: root.isOpen
+        awake: root.edgeAwake
         flashing: Chrono.ringing
         onClicked: {
             if (Chrono.ringing && root.isOpen)

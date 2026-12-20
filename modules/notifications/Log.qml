@@ -27,6 +27,9 @@ Item {
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
     readonly property alias tag: tag
+    // border.tools "dark": the pointer is against this edge of the frame
+    // (the window says), which wakes the slot
+    property bool edgeAwake: false
     // where the slot in the frame starts: just under the top corner
     property real handleY: thickness + gusset + Tokens.s(10)
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
@@ -311,9 +314,12 @@ Item {
         x: root.width - width
         y: Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
-        on: Config.notifications.handle && Notifs.serving && root.thickness > 2
+        // (the service bay has its key instead: border.tools "bay")
+        on: Config.notifications.handle && Notifs.serving && root.thickness > 2 && !FrameTools.bay
         lamp: Notifs.alarm ? Colours.accent : Colours.hazard
         lit: root.isOpen || Notifs.unread > 0
+        open: root.isOpen
+        awake: root.edgeAwake
         flashing: Notifs.alarm
         onClicked: ShellState.logRequested(true)
     }

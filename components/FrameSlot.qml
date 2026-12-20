@@ -8,6 +8,11 @@ import qs.services
 // top frame), which brings a drawer out when clicked: a strip lit from its middle, like a lamp behind it; shining softly at rest,
 // brighter under the pointer, fully lit while `lit`,
 // flashing while `flashing`. Its light spreads a little along the frame.
+// Dark (border.tools "dark"): unlit at rest, no more than the slot's own
+// engraving; lit softly while its edge is `awake`, fully under the pointer,
+// while `open` and while it wants looking at (`caution`, `flashing`).
+// What is merely going on (`lit`: unread events, a running timer) lights
+// nothing then.
 Item {
     id: handle
 
@@ -21,7 +26,22 @@ Item {
     property bool lit: false
     // flashing, for something urgent
     property bool flashing: false
-    readonly property real glow: !on ? 0 : flashing && !flash.phase ? 0.15 : lit ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.78 : 0.5
+    // what it opens is out
+    property bool open: false
+    // wants looking at, steadily (dark: the only steady light there is)
+    property bool caution: false
+    // dark: the pointer is against this edge of the frame
+    property bool awake: false
+    readonly property bool dark: FrameTools.dark
+    readonly property real glow: {
+        if (!on)
+            return 0;
+        if (flashing && !flash.phase)
+            return dark ? 0 : 0.15;
+        if (dark)
+            return flashing || open || caution || grip.pressed || grip.containsMouse ? 1 : awake ? 0.6 : 0;
+        return lit ? 1 : grip.pressed ? 1 : grip.containsMouse ? 0.78 : 0.5;
+    }
 
     readonly property bool hovered: grip.containsMouse
 
@@ -98,7 +118,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
-            opacity: 0.4 + 0.6 * handle.glow
+            opacity: handle.dark ? handle.glow : 0.4 + 0.6 * handle.glow
             gradient: Gradient {
                 orientation: handle.across ? Gradient.Horizontal : Gradient.Vertical
 

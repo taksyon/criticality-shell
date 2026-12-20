@@ -50,6 +50,9 @@ Item {
     // a click elsewhere
     property bool engaged: true
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
+    // border.tools "dark": the pointer is against this edge of the frame
+    // (the window says), which wakes the slot
+    property bool edgeAwake: false
     // where the slot in the frame starts (the window sets it)
     property real handleY: height * 0.27
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
@@ -1450,10 +1453,15 @@ Item {
         x: root.width - width
         y: Math.max(root.thickness + Tokens.s(8), Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8)))
         thickness: root.thickness
-        on: Config.assistant.enabled && Config.assistant.handle && root.thickness > 2
+        // (the service bay has its key instead: border.tools "bay")
+        on: Config.assistant.enabled && Config.assistant.handle && root.thickness > 2 && !FrameTools.bay
         lamp: Assistant.asking ? Colours.accent : Colours.peach
         lit: root.isOpen || Assistant.busy
-        flashing: Assistant.asking && !root.isOpen
+        open: root.isOpen
+        // dark: waiting for leave is a steady light, not a flashing one
+        caution: Assistant.asking
+        awake: root.edgeAwake
+        flashing: Assistant.asking && !root.isOpen && !FrameTools.dark
         onClicked: ShellState.assistantRequested(true, "")
     }
     // what the slot is, while the pointer is on it

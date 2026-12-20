@@ -117,6 +117,8 @@ The frame drawn around the edges of every screen.
 | `thickness` | `8` | Width of the frame, in px. |
 | `rounding` | `14` | Radius of the inner corners, and of the curved gusset where a panel meets the frame, in px. |
 | `brackets` | `true` | Corner brackets with a red pip, as on the boot screens. |
+| `tools` | `"slots"` | How the tools in the frame (event log, assistant, level gauges, calculator, timer, and the launcher's slot) show themselves. `"slots"`: a lit slot for each, shining softly at rest. `"dark"`: the same slots unlit at rest; the pointer resting against an edge wakes the slots in it, and a slot lights by itself only when it wants looking at (a timer ringing, a critical notification, Claude waiting for leave). `"bay"`: no slots; one service bay at mid-height of the tool edge, marked by two seam ticks, puts out a rail of labelled keys with their readouts, and only a tool that wants looking at shows in the frame. See [Frame tools](manual.md#frame-tools). |
+| `toolsDwell` | `180` | How long the pointer rests against an edge before `"dark"` wakes its slots or the `"bay"` puts its rail out, in ms. |
 
 ## bar
 

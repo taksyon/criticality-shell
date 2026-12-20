@@ -1,0 +1,623 @@
+// modules/bay/ServiceBay.qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.config
+import qs.services
+import qs.components
+
+// The service bay (border.tools "bay"): the tools that otherwise each have
+// a lit slot in the right frame (event log, assistant, level gauges,
+// calculator, timer) behind one stretch of it at mid-height, marked at
+// rest by two seam ticks and nothing lit.
+//
+// Resting the pointer on that stretch (border.toolsDwell) puts out the
+// rail: a plate of keys, one per tool, each with its legend and what the
+// tool has to say (events unread, time left, the volume, Claude busy). A
+// key brings its tool's plate out, at that key's height, and the rail goes
+// back in. The rail has a fixed place and a fixed order, so each key lines
+// up with its own stretch of frame: a click on the frame there, without
+// waiting for the rail, opens that tool at once. A click anywhere else on
+// the tool edge, or a finger's stroke in from it (the window's TouchSwipe),
+// shows the rail.
+//
+// What merely goes on (unread events, a running timer) is read on the
+// rail and lights nothing in the frame. A tool that wants looking at puts
+// a flag out of the frame at its key's place: steady amber for Claude
+// waiting for leave, flashing red for a timer ringing or a critical
+// notification. A click on the flag opens the tool. While some other
+// tool's plate is out the flag keeps to the frame, as a lamp lit in it at
+// the same place, so it never lies over what is being read.
+//
+// Laid out for the right frame, as the other plates there: the window
+// flips the whole item along a bar on the right (`mirrored` flips what is
+// read on it back).
+Item {
+    id: root
+
+    required property real thickness
+    property bool mirrored: false
+    // not over a fullscreen window, nor with the frame away (the window says)
+    property bool suppressed: false
+    // the tools whose plates are out, by key (the window says): their keys
+    // stand latched, and their flags stay in
+    property var opened: ({})
+
+    readonly property var tools: ["log", "assistant", "levels", "calc", "timer"].filter(k => root.has(k))
+    readonly property bool on: FrameTools.bay && !suppressed && thickness > 2 && tools.length > 0
+
+    // the rail is out
+    property bool shown: false
+    // and stays without the pointer on it (a finger brought it, or IPC)
+    property bool held: false
+    // 0 in the frame .. 1 out
+    property real reveal: shown && on ? 1 : 0
+
+    readonly property alias hitbox: rail
+    readonly property alias flagbox: flagbox
+    readonly property alias edge: edge
+
+    readonly property real keyH: Tokens.s(54)
+    readonly property real keyW: Tokens.s(116)
+    readonly property real keyGap: Tokens.s(6)
+    readonly property real pad: Tokens.s(8)
+    readonly property real gusset: Tokens.s(8)
+    readonly property real flagOut: Tokens.s(30)
+    readonly property real along: tools.length * keyH + Math.max(0, tools.length - 1) * keyGap + pad * 2
+    readonly property real out: keyW + pad * 2
+    readonly property real frameEdge: width - thickness
+    // the rail's body: centred up the frame
+    readonly property real bodyTop: Math.round(thickness + (height - thickness * 2) / 2 - along / 2)
+
+    // tools that want looking at: the first and last, for the flags' box
+    readonly property int firstFlag: covered ? -1 : tools.findIndex(k => root.flagged(k))
+    readonly property int lastFlag: {
+        if (covered)
+            return -1;
+        for (let i = tools.length - 1; i >= 0; i--)
+            if (root.flagged(tools[i]))
+                return i;
+        return -1;
+    }
+    readonly property bool alarmed: tools.some(k => root.condition(k) === "alarm")
+    // some tool's plate is out: flags keep to the frame
+    readonly property bool covered: tools.some(k => !!root.opened[k])
+
+    Behavior on reveal {
+        Anim {
+            duration: Tokens.anim.fast
+        }
+    }
+
+    // the timer's readout ticks while the rail can be read
+    onShownChanged: Chrono.watchers += shown ? 1 : -1
+    Component.onDestruction: if (shown)
+        Chrono.watchers--
+    onOnChanged: if (!on)
+        hide()
+
+    function has(k: string): bool {
+        switch (k) {
+        case "log":
+            return Config.notifications.handle && Notifs.serving;
+        case "assistant":
+            return Config.assistant.enabled && Config.assistant.handle;
+        case "levels":
+            return Config.osd.enabled;
+        case "calc":
+            return Config.calculator.enabled && Config.calculator.handle;
+        case "timer":
+            return Config.timer.enabled && Config.timer.handle;
+        }
+        return false;
+    }
+
+    function legend(k: string): string {
+        return ({
+                log: "LOG",
+                assistant: "CLAUDE",
+                levels: "LEVELS",
+                calc: "CALC",
+                timer: "TIMER"
+            })[k] ?? k;
+    }
+
+    function icon(k: string): string {
+        switch (k) {
+        case "log":
+            return "receipt_long";
+        case "assistant":
+            return "forum";
+        case "levels":
+            return Audio.volumeIcon(Audio.volume, Audio.muted);
+        case "calc":
+            return "calculate";
+        case "timer":
+            return Chrono.swRunning && !Chrono.running && !Chrono.ringing ? "timer" : "hourglass_top";
+        }
+        return "";
+    }
+
+    // what the tool has to say, or ""
+    function readout(k: string): string {
+        switch (k) {
+        case "log":
+            return Notifs.unread > 0 ? Notifs.unread + " NEW" : "";
+        case "assistant":
+            return Assistant.asking ? "ASKING" : Assistant.busy ? "BUSY" : "";
+        case "levels":
+            return Audio.muted ? "MUTE" : Math.round(Audio.volume * 100) + "%";
+        case "timer":
+            if (Chrono.ringing)
+                return "TIME UP";
+            if (Chrono.running || Chrono.paused)
+                return Chrono.format(Chrono.remaining, false);
+            if (Chrono.swRunning)
+                return Chrono.format(Chrono.elapsed, false);
+            return "";
+        }
+        return "";
+    }
+
+    // "" all is well; "run" going on; "wait" wants looking at; "alarm" now
+    function condition(k: string): string {
+        switch (k) {
+        case "log":
+            return Notifs.alarm ? "alarm" : "";
+        case "assistant":
+            return Assistant.asking ? "wait" : Assistant.busy ? "run" : "";
+        case "timer":
+            return Chrono.ringing ? "alarm" : Chrono.running || Chrono.swRunning ? "run" : "";
+        }
+        return "";
+    }
+
+    function flagged(k: string): bool {
+        const c = condition(k);
+        return c === "wait" || c === "alarm";
+    }
+
+    // colour says condition only: the keys are otherwise all one metal
+    function tint(c: string): color {
+        return c === "alarm" ? Colours.accent : c === "wait" ? Colours.hazard : c === "run" ? Colours.coolant : Colours.label;
+    }
+
+    function zoneY(i: int): real {
+        return bodyTop + pad + i * (keyH + keyGap);
+    }
+
+    // the key whose stretch of frame `y` is in
+    function zoneAt(y: real): int {
+        if (tools.length === 0)
+            return -1;
+        return Math.max(0, Math.min(tools.length - 1, Math.floor((y - bodyTop - pad + keyGap / 2) / (keyH + keyGap))));
+    }
+
+    // where a tool's plate comes out: level with its key
+    function centreOf(k: string): real {
+        const i = tools.indexOf(k);
+        return i < 0 ? height / 2 : zoneY(i) + keyH / 2;
+    }
+
+    function show(hold = false): void {
+        if (!on)
+            return;
+        shown = true;
+        if (hold) {
+            held = true;
+            rest.restart();
+        }
+    }
+
+    function hide(): void {
+        shown = false;
+        held = false;
+        dwell.stop();
+        away.stop();
+        rest.stop();
+    }
+
+    function toggle(): void {
+        if (shown)
+            hide();
+        else
+            show(true);
+    }
+
+    function pick(k: string): void {
+        hide();
+        switch (k) {
+        case "log":
+            ShellState.logRequested(true);
+            break;
+        case "assistant":
+            ShellState.assistantRequested(true, "");
+            break;
+        case "levels":
+            ShellState.osdRequested();
+            break;
+        case "calc":
+            ShellState.calcRequested(true);
+            break;
+        case "timer":
+            ShellState.chronoRequested(!Chrono.ringing, Chrono.ringing ? "timer" : "");
+            break;
+        }
+    }
+
+    readonly property bool hot: sense.containsMouse || railHover.hovered
+    onHotChanged: {
+        if (hot)
+            away.stop();
+        else if (shown && !held)
+            away.restart();
+    }
+
+    // the pointer resting on the bay's stretch of frame
+    Timer {
+        id: dwell
+
+        interval: FrameTools.dwell
+        onTriggered: if (sense.containsMouse)
+            root.show()
+    }
+    // gone from the rail
+    Timer {
+        id: away
+
+        interval: 400
+        onTriggered: if (!root.hot && !root.held)
+            root.hide()
+    }
+    // a rail a finger brought waits this long for its tap
+    Timer {
+        id: rest
+
+        interval: 5000
+        onTriggered: {
+            root.held = false;
+            if (!root.hot)
+                root.hide();
+        }
+    }
+    Timer {
+        id: blink
+
+        property bool phase: true
+
+        running: root.on && root.alarmed
+        interval: 500
+        repeat: true
+        onRunningChanged: phase = true
+        onTriggered: phase = !phase
+    }
+
+    // The seam ticks: all there is to see at rest, in the frame's own line.
+    Repeater {
+        model: root.on ? 2 : 0
+
+        Rectangle {
+            required property int index
+
+            x: root.frameEdge - Tokens.s(4)
+            y: Math.round(index === 0 ? root.bodyTop - root.gusset : root.bodyTop + root.along + root.gusset) - (index === 0 ? 0 : 1)
+            width: root.thickness + Tokens.s(4)
+            height: 1
+            color: Colours.edge
+            opacity: 1 - root.reveal
+        }
+    }
+
+    // The tool edge. A click on it anywhere shows the rail; on the bay's
+    // stretch, the pointer resting does too, and a click opens the tool
+    // whose key stands there.
+    Item {
+        id: edge
+
+        readonly property real inset: Tokens.border.rounding + Tokens.s(24)
+
+        x: root.width - width
+        y: root.thickness + inset
+        // zero-sized when off, so the input mask lets the edge through
+        width: root.on ? Math.max(Tokens.s(4), root.thickness) : 0
+        height: root.on ? Math.max(0, root.height - (root.thickness + inset) * 2) : 0
+
+        TapHandler {
+            onTapped: root.show(true)
+        }
+
+        MouseArea {
+            id: sense
+
+            y: root.bodyTop - edge.y
+            width: parent.width
+            height: root.along
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onContainsMouseChanged: {
+                if (containsMouse && !root.shown)
+                    dwell.restart();
+                else if (!containsMouse)
+                    dwell.stop();
+            }
+            onClicked: m => {
+                const i = root.zoneAt(m.y + y + edge.y);
+                if (i >= 0)
+                    root.pick(root.tools[i]);
+            }
+        }
+    }
+
+    // the key the pointer is level with while it is still on the frame
+    readonly property int levelWith: sense.containsMouse ? zoneAt(sense.mouseY + sense.y + edge.y) : -1
+
+    // The rail.
+    Item {
+        id: rail
+
+        x: root.frameEdge + 1 - width
+        y: root.bodyTop - root.gusset
+        width: (root.out + 1) * root.reveal
+        height: root.along + root.gusset * 2
+        clip: true
+        visible: root.reveal > 0
+
+        HoverHandler {
+            id: railHover
+        }
+
+        Item {
+            x: rail.width - root.out
+            width: root.out
+            height: parent.height
+
+            MachinedPlate {
+                edge: "right"
+                along: root.along
+                out: root.out
+                gusset: root.gusset
+                cutStart: Tokens.s(12)
+                cutEnd: Tokens.s(8)
+                accent: Colours.overlay0
+            }
+
+            Repeater {
+                model: root.tools
+
+                BayKey {
+                    required property string modelData
+                    required property int index
+
+                    x: root.pad
+                    y: root.gusset + root.pad + index * (root.keyH + root.keyGap)
+                    width: root.keyW
+                    height: root.keyH
+                    tool: modelData
+                    level: root.levelWith === index
+                }
+            }
+        }
+    }
+
+    // A key: its symbol, its legend and what the tool has to say, with a
+    // lamp strip along the top that says its condition.
+    component BayKey: Item {
+        id: key
+
+        required property string tool
+        // the pointer is level with it, out on the frame
+        property bool level: false
+        readonly property string cond: root.condition(tool)
+        readonly property color lamp: root.tint(cond)
+        readonly property string says: root.readout(tool)
+        readonly property bool hovered: mouse.containsMouse || level
+        // its plate is out: the key stands down, as a latching one does
+        readonly property bool latched: !!root.opened[tool]
+        readonly property real skirt: Tokens.s(3)
+        readonly property real cut: Tokens.s(6)
+
+        CutBox {
+            y: key.skirt
+            width: parent.width
+            height: parent.height - key.skirt
+            tl: key.cut
+            br: key.cut
+            color: Colours.crust
+            borderColor: Colours.edge
+        }
+
+        Item {
+            width: parent.width
+            height: parent.height - key.skirt
+            y: mouse.pressed ? key.skirt : key.latched ? Math.round(key.skirt * 2 / 3) : 0
+
+            Behavior on y {
+                Anim {
+                    duration: Tokens.anim.fast
+                }
+            }
+
+            CutBox {
+                anchors.fill: parent
+                tl: key.cut
+                br: key.cut
+                color: mouse.pressed ? Colours.surface0 : Colours.plateRaised
+                borderColor: key.cond === "wait" || key.cond === "alarm" ? key.lamp : key.hovered || key.latched ? Colours.text : Colours.edge
+            }
+
+            // read the right way round along a bar on the right
+            Item {
+                anchors.fill: parent
+                transform: Scale {
+                    origin.x: key.width / 2
+                    xScale: root.mirrored ? -1 : 1
+                }
+
+                Rectangle {
+                    x: key.cut + Tokens.s(4)
+                    y: Tokens.s(4)
+                    width: parent.width - key.cut * 2 - Tokens.s(4) * 2
+                    height: 2
+                    // lit only when there is something to say, or the
+                    // pointer is on the key
+                    visible: key.cond !== "" || key.hovered || key.latched
+                    color: key.cond !== "" ? key.lamp : Colours.text
+                    opacity: key.cond === "alarm" && !blink.phase ? 0.25 : 1
+                }
+
+                Icon {
+                    id: glyph
+
+                    x: Tokens.s(10)
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: 2
+                    text: root.icon(key.tool)
+                    size: 20
+                    color: key.cond !== "" ? key.lamp : key.hovered ? Colours.bright : Colours.text
+                }
+
+                Column {
+                    x: glyph.x + glyph.width + Tokens.s(8)
+                    width: parent.width - x - Tokens.s(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: 2
+                    spacing: 1
+
+                    Txt {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        label: true
+                        text: root.legend(key.tool)
+                        color: key.hovered ? Colours.bright : Colours.label
+                        font.weight: Font.Bold
+                    }
+                    Txt {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        visible: text.length > 0
+                        text: key.says
+                        color: key.cond !== "" ? key.lamp : Colours.text
+                        font.pixelSize: Tokens.font.small
+                    }
+                }
+            }
+        }
+
+        MouseArea {
+            id: mouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: Sounds.play("key-down")
+            onReleased: Sounds.play("key-up")
+            onClicked: root.pick(key.tool)
+            // the wheel on LEVELS turns the volume, without the rods out
+            onWheel: w => {
+                if (key.tool !== "levels") {
+                    w.accepted = false;
+                    return;
+                }
+                const n = Scroll.notches(key, w, false);
+                for (let i = 0; i < Math.abs(n); i++)
+                    n > 0 ? Audio.increment() : Audio.decrement();
+            }
+        }
+    }
+
+    // The flags: a tool that wants looking at, out of the frame at its
+    // key's place while the rail is in.
+    Repeater {
+        model: root.tools
+
+        Item {
+            id: flag
+
+            required property string modelData
+            required property int index
+            readonly property string cond: root.condition(modelData)
+            readonly property bool wanted: root.on && root.flagged(modelData) && !root.opened[modelData]
+            readonly property bool up: wanted && !root.shown && !root.covered
+            readonly property real fg: Tokens.s(5)
+            property real poke: up ? 1 : 0
+
+            Behavior on poke {
+                Anim {
+                    duration: Tokens.anim.fast
+                }
+            }
+
+            x: root.frameEdge + 1 - width
+            y: root.zoneY(index)
+            width: (root.flagOut + 1) * poke
+            height: root.keyH
+            clip: true
+            visible: poke > 0
+
+            Item {
+                x: flag.width - root.flagOut
+                width: root.flagOut
+                height: parent.height
+
+                MachinedPlate {
+                    edge: "right"
+                    along: root.keyH - flag.fg * 2
+                    out: root.flagOut
+                    gusset: flag.fg
+                    cutStart: Tokens.s(6)
+                    cutEnd: Tokens.s(6)
+                    accent: root.tint(flag.cond)
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -1
+                    text: root.icon(flag.modelData)
+                    size: 18
+                    fill: 1
+                    color: root.tint(flag.cond)
+                    opacity: flag.cond === "alarm" && !blink.phase ? 0.2 : 1
+                    transform: Scale {
+                        origin.x: width / 2
+                        xScale: root.mirrored ? -1 : 1
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.pick(flag.modelData)
+                }
+            }
+        }
+    }
+
+    // and its lamp in the frame, which stays while another tool's plate is
+    // out (a click on the frame there opens the tool, as it does anyway)
+    Repeater {
+        model: root.tools
+
+        Rectangle {
+            required property string modelData
+            required property int index
+            readonly property string cond: root.condition(modelData)
+
+            visible: root.on && root.flagged(modelData) && !root.opened[modelData]
+            x: root.frameEdge + (root.thickness - width) / 2
+            y: root.zoneY(index) + Tokens.s(6)
+            width: Math.min(Tokens.s(4), root.thickness - 2)
+            height: root.keyH - Tokens.s(12)
+            color: root.tint(cond)
+            opacity: cond === "alarm" && !blink.phase ? 0.15 : 1
+        }
+    }
+
+    // what the flags cover, for the input mask and the frame's openings
+    Item {
+        id: flagbox
+
+        visible: root.on && root.firstFlag >= 0 && !root.shown
+        x: root.frameEdge - root.flagOut
+        y: visible ? root.zoneY(root.firstFlag) : 0
+        width: visible ? root.flagOut + 1 : 0
+        height: visible ? root.zoneY(root.lastFlag) + root.keyH - y : 0
+    }
+}

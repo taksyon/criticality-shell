@@ -91,6 +91,12 @@ Each area links to its section of the [manual](docs/manual.md).
   battery lie on their side, and panels open on a click instead of hover
   (`bar.clickToOpen` makes any bar work that way).
   ([manual](docs/manual.md#whats-on-the-bar))
+- **A frame that stays dark** if you want it to (`border.tools`): the
+  tools in the frame as lit slots, as slots unlit until the pointer is
+  against their edge, or behind one service bay whose rail of labelled
+  keys comes out of the middle of the edge. Either way a tool lights up in
+  the frame by itself only when it wants looking at.
+  ([manual](docs/manual.md#frame-tools))
 - **Live reactor core logo.** Its rings spin faster as CPU load rises; past
   the temperature limit it SCRAMs, dimming and showing a red trefoil.
 - **Workspaces as fuel assemblies.** Hex cells: red and glowing when active,

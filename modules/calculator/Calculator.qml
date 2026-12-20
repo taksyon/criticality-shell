@@ -39,6 +39,9 @@ Item {
     // a click elsewhere
     property bool engaged: true
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
+    // border.tools "dark": the pointer is against this edge of the frame
+    // (the window says), which wakes the slot
+    property bool edgeAwake: false
     // where the slot in the frame starts (the window puts it below the
     // gauges' drawer)
     property real handleY: height / 2
@@ -573,9 +576,12 @@ Item {
         y: root.atTop ? 0 : Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
         across: root.atTop
-        on: Config.calculator.enabled && Config.calculator.handle && root.thickness > 2
+        // (the service bay has its key instead: border.tools "bay")
+        on: Config.calculator.enabled && Config.calculator.handle && root.thickness > 2 && !FrameTools.bay
         lamp: Colours.coolant
         lit: root.isOpen
+        open: root.isOpen
+        awake: root.edgeAwake
         onClicked: ShellState.calcRequested(true)
     }
     // what the slot is, while the pointer is on it
