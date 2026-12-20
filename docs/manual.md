@@ -50,11 +50,13 @@ fits into that corner instead, flush with the side frame and braced into
 it. The window panel lines up with the end of the workspaces.
 
 Between the window's name and the tray (where the `spacer` lies) the bar
-has a pocket cut in it, on any edge: its edge angles out to the frame at
-45° and back in at the tray, so the frame itself shows there. Up a side,
-that's all it is. Along the top or bottom, the drawer on the bar's edge
-comes out of the pocket. Under a top bar that is the dashboard:
-rest the pointer on the top edge of the screen in the pocket to bring it
+has a pocket cut in it, on any edge: its edge angles out to the frame and
+back in at the tray, so the frame itself shows there. At the bar's usual
+size the cut runs at 45°; the wider the bar, the steeper it stands, square
+to the frame at the widest the settings window offers (160 px up a side,
+120 along the top or bottom). Up a side, that's all it is. Along the top
+or bottom, the drawer on the bar's edge comes out of the pocket. Under a
+top bar that is the dashboard: rest the pointer on the top edge of the screen in the pocket to bring it
 down. Over a bottom bar it is the launcher, with its slot down in the
 bottom frame at the pocket's floor (hover, click or drag it, as on the
 frame). The plate comes out of the bar's edge, centred on the pocket, and
@@ -299,7 +301,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "transparency": 0,          // 0 solid .. 0.9: see-through frame, drawers and panels
     "blur": true,               // Hyprland blurs what shows through (Lua config)
-    "windowBorders": false,     // window borders in the frame's line colour, the focused one brighter with a glow (Lua config)
+    "windowBorders": false,     // window borders in the frame's line colour, the focused one brighter (Lua config)
     "animateCore": true,        // spin the core and rings
     "ambientFps": 20            // top frame rate of the always-on motion (bar core, charge sweep), slower at idle; 0 holds it still
   },

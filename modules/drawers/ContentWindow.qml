@@ -130,7 +130,18 @@ PanelWindow {
     // drawer, along the top or bottom; up a side a short spacer makes a
     // shallower cut.
     readonly property real pocketReach: barWidth - thickness
-    readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * pocketReach
+    // The slants stand at 45° to the screen's edge on a bar of the usual
+    // width (bar.width 52, bar.height 44), steepening as it is made wider,
+    // to square to the edge at the widest (160 up a side, 120 along the
+    // top or bottom). `pocketRun`: along the edge per pixel deep.
+    readonly property real pocketAngle: {
+        const w = barHorizontal ? Config.bar.height : Config.bar.width;
+        const lo = barHorizontal ? 44 : 52;
+        const hi = barHorizontal ? 120 : 160;
+        return 45 + 45 * Math.max(0, Math.min(1, (w - lo) / (hi - lo)));
+    }
+    readonly property real pocketRun: pocketAngle >= 90 ? 0 : 1 / Math.tan(pocketAngle * Math.PI / 180)
+    readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * pocketReach * pocketRun
     readonly property bool pocketed: barEnabled && Config.bar.entries.includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
     readonly property real pocketShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : barSide === "bottom" ? launcher.reveal : 0))
@@ -707,6 +718,7 @@ PanelWindow {
         pocketTo: bar.pocketTo
         pocketDepth: win.pocketReach * (1 - win.pocketShut)
         pocketFloorMin: Tokens.s(24)
+        pocketRun: win.pocketRun
         openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 

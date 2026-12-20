@@ -59,7 +59,8 @@ Singleton {
     }
 
     // appearance.windowBorders: window borders in the frame's line colour,
-    // the focused window's a brighter shade with its shadow a glow of it.
+    // the focused window's a brighter shade (the borders only: shadows are
+    // left as the config has them).
     // Set over `hyprctl eval` like the blur, and again after a reload;
     // switched off, a reload puts the config's own colours back.
     readonly property bool bordersWanted: Config.appearance.windowBorders
@@ -73,8 +74,7 @@ Singleton {
         const on = rgba(bright, 255);
         const off = rgba(edge, 255);
         return `hl.config({ general = { col = { active_border = "${on}", inactive_border = "${off}" } }, `
-            + `group = { col = { border_active = "${on}", border_inactive = "${off}", border_locked_active = "${on}", border_locked_inactive = "${off}" } }, `
-            + `decoration = { shadow = { color = "${rgba(bright, 0x55)}", color_inactive = "${rgba(edge, 0x14)}" } } })`;
+            + `group = { col = { border_active = "${on}", border_inactive = "${off}", border_locked_active = "${on}", border_locked_inactive = "${off}" } } })`;
     }
     property bool bordersSet: false
 

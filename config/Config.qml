@@ -106,9 +106,8 @@ Singleton {
                 // glass). Only while transparency is above 0; needs
                 // Hyprland's Lua config
                 property bool blur: true
-                // Hyprland's window borders and shadows in the frame's own
-                // line colour: the focused window's brighter, with a glow
-                // of it; needs Hyprland's Lua config
+                // Hyprland's window borders in the frame's own line colour,
+                // the focused window's brighter; needs Hyprland's Lua config
                 property bool windowBorders: false
                 // spin the core and rings
                 property bool animateCore: true
