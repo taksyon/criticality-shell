@@ -299,6 +299,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "animationSpeed": 1,        // multiplies every duration; 0 turns animation off
     "transparency": 0,          // 0 solid .. 0.9: see-through frame, drawers and panels
     "blur": true,               // Hyprland blurs what shows through (Lua config)
+    "windowBorders": false,     // window borders in the frame's line colour, the focused one brighter with a glow (Lua config)
     "animateCore": true,        // spin the core and rings
     "ambientFps": 20            // top frame rate of the always-on motion (bar core, charge sweep), slower at idle; 0 holds it still
   },

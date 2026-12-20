@@ -118,7 +118,8 @@ QtObject {
                             title: "Glass",
                             fields: [
                                 sl("appearance.transparency", 0, "Transparency", "See-through panels: 0 is solid, 30% lets that much of what's behind show through the frame, bar, drawers and panels. Displays and instruments stay solid.", 0, 0.9, 0.05, true),
-                                ck("appearance.blur", true, "Blur what shows through", "Hyprland blurs what shows through (frosted glass). Only while transparency is above 0; needs Hyprland's Lua config.")
+                                ck("appearance.blur", true, "Blur what shows through", "Hyprland blurs what shows through (frosted glass). Only while transparency is above 0; needs Hyprland's Lua config."),
+                                ck("appearance.windowBorders", false, "Window borders in the frame's colour", "Hyprland draws window borders in the colour of the frame's line, the focused window's brighter and its shadow a glow of that, following the scheme. Off: your Hyprland config's own. Needs Hyprland's Lua config.")
                             ]
                         },
                         {

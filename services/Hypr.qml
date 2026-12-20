@@ -43,7 +43,10 @@ Singleton {
     readonly property bool blurWanted: Config.appearance.blur && Config.appearance.transparency > 0
 
     onBlurWantedChanged: applyBlur()
-    Component.onCompleted: applyBlur()
+    Component.onCompleted: {
+        applyBlur();
+        applyBorders();
+    }
 
     function applyBlur(): void {
         if (!available || !Hyprland.usingLua)
@@ -53,6 +56,43 @@ Singleton {
               + "match = { namespace = \"^criticality-(shell|cheatsheet)$\" }, blur = true, ignore_alpha = 0.05 }); "
               + "_G.criticalityBlur:set_enabled(true)"
             : "if _G.criticalityBlur then _G.criticalityBlur:set_enabled(false) end"]);
+    }
+
+    // appearance.windowBorders: window borders in the frame's line colour,
+    // the focused window's a brighter shade with its shadow a glow of it.
+    // Set over `hyprctl eval` like the blur, and again after a reload;
+    // switched off, a reload puts the config's own colours back.
+    readonly property bool bordersWanted: Config.appearance.windowBorders
+    function rgba(c: color, a: int): string {
+        const h = v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+        return `rgba(${h(c.r)}${h(c.g)}${h(c.b)}${a.toString(16).padStart(2, "0")})`;
+    }
+    readonly property string bordersLua: {
+        const edge = Colours.edge;
+        const bright = Colours.mix(edge, "#ffffff", 0.45);
+        const on = rgba(bright, 255);
+        const off = rgba(edge, 255);
+        return `hl.config({ general = { col = { active_border = "${on}", inactive_border = "${off}" } }, `
+            + `group = { col = { border_active = "${on}", border_inactive = "${off}", border_locked_active = "${on}", border_locked_inactive = "${off}" } }, `
+            + `decoration = { shadow = { color = "${rgba(bright, 0x55)}", color_inactive = "${rgba(edge, 0x14)}" } } })`;
+    }
+    property bool bordersSet: false
+
+    onBordersLuaChanged: applyBorders()
+    onBordersWantedChanged: {
+        if (bordersWanted)
+            applyBorders();
+        else if (bordersSet && available) {
+            bordersSet = false;
+            Quickshell.execDetached(["hyprctl", "reload", "config-only"]);
+        }
+    }
+
+    function applyBorders(): void {
+        if (!bordersWanted || !available || !Hyprland.usingLua)
+            return;
+        bordersSet = true;
+        Quickshell.execDetached(["hyprctl", "eval", bordersLua]);
     }
 
     function lua(s: string): string {
@@ -286,6 +326,7 @@ Singleton {
             } else if (n === "configreloaded") {
                 devices.running = true;
                 root.applyBlur();
+                root.applyBorders();
             }
         }
     }

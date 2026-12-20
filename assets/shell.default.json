@@ -8,6 +8,7 @@
         "animationSpeed": 1,
         "transparency": 0,
         "blur": true,
+        "windowBorders": false,
         "animateCore": true,
         "ambientFps": 20
     },
