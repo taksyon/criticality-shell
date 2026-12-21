@@ -54,9 +54,18 @@ namespace CritShape {
     // rectangle) rather than drawn slowly
     inline constexpr size_t MAX_RECTS    = 32; // a union of more becomes its bounding box
     inline constexpr size_t MAX_CONTOURS = 8;
-    inline constexpr size_t MAX_SEGMENTS = 256;
+    inline constexpr size_t MAX_SEGMENTS = 512;
     inline constexpr size_t MAX_POINTS   = 64; // of one poly:
-    inline constexpr int    ELLIPSE_SEGS = 32;
+
+    // Curves (an ellipse, a round: corner) are straight segments, as many
+    // as keep them within `flatness` px of the true curve: the plugin asks
+    // for a quarter of a device px (0.25 / the monitor's scale), so a curve
+    // is a curve at any size a screen can hold. The counts are capped; past
+    // MAX_SEGMENTS in all, ShapeSpec's resolve() tries again coarser.
+    inline constexpr double FLATNESS         = 0.25;
+    inline constexpr int    ELLIPSE_MIN_SEGS = 16;
+    inline constexpr int    ELLIPSE_MAX_SEGS = 256;
+    inline constexpr int    CORNER_MAX_STEPS = 64; // of one round: corner
 
     // The outline of the union of `rects` minus the union of `holes`, as
     // contours with collinear runs merged. Rects of zero or negative size
@@ -70,8 +79,17 @@ namespace CritShape {
     // non-finite coordinate, or no area
     bool polygonContour(const std::vector<Vec2>& pts, Contour& out);
 
-    // ELLIPSE_SEGS segments inscribed in `box`; false for an empty box
-    bool ellipseContour(const BoxD& box, Contour& out);
+    // how many segments an ellipse of these radii takes to stay within
+    // `flatness` of the curve: a multiple of 4 (so its four extremes are
+    // vertices), ELLIPSE_MIN_SEGS..ELLIPSE_MAX_SEGS
+    int ellipseSegments(double rx, double ry, double flatness = FLATNESS);
+
+    // how many segments an arc of radius `r` turning by `angle` (radians)
+    // takes: 2..CORNER_MAX_STEPS
+    int arcSteps(double r, double angle, double flatness = FLATNESS);
+
+    // ellipseSegments() segments inscribed in `box`; false for an empty box
+    bool ellipseContour(const BoxD& box, Contour& out, double flatness = FLATNESS);
 
     // the same contour walked the other way (a hole for even-odd)
     Contour reversed(const Contour& c);
@@ -79,8 +97,9 @@ namespace CritShape {
     // Cuts or rounds every corner: convex ones by mods.convex, concave ones
     // by mods.concave (px along each edge from the corner). Each corner's
     // amount is clamped to half of both edges next to it, so neighbouring
-    // corners never cross. Nearly straight corners are left alone.
-    void applyCorners(std::vector<Contour>& contours, const CornerMods& mods);
+    // corners never cross. Nearly straight corners are left alone. Rounded
+    // ones take arcSteps() segments each.
+    void applyCorners(std::vector<Contour>& contours, const CornerMods& mods, double flatness = FLATNESS);
 
     // signed area of one contour (positive: filled side on the right, y down)
     double area(const Contour& c);
@@ -108,4 +127,27 @@ namespace CritShape {
 
     // a copy moved by d (for global coords in get())
     ShapeGeom translated(const ShapeGeom& g, const Vec2& d);
+
+    // Where a monitor puts the shape's frame on its pixel grid.
+    struct SDeviceFrame {
+        double scale = 1; // device px per logical px
+        Vec2   pos;       // the frame's top left, monitor-local logical px
+        Vec2   size;      // the frame: the window size the shape was resolved at
+    };
+
+    // One edge at `u` logical px from the frame's origin, in device px from
+    // the frame's device origin round(pos * scale): the whole device px
+    // Hyprland's own boxes land on (CBox::scale then CBox::round, as
+    // CHyprBorderDecoration and the surface's box do: the far edge is the
+    // origin plus round(x * scale + w * scale - round(x * scale))).
+    double snapEdge(double pos, double u, double scale);
+
+    // The outline in device px, measured from the frame's device origin.
+    // Every axis-aligned edge of it, and the frame's own four edges, sit on
+    // the whole device px snapEdge() gives, so at a fractional scale a
+    // straight edge is as crisp as Hyprland's border and exactly where that
+    // would be; what lies between two such edges (a cut, a curve) is
+    // stretched evenly between them, by half a px at most. hash and bounds
+    // are of the device outline.
+    ShapeGeom toDevice(const ShapeGeom& g, const SDeviceFrame& f);
 }

@@ -137,7 +137,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     option(g_shapeDraw, "plugin:crit_shape:draw", "1 = a border (and shadow) is drawn along the outline", 1, flag());
     option(g_shapeInput, "plugin:crit_shape:input", "1 = the pointer goes through the empty parts of a shape to what is underneath", 0, flag());
     option(g_shapeShadow, "plugin:crit_shape:shadow", "1 = the outline casts a shadow (while decoration:shadow:enabled is on)", 1, flag());
-    option(g_shapeClip, "plugin:crit_shape:clip", "reserved: clipping an app's own pixels to its shape (not built; no effect)", 0, flag());
     option(g_shapeOnTiled, "plugin:crit_shape:on_tiled", "1 = tiled windows keep their shape too", 0, flag());
     option(g_shapeOnMaximized, "plugin:crit_shape:on_maximized", "1 = maximised windows keep their shape too", 0, flag());
     option(g_shapeDebug, "plugin:crit_shape:debug", "1 = every shape is outlined by a thin magenta line instead of its border", 0, flag());
@@ -164,7 +163,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 APICALL EXPORT void PLUGIN_EXIT() {
     // before Scram's teardown: decorations, the hook, its Lua functions
     g_shape.shutdown();
-    for (auto* v : {&g_shapeEnabled, &g_shapeDraw, &g_shapeInput, &g_shapeShadow, &g_shapeClip, &g_shapeOnTiled, &g_shapeOnMaximized, &g_shapeDebug})
+    for (auto* v : {&g_shapeEnabled, &g_shapeDraw, &g_shapeInput, &g_shapeShadow, &g_shapeOnTiled, &g_shapeOnMaximized, &g_shapeDebug})
         v->reset();
 
     g_onClose.reset();

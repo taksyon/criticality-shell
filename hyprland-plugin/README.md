@@ -223,21 +223,26 @@ never hears that finger lift.
 
 ## Window shapes
 
-`plugin:crit_shape:*`: a window can have another shape than a rectangle (a
-cross, cut corners, a union of rectangles, a polygon, an ellipse). The
-plugin draws a border and a shadow along the outline, and with `input` on
-lets the pointer go through the empty parts to whatever is underneath. A
-window is given its shape by a window rule or from Lua:
+`plugin:crit_shape:*`: for a window that is drawn in another shape than a
+rectangle (a cross, cut corners, a union of rectangles, a polygon, an
+ellipse) and is see-through everywhere else: a shell surface, a widget, an
+app made that way. The plugin gives Hyprland's side of such a window the
+same shape: a border and a shadow along the outline, and with `input` on
+the pointer goes through the empty parts to whatever is underneath. It is
+a tool for windows designed with a shape, not a way to reshape ordinary
+apps: it never cuts a window's picture (see
+[What the plugin leaves alone](#what-the-plugin-leaves-alone)). A window is
+given its shape by a window rule or from Lua:
 
 ```lua
 local crit = require("criticality")
 crit.setup({})
 -- after setup(): false while the plugin isn't loaded (see below)
-crit.shaped_rule({ class = "^(foot)$" }, "rect cut:14")
-crit.shaped_rule({ class = "^(org\\.example\\.Editor)$" }, "cross:60%,40% cut:12")
+crit.shaped_rule({ class = "^(org\\.example\\.Plate)$" }, "rect cut:14")
+crit.shaped_rule({ class = "^(org\\.example\\.Dial)$" }, "cross:60%,40% cut:12")
 
-hl.plugin.shape.set("class:foot", "ellipse")      -- at runtime; wins over the rule
-hl.plugin.shape.clear("class:foot")               -- back to the rule's shape
+hl.plugin.shape.set("class:org.example.Dial", "ellipse")   -- at runtime; wins over the rule
+hl.plugin.shape.clear("class:org.example.Dial")            -- back to the rule's shape
 ```
 
 `shaped_rule(match, spec)` adds `hl.window_rule({ match = match, crit_shape
@@ -275,12 +280,12 @@ warning when it is given a shape).
 
 | part | |
 |---|---|
-| `input` | the window's own input region (`wl_surface.set_input_region`, Quickshell's `mask`): rectangles the app sets, following its every frame. No region set (an infinite one) is no shape |
+| `input` | the window's own input region (`wl_surface.set_input_region`, Quickshell's `mask`): rectangles the app sets, following its every frame. No region set (an infinite one) is no shape: every such window's state before its first commit with a region, so it is a debug line in the log, not an error |
 | `rect` | the whole window (with `cut:` or `round:`, a window with cut or rounded corners) |
 | `rects:B;B;...` | the union of rectangles, at most 32 (more become their bounding box) |
 | `poly:X Y,X Y,...` | a polygon, at most 64 points; it may not overlap the other parts |
 | `hole:B` | a rectangle cut out of the rectangle parts |
-| `ellipse`, `ellipse:B` | the inscribed ellipse of the window, or of a box (32 segments) |
+| `ellipse`, `ellipse:B` | the inscribed ellipse of the window, or of a box |
 | `cross:W,H` | a vertical bar `W` wide and a horizontal bar `H` high, centred, each the window's full length |
 | `off` | explicitly no shape (overrides a rule from `set()`) |
 
@@ -295,10 +300,17 @@ cut to the window; a polygon or ellipse wholly outside it is an error.
 | `nodraw` | pass-through only: no border, no shadow from the plugin |
 | `debug` | a 1 px magenta line on the outline instead of the border |
 
-Limits: 4096 characters, 16 parts, 8 contours, 256 segments. A spec that
-doesn't parse, an empty result, or one past a limit leaves the window a
-rectangle and says why in Hyprland's log and in `status()`. A shape never
-makes a window invisible.
+Curves (an ellipse, `round:` corners) are drawn and hit-tested as straight
+segments, as many as keep them within a quarter of a device px of the true
+curve on the window's monitor (0.25 / scale logical px): 16 to 256 for an
+ellipse (about 80 for 400x300 at scale 1.6, about 170 for one filling a
+2880x1800 panel), up to 64 a corner. `status()` gives the count.
+
+Limits: 4096 characters, 16 parts, 8 contours, 512 segments (a shape whose
+curves would pass that is made coarser until it fits). A spec that doesn't
+parse, an empty result, or one past a limit leaves the window a rectangle
+and says why in Hyprland's log (as an error) and in `status()`. A shape
+never makes a window invisible.
 
 ### Lua
 
@@ -322,7 +334,6 @@ It also goes to Hyprland's log.
 | `draw` | `1` | border and shadow along the outline (`nodraw` turns them off per window) |
 | `input` | `0` | `1`: the pointer goes through the empty parts. `0` here and after every reload until the shell sends `1` again, so a reload leaves the corners taking the pointer, as without the plugin |
 | `shadow` | `1` | the outline's shadow, while `decoration:shadow:enabled` is on |
-| `clip` | `0` | reserved (clipping an app's own pixels to its shape is not built) |
 | `on_tiled` | `0` | `1`: tiled windows keep their shape |
 | `on_maximized` | `0` | `1`: maximised windows keep their shape |
 | `debug` | `0` | `1`: every shape outlined by a magenta line |
@@ -340,6 +351,18 @@ The outline is redrawn in the next frame when the shape changes (`set()`,
 `clear()`, a rule, an `input` window committing another region) or an
 option it is drawn with does; nothing else about the window has to.
 
+On the pixel grid the outline does what Hyprland does with its own boxes:
+at a fractional scale (1.6, 1.25) Hyprland rounds a window's box to whole
+device px, edge by edge, and draws the app's picture and its border there.
+The outline's straight horizontal and vertical edges, and the window's own
+four edges, are put on those same px, so a `rect` shape's border is
+Hyprland's border px for px (but for the outer corners, which are round
+here and square there), crisp and flush with the app's picture wherever
+the window stands; a border is `round(border_size * scale)` px wide, as
+Hyprland's. Cuts and curves run between those edges and are antialiased
+over one device px. `get()` and the hit test stay in logical px, so they
+can differ from the picture by up to one device px.
+
 Shapes apply to floating windows. Not shaped (drawn as the rule says
 otherwise, which with `shaped_rule` is without a border): fullscreen,
 maximised (unless `on_maximized`), tiled (unless `on_tiled`), grouped and
@@ -354,9 +377,20 @@ animation), the shape stays at the size the app last committed and is
 stretched over the box with the app's picture, outline and pass-through
 alike; it is worked out again at the new size once the box settles.
 
-What the plugin does not change: the app's own pixels and blur (drawn
-rectangular unless the app clips them itself; Quickshell windows can, with
-`HyprlandWindow.visibleMask`), dim_around, and the shell's own views of
+### What the plugin leaves alone
+
+The window's picture. A shape is meant for a window whose own drawing
+already has it, see-through outside the outline: then the border, the
+shadow and the pointer agree with what is on screen. An ordinary app
+paints its whole rectangle, and given a shape it goes on doing so: the
+outline is drawn across its picture, and the parts of the picture outside
+it stay on screen (with `input` on, the pointer goes through them all the
+same). Cutting an app's pixels to a shape is left out on purpose: a window
+made as a rectangle is best left one, and there is no option for it.
+
+Blur is behind the window's whole box too, unless the window limits it
+(Quickshell windows can, with `HyprlandWindow.visibleMask`) or has none
+(`no_blur`). Also unchanged: dim_around, and the shell's own views of
 windows (switcher, fuel map, window panel), which stay rectangles. HDR
 monitors get the outline in sRGB.
 

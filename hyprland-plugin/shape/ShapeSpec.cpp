@@ -296,7 +296,25 @@ namespace CritShape {
         return h;
     }
 
-    SResolved resolve(const SSpec& spec, double w, double h, const SInputRegion& region) {
+    // one try at one flatness; tooMany: it came out past MAX_SEGMENTS
+    static SResolved resolveAt(const SSpec& spec, double w, double h, const SInputRegion& region, double flatness, bool& tooMany);
+
+    SResolved resolve(const SSpec& spec, double w, double h, const SInputRegion& region, double flatness) {
+        if (!(flatness > 0) || !std::isfinite(flatness))
+            flatness = FLATNESS;
+        // past the segment limit: the curves coarser, step by step (down to
+        // their floor of segments), before the shape is refused
+        SResolved r;
+        for (int attempt = 0; attempt < 24; ++attempt, flatness *= 2) {
+            bool tooMany = false;
+            r            = resolveAt(spec, w, h, region, flatness, tooMany);
+            if (!tooMany)
+                break;
+        }
+        return r;
+    }
+
+    static SResolved resolveAt(const SSpec& spec, double w, double h, const SInputRegion& region, double flatness, bool& tooMany) {
         SResolved r;
         r.nodraw = spec.nodraw;
         r.debug  = spec.debug;
@@ -307,7 +325,8 @@ namespace CritShape {
             return r;
         }
         if (spec.usesInput() && region.infinite) {
-            r.error = "input: the window sets no input region";
+            r.error   = "input: the window sets no input region";
+            r.pending = true;
             return r;
         }
 
@@ -357,7 +376,7 @@ namespace CritShape {
                 }
                 case SPart::ELLIPSE: {
                     Contour c;
-                    if (!ellipseContour(p.nums.empty() ? WINDOW : resolveBox(p.nums.data(), w, h), c)) {
+                    if (!ellipseContour(p.nums.empty() ? WINDOW : resolveBox(p.nums.data(), w, h), c, flatness)) {
                         r.error = "ellipse: an empty box";
                         return r;
                     }
@@ -430,8 +449,9 @@ namespace CritShape {
             g.contours.push_back(std::move(c));
 
         if (spec.hasMods)
-            applyCorners(g.contours, spec.mods);
+            applyCorners(g.contours, spec.mods, flatness);
         finish(g);
+        tooMany = g.segments() > MAX_SEGMENTS;
 
         if (g.empty()) {
             r.error = "the shape is empty";
@@ -446,23 +466,25 @@ namespace CritShape {
         return r;
     }
 
-    const SResolved& CShapeCache::get(const std::string& spec, double w, double h, const SInputRegion& region) {
+    const SResolved& CShapeCache::get(const std::string& spec, double w, double h, const SInputRegion& region, double flatness) {
         const uint64_t RH  = regionHash(region);
         uint64_t       key = std::hash<std::string>{}(spec);
         mix(key, std::hash<double>{}(w));
         mix(key, std::hash<double>{}(h));
         mix(key, RH);
-        if (auto it = m_entries.find(key); it != m_entries.end() && it->second.spec == spec && it->second.w == w && it->second.h == h && it->second.region == RH)
+        mix(key, std::hash<double>{}(flatness));
+        if (auto it = m_entries.find(key);
+            it != m_entries.end() && it->second.spec == spec && it->second.w == w && it->second.h == h && it->second.region == RH && it->second.flatness == flatness)
             return it->second.result;
 
         if (m_entries.size() >= MAX_ENTRIES)
             m_entries.clear();
-        SEntry     e{.spec = spec, .w = w, .h = h, .region = RH, .result = {}};
+        SEntry     e{.spec = spec, .w = w, .h = h, .region = RH, .flatness = flatness, .result = {}};
         const auto PARSED = parseSpec(spec);
         if (!PARSED.error.empty())
             e.result.error = PARSED.error;
         else
-            e.result = resolve(PARSED.spec, w, h, region);
+            e.result = resolve(PARSED.spec, w, h, region, flatness);
         auto& slot = m_entries[key];
         slot       = std::move(e);
         return slot.result;

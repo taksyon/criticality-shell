@@ -76,21 +76,28 @@ namespace CritShape {
         ShapeGeom   geom;
         bool        none = true; // no shape: the window stays a rectangle
         std::string error;       // why not, when it should have had one
+        // `error` is no fault but a wait: an `input` shape whose window has
+        // not set an input region yet (every such window's first state,
+        // before its first commit with one)
+        bool pending = false;
         bool        nodraw = false;
         bool        debug  = false;
     };
 
     // Resolves against a window w x h (logical px). An empty result, an
     // infinite input region under `input`, or any error gives none: a
-    // window is never made invisible by its shape.
-    SResolved resolve(const SSpec& spec, double w, double h, const SInputRegion& region);
+    // window is never made invisible by its shape. Curves are cut into
+    // segments that stay within `flatness` logical px of them (ShapeGeom.hpp);
+    // a shape that would pass MAX_SEGMENTS that way is made coarser until it
+    // fits.
+    SResolved resolve(const SSpec& spec, double w, double h, const SInputRegion& region, double flatness = FLATNESS);
 
     // parse + resolve, remembered by (spec, w, h, region): the draw and the
     // hit test ask every frame and every motion. The reference returned is
     // good until the next get() or clear(): copy what must outlive that.
     class CShapeCache {
       public:
-        const SResolved& get(const std::string& spec, double w, double h, const SInputRegion& region);
+        const SResolved& get(const std::string& spec, double w, double h, const SInputRegion& region, double flatness = FLATNESS);
         void             clear();
         size_t           size() const {
             return m_entries.size();
@@ -101,6 +108,7 @@ namespace CritShape {
             std::string spec;
             double      w = 0, h = 0;
             uint64_t    region = 0;
+            double      flatness = FLATNESS;
             SResolved   result;
         };
         static constexpr size_t              MAX_ENTRIES = 64;

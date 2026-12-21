@@ -210,6 +210,35 @@ TEST(darkroom_input_region) {
     EXPECT(s.hit({100, 100})->name == "darkroom"); // on the plate
 }
 
+// The pointer follows the outline that is drawn: a large ellipse (as many
+// segments as its size takes, at the flatness the plugin asks for at scale
+// 1.6) gives up a point one px outside the true curve and keeps one a px
+// inside, all the way round. With 32 segments the facets were up to 2 px
+// inside the curve here.
+TEST(a_large_ellipse_passes_and_keeps_along_the_true_curve) {
+    const double W = 1800, H = 1125;
+    const auto   P = parseSpec("ellipse");
+    SWorld       s;
+    s.stack.push_back({.name = "ellipse", .current = {100, 100, W, H}, .shape = resolve(P.spec, W, H, {}, 0.25 / 1.6).geom});
+    s.stack.push_back({.name = "below", .current = {0, 0, 2000, 2000}});
+    int wrong = 0;
+    for (int i = 0; i < 360; ++i) {
+        const double T  = 6.283185307179586 * (i + 0.41) / 360;
+        const double EX = W / 2 * std::cos(T), EY = H / 2 * std::sin(T);
+        double       nx = EX / (W * W / 4), ny = EY / (H * H / 4);
+        const double L  = std::hypot(nx, ny);
+        nx /= L;
+        ny /= L;
+        const auto IN  = s.hit({100 + W / 2 + EX - nx, 100 + H / 2 + EY - ny});
+        const auto OUT = s.hit({100 + W / 2 + EX + nx, 100 + H / 2 + EY + ny});
+        if (!IN || IN->name != std::string{"ellipse"})
+            ++wrong;
+        if (!OUT || OUT->name != std::string{"below"})
+            ++wrong;
+    }
+    EXPECT(wrong == 0);
+}
+
 TEST(a_box_animating_to_another_size_stretches_the_shape) {
     // the shape was resolved at the committed 100x100; the box is halfway
     // through growing to 200x200 from its top left: 0.5 shape px per box px

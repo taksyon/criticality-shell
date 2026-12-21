@@ -99,7 +99,7 @@ TEST(rects_from_the_far_edge) {
 
 TEST(ellipse_and_poly) {
     const auto E = run("ellipse", 200, 100);
-    EXPECT(verts(E) == ELLIPSE_SEGS);
+    EXPECT(verts(E) == static_cast<size_t>(ellipseSegments(100, 50)));
     EXPECT(contains(E.geom, {100, 50}) && !contains(E.geom, {2, 2}));
     const auto EB = run("ellipse:10,10,50,50", 200, 100);
     EXPECT(contains(EB.geom, {35, 35}) && !contains(EB.geom, {100, 50}));
@@ -139,9 +139,19 @@ TEST(input_region) {
     // infinite (the protocol's default): no shape
     const auto INF = run("input", 100, 100, SInputRegion{});
     EXPECT(INF.none && !INF.error.empty());
-    // set but empty: no shape, never an invisible window
+    // ... and no fault: every `input` window's state before its first
+    // commit with a region (the plugin logs it quietly, not as an error)
+    EXPECT(INF.pending);
+    EXPECT(run("input nodraw", 400, 300, SInputRegion{}).pending);
+    EXPECT(run("rect | input", 400, 300, SInputRegion{}).pending);
+    // set but empty: no shape, never an invisible window; that is an error
     const auto EMPTY = run("input", 100, 100, SInputRegion{.infinite = false, .rects = {}});
-    EXPECT(EMPTY.none && !EMPTY.error.empty());
+    EXPECT(EMPTY.none && !EMPTY.error.empty() && !EMPTY.pending);
+    // so is everything else that leaves a window a rectangle
+    EXPECT(!R.pending);
+    EXPECT(!run("rect", 0, 100, SInputRegion{}).pending && !run("input", 0, 100, SInputRegion{}).pending);
+    EXPECT(!run("poly:5000 5000,5100 5000,5100 5100", 100, 100).pending);
+    EXPECT(!run("rect | hole:0,0,100%,100%", 100, 100).pending && !run("blob", 100, 100).pending);
     // clipped to the surface
     const auto CLIP = run("input", 100, 100, SInputRegion{.infinite = false, .rects = {{-50, -50, 400, 400}}});
     EXPECT_NEAR(CLIP.geom.bounds.w, 100, 0);
@@ -223,8 +233,8 @@ TEST(resolve_limits) {
         s += (i ? ";" : "") + std::to_string(i * 20) + ",0,10,10";
     const auto R = run(s, 400, 100);
     EXPECT(R.none && !R.error.empty());
-    // a 20-step staircase is one outline of 42 corners; rounding all of
-    // them (7 points each) is past the segment limit
+    // a 20-step staircase is one outline of 42 corners; rounded, every
+    // one of them an arc, it still fits
     std::string stairs = "rects:";
     for (int i = 0; i < 20; ++i)
         stairs += (i ? ";" : "") + std::to_string(i * 10) + ",0,10," + std::to_string((i + 1) * 10);
@@ -232,7 +242,43 @@ TEST(resolve_limits) {
     EXPECT(!S.none && verts(S) == 42);
     EXPECT(!run(stairs + " round:3", 400, 400).none);
     const auto RS = run(stairs + " round:3/3", 400, 400);
-    EXPECT(RS.none && !RS.error.empty());
+    EXPECT(!RS.none && verts(RS) > 42 * 2 && verts(RS) <= MAX_SEGMENTS);
+}
+
+// Curves take their segment count from the flatness asked for; a shape
+// that would pass the segment limit that way is made coarser, not refused.
+TEST(curves_follow_the_flatness_and_fit_the_limit) {
+    const auto P = parseSpec("ellipse");
+    EXPECT(P.error.empty());
+    // the plugin at scale 1.6: a quarter of a device px
+    const auto A = resolve(P.spec, 400, 300, NO_REGION, 0.25 / 1.6);
+    const auto B = resolve(P.spec, 1800, 1125, NO_REGION, 0.25 / 1.6);
+    EXPECT(!A.none && !B.none);
+    EXPECT(verts(A) == static_cast<size_t>(ellipseSegments(200, 150, 0.25 / 1.6)) && verts(A) > 32);
+    EXPECT(verts(B) > verts(A) && verts(B) <= static_cast<size_t>(ELLIPSE_MAX_SEGS));
+    // nonsense flatness: the default
+    EXPECT(verts(resolve(P.spec, 400, 300, NO_REGION, 0)) == verts(resolve(P.spec, 400, 300, NO_REGION)));
+    EXPECT(verts(resolve(P.spec, 400, 300, NO_REGION, NAN)) == verts(resolve(P.spec, 400, 300, NO_REGION)));
+
+    // four big ellipses side by side at a very fine tolerance: 4 x 256
+    // segments asked for, more than the limit; still a shape, coarser
+    const auto Q = parseSpec("ellipse:0,0,2000,2000 | ellipse:2000,0,2000,2000 | ellipse:4000,0,2000,2000 | ellipse:6000,0,2000,2000");
+    EXPECT(Q.error.empty());
+    const auto F = resolve(Q.spec, 8000, 2000, NO_REGION, 0.001);
+    EXPECT(!F.none && F.error.empty());
+    EXPECT(F.geom.contours.size() == 4 && verts(F) <= MAX_SEGMENTS && verts(F) >= 4 * 64);
+    EXPECT(contains(F.geom, {1000, 1000}) && contains(F.geom, {7000, 1000}) && !contains(F.geom, {2000, 5}));
+
+    // round: corners too
+    const auto RC = parseSpec("rect round:120");
+    EXPECT(verts(resolve(RC.spec, 800, 600, NO_REGION, 0.25 / 2)) > verts(resolve(RC.spec, 800, 600, NO_REGION, 0.25)));
+
+    // the cache keeps them apart
+    CShapeCache  c;
+    const size_t N1 = verts(c.get("ellipse", 400, 300, NO_REGION, 0.25));
+    const size_t N2 = verts(c.get("ellipse", 400, 300, NO_REGION, 0.25 / 1.6));
+    EXPECT(N2 > N1 && c.size() == 2);
+    EXPECT(verts(c.get("ellipse", 400, 300, NO_REGION, 0.25)) == N1 && c.size() == 2);
 }
 
 TEST(window_without_size) {

@@ -266,10 +266,12 @@ one out.
 - **Floating windows let go**: the same plugin unfocuses a floating window
   when the pointer leaves it for the bare desktop, so it shows as inactive
   until the pointer comes back. ([manual](docs/manual.md#hyprland))
-- **Shaped windows**: the same plugin gives windows other shapes than a
-  rectangle (a cross, cut corners, an outline of rectangles, an ellipse)
-  from a window rule, draws their border along the outline and lets the
-  pointer through the empty parts. The darkroom is the shape of its plates.
+- **Shaped windows**: for windows drawn in another shape than a rectangle
+  (a cross, cut corners, an outline of rectangles, an ellipse), the same
+  plugin tells Hyprland the shape from a window rule: the border runs
+  along the outline and the pointer goes through the empty parts. A tool
+  for windows designed that way, like the darkroom, which is the shape of
+  its plates; ordinary apps stay rectangles.
   ([manual](docs/manual.md#window-shapes))
 - **Fuel map**: a four-finger swipe up zooms out to the line of
   workspaces, each card with its windows and their programs in colour;

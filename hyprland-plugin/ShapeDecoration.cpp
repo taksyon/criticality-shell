@@ -12,6 +12,22 @@
 // the way Hyprland's shadow places itself: from the window's current
 // geometry box, moved by the workspace and floating offsets of the frame
 // (CHyprDropShadowDecoration.cpp:182-219).
+//
+// On the pixel grid: Hyprland scales a box to device px and rounds it
+// (CBox::scale, CBox::round: CHyprBorderDecoration.cpp:61, the surface's box
+// in ElementRenderer.cpp:268-269), so at a fractional scale its border and
+// the window's picture sit on whole device px whatever the logical numbers
+// are. The outline does the same: it is turned into device px with its
+// straight edges on the px those boxes take (CritShape::toDevice) and the
+// program draws it in device px, into a framebuffer a whole number of px
+// from the window's own rounded origin. A `rect` shape's border is then
+// Hyprland's border, px for px, but for the outer corners (round here).
+//
+// Only the band is drawn: a quad round every segment, as wide as the border
+// or the shadow reaches, on a cleared framebuffer. The program asks every
+// segment about every fragment, so a full-size quad over a large window
+// would cost its whole area times the segment count each time the outline
+// is drawn again (every frame of a focus fade).
 #include "ShapeDecoration.hpp"
 #include "Shape.hpp"
 #include "globals.hpp"
@@ -54,7 +70,7 @@ namespace {
 
     struct SProgram {
         SP<CShader> program;
-        GLuint      vao = 0, vbo = 0;
+        GLuint      vao = 0, vbo = 0; // the band's quads, filled per draw
         double      maxFB = MAX_FB;
         struct {
             GLint segs, nseg, res, scale, origin, mode, alpha;
@@ -158,7 +174,8 @@ namespace {
 
     // GL state a draw outside Hyprland's own path touches, put back after
     struct SGLState {
-        GLint activeTex = GL_TEXTURE0, tex2d = 0, vao = 0, unpackBuffer = 0;
+        GLint   activeTex = GL_TEXTURE0, tex2d = 0, vao = 0, unpackBuffer = 0, arrayBuffer = 0;
+        GLfloat clear[4] = {};
         GLint align = 4, rowLength = 0, skipPixels = 0, skipRows = 0;
         GLint viewport[4] = {};
         bool  blend       = true;
@@ -169,6 +186,8 @@ namespace {
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex2d);
             glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
             glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackBuffer);
+            glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &arrayBuffer);
+            glGetFloatv(GL_COLOR_CLEAR_VALUE, clear);
             glGetIntegerv(GL_UNPACK_ALIGNMENT, &align);
             glGetIntegerv(GL_UNPACK_ROW_LENGTH, &rowLength);
             glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skipPixels);
@@ -182,7 +201,9 @@ namespace {
             glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
             glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+            glClearColor(clear[0], clear[1], clear[2], clear[3]);
             glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, arrayBuffer);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, tex2d);
             glActiveTexture(activeTex);
@@ -237,7 +258,8 @@ bool ShapeGL::ensure() {
     L.power          = loc("power");
     L.shadowOff      = loc("shadowOff");
 
-    // a quad of our own, as Scram's (nothing depends on CShader's buffers)
+    // a vertex buffer of our own, as Scram's (nothing depends on CShader's
+    // buffers); draw() fills it
     SGLState saved;
     saved.save();
     const GLint POS = glGetAttribLocation(P, "pos");
@@ -246,7 +268,7 @@ bool ShapeGL::ensure() {
     glGenBuffers(1, &g_gl.vbo);
     glBindVertexArray(g_gl.vao);
     glBindBuffer(GL_ARRAY_BUFFER, g_gl.vbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(Render::GL::fullVerts), Render::GL::fullVerts.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(Render::GL::fullVerts), Render::GL::fullVerts.data(), GL_STREAM_DRAW);
     if (POS >= 0) {
         glEnableVertexAttribArray(POS);
         glVertexAttribPointer(POS, 2, GL_FLOAT, GL_FALSE, sizeof(Render::GL::SVertex), reinterpret_cast<void*>(offsetof(Render::GL::SVertex, x)));
@@ -255,7 +277,6 @@ bool ShapeGL::ensure() {
         glEnableVertexAttribArray(UV);
         glVertexAttribPointer(UV, 2, GL_FLOAT, GL_FALSE, sizeof(Render::GL::SVertex), reinterpret_cast<void*>(offsetof(Render::GL::SVertex, u)));
     }
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
     saved.restore();
 
     GLint maxTex = 0;
@@ -397,29 +418,62 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
             return;
 
         const double SCALE = mon->m_scale;
+        if (!(SCALE > 0))
+            return;
         const int    BS    = P.bs;
         const int    RANGE = P.range;
         const auto   OFF   = P.off;
         const float  FADE  = g_shape.focusFade(W);
-        const auto&  B     = R->geom.bounds;
         const CBox&  L     = P.local;
+        const double THICK = std::round(BS * SCALE); // as CHyprOpenGLImpl::renderBorder
 
-        // device px. The outline's origin lands where Hyprland puts the
-        // window (its box position rounded, as the surface's), and the
-        // framebuffer starts a whole number of device px from it, so the
-        // cache doesn't depend on where the window is. While the box is
-        // animated to another size, the picture is stretched by `k` as the
-        // window's own is, and not drawn again.
-        const double X0 = std::floor(L.x * SCALE), Y0 = std::floor(L.y * SCALE);
-        const double X1 = std::ceil((L.x + L.w) * SCALE), Y1 = std::ceil((L.y + L.h) * SCALE);
-        const double FW = X1 - X0, FH = Y1 - Y0;
-        if (FW < 1 || FH < 1 || FW > g_gl.maxFB || FH > g_gl.maxFB || Vector2D{FW, FH} == m_failedSize)
-            return;
-
+        // Where Hyprland puts the window on this monitor: its box position
+        // scaled and rounded, as the surface's and the border's.
         const CBox     GEOM  = W->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
         const Vector2D LOCAL = GEOM.pos() - mon->m_position + presentation.workspaceOffset + presentation.floatingOffset;
         const Vector2D A{std::round(LOCAL.x * SCALE), std::round(LOCAL.y * SCALE)};
-        const CBox     DEV{A.x + X0 * k.x, A.y + Y0 * k.y, FW * k.x, FH * k.y};
+        const Vector2D PHASE{LOCAL.x * SCALE - A.x, LOCAL.y * SCALE - A.y};
+        // the size the shape was resolved at (the box's, but for a size animation)
+        const Vector2D SIZE = k.x > 0 && k.y > 0 ? Vector2D{GEOM.w / k.x, GEOM.h / k.y} : GEOM.size();
+
+        // device px. The framebuffer starts a whole number of device px
+        // from the window's rounded origin and its size comes from the
+        // logical outline alone, so it is not allocated again as the window
+        // moves between device px; what is drawn in it is (the edges snap
+        // differently). While the box is animated to another size, the
+        // picture is stretched by `k` as the window's own is, and not drawn
+        // again.
+        const double X0 = std::floor(L.x * SCALE) - 2, Y0 = std::floor(L.y * SCALE) - 2;
+        const double X1 = std::ceil((L.x + L.w) * SCALE) + 2, Y1 = std::ceil((L.y + L.h) * SCALE) + 2;
+        const double FW = X1 - X0, FH = Y1 - Y0;
+        if (FW < 1 || FH < 1 || FW > g_gl.maxFB || FH > g_gl.maxFB || Vector2D{FW, FH} == m_failedSize)
+            return;
+        const CBox DEV{A.x + X0 * k.x, A.y + Y0 * k.y, FW * k.x, FH * k.y};
+
+        // this monitor's framebuffer
+        std::erase_if(m_caches, [](const SCache& c) { return c.monitor.expired(); });
+        auto it = std::ranges::find_if(m_caches, [&](const SCache& c) { return c.monitor.lock() == mon; });
+        if (it == m_caches.end()) {
+            SCache fresh;
+            fresh.monitor = mon;
+            m_caches.push_back(std::move(fresh));
+            it = std::prev(m_caches.end());
+        }
+        auto& cache = *it;
+
+        // the outline on this monitor's pixel grid
+        if (!cache.devValid || cache.devFrom != R->geom.hash || cache.devScale != SCALE || cache.devPhase != PHASE || cache.devSize != SIZE) {
+            cache.dev      = CritShape::toDevice(R->geom, {.scale = SCALE, .pos = {LOCAL.x, LOCAL.y}, .size = {SIZE.x, SIZE.y}});
+            cache.devFrom  = R->geom.hash;
+            cache.devScale = SCALE;
+            cache.devPhase = PHASE;
+            cache.devSize  = SIZE;
+            cache.devValid = true;
+        }
+        const auto& D = cache.dev;
+        if (D.empty())
+            return;
+        const auto& B = D.bounds;
 
         // the inputs, and the cache key over them
         SGradient  act, inact;
@@ -435,22 +489,11 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         }
         const int POWER = std::clamp<int>(*O.power, 1, 4);
         SHash     key;
-        key.add(mode).add(R->geom.hash).add(FW).add(FH).add(X0).add(Y0).add(SCALE).add(BS);
+        key.add(mode).add(D.hash).add(FW).add(FH).add(X0).add(Y0).add(SCALE).add(BS);
         if (mode == eMode::BORDER) {
             key.add(act).add(inact).add(static_cast<int>(std::lround(FADE * 1024.F)));
         } else if (mode == eMode::SHADOW)
             key.add(shadowCol.r).add(shadowCol.g).add(shadowCol.b).add(shadowCol.a).add(RANGE).add(POWER).add(OFF.x).add(OFF.y);
-
-        // this monitor's framebuffer
-        std::erase_if(m_caches, [](const SCache& c) { return c.monitor.expired(); });
-        auto it = std::ranges::find_if(m_caches, [&](const SCache& c) { return c.monitor.lock() == mon; });
-        if (it == m_caches.end()) {
-            SCache fresh;
-            fresh.monitor = mon;
-            m_caches.push_back(std::move(fresh));
-            it = std::prev(m_caches.end());
-        }
-        auto& cache = *it;
 
         if (!cache.fb || !cache.fb->isAllocated() || cache.fb->m_size != Vector2D{FW, FH} || cache.key != key.h) {
             if (!cache.fb || !cache.fb->isAllocated() || cache.fb->m_size != Vector2D{FW, FH}) {
@@ -467,9 +510,9 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
             SGLState saved;
             saved.save();
 
-            // the outline's segments, once per shape
-            if (!m_segTex || m_segHash != R->geom.hash) {
-                const auto SEGS = CritShape::packSegments(R->geom);
+            // the outline's segments, device px from the window's origin
+            const auto SEGS = CritShape::packSegments(D);
+            if (!m_segTex || m_segHash != D.hash) {
                 m_nseg          = static_cast<int>(std::min<size_t>(SEGS.size() / 4, CritShape::MAX_SEGMENTS));
                 if (!m_segTex)
                     glGenTextures(1, &m_segTex);
@@ -485,7 +528,27 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
                 glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, std::max(m_nseg, 1), 1, 0, GL_RGBA, GL_FLOAT, m_nseg > 0 ? SEGS.data() : nullptr);
-                m_segHash = R->geom.hash;
+                m_segHash = D.hash;
+            }
+
+            // the band: a quad round every segment, as far out as anything
+            // is drawn (the shadow's are moved by its offset), in the
+            // framebuffer's 0..1
+            const double         REACH = mode == eMode::SHADOW ? THICK + RANGE * SCALE + 2.0 : mode == eMode::BORDER ? THICK + 2.0 : 3.0;
+            const Vector2D       SHIFT = mode == eMode::SHADOW ? Vector2D{OFF.x * SCALE - X0, OFF.y * SCALE - Y0} : Vector2D{-X0, -Y0};
+            const size_t         NSEG  = std::min<size_t>(SEGS.size() / 4, static_cast<size_t>(std::max(m_nseg, 0)));
+            std::vector<GLfloat> verts;
+            verts.reserve(NSEG * 24);
+            for (size_t i = 0; i < NSEG; ++i) {
+                const Vector2D P0{SEGS[i * 4] + SHIFT.x, SEGS[i * 4 + 1] + SHIFT.y}, P1{SEGS[i * 4 + 2] + SHIFT.x, SEGS[i * 4 + 3] + SHIFT.y};
+                const double   LEN = std::hypot(P1.x - P0.x, P1.y - P0.y);
+                const Vector2D T   = LEN > 1e-6 ? Vector2D{(P1.x - P0.x) / LEN * REACH, (P1.y - P0.y) / LEN * REACH} : Vector2D{REACH, 0.0};
+                const Vector2D N{-T.y, T.x};
+                const Vector2D Q[4] = {P0 - T - N, P0 - T + N, P1 + T - N, P1 + T + N};
+                for (const int c : {0, 1, 2, 2, 1, 3}) {
+                    const auto X = static_cast<GLfloat>(Q[c].x / FW), Y = static_cast<GLfloat>(Q[c].y / FH);
+                    verts.insert(verts.end(), {X, Y, X, Y});
+                }
             }
 
             {
@@ -493,6 +556,8 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 g_pHyprRenderer->setViewport(0, 0, static_cast<int>(FW), static_cast<int>(FH));
                 g_pHyprRenderer->disableScissor();
                 g_pHyprRenderer->blend(false);
+                glClearColor(0.F, 0.F, 0.F, 0.F);
+                glClear(GL_COLOR_BUFFER_BIT);
                 Render::GL::g_pHyprOpenGL->useShader(g_gl.program);
 
                 glActiveTexture(GL_TEXTURE0);
@@ -501,12 +566,13 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 glUniform1i(U.segs, 0);
                 glUniform1i(U.nseg, m_nseg);
                 glUniform2f(U.res, FW, FH);
-                glUniform1f(U.scale, SCALE);
+                glUniform1f(U.scale, 1.F); // the segments are device px already
                 glUniform2f(U.origin, -X0, -Y0);
                 glUniform1i(U.mode, mode);
                 glUniform1f(U.alpha, 1.F); // the decoration's own alpha goes on the texture element
-                glUniform1f(U.thick, std::round(BS * SCALE));
-                glUniform4f(U.gradBox, B.x - BS, B.y - BS, B.w + 2.0 * BS, B.h + 2.0 * BS);
+                glUniform1f(U.thick, THICK);
+                // the built-in border's newBox: the (snapped) box grown by the border
+                glUniform4f(U.gradBox, B.x - THICK, B.y - THICK, B.w + 2.0 * THICK, B.h + 2.0 * THICK);
                 glUniform4fv(U.colInactive, MAX_STOPS, inact.data);
                 glUniform1i(U.nInactive, inact.n);
                 glUniform1f(U.angleInactive, inact.angle);
@@ -517,10 +583,14 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 glUniform4f(U.shadowCol, shadowCol.r, shadowCol.g, shadowCol.b, shadowCol.a);
                 glUniform1f(U.range, RANGE * SCALE);
                 glUniform1f(U.power, static_cast<float>(POWER));
-                glUniform2f(U.shadowOff, OFF.x, OFF.y);
+                glUniform2f(U.shadowOff, OFF.x * SCALE, OFF.y * SCALE);
 
-                glBindVertexArray(g_gl.vao);
-                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                if (!verts.empty()) {
+                    glBindVertexArray(g_gl.vao);
+                    glBindBuffer(GL_ARRAY_BUFFER, g_gl.vbo);
+                    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(GLfloat)), verts.data(), GL_STREAM_DRAW);
+                    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(verts.size() / 4));
+                }
 
                 g_pHyprRenderer->setViewport(saved.viewport[0], saved.viewport[1], saved.viewport[2], saved.viewport[3]);
                 g_pHyprRenderer->blend(saved.blend);

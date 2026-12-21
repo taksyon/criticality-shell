@@ -3223,13 +3223,16 @@ shell's colours win.
 
 ## Window shapes
 
-A window doesn't have to be a rectangle. The shell's Hyprland plugin (the
-SCRAM close's, built and loaded as in [Hyprland](#hyprland)) gives windows
-another shape: a cross, cut or rounded corners, an outline of rectangles, a
-polygon, an ellipse. Hyprland's rectangular border is hidden for them and
-the plugin draws one along the outline instead, in Hyprland's border
-colours (the frame's line colour with `appearance.windowBorders`), turning
-from the inactive colour to the active one as the window takes focus. With
+A window doesn't have to be a rectangle: it can draw itself as a cross, a
+plate with cut or rounded corners, an outline of rectangles, a polygon, an
+ellipse, and leave the rest of its box see-through. To Hyprland it is still
+a box, with a rectangular border and corners that take the pointer. The
+shell's Hyprland plugin (the SCRAM close's, built and loaded as in
+[Hyprland](#hyprland)) tells Hyprland the shape. Hyprland's rectangular
+border is hidden for such a window and the plugin draws one along the
+outline instead, in Hyprland's border colours (the frame's line colour
+with `appearance.windowBorders`), turning from the inactive colour to the
+active one as the window takes focus. With
 "pointer passes through" on, the empty parts of a shape are empty for the
 pointer too: hover, clicks and scrolling reach the window or desktop
 underneath, and focus-follows-mouse moves on to it.
@@ -3239,23 +3242,32 @@ The first shaped window is the darkroom (the screenshot preview,
 trays, following them as they slide out and back. The plates keep their own
 machined lines; the plugin draws nothing round it.
 
-**How to give any window a shape.** In your Hyprland config, after
+Shapes are a tool for windows made with one (a widget, a Quickshell
+window, an app of your own), not a way to reshape ordinary apps. The
+plugin never cuts a window's picture: an app that paints its whole
+rectangle goes on painting it, with the outline drawn across it and its
+corners still on screen outside the line. That is on purpose: a window
+made as a rectangle is best left one.
+
+**How to tell Hyprland a window's shape.** In your Hyprland config, after
 `crit.setup()`:
 
 ```lua
 local crit = require("criticality")
 crit.setup({})
 
--- every foot terminal with its corners cut 14 px
-crit.shaped_rule({ class = "^(foot)$" }, "rect cut:14")
+-- a plate that draws itself with its corners cut 14 px
+crit.shaped_rule({ class = "^(org\\.example\\.Plate)$" }, "rect cut:14")
 -- an L: a full-width strip along the top and a 240 px column down the left
 crit.shaped_rule({ class = "^(org\\.example\\.Notes)$" }, "rects:0,0,100%,48;0,48,240,-0 round:10")
 ```
 
 `shaped_rule` returns false and does nothing while the plugin isn't
 loaded (as on the very first read of the config at login, before plugins
-load), so the config stays valid without it. To try a shape on a window
-that is open, from a terminal:
+load), so the config stays valid without it. To see what a shape looks
+like before your window draws it, try one on any open window from a
+terminal (a terminal here: its picture stays a rectangle under the
+outline):
 
 ```sh
 hyprctl eval 'hl.plugin.shape.set("class:foot", "cross:60%,40% cut:12")'
@@ -3271,15 +3283,23 @@ or `debug` (a thin magenta outline). Sizes take px, `%` of the window, or
 `-N` for "to N from the far edge". The whole grammar, the limits and the
 plugin's options are in `hyprland-plugin/README.md`.
 
+The border is as wide as Hyprland's own and sits where that would: at a
+fractional scale its straight edges land on whole screen pixels, flush
+with the window's picture, wherever the window stands. Ellipses and
+rounded corners are smooth curves at any size, and the pointer follows the
+same curve.
+
 Set from `windows.shapes` ([config](config.md#windows)): shapes on or off
 altogether, the outline, the pointer passing through, the darkroom's
 shape.
 
 Where windows stay rectangles: fullscreen, maximised, tiled, grouped and
 X11 windows (only floating ones are shaped; with `shaped_rule` they have no
-border meanwhile), and in a screen-share of a single window. An app's own pixels and blur aren't cut to the shape (draw
-your app transparent where the shape is empty); the switcher, the fuel map
-and the window panel show windows as rectangles. A window being dragged
+border meanwhile), and in a screen-share of a single window. A window's own picture isn't
+cut to the shape, nor is the blur behind it (draw your window see-through
+where the shape is empty, and keep blur off it or, in a Quickshell window,
+inside its `visibleMask`); the switcher, the fuel map and the window panel
+show windows as rectangles. A window being dragged
 crosses empty corners like anywhere else, but where it is dropped (into
 a group, say) counts the shaped window's whole box, and a
 button held down keeps going to the window it was pressed on. A spec with a

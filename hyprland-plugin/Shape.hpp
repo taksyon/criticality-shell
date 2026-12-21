@@ -93,6 +93,7 @@ class CShape {
         // the last resolve, kept until the size or the region changes
         bool                 resolvedValid = false;
         double               w = 0, h = 0;
+        double               flatness = 0; // of the curves, logical px
         uint64_t             region = 0;
         CritShape::SResolved resolved;
         std::string          loggedError;

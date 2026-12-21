@@ -8,16 +8,23 @@
 // does the final composite and any colour management. This program writes
 // plain sRGB, premultiplied.
 //
-// The quad is Scram's: attributes `pos` and `texcoord`, both 0..1, drawn as
-// a triangle strip over the whole target, v_uv.y = 0 being the top row of
-// the stored picture (the same orientation as Scram's snapshot). Plugin
+// The vertices are Scram's kind: attributes `pos` and `texcoord`, both 0..1
+// of the target and equal, v_uv.y = 0 being the top row of the stored
+// picture (the same orientation as Scram's snapshot). The decorations draw
+// a quad round every segment, as far out as the band reaches, on a cleared
+// target, not one quad over all of it: every fragment loops over every
+// segment, and a fragment far from the outline comes out transparent
+// anyway. Plugin
 // shaders reach the driver as given (no #include, no defines.h), so the
 // gradient and OkLab code of Hyprland's border.frag/gradient.glsl is
 // inlined here. Compile only with createProgram(v, f, true, true): with the
 // defaults a failed compile is a RASSERT that takes the session down.
 //
-// Uniforms. Lengths are logical px in the window's own frame (origin at the
-// surface's top left, y down) unless they say device px.
+// Uniforms. Lengths are px of the segments' own frame times `scale`
+// (origin at the surface's top left, y down) unless they say device px.
+// The decorations give the segments in device px already, with their
+// straight edges on whole px (CritShape::toDevice), and scale = 1: every
+// "logical px" below is then a device px too.
 //
 //   segs          sampler2D, unit of the caller's choice. N x 1, RGBA32F
 //                 (GL_RGBA32F, GL_FLOAT, NEAREST, no mipmaps), read with
@@ -26,9 +33,10 @@
 //                 included, in any order and direction: the inside is found
 //                 by the even-odd rule over every segment, the distance is
 //                 the true distance to the nearest one.
-//   nseg          int, segments in use (1..256; texels past it are not read).
+//   nseg          int, segments in use (1..512; texels past it are not read).
 //                 0 draws nothing.
-//   res           vec2, target size in device px.
+//   res           vec2, target size in device px (the vertices' 0..1 is of
+//                 it; the program itself reads gl_FragCoord).
 //   scale         float, device px per logical px (the monitor's scale).
 //   origin        vec2, device px in the target where the window's local
 //                 0,0 lies (target top left = 0,0, y down).
@@ -74,9 +82,9 @@
 // thick; 0 inside the shape itself. decoration:shadow:scale and :sharp are
 // not followed.
 //
-// Cost: every fragment loops over nseg segments twice over one texelFetch
-// each; fine for a cache that is re-rendered only on a change, not for a
-// per-frame full-screen pass.
+// Cost: every fragment loops over nseg segments (twice for the shadow), one
+// texelFetch each; fine for a band that is re-rendered only on a change,
+// not for a per-frame full-screen pass.
 
 inline const char* SHAPE_VERT = R"#(#version 300 es
 in vec2 pos;
@@ -122,7 +130,7 @@ uniform vec2  shadowOff;
 float outlineDist(vec2 p) {
     float best   = 1e20;
     bool  inside = false;
-    int   n      = min(nseg, 256);
+    int   n      = min(nseg, 512);
     for (int i = 0; i < n; ++i) {
         vec4  s  = texelFetch(segs, ivec2(i, 0), 0);
         vec2  a  = s.xy;
@@ -200,7 +208,10 @@ void main() {
     fragColor = vec4(0.0);
     if (nseg <= 0 || scale <= 0.0)
         return;
-    vec2 p = (v_uv * res - origin) / scale;
+    // the fragment's own centre, exactly (v_uv * res is the same point but
+    // for the interpolation's rounding, which would leave a 0.999 on what
+    // should be a whole pixel): row 0 of the target is v_uv.y = 0
+    vec2 p = (gl_FragCoord.xy - origin) / scale;
 
     if (mode == 1) {
         // cut out where the window itself is, with the same one-px ramp as

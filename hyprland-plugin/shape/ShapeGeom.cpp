@@ -228,14 +228,47 @@ namespace CritShape {
         return true;
     }
 
-    bool ellipseContour(const BoxD& box, Contour& out) {
+    // A chord over the angle T of a circle of radius R leaves the arc by
+    // R (1 - cos(T / 2)); for an ellipse walked in even steps of its
+    // parameter the larger radius bounds it.
+    static double flatStep(double r, double flatness) {
+        if (!(flatness > 0) || !std::isfinite(flatness))
+            flatness = FLATNESS;
+        if (!(r > flatness))
+            return std::numbers::pi;
+        return 2 * std::acos(1 - flatness / r);
+    }
+
+    int ellipseSegments(double rx, double ry, double flatness) {
+        const double R = std::max(rx, ry);
+        if (!(R > 0) || !std::isfinite(R))
+            return ELLIPSE_MIN_SEGS;
+        const double N = std::ceil(2 * std::numbers::pi / flatStep(R, flatness));
+        const int    Q = static_cast<int>(std::clamp(std::ceil(N / 4), ELLIPSE_MIN_SEGS / 4.0, ELLIPSE_MAX_SEGS / 4.0));
+        return Q * 4;
+    }
+
+    int arcSteps(double r, double angle, double flatness) {
+        if (!(r > 0) || !std::isfinite(r) || !std::isfinite(angle))
+            return 2;
+        return static_cast<int>(std::clamp(std::ceil(std::fabs(angle) / flatStep(r, flatness)), 2.0, static_cast<double>(CORNER_MAX_STEPS)));
+    }
+
+    bool ellipseContour(const BoxD& box, Contour& out, double flatness) {
         if (!(box.w > 0 && box.h > 0) || !std::isfinite(box.x + box.y + box.w + box.h))
             return false;
         out.v.clear();
         const double CX = box.x + box.w / 2, CY = box.y + box.h / 2;
+        const int    N  = ellipseSegments(box.w / 2, box.h / 2, flatness);
         // y down: increasing angle runs clockwise on screen, filled side right
-        for (int k = 0; k < ELLIPSE_SEGS; ++k) {
-            const double T = 2 * std::numbers::pi * k / ELLIPSE_SEGS;
+        for (int k = 0; k < N; ++k) {
+            // the four extremes exactly on the box, not a rounding error off
+            if (k % (N / 4) == 0) {
+                const int Q = k / (N / 4);
+                out.v.push_back({CX + (Q == 0 ? box.w / 2 : Q == 2 ? -box.w / 2 : 0), CY + (Q == 1 ? box.h / 2 : Q == 3 ? -box.h / 2 : 0)});
+                continue;
+            }
+            const double T = 2 * std::numbers::pi * k / N;
             out.v.push_back({CX + box.w / 2 * std::cos(T), CY + box.h / 2 * std::sin(T)});
         }
         return true;
@@ -257,7 +290,7 @@ namespace CritShape {
         return s / 2;
     }
 
-    void applyCorners(std::vector<Contour>& contours, const CornerMods& mods) {
+    void applyCorners(std::vector<Contour>& contours, const CornerMods& mods, double flatness) {
         if (!(mods.convex > 0) && !(mods.concave > 0))
             return;
         for (auto& c : contours) {
@@ -301,7 +334,7 @@ namespace CritShape {
                 const Vec2   NRM   = CR > 0 ? Vec2{-DIN.y, DIN.x} : Vec2{DIN.y, -DIN.x};
                 const Vec2   C     = P1 + NRM * RHO;
                 const double A0    = std::atan2(P1.y - C.y, P1.x - C.x);
-                const int    STEPS = std::max(2, static_cast<int>(std::ceil(std::fabs(ALPHA) / (std::numbers::pi / 2) * 6)));
+                const int    STEPS = arcSteps(RHO, ALPHA, flatness);
                 for (int k = 0; k <= STEPS; ++k) {
                     const double A = A0 + ALPHA * k / STEPS;
                     out.push_back(k == 0 ? P1 : k == STEPS ? P2 : Vec2{C.x + RHO * std::cos(A), C.y + RHO * std::sin(A)});
@@ -403,5 +436,82 @@ namespace CritShape {
                 p = p + d;
         finish(t);
         return t;
+    }
+
+    double snapEdge(double pos, double u, double scale) {
+        // the same sums in the same order as CBox::scale and CBox::round, so
+        // a tie (x.5 at scale 1.25 or 1.5) falls the way Hyprland's does
+        // (the origin itself is the origin: at a tie it is half a px from
+        // where it was rounded to, and must not be rounded again)
+        if (u == 0)
+            return 0;
+        const double XS = pos * scale;
+        const double A  = std::round(XS);
+        return std::round(XS + u * scale - A) + 0.0;
+    }
+
+    namespace {
+        // one axis of toDevice(): the snapped edges, and straight lines
+        // between them
+        struct SAxis {
+            std::vector<double> u, d; // logical, device; u strictly rising
+            double              scale = 1, phase = 0;
+
+            SAxis(std::vector<double> edges, double pos, double scale_) : scale(scale_) {
+                phase = pos * scale - std::round(pos * scale);
+                std::ranges::sort(edges);
+                for (const double E : edges) {
+                    if (!u.empty() && E - u.back() < 1e-6)
+                        continue;
+                    u.push_back(E);
+                    // never back past the edge before it
+                    const double D = snapEdge(pos, E, scale);
+                    d.push_back(d.empty() ? D : std::max(D, d.back()));
+                }
+            }
+
+            double at(double x) const {
+                if (u.empty())
+                    return phase + x * scale;
+                if (x <= u.front())
+                    return d.front() + (x - u.front()) * scale;
+                if (x >= u.back())
+                    return d.back() + (x - u.back()) * scale;
+                const size_t I = static_cast<size_t>(std::ranges::upper_bound(u, x) - u.begin()); // u[I-1] <= x < u[I]
+                const double T = (x - u[I - 1]) / (u[I] - u[I - 1]);
+                return d[I - 1] + T * (d[I] - d[I - 1]);
+            }
+        };
+    }
+
+    ShapeGeom toDevice(const ShapeGeom& g, const SDeviceFrame& f) {
+        ShapeGeom out;
+        if (!(f.scale > 0) || !std::isfinite(f.scale) || !finite(f.pos) || !finite(f.size))
+            return out;
+
+        std::vector<double> xs, ys;
+        if (f.size.x > 0 && f.size.y > 0) {
+            xs = {0, f.size.x};
+            ys = {0, f.size.y};
+        }
+        for (const auto& c : g.contours)
+            for (size_t i = 0; i < c.v.size(); ++i) {
+                const auto& A = c.v[i];
+                const auto& B = c.v[(i + 1) % c.v.size()];
+                if (near(A, B))
+                    continue;
+                if (std::fabs(A.x - B.x) < 1e-9)
+                    xs.push_back(A.x);
+                if (std::fabs(A.y - B.y) < 1e-9)
+                    ys.push_back(A.y);
+            }
+        const SAxis X{std::move(xs), f.pos.x, f.scale}, Y{std::move(ys), f.pos.y, f.scale};
+
+        out.contours = g.contours;
+        for (auto& c : out.contours)
+            for (auto& p : c.v)
+                p = {X.at(p.x), Y.at(p.y)};
+        finish(out);
+        return out;
     }
 }

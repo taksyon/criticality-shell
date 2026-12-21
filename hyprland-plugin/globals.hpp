@@ -32,4 +32,4 @@ inline SP<Config::Values::CIntValue>    g_palmEnabled, g_palmPen, g_palmPenGrace
 inline SP<Config::Values::CFloatValue>  g_palmReach, g_palmCluster;
 
 // plugin:crit_shape:<name> (Shape.cpp)
-inline SP<Config::Values::CIntValue>    g_shapeEnabled, g_shapeDraw, g_shapeInput, g_shapeShadow, g_shapeClip, g_shapeOnTiled, g_shapeOnMaximized, g_shapeDebug;
+inline SP<Config::Values::CIntValue>    g_shapeEnabled, g_shapeDraw, g_shapeInput, g_shapeShadow, g_shapeOnTiled, g_shapeOnMaximized, g_shapeDebug;

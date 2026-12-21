@@ -6,6 +6,8 @@
 // shape/shaders.hpp into a framebuffer of its own, re-rendered only when
 // something it depends on changes, and puts that on screen as a texture
 // element, so Hyprland does the placing, damage and colour management.
+// The outline is drawn in device px, its straight edges on the whole px
+// Hyprland's own border would take (CritShape::toDevice).
 #pragma once
 
 #include <cstdint>
@@ -14,6 +16,8 @@
 #include <GLES3/gl32.h>
 
 #include <hyprland/src/render/decorations/IHyprWindowDecoration.hpp>
+
+#include "shape/ShapeGeom.hpp"
 
 class CShader;
 namespace Render {
@@ -52,6 +56,15 @@ class CShapeDecoration : public IHyprWindowDecoration {
         PHLMONITORREF            monitor;
         SP<Render::IFramebuffer> fb;
         uint64_t                 key = 0;
+
+        // the outline on this monitor's pixel grid (CritShape::toDevice),
+        // kept while the shape, the scale and the window's place between
+        // two device px stay what they were
+        CritShape::ShapeGeom dev;
+        uint64_t             devFrom  = 0; // the logical outline's hash
+        double               devScale = 0;
+        Vector2D             devPhase, devSize;
+        bool                 devValid = false;
     };
 
     SBoxExtents         extentsNow();
@@ -62,6 +75,7 @@ class CShapeDecoration : public IHyprWindowDecoration {
     Vector2D            m_failedSize; // a framebuffer that couldn't be had
     CBox                m_lastGlobal; // what was last drawn, layout coordinates
 
+    // the segment texture holds one monitor's device outline at a time
     GLuint              m_segTex  = 0;
     uint64_t            m_segHash = 0;
     int                 m_nseg    = 0;

@@ -49,6 +49,7 @@
 #include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
+#include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
 
 // Lua's C API, declared by hand as main.cpp does (resolved from the Lua
@@ -514,14 +515,26 @@ const CritShape::SResolved* CShape::shapeFor(const PHLWINDOW& w, Vector2D* stret
                                      OFFSET == Vector2D{} ? "" : " (its shape is measured from the surface's top left, where Hyprland draws it)"));
     }
 
-    if (!s->resolvedValid || s->w != SIZE.x || s->h != SIZE.y || s->region != HASH) {
-        s->resolved      = CritShape::resolve(s->spec, SIZE.x, SIZE.y, REGION);
+    // curves within a quarter of a device px of the true ones, on the
+    // window's own monitor
+    const auto   MON   = w->m_monitor.lock();
+    const double SCALE = MON && MON->m_scale > 0 ? MON->m_scale : 1.0;
+    const double FLAT  = CritShape::FLATNESS / std::clamp(SCALE, 0.25, 8.0);
+
+    if (!s->resolvedValid || s->w != SIZE.x || s->h != SIZE.y || s->region != HASH || s->flatness != FLAT) {
+        s->resolved      = CritShape::resolve(s->spec, SIZE.x, SIZE.y, REGION, FLAT);
         s->resolvedValid = true;
         s->w             = SIZE.x;
         s->h             = SIZE.y;
         s->region        = HASH;
+        s->flatness      = FLAT;
+        // an `input` window before its first commit with a region is every
+        // such window's first state, not a fault: said quietly
         if (!s->resolved.error.empty() && s->resolved.error != s->loggedError)
-            Log::logger->log(Log::ERR, std::format("[criticality-scram] shape: {} \"{}\" at {}x{}: {}", address(w), s->text, SIZE.x, SIZE.y, s->resolved.error));
+            Log::logger->log(s->resolved.pending ? Log::DEBUG : Log::ERR,
+                             s->resolved.pending ?
+                                 std::format("[criticality-scram] shape: {} \"{}\": no input region yet, a rectangle until the window sets one", address(w), s->text) :
+                                 std::format("[criticality-scram] shape: {} \"{}\" at {}x{}: {}", address(w), s->text, SIZE.x, SIZE.y, s->resolved.error));
         s->loggedError = s->resolved.error;
     }
     if (s->resolved.none)
