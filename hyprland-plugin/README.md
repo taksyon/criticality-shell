@@ -28,6 +28,22 @@ Without: `make` here (needs the running Hyprland's headers through
 or `hl.plugin.load(path)` yourself. It refuses to load into any Hyprland but
 the one it was built against: rebuild after each Hyprland update.
 
+### Tests
+
+Two kinds, neither part of the build:
+
+- `tests/*.cpp`: unit tests of everything that needs no Hyprland (the
+  shape language, the outlines' geometry and what is drawn round them,
+  the hit-test logic), plain C++ with a small harness. From this
+  directory: `g++ -std=c++26 -fsanitize=address,undefined tests/*_test.cpp
+  shape/*.cpp tests/check_main.cpp && ./a.out`.
+- `tests/vm/`: the shapes suite, the plugin live in a Hyprland inside a
+  NixOS test VM (QEMU in the Nix sandbox; nothing runs in your session),
+  measuring screenshots px by px against Hyprland's own border and shadow
+  and driving the pointer. `tests/vm/run.sh --flake <your system's flake>
+  --host <host>`, about a quarter of an hour; see
+  [tests/vm/README.md](tests/vm/README.md).
+
 ## Closing
 
 ```lua
