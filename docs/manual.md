@@ -1686,14 +1686,16 @@ ringing.
 ### Shift log, file manager and the mimic panel
 
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
-  today | show <YYYY-MM-DD> | add <text> | wo <text>`, `:log <text>` and
-  `:wo <text>` in the launcher): a page of time-stamped notes for each day
+  today | show <YYYY-MM-DD> | add <text> | wo <text> | orders | clear
+  <which>`, `:log <text>` and `:wo <text>` in the launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
   unless its first or last word says otherwise: `:wo --urgent replace the
   fan` (`--low`, `--routine`, `--priority`, `--urgent`; a leading `!` is
-  priority too, `!!` urgent). A dot on the clock panel's month marks a day with notes; a right
-  click there opens its page. Kept in
+  priority too, `!!` urgent). `orders` lists the open ones with their ids,
+  and `clear` clears the tag of the one you name, by its id, its title, or
+  words that only one open title holds. A dot on the clock panel's month
+  marks a day with notes; a right click there opens its page. Kept in
   `$XDG_STATE_HOME/criticality/shiftlog.json`.
 - **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
   close`): the shell's own file manager, two panes side by side with a

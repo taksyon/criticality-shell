@@ -223,6 +223,9 @@ COMMANDS
     shiftlog wo <text>          hang a work order: routine, or with --low,
                                 --routine, --priority or --urgent as its
                                 first or last word (! priority, !! urgent)
+    shiftlog orders             the open work orders: id, priority, title
+    shiftlog clear <which>      clear an open order's tag, named by its id,
+                                its title, or words only one title holds
     files toggle|close          the Fuel handling file manager
     files open [dir]            open it, on that directory
     editor toggle|close         PROCEDURES, the text editor, in its window

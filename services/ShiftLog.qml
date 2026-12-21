@@ -29,6 +29,11 @@ import qs.config
 //                                              --urgent as its first or last
 //                                              word (a leading ! is priority,
 //                                              !! urgent)
+//   crit-shell ipc call shiftlog orders        the open orders, a line each:
+//                                              id, priority, title
+//   crit-shell ipc call shiftlog clear <which> clear an open order's tag:
+//                                              its id, its title, or words
+//                                              only one open title holds
 //   crit-shell ipc call shiftlog show <day>    the page for 2026-12-18
 Singleton {
     id: root
@@ -207,6 +212,32 @@ Singleton {
         orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes));
         save();
     }
+    // The open order `which` names (case ignored): by its id, else by its
+    // whole title, else by words that only one open title holds. Gives
+    // { order, error }: one of the two is empty.
+    function findOpen(which: string): var {
+        const w = (which ?? "").trim().toLowerCase();
+        if (w === "")
+            return {
+                order: null,
+                error: "which work order? give its id or its title"
+            };
+        const open = orders.filter(o => o.open);
+        let hits = open.filter(o => o.id.toLowerCase() === w);
+        if (hits.length === 0)
+            hits = open.filter(o => o.title.toLowerCase() === w);
+        if (hits.length === 0)
+            hits = open.filter(o => o.title.toLowerCase().includes(w));
+        if (hits.length === 1)
+            return {
+                order: hits[0],
+                error: ""
+            };
+        return {
+            order: null,
+            error: hits.length === 0 ? "no open work order matches" : `${hits.length} open work orders match: give more of the title, or the id (shiftlog orders)`
+        };
+    }
     // hang the tag again, or clear it (closing the order)
     function setOpen(id: string, open: bool): void {
         changeOrder(id, {
@@ -332,6 +363,21 @@ Singleton {
         }
         function wo(text: string): string {
             return root.addOrder(text, "") ? "work order hung" : "no work order: give it a title";
+        }
+        function orders(): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const open = root.sortedOrders().filter(o => o.open);
+            return open.length === 0 ? "no open work orders" : open.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
+        }
+        function clear(which: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.setOpen(found.order.id, false);
+            return "tag cleared: " + found.order.title;
         }
     }
 }
