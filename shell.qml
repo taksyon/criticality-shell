@@ -79,6 +79,8 @@ ShellRoot {
         // the mimic panel's shortcut and the wake alarms' timer from the start
         Mimic.open;
         WakeAlarms.alarms;
+        // the bar's size is kept for each edge it is moved to, from here
+        ShellJson.armed;
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters

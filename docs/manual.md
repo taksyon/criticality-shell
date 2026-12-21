@@ -41,6 +41,14 @@ the calculator and the timer come out of the left frame instead of the
 right, mirrored, and the window's name reads downwards on the bar. The
 gauges come out over the event log when both are out.
 
+The bar keeps its size for each edge (`bar.sideSizes`): moved to another
+edge, by dragging it or with the settings window's Side, it takes the
+width (up a side) or height (along the top or bottom) it had when it was
+last there, and the size it had on the edge it left is kept for that one.
+An edge it has never stood on takes `bar.width` or `bar.height` as they
+are. Changing the side and the size together, in the file, keeps the size
+given.
+
 On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
 right: the workspace cells in a row with the rail along the screen edge,
 the active window's name right after them, the tray, lamps, clock and
@@ -363,6 +371,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "width": 52,               // px; ~90+ puts the lamps two abreast
     "side": "left",             // or "right", "top", "bottom"
     "height": 44,               // px: a top or bottom bar's height
+    "sideSizes": { "left": 0, "right": 0, "top": 0, "bottom": 0 },  // its size when last on each edge (kept by the shell; 0: never there)
     "clickToOpen": false,       // panels open on a click only, never on hover
     "entries": ["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"

@@ -197,6 +197,17 @@ Singleton {
                 property string side: "left"
                 // px at ui 1: the bar's thickness along the top or bottom
                 property int height: 44
+                // the size the bar stood at when it was last on each edge
+                // (its width on the left or right, its height on the top
+                // or bottom), put back when it goes there again; 0: never
+                // there yet. Kept by the shell as the bar moves
+                // (services/ShellJson.qml)
+                property JsonObject sideSizes: JsonObject {
+                    property int left: 0
+                    property int right: 0
+                    property int top: 0
+                    property int bottom: 0
+                }
                 // the entries' panels open on a click only, never on hover
                 // (as they always do on a wide bar)
                 property bool clickToOpen: false

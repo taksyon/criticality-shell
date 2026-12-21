@@ -11,8 +11,78 @@ import qs.config
 // bar dragged to another edge). The file is read, given the one change and
 // written back whole, as the settings window does it: the other keys stay
 // as they were, in their order. Config reads the file again as it changes.
+//
+// It also keeps the bar's size for each edge (bar.sideSizes). However the
+// bar moves (dragged, the settings window's Side, the file edited), the
+// size it stood at on the edge it left is kept for that edge, and the
+// width (up a side) or height (along the top or bottom) it had last on the
+// edge it comes to is put back, unless that was changed along with the
+// side. An edge it has never stood on keeps bar.width or bar.height as
+// they are.
 Singleton {
     id: root
+
+    // (touched from shell.qml, so the bar's sizes are kept from the start)
+    readonly property bool armed: true
+
+    // the bar as it stood before the change now being looked at
+    property string lastSide: ""
+    property int lastWidth: 0
+    property int lastHeight: 0
+
+    function upright(side: string): bool {
+        return side !== "top" && side !== "bottom";
+    }
+
+    function snapshot(): void {
+        lastSide = Config.bar.side;
+        lastWidth = Config.bar.width;
+        lastHeight = Config.bar.height;
+    }
+
+    // after every change of the three has come in (a reload of the file
+    // sets them one by one, in no set order)
+    function settle(): void {
+        const side = Config.bar.side;
+        const from = lastSide;
+        if (!from || side === from) {
+            snapshot();
+            return;
+        }
+        const changes = {};
+        changes["bar.sideSizes." + from] = upright(from) ? lastWidth : lastHeight;
+        const dim = upright(side) ? "width" : "height";
+        const was = dim === "width" ? lastWidth : lastHeight;
+        const kept = Config.bar.sideSizes[side] ?? 0;
+        // put back what it had there, unless the size came with the move
+        if (kept >= 40 && Config.bar[dim] === was && kept !== was) {
+            // at once; the file's change follows and says the same
+            Config.bar[dim] = kept;
+            changes["bar." + dim] = kept;
+        }
+        snapshot();
+        if (Config.bar.sideSizes[from] === changes["bar.sideSizes." + from] && !changes["bar." + dim])
+            return;
+        const why = putAll(changes);
+        if (why)
+            Logger.warn("config", "bar sizes not kept: " + why);
+    }
+
+    Component.onCompleted: snapshot()
+
+    Connections {
+        target: Config.bar
+
+        function onSideChanged(): void {
+            Qt.callLater(root.settle);
+        }
+        function onWidthChanged(): void {
+            Qt.callLater(root.settle);
+        }
+        function onHeightChanged(): void {
+            Qt.callLater(root.settle);
+        }
+    }
 
     // the file couldn't be written (a read-only shell.json, from the Nix
     // store say)
@@ -20,6 +90,13 @@ Singleton {
 
     // `key` is a dotted path ("bar.side"). Returns "" or why not.
     function put(key: string, value: var): string {
+        const one = {};
+        one[key] = value;
+        return putAll(one);
+    }
+
+    // several at once, { "dotted.path": value }, in one write
+    function putAll(changes: var): string {
         cfg.reload();
         let doc;
         try {
@@ -30,15 +107,17 @@ Singleton {
         }
         if (doc === null || typeof doc !== "object" || Array.isArray(doc))
             return "shell.json isn't a JSON object";
-        const path = key.split(".");
-        let at = doc;
-        for (let i = 0; i < path.length - 1; i++) {
-            const next = at[path[i]];
-            if (next === null || typeof next !== "object" || Array.isArray(next))
-                at[path[i]] = {};
-            at = at[path[i]];
+        for (const key of Object.keys(changes)) {
+            const path = key.split(".");
+            let at = doc;
+            for (let i = 0; i < path.length - 1; i++) {
+                const next = at[path[i]];
+                if (next === null || typeof next !== "object" || Array.isArray(next))
+                    at[path[i]] = {};
+                at = at[path[i]];
+            }
+            at[path[path.length - 1]] = changes[key];
         }
-        at[path[path.length - 1]] = value;
         cfg.setText(JSON.stringify(doc, null, 4) + "\n");
         return "";
     }
@@ -48,6 +127,8 @@ Singleton {
 
         path: Config.path
         blockLoading: true
+        // written before put() returns, so a second put reads the first
+        blockWrites: true
         printErrors: false
         onSaveFailed: err => {
             const why = FileViewError.toString(err);

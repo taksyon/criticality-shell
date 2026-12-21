@@ -246,6 +246,10 @@ QtObject {
                                 }),
                                 sw("bar.clickToOpen", false, "Click to open panels", "The bar's entries open their panels on a click, never on hover (as on a wide bar). A lamp's own click then moves to the middle or right button."),
                                 sp("bar.height", 44, "Height", "The bar's height along the top or bottom of the screen (never under 40).", 40, 120, 1, "px"),
+                                sp("bar.sideSizes.left", 0, "Kept width on the left", "The width the bar goes back to on the left edge: kept as it leaves it. 0: Width as it is.", 0, 160, 1, "px"),
+                                sp("bar.sideSizes.right", 0, "Kept width on the right", "The width the bar goes back to on the right edge: kept as it leaves it. 0: Width as it is.", 0, 160, 1, "px"),
+                                sp("bar.sideSizes.top", 0, "Kept height at the top", "The height the bar goes back to along the top: kept as it leaves it. 0: Height as it is.", 0, 120, 1, "px"),
+                                sp("bar.sideSizes.bottom", 0, "Kept height at the bottom", "The height the bar goes back to along the bottom: kept as it leaves it. 0: Height as it is.", 0, 120, 1, "px"),
                                 ls("bar.entries", ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"], "Entries", "What the bar holds, top to bottom.", {
                                     opts: ["logo", "launcher", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                                 }),

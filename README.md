@@ -91,7 +91,8 @@ Each area links to its section of the [manual](docs/manual.md).
   90 px wide
   (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
   battery lie on their side, and panels open on a click instead of hover
-  (`bar.clickToOpen` makes any bar work that way).
+  (`bar.clickToOpen` makes any bar work that way). Moved to another
+  edge, it takes the size it last had there (`bar.sideSizes`).
   ([manual](docs/manual.md#whats-on-the-bar))
 - **A frame that stays dark** if you want it to (`border.tools`): the
   tools in the frame as lit slots, as slots unlit until the pointer is

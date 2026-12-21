@@ -42,6 +42,12 @@
         "width": 52,
         "side": "left",
         "height": 44,
+        "sideSizes": {
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+        },
         "clickToOpen": false,
         "entries": [
             "logo",
