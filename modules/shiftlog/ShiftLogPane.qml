@@ -18,10 +18,12 @@ import qs.modules.settings
 //     is stamped with it, which is how a missed note goes in late. Click a
 //     note to change it (emptied, it goes); the cross takes it out.
 //   - The WORK ORDERS on the right: to-dos hung as tag-out cards, the
-//     most pressing first. CLEAR TAG closes one and stamps when; a cleared
-//     card can be hung again, or held to scrap it for good.
+//     most pressing first and, among equals, the newest. CLEAR TAG closes
+//     one and stamps when; a cleared card can be hung again, or held to
+//     scrap it for good.
 // From the launcher, `:log fixed the dongle` writes a note on today's
-// page and `:wo replace the fan` hangs a card.
+// page and `:wo replace the fan` hangs a card (`:wo --urgent replace the
+// fan` an urgent one).
 //   crit-shell ipc call shiftlog toggle | open | close | today | show <day>
 Item {
     id: win

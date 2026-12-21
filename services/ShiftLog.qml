@@ -24,8 +24,11 @@ import qs.config
 // something changes.
 //   crit-shell ipc call shiftlog toggle | open | close | today
 //   crit-shell ipc call shiftlog add <text>    a note on today's page, now
-//   crit-shell ipc call shiftlog wo <text>     a work order (a leading !
-//                                              makes it high, !! urgent)
+//   crit-shell ipc call shiftlog wo <text>     a work order: routine, or
+//                                              --low | --routine | --priority |
+//                                              --urgent as its first or last
+//                                              word (a leading ! is priority,
+//                                              !! urgent)
 //   crit-shell ipc call shiftlog show <day>    the page for 2026-12-18
 Singleton {
     id: root
@@ -136,13 +139,51 @@ Singleton {
     }
 
     // ---- work orders -----------------------------------------------------
-    // "!fix the fan" is a high one, "!!fix the fan" urgent
+    // What is typed for an order (`:wo`, the IPC call), as its title and
+    // priority: "--urgent fix the fan" or "fix the fan --urgent" (--low,
+    // --routine, --priority, --urgent; --normal and --high, the keys in the
+    // file, too), "!fix the fan" a priority one, "!!fix the fan" urgent.
+    // With none of them it is routine. Only a whole first or last word
+    // counts, so a title may hold "--low" further in.
+    readonly property var priorityFlags: ({
+            "--low": "low",
+            "--routine": "normal",
+            "--normal": "normal",
+            "--priority": "high",
+            "--high": "high",
+            "--urgent": "urgent"
+        })
+    function parseOrder(text: string): var {
+        let t = (text ?? "").trim();
+        let p = "";
+        const first = /^(--[a-z]+)(?:\s+|$)/i.exec(t);
+        const last = /(?:^|\s+)(--[a-z]+)$/i.exec(t);
+        if (first && priorityFlags[first[1].toLowerCase()]) {
+            p = priorityFlags[first[1].toLowerCase()];
+            t = t.slice(first[0].length);
+        } else if (last && priorityFlags[last[1].toLowerCase()]) {
+            p = priorityFlags[last[1].toLowerCase()];
+            t = t.slice(0, t.length - last[0].length);
+        }
+        const bangs = /^!+/.exec(t);
+        if (bangs) {
+            if (!p)
+                p = bangs[0].length > 1 ? "urgent" : "high";
+            t = t.slice(bangs[0].length);
+        }
+        return {
+            title: t.trim(),
+            priority: p || "normal"
+        };
+    }
+    // `priority` "" reads it from the title, as above
     function addOrder(title: string, priority: string): bool {
         let t = (title ?? "").trim();
         let p = priority;
         if (!p) {
-            p = t.startsWith("!!") ? "urgent" : t.startsWith("!") ? "high" : "normal";
-            t = t.replace(/^!+\s*/, "");
+            const parsed = parseOrder(t);
+            t = parsed.title;
+            p = parsed.priority;
         }
         if (t === "")
             return false;
@@ -180,7 +221,7 @@ Singleton {
     // open first, the most pressing first; then the closed, latest first
     function sortedOrders(): var {
         const rank = p => priorities.findIndex(x => x.key === p);
-        return orders.slice().sort((a, b) => a.open !== b.open ? (a.open ? -1 : 1) : a.open ? (rank(b.priority) - rank(a.priority) || a.created - b.created) : b.closed - a.closed);
+        return orders.slice().sort((a, b) => a.open !== b.open ? (a.open ? -1 : 1) : a.open ? (rank(b.priority) - rank(a.priority) || b.created - a.created) : b.closed - a.closed);
     }
 
     // ---- the window ------------------------------------------------------

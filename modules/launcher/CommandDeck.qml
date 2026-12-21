@@ -28,7 +28,8 @@ import qs.components
 //   :assistant            the assistant (Claude) in a window of its own
 //   :log <text>           a note on today's page of the shift log; `:log`
 //                         alone opens the log
-//   :wo <text>            hang a work order (a leading ! is high, !! urgent)
+//   :wo <text>            hang a work order: routine, or `:wo --urgent
+//                         <text>` (--low, --routine, --priority, --urgent)
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
 //   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive :trim
 //                         the tool rack's instruments, each by itself
@@ -120,7 +121,7 @@ Item {
         {
             name: "wo",
             icon: "label",
-            detail: "Work order: hang a tag-out card"
+            detail: "Work order: hang a tag-out card (--low, --priority, --urgent)"
         },
         {
             name: "screenshot",
@@ -332,12 +333,16 @@ Item {
                     detail: "Open the shift log",
                     open: true
                 }];
-        if (view === "wo")
-            return rawArg ? [{
-                    name: "wo " + rawArg,
+        if (view === "wo") {
+            // the card as it will hang: its title, and the priority read
+            // from a --flag (or a leading !) in what is typed
+            const order = ShiftLog.parseOrder(rawArg);
+            return order.title ? [{
+                    name: "wo " + order.title,
                     icon: "label",
-                    detail: "Hang this work order"
+                    detail: "Hang this work order: " + (ShiftLog.priorities.find(p => p.key === order.priority)?.name ?? "ROUTINE")
                 }] : [];
+        }
         // (:edit and :assistant only while theirs is on)
         return commands.filter(c => c.name.startsWith(word) && (c.tool !== "editor" || Config.editor.enabled) && (c.tool !== "assistant" || Config.assistant.enabled));
     }
