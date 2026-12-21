@@ -1,0 +1,234 @@
+// hyprland-plugin/shape/shaders.hpp
+#pragma once
+
+// The outline of a declared shape: its border and its shadow, one program.
+// The decorations render it into their own framebuffer (one per window and
+// monitor, re-rendered only when the cache key changes) and put that on
+// screen as a CTexPassElement, as Scram does, so Hyprland's texture shader
+// does the final composite and any colour management. This program writes
+// plain sRGB, premultiplied.
+//
+// The quad is Scram's: attributes `pos` and `texcoord`, both 0..1, drawn as
+// a triangle strip over the whole target, v_uv.y = 0 being the top row of
+// the stored picture (the same orientation as Scram's snapshot). Plugin
+// shaders reach the driver as given (no #include, no defines.h), so the
+// gradient and OkLab code of Hyprland's border.frag/gradient.glsl is
+// inlined here. Compile only with createProgram(v, f, true, true): with the
+// defaults a failed compile is a RASSERT that takes the session down.
+//
+// Uniforms. Lengths are logical px in the window's own frame (origin at the
+// surface's top left, y down) unless they say device px.
+//
+//   segs          sampler2D, unit of the caller's choice. N x 1, RGBA32F
+//                 (GL_RGBA32F, GL_FLOAT, NEAREST, no mipmaps), read with
+//                 texelFetch only. Texel i = one straight segment of the
+//                 outline, (x0, y0, x1, y1). All contours of the shape, holes
+//                 included, in any order and direction: the inside is found
+//                 by the even-odd rule over every segment, the distance is
+//                 the true distance to the nearest one.
+//   nseg          int, segments in use (1..256; texels past it are not read).
+//                 0 draws nothing.
+//   res           vec2, target size in device px.
+//   scale         float, device px per logical px (the monitor's scale).
+//   origin        vec2, device px in the target where the window's local
+//                 0,0 lies (target top left = 0,0, y down).
+//   mode          int: 0 border, 1 shadow, 2 debug (1 device px magenta
+//                 line on the outline itself, for `debug`).
+//   alpha         float, overall opacity 0..1: the decoration's `a`.
+//
+// Border (mode 0), drawn outside the shape as Hyprland draws its own:
+//   thick         float, device px: round(general:border_size * scale), as
+//                 CHyprOpenGLImpl::renderBorder rounds it. Coverage is a
+//                 one-device-px ramp at both edges; the inner edge sits on
+//                 the outline.
+//   gradBox       vec4, logical px x, y, w, h: the box the gradient runs
+//                 across, the shape's bounds grown by border_size on every
+//                 side (the built-in border's newBox). Its corners map to
+//                 Hyprland's v_texcoord 0..1.
+//   colInactive   vec4[10], inactive_border colours as OkLabA, straight:
+//                 CGradientValueData::m_colorsOkLabA as it is (4 floats a
+//                 stop, at most 10 stops).
+//   nInactive     int, stops in `colInactive` (0..10).
+//   angleInactive float, radians, as Hyprland passes it:
+//                 (int(m_angle in degrees) % 360) in radians.
+//   colActive, nActive, angleActive: the same for active_border.
+//   fade          float 0..1: 0 inactive, 1 active. The two gradients are
+//                 mixed in OkLab at that point, as Hyprland's gradientLerp.
+//                 With nActive = 0 the inactive gradient alone is used,
+//                 and the other way round. (`active` is a reserved word
+//                 in GLSL ES, hence the col prefix.)
+//
+// Shadow (mode 1), outside the shape only, as decoration:shadow does it with
+// ignore_window on:
+//   shadowCol     vec4, straight sRGB colour with its alpha (decoration:
+//                 shadow:color, or color_inactive, mixed on the CPU by fade).
+//   range         float, device px: decoration:shadow:range * scale. <= 0
+//                 draws nothing.
+//   power         float, decoration:shadow:render_power clamped to 1..4.
+//   shadowOff     vec2, logical px: decoration:shadow:offset.
+//   thick         as above: the shadow starts at the border's outer edge,
+//                 because Hyprland's shadow box is the window with its
+//                 decorations.
+// Shadow alpha at a point = shadowCol.a * ((range - e) / range)^power, e being
+// the device-px distance of (point - shadowOff) outside the outline grown by
+// thick; 0 inside the shape itself. decoration:shadow:scale and :sharp are
+// not followed.
+//
+// Cost: every fragment loops over nseg segments twice over one texelFetch
+// each; fine for a cache that is re-rendered only on a change, not for a
+// per-frame full-screen pass.
+
+inline const char* SHAPE_VERT = R"#(#version 300 es
+in vec2 pos;
+in vec2 texcoord;
+out vec2 v_uv;
+void main() {
+    v_uv = texcoord;
+    gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+}
+)#";
+
+inline const char* SHAPE_FRAG = R"#(#version 300 es
+precision highp float;
+precision highp int;
+
+in vec2 v_uv;
+out vec4 fragColor;
+
+uniform highp sampler2D segs;
+uniform int   nseg;
+uniform vec2  res;
+uniform float scale;
+uniform vec2  origin;
+uniform int   mode;
+uniform float alpha;
+
+uniform float thick;
+uniform vec4  gradBox;
+uniform vec4  colInactive[10];
+uniform int   nInactive;
+uniform float angleInactive;
+uniform vec4  colActive[10];
+uniform int   nActive;
+uniform float angleActive;
+uniform float fade;
+
+uniform vec4  shadowCol;
+uniform float range;
+uniform float power;
+uniform vec2  shadowOff;
+
+// signed distance to the outline in logical px, negative inside (even-odd)
+float outlineDist(vec2 p) {
+    float best   = 1e20;
+    bool  inside = false;
+    int   n      = min(nseg, 256);
+    for (int i = 0; i < n; ++i) {
+        vec4  s  = texelFetch(segs, ivec2(i, 0), 0);
+        vec2  a  = s.xy;
+        vec2  ab = s.zw - s.xy;
+        float t  = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-12), 0.0, 1.0);
+        vec2  q  = p - (a + t * ab);
+        best     = min(best, dot(q, q));
+        // half-open in y, so a vertex shared by two segments counts once
+        if ((s.y > p.y) != (s.w > p.y)) {
+            float x = s.x + (p.y - s.y) * (s.z - s.x) / (s.w - s.y);
+            if (p.x < x)
+                inside = !inside;
+        }
+    }
+    float d = sqrt(best);
+    return inside ? -d : d;
+}
+
+// Hyprland's gradient.glsl, inlined: one gradient's colour at a 0..1 point
+// of its box, still in OkLabA
+vec4 gradAt(vec2 c, vec4 g[10], int len, float angle) {
+    if (len <= 0)
+        return vec4(0.0);
+    if (len < 2)
+        return g[0];
+    float ang = 0.0;
+    if (angle > 4.71) {
+        c.y = 1.0 - c.y;
+        ang = 6.28 - angle;
+    } else if (angle > 3.14) {
+        c   = 1.0 - c;
+        ang = angle - 3.14;
+    } else if (angle > 1.57) {
+        c.x = 1.0 - c.x;
+        ang = 3.14 - angle;
+    } else {
+        ang = angle;
+    }
+    float sine     = sin(ang);
+    float progress = (c.y * sine + c.x * (1.0 - sine)) * float(len - 1);
+    if (progress >= float(len - 1))
+        return g[len - 1];
+    int bottom = int(floor(progress));
+    int top    = bottom + 1;
+    return g[top] * (progress - float(bottom)) + g[bottom] * (float(top) - progress);
+}
+
+// OkLabA to sRGB the way Hyprland does it: linear, then a 2.2 gamma
+vec4 okLabToSrgb(vec4 lab) {
+    float l_ = lab.x + lab.y * 0.3963377774 + lab.z * 0.2158037573;
+    float m_ = lab.x + lab.y * (-0.1055613458) + lab.z * (-0.0638541728);
+    float s_ = lab.x + lab.y * (-0.0894841775) + lab.z * (-1.2914855480);
+    float l  = l_ * l_ * l_;
+    float m  = m_ * m_ * m_;
+    float s  = s_ * s_ * s_;
+    vec3 lin = vec3(l * 4.0767416621 + m * -3.3077115913 + s * 0.2309699292,
+                    l * (-1.2684380046) + m * 2.6097574011 + s * (-0.3413193965),
+                    l * (-0.0041960863) + m * (-0.7034186147) + s * 1.7076147010);
+    return vec4(pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2)), lab.w);
+}
+
+vec4 borderColour(vec2 p) {
+    vec2 c = (p - gradBox.xy) / max(gradBox.zw, vec2(1e-6));
+    vec4 lab;
+    if (nActive <= 0)
+        lab = gradAt(c, colInactive, nInactive, angleInactive);
+    else if (nInactive <= 0)
+        lab = gradAt(c, colActive, nActive, angleActive);
+    else
+        lab = mix(gradAt(c, colInactive, nInactive, angleInactive), gradAt(c, colActive, nActive, angleActive), clamp(fade, 0.0, 1.0));
+    return okLabToSrgb(lab);
+}
+
+void main() {
+    fragColor = vec4(0.0);
+    if (nseg <= 0 || scale <= 0.0)
+        return;
+    vec2 p = (v_uv * res - origin) / scale;
+
+    if (mode == 1) {
+        // cut out where the window itself is, with the same one-px ramp as
+        // the border, so the edge does not alias where no border covers it
+        float own = clamp(0.5 + outlineDist(p) * scale, 0.0, 1.0);
+        if (range <= 0.0 || shadowCol.a <= 0.0 || own <= 0.0)
+            return;
+        float e = outlineDist(p - shadowOff) * scale - thick;
+        if (e >= range)
+            return;
+        float k = pow(clamp((range - max(e, 0.0)) / range, 0.0, 1.0), power);
+        float a = clamp(shadowCol.a * k * own * alpha, 0.0, 1.0);
+        fragColor = vec4(shadowCol.rgb * a, a);
+        return;
+    }
+
+    float px = outlineDist(p) * scale;
+    if (mode == 2) {
+        float a = clamp(1.0 - abs(px), 0.0, 1.0) * alpha;
+        fragColor = vec4(a, 0.0, a, a);
+        return;
+    }
+
+    float cov = clamp(0.5 - (px - thick), 0.0, 1.0) * clamp(0.5 + px, 0.0, 1.0);
+    if (cov <= 0.0)
+        return;
+    vec4  col = borderColour(p);
+    float a   = clamp(col.a * cov * alpha, 0.0, 1.0);
+    fragColor = vec4(col.rgb * a, a);
+}
+)#";

@@ -51,10 +51,11 @@ in
 
     hyprland.plugin = {
       enable = lib.mkEnableOption ''
-        the SCRAM window close, a Hyprland plugin: a closing window loses its
-        picture like a cut monitor feed. Needs `hyprland.enable`; the
-        module's `setup()` loads it (pass `plugin = false` there to stop it
-        without a rebuild), and the shell's `closeEffect` settings drive it
+        the shell's Hyprland plugin: the SCRAM window close (a closing window
+        loses its picture like a cut monitor feed), shaped windows and more.
+        Needs `hyprland.enable`; the module's `setup()` loads it (pass
+        `plugin = false` there to stop it without a rebuild), and the shell's
+        `closeEffect` and `windows` settings drive it
       '';
       package = lib.mkOption {
         type = lib.types.package;

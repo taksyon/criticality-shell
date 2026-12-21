@@ -11,7 +11,7 @@ shell drives it from `closeEffect` in its own settings.
 It also carries the shell's other compositor-side pieces, each with options
 of its own (`plugin:crit_<name>:*`):
 [focus leaving a floating window](#focus-leaving-a-floating-window),
-[palm rejection](#palm-rejection).
+[palm rejection](#palm-rejection), [window shapes](#window-shapes).
 
 Hyprland 0.57+ with a Lua config, GL renderer.
 
@@ -220,3 +220,177 @@ common order (the pen first, then the hand). Nor is unloading the plugin
 while it holds a touch: that touch's up then gets through, and Hyprland
 counts it off the touch another finger still has down in an app, which
 never hears that finger lift.
+
+## Window shapes
+
+`plugin:crit_shape:*`: a window can have another shape than a rectangle (a
+cross, cut corners, a union of rectangles, a polygon, an ellipse). The
+plugin draws a border and a shadow along the outline, and with `input` on
+lets the pointer go through the empty parts to whatever is underneath. A
+window is given its shape by a window rule or from Lua:
+
+```lua
+local crit = require("criticality")
+crit.setup({})
+-- after setup(): false while the plugin isn't loaded (see below)
+crit.shaped_rule({ class = "^(foot)$" }, "rect cut:14")
+crit.shaped_rule({ class = "^(org\\.example\\.Editor)$" }, "cross:60%,40% cut:12")
+
+hl.plugin.shape.set("class:foot", "ellipse")      -- at runtime; wins over the rule
+hl.plugin.shape.clear("class:foot")               -- back to the rule's shape
+```
+
+`shaped_rule(match, spec)` adds `hl.window_rule({ match = match, crit_shape
+= spec, rounding = 0, border_color = "rgba(00000000) rgba(00000000)",
+no_shadow = true })`: Hyprland's own border, shadow and rounding are
+hidden, since they would draw the rectangle round the shape. A bare
+`crit_shape = ...` rule works too, with Hyprland's rectangle border still
+drawn round it (`status()` says `builtin_border=visible`). Put it after
+your own rules that set rounding, border colours or shadows: the later rule
+wins. The guard matters at login: Hyprland reads the config once before it
+loads any plugin and once after, and on the first read `crit_shape` is an
+unknown field.
+
+The shell's settings `windows.shapes` drive the options (and send `input` 1
+when "pointer passes through" is on). The darkroom (screenshot preview) is
+the first user: its rule is `input nodraw`, its shape the plates and trays
+it gives as its input region, its borders its own.
+
+### The shape language
+
+```
+spec := part (" | " part)* mod*
+part := input | rect | rects:B;B;... | poly:X Y,X Y,... | hole:B
+      | ellipse | ellipse:B | cross:W,H | off
+B    := X,Y,W,H
+num  := N | N% | -N      % of the window's width or height
+mod  := cut:N[/M] | round:N[/M] | nodraw | debug
+```
+
+Coordinates are logical px from the window's top left: the top left of
+the box Hyprland draws and hit-tests, which in Hyprland 0.57.2 is also the
+top left of the app's surface (Hyprland draws an app's client-side shadow
+inside the box too; such an app's xdg geometry offset is logged as a
+warning when it is given a shape).
+
+| part | |
+|---|---|
+| `input` | the window's own input region (`wl_surface.set_input_region`, Quickshell's `mask`): rectangles the app sets, following its every frame. No region set (an infinite one) is no shape |
+| `rect` | the whole window (with `cut:` or `round:`, a window with cut or rounded corners) |
+| `rects:B;B;...` | the union of rectangles, at most 32 (more become their bounding box) |
+| `poly:X Y,X Y,...` | a polygon, at most 64 points; it may not overlap the other parts |
+| `hole:B` | a rectangle cut out of the rectangle parts |
+| `ellipse`, `ellipse:B` | the inscribed ellipse of the window, or of a box (32 segments) |
+| `cross:W,H` | a vertical bar `W` wide and a horizontal bar `H` high, centred, each the window's full length |
+| `off` | explicitly no shape (overrides a rule from `set()`) |
+
+A size written `-N` reaches to `N` from the far edge (`-0` to the edge); a
+position written `-N` is measured from the right or bottom. Rectangles are
+cut to the window; a polygon or ellipse wholly outside it is an error.
+
+| mod | |
+|---|---|
+| `cut:N[/M]` | cut corners: convex ones `N` px along each edge, concave ones `M` (default 0) |
+| `round:N[/M]` | rounded corners, the same way |
+| `nodraw` | pass-through only: no border, no shadow from the plugin |
+| `debug` | a 1 px magenta line on the outline instead of the border |
+
+Limits: 4096 characters, 16 parts, 8 contours, 256 segments. A spec that
+doesn't parse, an empty result, or one past a limit leaves the window a
+rectangle and says why in Hyprland's log and in `status()`. A shape never
+makes a window invisible.
+
+### Lua
+
+| | |
+|---|---|
+| `hl.plugin.shape.version()` | `1` |
+| `hl.plugin.shape.set(window, spec)` | `true`, or `false, error`. `window` an `HL.Window`, a selector (`"address:0x..."`, `"class:foot"`) or nil for the focused one |
+| `hl.plugin.shape.clear(window)` | back to the rule's shape |
+| `hl.plugin.shape.get(window)` | `spec, outline, why`: the outline in global logical px (as `hyprctl -j clients`' `at`), a list of contours, each `{x1, y1, x2, y2, ...}`; nil and a reason when the window is drawn as a rectangle |
+| `hl.plugin.shape.status()` | the options, the hook, every window with a shape, as text |
+
+`hyprctl eval` prints only `ok` or an error, so from a shell:
+`hyprctl eval 'error(hl.plugin.shape.status())'` (the error is the text).
+It also goes to Hyprland's log.
+
+### Options
+
+| Option | Default | |
+|---|---|---|
+| `enabled` | `1` | `0`: every window a rectangle again (the decorations come off) |
+| `draw` | `1` | border and shadow along the outline (`nodraw` turns them off per window) |
+| `input` | `0` | `1`: the pointer goes through the empty parts. `0` here and after every reload until the shell sends `1` again, so a reload leaves the corners taking the pointer, as without the plugin |
+| `shadow` | `1` | the outline's shadow, while `decoration:shadow:enabled` is on |
+| `clip` | `0` | reserved (clipping an app's own pixels to its shape is not built) |
+| `on_tiled` | `0` | `1`: tiled windows keep their shape |
+| `on_maximized` | `0` | `1`: maximised windows keep their shape |
+| `debug` | `0` | `1`: every shape outlined by a magenta line |
+
+### What is drawn, and where not
+
+The border is drawn outside the outline, `general:border_size` wide, in
+`general:col.active_border` / `inactive_border` (gradients and angle
+included, blended in OkLab as Hyprland does), fading between them on focus
+over the `border` animation's time (linearly). Per-window `border_color`
+rules are not followed: the helper uses them to hide Hyprland's own. The
+shadow follows `decoration:shadow:range`, `render_power`, `offset` and
+`color` / `color_inactive` (their first colour); not `scale` or `sharp`.
+
+Shapes apply to floating windows. Not shaped (drawn as the rule says
+otherwise, which with `shaped_rule` is without a border): fullscreen,
+maximised (unless `on_maximized`), tiled (unless `on_tiled`), grouped and
+X11 windows. Hyprland itself leaves the decorations out of a window
+screen-share or capture, and of fullscreen. The outline is drawn in the
+window's close animation, so it fades with it. A window drawn with its
+shape closes without the SCRAM; one that is a rectangle for now (tiled,
+grouped, an `input` shape without a region) closes with it.
+
+While Hyprland animates a window to another size (opening, a resize
+animation), the shape stays at the size the app last committed and is
+stretched over the box with the app's picture, outline and pass-through
+alike; it is worked out again at the new size once the box settles.
+
+What the plugin does not change: the app's own pixels and blur (drawn
+rectangular unless the app clips them itself; Quickshell windows can, with
+`HyprlandWindow.visibleMask`), dim_around, and the shell's own views of
+windows (switcher, fuel map, window panel), which stay rectangles. HDR
+monitors get the outline in sRGB.
+
+### Pointer pass-through
+
+With `input = 1`, one hook on Hyprland's window hit test
+(`CViewHitTester::windowAtInternal`) asks again with the shaped window left
+out whenever the point is outside its shape, outside Hyprland's own border
+grab area round the outline (`resize_on_border`: `border_size +
+extend_border_grab_area`) and not on one of its popups. That covers
+hover, clicks, scrolling, touch, tablets, drag-and-drop targets and focus
+follows mouse. The window under the empty part is asked about as it is: it
+is not asked about its own shape in turn. When an `input` shape changes
+under a pointer that stands still (a sliding tray), the pointer is looked
+at again within 50 ms.
+
+Not covered: a button held down (Hyprland keeps sending to the window that
+got the press), a window being dragged or moved over a shaped one (the
+caller already leaves one window out, so the corner stays the shaped
+window's), a confined pointer, popup menus' grabs, and subsurfaces outside
+the shape. `input:follow_mouse_shrink` isn't applied round the outline.
+
+The hook goes in when `input` becomes 1 and comes out at 0 and when the
+plugin unloads. If Hyprland's function can't be found or hooked, or
+anything inside the hook fails, pass-through switches off with a
+notification and the pointer works as it always did, until the next config
+reload. Outlines fail the same way (a shader that won't compile): off, with
+a notification. Each reason is shown once a session (a missing function
+would otherwise come back after every reload); the log has every time.
+
+With [focus leaving](#focus-leaving-a-floating-window) on, the pointer
+in an empty part of the focused window's own shape has not left it: the
+window keeps the keyboard until the pointer leaves its box for the bare
+desktop. A window under the empty part still takes focus the way
+follow_mouse gives it.
+
+Getting out of a bad state: `hl.config({ plugin = { crit_shape = { enabled
+= 0 } } })` (or the shell's "Shaped windows" switch) takes every shape
+away; `plugin = false` in `crit.setup` and a config reload unloads the
+plugin; a crash restarts Hyprland in safe mode, without plugins.

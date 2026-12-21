@@ -21,7 +21,8 @@
 --   autostart  start the shell when Hyprland starts (default true). Leave it
 --              false when the shell runs as a systemd service.
 --   command    how to start it (default "crit-shell -d").
---   plugin     the SCRAM close's Hyprland plugin (hyprland-plugin/): a path
+--   plugin     the shell's Hyprland plugin (hyprland-plugin/: the SCRAM
+--              close, window shapes and more): a path
 --              to its .so, or false to leave it unloaded. By default the
 --              path in ~/.config/hypr/criticality-plugin.lua, which the Home
 --              Manager module writes (hyprland.plugin.enable); with neither,
@@ -132,6 +133,27 @@ function M.close(window)
     else
         hl.dispatch(hl.dsp.window.close())
     end
+end
+
+-- Give windows a shape (the plugin's crit_shape, hyprland-plugin/README.md):
+-- `match` as hl.window_rule takes it, `spec` in the plugin's shape language
+-- ("rect cut:14", "cross:60%,40% cut:12", "input nodraw", ...). Hyprland's
+-- own border, shadow and rounding are hidden for those windows, since the
+-- plugin draws the outline itself. Returns false (and adds nothing) while
+-- the plugin isn't loaded, or is one from before shapes: at login the
+-- config is read once before any plugin loads, and a rule naming crit_shape
+-- then would be an "unknown field" error. Call it after setup(), and after
+-- rules of your own that set rounding, border colours or shadows.
+function M.shaped_rule(match, spec)
+    if not (hl.plugin and hl.plugin.shape and hl.plugin.shape.set) then return false end
+    hl.window_rule({
+        match = match,
+        crit_shape = spec,
+        rounding = 0,
+        border_color = "rgba(00000000) rgba(00000000)",
+        no_shadow = true,
+    })
+    return true
 end
 
 -- A dispatcher for one of the shell's global shortcuts
@@ -275,14 +297,23 @@ function M.setup(opts)
     -- see-through, focused or not (two colours: one alone sets only the
     -- focused border), so no second frame is drawn round it (the border's
     -- width is kept, so it doesn't jump as it opens), and nothing is
-    -- blurred, shadowed or dimmed behind the empty room round the plates.
-    hl.window_rule({
-        match = { class = "^(org\\.quickshell)$", title = "^(Exposure)$" },
-        border_color = "rgba(00000000) rgba(00000000)",
-        no_blur = true,
-        no_shadow = true,
-        no_dim = true,
-    })
+    -- shadowed or dimmed behind the empty room round the plates.
+    -- With the plugin, the window takes its shape from its own input region
+    -- (the plates and trays: modules/shutter/Preview.qml), so the pointer
+    -- reaches what is underneath the empty room, and blur stays behind the
+    -- plates (the window's visible region clips it). The plates keep their
+    -- own lines: the plugin draws nothing for it (nodraw). Without the
+    -- plugin, nothing is blurred behind it at all.
+    local exposure = { class = "^(org\\.quickshell)$", title = "^(Exposure)$" }
+    if not M.shaped_rule(exposure, "input nodraw") then
+        hl.window_rule({
+            match = exposure,
+            border_color = "rgba(00000000) rgba(00000000)",
+            no_blur = true,
+            no_shadow = true,
+        })
+    end
+    hl.window_rule({ match = exposure, no_dim = true })
 
     if opts.autostart ~= false then
         hl.on("hyprland.start", function()

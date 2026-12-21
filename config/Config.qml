@@ -155,6 +155,25 @@ Singleton {
                 // the pointer leaves it for the bare desktop; needs the
                 // shell's Hyprland plugin and follow_mouse = 1
                 property bool unfocusOnLeave: true
+                // windows of other shapes than a rectangle (the shell's
+                // Hyprland plugin, crit_shape: a window rule or
+                // hl.plugin.shape.set gives a window its shape)
+                property JsonObject shapes: JsonObject {
+                    // shaped windows have their shape; off, every window
+                    // is a rectangle again
+                    property bool enabled: true
+                    // a border along the outline, in Hyprland's border
+                    // colours (and a shadow, while Hyprland draws shadows)
+                    property bool border: true
+                    // the pointer goes through a shape's empty parts to
+                    // what is underneath (clicks, hover, scrolling)
+                    property bool passThrough: false
+                    // the darkroom (screenshot preview) is the shape of its
+                    // plates and trays: with passThrough, the room round
+                    // them no longer takes the pointer, and blur stays
+                    // behind the plates
+                    property bool darkroom: true
+                }
             }
 
             // two-finger touchpad scrolling in the shell's lists

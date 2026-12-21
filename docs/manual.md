@@ -358,8 +358,14 @@ is the whole file at its defaults, to copy and start from (it is made from
     "sound": "glitch",          // played as it starts; "" for none
     "themed": true              // the scheme's colours
   },
-  "windows": {                  // focus (needs the shell's Hyprland plugin)
-    "unfocusOnLeave": true      // a floating window the pointer leaves for the desktop goes inactive
+  "windows": {                  // focus and shapes (need the shell's Hyprland plugin)
+    "unfocusOnLeave": true,     // a floating window the pointer leaves for the desktop goes inactive
+    "shapes": {                 // windows of other shapes than a rectangle
+      "enabled": true,          // shaped windows have their shape; false: all rectangles
+      "border": true,           // a border (and shadow) along the outline
+      "passThrough": false,     // the pointer goes through a shape's empty parts
+      "darkroom": true          // the screenshot preview is the shape of its plates and trays
+    }
   },
   "scroll": {
     "speed": 1,                 // how far a list moves for how far two fingers go
@@ -3215,6 +3221,77 @@ options (`plugin:crit_scram:*`, listed in `hyprland-plugin/README.md`)
 can be set in your Hyprland config too; with `closeEffect.themed` the
 shell's colours win.
 
+## Window shapes
+
+A window doesn't have to be a rectangle. The shell's Hyprland plugin (the
+SCRAM close's, built and loaded as in [Hyprland](#hyprland)) gives windows
+another shape: a cross, cut or rounded corners, an outline of rectangles, a
+polygon, an ellipse. Hyprland's rectangular border is hidden for them and
+the plugin draws one along the outline instead, in Hyprland's border
+colours (the frame's line colour with `appearance.windowBorders`), turning
+from the inactive colour to the active one as the window takes focus. With
+"pointer passes through" on, the empty parts of a shape are empty for the
+pointer too: hover, clicks and scrolling reach the window or desktop
+underneath, and focus-follows-mouse moves on to it.
+
+The first shaped window is the darkroom (the screenshot preview,
+[Screenshots](#screenshots)): its window is the shape of its plate and its
+trays, following them as they slide out and back. The plates keep their own
+machined lines; the plugin draws nothing round it.
+
+**How to give any window a shape.** In your Hyprland config, after
+`crit.setup()`:
+
+```lua
+local crit = require("criticality")
+crit.setup({})
+
+-- every foot terminal with its corners cut 14 px
+crit.shaped_rule({ class = "^(foot)$" }, "rect cut:14")
+-- an L: a full-width strip along the top and a 240 px column down the left
+crit.shaped_rule({ class = "^(org\\.example\\.Notes)$" }, "rects:0,0,100%,48;0,48,240,-0 round:10")
+```
+
+`shaped_rule` returns false and does nothing while the plugin isn't
+loaded (as on the very first read of the config at login, before plugins
+load), so the config stays valid without it. To try a shape on a window
+that is open, from a terminal:
+
+```sh
+hyprctl eval 'hl.plugin.shape.set("class:foot", "cross:60%,40% cut:12")'
+hyprctl eval 'hl.plugin.shape.clear("class:foot")'
+hyprctl eval 'error(hl.plugin.shape.status())'   # what has a shape, and why not
+```
+
+The shape language in short: parts `rect`, `rects:X,Y,W,H;...`,
+`poly:X Y,X Y,...`, `ellipse`, `cross:W,H`, `hole:X,Y,W,H` and `input` (the
+window's own input region, for apps that set one), joined with ` | `, then
+`cut:N`, `round:N` (corners, px), `nodraw` (no border: pass-through only)
+or `debug` (a thin magenta outline). Sizes take px, `%` of the window, or
+`-N` for "to N from the far edge". The whole grammar, the limits and the
+plugin's options are in `hyprland-plugin/README.md`.
+
+Set from `windows.shapes` ([config](config.md#windows)): shapes on or off
+altogether, the outline, the pointer passing through, the darkroom's
+shape.
+
+Where windows stay rectangles: fullscreen, maximised, tiled, grouped and
+X11 windows (only floating ones are shaped; with `shaped_rule` they have no
+border meanwhile), and in a screen-share of a single window. An app's own pixels and blur aren't cut to the shape (draw
+your app transparent where the shape is empty); the switcher, the fuel map
+and the window panel show windows as rectangles. A window being dragged
+across an empty corner still stops at the shaped window's box, and a
+button held down keeps going to the window it was pressed on. A spec with a
+mistake leaves the window a rectangle; `status()` and Hyprland's log say
+what was wrong. A window drawn with its shape closes without the SCRAM
+(one that is a rectangle for now, a tiled one say, closes with it). With
+"Floating windows let go" on, the pointer in an empty part of the focused
+window's shape hasn't left it: the window keeps the keyboard until the
+pointer leaves its box for the desktop. If anything in
+the plugin's pass-through fails, it turns itself off with a notification
+and the pointer works as it always has; switching "Shaped windows" off in
+the settings takes every shape away at once.
+
 ## Fuel map
 
 A four-finger swipe up on the touchpad draws the focused screen out to
@@ -3657,6 +3734,9 @@ the preview stays open, its key lit while the shot as it stands is the one
 that went. Enter copies and closes, Esc closes. The preview is a window like the
 shell's others: it floats, centred, on the workspace the shot was taken on
 and stays there when you switch away; your close-window key closes it too.
+With the shell's Hyprland plugin the window is the shape of its plate and
+trays ([Window shapes](#window-shapes)): with "pointer passes through" on,
+the clear room round them is clear for the pointer too.
 Until you save it the
 shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.

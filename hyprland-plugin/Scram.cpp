@@ -1,5 +1,6 @@
 // hyprland-plugin/Scram.cpp
 #include "Scram.hpp"
+#include "Shape.hpp"
 #include "globals.hpp"
 #include "shader.hpp"
 
@@ -110,8 +111,11 @@ bool CScram::ensureProgram() {
         return false;
     }
 
+    // dynamic and silent: with the defaults a failed compile or link is a
+    // RASSERT in Hyprland (Shader.cpp), which takes the whole session down
+    // before the fallback below could run. Hyprland still logs the GL error.
     auto program = makeShared<CShader>();
-    if (!program->createProgram(SCRAM_VERT, SCRAM_FRAG)) {
+    if (!program->createProgram(SCRAM_VERT, SCRAM_FRAG, true, true)) {
         Log::logger->log(Log::ERR, "[criticality-scram] shader failed to compile; effect off");
         HyprlandAPI::addNotification(PHANDLE, "[criticality-scram] shader failed to compile: windows close without the effect", CHyprColor{1.F, 0.3F, 0.3F, 1.F}, 6000);
         return false;
@@ -186,6 +190,9 @@ bool CScram::begin(const PHLWINDOW& w) {
     if (!g_enabled->value() || !w || !Desktop::View::validMapped(w))
         return false;
     if (w->backend().traits().overrideRedirect)
+        return false;
+    // a shaped window closes plainly: the effect would fill its empty parts
+    if (g_shape.isShaped(w))
         return false;
     if (std::ranges::any_of(m_effects, [&](const SEffect& e) { return e.window.lock() == w; }))
         return false;

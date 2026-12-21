@@ -1,0 +1,545 @@
+// hyprland-plugin/ShapeDecoration.cpp
+// The outline of a shaped window: its border (OVER) and shadow (BOTTOM).
+//
+// Both are ABSOLUTE and NON_SOLID decorations without ALLOWS_MOUSE_INPUT:
+// their extents count for damage and the window's bounding box, never for
+// layout or input (DecorationPositioner.cpp:188-201, :310). Hyprland calls
+// draw() while it builds the frame's render pass, and only for the main
+// pass of a decorated window: not fullscreen, not a standalone capture (a
+// window screen-share), not the popup pass (Renderer.cpp:652-659, :703).
+//
+// An ABSOLUTE decoration gets an empty positioning reply, so it is placed
+// the way Hyprland's shadow places itself: from the window's current
+// geometry box, moved by the workspace and floating offsets of the frame
+// (CHyprDropShadowDecoration.cpp:182-219).
+#include "ShapeDecoration.hpp"
+#include "Shape.hpp"
+#include "globals.hpp"
+#include "shape/shaders.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <format>
+
+#include <hyprland/src/config/ConfigValue.hpp>
+#include <hyprland/src/config/shared/complex/ComplexDataTypes.hpp>
+#include <hyprland/src/debug/log/Logger.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/output/Monitor.hpp>
+#include <hyprland/src/render/Context.hpp>
+#include <hyprland/src/render/Framebuffer.hpp>
+#include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/Shader.hpp>
+#include <hyprland/src/render/Texture.hpp>
+#include <hyprland/src/render/WindowRenderPresentation.hpp>
+#include <hyprland/src/render/decorations/DecorationPositioner.hpp>
+#include <hyprland/src/render/pass/TexPassElement.hpp>
+
+namespace {
+    // what gets drawn, as the shader's `mode`
+    enum eMode : int8_t {
+        NONE   = -1,
+        BORDER = 0,
+        SHADOW = 1,
+        DEBUG  = 2,
+    };
+
+    constexpr int    MAX_STOPS = 10;   // border.frag's gradient[10]
+    constexpr double MAX_FB    = 8192; // device px a side; larger is skipped
+                                       // (and never more than GL allows)
+
+    struct SProgram {
+        SP<CShader> program;
+        GLuint      vao = 0, vbo = 0;
+        double      maxFB = MAX_FB;
+        struct {
+            GLint segs, nseg, res, scale, origin, mode, alpha;
+            GLint thick, gradBox, colInactive, nInactive, angleInactive, colActive, nActive, angleActive, fade;
+            GLint shadowCol, range, power, shadowOff;
+        } loc = {};
+    } g_gl;
+
+    struct SHash {
+        uint64_t h = 1469598103934665603ULL;
+        void     bytes(const void* p, size_t n) {
+            const auto* b = static_cast<const unsigned char*>(p);
+            for (size_t i = 0; i < n; ++i) {
+                h ^= b[i];
+                h *= 1099511628211ULL;
+            }
+        }
+        template <typename T>
+        SHash& add(const T& v) {
+            bytes(&v, sizeof(T));
+            return *this;
+        }
+    };
+
+    struct SGradient {
+        float data[MAX_STOPS * 4] = {};
+        int   n                   = 0;
+        float angle               = 0.F;
+    };
+
+    // a gradient option as Hyprland's border shader takes it (OkLabA stops,
+    // the angle cut to whole degrees, OpenGL.cpp:2157)
+    SGradient gradient(const CConfigValue<Config::IComplexConfigValue>& v) {
+        SGradient   g;
+        const auto* G = v.good() ? static_cast<Config::CGradientValueData*>(v.ptr()) : nullptr;
+        if (!G)
+            return g;
+        g.n = std::min<int>({MAX_STOPS, static_cast<int>(G->m_colors.size()), static_cast<int>(G->m_colorsOkLabA.size() / 4)});
+        std::memcpy(g.data, G->m_colorsOkLabA.data(), sizeof(float) * 4 * g.n);
+        g.angle = static_cast<float>((static_cast<int>(G->m_angle * 180.0 / M_PI) % 360) * M_PI / 180.0);
+        return g;
+    }
+
+    CHyprColor firstColour(const CConfigValue<Config::IComplexConfigValue>& v) {
+        const auto* G = v.good() ? static_cast<Config::CGradientValueData*>(v.ptr()) : nullptr;
+        return G && !G->m_colors.empty() ? G->m_colors.front() : CHyprColor{0.F, 0.F, 0.F, 0.F};
+    }
+
+    // Hyprland's options the outline follows, each read as the type
+    // Hyprland itself reads it (ConfigValues.cpp; CHyprDropShadowDecoration)
+    struct SOptions {
+        CConfigValue<Config::INTEGER>             shadows{"decoration:shadow:enabled"}, range{"decoration:shadow:range"}, power{"decoration:shadow:render_power"};
+        CConfigValue<Config::VEC2>                offset{"decoration:shadow:offset"};
+        CConfigValue<Config::IComplexConfigValue> shadowCol{"decoration:shadow:color"}, shadowColInactive{"decoration:shadow:color_inactive"};
+        CConfigValue<Config::IComplexConfigValue> active{"general:col.active_border"}, inactive{"general:col.inactive_border"};
+    };
+    SOptions& options() {
+        static SOptions o;
+        return o;
+    }
+
+    // what one decoration draws for a window now, and the part of the
+    // window's frame that covers: the outline's bounds and what is drawn
+    // round them, logical px in the shape's frame
+    struct SPlan {
+        eMode    mode  = NONE;
+        int      bs    = 0;
+        int      range = 0;
+        Vector2D off;
+        CBox     local;
+    };
+    SPlan plan(CShapeDecoration::eKind kind, const PHLWINDOW& w, const CritShape::SResolved& r) {
+        SPlan      p;
+        auto&      O     = options();
+        const bool DEBUG = r.debug || (g_shapeDebug && g_shapeDebug->value() == 1);
+        const bool DRAW  = g_shapeDraw && g_shapeDraw->value() == 1 && !r.nodraw;
+        p.range          = std::max<int>(0, *O.range);
+        if (kind == CShapeDecoration::BORDER)
+            p.mode = DEBUG ? eMode::DEBUG : DRAW ? eMode::BORDER : NONE;
+        else if (DRAW && !DEBUG && g_shapeShadow && g_shapeShadow->value() == 1 && *O.shadows == 1 && p.range > 0)
+            p.mode = eMode::SHADOW;
+        if (p.mode == NONE)
+            return p;
+        p.bs                = std::max(0, w->presentation().borderSize());
+        p.off               = Vector2D{(*O.offset).x, (*O.offset).y};
+        const auto&  B      = r.geom.bounds;
+        const double MARGIN = p.mode == eMode::SHADOW ? p.bs + p.range + std::max(std::abs(p.off.x), std::abs(p.off.y)) + 2.0 : p.mode == eMode::BORDER ? p.bs + 2.0 : 2.0;
+        p.local             = CBox{B.x - MARGIN, B.y - MARGIN, B.w + 2 * MARGIN, B.h + 2 * MARGIN};
+        return p;
+    }
+
+    // how far that part reaches past the window's box, box px (`k`: box px
+    // per shape px)
+    SBoxExtents extentsOf(const CBox& local, const Vector2D& k, const Vector2D& boxSize) {
+        const double X0 = local.x * k.x, Y0 = local.y * k.y, X1 = (local.x + local.w) * k.x, Y1 = (local.y + local.h) * k.y;
+        return {
+            .topLeft     = {std::ceil(std::max(0.0, -X0)), std::ceil(std::max(0.0, -Y0))},
+            .bottomRight = {std::ceil(std::max(0.0, X1 - boxSize.x)), std::ceil(std::max(0.0, Y1 - boxSize.y))},
+        };
+    }
+
+    // GL state a draw outside Hyprland's own path touches, put back after
+    struct SGLState {
+        GLint activeTex = GL_TEXTURE0, tex2d = 0, vao = 0, unpackBuffer = 0;
+        GLint align = 4, rowLength = 0, skipPixels = 0, skipRows = 0;
+        GLint viewport[4] = {};
+        bool  blend       = true;
+
+        void  save() {
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTex);
+            glActiveTexture(GL_TEXTURE0);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex2d);
+            glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+            glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackBuffer);
+            glGetIntegerv(GL_UNPACK_ALIGNMENT, &align);
+            glGetIntegerv(GL_UNPACK_ROW_LENGTH, &rowLength);
+            glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skipPixels);
+            glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skipRows);
+            glGetIntegerv(GL_VIEWPORT, viewport);
+            blend = glIsEnabled(GL_BLEND);
+        }
+        void restore() const {
+            glPixelStorei(GL_UNPACK_ALIGNMENT, align);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+            glBindVertexArray(vao);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, tex2d);
+            glActiveTexture(activeTex);
+        }
+    };
+}
+
+// Compiled on the first draw that needs it (the GL context is current
+// there); a failure is final until a config reload.
+bool ShapeGL::ensure() {
+    // every failure below latches the outlines off (g_shape), and a config
+    // reload clears that, so this is tried again once per reload at most
+    if (g_gl.program)
+        return true;
+    if (g_shape.drawFailed())
+        return false;
+
+    if (g_pHyprRenderer->type() != Render::IHyprRenderer::RT_GL) {
+        g_shape.latchDraw("needs Hyprland's GL renderer");
+        return false;
+    }
+
+    // dynamic and silent: with the defaults a failed compile or link is a
+    // RASSERT in Hyprland (Shader.cpp), which takes the whole session down
+    auto program = makeShared<CShader>();
+    if (!program->createProgram(SHAPE_VERT, SHAPE_FRAG, true, true)) {
+        g_shape.latchDraw("the outline shader failed to compile");
+        return false;
+    }
+
+    const GLuint P   = program->program();
+    const auto   loc = [P](const char* name) { return glGetUniformLocation(P, name); };
+    auto&        L   = g_gl.loc;
+    L.segs           = loc("segs");
+    L.nseg           = loc("nseg");
+    L.res            = loc("res");
+    L.scale          = loc("scale");
+    L.origin         = loc("origin");
+    L.mode           = loc("mode");
+    L.alpha          = loc("alpha");
+    L.thick          = loc("thick");
+    L.gradBox        = loc("gradBox");
+    L.colInactive    = loc("colInactive");
+    L.nInactive      = loc("nInactive");
+    L.angleInactive  = loc("angleInactive");
+    L.colActive      = loc("colActive");
+    L.nActive        = loc("nActive");
+    L.angleActive    = loc("angleActive");
+    L.fade           = loc("fade");
+    L.shadowCol      = loc("shadowCol");
+    L.range          = loc("range");
+    L.power          = loc("power");
+    L.shadowOff      = loc("shadowOff");
+
+    // a quad of our own, as Scram's (nothing depends on CShader's buffers)
+    SGLState saved;
+    saved.save();
+    const GLint POS = glGetAttribLocation(P, "pos");
+    const GLint UV  = glGetAttribLocation(P, "texcoord");
+    glGenVertexArrays(1, &g_gl.vao);
+    glGenBuffers(1, &g_gl.vbo);
+    glBindVertexArray(g_gl.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_gl.vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(Render::GL::fullVerts), Render::GL::fullVerts.data(), GL_STATIC_DRAW);
+    if (POS >= 0) {
+        glEnableVertexAttribArray(POS);
+        glVertexAttribPointer(POS, 2, GL_FLOAT, GL_FALSE, sizeof(Render::GL::SVertex), reinterpret_cast<void*>(offsetof(Render::GL::SVertex, x)));
+    }
+    if (UV >= 0) {
+        glEnableVertexAttribArray(UV);
+        glVertexAttribPointer(UV, 2, GL_FLOAT, GL_FALSE, sizeof(Render::GL::SVertex), reinterpret_cast<void*>(offsetof(Render::GL::SVertex, u)));
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    saved.restore();
+
+    GLint maxTex = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
+    g_gl.maxFB   = maxTex > 0 ? std::min<double>(MAX_FB, maxTex) : MAX_FB;
+    g_gl.program = program;
+    return true;
+}
+
+void ShapeGL::release() {
+    if (g_gl.program || g_gl.vao || g_gl.vbo) {
+        if (Render::GL::g_pHyprOpenGL)
+            Render::GL::g_pHyprOpenGL->makeEGLCurrent();
+        if (g_gl.vao)
+            glDeleteVertexArrays(1, &g_gl.vao);
+        if (g_gl.vbo)
+            glDeleteBuffers(1, &g_gl.vbo);
+        if (g_gl.program)
+            g_gl.program->destroy();
+    }
+    g_gl = SProgram{};
+}
+
+CShapeDecoration::CShapeDecoration(PHLWINDOW w, eKind kind) : IHyprWindowDecoration(w), m_window(w), m_kind(kind) {
+    ;
+}
+
+CShapeDecoration::~CShapeDecoration() {
+    release();
+}
+
+// Outside a frame (a window going, the plugin going): the context made
+// current for the frees, as Scram's teardown does.
+void CShapeDecoration::release() {
+    if (!m_segTex && m_caches.empty())
+        return;
+    if (Render::GL::g_pHyprOpenGL)
+        Render::GL::g_pHyprOpenGL->makeEGLCurrent();
+    if (m_segTex)
+        glDeleteTextures(1, &m_segTex);
+    m_segTex  = 0;
+    m_segHash = 0;
+    m_nseg    = 0;
+    m_caches.clear();
+}
+
+// The extents from the shape as it is now, so Hyprland damages the outline
+// from the first frame (a window mapping or moving before its first draw).
+SBoxExtents CShapeDecoration::extentsNow() {
+    try {
+        const auto W = m_window.lock();
+        if (!W || g_shape.drawFailed())
+            return {};
+        Vector2D    k;
+        const auto* R = g_shape.shapeFor(W, &k);
+        if (!R || R->geom.empty())
+            return {};
+        const auto P = plan(m_kind, W, *R);
+        if (P.mode == NONE)
+            return {};
+        return extentsOf(P.local, k, W->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
+    } catch (...) { return {}; }
+}
+
+SDecorationPositioningInfo CShapeDecoration::getPositioningInfo() {
+    m_extents = extentsNow();
+    SDecorationPositioningInfo info;
+    info.policy         = DECORATION_POSITION_ABSOLUTE;
+    info.desiredExtents = m_extents;
+    info.edges          = DECORATION_EDGE_BOTTOM | DECORATION_EDGE_LEFT | DECORATION_EDGE_RIGHT | DECORATION_EDGE_TOP;
+    m_reported          = m_extents;
+    return info;
+}
+
+void CShapeDecoration::onPositioningReply(const SDecorationPositioningReply&) {
+    ; // ABSOLUTE: the reply is empty; draw() places itself
+}
+
+eDecorationType CShapeDecoration::getDecorationType() {
+    return DECORATION_CUSTOM;
+}
+
+void CShapeDecoration::updateWindow(PHLWINDOW) {
+    ; // read lazily in draw()
+}
+
+eDecorationLayer CShapeDecoration::getDecorationLayer() {
+    return m_kind == BORDER ? DECORATION_LAYER_OVER : DECORATION_LAYER_BOTTOM;
+}
+
+uint64_t CShapeDecoration::getDecorationFlags() {
+    return DECORATION_NON_SOLID;
+}
+
+std::string CShapeDecoration::getDisplayName() {
+    return m_kind == BORDER ? "crit_shape border" : "crit_shape shadow";
+}
+
+void CShapeDecoration::damageEntire() {
+    const auto W = m_window.lock();
+    if (!W || !g_pHyprRenderer)
+        return;
+    if (m_lastGlobal.w > 0 && m_lastGlobal.h > 0)
+        g_pHyprRenderer->damageBox(m_lastGlobal);
+    const auto P   = W->presentation().renderPresentation();
+    CBox       box = W->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    box.translate(P.workspaceOffset + P.floatingOffset);
+    box.x -= m_extents.topLeft.x;
+    box.y -= m_extents.topLeft.y;
+    box.w += m_extents.topLeft.x + m_extents.bottomRight.x;
+    box.h += m_extents.topLeft.y + m_extents.bottomRight.y;
+    g_pHyprRenderer->damageBox(box);
+}
+
+void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float const& a, const Render::SWindowRenderPresentation& presentation) {
+    try {
+        const auto W = m_window.lock();
+        if (!W || !mon || g_shape.drawFailed())
+            return;
+        Vector2D    k;
+        const auto* R = g_shape.shapeFor(W, &k);
+        if (!R || R->geom.empty())
+            return;
+
+        auto&      O    = options();
+        const auto P    = plan(m_kind, W, *R);
+        const auto mode = P.mode;
+        if (mode == NONE || !ShapeGL::ensure())
+            return;
+
+        const double SCALE = mon->m_scale;
+        const int    BS    = P.bs;
+        const int    RANGE = P.range;
+        const auto   OFF   = P.off;
+        const float  FADE  = g_shape.focusFade(W);
+        const auto&  B     = R->geom.bounds;
+        const CBox&  L     = P.local;
+
+        // device px. The outline's origin lands where Hyprland puts the
+        // window (its box position rounded, as the surface's), and the
+        // framebuffer starts a whole number of device px from it, so the
+        // cache doesn't depend on where the window is. While the box is
+        // animated to another size, the picture is stretched by `k` as the
+        // window's own is, and not drawn again.
+        const double X0 = std::floor(L.x * SCALE), Y0 = std::floor(L.y * SCALE);
+        const double X1 = std::ceil((L.x + L.w) * SCALE), Y1 = std::ceil((L.y + L.h) * SCALE);
+        const double FW = X1 - X0, FH = Y1 - Y0;
+        if (FW < 1 || FH < 1 || FW > g_gl.maxFB || FH > g_gl.maxFB || Vector2D{FW, FH} == m_failedSize)
+            return;
+
+        const CBox     GEOM  = W->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const Vector2D LOCAL = GEOM.pos() - mon->m_position + presentation.workspaceOffset + presentation.floatingOffset;
+        const Vector2D A{std::round(LOCAL.x * SCALE), std::round(LOCAL.y * SCALE)};
+        const CBox     DEV{A.x + X0 * k.x, A.y + Y0 * k.y, FW * k.x, FH * k.y};
+
+        // the inputs, and the cache key over them
+        SGradient  act, inact;
+        CHyprColor shadowCol;
+        if (mode == eMode::BORDER) {
+            act   = gradient(O.active);
+            inact = gradient(O.inactive);
+        } else if (mode == eMode::SHADOW) {
+            const auto AC  = firstColour(O.shadowCol);
+            const auto IC  = O.shadowColInactive.setByUser() ? firstColour(O.shadowColInactive) : AC;
+            const auto mix = [&](double i, double a) { return static_cast<float>(i + (a - i) * FADE); };
+            shadowCol      = CHyprColor{mix(IC.r, AC.r), mix(IC.g, AC.g), mix(IC.b, AC.b), mix(IC.a, AC.a)};
+        }
+        const int POWER = std::clamp<int>(*O.power, 1, 4);
+        SHash     key;
+        key.add(mode).add(R->geom.hash).add(FW).add(FH).add(X0).add(Y0).add(SCALE).add(BS);
+        if (mode == eMode::BORDER) {
+            key.add(act).add(inact).add(static_cast<int>(std::lround(FADE * 1024.F)));
+        } else if (mode == eMode::SHADOW)
+            key.add(shadowCol.r).add(shadowCol.g).add(shadowCol.b).add(shadowCol.a).add(RANGE).add(POWER).add(OFF.x).add(OFF.y);
+
+        // this monitor's framebuffer
+        std::erase_if(m_caches, [](const SCache& c) { return c.monitor.expired(); });
+        auto it = std::ranges::find_if(m_caches, [&](const SCache& c) { return c.monitor.lock() == mon; });
+        if (it == m_caches.end()) {
+            SCache fresh;
+            fresh.monitor = mon;
+            m_caches.push_back(std::move(fresh));
+            it = std::prev(m_caches.end());
+        }
+        auto& cache = *it;
+
+        if (!cache.fb || !cache.fb->isAllocated() || cache.fb->m_size != Vector2D{FW, FH} || cache.key != key.h) {
+            if (!cache.fb || !cache.fb->isAllocated() || cache.fb->m_size != Vector2D{FW, FH}) {
+                cache.fb = g_pHyprRenderer->createFB("crit_shape");
+                if (!cache.fb || !cache.fb->alloc(static_cast<int>(FW), static_cast<int>(FH))) {
+                    // not tried again at this size: once logged, skipped
+                    cache.fb.reset();
+                    m_failedSize = {FW, FH};
+                    Log::logger->log(Log::ERR, std::format("[criticality-scram] shape: no {}x{} framebuffer for an outline; not drawn at that size", FW, FH));
+                    return;
+                }
+            }
+
+            SGLState saved;
+            saved.save();
+
+            // the outline's segments, once per shape
+            if (!m_segTex || m_segHash != R->geom.hash) {
+                const auto SEGS = CritShape::packSegments(R->geom);
+                m_nseg          = static_cast<int>(std::min<size_t>(SEGS.size() / 4, CritShape::MAX_SEGMENTS));
+                if (!m_segTex)
+                    glGenTextures(1, &m_segTex);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, m_segTex);
+                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+                glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+                glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, std::max(m_nseg, 1), 1, 0, GL_RGBA, GL_FLOAT, m_nseg > 0 ? SEGS.data() : nullptr);
+                m_segHash = R->geom.hash;
+            }
+
+            {
+                auto scope = g_pHyprRenderer->bindTempFB(ctx, cache.fb);
+                g_pHyprRenderer->setViewport(0, 0, static_cast<int>(FW), static_cast<int>(FH));
+                g_pHyprRenderer->disableScissor();
+                g_pHyprRenderer->blend(false);
+                Render::GL::g_pHyprOpenGL->useShader(g_gl.program);
+
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, m_segTex);
+                const auto& U = g_gl.loc;
+                glUniform1i(U.segs, 0);
+                glUniform1i(U.nseg, m_nseg);
+                glUniform2f(U.res, FW, FH);
+                glUniform1f(U.scale, SCALE);
+                glUniform2f(U.origin, -X0, -Y0);
+                glUniform1i(U.mode, mode);
+                glUniform1f(U.alpha, 1.F); // the decoration's own alpha goes on the texture element
+                glUniform1f(U.thick, std::round(BS * SCALE));
+                glUniform4f(U.gradBox, B.x - BS, B.y - BS, B.w + 2.0 * BS, B.h + 2.0 * BS);
+                glUniform4fv(U.colInactive, MAX_STOPS, inact.data);
+                glUniform1i(U.nInactive, inact.n);
+                glUniform1f(U.angleInactive, inact.angle);
+                glUniform4fv(U.colActive, MAX_STOPS, act.data);
+                glUniform1i(U.nActive, act.n);
+                glUniform1f(U.angleActive, act.angle);
+                glUniform1f(U.fade, FADE);
+                glUniform4f(U.shadowCol, shadowCol.r, shadowCol.g, shadowCol.b, shadowCol.a);
+                glUniform1f(U.range, RANGE * SCALE);
+                glUniform1f(U.power, static_cast<float>(POWER));
+                glUniform2f(U.shadowOff, OFF.x, OFF.y);
+
+                glBindVertexArray(g_gl.vao);
+                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+                g_pHyprRenderer->setViewport(saved.viewport[0], saved.viewport[1], saved.viewport[2], saved.viewport[3]);
+                g_pHyprRenderer->blend(saved.blend);
+            }
+            saved.restore();
+            cache.key = key.h;
+        }
+
+        const auto TEX = cache.fb->getTexture();
+        if (!TEX)
+            return;
+        CTexPassElement::SRenderData d;
+        d.tex    = TEX;
+        d.box    = DEV;
+        d.a      = a;
+        d.damage = CRegion{DEV};
+        g_pHyprRenderer->addPassElement(ctx, makeUnique<CTexPassElement>(d));
+
+        // where it was drawn, for damage; and the extents Hyprland should
+        // know of, round the window's box
+        m_lastGlobal = CBox{GEOM.pos() + presentation.workspaceOffset + presentation.floatingOffset + Vector2D{L.x * k.x, L.y * k.y}, Vector2D{L.w * k.x, L.h * k.y}};
+        m_extents    = extentsOf(L, k, GEOM.size());
+        if (m_extents != m_reported)
+            g_pDecorationPositioner->repositionDeco(this);
+
+        // the focus fade runs: another frame
+        if (mode == eMode::BORDER && FADE > 0.F && FADE < 1.F)
+            damageEntire();
+    } catch (const std::exception& e) { g_shape.latchDraw(std::string{"draw: "} + e.what()); } catch (...) {
+        g_shape.latchDraw("draw: unknown exception");
+    }
+}

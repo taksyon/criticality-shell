@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Criticality
@@ -345,6 +346,18 @@ Scope {
 
             // closed by the window manager (its close key): put away
             onClosed: root.close()
+
+            // Its shape, for the window manager: the plate, the trays as
+            // far as they are out and the key's name when it shows. The
+            // pointer goes through the rest to whatever is underneath
+            // (with criticality.lua's shape rule and the scram plugin) and
+            // nothing is drawn or blurred there. The edges stay the
+            // plates' own; this only says where they are.
+            readonly property bool shaped: (Config.windows.shapes?.enabled ?? true) && (Config.windows.shapes?.darkroom ?? true)
+
+            mask: shaped ? outline : null
+            HyprlandWindow.visibleMask: shaped ? outline : null
+
             Component.onCompleted: plate.forceActiveFocus()
 
             // ---- the retouching desk's trays ------------------------
@@ -411,6 +424,47 @@ Scope {
 
                 interval: 250
                 onTriggered: win.tipShown = false
+            }
+
+            // the shape's twins of the plates (Twin, at the foot)
+            Twin {
+                id: plateHit
+
+                of: plate
+                shown: true
+                spread: arrive.active ? arrive.step : 0
+                foot: win.height
+            }
+            Twin {
+                id: toolHit
+
+                of: toolClip
+            }
+            Twin {
+                id: inkHit
+
+                of: inkClip
+            }
+            Twin {
+                id: tipHit
+
+                of: tip
+            }
+            Region {
+                id: outline
+
+                Region {
+                    item: plateHit
+                }
+                Region {
+                    item: toolHit
+                }
+                Region {
+                    item: inkHit
+                }
+                Region {
+                    item: tipHit
+                }
             }
 
             Item {
@@ -1279,5 +1333,26 @@ Scope {
                 }
             }
         }
+    }
+
+    // Twins of the plates for the shape: a Region follows only
+    // its item's own place and size (not `visible`, not a parent's
+    // move), and takes whole pixels by cutting the start and
+    // rounding the size, so these stand at whole pixels already,
+    // a pixel round each plate (for the soft edge of its hairline)
+    // and nothing when it is away. The plate's twin stops at the
+    // window's foot (the plate can outgrow a window that cannot
+    // resize while shown) and widens while it arrives, for the
+    // glitch's offset bands.
+    component Twin: Item {
+        property Item of
+        property bool shown: of?.visible ?? false
+        property real spread: 0
+        property real foot: Infinity
+
+        x: of ? Math.floor(of.x - spread) - 1 : 0
+        y: of ? Math.floor(of.y) - 1 : 0
+        width: shown ? Math.ceil(of.x + of.width + spread) + 1 - x : 0
+        height: shown ? Math.max(0, Math.ceil(Math.min(of.y + of.height, foot)) + 1 - y) : 0
     }
 }

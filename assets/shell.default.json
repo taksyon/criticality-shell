@@ -23,7 +23,13 @@
         "themed": true
     },
     "windows": {
-        "unfocusOnLeave": true
+        "unfocusOnLeave": true,
+        "shapes": {
+            "enabled": true,
+            "border": true,
+            "passThrough": false,
+            "darkroom": true
+        }
     },
     "scroll": {
         "speed": 1,

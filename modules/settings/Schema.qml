@@ -142,6 +142,15 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Window shapes",
+                            fields: [
+                                ck("windows.shapes.enabled", true, "Shaped windows", "Windows given a shape (a crit_shape window rule, or hl.plugin.shape.set) have it: a cross, cut corners, an outline of rectangles. Off, every window is a rectangle again. Needs the shell's Hyprland plugin."),
+                                ck("windows.shapes.border", true, "Outline", "A border along a shaped window's outline, in Hyprland's border colours (with appearance's window borders, the frame's line colour), and its shadow while Hyprland draws shadows."),
+                                ck("windows.shapes.passThrough", false, "Pointer passes through", "The pointer goes through the empty parts of a shaped window to whatever is underneath: clicks, hover and scrolling reach the window or desktop below. A window being dragged across one still stops at its box."),
+                                ck("windows.shapes.darkroom", true, "Darkroom", "The screenshot preview is the shape of its plates and trays: with the pointer passing through, the room round them no longer takes clicks, and blur stays behind the plates.")
+                            ]
+                        },
+                        {
                             title: "Touchpad scrolling",
                             fields: [
                                 sl("scroll.speed", 1, "Speed", "How far a list moves for how far two fingers go on the touchpad: 1 is as far, 1.5 half as far again. A mouse wheel keeps its own steps.", 0.25, 4, 0.05),

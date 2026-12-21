@@ -49,6 +49,7 @@ Singleton {
         applyScram();
         applyFocus();
         applyPalm();
+        applyShape();
     }
 
     function applyBlur(): void {
@@ -155,6 +156,34 @@ Singleton {
         if (!available || !Hyprland.usingLua)
             return;
         Quickshell.execDetached(["hyprctl", "eval", focusLua]);
+    }
+
+    // windows.shapes: the plugin's crit_shape. Guarded by the plugin's
+    // shape functions (an older plugin has none), and re-sent after every
+    // reload, which puts the plugin's defaults back: pass-through (input)
+    // is 0 there until this sends it again. With the darkroom's own shape
+    // off, its window has no visible region to clip blur to, so a runtime
+    // rule keeps blur from behind it (kept in a Lua global like the blur's)
+    readonly property string shapeLua: {
+        const s = Config.windows.shapes;
+        const opts = [
+            `enabled = ${s.enabled ? 1 : 0}`,
+            `draw = ${s.border ? 1 : 0}`,
+            `shadow = ${s.border ? 1 : 0}`,
+            `input = ${s.enabled && s.passThrough ? 1 : 0}`
+        ];
+        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then `
+            + `hl.config({ plugin = { crit_shape = { ${opts.join(", ")} } } }); `
+            + `_G.criticalityExposureBlur = _G.criticalityExposureBlur or hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = "^(Exposure)$" }, no_blur = true }); `
+            + `_G.criticalityExposureBlur:set_enabled(${s.enabled && s.darkroom ? "false" : "true"}) end`;
+    }
+
+    onShapeLuaChanged: applyShape()
+
+    function applyShape(): void {
+        if (!available || !Hyprland.usingLua)
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", shapeLua]);
     }
 
     // touch.*: the plugin's crit_palm, which holds a resting hand's touches
@@ -546,6 +575,7 @@ Singleton {
                 root.applyScram();
                 root.applyFocus();
                 root.applyPalm();
+                root.applyShape();
             }
         }
     }
