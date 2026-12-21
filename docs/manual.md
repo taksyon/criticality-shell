@@ -2108,7 +2108,8 @@ protocols, so no other program is needed, in apps that use text-input
 hand there.
 
 - **Coming up.** When a text field takes focus, if the touchscreen was the
-  last thing you used, and a hardware key puts it away again. The shell
+  last thing you used; a hardware key, the touchpad or a mouse puts it away
+  again (as the daemon reports them: the one in these dotfiles does). The shell
   doesn't watch the touchscreen itself: a gesture daemon writes `touch` or
   `keys` to `$XDG_RUNTIME_DIR/criticality-input` (`osk.inputFile`), or calls
   `ipc call osk input touch`. `osk.show` set to `"always"` brings it up for
@@ -2291,20 +2292,40 @@ A four-finger swipe up on the touchpad draws the focused screen out to
 the FUEL MAP as the fingers go up: every workspace in a line of cards, the
 one you were on in the middle. You have hold of the whole of it: bring the
 fingers back down and it goes back into the screen with them. Each card is
-the screen in small with its windows at their places (a live picture on
-the card in hand and on the one you're on), and under it the programs on
-that workspace, each in a colour of its own that is the same on every
-card. Keep the fingers down and carry on sideways to run along the line:
-the card you're on grows a little and the one you leave shrinks back. Let
-go and it zooms into the card picked, which takes you to that workspace;
-let go with the fingers brought most of the way back down and it zooms
-back into the one you were on, with nothing changed. A swipe straight up
-and off lands you back where you were too.
+the screen's work area in small (the bar and the frame left off) with its
+windows at their places: a live picture on the card in hand and on the
+one you're on, the program's icon and name on the rest. Under each card,
+its number, its name and the screen it's on if that isn't this one, with
+ON LINE on the one you're on; then the programs on it, one line each, in
+a colour that stays theirs every time the map opens. A workspace asking
+for attention flashes its number in the hazard colour, and its window
+wears a hazard edge. The line fades out at the sides, where a small plate
+of cells stands for the workspaces beyond, one cell each, lit when
+something runs there: click one to go there.
 
-Opened any other way, the arrows (or `h`/`l`, Tab) pick a card, Enter
-goes there, `1`-`9` go straight to one, a click or a tap on a card goes
-there, and Escape or a click off the cards zooms back into the workspace
-you were on.
+Keep the fingers down and carry on sideways to run along the line, a card
+at a time: it rests on each and pulls gently towards it, so a card is easy
+to land on, and stretches a little past either end. Let go and it zooms
+into the card picked, which takes you to that workspace; let go with the
+fingers brought most of the way back down and it zooms back into the one
+you were on, with nothing changed. A quick flick decides as much as the
+distance: up and you go, down and you stay. The footer says which, as
+RELEASE · GO TO 04 or STAY ON 02. A swipe straight up and off lands you
+back where you were too.
+
+Opened any other way, the arrows (or `h`/`l`, Tab) pick a card, Home and
+End the first and last, Enter or Space goes there, `1`-`9` go straight to
+one (`0` the tenth; a number past the last card only flashes it), and a
+click or a tap on a card or the programs under it goes there. The pointer
+only marks a card under it; a mouse wheel steps a card a notch, and a
+touchpad's sideways scroll runs along the line. On a touchscreen, drag the
+line along with a finger and swipe down to put the map away. A
+four-finger swipe on the touchpad steers an open map too, from the card in
+hand, and it stays open when the fingers lift. Escape or a click off the
+cards zooms back into the workspace you were on; going to a workspace on
+another screen fades the map out instead of zooming into a card that
+isn't on this one. The map follows windows opening, closing and moving
+while it's up.
 
 The swipe comes from Hyprland, which writes it to
 `$XDG_RUNTIME_DIR/criticality-fuelmap` as one line, `<id> live <x> <y>`
@@ -2330,6 +2351,11 @@ hl.gesture({ fingers = 4, direction = "up", action = {
 ```bash
 crit-shell ipc call fuelmap toggle      # or open, close
 ```
+
+Closed over IPC, it zooms back into the workspace you were on as Escape
+does; opened again while it's closing, it comes back out. Hyprland should
+leave its layer (`criticality-fuelmap`) unanimated, as the shell's
+`hypr/criticality.lua` does: a fade would show it late.
 
 ## Cheatsheet
 

@@ -212,10 +212,11 @@ function M.setup(opts)
     -- The shell animates its own panels: Hyprland only fades the whole
     -- layer in. The shutter is a frozen copy of the screen, which has to be
     -- there at once; the exclusion zones are 1 px and never seen; the
-    -- on-screen keyboard rises by itself, and the doors of a shutdown or a
-    -- logout shut by themselves.
+    -- on-screen keyboard rises by itself, the doors of a shutdown or a
+    -- logout shut by themselves, and the fuel map zooms out of the screen
+    -- under the fingers, so a fade would only show it late.
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher|polkit)$" }, animation = "fade" })
-    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors)$" }, no_anim = true })
+    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors|fuelmap)$" }, no_anim = true })
 
     -- The shell's windows (settings, the apps) are windows like any other:
     -- they float, at the size they ask for, instead of taking a tile. By
