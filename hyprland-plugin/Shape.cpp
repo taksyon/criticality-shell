@@ -305,7 +305,8 @@ void CShape::refresh(const PHLWINDOW& w) {
         return;
     }
 
-    if (TEXT != s->text) {
+    const bool CHANGED = TEXT != s->text;
+    if (CHANGED) {
         s->text          = TEXT;
         s->resolvedValid = false;
         auto parsed      = CritShape::parseSpec(TEXT);
@@ -315,24 +316,31 @@ void CShape::refresh(const PHLWINDOW& w) {
             Log::logger->log(Log::ERR, std::format("[criticality-scram] shape: {} \"{}\": {}", address(w), TEXT, s->parseError));
     }
 
-    if (s->parseError.empty() && !s->spec.off && enabled())
-        attach(*s, w);
-    else
+    // Hyprland neither damages a decoration it is given nor redraws one
+    // whose picture changed by itself: a new shape is damaged here, where
+    // the old outline was and where the new one goes
+    if (s->parseError.empty() && !s->spec.off && enabled()) {
+        if (attach(*s, w) || CHANGED)
+            redraw(*s);
+    } else
         detach(*s);
 }
 
-void CShape::attach(SShaped& s, const PHLWINDOW& w) {
+// true when a decoration was added
+bool CShape::attach(SShaped& s, const PHLWINDOW& w) {
     if (!Desktop::View::validMapped(w))
-        return; // addWindowDecoration refuses; window.open comes back here
-    const auto add = [&](WP<IHyprWindowDecoration>& weak, IHyprWindowDecoration*& raw, CShapeDecoration::eKind kind) {
+        return false; // addWindowDecoration refuses; window.open comes back here
+    bool       added = false;
+    const auto add   = [&](WP<IHyprWindowDecoration>& weak, IHyprWindowDecoration*& raw, CShapeDecoration::eKind kind) {
         if (!weak.expired())
             return;
         SP<IHyprWindowDecoration> deco = makeShared<CShapeDecoration>(w, kind);
         IHyprWindowDecoration*    ptr  = deco.get();
         weak                           = deco;
-        if (HyprlandAPI::addWindowDecoration(PHANDLE, w, std::move(deco)))
-            raw = ptr;
-        else {
+        if (HyprlandAPI::addWindowDecoration(PHANDLE, w, std::move(deco))) {
+            raw   = ptr;
+            added = true;
+        } else {
             weak.reset();
             raw = nullptr;
         }
@@ -340,12 +348,14 @@ void CShape::attach(SShaped& s, const PHLWINDOW& w) {
     add(s.border, s.borderRaw, CShapeDecoration::BORDER);
     add(s.shadow, s.shadowRaw, CShapeDecoration::SHADOW);
     watchCommits(s, w);
+    return added;
 }
 
 void CShape::detach(SShaped& s) {
     s.onCommit.reset();
     const auto drop = [](WP<IHyprWindowDecoration>& weak, IHyprWindowDecoration*& raw) {
         if (const auto D = weak.lock()) {
+            D->damageEntire(); // removing it doesn't: what it drew would stay
             static_cast<CShapeDecoration*>(D.get())->release();
             HyprlandAPI::removeWindowDecoration(PHANDLE, raw);
         }
@@ -354,6 +364,12 @@ void CShape::detach(SShaped& s) {
     };
     drop(s.border, s.borderRaw);
     drop(s.shadow, s.shadowRaw);
+}
+
+void CShape::redraw(SShaped& s) {
+    for (const auto& weak : {s.border, s.shadow})
+        if (const auto D = weak.lock())
+            static_cast<CShapeDecoration*>(D.get())->redraw();
 }
 
 void CShape::watchCommits(SShaped& s, const PHLWINDOW& w) {
@@ -365,12 +381,12 @@ void CShape::watchCommits(SShaped& s, const PHLWINDOW& w) {
     s.onCommit = SURF->m_events.commit.listen([this, ref = PHLWINDOWREF{w}] { onCommit(ref); });
 }
 
-// a commit of an `input` window: when its region moved and the pointer is
-// over the window, the window under the pointer may have changed without
-// the pointer moving. Only a timer is armed here, inside the commit.
+// a commit of an `input` window: when its region moved, so did the outline
+// (the client's own damage needn't reach the border round it), and when
+// the pointer is over the window, the window under the pointer may have
+// changed without the pointer moving. Only damage and a timer here, inside
+// the commit.
 void CShape::onCommit(const PHLWINDOWREF& ref) {
-    if (!ShapeInput::active() || !m_nudge || !g_pInputManager)
-        return;
     const auto W = ref.lock();
     auto*      s = find(W);
     if (!s || !eligible(W))
@@ -378,7 +394,10 @@ void CShape::onCommit(const PHLWINDOWREF& ref) {
     const auto HASH = CritShape::regionHash(inputRegionOf(W));
     if (HASH == s->lastRegion)
         return;
-    s->lastRegion  = HASH;
+    s->lastRegion = HASH;
+    redraw(*s);
+    if (!ShapeInput::active() || !m_nudge || !g_pInputManager)
+        return;
     const auto BOX = W->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT).expand(borderGrabArea() + 1);
     if (BOX.containsPoint(g_pInputManager->getMouseCoordsInternal()) && !m_nudge->armed())
         m_nudge->updateTimeout(std::chrono::milliseconds(50));
@@ -393,11 +412,10 @@ void CShape::scan() {
             refresh(w);
 }
 
+// an option the outlines are drawn with, or focus, changed
 void CShape::damageAll() {
     for (auto& [_, s] : m_windows)
-        for (const auto& weak : {s.border, s.shadow})
-            if (const auto D = weak.lock())
-                D->damageEntire();
+        redraw(s);
 }
 
 void CShape::syncHook() {

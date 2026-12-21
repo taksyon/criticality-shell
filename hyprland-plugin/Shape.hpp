@@ -119,8 +119,9 @@ class CShape {
     bool                                     eligible(const PHLWINDOW& w) const;
     std::string                              ruleSpecOf(const PHLWINDOW& w) const;
     void                                     refresh(const PHLWINDOW& w);
-    void                                     attach(SShaped& s, const PHLWINDOW& w);
+    bool                                     attach(SShaped& s, const PHLWINDOW& w);
     void                                     detach(SShaped& s);
+    void                                     redraw(SShaped& s);
     void                                     watchCommits(SShaped& s, const PHLWINDOW& w);
     void                                     onCommit(const PHLWINDOWREF& ref);
     void                                     scan();

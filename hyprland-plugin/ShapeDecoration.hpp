@@ -40,6 +40,10 @@ class CShapeDecoration : public IHyprWindowDecoration {
     uint64_t                   getDecorationFlags() override;
     std::string                getDisplayName() override;
 
+    // the shape, or something it is drawn with, changed: damages what was
+    // drawn and what will be, and gives Hyprland the new extents
+    void redraw();
+
     // frees the GL objects now (the context made current first)
     void release();
 

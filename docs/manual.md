@@ -3280,7 +3280,8 @@ X11 windows (only floating ones are shaped; with `shaped_rule` they have no
 border meanwhile), and in a screen-share of a single window. An app's own pixels and blur aren't cut to the shape (draw
 your app transparent where the shape is empty); the switcher, the fuel map
 and the window panel show windows as rectangles. A window being dragged
-across an empty corner still stops at the shaped window's box, and a
+crosses empty corners like anywhere else, but where it is dropped (into
+a group, say) counts the shaped window's whole box, and a
 button held down keeps going to the window it was pressed on. A spec with a
 mistake leaves the window a rectangle; `status()` and Hyprland's log say
 what was wrong. A window drawn with its shape closes without the SCRAM

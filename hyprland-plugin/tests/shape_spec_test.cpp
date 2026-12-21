@@ -6,6 +6,7 @@
 #include "../shape/ShapeSpec.hpp"
 
 #include <string>
+#include <vector>
 
 using namespace CritShape;
 
@@ -267,4 +268,27 @@ TEST(cache) {
     EXPECT(c.size() <= 64);
     c.clear();
     EXPECT(c.size() == 0);
+}
+
+// The outline's cached picture is keyed by geom.hash (ShapeDecoration.cpp):
+// every change of shape at one size must change it, or set() would keep
+// showing the old outline, and the same shape again must not, or every
+// frame would draw it anew. The specs are the VM suite's shape matrix.
+TEST(shape_change_changes_hash) {
+    const char* SPECS[] = {"rect cut:14", "cross:60%,40% cut:12", "ellipse", "poly:50% 0,100% 100%,0 100%", "rect | hole:30%,30%,40%,40%", "rect round:30",
+                           "rects:0,0,100%,48;0,48,240,-0 round:10", "rect"};
+    std::vector<uint64_t> seen;
+    for (const char* s : SPECS) {
+        const auto A = run(s, 400, 300);
+        EXPECT(!A.none);
+        EXPECT(A.geom.hash == run(s, 400, 300).geom.hash);
+        for (const auto h : seen)
+            EXPECT(h != A.geom.hash);
+        seen.push_back(A.geom.hash);
+    }
+    // an `input` shape follows the region: another region, another outline
+    const SInputRegion R1{.infinite = false, .rects = {{0, 0, 200, 300}}};
+    const SInputRegion R2{.infinite = false, .rects = {{0, 0, 200, 300}, {200, 100, 200, 100}}};
+    EXPECT(run("input", 400, 300, R1).geom.hash != run("input", 400, 300, R2).geom.hash);
+    EXPECT(regionHash(R1) != regionHash(R2));
 }

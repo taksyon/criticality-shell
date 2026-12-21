@@ -370,6 +370,16 @@ void CShapeDecoration::damageEntire() {
     g_pHyprRenderer->damageBox(box);
 }
 
+void CShapeDecoration::redraw() {
+    try {
+        damageEntire(); // the last outline and the extents it had
+        m_extents = extentsNow();
+        if (m_extents != m_reported && Desktop::View::validMapped(m_window.lock()))
+            g_pDecorationPositioner->repositionDeco(this);
+        damageEntire(); // the new ones
+    } catch (...) { ; } // damage only: a frame later at worst
+}
+
 void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float const& a, const Render::SWindowRenderPresentation& presentation) {
     try {
         const auto W = m_window.lock();

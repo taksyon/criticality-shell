@@ -146,7 +146,7 @@ QtObject {
                             fields: [
                                 ck("windows.shapes.enabled", true, "Shaped windows", "Windows given a shape (a crit_shape window rule, or hl.plugin.shape.set) have it: a cross, cut corners, an outline of rectangles. Off, every window is a rectangle again. Needs the shell's Hyprland plugin."),
                                 ck("windows.shapes.border", true, "Outline", "A border along a shaped window's outline, in Hyprland's border colours (with appearance's window borders, the frame's line colour), and its shadow while Hyprland draws shadows."),
-                                ck("windows.shapes.passThrough", false, "Pointer passes through", "The pointer goes through the empty parts of a shaped window to whatever is underneath: clicks, hover and scrolling reach the window or desktop below. A window being dragged across one still stops at its box."),
+                                ck("windows.shapes.passThrough", false, "Pointer passes through", "The pointer goes through the empty parts of a shaped window to whatever is underneath: clicks, hover and scrolling reach the window or desktop below. A dragged window dropped over one lands on the shaped window's box, not on what is underneath."),
                                 ck("windows.shapes.darkroom", true, "Darkroom", "The screenshot preview is the shape of its plates and trays: with the pointer passing through, the room round them no longer takes clicks, and blur stays behind the plates.")
                             ]
                         },

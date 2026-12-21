@@ -336,6 +336,9 @@ over the `border` animation's time (linearly). Per-window `border_color`
 rules are not followed: the helper uses them to hide Hyprland's own. The
 shadow follows `decoration:shadow:range`, `render_power`, `offset` and
 `color` / `color_inactive` (their first colour); not `scale` or `sharp`.
+The outline is redrawn in the next frame when the shape changes (`set()`,
+`clear()`, a rule, an `input` window committing another region) or an
+option it is drawn with does; nothing else about the window has to.
 
 Shapes apply to floating windows. Not shaped (drawn as the rule says
 otherwise, which with `shaped_rule` is without a border): fullscreen,
@@ -371,9 +374,11 @@ under a pointer that stands still (a sliding tray), the pointer is looked
 at again within 50 ms.
 
 Not covered: a button held down (Hyprland keeps sending to the window that
-got the press), a window being dragged or moved over a shaped one (the
-caller already leaves one window out, so the corner stays the shaped
-window's), a confined pointer, popup menus' grabs, and subsurfaces outside
+got the press), where a window dragged with the mouse is dropped, and
+which window gets focus where a window moved silently to another
+workspace stood (those callers already leave one window out, so the
+corner stays the shaped window's: a drop there doesn't go into a group
+underneath; the drag itself crosses corners freely), a confined pointer, popup menus' grabs, and subsurfaces outside
 the shape. `input:follow_mouse_shrink` isn't applied round the outline.
 
 The hook goes in when `input` becomes 1 and comes out at 0 and when the
@@ -393,4 +398,6 @@ follow_mouse gives it.
 Getting out of a bad state: `hl.config({ plugin = { crit_shape = { enabled
 = 0 } } })` (or the shell's "Shaped windows" switch) takes every shape
 away; `plugin = false` in `crit.setup` and a config reload unloads the
-plugin; a crash restarts Hyprland in safe mode, without plugins.
+plugin; a crash restarts Hyprland in safe mode, without plugins. Without
+the plugin `shaped_rule` adds nothing, so after the reload an unload
+brings, those windows are rectangles with Hyprland's own border again.
