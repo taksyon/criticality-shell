@@ -21,6 +21,12 @@
 --   autostart  start the shell when Hyprland starts (default true). Leave it
 --              false when the shell runs as a systemd service.
 --   command    how to start it (default "crit-shell -d").
+--   plugin     the SCRAM close's Hyprland plugin (hyprland-plugin/): a path
+--              to its .so, or false to leave it unloaded. By default the
+--              path in ~/.config/hypr/criticality-plugin.lua, which the Home
+--              Manager module writes (hyprland.plugin.enable); with neither,
+--              nothing is loaded. Close windows with M.close() to have it
+--              play over the window before it goes.
 
 local M = {}
 
@@ -100,6 +106,31 @@ M.running = '[ -n "$(' .. M.pids .. ')" ]'
 M.stop = "kill $(" .. M.pids .. ") 2>/dev/null; "
     .. "i=0; while " .. M.running .. " && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done"
 
+-- The SCRAM plugin's path: setup()'s `plugin`, else the Home Manager note
+M.pluginNote = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/criticality-plugin.lua"
+
+local function plugin_path(opt)
+    if opt == false then return nil end
+    if type(opt) == "string" and opt ~= "" then return opt end
+    local ok, path = pcall(dofile, M.pluginNote)
+    return ok and type(path) == "string" and path ~= "" and path or nil
+end
+
+-- Close a window: with the plugin loaded, the SCRAM plays over it while it
+-- is still in its tile and the close follows; without, a plain close.
+-- `window` a selector ("address:0x...") or nil for the focused one. Also
+-- from outside: hyprctl eval 'require("criticality").close()'
+function M.close(window)
+    local scram = hl.plugin and hl.plugin.scram
+    if scram and scram.close then
+        scram.close(window)
+    elseif window then
+        hl.dispatch(hl.dsp.window.close({ window = window }))
+    else
+        hl.dispatch(hl.dsp.window.close())
+    end
+end
+
 -- A dispatcher for one of the shell's global shortcuts
 function M.shortcut(name)
     return hl.dsp.global("criticality:" .. name)
@@ -155,6 +186,14 @@ end
 function M.setup(opts)
     opts = opts or {}
     for _, rule in ipairs(edges()) do hl.monitor(rule) end
+    -- every load of the config names it again, or Hyprland unloads it; a new
+    -- path (a rebuild) swaps the old one out for it
+    local plugin = plugin_path(opts.plugin)
+    local found = plugin and io.open(plugin)
+    if found then
+        found:close()
+        hl.plugin.load(plugin)
+    end
     local keys = {}
     for name, key in pairs(M.keys) do keys[name] = key end
     for name, key in pairs(opts.keys or {}) do keys[name] = key end

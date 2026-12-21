@@ -14,6 +14,7 @@ Singleton {
     readonly property string path: Quickshell.env("CRITICALITY_CONFIG") || ((Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/criticality/shell.json")
 
     readonly property alias appearance: adapter.appearance
+    readonly property alias closeEffect: adapter.closeEffect
     readonly property alias border: adapter.border
     readonly property alias scroll: adapter.scroll
     readonly property alias bar: adapter.bar
@@ -116,6 +117,33 @@ Singleton {
                 // this is most of the shell's idle CPU: 20 is smooth
                 // enough for slow motion; 0 holds it all still
                 property int ambientFps: 20
+            }
+
+            // the SCRAM window close: a closing window loses its picture
+            // like a cut monitor feed, folds to a dot and only then goes.
+            // Drawn by the shell's Hyprland plugin (hyprland-plugin/; the
+            // Home Manager module's hyprland.plugin.enable loads it), which
+            // these drive over `hyprctl eval`; without it, nothing changes
+            property JsonObject closeEffect: JsonObject {
+                property bool enabled: true
+                // the burst, ms, scaled by appearance.animationSpeed (at 0
+                // windows close plainly)
+                property int duration: 650
+                // how hard the picture breaks up: 0 calm to 3 wild
+                property real intensity: 1
+                // the tube powering off at the end: picture to a line, to a
+                // dot that cools
+                property bool collapse: true
+                // the annunciator plate lit over the picture; "" for none
+                property string caption: "SCRAM"
+                // and it flashes
+                property bool flash: true
+                // played as it starts (a name in assets/sounds, or your own
+                // sounds directory's); "" for none
+                property string sound: "glitch"
+                // in the scheme's colours: amber phosphor, a red plate; off
+                // leaves the plugin's (or your Hyprland config's) own
+                property bool themed: true
             }
 
             // two-finger touchpad scrolling in the shell's lists

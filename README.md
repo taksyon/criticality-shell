@@ -223,6 +223,11 @@ one out.
   drag a window to another board to move it.
 - **Window switcher** (Alt+Tab) with live pictures, type to filter.
   ([manual](docs/manual.md#window-switcher))
+- **SCRAM window close**: a Hyprland plugin of the shell's own plays a
+  closing window out like a monitor whose feed is cut (the picture tears
+  and snows under a flashing SCRAM plate, folds to a line and a dot that
+  cools) while it is still in its tile, and only then closes it.
+  ([manual](docs/manual.md#scram-close))
 - **Fuel map**: a four-finger swipe up zooms out to the line of
   workspaces, each card with its windows and their programs in colour;
   swipe on sideways and let go to zoom into another.

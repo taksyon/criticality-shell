@@ -1,0 +1,127 @@
+// hyprland-plugin/Scram.hpp
+#pragma once
+
+#include <chrono>
+#include <optional>
+#include <regex>
+#include <string>
+#include <vector>
+
+#include <GLES3/gl32.h>
+
+#include <hyprland/src/desktop/DesktopTypes.hpp>
+#include <hyprland/src/helpers/memory/Memory.hpp>
+#include <hyprland/src/SharedDefs.hpp>
+#include <hyprutils/math/Box.hpp>
+
+class CShader;
+class CEventLoopTimer;
+
+namespace Render {
+    class CRenderContext;
+    class ITexture;
+    class IFramebuffer;
+}
+
+namespace Event {
+    struct SRenderStageEvent;
+}
+
+// The SCRAM close: a window that closes loses its picture like a control-room
+// monitor whose feed is cut. Its last frame is captured, torn up and folded
+// down to a dot by one fragment shader (shader.hpp), with an annunciator
+// plate over it, and only then does the window really go.
+//
+// Per frame, per effect, the shader draws into the effect's own framebuffer
+// with a plain full-viewport quad; that framebuffer is then handed to the
+// render pass as an ordinary texture element, so Hyprland still does the
+// placing, clipping, damage and colour management.
+//
+// Two ways in:
+//   close(window)   the effect plays over the window while it is still
+//                   there (its tile kept), and the real close follows
+//   window.close    any other close (an app quitting, the plain dispatcher):
+//                   played after the fact over where the window was
+class CScram {
+  public:
+    // the focused window when `w` is null
+    void close(PHLWINDOW w);
+    void onWindowClose(const PHLWINDOW& w);
+    void onRenderStage(const Event::SRenderStageEvent& ev);
+    void onConfigReloaded();
+    void reset();
+
+  private:
+    using Clock     = std::chrono::steady_clock;
+    using TimePoint = Clock::time_point;
+
+    struct SEffect {
+        PHLWINDOWREF             window;
+        PHLMONITORREF            monitor;
+        PHLWORKSPACEREF          workspace;
+        CBox                     global; // layout coordinates, for damage
+        CBox                     local;  // monitor-local, logical px
+        TimePoint                start;
+        float                    seed = 0.F;
+
+        SP<Render::IFramebuffer> snapshot; // the window's last frame; may be null
+        SP<Render::IFramebuffer> target;   // what the shader draws into
+
+        // window uv -> snapshot uv (a column-major mat2 and an offset),
+        // worked out once, again only if the monitor or snapshot changes
+        bool                     mapped = false;
+        double                   mapScale = 0.0;
+        Vector2D                 mapSnapSize;
+        Vector2D                 uvOff;
+        float                    uvMat[4] = {1.F, 0.F, 0.F, 1.F};
+
+        // set when the window has gone (or the hold ran out): the fade
+        std::optional<TimePoint> fading;
+        // the window's own close animation is off while this plays
+        bool                     animOff = false;
+    };
+
+    // a close the plugin sent itself: the effect is already playing, so the
+    // window.close it brings must not start a second one
+    struct SPending {
+        PHLWINDOWREF        window;
+        SP<CEventLoopTimer> timer;
+    };
+
+    struct STiming {
+        double duration, fade, hold, closeAt;
+    };
+    static STiming timing();
+
+    bool        begin(const PHLWINDOW& w);
+    static void animations(const PHLWINDOWREF& w, bool off);
+    bool        ensureProgram();
+    bool        ensureTarget(SEffect& e, const PHLMONITOR& mon);
+    static void mapSnapshot(SEffect& e, const PHLMONITOR& mon, const SP<Render::ITexture>& snap);
+    void        shade(Render::CRenderContext& ctx, SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env);
+    void        composite(Render::CRenderContext& ctx, const SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env);
+    void        caption(Render::CRenderContext& ctx, const SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env);
+    SP<Render::ITexture> captionTexture();
+    static bool matches(std::optional<std::regex>& re, std::string& source, const std::string& pattern, const std::string& s);
+    static void announce(const PHLWINDOW& w);
+
+    SP<CShader> m_program;
+    bool        m_programFailed = false;
+    GLuint      m_vao = 0, m_vbo = 0;
+
+    struct {
+        GLint tex, hasTex, uvOff, uvMat, res, t, env, seed;
+        GLint intensity, staticAmt, split, shear, collapse, collapseAt, backAlpha;
+        GLint colGlow, colSplitA, colSplitB, colBack;
+    } m_loc = {};
+
+    SP<Render::ITexture>      m_caption;
+
+    std::vector<SEffect>      m_effects;
+    std::vector<SPending>     m_pending;
+
+    std::optional<std::regex> m_classRe, m_titleRe;
+    std::string               m_classSource, m_titleSource;
+};
+
+inline CScram g_scram;

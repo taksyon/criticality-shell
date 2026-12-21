@@ -185,6 +185,13 @@ own for the launcher, Super+L to lock, Alt+Tab for the window switcher,
 Print for the shutter, the media and brightness keys, and so on. With a `hyprland.conf`, bind the same
 shortcuts yourself ([Keybinds](#keybinds-ipc)).
 
+The SCRAM close ([SCRAM close](#scram-close)) is a Hyprland plugin that
+comes with the shell. `programs.criticality-shell.hyprland.plugin.enable =
+true` builds it against your `pkgs.hyprland` and `setup()` loads it;
+without Nix, `make -C hyprland-plugin` and pass the `.so`'s path as
+`setup({ plugin = "/path/to/criticality-scram.so" })`. Close windows with
+`require("criticality").close()` so it plays before the window goes.
+
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 `crit-shell` command.
 
@@ -304,6 +311,16 @@ is the whole file at its defaults, to copy and start from (it is made from
     "windowBorders": false,     // window borders in the frame's line colour, the focused one brighter (Lua config)
     "animateCore": true,        // spin the core and rings
     "ambientFps": 20            // top frame rate of the always-on motion (bar core, charge sweep), slower at idle; 0 holds it still
+  },
+  "closeEffect": {              // the SCRAM window close (needs the shell's Hyprland plugin)
+    "enabled": true,
+    "duration": 650,            // ms, times appearance.animationSpeed
+    "intensity": 1,             // 0 calm .. 3 wild
+    "collapse": true,           // fold to a line and a dot at the end
+    "caption": "SCRAM",         // the plate's word; "" for none
+    "flash": true,              // the plate flashes
+    "sound": "glitch",          // played as it starts; "" for none
+    "themed": true              // the scheme's colours
   },
   "scroll": {
     "speed": 1,                 // how far a list moves for how far two fingers go
@@ -2291,6 +2308,47 @@ binds Alt's release to `criticality:switcherCommit` for when it doesn't.
 ```bash
 crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
 ```
+
+## SCRAM close
+
+A window closed through the shell goes the way a control-room monitor does
+when its feed is cut. Its last frame loses horizontal hold: bands slip
+sideways, the picture jumps and splits into red and teal fringes, snow
+rises, and a SCRAM plate flashes over it. Then the tube powers off: the
+picture folds into a bright amber line, the line into a dot, and the dot
+cools. Only then does the window close, so its tile stays put for the whole
+burst and the neighbours close up behind the dot rather than under it.
+
+It is drawn by a Hyprland plugin that comes with the shell
+(`hyprland-plugin/`, built and loaded as in [Hyprland](#hyprland)), and
+set from `closeEffect` ([config](config.md#closeeffect)): the duration
+(scaled by the animation speed, so `0` turns it off), how hard the picture
+breaks up, the power-off, the plate's word and flash, and the sound.
+
+Which closes play it:
+
+- `require("criticality").close()`: the effect plays over the window while
+  it is still there, and the close follows at the end. The window panel's
+  CLOSE key closes this way, and so can your close key (`hyprctl eval
+  'require("criticality").close()'` from a shell, or a selector such as
+  `close("address:0x...")` for another window).
+- Any other close (an app quitting, `hl.dsp.window.close()`, a pinch
+  gesture): the window has already left its tile when the plugin hears of
+  it, so the effect plays over where it was while the neighbours move in.
+- Dialogs and other windows with a parent, file-chooser portals, and
+  windows under 80 px close plainly.
+
+An app that asks first (unsaved changes) keeps the dot up for at most a
+second, then fades it and gets its own animations back. The plugin
+also posts `scram>>ADDRESS,CLASS` on Hyprland's event socket as each
+effect starts; that is what the shell plays `closeEffect.sound` on.
+
+The plugin only loads into the Hyprland it was built against: after a
+Hyprland update, rebuild, and it is swapped in at the next config reload.
+`setup({ plugin = false })` stops loading it without a rebuild. Its own
+options (`plugin:crit_scram:*`, listed in `hyprland-plugin/README.md`)
+can be set in your Hyprland config too; with `closeEffect.themed` the
+shell's colours win.
 
 ## Fuel map
 

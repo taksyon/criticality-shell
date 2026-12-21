@@ -123,6 +123,19 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Window close",
+                            fields: [
+                                sw("closeEffect.enabled", true, "SCRAM close", "A closing window loses its picture like a cut monitor feed: it tears and snows, folds to a line and a dot, and only then goes. Needs the shell's Hyprland plugin (the Home Manager module's hyprland.plugin.enable); without it windows close as usual."),
+                                sp("closeEffect.duration", 650, "Duration", "The burst, before the window really goes; scaled by the animation speed, and off at speed 0.", 100, 5000, 50, "ms"),
+                                sl("closeEffect.intensity", 1, "Intensity", "How hard the picture breaks up: 0 calm to 3 wild.", 0, 3, 0.1),
+                                ck("closeEffect.collapse", true, "Power off", "The tube powers off at the end: the picture folds to a bright line, the line to a dot that cools."),
+                                tx("closeEffect.caption", "SCRAM", "Plate", "The annunciator plate lit over the picture until the tube folds; empty for none.", "SCRAM"),
+                                ck("closeEffect.flash", true, "Plate flashes", "The plate flashes instead of burning steady."),
+                                tx("closeEffect.sound", "glitch", "Sound", "Played as it starts: a sound's name (assets/sounds, or your own sounds directory's); empty for none.", "glitch"),
+                                ck("closeEffect.themed", true, "Scheme colours", "Amber phosphor, a red plate, the scheme's dead screen. Off: the plugin's own colours, or what your Hyprland config sets.")
+                            ]
+                        },
+                        {
                             title: "Touchpad scrolling",
                             fields: [
                                 sl("scroll.speed", 1, "Speed", "How far a list moves for how far two fingers go on the touchpad: 1 is as far, 1.5 half as far again. A mouse wheel keeps its own steps.", 0.25, 4, 0.05),

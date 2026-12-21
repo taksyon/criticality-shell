@@ -46,6 +46,7 @@ Singleton {
     Component.onCompleted: {
         applyBlur();
         applyBorders();
+        applyScram();
     }
 
     function applyBlur(): void {
@@ -93,6 +94,64 @@ Singleton {
             return;
         bordersSet = true;
         Quickshell.execDetached(["hyprctl", "eval", bordersLua]);
+    }
+
+    // closeEffect: the SCRAM close, drawn by the shell's Hyprland plugin
+    // (hyprland-plugin/). Its settings go over `hyprctl eval`, guarded so
+    // they're dropped while the plugin isn't loaded, and again after every
+    // reload (which puts the plugin's own defaults back, and is how a
+    // newly loaded plugin first shows up). scramLoaded: whether it is.
+    property bool scramLoaded: false
+    readonly property bool scramOn: scramLoaded && Config.closeEffect.enabled && Config.appearance.animationSpeed > 0
+    readonly property string scramLua: {
+        const c = Config.closeEffect;
+        const speed = Config.appearance.animationSpeed;
+        const n = v => Number(v).toFixed(3);
+        const opts = [
+            `enabled = ${c.enabled && speed > 0 ? 1 : 0}`,
+            `duration = ${Math.max(100, Math.min(5000, Math.round(c.duration * Math.max(speed, 0.01))))}`,
+            `fade = ${Math.max(0, Math.round(140 * Math.min(speed, 4)))}`,
+            `intensity = ${n(Math.max(0, Math.min(3, c.intensity)))}`,
+            `collapse = ${c.collapse ? 1 : 0}`,
+            `caption = ${lua(c.caption)}`,
+            `caption_blink = ${c.flash ? 90 : 0}`,
+            `font = ${lua(Config.appearance.font)}`
+        ];
+        if (c.themed)
+            opts.push(`["col.glow"] = "${rgba(Colours.tertiary, 255)}"`, `["col.split_a"] = "${rgba(Colours.red, 255)}"`, `["col.split_b"] = "${rgba(Colours.teal, 255)}"`, `["col.backdrop"] = "${rgba(Colours.background, 255)}"`, `["col.plate"] = "${rgba(Colours.red, 255)}"`, `["col.caption"] = "${rgba(Colours.m3onPrimary, 255)}"`);
+        return `if hl.plugin and hl.plugin.scram then hl.config({ plugin = { crit_scram = { ${opts.join(", ")} } } }) end`;
+    }
+
+    onScramLuaChanged: applyScram()
+
+    function applyScram(): void {
+        if (!available || !Hyprland.usingLua)
+            return;
+        scramProbe.running = false;
+        scramProbe.running = true;
+        Quickshell.execDetached(["hyprctl", "eval", scramLua]);
+    }
+
+    // `hyprctl eval` answers only ok or the error
+    Process {
+        id: scramProbe
+
+        command: ["hyprctl", "eval", "if not (hl.plugin and hl.plugin.scram and hl.plugin.scram.close) then error(\"no scram\") end"]
+        stdout: StdioCollector {
+            onStreamFinished: root.scramLoaded = text.trim() === "ok"
+        }
+    }
+
+    // close a window (`selector` as the dispatchers take it, e.g.
+    // "address:0x..."): through the SCRAM when the plugin is loaded
+    function closeWindow(selector: string): void {
+        if (!Hyprland.usingLua) {
+            dispatch(`closewindow ${selector}`);
+            return;
+        }
+        const w = lua(selector);
+        Quickshell.execDetached(["hyprctl", "eval", `if hl.plugin and hl.plugin.scram and hl.plugin.scram.close then hl.plugin.scram.close(${w}) `
+            + `else hl.dispatch(hl.dsp.window.close({ window = ${w} })) end`]);
     }
 
     function lua(s: string): string {
@@ -351,6 +410,12 @@ Singleton {
                 root.submap = event.data === "default" ? "" : event.data;
                 return;
             }
+            // the plugin's `scram>>ADDRESS,CLASS`, as an effect starts
+            if (n === "scram") {
+                if (Config.closeEffect.sound)
+                    Sounds.play(Config.closeEffect.sound);
+                return;
+            }
             // a reload leaves any submap
             if (n === "configreloaded")
                 submapQuery.running = true;
@@ -370,6 +435,7 @@ Singleton {
                 animationsQuery.running = true;
                 root.applyBlur();
                 root.applyBorders();
+                root.applyScram();
             }
         }
     }

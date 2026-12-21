@@ -16,6 +16,10 @@
     {
       packages = forAll (pkgs: {
         default = pkgs.callPackage ./nix/local.nix { };
+        # the SCRAM window close; loads only into the Hyprland it was built
+        # against, so a NixOS config should build it from its own pkgs
+        # (the Home Manager module does: hyprland.plugin.enable)
+        hyprland-plugin = pkgs.callPackage ./nix/hyprland-plugin.nix { };
       });
 
       homeManagerModules.default = import ./nix/hm-module.nix self;

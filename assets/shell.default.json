@@ -12,6 +12,16 @@
         "animateCore": true,
         "ambientFps": 20
     },
+    "closeEffect": {
+        "enabled": true,
+        "duration": 650,
+        "intensity": 1,
+        "collapse": true,
+        "caption": "SCRAM",
+        "flash": true,
+        "sound": "glitch",
+        "themed": true
+    },
     "scroll": {
         "speed": 1,
         "followHyprland": true,

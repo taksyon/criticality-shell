@@ -222,8 +222,13 @@ Panel {
                 text: "CLOSE"
                 lamp: Colours.hazard
                 onClicked: {
-                    Sounds.play("dismiss");
-                    root.act("hl.dsp.window.close({ window = WIN })", "closewindow WIN");
+                    // the SCRAM has its own sound
+                    if (!Hypr.scramOn || !Config.closeEffect.sound)
+                        Sounds.play("dismiss");
+                    if (root.target) {
+                        Hypr.closeWindow(root.target);
+                        refresh.restart();
+                    }
                 }
             }
             // for a window that won't close: SIGKILL to its process

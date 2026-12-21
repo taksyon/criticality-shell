@@ -1,0 +1,24 @@
+# hyprland-plugin/Makefile
+# Without Nix: needs the running Hyprland's headers (pkg-config hyprland).
+#   make && hyprctl plugin load "$PWD/criticality-scram.so"
+# Rebuild after every Hyprland update.
+NAME     = criticality-scram
+SOURCES  = main.cpp Scram.cpp
+HEADERS  = Scram.hpp globals.hpp shader.hpp
+CXX     ?= g++
+CXXFLAGS += -shared -fPIC -fno-gnu-unique -std=c++26 -O2 \
+            $(shell pkg-config --cflags pixman-1 libdrm hyprland)
+PREFIX  ?= /usr/local
+
+all: $(NAME).so
+
+$(NAME).so: $(SOURCES) $(HEADERS)
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@
+
+install: $(NAME).so
+	install -Dm755 $(NAME).so $(DESTDIR)$(PREFIX)/lib/$(NAME).so
+
+clean:
+	rm -f $(NAME).so
+
+.PHONY: all install clean

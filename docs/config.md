@@ -18,6 +18,7 @@ another file.
 The sections:
 
 - [appearance](#appearance): fonts, colours, animation
+- [closeEffect](#closeeffect): the SCRAM window close (a Hyprland plugin)
 - [scroll](#scroll): two-finger touchpad scrolling in the shell's lists
 - [nightLight](#nightlight): the screen warmed for the evening
 - [border](#border): the frame around the screen
@@ -69,6 +70,29 @@ The sections:
 | `windowBorders` | `false` | Hyprland's window borders in the colour of the frame's line (the scheme's `surface1`): the focused window's border a brighter shade of it and the others in the line colour itself. Group borders follow; shadows are left as your config has them. It follows the scheme as it changes. Set over `hyprctl eval` like `blur`, and again after each config reload, so it needs Hyprland's Lua config; turning it off reloads Hyprland's config to put your own colours back. |
 | `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
 | `ambientFps` | `20` | The most frames per second for motion that never stops: the bar's core and the battery's charging sweep. Both are drawn in small windows of their own over the bar, so a frame redraws those few pixels and not the whole screen; even so this motion accounts for most of the shell's CPU use at idle. The rate follows the load: 5 a second while the machine idles and the core's rings only creep, up to this figure as they speed up (and while the battery's charging sweep runs). `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
+
+## closeEffect
+
+The SCRAM close: a closing window loses its picture like a monitor whose
+feed is cut. It tears, snows and splits under a lit SCRAM plate, folds to a
+bright line, the line to a dot that cools, and only then does the window
+go. Drawn by the shell's Hyprland plugin (`hyprland-plugin/`), which the
+Home Manager module builds and `criticality.lua` loads
+(`programs.criticality-shell.hyprland.plugin.enable`); these keys reach it
+over `hyprctl eval`, and again after each config reload. Without the plugin
+(or with a `hyprland.conf`) they do nothing and windows close as before.
+See [the manual](manual.md#scram-close) for which closes it plays on.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false`: windows close as usual even with the plugin loaded. |
+| `duration` | `650` | The burst in ms, from the first tear to the dot, before the window really closes. Multiplied by `appearance.animationSpeed`; at speed `0` windows close plainly. |
+| `intensity` | `1` | How hard the picture breaks up, from `0` (it only folds away) to `3`. |
+| `collapse` | `true` | The tube powers off at the end: the picture folds to a line, the line to a dot that cools while the window goes. `false`: the torn picture fades out instead. |
+| `caption` | `"SCRAM"` | The annunciator plate lit over the picture until the tube folds. `""` for none. |
+| `flash` | `true` | The plate flashes; `false` burns it steady. |
+| `sound` | `"glitch"` | Played as an effect starts, a name from `assets/sounds` (or your own sounds directory). `""` for none. The window panel's CLOSE key then skips its own click. |
+| `themed` | `true` | The scheme's colours: the phosphor in `tertiary` (amber), the split fringes in `red` and `teal`, the dead screen in `background`, a `red` plate lettered in `onPrimary`. They follow the scheme as it changes. `false` leaves the plugin's own (or what your Hyprland config sets). |
 
 ## scroll
 
