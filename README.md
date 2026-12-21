@@ -105,7 +105,8 @@ Each area links to its section of the [manual](docs/manual.md).
   teal with a pip per window when occupied, flashing amber when urgent. A
   red rail runs to the active cell with a glitchy bad-signal motion. Special
   workspaces get cells of their own.
-- **Active window legend.** The focused app's name runs up the bar; its
+- **Active window legend.** The focused app's name runs up the bar (on a
+  wide bar, stood up in its pocket); its
   ACTIVE LOAD panel floats, pins, fullscreens, moves or closes the window
   (hold CLOSE to kill it).
 - **Seven-segment shift clock** with seconds in the hazard colour; its panel

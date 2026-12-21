@@ -25,6 +25,16 @@ import qs.components
 // show). As on the bar's other wide entries, the panel opens on a click,
 // not on hover.
 //
+// On a wide bar with a spacer, the bar stands the legend in its pocket
+// instead (`pocket`, set by the bar on an instance of its own): "| NAME"
+// turned a quarter, across the pocket's middle on the plate beside the
+// channel, reading upwards on a bar on the left and downwards on one on
+// the right (with bar.activeWindow.title, the title under the name). Its
+// own place in the column is then given up to the spacer, so the pocket
+// runs on from the workspaces, and the flat legend below is only for a
+// wide bar with no spacer. A pocket too short for a stub of the name
+// shows the mark instead, and "NO LOAD" is written whole or not at all.
+//
 // Along the top or bottom of the screen (`horizontal`) it always lies
 // flat, right after the entry before it (the workspaces): the rule, the
 // name, and (bar.activeWindow.title) the title after it on the same line,
@@ -50,6 +60,11 @@ Item {
     // downwards (its back to the screen's edge), not upwards
     property string side: "left"
     readonly property bool down: side === "right"
+    // standing in the bar's pocket (see above): the item is the plate
+    // beside the channel, the pocket's length long
+    property bool pocket: false
+    // what a popout opened for it lines up with
+    readonly property Item anchor: pocket ? upright : root
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
     readonly property string appClass: String(window?.lastIpcObject?.class ?? "")
@@ -71,7 +86,7 @@ Item {
     readonly property bool titled: Config.bar.activeWindow.title && !empty && !!window?.title && window.title.toUpperCase() !== appName
     // wide, the name lies flat, cut to the bar's width: standing up it
     // would move the pocket's cut with every long name
-    readonly property bool flat: horizontal || wide
+    readonly property bool flat: horizontal || (wide && !pocket)
 
     // the name's line, at its own size even for "NO LOAD" in smaller
     // letters: the flat legend's height doesn't change with what it says
@@ -105,7 +120,7 @@ Item {
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)
     HoverHandler {
-        onHoveredChanged: if (hovered && (root.horizontal ? !rowHover.hovered : (root.flat || !legendHover.hovered)))
+        onHoveredChanged: if (hovered && (root.horizontal ? !rowHover.hovered : root.pocket ? !uprightHover.hovered : (root.flat || !legendHover.hovered)))
             root.popouts.hoverOpen("", null)
     }
 
@@ -239,7 +254,7 @@ Item {
         y: root.compact ? (parent.height - height) / 2 : Math.min(Tokens.s(12), Math.max(0, (parent.height - height) / 2))
         // with no length at all, not even the mark: it would lie over the
         // plates either side
-        visible: !root.flat && (!root.compact || root.height >= mark.height)
+        visible: !root.pocket && !root.flat && (!root.compact || root.height >= mark.height)
         width: root.compact ? mark.width : Math.max(name.height, Tokens.s(10))
         height: root.compact ? mark.height + Tokens.s(4) : root.textLength + Tokens.s(10)
 
@@ -250,13 +265,13 @@ Item {
         HoverHandler {
             id: legendHover
 
-            enabled: !root.flat
+            enabled: !root.flat && !root.pocket
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, legend)
         }
         // standing up the bar with clicks: only the legend opens it
         TapHandler {
-            enabled: !root.flat && root.clicks && !root.empty
+            enabled: !root.flat && !root.pocket && root.clicks && !root.empty
             cursorShape: Qt.PointingHandCursor
             onTapped: if (root.popouts.current === root.popoutName)
                 root.popouts.close(true)
@@ -341,6 +356,122 @@ Item {
             width: Tokens.s(22)
             height: 2
             color: root.empty ? Colours.surface2 : Colours.coolant
+        }
+    }
+
+    // In the pocket: the flat legend, "| NAME" (and the title under it on
+    // a wide bar), stood up across the middle of the item. `upright` is
+    // what it takes on the bar, as long as the line and as wide as its
+    // lines are tall; the line itself is turned a quarter about its
+    // middle in it, left (reading upwards) or right on a bar on the right.
+    Item {
+        id: upright
+
+        // as long as the name, but never more than maxLength or the
+        // pocket leaves (a margin at either end)
+        readonly property real most: Math.max(0, Math.min(root.maxLength, root.height - Tokens.s(12) * 2))
+        // too short for a stub of the name: the mark, across the bar
+        readonly property bool cramped: !root.empty && most < root.minLength
+        // "NO LOAD" whole, or only the rule
+        readonly property bool idleFits: most >= uprightRule.width + Tokens.s(6) + uprightName.implicitWidth
+
+        visible: root.pocket && root.height >= pocketMark.height
+        anchors.centerIn: parent
+        width: cramped ? pocketMark.width : line.height
+        height: cramped ? pocketMark.height + Tokens.s(4) : line.width
+
+        Row {
+            id: pocketMark
+
+            visible: upright.cramped
+            anchors.centerIn: parent
+            spacing: -2
+
+            Txt {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "…"
+                color: Colours.coolant
+                font.pixelSize: Tokens.font.body
+                font.weight: Font.Bold
+            }
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.down ? "chevron_left" : "chevron_right"
+                size: 16
+                color: Colours.coolant
+            }
+        }
+
+        HoverHandler {
+            id: uprightHover
+
+            enabled: root.pocket
+            onHoveredChanged: if (hovered)
+                root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, upright)
+        }
+        TapHandler {
+            enabled: root.pocket && root.clicks && !root.empty
+            cursorShape: Qt.PointingHandCursor
+            onTapped: if (root.popouts.current === root.popoutName)
+                root.popouts.close(true)
+            else
+                root.popouts.openPinned(root.popoutName, upright)
+        }
+
+        Item {
+            id: line
+
+            visible: !upright.cramped
+            anchors.centerIn: parent
+            rotation: root.down ? 90 : -90
+            width: Math.min(upright.most, uprightRule.width + Tokens.s(6) + Math.max(root.empty && !upright.idleFits ? 0 : uprightName.implicitWidth, uprightTitle.visible ? uprightTitle.implicitWidth : 0))
+            height: uprightText.implicitHeight
+
+            Rectangle {
+                id: uprightRule
+
+                anchors.verticalCenter: parent.verticalCenter
+                width: 2
+                height: Math.max(Tokens.s(10), uprightText.implicitHeight - Tokens.s(4))
+                color: root.empty ? Colours.surface2 : Colours.coolant
+            }
+
+            Column {
+                id: uprightText
+
+                anchors.left: uprightRule.right
+                anchors.leftMargin: Tokens.s(6)
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+
+                Txt {
+                    id: uprightName
+
+                    // (its room kept with the text hidden: the rule stays
+                    // as long as a line)
+                    opacity: root.empty && !upright.idleFits ? 0 : 1
+                    width: parent.width
+                    height: Math.max(implicitHeight, nameLine.height)
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    text: root.empty ? "NO LOAD" : root.appName
+                    color: root.empty ? Colours.engraving : Colours.coolant
+                    font.pixelSize: root.empty ? Tokens.font.tiny : Tokens.font.small
+                    font.weight: Font.Bold
+                    font.letterSpacing: Tokens.font.tracking
+                }
+                // on a wide bar, with bar.activeWindow.title
+                Txt {
+                    id: uprightTitle
+
+                    visible: root.wide && root.titled
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: root.window?.title ?? ""
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
         }
     }
 }

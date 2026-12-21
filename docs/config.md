@@ -167,7 +167,7 @@ Bar entries:
 | `logo` | The reactor core, which spins faster as CPU load rises. Hover for the core monitor. |
 | `workspaces` | One cell per workspace, plus cells for special workspaces. |
 | `launcher` | Not in the default list. Up a side bar, where the core `logo` goes (it moves to this place). The launcher has no key on the bar: its slot is in the frame, or in the pocket of a bottom bar. (`dashboard`, a key that once was, is passed over.) |
-| `activeWindow` | The focused app's name, reading up the bar right under the entry before it (on a top or bottom bar, lying along it after the entry before it). |
+| `activeWindow` | The focused app's name, reading up the bar right under the entry before it (downwards on a bar on the right). On a wide bar, stood up across the middle of the pocket (the `spacer`) beside its channel instead. On a top or bottom bar, lying along it after the entry before it. |
 | `spacer` | Pushes everything after it to the bottom (or the right). The bar's pocket is cut where it lies. |
 | `tray` | System tray icons. |
 | `status` | Status lamps (alarms, lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
@@ -199,8 +199,8 @@ Bar entries:
 
 | Key | Default | What it does |
 |---|---|---|
-| `maxLength` | `180` | The length of bar kept for the app's name, in px, whatever the name: the bar's pocket starts after it, so its cut stays put as the focus moves, and longer names are cut short. On a top or bottom bar with `title`, the name and title share three times this. On a wide bar the name lies flat across it instead, cut to the bar's width. |
-| `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it on a wide one. `false` shows the name alone. |
+| `maxLength` | `180` | The longest the app's name is drawn, in px; longer names are cut short. Up the usual bar this much bar is kept for it under the entry before it, whatever the name, so the pocket's cut after it stays put as the focus moves. On a wide bar it stands in the pocket, as long as the name up to this (and the pocket's length). On a top or bottom bar with `title`, the name and title share three times this. |
+| `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it (stood up in the pocket with the name) on a wide one. `false` shows the name alone. |
 
 ### bar.status
 

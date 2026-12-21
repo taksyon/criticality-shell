@@ -78,8 +78,24 @@ Item {
     // spacer up a side (the slants made shallower to fit)
     readonly property real pocketRoom: !Config.bar.entries.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * Tokens.bar.widthOf(true) : Tokens.s(64)
 
+    // Up a wide bar the active window's legend stands in the pocket,
+    // across its middle, on the plate beside the channel (ActiveWindow's
+    // `pocket`), and its own entry is left out of the column, so the
+    // spacer and the pocket run on from what comes before it. On the
+    // narrow bar it keeps its place under the workspaces. The channel is
+    // ContentWindow's pocketReach deep plus the lip inside it (Frame's
+    // pocketLip), taken at the bar's full width so this doesn't change as
+    // the bar slides out (and at this bar's own width, upright: the
+    // carried bar's ghost stands as it will on its new edge). The plate
+    // beside it has to hold the legend's lines, the title's too.
+    readonly property real channel: horizontal ? 0 : Math.min(Tokens.bar.widthOf(false) - Tokens.border.thickness, Tokens.s(32)) + Tokens.s(6)
+    readonly property real besideChannel: Tokens.bar.widthOf(false) - channel
+    readonly property bool legendInPocket: wide && Config.bar.entries.includes("spacer") && Config.bar.entries.includes("activeWindow") && besideChannel >= (Tokens.font.small + (Config.bar.activeWindow.title ? Tokens.font.tiny : 0)) * 1.4 + Tokens.s(4)
+
     // the item a popout should line up with, for popouts opened over IPC
     function anchorFor(name: string): Item {
+        if (pocketLegend.item?.popoutName === name)
+            return pocketLegend.item.anchor;
         for (let i = 0; i < entries.count; i++) {
             const loader = entries.itemAt(i);
             const it = loader?.item;
@@ -164,9 +180,12 @@ Item {
 
                 Layout.alignment: root.horizontal ? Qt.AlignVCenter : Qt.AlignHCenter
                 readonly property bool fills: modelData === "spacer"
+                // the active window's legend standing in the pocket instead
+                readonly property bool inPocket: modelData === "activeWindow" && root.legendInPocket
 
+                active: !inPocket
                 // an idle spacer is dropped, so it adds no gap either
-                readonly property bool fitted: (item?.shown ?? true) && (modelData !== "spacer" || fills)
+                readonly property bool fitted: !inPocket && (item?.shown ?? true) && (modelData !== "spacer" || fills)
                 readonly property real length: (root.horizontal ? item?.implicitWidth : item?.implicitHeight) ?? 0
                 readonly property real looseLength: (root.horizontal ? item?.looseWidth : item?.looseHeight) ?? length
                 readonly property real across: (root.horizontal ? item?.implicitHeight : item?.implicitWidth) ?? 0
@@ -256,6 +275,30 @@ Item {
                     return null;
                 }
             }
+        }
+    }
+
+    // the active window's legend in the pocket (`legendInPocket`): over
+    // the spacer's length, on the plate beside the channel
+    Loader {
+        id: pocketLegend
+
+        // kept while the bar is tucked away too, so a panel opened over
+        // IPC then still has it to line up with
+        active: root.legendInPocket && root.spacerItem !== null
+        visible: item?.shown ?? false
+        x: root.side === "right" ? root.channel : 0
+        y: root.pocketFrom
+        width: root.besideChannel
+        height: Math.max(0, root.pocketTo - root.pocketFrom)
+
+        sourceComponent: ActiveWindow {
+            monitor: root.monitor
+            popouts: root.popouts
+            pocket: true
+            side: root.side
+            wide: root.wide
+            clicks: root.clicks
         }
     }
 

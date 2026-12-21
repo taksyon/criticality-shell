@@ -15,6 +15,12 @@ import qs.components
 // alarm, the containment doors, then the machine goes down (Session.scram).
 // Along the top or bottom of the screen (`horizontal`) it is sized to the
 // bar's height instead, guard room and all.
+//
+// It takes only the plate's room in the bar, centred as the other entries
+// are: the guard lifts out over the gap above it (and over the edge of the
+// entry before it, up a side), see-through as it is. Along the top or
+// bottom the plate is kept small enough that the lifted guard stays
+// within the bar's height.
 Item {
     id: root
 
@@ -35,17 +41,16 @@ Item {
     // screen) it is drawn smaller, and never past the bottom of the screen.
     property real maxLength: Infinity
     property bool horizontal: false
-    readonly property real looseHeight: Math.round(Tokens.bar.innerOf(root.horizontal) * 1.28)
+    readonly property real looseHeight: Tokens.bar.innerOf(root.horizontal)
     // (lying along the bar its length is only its width: the height is what
-    // holds it)
+    // holds it, with room left above the plate, once centred, for the
+    // lifted guard: it reaches about 0.12 w over the plate's top edge)
     // (it takes the bar's whole height, past the plates' margins, as the
     // core does)
-    readonly property real w: horizontal ? Math.max(Tokens.s(20), Math.min(Math.floor((Tokens.bar.widthOf(root.horizontal) - Tokens.s(4)) / 1.28), maxLength)) : Math.max(Tokens.s(28), Math.min(Tokens.bar.innerOf(root.horizontal), Math.floor(maxLength / 1.28)))
-    // room above the plate for the lifted guard
-    readonly property real headroom: Math.round(w * 0.28)
+    readonly property real w: horizontal ? Math.max(Tokens.s(20), Math.min(Math.floor((Tokens.bar.widthOf(root.horizontal) - Tokens.s(4)) / 1.28), maxLength)) : Math.max(Tokens.s(28), Math.min(Tokens.bar.innerOf(root.horizontal), Math.floor(maxLength)))
 
     implicitWidth: w
-    implicitHeight: w + headroom
+    implicitHeight: w
 
     function lift(): void {
         if (!open) {
@@ -76,7 +81,6 @@ Item {
     Item {
         id: plate
 
-        y: root.headroom
         width: root.w
         height: root.w
 
