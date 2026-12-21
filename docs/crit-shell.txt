@@ -84,6 +84,22 @@ COMMANDS
     emoji symbols               the picker, on the Unicode symbols
     emoji nerd                  the picker, on the Nerd Fonts glyphs
     calc toggle|open|close      the calculator
+    assistant toggle|open|close the assistant (Claude) on its plate, on
+                                the tab that wants you
+    assistant chat|code         the plate, on that tab
+    assistant ask <text>        put a question to Claude (askCode: to
+                                Claude Code); says sent or busy
+    assistant attach <path>     a file to go with the next message
+                                (attachCode: on the Claude Code tab)
+    assistant dictate           start dictating; again to stop and have
+                                it typed in
+                                (ask, attach and dictate go to the
+                                assistant's window when that is open)
+    assistant-window toggle|open|close
+                                the assistant in a window of its own
+                                (open on another workspace: brought to
+                                yours)
+    assistant-window chat|code  the window, on that tab
     timer toggle|open|close     the timer and stopwatch plate, on the timer
     timer start [duration]      set it and start it: 90s, 5m, 1h30m, 1:30,
                                 or minutes; with none, start it as set

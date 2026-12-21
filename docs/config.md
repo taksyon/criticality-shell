@@ -694,7 +694,10 @@ and the account it is signed in to (`criticality:assistant`, or
 `crit-shell ipc call assistant toggle`). Two tabs: CLAUDE only talks;
 CLAUDE CODE reads files and runs commands, and asks first. The EDITOR key
 beside the tabs slides the text editor out beside it (`editor.bench`).
-See the [manual](manual.md#assistant).
+The same assistant also stands in a window of its own
+(`criticality:assistantWindow`, `:assistant` in the launcher, or
+`crit-shell ipc call assistant-window toggle`); the keys below are for
+both. See the [manual](manual.md#assistant).
 
 | Key | Default | What it does |
 |---|---|---|

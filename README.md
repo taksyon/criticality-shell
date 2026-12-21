@@ -210,6 +210,9 @@ one out.
   when the shell restarts; dictation by whisper.cpp; code in
   replies in syntax colours; past conversations kept. Its EDITOR key
   slides the text editor out beside it, across the rest of the screen.
+  The same assistant also stands in a window of its own, which follows
+  you from workspace to workspace and is back where it was when the
+  shell restarts.
   ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks you can drag.
   ([manual](docs/manual.md#level-gauges))

@@ -21,6 +21,7 @@ import qs.config
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
 //   qs -c criticality ipc call assistant toggle      (or open, close, chat, code)
+//   qs -c criticality ipc call assistant-window toggle   (or open, close, chat, code)
 //   qs -c criticality ipc call timer toggle          (or open, close, start 5m; services/Chrono.qml)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call calendar toggle       (or open, close, add)
@@ -249,6 +250,16 @@ Singleton {
     // "" for the one it was on
     signal assistantRequested(bool toggle, string tab)
     signal assistantCloseRequested
+    // The assistant wherever it is: its window when that is open (brought
+    // to you, as its key brings it), else the plate. For what is about a
+    // conversation and not about one of the two: a question put over IPC,
+    // a file attached, dictation, a notification clicked.
+    function assistantWanted(tab: string): void {
+        if (Assistant.windowOpen)
+            Assistant.summonWindow(false, tab);
+        else
+            assistantRequested(false, tab);
+    }
     // the editor (Procedures) on the bench out of the assistant plate, on
     // the focused monitor: `toggle` puts it back if it is out; a path is
     // opened in it
@@ -536,28 +547,54 @@ Singleton {
             root.assistantRequested(false, "code");
         }
         // put a question to Claude (or to Claude Code) and bring the plate
-        // out: "busy" while a reply is still coming
+        // out (the window, if that is open): "busy" while a file to go
+        // with it is still being read
         function ask(text: string): string {
-            root.assistantRequested(false, "chat");
+            root.assistantWanted("chat");
             return Assistant.chat.send(text) ? "sent" : "busy";
         }
         function askCode(text: string): string {
-            root.assistantRequested(false, "code");
+            root.assistantWanted("code");
             return Assistant.code.send(text) ? "sent" : "busy";
         }
         // a file (a picture, a PDF, text) to go with the next message
         function attach(path: string): void {
-            root.assistantRequested(false, "chat");
+            root.assistantWanted("chat");
             Assistant.chat.attach(path);
         }
         function attachCode(path: string): void {
-            root.assistantRequested(false, "code");
+            root.assistantWanted("code");
             Assistant.code.attach(path);
         }
         // start dictating, or stop and have it written out
         function dictate(): void {
-            root.assistantRequested(false, "");
+            root.assistantWanted("");
             Assistant.dictate();
+        }
+    }
+
+    // criticality-shell ipc call assistant-window toggle | open | close | chat | code
+    // The assistant in a window of its own (modules/assistant/AssistantWindow.qml):
+    // asked for while it is open on another workspace, it comes to you.
+    IpcHandler {
+        target: "assistant-window"
+
+        // (onto the tab asking leave, or with a reply not yet read)
+        function toggle(): void {
+            Assistant.summonWindow(true, Assistant.wanted);
+        }
+        function open(): void {
+            Assistant.summonWindow(false, Assistant.wanted);
+        }
+        function close(): void {
+            Assistant.windowOpen = false;
+        }
+        // straight to one tab
+        function chat(): void {
+            Assistant.summonWindow(false, "chat");
+        }
+        function code(): void {
+            Assistant.summonWindow(false, "code");
         }
     }
 
@@ -590,6 +627,14 @@ Singleton {
         name: "assistant"
         description: "Toggle the assistant (Claude)"
         onPressed: root.assistantRequested(true, Assistant.wanted)
+    }
+
+    // bind with hl.dsp.global("criticality:assistantWindow")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "assistantWindow"
+        description: "The assistant (Claude) in a window of its own: open it, bring it here, or put it away"
+        onPressed: Assistant.summonWindow(true, Assistant.wanted)
     }
 
     // bind with hl.dsp.global("criticality:calculator")

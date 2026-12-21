@@ -55,6 +55,7 @@ M.keys = {
     emoji            = "SUPER + Period",
     calculator       = "XF86Calculator",
     assistant        = false,             -- the assistant plate (Claude)
+    assistantWindow  = false,             -- the assistant in a window of its own
     timer            = false,             -- the timer and stopwatch plate
     stopwatch        = false,
     terminal         = false,             -- the dashboard's terminal tray

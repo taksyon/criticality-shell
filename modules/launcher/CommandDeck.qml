@@ -25,6 +25,7 @@ import qs.components
 //   :files :mimic         the file manager (Fuel handling), every workspace
 //                         at once
 //   :edit                 the text editor (Procedures)
+//   :assistant            the assistant (Claude) in a window of its own
 //   :log <text>           a note on today's page of the shift log; `:log`
 //                         alone opens the log
 //   :wo <text>            hang a work order (a leading ! is high, !! urgent)
@@ -98,6 +99,12 @@ Item {
             icon: "code",
             detail: "Procedures: the text editor",
             tool: "editor"
+        },
+        {
+            name: "assistant",
+            icon: "forum",
+            detail: "Assistant: Claude in a window of its own",
+            tool: "assistant"
         },
         {
             name: "mimic",
@@ -331,8 +338,8 @@ Item {
                     icon: "label",
                     detail: "Hang this work order"
                 }] : [];
-        // (:edit only while the editor is on)
-        return commands.filter(c => c.name.startsWith(word) && (c.tool !== "editor" || Config.editor.enabled));
+        // (:edit and :assistant only while theirs is on)
+        return commands.filter(c => c.name.startsWith(word) && (c.tool !== "editor" || Config.editor.enabled) && (c.tool !== "assistant" || Config.assistant.enabled));
     }
     // The flat colours :wallpaper offers ahead of the images: "pick" (the
     // way into the colour selector), "scheme" (the scheme's background,

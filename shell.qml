@@ -12,6 +12,7 @@ import Quickshell
 import qs.services
 import qs.config
 import qs.modules.annunciator
+import qs.modules.assistant
 import qs.modules.background
 import qs.modules.cheatsheet
 import qs.modules.drawers
@@ -260,6 +261,13 @@ ShellRoot {
         active: Procedures.windowOpen && Config.editor.enabled
 
         EditorWindow {}
+    }
+
+    // the assistant in a window of its own (its plate is the frame's)
+    LazyLoader {
+        active: Assistant.windowOpen && Config.assistant.enabled
+
+        AssistantWindow {}
     }
 
     // every workspace at once (Super+Tab)

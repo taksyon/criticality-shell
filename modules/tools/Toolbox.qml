@@ -287,10 +287,12 @@ Item {
     function run(key: string, delay: int): void {
         // the settings window isn't on the rack (the launcher's :settings
         // comes this way), and doesn't wait on it being enabled
-        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms" || key === "plant" || key === "displays" || key === "files" || key === "mimic" || key === "editor") {
+        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms" || key === "plant" || key === "displays" || key === "files" || key === "mimic" || key === "editor" || key === "assistant") {
             close();
             if (key === "files")
                 Files.show("");
+            else if (key === "assistant")
+                Assistant.summonWindow(false, Assistant.wanted);
             else if (key === "editor")
                 Procedures.show("");
             else if (key === "mimic")

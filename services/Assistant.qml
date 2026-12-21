@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Criticality
 import qs.config
@@ -55,6 +56,12 @@ import qs.config
 // channel takes as a turn like any other. Its stdin is kept open till
 // then (`held`), so leave the agents ask for can still be given, and is
 // shut once a result comes with nothing left in the background.
+//
+// The two conversations are shown on the plate out of the frame and in a
+// window of its own (modules/assistant/AssistantWindow.qml, `windowOpen`,
+// summonWindow), both at once if asked: one pane each (AssistantPane.qml).
+// The window follows you as the settings window does, and where it was is
+// kept for the shell coming back after a restart, as the plate's is.
 //
 // A turn is one process: started with the conversation's session id
 // (--resume), handed the message on stdin, and gone once its result is in.
@@ -175,8 +182,411 @@ Singleton {
         printErrors: false
     }
 
-    // the plates out with a tab's conversation showing: [{plate, tab}]
-    // (a tab in view gets no notification)
+    // ---- the window ----
+
+    // The assistant in a window of its own (shell.qml makes it while this
+    // is set), and the tab it is on, which it keeps while it is shut.
+    property bool windowOpen: false
+    property string windowTab: "chat"
+    // its title, which is how the shell finds it among Hyprland's windows
+    readonly property string windowTitle: "Assistant"
+    // the window as Hyprland lists it: null off Hyprland, and until it is up
+    readonly property HyprlandToplevel windowToplevel: windowOpen ? Hypr.shellToplevel(windowTitle) : null
+    // It is where it can be seen: on a workspace that is showing (a special
+    // one that is open counts), or pinned, which is on every one; and not
+    // under another window that has gone fullscreen there. With the
+    // keyboard it is seen whatever else; taken as seen where Hyprland
+    // can't say. A window out of sight is not looking at its conversation:
+    // a reply there is a new message.
+    readonly property bool windowInView: {
+        if (!windowOpen)
+            return false;
+        const t = windowToplevel;
+        const ws = t?.workspace ?? null;
+        if (!t || !ws || t.activated)
+            return true;
+        if (ws.hasFullscreen && !((t.lastIpcObject?.fullscreen ?? 0) > 0))
+            return false;
+        if (t.lastIpcObject?.pinned === true)
+            return true;
+        if (Hypr.isSpecial(ws))
+            return Hypr.specialWorkspaceFor(ws.monitor ?? t.monitor)?.name === ws.name;
+        return ws.active;
+    }
+
+    // Open the window, or follow you with it, as the settings window does
+    // (ShellState.summonSettings): open on another workspace it comes to
+    // the one in front of you and takes the keyboard; open on this one it
+    // takes the keyboard, or with `toggle` (its key, ipc toggle) shuts.
+    // `tab`: "chat" or "code" to turn it to that one, "" as it is. Turned
+    // to another tab by a toggle, it stays, as the plate does: its key
+    // with a reply waiting on the other tab goes over to that one.
+    function summonWindow(toggle: bool, tab: string): void {
+        if (!Config.assistant.enabled)
+            return;
+        const turned = (tab === "chat" || tab === "code") && tab !== windowTab;
+        if (turned)
+            windowTab = tab;
+        const t = windowOpen ? Hypr.shellToplevel(windowTitle) : null;
+        const plan = Hypr.summonPlan(windowOpen, toggle && !turned, t?.workspace ?? null, Hypr.hereWorkspace());
+        if (plan === "open") {
+            check();
+            windowOpen = true;
+        } else if (plan === "close") {
+            windowOpen = false;
+        } else if (t) {
+            summoned = t;
+            summonBring = plan === "bring";
+            summonLater.restart();
+        }
+    }
+    property HyprlandToplevel summoned: null
+    property bool summonBring: false
+    // (a moment later, as the settings window's: a panel it was asked
+    // from may still hold the keyboard)
+    Timer {
+        id: summonLater
+
+        interval: 60
+        onTriggered: {
+            const t = root.summoned;
+            root.summoned = null;
+            if (!t || !root.windowOpen)
+                return;
+            if (root.summonBring)
+                Hypr.bringWindow(t, Hypr.hereWorkspace());
+            else
+                Hypr.focusWindow(t.address);
+        }
+    }
+
+    // Out of the window, back onto the plate (the window's own key): the
+    // plate on the screen in front of you comes out on the window's tab
+    // with what was typed, and the window shuts. Where no plate can come
+    // out (a fullscreen window there), the window stays.
+    function dock(tab: string, text: string): void {
+        handOver("plate", tab, text);
+        ShellState.assistantRequested(false, tab);
+        if (plateOut)
+            windowOpen = false;
+        else
+            handover = null;
+    }
+
+    // what the assistant takes with it from one place to the other: {to:
+    // "plate" | "window", tab, text (what was typed)}. The pane there takes
+    // it once it is on show.
+    property var handover: null
+
+    function handOver(to: string, tab: string, text: string): void {
+        handover = {
+            to: to,
+            tab: tab,
+            text: text
+        };
+    }
+
+    // The window's place, for the shell coming back after a restart to put
+    // it up again where it was: {open, tab, w, h, x, y, ws, wsId, floating,
+    // pinned, fw, fh}, in $XDG_RUNTIME_DIR like the plate's. Its size is
+    // the window's own to say; where it is only Hyprland knows, and says
+    // when asked: asked when the window comes up, is let go of, or changes
+    // size, workspace, floating or pin (placeWindow). fw, fh: its size
+    // when it last floated, which is not the one it has among the tiles.
+    property var windowPlace: null
+    // the size it opens at: the one it had when it was last shut (kept
+    // with the conversations), or when the shell before this one left; 0
+    // for the window's own choice. Never changed under an open window.
+    property real windowW: 0
+    property real windowH: 0
+
+    // the size a window at `place` would float at: [w, h], or null
+    function floatSize(place: var): var {
+        const tiled = place?.floating === false;
+        const w = Number(tiled ? place?.fw : place?.w);
+        const h = Number(tiled ? place?.fh : place?.h);
+        return w > 0 && h > 0 ? [w, h] : null;
+    }
+    // what the shell before this one left, yet to be put back: the window
+    // takes its size from it as it opens, and is sent to its place once
+    // Hyprland lists it
+    property var windowWas: null
+    // the shell is on its way out: what shuts now was not shut by you
+    property bool leaving: false
+
+    // what the file was last given (Hyprland is asked more often than its
+    // answer changes)
+    property string windowKept: ""
+
+    function keepWindow(): void {
+        if (!kept || leaving)
+            return;
+        const text = JSON.stringify(windowOpen ? Object.assign({}, windowPlace ?? {}, {
+            open: true,
+            tab: windowTab
+        }) : {});
+        if (text === windowKept)
+            return;
+        windowKept = text;
+        windowFile.setText(text);
+    }
+    onWindowOpenChanged: {
+        if (!windowOpen) {
+            const size = floatSize(windowPlace);
+            if (size) {
+                windowW = size[0];
+                windowH = size[1];
+                save();
+            }
+            windowPlace = null;
+            windowWas = null;
+        }
+        keepWindow();
+    }
+    onWindowTabChanged: keepWindow()
+
+    // the window's own size, as it changes (the window says)
+    function sizeWindow(w: real, h: real): void {
+        if (!windowOpen || w < 1 || h < 1)
+            return;
+        windowPlace = Object.assign({}, windowPlace ?? {}, {
+            w: Math.round(w),
+            h: Math.round(h)
+        });
+        keepWindow();
+        whereLater.restart();
+    }
+
+    // where Hyprland has it
+    function placeWindow(): void {
+        const o = windowToplevel?.lastIpcObject;
+        if (!o?.at || !o?.size)
+            return;
+        const n = [o.at[0], o.at[1], o.size[0], o.size[1]].map(Number);
+        if (!n.every(Number.isFinite))
+            return;
+        const place = {
+            x: n[0],
+            y: n[1],
+            w: n[2],
+            h: n[3],
+            ws: String(o.workspace?.name ?? ""),
+            wsId: Number(o.workspace?.id ?? 0),
+            floating: o.floating === true,
+            pinned: o.pinned === true
+        };
+        if (place.floating) {
+            place.fw = place.w;
+            place.fh = place.h;
+        }
+        windowPlace = Object.assign({}, windowPlace ?? {}, place);
+        keepWindow();
+    }
+
+    // The dispatch that puts the window `address` back where `was` says:
+    // on its workspace (unless pinned, or `here` already), then at its
+    // place if it floated, or back into the tiles if it didn't, then
+    // pinned if it was. One Lua function with a Lua config, so the steps
+    // keep their order; without `luaSyntax`, the same as one `hyprctl
+    // --batch` line. "" for nothing to do.
+    function restoreRequest(address: string, was: var, here: string, luaSyntax: bool): string {
+        const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
+        const steps = [];
+        const ws = String(was.ws ?? "");
+        // (as Hypr.bringRequest asks for one: a workspace with a name of
+        // its own by that name)
+        const sel = ws === "" ? "" : ws.startsWith("special:") ? ws : was.wsId > 0 ? String(was.wsId) : "name:" + ws;
+        const moved = sel !== "" && ws !== here && was.pinned !== true;
+        const placed = was.floating !== false && Number.isFinite(was.x) && Number.isFinite(was.y);
+        if (luaSyntax) {
+            const w = Hypr.lua(a);
+            if (moved)
+                steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${Hypr.lua(sel)}, follow = false }))`);
+            if (was.floating === false)
+                steps.push(`hl.dispatch(hl.dsp.window.float({ window = ${w}, action = "disable" }))`);
+            else if (placed)
+                steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, x = ${Math.round(was.x)}, y = ${Math.round(was.y)} }))`);
+            if (was.pinned === true)
+                steps.push(`hl.dispatch(hl.dsp.window.pin({ window = ${w}, action = "enable" }))`);
+            return steps.length > 0 ? `function() ${steps.join("; ")} end` : "";
+        }
+        if (moved)
+            steps.push(`dispatch movetoworkspacesilent ${sel},${a}`);
+        if (was.floating === false)
+            steps.push(`dispatch settiled ${a}`);
+        else if (placed)
+            steps.push(`dispatch movewindowpixel exact ${Math.round(was.x)} ${Math.round(was.y)},${a}`);
+        // (a toggle there: the window is new, so not pinned yet)
+        if (was.pinned === true)
+            steps.push(`dispatch pin ${a}`);
+        return steps.join("; ");
+    }
+
+    // A place is on a screen still: the middle of a window there would be
+    // on one. (A screen unplugged or laid out anew since the place was
+    // kept would leave a window sent back there out of sight.)
+    function onScreen(place: var): bool {
+        const cx = Number(place.x) + Math.max(0, Number(place.w) || 0) / 2;
+        const cy = Number(place.y) + Math.max(0, Number(place.h) || 0) / 2;
+        return Hyprland.monitors.values.some(m => {
+            const turned = Number(m.lastIpcObject?.transform ?? 0) % 2 === 1;
+            const scale = m.scale > 0 ? m.scale : 1;
+            const w = (turned ? m.height : m.width) / scale;
+            const h = (turned ? m.width : m.height) / scale;
+            return cx >= m.x && cx < m.x + w && cy >= m.y && cy < m.y + h;
+        });
+    }
+
+    // Hyprland lists the window: back to its place, if the shell before
+    // this one left one, and then asked where it is
+    onWindowToplevelChanged: {
+        if (!windowToplevel)
+            return;
+        if (windowWas) {
+            putBack();
+        } else {
+            placeWindow();
+            whereLater.restart();
+        }
+    }
+
+    // Back where the shell before this one left it. Only once Hyprland
+    // has said whose the window is (a new one is known by its title alone
+    // till then, which another program's could share): asked, and this
+    // comes round again with the answer.
+    function putBack(): void {
+        const t = windowToplevel;
+        const was = windowWas;
+        if (!t || !was)
+            return;
+        if (t.lastIpcObject?.pid !== Quickshell.processId) {
+            Hyprland.refreshToplevels();
+            return;
+        }
+        windowWas = null;
+        // (a place no longer on a screen is not gone back to: the window
+        // stays where it came up, on the workspace it was on)
+        const there = onScreen(was) ? was : Object.assign({}, was, {
+            x: NaN,
+            y: NaN
+        });
+        const req = restoreRequest(t.address, there, String(t.workspace?.name ?? ""), Hyprland.usingLua);
+        // (nothing to do: it is where it is, and Hyprland has just said so)
+        if (req === "")
+            placeWindow();
+        else if (Hyprland.usingLua)
+            Hypr.dispatch(req);
+        else
+            Quickshell.execDetached(["hyprctl", "--batch", req]);
+        whereLater.restart();
+    }
+
+    Connections {
+        target: root.windowToplevel
+
+        // (not while it is yet to go back: where it came up is not its place)
+        function onLastIpcObjectChanged(): void {
+            if (root.windowWas)
+                root.putBack();
+            else
+                root.placeWindow();
+        }
+        // let go of: it may have been moved meanwhile
+        function onActivatedChanged(): void {
+            if (!root.windowToplevel.activated)
+                whereLater.restart();
+        }
+        function onWorkspaceChanged(): void {
+            whereLater.restart();
+        }
+    }
+    Connections {
+        target: Hyprland
+        enabled: !!root.windowToplevel
+
+        // floated, tiled or pinned by hand
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name !== "changefloatingmode" && event.name !== "pin")
+                return;
+            const bare = a => String(a).replace(/^0x/, "");
+            if (bare(event.data.split(",")[0]) === bare(root.windowToplevel.address))
+                whereLater.restart();
+        }
+    }
+    Timer {
+        id: whereLater
+
+        interval: 350
+        onTriggered: if (root.windowToplevel)
+            Hyprland.refreshToplevels()
+    }
+    // Hyprland says nothing of a window dragged about, so while this one
+    // has the keyboard (which one being moved does) it is asked now and
+    // then: a shell that goes with no warning has a place that recent
+    Timer {
+        interval: 4000
+        repeat: true
+        running: root.windowToplevel?.activated ?? false
+        onTriggered: Hyprland.refreshToplevels()
+    }
+    Connections {
+        target: Qt.application
+
+        function onAboutToQuit(): void {
+            root.leaving = true;
+        }
+    }
+
+    // read once, as the shell starts: the window left open is open again
+    property bool kept: false
+    Component.onCompleted: {
+        let was = null;
+        try {
+            const j = JSON.parse(windowFile.text());
+            was = j && j.open === true ? j : null;
+        } catch (err) {}
+        if (was && Config.assistant.enabled) {
+            if (was.tab === "chat" || was.tab === "code")
+                windowTab = was.tab;
+            windowPlace = was;
+            windowWas = was;
+            // (one left among the tiles opens at the size it floats at,
+            // where that is known, and is tiled from there)
+            const size = floatSize(was) ?? (was.w > 0 && was.h > 0 ? [Number(was.w), Number(was.h)] : null);
+            if (size) {
+                windowW = size[0];
+                windowH = size[1];
+            }
+            check();
+            windowOpen = true;
+        }
+        kept = true;
+        keepWindow();
+    }
+
+    FileView {
+        id: windowFile
+
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-assistant-window"
+        blockLoading: true
+        printErrors: false
+    }
+
+    // the panes on show (plates out, the window up), the one last given
+    // the keyboard last: what is dictated, or pasted as words, goes there
+    property var panes: []
+
+    function present(pane: var, shown: bool): void {
+        const rest = panes.filter(p => p !== pane);
+        panes = shown ? rest.concat([pane]) : rest;
+    }
+    function isFront(pane: var): bool {
+        return panes.length > 0 && panes[panes.length - 1] === pane;
+    }
+
+    // the plates out with a tab's conversation showing, and the window
+    // where it can be seen: [{plate, tab}] (a tab in view gets no
+    // notification)
     property var lookers: []
 
     function look(plate: var, tab: string): void {
@@ -672,7 +1082,7 @@ Singleton {
                                 ch.shut(np);
                             }
                         } else if (said === "default" && !np.stale) {
-                            ShellState.assistantRequested(false, ch.key);
+                            ShellState.assistantWanted(ch.key);
                             root.pointTo(ch.key, np.row);
                         }
                     }
@@ -1626,7 +2036,11 @@ Singleton {
             });
         store.setText(JSON.stringify({
             chat: all(chatChannel),
-            code: all(codeChannel)
+            code: all(codeChannel),
+            window: {
+                w: windowW,
+                h: windowH
+            }
         }));
     }
 
@@ -1647,6 +2061,11 @@ Singleton {
                         c.mode = was.prefs.mode;
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
+                }
+                // (a window put back after a restart has its size already)
+                if (!(root.windowW > 0) && j.window?.w > 0 && j.window?.h > 0) {
+                    root.windowW = Number(j.window.w);
+                    root.windowH = Number(j.window.h);
                 }
             } catch (err) {}
             root.loaded = true;

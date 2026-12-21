@@ -1389,7 +1389,7 @@ crit-shell ipc call keepAwake off
 
 A plate out of its [hot corner](#hot-corners) (bottom right with the bar on
 the left) with a key for each of the shell's own
-apps: the dashboard, files, the text editor, the terminal, settings, the grapher, the
+apps: the dashboard, files, the text editor, the assistant (in its window), the terminal, settings, the grapher, the
 calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
 Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
@@ -2162,7 +2162,8 @@ installed) and whatever account that is signed in to, so there is no API
 key to set: sign in once with `claude auth login` in a terminal. What it
 uses comes out of that account's allowance, the same as Claude Code in a
 terminal does; the header shows how much of the five hours and of the week
-is used. Nothing is read from a browser's claude.ai session.
+is used. Nothing is read from a browser's claude.ai session. The same
+assistant also stands in [a window of its own](#in-a-window-of-its-own).
 
 Two tabs, each a conversation of its own:
 
@@ -2193,7 +2194,8 @@ on by default), from Criticality: "Claude replied" or "Claude Code
 replied" for the tab, the first 200 or so characters of the reply as
 plain text under it ("Claude: the reply failed" and the error, for one
 that failed). Clicking it brings the plate out on that tab with the start
-of the reply at the top. Each tab has one notification at most: a newer
+of the reply at the top (or brings its window to you, when that is open).
+Each tab has one notification at most: a newer
 reply takes the old one's place, and the reply looked at some other way
 (the slot, the key, a new message) takes it back, out of the event log
 too. Nothing comes for a reply on the tab you are looking at, or for one
@@ -2283,7 +2285,7 @@ browser; pictures in a reply are shown as links and never fetched.
 |---|---|
 | Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |
 | Shift+Enter | A new line |
-| Escape | Put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away |
+| Escape | Put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away (the window stays) |
 | Ctrl+C | Stop the reply (with nothing selected) |
 | Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
 | Ctrl+H | The past conversations |
@@ -2311,6 +2313,9 @@ crit-shell ipc call assistant attach ~/Pictures/shot.png   # with the next messa
 crit-shell ipc call assistant dictate                      # start, or stop and type it in
 ```
 
+Each brings the plate out, or the assistant's window to you when that is
+open.
+
 `assistant.model` and `assistant.codeModel` are each tab's model while the
 model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
 empty leaves it to the CLI.
@@ -2323,6 +2328,61 @@ same; `editor.bench` takes both away. On a narrow plate the key keeps only
 its glyph, and rest the pointer on it to be told what it is. The bench goes
 back in with the plate, and a click on the plate gives the keys back to the
 box to type in.
+
+### In a window of its own
+
+The assistant also stands in a window, for a conversation you want beside
+your work rather than over it: the same two tabs, the same conversations
+(what is said in one place is there in the other), the same keys. Open it
+with the key in the plate's header beside the lock (the plate goes away,
+and what you were typing goes with you), `:assistant` in the launcher, the
+ASSISTANT key on the [apparatus rack](#apparatus-rack), the global shortcut
+`criticality:assistantWindow` (no key by default: `keys = { assistantWindow
+= "SUPER + SHIFT + C" }` in the shell's Hyprland module binds one), or IPC:
+
+```sh
+crit-shell ipc call assistant-window toggle   # or open, close, chat, code
+```
+
+It is a normal window, which `hypr/criticality.lua` floats: move it, size
+it, tile it, pin it or send it to another workspace as any other. In a wide
+one the conversation keeps to a column down the middle. There is one of it,
+and it follows you as the [settings](#settings) window does: asked for
+while it is open on another workspace, it comes to the one in front of you
+and takes the keyboard; its key and `toggle` put it away only once it is in
+front of you (and with a reply waiting on its other tab they go over to
+that tab instead). `chat` and `code` turn it to that tab.
+
+The key in its header, where the plate has the one that sent it out, sends
+it back: the plate comes out on the same tab with what you were typing, and
+the window shuts (it stays where no plate can come out: over a fullscreen
+window). Escape does what it does on the plate but never shuts the window.
+It has no lock key, being a window, and no EDITOR key: the
+[bench](#the-bench) slides out from under the plate only.
+
+The plate's own slot, key, shortcut and `assistant toggle` still work the
+plate, and the two can be up at once. What is about a conversation rather
+than about one of the two goes to the window while it is open, and brings
+it to you: a question put with `assistant ask`, a file attached, dictation,
+a notification clicked. With both up, what is dictated is typed into
+whichever of the two last had the keyboard.
+
+A conversation showing in the window is looked at, so a reply there is no
+new message, while the window is where you can see it: on a workspace that
+is showing, or pinned, and not under another window gone fullscreen. With
+the window on some other workspace, or behind a fullscreen one, the reply
+waits like any other (the orange slot, NEW MESSAGE, the notification) and
+is read once you come to it.
+
+The window opens at the size you last left it. Open when the shell restarts
+(an update, a crash), it is open again at once on its tab, and on Hyprland
+it goes back where it was: its workspace, its place if it floated or back
+among the tiles if it didn't, pinned if it was. Hyprland says nothing of a
+window dragged about, so where it is gets asked when it is floated, tiled,
+pinned, sent to a workspace or let go of, and every few seconds while it
+has the keyboard: one moved a moment before the shell went may come back
+where it was just before. A place that is on no screen any more is not
+gone back to.
 
 ## Procedures (text editor)
 
@@ -3348,6 +3408,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:alarms` | The [alarm history](#annunciator). |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
 | `:edit` | [Procedures](#procedures-text-editor), the text editor. |
+| `:assistant` | The [assistant](#in-a-window-of-its-own) (Claude) in its window. |
 | `:nix <words>` | Searches nixpkgs (`nix search`; `launcher.nixpkgs`, else the nixpkgs your flake pins, so it's already fetched). The first search reads the whole catalogue, a minute or so; after that it's quick. Enter opens a terminal in `nix shell` with the package, Shift+Enter runs it (`nix run`). |
 | `:pass <words>` | Your password manager's entries: rbw (Bitwarden), pass, gopass or op (1Password), as `launcher.passwords` says or the first installed. Enter copies the password, Shift+Enter the user name, Ctrl+Enter the one-time code. A secret goes from the manager to `wl-copy --sensitive` without passing through the shell or any command line, is left out of clipboard history, and is cleared after `launcher.clearAfter` seconds unless something else was copied since. The manager may ask to be unlocked the first time. |
 | `:plant` | The [plant room](#plant-room). |
@@ -3726,6 +3787,7 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
+crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
@@ -3885,10 +3947,17 @@ HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
 ```
 
 The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
-`title <text>`, `fullscreen`, `layout <name>`, `client <workspace> <class>
-<title> [pid]` (one window more; prints its address) and `where <address>`.
+`title <text>`, `fullscreen 1|0 [<address>]` (with an address, that window
+alone), `layout <name>`, `client <workspace> <class>
+<title> [pid]` (one window more; prints its address), `where <address>`,
+and for a window by its address `place <address> <x> <y> [<w> <h>]` (a
+floating one dragged there), `float` and `pin <address> on|off|toggle`,
+and `focus <address>` (the window clicked).
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
-`FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file.
+`FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
+dispatch that moves a window by its address (to a workspace, to a place,
+to a size), floats, tiles or pins it, or gives it the keyboard is carried
+out, in either syntax, and `hyprctl clients -j` says where each window is.
 Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
 including `hyprctl --batch "dispatch a; dispatch b"`.
 It won't serve where a Hyprland already answers on the socket (run from inside

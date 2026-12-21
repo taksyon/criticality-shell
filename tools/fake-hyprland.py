@@ -18,18 +18,31 @@ Drive it from another shell:
     ./fake-hyprland.py ctl special scratch      (or: special off)
     ./fake-hyprland.py ctl urgent 4
     ./fake-hyprland.py ctl title "new title"
-    ./fake-hyprland.py ctl fullscreen 1
+    ./fake-hyprland.py ctl fullscreen 1    (0: none; 1 ADDRESS: that window alone)
     ./fake-hyprland.py ctl submap MODE     (reset: no submap)
     ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID
                                            (a window more; prints its address)
     ./fake-hyprland.py ctl where ADDRESS   (prints the window's workspace)
+    ./fake-hyprland.py ctl place ADDRESS X Y [W H]
+                                           (a floating window dragged there)
+    ./fake-hyprland.py ctl float ADDRESS on | off | toggle
+    ./fake-hyprland.py ctl pin ADDRESS on | off | toggle
+    ./fake-hyprland.py ctl focus ADDRESS   (the window clicked)
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
 and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes
-every dispatch it is sent to FILE, a line each. Moving a window by address
-(`hl.dsp.window.move({ window = "address:0x...", workspace = "3" })`, alone
-or inside a `function() ... end`, or `movetoworkspace[silent] 3,address:0x...`)
-is applied and announced.
+every dispatch it is sent to FILE, a line each. What a dispatch does to a
+window named by address is applied and announced, each step in order when
+there are several inside a `function() ... end`: to a workspace
+(`hl.dsp.window.move({ window = "address:0x...", workspace = "3" })`, or
+`movetoworkspace[silent] 3,address:0x...`), to a place or a size while it
+floats (`window.move` with `x` and `y`, `window.resize`, or
+`movewindowpixel` / `resizewindowpixel exact`), floated or tiled
+(`window.float` with an `action`, or `setfloating` / `settiled` /
+`togglefloating`), pinned (`window.pin`, or `pin`) and given the keyboard
+(`hl.dsp.focus({ window = ... })`, or `focuswindow`: its workspace comes to
+the front). A window added over ctl floats; `clients` gives each its place,
+size, floating and pin.
 
 It also answers `hyprctl`-style requests: symlink this file as `hyprctl` and
 `hyprctl devices -j` prints the fake keyboard; `hyprctl --batch "dispatch a;
@@ -71,6 +84,9 @@ class Desktop:
         # special workspaces by id; a new name gets the next id down
         self.special_ids = {-99: "special:special", -98: "special:scratch", -97: "special:sysmon"}
         self.fullscreen = False
+        # the one window that is fullscreen (its place in clients), or 0
+        # for every window on the active workspace
+        self.fullscreen_only = 0
         self.urgent = set()
         # id -> list of (class, title)
         self.clients = [
@@ -86,6 +102,13 @@ class Desktop:
         self.focus_addr = 1
         # pids of windows added over ctl, by their place in clients (1-based)
         self.pids = {}
+        # where each window is, by the same: see place()
+        self.places = {}
+
+    def place(self, i):
+        """Window i's {at, size, floating, pinned}; one added over ctl floats."""
+        return self.places.setdefault(i, {
+            "at": [60, 20], "size": [1200, 800], "floating": i in self.pids, "pinned": False})
 
     # --- JSON views ---------------------------------------------------
     def ws_name(self, wid):
@@ -133,14 +156,16 @@ class Desktop:
     def clients_json(self):
         out = []
         for i, (wid, cls, title, xw) in enumerate(self.clients, 1):
+            at = self.place(i)
             out.append({
                 "address": addr(i), "mapped": True, "hidden": False,
-                "at": [60, 20], "size": [1200, 800],
+                "at": at["at"], "size": at["size"],
                 "workspace": {"id": wid, "name": self.ws_name(wid)},
-                "floating": i in self.pids, "pseudo": False, "monitor": 0,
+                "floating": at["floating"], "pseudo": False, "monitor": 0,
                 "class": cls, "title": title, "initialClass": cls, "initialTitle": title,
-                "pid": self.pids.get(i, 4000 + i), "xwayland": xw, "pinned": False,
-                "fullscreen": 2 if (self.fullscreen and wid == self.active) else 0,
+                "pid": self.pids.get(i, 4000 + i), "xwayland": xw, "pinned": at["pinned"],
+                "fullscreen": 2 if (self.fullscreen and wid == self.active
+                                    and self.fullscreen_only in (0, i)) else 0,
                 "fullscreenClient": 0, "grouped": [], "tags": [], "swallowing": "0x0",
                 "focusHistoryID": 0 if i == self.focus_addr else i,
             })
@@ -221,8 +246,76 @@ def toggle_special(name):
         emit(f"activespecial>>{full},{MON}", f"activespecialv2>>{wid},{full},{MON}")
 
 
+def window_index(address):
+    return next((i for i in range(1, len(D.clients) + 1) if addr(i) == address), None)
+
+
+def switched(now, action):
+    """A toggle action ("enable"/"on", "disable"/"off", else a toggle) on `now`."""
+    return True if action in ("enable", "on") else False if action in ("disable", "off") else not now
+
+
+def float_window(address, action):
+    i = window_index(address)
+    if not i:
+        return
+    at = D.place(i)
+    floating = switched(at["floating"], action)
+    if floating == at["floating"]:
+        return
+    at["floating"] = floating
+    emit(f"changefloatingmode>>{address[2:]},{int(floating)}")
+    # (a window among the tiles is not pinned)
+    if not floating and at["pinned"]:
+        at["pinned"] = False
+        emit(f"pin>>{address[2:]},0")
+
+
+def pin_window(address, action):
+    i = window_index(address)
+    # (only a floating window can be)
+    if not i or not D.place(i)["floating"]:
+        return
+    at = D.place(i)
+    pinned = switched(at["pinned"], action)
+    if pinned != at["pinned"]:
+        at["pinned"] = pinned
+        emit(f"pin>>{address[2:]},{int(pinned)}")
+
+
+def put_window(address, at=None, size=None):
+    """Move or size a floating window (Hyprland announces neither)."""
+    i = window_index(address)
+    if not i or not D.place(i)["floating"]:
+        return False
+    if at:
+        D.place(i)["at"] = [int(at[0]), int(at[1])]
+    if size:
+        D.place(i)["size"] = [int(size[0]), int(size[1])]
+    return True
+
+
+def focus_window(address):
+    """The keyboard to a window; one on a workspace out of view brings it up."""
+    i = window_index(address)
+    if not i:
+        return
+    wid, cls, title, _ = D.clients[i - 1]
+    if wid < 0:
+        if D.special != D.ws_name(wid):
+            toggle_special(D.ws_name(wid))
+    elif wid != D.active:
+        new = wid not in D.workspace_ids()
+        D.active = wid
+        if new:
+            emit(f"createworkspace>>{wid}", f"createworkspacev2>>{wid},{wid}")
+        emit(f"workspace>>{wid}", f"workspacev2>>{wid},{wid}", f"focusedmon>>{MON},{wid}")
+    D.focus_addr = i
+    emit(f"activewindow>>{cls},{title}", f"activewindowv2>>{address[2:]}")
+
+
 def move_window(address, target):
-    i = next((i for i in range(1, len(D.clients) + 1) if addr(i) == address), None)
+    i = window_index(address)
     if not i:
         return
     t = target.strip().strip('"')
@@ -242,23 +335,57 @@ def dispatch(arg):
         with open(LOG, "a") as f:
             f.write(arg + "\n")
     import re
-    # a window moved by address, in the Lua form (also inside a function
-    # that goes on to focus it) or the classic one
-    m = re.search(r'hl\.dsp\.window\.move\(\{\s*window\s*=\s*"address:(0x[0-9a-f]+)",\s*workspace\s*=\s*"([^"]*)"', arg)
-    if m:
-        move_window(m.group(1), m.group(2))
+    # what is done to a window named by address, in the Lua form: every
+    # step in order (a function may move it, place it and go on to focus it)
+    steps = re.findall(r'hl\.dsp\.(?:window\.)?(move|resize|float|pin|focus)\(\{(.*?)\}\)', arg)
+    if steps:
+        def field(body, key):
+            m = re.search(r'\b' + key + r'\s*=\s*(?:"([^"]*)"|(-?\d+(?:\.\d+)?))', body)
+            return None if not m else m.group(1) if m.group(1) is not None else float(m.group(2))
+        for what, body in steps:
+            window = field(body, "window")
+            if what == "focus" and window is None:
+                if isinstance(field(body, "workspace"), str):
+                    go_workspace(field(body, "workspace"))
+                continue
+            if not isinstance(window, str) or not window.startswith("address:"):
+                continue
+            a = window[len("address:"):]
+            x, y = field(body, "x"), field(body, "y")
+            there = [x, y] if isinstance(x, float) and isinstance(y, float) else None
+            if what == "move":
+                if isinstance(field(body, "workspace"), str):
+                    move_window(a, field(body, "workspace"))
+                put_window(a, at=there)
+            elif what == "resize":
+                put_window(a, size=there)
+            elif what == "float":
+                float_window(a, field(body, "action"))
+            elif what == "pin":
+                pin_window(a, field(body, "action"))
+            elif what == "focus":
+                focus_window(a)
         return
+    # the same in the classic one
     m = re.match(r'movetoworkspace(?:silent)?\s+([^,]+),address:(0x[0-9a-f]+)', arg)
     if m:
         move_window(m.group(2), m.group(1))
         return
-    # classic syntax ("workspace 3") and the Lua form ("hl.dsp.focus({ workspace = "3" })")
-    if arg.startswith("hl.dsp.focus"):
-        import re
-        m = re.search(r'workspace\s*=\s*"([^"]*)"', arg)
-        if m:
-            go_workspace(m.group(1))
+    m = re.match(r'(movewindowpixel|resizewindowpixel)\s+exact\s+(-?\d+)\s+(-?\d+),address:(0x[0-9a-f]+)', arg)
+    if m:
+        there = [int(m.group(2)), int(m.group(3))]
+        put_window(m.group(4), **({"at": there} if m.group(1) == "movewindowpixel" else {"size": there}))
         return
+    m = re.match(r'(setfloating|settiled|togglefloating|pin|focuswindow)\s+address:(0x[0-9a-f]+)', arg)
+    if m:
+        if m.group(1) == "focuswindow":
+            focus_window(m.group(2))
+        elif m.group(1) == "pin":
+            pin_window(m.group(2), "toggle")
+        else:
+            float_window(m.group(2), {"setfloating": "on", "settiled": "off"}.get(m.group(1), "toggle"))
+        return
+    # (hl.dsp.focus({ workspace = "3" }) was a step above)
     if arg.startswith("hl.dsp.workspace.toggle_special"):
         import re
         m = re.search(r'\("([^"]*)"\)', arg)
@@ -366,6 +493,7 @@ def serve_control():
                 emit(f"windowtitle>>{addr(i)[2:]}", f"windowtitlev2>>{addr(i)[2:]},{args[1]}")
             elif what == "fullscreen":
                 D.fullscreen = args[1] == "1"
+                D.fullscreen_only = (window_index(args[2]) or 0) if len(args) > 2 else 0
                 emit(f"fullscreen>>{args[1]}")
             elif what == "submap":
                 D.submap = "" if args[1] in ("reset", "default") else args[1]
@@ -382,10 +510,22 @@ def serve_control():
                 c.close()
                 continue
             elif what == "where":
-                i = next((i for i in range(1, len(D.clients) + 1) if addr(i) == args[1]), None)
+                i = window_index(args[1])
                 c.sendall(D.ws_name(D.clients[i - 1][0]).encode() if i else b"none")
                 c.close()
                 continue
+            elif what == "place":
+                n = [int(a) for a in args[2:6]]
+                if not put_window(args[1], at=n[0:2], size=n[2:4] if len(n) == 4 else None):
+                    c.sendall(b"not a floating window")
+                    c.close()
+                    continue
+            elif what == "float":
+                float_window(args[1], args[2])
+            elif what == "pin":
+                pin_window(args[1], args[2])
+            elif what == "focus":
+                focus_window(args[1])
         c.sendall(b"ok")
         c.close()
 

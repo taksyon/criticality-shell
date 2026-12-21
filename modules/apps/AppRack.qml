@@ -52,6 +52,14 @@ QtObject {
             on: Config.editor.enabled
         },
         {
+            key: "assistant",
+            icon: "forum",
+            name: "ASSISTANT",
+            words: "claude code ai chat window",
+            lamp: Colours.peach,
+            on: Config.assistant.enabled
+        },
+        {
             key: "term",
             icon: "terminal",
             name: "TERMINAL",
