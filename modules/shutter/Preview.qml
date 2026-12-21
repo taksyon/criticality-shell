@@ -929,6 +929,9 @@ Scope {
                             root.setEditing(false);
                         else
                             root.close();
+                    } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && root.editing && root.desk && root.desk.selected && root.desk.edit()) {
+                        // a text picked up: typed on again (edit() did it)
+                        event.accepted = true;
                     } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
                         root.copy();
                         root.close();
@@ -1167,7 +1170,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · ↵ EDITS TEXT · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

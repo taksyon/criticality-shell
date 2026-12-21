@@ -117,6 +117,11 @@ public:
     Q_INVOKABLE void remove();
     // a key for the text being typed; false if it isn't one
     Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
+    // a placed text opened again for typing: the topmost text mark at
+    // (x, y) in item coordinates, or the one picked up when x is below 0.
+    // Typing then goes on from its end; Esc puts it back as it was, and
+    // emptying it takes it off. false if there was no text there
+    Q_INVOKABLE bool edit(qreal x = -1, qreal y = -1);
     // the text being typed, kept (a mark) or dropped
     Q_INVOKABLE void commit();
     Q_INVOKABLE void cancel();
@@ -153,6 +158,8 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    // with the select tool, a double click on a text edits it
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     void hoverMoveEvent(QHoverEvent *event) override;
 
 private:
@@ -210,6 +217,10 @@ private:
     void select(int index);
     void bump();
     void setTyping(bool typing);
+    // the topmost text mark at a point in the picture; -1 for none
+    int textAt(const QPointF &at) const;
+    // a text mark taken off the picture into m_live, to be typed on
+    bool reopen(int index);
     // the pen stroke being drawn, as the shape it looks like (false: none)
     bool recognise();
     // a closed stroke as a regular triangle or five-pointed star
@@ -251,6 +262,10 @@ private:
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;
     bool m_typing = false;
+    // the text being typed was a placed one: where it stood in m_marks,
+    // and how it was (for Esc); -1 for a new text
+    int m_reopened = -1;
+    Mark m_reopenedFrom;
     bool m_smart = true;
     bool m_snapped = false; // the live stroke has been made a shape
     QTimer m_hold;          // the pen held still this long: recognise()

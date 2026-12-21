@@ -1223,12 +1223,67 @@ bool Retouch::type(int key, const QString &text, int modifiers)
     return true;
 }
 
+int Retouch::textAt(const QPointF &at) const
+{
+    const qreal room = 5 * m_density;
+    for (int i = int(m_marks.size()) - 1; i >= 0; --i)
+        if (m_marks[i].kind == Text && hits(m_marks[i], at, room))
+            return i;
+    return -1;
+}
+
+bool Retouch::reopen(int index)
+{
+    if (index < 0 || index >= m_marks.size() || m_marks[index].kind != Text)
+        return false;
+    m_hold.stop();
+    m_drawing = m_moving = m_moved = false;
+    m_resizing = NoHandle;
+    select(-1);
+    // the marks as they were: what undo goes back to once it is kept
+    checkpoint();
+    m_reopened = index;
+    m_reopenedFrom = m_marks[index];
+    m_live = m_marks.takeAt(index);
+    rebuild();
+    bump();
+    setTyping(true);
+    update();
+    return true;
+}
+
+bool Retouch::edit(qreal x, qreal y)
+{
+    if (m_flat.isNull())
+        return false;
+    commit();
+    const int index = x >= 0 && y >= 0 ? textAt(toImage(x, y)) : m_selected;
+    return reopen(index);
+}
+
 void Retouch::commit()
 {
     if (!m_typing)
         return;
     setTyping(false);
     m_live.text = m_live.text.trimmed();
+    if (m_reopened >= 0) {
+        // back where it stood (emptied: gone), one change for undo,
+        // or none if it came out as it went in
+        const int at = std::min<int>(m_reopened, m_marks.size());
+        const Mark &was = m_reopenedFrom;
+        const bool same = m_live.text == was.text && m_live.colour == was.colour && m_live.width == was.width;
+        if (!m_live.text.isEmpty())
+            m_marks.insert(at, m_live);
+        if (same && !m_past.isEmpty())
+            m_past.removeLast();
+        m_reopened = -1;
+        m_reopenedFrom = {};
+        m_live = {};
+        rebuild();
+        bump();
+        return;
+    }
     if (!m_live.text.isEmpty())
         add(m_live);
     m_live = {};
@@ -1239,6 +1294,20 @@ void Retouch::cancel()
 {
     m_hold.stop();
     m_drawing = false;
+    if (m_reopened >= 0 && m_typing) {
+        // a placed text put back as it was, and the change it would have
+        // been forgotten
+        m_marks.insert(std::min<int>(m_reopened, m_marks.size()), m_reopenedFrom);
+        if (!m_past.isEmpty())
+            m_past.removeLast();
+        m_reopened = -1;
+        m_reopenedFrom = {};
+        m_live = {};
+        setTyping(false);
+        rebuild();
+        bump();
+        return;
+    }
     m_live = {};
     setTyping(false);
     update();
@@ -1298,6 +1367,9 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         m_moving = hit >= 0;
         return;
     }
+    // the text tool on a placed text: that text, to type on
+    if (kind == Text && reopen(textAt(at)))
+        return;
     m_live = {};
     m_snapped = false;
     m_holdAt = at;
@@ -1474,6 +1546,16 @@ void Retouch::mouseReleaseEvent(QMouseEvent *event)
 {
     release(event->position().x(), event->position().y(), event->modifiers().testFlag(Qt::ShiftModifier));
     event->accept();
+}
+
+void Retouch::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    if (kindOf(m_tool) == Select && edit(event->position().x(), event->position().y())) {
+        event->accept();
+        return;
+    }
+    // otherwise a second press, as Qt would have sent without this
+    mousePressEvent(event);
 }
 
 // the select tool's pointer: what a press here would do

@@ -2812,15 +2812,22 @@ shortcut come up beside the tray.
 | `Y` | triangle | fitted to the box dragged out, a corner up; Shift: equilateral; `F` fills it |
 | `U` | pentagon | the same, five sides; Shift: regular |
 | `Q` | hexagon | the same, six sides; Shift: regular |
-| `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it) |
+| `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it); click a text already placed to type on it again |
 | `N` | number | a numbered disc at each click: 1, 2, 3, ... |
 | `H` | highlight | a see-through block of the colour |
 | `B` | blur | what's under the rectangle, beyond reading |
 | `M` | pixelate | the same, in coarse blocks |
 | `D` | spotlight | everything outside the rectangle dimmed; with more than one, everything outside them all |
 | `X` | crop | drag out what to keep |
-| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour or weight key changes it |
+| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour or weight key changes it; a double click on a text (or Enter with one picked up) edits it |
 | `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
+
+**Editing placed text.** A text already on the shot opens again for typing:
+click it with the text tool, double-click it with the select tool, or pick
+it up and press Enter. The cursor is at its end: Backspace takes letters
+off, typing adds them, and a colour or weight key changes the whole text.
+Enter keeps it as one change for Ctrl+Z, Esc puts it back as it was, and
+emptying it takes it off.
 
 **Smart shapes** (`screenshot.smartShapes`). Draw with the pen and, before
 letting go, hold still for half a second: a tick, and the stroke becomes the

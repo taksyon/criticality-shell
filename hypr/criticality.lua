@@ -267,6 +267,14 @@ function M.setup(opts)
         float = true,
         center = true,
     })
+    -- The darkroom (the screenshot preview and its retouching desk, title
+    -- "Exposure") is a plate with its own edge: its window border is
+    -- see-through, so no second frame is drawn round it (the border's
+    -- width is kept, so it doesn't jump as it opens).
+    hl.window_rule({
+        match = { class = "^(org\\.quickshell)$", title = "^(Exposure)$" },
+        border_color = "rgba(00000000)",
+    })
 
     if opts.autostart ~= false then
         hl.on("hyprland.start", function()
