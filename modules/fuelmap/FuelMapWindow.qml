@@ -1388,7 +1388,7 @@ PanelWindow {
             font.weight: Font.Bold
         }
         Txt {
-            visible: footer.fingers && root.aimed !== root.start
+            visible: footer.fingers && root.aimed !== root.start && !FuelMap.locked
             text: "    LOWER  ·  CANCEL"
             label: true
             font.pixelSize: Tokens.font.tiny

@@ -2290,12 +2290,11 @@ crit-shell ipc call switcher toggle     # the window switcher; or open, close, n
 
 A four-finger swipe up on the touchpad draws the focused screen out to
 the FUEL MAP as the fingers go up: every workspace in a line of cards, the
-one you were on in the middle. You have hold of the whole of it: bring the
-fingers back down and it goes back into the screen with them. Three
-quarters of the way up it springs all the way out and holds there,
-however the fingers wander on their way along the line, until they are
-nearly back down where they began (`fuelmap.cancelHeight` above it); then
-it follows them in, and where they began is still back where you were. Each card is
+one you were on in the middle. Three quarters of the way up
+(`fuelmap.riseDistance`) it springs all the way out and stays there,
+however the fingers wander on their way along the line, until they lift.
+Short of that you have hold of it: bring the fingers back down and it
+goes back into the screen with them. Each card is
 the screen's work area in small (the bar and the frame left off) with its
 windows at their places: a live picture on the card in hand and on the
 one you're on, the program's icon and name on the rest. Under each card,
@@ -2310,9 +2309,10 @@ something runs there: click one to go there.
 Keep the fingers down and carry on sideways to run along the line, a card
 at a time: it rests on each and pulls gently towards it, so a card is easy
 to land on, and stretches a little past either end. Let go and it zooms
-into the card picked, which takes you to that workspace; let go with the
-fingers brought most of the way back down and it zooms back into the one
-you were on, with nothing changed. A quick flick decides as much as the
+into the card picked, which takes you to that workspace: to stay where
+you were, run back to its card (ON LINE) and let go there. Before the map
+has sprung out, letting go with the fingers under half way up puts it
+back with nothing changed, and a quick flick decides as much as the
 distance: up and you go, down and you stay. The footer says which, as
 RELEASE · GO TO 04 or STAY ON 02. A swipe straight up and off lands you
 back where you were too.

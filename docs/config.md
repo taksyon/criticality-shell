@@ -320,7 +320,7 @@ The fuel map: the line of workspaces, zoomed out to. A four-finger swipe up
 on the touchpad draws it out of the screen as the fingers go up (Hyprland's
 gestures write the swipe to `$XDG_RUNTIME_DIR/criticality-fuelmap`); carry
 on sideways to run along the line, and let go to go to the workspace
-picked, or bring the fingers back down first to change nothing.
+picked (run back to the one you were on to change nothing).
 `crit-shell ipc call fuelmap toggle` (or `open`, `close`) opens it from a
 key.
 
@@ -328,8 +328,7 @@ key.
 |---|---|---|
 | `enabled` | `true` | `false` leaves the fuel map shut, whatever asks for it. |
 | `swipeDistance` | `110` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. |
-| `riseDistance` | `80` | How far the fingers go up, in touchpad units, to draw the map all the way out of the screen. Smaller opens it with a shorter swipe; past half of it, letting go goes to the card picked. Three quarters of the way up, it springs all the way out and holds there. |
-| `cancelHeight` | `16` | Once it has sprung all the way out, it holds there, whatever the fingers do on their way along the line, until they are back down within this far, in touchpad units, of where they began; then it follows them in, and letting go under half this height changes nothing. Smaller holds it longer (half the spring height at most). |
+| `riseDistance` | `80` | How far the fingers go up, in touchpad units, to draw the map all the way out of the screen. Smaller opens it with a shorter swipe; three quarters of it up, the map springs all the way out and stays out until the fingers lift, which goes to the card picked. Let go short of that and it goes back in (past half of it, or on a quick flick up, it goes to the card). |
 
 ## drives
 

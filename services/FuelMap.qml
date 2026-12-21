@@ -41,18 +41,14 @@ Singleton {
     // itself .. 1 the line (a swipe that says nothing of up: all the way)
     property real rise: 1
     readonly property real riseDistance: Math.max(30, Config.fuelmap.riseDistance)
-    // three quarters of the way up it springs all the way out and holds
-    // there (`locked`), whatever the fingers do on their way along the
-    // line, until they are back down within fuelmap.cancelHeight of where
-    // they began: only there does it let go and follow them in (`loose`),
-    // under half, where letting go changes nothing, at half that height
+    // three quarters of the way up it springs all the way out and stays
+    // there (`locked`) for the rest of the gesture, whatever the fingers
+    // do on their way along the line: letting go then goes to the card
+    // picked. Short of that it follows the fingers up and back down.
     readonly property real lockAt: 0.75
-    readonly property real cancelHeight: Math.max(2, Math.min(Config.fuelmap.cancelHeight, lockAt * riseDistance / 2))
     property bool locked: false
-    // this gesture's own: its id, and whether the hold has let go (until
-    // the fingers are back where they began)
+    // the gesture it is locked for
     property string gesture: ""
-    property bool loose: false
     // letting go now would go to the card picked (not back to where you
     // were): past half way up, or short of it on a quick flick up, and
     // not on a quick flick down short of the top
@@ -171,29 +167,19 @@ Singleton {
         return rise >= 0.5 || (rise > 0.25 && -v > flick);
     }
 
-    // how far out the fingers have it, with the hold at the top
+    // how far out the fingers have it: all the way, for good, once they
+    // have been three quarters up
     function follow(id: string, y: real): void {
         if (id !== gesture) {
             gesture = id;
             locked = false;
-            loose = false;
         }
-        if (locked) {
-            if (y <= -cancelHeight) {
-                rise = 1;
-                return;
-            }
-            locked = false;
-            loose = true;
-        }
-        if (-y >= lockAt * riseDistance) {
+        if (locked || -y >= lockAt * riseDistance) {
             locked = true;
             rise = 1;
             return;
         }
-        if (y >= 0)
-            loose = false;
-        rise = Math.max(0, Math.min(1, -y / (loose ? cancelHeight : riseDistance)));
+        rise = Math.max(0, Math.min(1, -y / riseDistance));
     }
 
     function take(text: string): void {
