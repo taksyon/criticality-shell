@@ -4577,7 +4577,7 @@ var TREE = {
     "h": "collapse",
     "<Left>": "collapse",
     "l": "open",
-    "<Right>": "open",
+    "<Right>": "into",
     "<CR>": "open",
     "o": "open",
     "gg": "first",

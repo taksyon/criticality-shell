@@ -1551,7 +1551,14 @@ FocusScope {
         // and on a narrow one (the bench on a small screen) it gives way so
         // the text keeps t(520), down to t(140)
         readonly property real treeRoom: Math.max(Tokens.t(140), Math.min(pane.treeWidth, width * 0.45, width - Tokens.t(520)))
+        // the tree out and at rest: only then is the text beside it laid
+        // out narrow. While it slides (and with it away) the text keeps
+        // the whole width and is only moved along, its far edge cut off:
+        // laying a file out again (and its gutter, its marks, a vty's
+        // rows) at every frame of the slide made a large window crawl
+        readonly property bool narrow: pane.treeShown && treeColumn.width >= treeRoom
 
+        clip: !narrow && treeColumn.width > 0
         x: pane.margin
         y: header.y + header.height + Tokens.t(10)
         width: parent.width - pane.margin * 2
@@ -1636,7 +1643,7 @@ FocusScope {
             id: main
 
             x: split.x + split.width
-            width: parent.width - x
+            width: body.narrow ? parent.width - x : parent.width
             height: parent.height
 
             TabStrip {

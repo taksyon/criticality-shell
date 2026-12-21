@@ -41,7 +41,16 @@ Item {
 
     onOpenChanged: drive()
 
+    // there at once, without the stroke or its sound: a drawer put back as
+    // it was (the assistant's plate after the shell restarts)
+    property bool instant: false
+
     function drive(): void {
+        if (instant) {
+            anim.stop();
+            target.reveal = open ? 1 : 0;
+            return;
+        }
         const m = Tokens.anim.strokes[stroke] ?? Tokens.anim.strokes.slide;
         anim.stop();
         anim.from = target.reveal;

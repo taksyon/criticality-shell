@@ -63,6 +63,48 @@ Item {
     // it has the keyboard: always while unlocked, and while locked until
     // a click elsewhere
     property bool engaged: true
+    onEngagedChanged: keep()
+    onLockedChanged: keep()
+    // the screen it is on (the window says), and whether it has looked
+    // for what the shell before it left (Assistant.plateKept): out when
+    // the shell restarted, it is out again at once, as it was
+    property string screenName: ""
+    property bool settled: false
+
+    function keep(): void {
+        if (!settled)
+            return;
+        if (isOpen)
+            Assistant.keepPlate({
+                screen: screenName,
+                tab: tab,
+                locked: locked,
+                engaged: engaged
+            });
+        else
+            Assistant.dropPlate(screenName);
+    }
+
+    Component.onCompleted: {
+        const was = Assistant.plateKept();
+        if (was && was.screen === screenName && Config.assistant.enabled) {
+            if (was.tab === "chat" || was.tab === "code")
+                tab = was.tab;
+            locked = was.locked === true;
+            // (a locked plate without the keyboard doesn't take it)
+            engaged = !locked || was.engaged === true;
+            Assistant.check();
+            drive.instant = true;
+            isOpen = true;
+            drive.instant = false;
+            Stacking.raise("assistant");
+            if (engaged)
+                entry.forceActiveFocus();
+            Assistant.plateOut = was;
+        }
+        settled = true;
+        keep();
+    }
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
     // the keys are in the box to type to Claude (the bench beside it lets
     // go of them then)
@@ -99,10 +141,16 @@ Item {
     // a list in the conversation's place: "" | history | commands | agents
     // | model | files
     property string sheet: ""
-    onTabChanged: sheet = ""
-    onIsOpenChanged: if (!isOpen) {
+    onTabChanged: {
         sheet = "";
-        benchOut = false;
+        keep();
+    }
+    onIsOpenChanged: {
+        if (!isOpen) {
+            sheet = "";
+            benchOut = false;
+        }
+        keep();
     }
     // this tab's reply is on show: it is no longer new (cleared after
     // this binding has settled, not inside it)
@@ -577,6 +625,8 @@ Item {
     }
 
     Drive {
+        id: drive
+
         target: root
         open: root.isOpen
         stroke: Tokens.anim.osdStroke
@@ -1715,6 +1765,15 @@ Item {
                                         width: Tokens.s(2)
                                         color: Colours.displayPeach
                                         visible: entry.activeFocus && root.engaged
+                                    }
+
+                                    // a press in the box itself: the text takes it
+                                    // (the plate's own click, under it, never sees
+                                    // it), so a locked plate that had let go of the
+                                    // keyboard takes it back here
+                                    TapHandler {
+                                        onPressedChanged: if (pressed)
+                                            root.engage()
                                     }
 
                                     Keys.onPressed: event => {

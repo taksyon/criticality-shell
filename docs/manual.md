@@ -2293,7 +2293,9 @@ browser; pictures in a reply are shown as links and never fetched.
 | Page Up / Page Down | Scroll the conversation |
 
 The lock key in the header keeps the plate out, as on the calculator: a
-click elsewhere then only takes the keyboard away. Conversations are kept
+click elsewhere then only takes the keyboard away. A plate that is out when
+the shell restarts (an update, a crash) is out again at once on the same
+screen, on its tab, locked or not as it was. Conversations are kept
 across restarts
 (`~/.local/state/criticality/assistant.json`, and Claude Code's own
 sessions), and a turn runs as one `claude -p` process that is gone when its
@@ -2663,7 +2665,8 @@ starts a map waits a second for the rest (then it is typed as itself).
 Maps aren't recursive.
 
 In the tree the keys are a file manager's: `j k` (and counts), `h` shuts
-a folder or goes to its parent, `l`, `o` or Enter opens, `gg G`, Ctrl+D
+a folder or goes to its parent, `l`, `o` or Enter do what a double click
+does (a folder opens or shuts, a file opens), `gg G`, Ctrl+D
 Ctrl+U Ctrl+F Ctrl+B, `/` finds a name as you type it (`n N` the next and
 the one before; Enter keeps it, Escape goes back), `a` a new file, `A` a
 new folder, `r` renames, `dd` deletes for good (it asks), `D` trashes,

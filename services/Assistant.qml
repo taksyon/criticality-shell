@@ -142,6 +142,39 @@ Singleton {
         return key === "code" ? codeChannel : chatChannel;
     }
 
+    // The plate that is out, for the shell coming back after a restart (an
+    // update, a crash) to put it out again as it was: {screen, tab, locked,
+    // engaged}, in $XDG_RUNTIME_DIR, so only for this session.
+    property var plateOut: null
+
+    function plateKept(): var {
+        try {
+            const j = JSON.parse(plateFile.text());
+            return j && j.screen ? j : null;
+        } catch (err) {
+            return null;
+        }
+    }
+    function keepPlate(o: var): void {
+        plateOut = o;
+        plateFile.setText(JSON.stringify(o));
+    }
+    function dropPlate(screen: string): void {
+        // (not another screen's, nor one kept that is yet to be put back)
+        if (!plateOut || plateOut.screen !== screen)
+            return;
+        plateOut = null;
+        plateFile.setText("{}");
+    }
+
+    FileView {
+        id: plateFile
+
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-assistant-plate"
+        blockLoading: true
+        printErrors: false
+    }
+
     // the plates out with a tab's conversation showing: [{plate, tab}]
     // (a tab in view gets no notification)
     property var lookers: []

@@ -205,7 +205,9 @@ one out.
   effort, ultracode and permission mode are keys on the plate; the agents
   Claude sets going are listed live; a reply you haven't read yet lights
   the frame orange (NEW MESSAGE) and comes as a notification that opens
-  the plate on it; dictation by whisper.cpp; code in
+  the plate on it; a message sent while Claude is at work waits its turn
+  (QUEUED) and is read between two steps; the plate comes back as it was
+  when the shell restarts; dictation by whisper.cpp; code in
   replies in syntax colours; past conversations kept. Its EDITOR key
   slides the text editor out beside it, across the rest of the screen.
   ([manual](docs/manual.md#assistant))

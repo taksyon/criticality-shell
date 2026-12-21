@@ -34,8 +34,9 @@ import "VimKeys.js" as VimKeys
 // dot files, Ctrl+L the path. The others go on to the editor.
 //
 // With editor.vim, Vim's keys besides (VimKeys.treeKeys; counts work): j k
-// down and up, h shuts a folder or goes to its parent, l opens one (or
-// steps into it) or opens a file, Enter and o open, gg G the ends, Ctrl+D
+// down and up, h shuts a folder or goes to its parent, l, Enter and o do
+// what a double click does (a folder opens or shuts, a file opens), gg G
+// the ends, Ctrl+D
 // Ctrl+U half a page, Ctrl+F Ctrl+B a page, / finds a name (n N the next
 // and the one before), a a new file, A a new folder, r renames, dd deletes
 // (asking), D to the trash, yy copies, x cuts, p pastes, zo zc za open,
@@ -393,6 +394,10 @@ FocusScope {
                 toParent();
             break;
         case "open":
+            // (as a double click: a folder opens or shuts, a file opens)
+            openRow(r);
+            break;
+        case "into":
             if (r?.dir && r.open)
                 setCurrent(current + 1);
             else

@@ -1562,6 +1562,7 @@ PanelWindow {
     AssistantPlate {
         id: assistant
 
+        screenName: win.screen?.name ?? ""
         anchors.fill: parent
         z: win.layer("assistant")
         anchors.rightMargin: win.barRight ? 0 : win.rightInset
