@@ -212,7 +212,7 @@ PanelWindow {
         fadeAway.duration = dur;
         exit.restart();
         if (to + 1 !== home)
-            Hypr.focusWorkspace(to + 1);
+            Hypr.focusWorkspace(to + 1, Config.fuelmap.instantSwitch && !elsewhere);
     }
     function back(fingers: bool): void {
         go(start, fingers);

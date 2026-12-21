@@ -329,6 +329,7 @@ key.
 | `enabled` | `true` | `false` leaves the fuel map shut, whatever asks for it. |
 | `swipeDistance` | `110` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. |
 | `riseDistance` | `80` | How far the fingers go up, in touchpad units, to draw the map all the way out of the screen. Smaller opens it with a shorter swipe; three quarters of it up, the map springs all the way out and stays out until the fingers lift, which goes to the card picked. Let go short of that and it goes back in (past half of it, or on a quick flick up, it goes to the card). |
+| `instantSwitch` | `true` | Go to the workspace at once under the map as it zooms into the card: Hyprland's `workspaces` animation is switched off for that one switch and put back as it was a moment later. `false` lets it slide behind the map as any switch does. Needs a Lua config (Hyprland 0.57+) with the `workspaces` animation set by name with a bezier (and `workspacesIn`/`workspacesOut` left to follow it); otherwise it slides. |
 
 ## drives
 

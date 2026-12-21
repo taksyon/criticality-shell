@@ -2306,6 +2306,11 @@ wears a hazard edge. The line fades out at the sides, where a small plate
 of cells stands for the workspaces beyond, one cell each, lit when
 something runs there: click one to go there.
 
+The zoom into the card is the whole of the switch: Hyprland's own slide
+between workspaces is left out for it (`fuelmap.instantSwitch`; with a Lua
+config, the shell switches the `workspaces` animation off for that one
+switch and puts it back as it was).
+
 Keep the fingers down and carry on sideways to run along the line, a card
 at a time: it rests on each and pulls gently towards it, so a card is easy
 to land on, and stretches a little past either end. Let go and it zooms

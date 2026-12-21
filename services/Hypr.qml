@@ -125,11 +125,53 @@ Singleton {
             dispatch("submap reset");
     }
 
-    function focusWorkspace(ws: var): void {
-        if (Hyprland.usingLua)
+    // `instant`: there at once, without Hyprland's slide between the two
+    // (for a switch the shell animates itself, as the fuel map does). One
+    // eval switches the `workspaces` animation off, dispatches, and leaves
+    // Hyprland a timer that puts it back as `hyprctl animations` gave it:
+    // Hyprland looks at whether a leaf is enabled on every frame of an
+    // animation, not as it starts, so it has to stay off over the first
+    // (which comes within a millisecond or two). That needs a Lua config
+    // and the animation set by name (not inherited), with a bezier; or
+    // the switch slides as ever.
+    function focusWorkspace(ws: var, instant: bool): void {
+        const anim = instant && Hyprland.usingLua ? animations.workspaces : null;
+        if (anim?.overridden && anim.enabled && /^\w+$/.test(anim.bezier)) {
+            const back = `hl.animation({ leaf = "workspaces", enabled = true, speed = ${Number(anim.speed)}, bezier = ${lua(anim.bezier)}`
+                + (anim.style ? `, style = ${lua(anim.style)}` : "") + " })";
+            Quickshell.execDetached(["hyprctl", "eval", "hl.animation({ leaf = \"workspaces\", enabled = false }); "
+                + `local ok, err = pcall(hl.dispatch, hl.dsp.focus({ workspace = ${lua(ws)} })); `
+                + `if not pcall(hl.timer, function() ${back} end, { timeout = 50, type = "oneshot" }) then ${back} end; `
+                + "if not ok then error(err) end"]);
+        } else if (Hyprland.usingLua)
             dispatch(`hl.dsp.focus({ workspace = ${lua(ws)} })`);
         else
             dispatch(`workspace ${ws}`);
+    }
+
+    // Hyprland's animations as configured, by leaf name: {enabled, speed,
+    // bezier, style, overridden}; read at start and after a config reload
+    property var animations: ({})
+
+    Process {
+        id: animationsQuery
+
+        running: root.available
+        command: ["hyprctl", "animations", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const all = {};
+                    for (const a of JSON.parse(text)[0] ?? [])
+                        all[a.name] = a;
+                    // read in the moment an instant switch has it off:
+                    // keep what was known
+                    if (all.workspaces && !all.workspaces.enabled && root.animations.workspaces?.enabled)
+                        all.workspaces = root.animations.workspaces;
+                    root.animations = all;
+                } catch (e) {}
+            }
+        }
     }
 
     // go to a window, wherever it is: `address` as hyprctl gives it (0x...)
@@ -325,6 +367,7 @@ Singleton {
                 Hyprland.refreshWorkspaces();
             } else if (n === "configreloaded") {
                 devices.running = true;
+                animationsQuery.running = true;
                 root.applyBlur();
                 root.applyBorders();
             }

@@ -516,6 +516,9 @@ Singleton {
                 // how far the fingers go up, in touchpad units, to draw it
                 // all the way out of the screen
                 property real riseDistance: 80
+                // go to the workspace at once under the map as it zooms
+                // into the card, without Hyprland's own slide behind it
+                property bool instantSwitch: true
             }
 
             // the control panel out of the bottom frame, near the right corner
