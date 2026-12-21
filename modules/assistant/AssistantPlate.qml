@@ -19,8 +19,8 @@ import qs.components
 // through both; a click elsewhere then only takes the keyboard away, and a
 // click on the plate brings it back.
 //
-// The EDITOR key beside the tabs, or the slot half way down the free edge
-// (`benchOut`), slides the text editor out from under the plate (the
+// The EDITOR key beside the tabs (`benchOut`) slides the text editor out
+// from under the plate (the
 // bench: modules/editor/EditorBench.qml, which the window lays beside
 // this); it goes back in when the plate goes away.
 Item {
@@ -88,11 +88,11 @@ Item {
     // go of them then)
     readonly property bool typing: pane.typing
     // the editor's bench is out from under the free edge (EditorBench, in
-    // the window beside this): the slot on that edge, or the window's own
+    // the window beside this): the EDITOR key, or the window's own
     // requests; it goes back in when the plate goes away (not when a
     // locked plate only lets go of the keyboard)
     property bool benchOut: false
-    // the bench's key and slot are on the plate (editor.bench)
+    // the bench's key is on the plate (editor.bench)
     readonly property bool benchOn: Config.editor.enabled && Config.editor.bench
     // border.tools "dark": the pointer is against this edge of the frame
     // (the window says), which wakes the slot
@@ -152,7 +152,7 @@ Item {
             open(which);
     }
 
-    // the bench out or back in, by its key or the edge slot alike; back in,
+    // the bench out or back in, by its key; back in,
     // the keys go to the box to type in again (a press on the plate is
     // asking for it, locked or not)
     function toggleBench(): void {
@@ -262,29 +262,6 @@ Item {
                     onDismissed: root.close()
                     onPopRequested: root.popOut()
                 }
-            }
-
-            // the slot on the free edge that slides the editor out from
-            // under it (the bench: modules/editor/EditorBench.qml), and back;
-            // lit while it is out. Over the plate's own click, which would
-            // take the keys to the box to type in.
-            FrameSlot {
-                id: benchSlot
-
-                objectName: "benchSlot"
-                x: Tokens.s(2)
-                y: root.gusset + root.bodyHeight / 2 - height / 2
-                height: on ? Tokens.s(72) : 0
-                thickness: Tokens.s(10)
-                on: root.benchOn
-                lamp: Colours.coolant
-                // (dark: lit softly while the plate is out, which is when it
-                // is there at all. Unlit at rest as the frame's own slots
-                // are, it was a strip nobody could find.)
-                awake: true
-                lit: root.benchOut
-                open: root.benchOut
-                onClicked: root.toggleBench()
             }
         }
     }

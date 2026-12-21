@@ -22,7 +22,7 @@ import qs.config
 //
 // The bench (modules/editor/EditorBench.qml) is the editor slid out from
 // under the assistant plate's free edge, as wide as the screen leaves it:
-// the plate's EDITOR key, the slot on that edge, `editor bench` or
+// the plate's EDITOR key, `editor bench` or
 // criticality:editorBench bring it out (with the plate, if that was away). Opening the bench takes the
 // editor from the window and TAKE in the window takes it back; whichever
 // has it not shows a placard.

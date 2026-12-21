@@ -402,7 +402,7 @@ PROCEDURES, the shell's text editor: a file tree, tabs, a vty along the
 bottom, syntax colours, language servers and formatters (`:edit` in the
 launcher, `criticality:editor`, or `crit-shell ipc call editor toggle |
 open <path> | openAt <path> <line> | close | unsaved`), or on the bench
-out of the assistant plate (its slot, `criticality:editorBench`, or
+out of the assistant plate (its EDITOR key, `criticality:editorBench`, or
 `crit-shell ipc call editor bench <path>`, `""` to bring it out or put it
 back). IPC paths start from `/` or `~`. See the
 [manual](manual.md#procedures-text-editor) for its keys and the built-in
@@ -412,7 +412,7 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no launcher or rack entry, no EDIT key in Fuel handling, and the shortcut and IPC do nothing. |
-| `bench` | `true` | The EDITOR key beside the assistant plate's tabs, and the slot on the plate's free edge, that slide the editor out from under it, as tall as the plate and across the rest of the screen ([the bench](manual.md#the-bench)). `false` takes both away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
+| `bench` | `true` | The EDITOR key beside the assistant plate's tabs, which slides the editor out from under it, as tall as the plate and across the rest of the screen ([the bench](manual.md#the-bench)). `false` takes it away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
 | `fontSize` | `13` | The code's size in px, before `appearance.fontScale`. The font is `appearance.font`. |
 | `tabWidth` | `4` | Columns to a tab stop and to an indent (1 to 16). |
 | `insertSpaces` | `true` | Indent with spaces; `false` with tabs. A file's own indentation wins with `detectIndent`. |

@@ -41,7 +41,7 @@ import "Highlight.js" as Highlight
 // service (`looking`), which leaves that tab out of its notifications; a
 // clicked one brings its reply into view (bringIn). With the plate out and
 // the window up, both show the same two conversations; what is typed is
-// each one's own, and what is dictated or pasted goes to the one last
+// each one's own (and each tab's: `drafts`), and what is dictated or pasted goes to the one last
 // given the keyboard (Assistant.isFront).
 Item {
     id: root
@@ -76,9 +76,12 @@ Item {
     }
     onTypingChanged: if (typing && shown)
         Assistant.present(root, true)
-    Component.onCompleted: if (shown) {
-        Assistant.present(root, true);
-        takeOver();
+    Component.onCompleted: {
+        draftTab = tab;
+        if (shown) {
+            Assistant.present(root, true);
+            takeOver();
+        }
     }
 
     // what is typed, handed to the other place as the assistant goes there
@@ -114,7 +117,24 @@ Item {
     // a list in the conversation's place: "" | history | commands | agents
     // | model | files
     property string sheet: ""
-    onTabChanged: sheet = ""
+    onTabChanged: {
+        sheet = "";
+        turnDraft();
+    }
+    // What is typed is each tab's own: going to the other tab puts this
+    // one's words by and brings back what was left there. `draftTab` is
+    // the tab the box's words belong to ("" until the pane is made).
+    property var drafts: ({})
+    property string draftTab: ""
+
+    function turnDraft(): void {
+        if (draftTab === "" || draftTab === tab)
+            return;
+        drafts[draftTab] = entry.text;
+        draftTab = tab;
+        entry.text = drafts[tab] ?? "";
+        entry.cursorPosition = entry.length;
+    }
     // this tab's reply is on show: it is no longer new (cleared after
     // this binding has settled, not inside it)
     readonly property bool sees: root.inView && root.sheet === "" && root.talk.unseen

@@ -478,7 +478,7 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "editor": {                   // PROCEDURES, the text editor
     "enabled": true,
-    "bench": true,              // the EDITOR key and the slot on the assistant plate that slide it out (the bench)
+    "bench": true,              // the EDITOR key on the assistant plate that slides it out (the bench)
     "fontSize": 13,             // px, before appearance.fontScale
     "tabWidth": 4, "insertSpaces": true,
     "detectIndent": true,       // follow a file's own indentation
@@ -2272,7 +2272,8 @@ starting a new one (the key beside it, Ctrl+N) puts the one on the plate
 away there, picking one brings it back to carry on, and the bin on a row
 forgets it. The last 40 on each tab are kept.
 
-Type and press Enter; Shift+Enter starts a new line. The reply is written
+Type and press Enter; Shift+Enter starts a new line. What is typed is each
+tab's own: go to the other tab and it waits where you left it. The reply is written
 out as it comes, code on glass with a key to copy it (coloured by the
 language its fence names: Rust, Python, JavaScript and TypeScript, QML,
 C and C++, Go, Java and its kin, Lua, Nix, shell, SQL, JSON, YAML, TOML,
@@ -2323,8 +2324,7 @@ empty leaves it to the CLI.
 The EDITOR key beside the two tabs (there on either tab, locked or not, lit
 teal while it is out) slides the text editor out from under the plate: the
 [procedures bench](#the-bench), as tall as the plate and as wide as the rest
-of the screen allows. The slot half way down the plate's free edge does the
-same; `editor.bench` takes both away. On a narrow plate the key keeps only
+of the screen allows; `editor.bench` takes the key away. On a narrow plate the key keeps only
 its glyph, and rest the pointer on it to be told what it is. The bench goes
 back in with the plate, and a click on the plate gives the keys back to the
 box to type in.
@@ -2415,9 +2415,7 @@ it comes back.
 The same editor also slides out from under the [assistant](#assistant)'s
 plate, on its far side: a wide plate as tall as the assistant's, reaching
 across the screen to a little short of the far frame (or the bar, if it is
-there). It comes out with the EDITOR key beside the assistant plate's tabs
-(or the slot half way down the plate's free edge, which shines softly
-whenever the plate is out, whatever `border.tools` is), the
+there). It comes out with the EDITOR key beside the assistant plate's tabs, the
 global shortcut `criticality:editorBench` (no key by default; in the
 shell's Hyprland module `keys = { editorBench = "..." }`), or
 `crit-shell ipc call editor bench <path>` on the focused screen, which
