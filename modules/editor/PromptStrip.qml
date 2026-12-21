@@ -32,7 +32,13 @@ Item {
     readonly property bool typing: ["rename", "newfile", "mkdir", "saveas"].includes(what)
     readonly property string fileName: buffer ? (buffer.name || "untitled") : ""
 
-    implicitHeight: what === "" ? 0 : Math.max(Tokens.t(44), field.implicitHeight + Tokens.t(14), hold.implicitHeight + Tokens.t(4))
+    // Where the keys leave the question (or, asking a name, the field)
+    // too little room beside them (a narrow bench), the question has a
+    // line of its own above them.
+    readonly property bool stacked: width > 0 && (typing ? Tokens.t(150) + Tokens.t(160) + keys.width + Tokens.t(48) > width : width - keys.width - Tokens.t(36) < Math.min(question.implicitWidth, Tokens.t(260)))
+    readonly property real line: Math.max(Tokens.t(44), field.implicitHeight + Tokens.t(14), hold.implicitHeight + Tokens.t(4))
+
+    implicitHeight: what === "" ? 0 : stacked ? Tokens.t(10) + question.height + Tokens.t(4) + line : line
     visible: what !== ""
     clip: true
 
@@ -77,8 +83,8 @@ Item {
         id: question
 
         x: Tokens.t(12)
-        anchors.verticalCenter: parent.verticalCenter
-        width: prompt.typing ? Math.max(Tokens.t(150), implicitWidth) : Math.min(implicitWidth, parent.width - keys.width - Tokens.t(36))
+        y: prompt.stacked ? Tokens.t(10) : (prompt.height - height) / 2
+        width: prompt.stacked ? parent.width - Tokens.t(24) : prompt.typing ? Math.max(Tokens.t(150), implicitWidth) : Math.min(implicitWidth, parent.width - keys.width - Tokens.t(36))
         elide: Text.ElideMiddle
         label: true
         color: prompt.what === "delete" || prompt.what === "close" ? Colours.accent : prompt.what === "disk" || prompt.what === "recovered" ? Colours.hazard : Colours.coolant
@@ -109,11 +115,9 @@ Item {
         id: field
 
         visible: prompt.typing
-        anchors.left: question.right
-        anchors.leftMargin: Tokens.t(12)
-        anchors.right: keys.left
-        anchors.rightMargin: Tokens.t(12)
-        anchors.verticalCenter: parent.verticalCenter
+        x: prompt.stacked ? Tokens.t(12) : question.x + question.width + Tokens.t(12)
+        width: Math.max(0, keys.x - Tokens.t(12) - x)
+        y: keys.y + (keys.height - height) / 2
         scratch: true
         hint: prompt.what === "newfile" ? "A name, in " + Procedures.tilde(prompt.paths[0] ?? "") : prompt.what === "mkdir" ? "A name for it" : ""
         Keys.onReturnPressed: prompt.done()
@@ -124,9 +128,9 @@ Item {
     Row {
         id: keys
 
-        anchors.right: parent.right
-        anchors.rightMargin: Tokens.t(12)
-        anchors.verticalCenter: parent.verticalCenter
+        x: parent.width - width - Tokens.t(12)
+        // (under the question when stacked, centred in the line left)
+        y: prompt.stacked ? prompt.height - prompt.line + (prompt.line - height) / 2 : (prompt.height - height) / 2
         spacing: Tokens.t(10)
 
         SetButton {

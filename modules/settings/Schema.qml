@@ -930,7 +930,7 @@ QtObject {
                             title: "Procedures",
                             fields: [
                                 sw("editor.enabled", true, "Text editor", "PROCEDURES: a text editor with syntax colours, language servers and formatters, the file tree down its left and a vty along its bottom. From the launcher (:edit), the apparatus rack, Fuel handling's EDIT key or crit-shell ipc call editor."),
-                                ck("editor.bench", true, "Bench slot", "The slot on the assistant plate's free edge that slides the editor out beside it."),
+                                ck("editor.bench", true, "Bench slot", "The slot on the assistant plate's free edge that slides the editor out from under it, across the rest of the screen: the bench. Its shortcut and crit-shell ipc call editor bench work without it. The bench needs the assistant: with it off, they open the window."),
                                 tx("editor.directory", "", "Opens on", "The folder it opens on with nothing else to go on. Empty: the home directory. Takes a leading ~.", "home"),
                                 ck("editor.restore", true, "Reopen the last session", "The folder, the open files and where you were in each, and whether the tree and the vty were out."),
                                 ck("editor.recovery", true, "Recovery copies", "Unsaved edits are copied aside two seconds after you stop typing, and offered back when the file is next opened after a crash."),

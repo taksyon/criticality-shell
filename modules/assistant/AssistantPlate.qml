@@ -39,6 +39,11 @@ import "Highlight.js" as Highlight
 // no list over it (`sees`). Which tab is on show is told to the service
 // (`looking`), which leaves that tab out of its notifications; a clicked
 // one brings its reply into view (bringIn).
+//
+// A slot half way down the free edge (`benchOut`) slides the text editor
+// out from under the plate (the bench: modules/editor/EditorBench.qml,
+// which the window lays beside this); it goes back in when the plate goes
+// away.
 Item {
     id: root
 
@@ -58,6 +63,14 @@ Item {
     // a click elsewhere
     property bool engaged: true
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
+    // the keys are in the box to type to Claude (the bench beside it lets
+    // go of them then)
+    readonly property bool typing: entry.activeFocus
+    // the editor's bench is out from under the free edge (EditorBench, in
+    // the window beside this): the slot on that edge, or the window's own
+    // requests; it goes back in when the plate goes away (not when a
+    // locked plate only lets go of the keyboard)
+    property bool benchOut: false
     // border.tools "dark": the pointer is against this edge of the frame
     // (the window says), which wakes the slot
     property bool edgeAwake: false
@@ -84,8 +97,10 @@ Item {
     // | model | files
     property string sheet: ""
     onTabChanged: sheet = ""
-    onIsOpenChanged: if (!isOpen)
-        sheet = ""
+    onIsOpenChanged: if (!isOpen) {
+        sheet = "";
+        benchOut = false;
+    }
     // this tab's reply is on show: it is no longer new (cleared after
     // this binding has settled, not inside it)
     readonly property bool sees: root.isOpen && root.sheet === "" && root.talk.unseen
@@ -1680,6 +1695,26 @@ Item {
                         }
                     }
                 }
+            }
+
+            // the slot on the free edge that slides the editor out from
+            // under it (the bench: modules/editor/EditorBench.qml), and back;
+            // lit while it is out. Over the plate's own click, which would
+            // take the keys to the box to type in.
+            FrameSlot {
+                id: benchSlot
+
+                objectName: "benchSlot"
+                x: Tokens.s(2)
+                y: root.gusset + root.bodyHeight / 2 - height / 2
+                height: on ? Tokens.s(72) : 0
+                thickness: Tokens.s(10)
+                on: Config.editor.enabled && Config.editor.bench
+                lamp: Colours.coolant
+                // (dark: unlit at rest, as the frame's are)
+                lit: root.benchOut
+                open: root.benchOut
+                onClicked: root.benchOut = !root.benchOut
             }
         }
     }

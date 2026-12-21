@@ -54,7 +54,10 @@ FocusScope {
     property var completing: null
     property var completionAll: []
     property int completionFrom: 0
+    // the server's list was cut short (isIncomplete): it is asked again as
+    // the word grows; where it was last asked
     property bool completionIncomplete: false
+    property int completionAsked: -1
     // the hover card: asked at (buffer, position), from the keys or the pointer
     property var hoverBuffer: null
     property int hoverPos: -1
@@ -289,12 +292,17 @@ FocusScope {
     function save(b: var): void {
         if (!b)
             return;
-        if (Config.editor.formatOnSave && b.doc.status === "ready" && b.assist.canFormat && !b.assist.formatting) {
+        if (Config.editor.formatOnSave && b.doc.status === "ready" && !b.edit.readOnly && b.assist.canFormat && !b.assist.formatting) {
             b.savePending = true;
             b.assist.format(b.edit.cursorPosition);
             return;
         }
         b.write();
+    }
+    // a save that didn't happen: a SAVE in the close question is off
+    function saveFailed(b: var): void {
+        if (closeAfterSave === b)
+            closeAfterSave = null;
     }
     function wasSaved(b: var): void {
         Sounds.play("tick");
@@ -306,7 +314,7 @@ FocusScope {
         keep();
     }
     function format(b: var): void {
-        if (b && b.assist.canFormat && !b.assist.formatting)
+        if (b && !b.edit.readOnly && b.assist.canFormat && !b.assist.formatting)
             b.assist.format(b.edit.cursorPosition);
     }
 
@@ -329,6 +337,9 @@ FocusScope {
         }
     }
     function follow(from: string, to: string): void {
+        // only a move that happened (mv -n says 0 for one it skipped)
+        if (CodeFiles.probe(from).exists || !CodeFiles.probe(to).exists)
+            return;
         for (const b of buffers) {
             let to2 = "";
             if (b.path === from)
@@ -340,21 +351,11 @@ FocusScope {
         }
         keep();
     }
-    // the buffer's file is somewhere else now: read it there, and put
-    // back the unsaved edits over it (as one undo)
+    // the buffer's file is somewhere else now: the buffer goes with it,
+    // its text, unsaved edits, undo and recovery copy kept
     function relocate(b: var, to: string): void {
-        const cursor = b.edit.cursorPosition;
-        const edited = b.doc.modified;
-        const text = edited ? b.doc.text() : "";
-        if (edited)
-            b.doc.discardRecovery();
-        b.path = to;
-        if (!b.doc.load(to))
-            return;
-        if (edited)
-            b.edit.cursorPosition = b.doc.replaceText(text, cursor);
-        else
-            b.edit.cursorPosition = Math.min(cursor, b.edit.length);
+        if (b.doc.moved(to))
+            b.path = to;
     }
 
     // ---- find --------------------------------------------------------------
@@ -391,6 +392,7 @@ FocusScope {
         }
         completionAll = items;
         completionIncomplete = incomplete;
+        completionAsked = pos;
         completionFrom = b.doc.wordAt(pos).start;
         completing = b;
         refilter();
@@ -410,12 +412,22 @@ FocusScope {
             return;
         }
         const q = typed.toLowerCase();
+        // a list cut short may hold more for the longer word: ask again
+        // (the answer replaces it); until it comes, the narrowed old one
+        if (completionIncomplete && pos !== completionAsked && q !== "") {
+            completionAsked = pos;
+            b.assist.complete(pos);
+        }
         const key = it => (it.filterText || it.label || "").toLowerCase();
         let list = q === "" ? completionAll : completionAll.filter(it => key(it).startsWith(q));
         if (list.length === 0 && q !== "")
             list = completionAll.filter(it => key(it).includes(q));
         if (list.length === 0) {
-            closeCompletion();
+            // nothing here, but the server's next answer may have it
+            if (completionIncomplete && completionAsked === pos)
+                completion.items = [];
+            else
+                closeCompletion();
             return;
         }
         completion.items = list.slice(0, 500);
@@ -433,6 +445,9 @@ FocusScope {
     }
     function completionKeys(e: var): bool {
         const k = e.key;
+        // waiting on the server with nothing to show: the keys are the text's
+        if (completion.items.length === 0)
+            return k === Qt.Key_Escape ? (closeCompletion(), true) : false;
         if (k === Qt.Key_Down)
             completion.move(1);
         else if (k === Qt.Key_Up)
@@ -462,6 +477,7 @@ FocusScope {
         if (completing)
             completing.assist.cancel();
         completing = null;
+        completionAsked = -1;
         completion.items = [];
     }
     function cursorMoved(b: var): void {
@@ -793,14 +809,18 @@ FocusScope {
         id: keepTimer
 
         interval: 400
+        // the files open, and new ones not on disk yet (fresh: their text
+        // comes back from the recovery copy)
         onTriggered: Procedures.remember({
             root: Procedures.root,
-            files: pane.buffers.filter(b => b.path !== "" && b.doc.status === "ready").map(b => ({
+            rootChosen: Procedures.rootChosen,
+            files: pane.buffers.filter(b => b.path !== "" && (b.doc.status === "ready" || b.doc.status === "empty")).map(b => ({
                         path: b.path,
                         line: b.line,
-                        column: b.column
+                        column: b.column,
+                        fresh: b.doc.status === "empty"
                     })),
-            active: pane.current,
+            active: pane.buffer?.path ?? "",
             tree: pane.treeShown,
             vty: dock.open,
             treeWidth: pane.treeWidth,
@@ -825,8 +845,10 @@ FocusScope {
     // the last session back (or the config's first look)
     function restore(s: var): void {
         if (s) {
-            if (s.root && CodeFiles.probe(s.root).dir)
+            if (s.root && CodeFiles.probe(s.root).dir) {
                 Procedures.root = s.root;
+                Procedures.rootChosen = s.rootChosen === true;
+            }
             treeShown = s.tree ?? Config.editor.tree;
             if (s.treeWidth > 0)
                 treeWidth = s.treeWidth;
@@ -839,10 +861,12 @@ FocusScope {
                 tree.expanded = e;
             }
             for (const f of s.files ?? [])
-                if (f.path && CodeFiles.probe(f.path).exists)
+                if (f.path && (f.fresh === true || CodeFiles.probe(f.path).exists))
                     open(f.path, f.line ?? -1, f.column ?? 0);
-            if (s.active >= 0 && s.active < buffers.length)
-                select(s.active);
+            // the tab shown, by its path (an index from an older session)
+            const active = typeof s.active === "string" ? buffers.findIndex(b => b.path === s.active) : s.active;
+            if (active >= 0 && active < buffers.length)
+                select(active);
             dock.open = s.vty === true;
         } else {
             treeShown = Config.editor.tree;
@@ -854,11 +878,22 @@ FocusScope {
     }
 
     // ---- the header --------------------------------------------------------------
+    // a header key: its legend, or only its glyph while the header is
+    // too narrow for every legend (on a narrow bench)
     component HeadKey: Key {
+        property string legend
+        // what it says when the legends don't fit (a count)
+        property string brief: ""
+
+        text: pane.compact ? brief : legend
         fontSize: Tokens.font.tiny
         iconSize: 16
         lamp: Colours.coolant
     }
+    // the header keys with their legends don't leave the title room (the
+    // row's width with legends is noted while they are shown)
+    property real keysFull: 0
+    readonly property bool compact: keysFull > 0 && header.width - Tokens.t(14) - Tokens.t(150) - Tokens.t(16) < keysFull
 
     Item {
         id: header
@@ -899,13 +934,15 @@ FocusScope {
         Row {
             id: keys
 
+            onWidthChanged: if (!pane.compact)
+                pane.keysFull = width
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Tokens.t(6)
 
             HeadKey {
                 icon: "account_tree"
-                text: "TREE"
+                legend: "TREE"
                 latch: true
                 lit: pane.treeShown
                 led: true
@@ -913,7 +950,7 @@ FocusScope {
             }
             HeadKey {
                 icon: "terminal"
-                text: "VTY"
+                legend: "VTY"
                 latch: true
                 lit: dock.open
                 led: true
@@ -926,12 +963,12 @@ FocusScope {
             }
             HeadKey {
                 icon: "note_add"
-                text: "NEW"
+                legend: "NEW"
                 onClicked: pane.ask("newfile", [tree.here])
             }
             HeadKey {
                 icon: "save"
-                text: "SAVE"
+                legend: "SAVE"
                 enabled: !!pane.buffer
                 led: true
                 ledLit: !!pane.buffer && pane.buffer.dirty
@@ -940,13 +977,13 @@ FocusScope {
             }
             HeadKey {
                 icon: "format_align_left"
-                text: "FORMAT"
+                legend: "FORMAT"
                 enabled: !!pane.buffer && pane.buffer.assist.canFormat && !pane.buffer.assist.formatting
                 onClicked: pane.format(pane.buffer)
             }
             HeadKey {
                 icon: "search"
-                text: "FIND"
+                legend: "FIND"
                 latch: true
                 lit: findBar.mode !== ""
                 enabled: !!pane.buffer
@@ -961,7 +998,8 @@ FocusScope {
                 readonly property int count: pane.buffer ? pane.buffer.assist.errors + pane.buffer.assist.warnings : 0
 
                 icon: "report"
-                text: count > 0 ? "FAULTS " + count : "FAULTS"
+                legend: count > 0 ? "FAULTS " + count : "FAULTS"
+                brief: count > 0 ? String(count) : ""
                 latch: true
                 lit: pane.faultsShown
                 led: true
@@ -976,6 +1014,11 @@ FocusScope {
     Item {
         id: body
 
+        // the tree's width: as dragged, but never more than 45% of the body,
+        // and on a narrow one (the bench on a small screen) it gives way so
+        // the text keeps t(520), down to t(140)
+        readonly property real treeRoom: Math.max(Tokens.t(140), Math.min(pane.treeWidth, width * 0.45, width - Tokens.t(520)))
+
         x: pane.margin
         y: header.y + header.height + Tokens.t(10)
         width: parent.width - pane.margin * 2
@@ -984,7 +1027,7 @@ FocusScope {
         Item {
             id: treeColumn
 
-            width: pane.treeShown ? Math.min(pane.treeWidth, body.width * 0.45) : 0
+            width: pane.treeShown ? body.treeRoom : 0
             height: parent.height
             clip: true
             visible: width > 0
@@ -998,7 +1041,7 @@ FocusScope {
             }
 
             Rectangle {
-                width: Math.min(pane.treeWidth, body.width * 0.45)
+                width: body.treeRoom
                 height: parent.height
                 color: Colours.display
                 border.color: tree.activeFocus ? Colours.alpha(Colours.coolant, 0.5) : Colours.displayEdge
@@ -1009,7 +1052,7 @@ FocusScope {
 
                 x: 1
                 y: 1
-                width: Math.min(pane.treeWidth, body.width * 0.45) - 2
+                width: body.treeRoom - 2
                 height: parent.height - 2
                 pane: pane
                 root: Procedures.root || Files.home
@@ -1193,8 +1236,9 @@ FocusScope {
         height: implicitHeight
         keepAlive: true
         directory: Procedures.root || Files.home
-        // the text keeps a few lines at least
-        maxHeight: Math.max(minHeight, pane.height - body.y - prompt.height - pane.margin - Tokens.t(200))
+        // the text keeps a few lines at least, with the find bar and the
+        // faults up (on a short bench too)
+        maxHeight: Math.max(minHeight, pane.height - body.y - prompt.height - pane.margin - Tokens.t(300))
         onOpenChanged: if (!open)
             pane.focusEditor()
         onDockHeightChanged: pane.keep()

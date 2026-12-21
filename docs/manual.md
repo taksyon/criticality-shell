@@ -477,7 +477,7 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "editor": {                   // PROCEDURES, the text editor
     "enabled": true,
-    "bench": true,              // the slot on the assistant plate that slides it out
+    "bench": true,              // the slot on the assistant plate that slides it out (the bench)
     "fontSize": 13,             // px, before appearance.fontScale
     "tabWidth": 4, "insertSpaces": true,
     "detectIndent": true,       // follow a file's own indentation
@@ -2137,6 +2137,12 @@ crit-shell ipc call assistant dictate                      # start, or stop and 
 model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
 empty leaves it to the CLI.
 
+A slot on the plate's free edge, half way down (lit teal while it is out;
+`editor.bench` turns it off), slides the text editor out from under the
+plate: the [procedures bench](#the-bench), as tall as the plate and as wide
+as the rest of the screen allows. It goes back in with the plate, and a
+click on the plate gives the keys back to the box to type in.
+
 ## Procedures (text editor)
 
 PROCEDURES is the shell's text editor: a file tree down the left, the open
@@ -2149,14 +2155,66 @@ global shortcut `criticality:editor` (no key by default), or IPC:
 
 ```bash
 crit-shell ipc call editor toggle            # the window; or close
-crit-shell ipc call editor open ~/src/thing  # on a folder (the tree's root) or a file
-crit-shell ipc call editor openAt lib.nix 42 # a file at a line (from 1)
+crit-shell ipc call editor open ~/src/thing  # on a folder (the tree's root) or a file ("" as it was)
+crit-shell ipc call editor openAt ~/src/thing/lib.nix 42 # a file at a line (from 1)
+crit-shell ipc call editor bench ~/src/thing # on the bench out of the assistant plate; "" in or out
 crit-shell ipc call editor unsaved           # files with unsaved edits, one per line
 ```
+
+Paths start from `/` or `~`: the shell runs in its own folder, not yours,
+so a relative path is refused with a message (`"$PWD/lib.nix"` gives it
+yours).
 
 Closing the window puts the editor away without losing anything: its
 tabs, their unsaved edits and undo, and the vty's shell are all there when
 it comes back.
+
+### The bench
+
+The same editor also slides out from under the [assistant](#assistant)'s
+plate, on its far side: a wide plate as tall as the assistant's, reaching
+across the screen to a little short of the far frame (or the bar, if it is
+there). It comes out with the slot on the assistant plate's free edge, the
+global shortcut `criticality:editorBench` (no key by default; in the
+shell's Hyprland module `keys = { editorBench = "..." }`), or
+`crit-shell ipc call editor bench <path>` on the focused screen, which
+brings the assistant plate out too if it was away. With a path, that file
+or folder opens on it; with `""` it comes out, or goes back in if it was
+out. On a bar on the right it comes from the left frame, mirrored like
+the plate. It needs the assistant (`assistant.enabled`): with that off,
+the shortcut and `editor bench` use the window instead. It goes back in
+when the launcher, the emoji picker, the dashboard, the control panel, the
+apparatus rack, the calendar or a bar panel opened with a click comes out,
+and puts those away when it comes out.
+
+There is one editor, so the window and the bench share it: whichever
+opened last has it, and the other shows PROCEDURES ARE ON THE BENCH (or IN
+THE WINDOW, or ON THE BENCH ON the other screen's name) with a TAKE key
+that brings it over, with its files, undo and vty as they were.
+`editor bench <path>` with the bench already out brings the editor over
+to it. When the bench goes back in, the editor goes back to an
+open window by itself.
+
+It goes back in with the assistant plate (Escape there, a click elsewhere,
+the plate's slot), with its own slot or shortcut, and when the dashboard,
+the control panel, the apparatus rack, the calendar or a bar panel opened
+with a click comes out over it; it puts those away as it comes out. A
+locked plate stays out through a click elsewhere, and the bench with it;
+the click only takes the keyboard away. Nothing in it is lost: the editor
+is put away as the window puts it away.
+
+The keys go to the bench while you work in it, and back to the assistant
+when you click its plate; a click anywhere on the bench brings them back.
+The editor's own keys work there as in the window, F4, Ctrl+`,
+Ctrl+Shift+E and Ctrl+1 included, but only while the bench has the keys,
+so they never go off while you type to Claude. Escape inside it puts
+away the editor's own lists and questions, never the bench.
+
+On a narrow bench (a small screen or a big text size), the header keys
+show only their glyphs, the tree gives way to keep the text wide enough,
+find's switches move under the field, and the status strip drops the
+encoding, the line endings, the indentation, the language and the
+server's lamp, in that order, as it needs the room.
 
 **Layout.** The header has the project folder (and how many files are
 unsaved) and the keys: TREE and VTY (out or put away), NEW, SAVE, FORMAT,
@@ -2164,7 +2222,10 @@ FIND and FAULTS (the list of the shown file's errors and warnings, with
 their count). The tree's folder is the project: a file opened from outside
 it moves the root to the file's project (the nearest folder with `.git`,
 `flake.nix`, `CMakeLists.txt`, `Cargo.toml`, `go.mod`, `package.json`,
-`pyproject.toml`, `meson.build` or a `Makefile`), else its folder. The tree's
+`pyproject.toml`, `meson.build` or a `Makefile`), else its folder. A file
+in a project under a root that is no project itself (home, where it
+starts) moves the root to that project too, unless you picked the root:
+opened that folder, gave it with Ctrl+L, or went UP to it. The tree's
 UP key goes a folder higher. Under the text the status strip shows what is
 wrong on the cursor's line, flags (GONE FROM DISK, CHANGED ON DISK,
 RECOVERED, READ ONLY, NEW FILE, and NO COLOURS: LARGE for a file too big
@@ -2264,12 +2325,19 @@ the last session's folder, files, tree and vty. With `editor.recovery`,
 unsaved edits are copied to `$XDG_STATE_HOME/criticality/procedures` as you
 type; after a crash or a restart the file comes back with them and the
 prompt offers KEEP (the edits stay, still unsaved) or DISCARD (back to the
-file on disk). A file changed on disk while it has no edits here is read
-again; with edits, the prompt offers RELOAD or KEEP MINE.
+file on disk). A new file not saved yet (NEW FILE) is kept the same way.
+A file changed on disk while it has no edits here is read again; with
+edits, the prompt offers RELOAD or KEEP MINE. A save checks the file is
+still what was read, so a change the editor wasn't told of (a network
+mount) brings up the same prompt rather than being overwritten. A file
+that grows past `editor.maxFileMiB` on disk isn't read back: it is
+marked CHANGED ON DISK. A file renamed or moved in the tree or in Fuel
+handling keeps its tab, with its edits and undo.
 
 **Limits.** Files over `editor.maxFileMiB` (4 MiB) and binary files are not
 opened. Big files open without colours or a server. A link into the Nix
-store opens read only. Files are saved as they came (UTF-8 or Latin-1, a
+store opens read only: it can be read and copied but not typed in (SAVE
+AS makes a copy you can edit). Files are saved as they came (UTF-8 or Latin-1, a
 byte order mark and CRLF line endings kept, through a symlink to the file
 it points to, the mode kept), by writing a copy and moving it over. There
 is no split view, no multi-cursor, and no search across files (the vty is
@@ -2627,7 +2695,7 @@ the window shows the settings and says so.
 
 ```bash
 crit-shell ipc call settings toggle        # or open, close (open elsewhere: brought here)
-crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
+crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
 
 ## Window switcher
@@ -3289,6 +3357,7 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
+crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close

@@ -17,10 +17,16 @@ Item {
     // the editor's own window shortcuts (F4, Ctrl+`, ...) are on while it
     // sits here; the bench turns them off while the assistant has the keys
     property bool keys: true
+    // the room the editor leaves round its edges here (the bench's plate
+    // has its own)
+    property real margin: Tokens.t(14)
     readonly property bool holds: Procedures.seat === seat
     readonly property string elsewhere: {
         const n = Procedures.seat?.objectName ?? "";
-        return n.startsWith("bench") ? "ON THE BENCH" : n === "window" ? "IN THE WINDOW" : "PUT AWAY";
+        // (a bench whose editor another screen's bench took names that screen)
+        if (n.startsWith("bench"))
+            return seat.objectName.startsWith("bench") ? "ON THE BENCH ON " + n.slice(n.indexOf(":") + 1) : "ON THE BENCH";
+        return n === "window" ? "IN THE WINDOW" : "PUT AWAY";
     }
 
     function take(): void {

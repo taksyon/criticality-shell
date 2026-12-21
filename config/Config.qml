@@ -923,7 +923,8 @@ Singleton {
                 // false: no editor at all (window, launcher and rack keys, IPC)
                 property bool enabled: true
                 // the slot on the assistant plate's free edge that slides the
-                // editor out beside it, the bench
+                // editor out from under it, the bench (its shortcut and IPC
+                // work without it)
                 property bool bench: true
                 // px of the code, before appearance.fontScale
                 property int fontSize: 13

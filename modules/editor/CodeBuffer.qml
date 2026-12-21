@@ -47,12 +47,13 @@ Item {
     readonly property real charWidth: fm.advanceWidth(" ")
     readonly property bool wrap: Config.editor.wrap
 
-    // the file in, or nothing yet for a file that isn't there (the first
-    // save makes it). False when it can't be opened (doc.error says why).
+    // the file in, or a new file for one that isn't there (the first save
+    // makes it; until then its recovery copy keeps what is typed). False
+    // when it can't be opened (doc.error says why).
     function load(): bool {
         const info = CodeFiles.probe(path);
         if (!info.exists)
-            return true;
+            return doc.create(path);
         return doc.load(path);
     }
     function focusText(): void {
@@ -116,6 +117,19 @@ Item {
 
         if (pane.completing === buffer && pane.completionKeys(e))
             return true;
+        // read only: the keys that edit do nothing (a cut only copies)
+        if (edit.readOnly) {
+            if (ctrl && !alt && !shift && k === Qt.Key_X) {
+                if (picked)
+                    pane.copyText(edit.selectedText);
+                return true;
+            }
+            const plain = !ctrl && !alt;
+            if (plain && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Backspace].includes(k))
+                return true;
+            if (ctrl && !alt && (k === Qt.Key_Slash || k === Qt.Key_Question || k === Qt.Key_V && !shift))
+                return true;
+        }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (ctrl || alt)
                 return false;
@@ -196,7 +210,10 @@ Item {
         maxBytes: Math.max(1, Config.editor.maxFileMiB) * 1048576
         backupDir: Procedures.backupDir
 
-        onFailed: message => Toasts.show("Procedures", message, "error", "error", -1)
+        onFailed: message => {
+            buffer.pane.saveFailed(buffer);
+            Toasts.show("Procedures", message, "error", "error", -1);
+        }
         onSaved: savedPath => {
             buffer.path = savedPath;
             buffer.pane.wasSaved(buffer);
@@ -280,6 +297,23 @@ Item {
                 color: Colours.displayEdge
             }
 
+            // the cursor's line, faintly lit, under the marks and the text
+            Item {
+                x: flick.x
+                y: flick.y
+                width: flick.width
+                height: flick.height
+                clip: true
+
+                Rectangle {
+                    y: edit.cursorRectangle.y - flick.contentY
+                    width: parent.width
+                    height: edit.cursorRectangle.height
+                    visible: edit.selectionStart === edit.selectionEnd
+                    color: Colours.alpha(Colours.displayGrid, 0.9)
+                }
+            }
+
             // the squiggles and the find boxes, under the text
             CodeMarks {
                 x: flick.x
@@ -327,15 +361,6 @@ Item {
                     target: flick
                 }
 
-                // the cursor's line, faintly lit
-                Rectangle {
-                    y: edit.cursorRectangle.y
-                    width: flick.contentWidth
-                    height: edit.cursorRectangle.height
-                    visible: edit.selectionStart === edit.selectionEnd
-                    color: Colours.alpha(Colours.displayGrid, 0.9)
-                }
-
                 TextEdit {
                     id: edit
 
@@ -345,6 +370,8 @@ Item {
                     topPadding: Tokens.t(4)
                     bottomPadding: Tokens.t(4)
                     textFormat: TextEdit.PlainText
+                    // a link into the Nix store, say: shown, not typed in
+                    readOnly: doc.readOnly
                     wrapMode: buffer.wrap ? TextEdit.Wrap : TextEdit.NoWrap
                     font.family: Tokens.font.mono
                     font.pixelSize: buffer.codePx

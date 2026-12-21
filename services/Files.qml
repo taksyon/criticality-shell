@@ -168,7 +168,9 @@ Singleton {
     function rename(path: string, name: string): void {
         if (!name || name.includes("/") || name === base(path))
             return;
-        run("Renaming " + base(path), ["mv", "-n", "-T", "--", path, path.slice(0, path.lastIndexOf("/") + 1) + name]);
+        // never over another file, and a refusal is a failure (mv -n
+        // would say 0 for a move it skipped)
+        run("Renaming " + base(path), ["mv", "--update=none-fail", "-T", "--", path, path.slice(0, path.lastIndexOf("/") + 1) + name]);
     }
     function mkdir(dir: string, name: string): void {
         if (!name || name.includes("/"))

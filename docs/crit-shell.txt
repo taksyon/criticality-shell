@@ -99,9 +99,10 @@ COMMANDS
     settings toggle|open|close  the settings window (open on another
                                 workspace: brought to yours)
     settings section <id>       open it on a tab: appearance, bar, plant,
-                                alarms, sounds, panels, launcher, terminal,
-                                lock, capture, screens, network, bluetooth,
-                                osk, logging, nixos (the plant room), all
+                                alarms, sounds, panels, launcher, fuelmap,
+                                terminal, editor, lock, capture,
+                                screens, network, bluetooth, osk, logging,
+                                nixos (the plant room), all
     network-window toggle|open|close    network settings
     bluetooth-window toggle|open|close  Bluetooth settings
     alarm-history toggle|open|close     the alarm history: the
@@ -207,10 +208,14 @@ COMMANDS
     files toggle|close          the Fuel handling file manager
     files open [dir]            open it, on that directory
     editor toggle|close         PROCEDURES, the text editor, in its window
-    editor open [path]          open it, on a folder (the tree's root) or
-                                a file
+    editor open <path>          open it, on a folder (the tree's root) or
+                                a file ("" as it was)
     editor openAt <path> <line> open a file at a line (from 1)
-    editor bench [path]         for now the same as open
+    editor bench <path>         the editor on the bench out of the assistant
+                                plate (the plate comes out too), on that file
+                                or folder; "" brings it out or puts it back
+                                (the window, with assistant.enabled off).
+                                Paths start from / or ~ ("$PWD/x" for here)
     editor unsaved              paths with unsaved edits, one per line
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments <name>          qrread, qrmake, ruler, magnifier, archive,

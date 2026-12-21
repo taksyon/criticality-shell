@@ -635,8 +635,10 @@ CodeDocument::Stamp CodeDocument::stampOf(const QByteArray &bytes) const
 
 void CodeDocument::refuse(const QString &why)
 {
+    // unsaved edits are never thrown away by a load that failed: they stay
+    // on screen to be copied out
     m_loading = true;
-    if (m_doc) {
+    if (m_doc && !m_doc->isModified()) {
         m_doc->setPlainText(QString());
         m_doc->setModified(false);
     }
@@ -724,6 +726,10 @@ bool CodeDocument::load(const QString &path)
 
 void CodeDocument::reloadFrom(const QByteArray &bytes)
 {
+    if (tooBig(bytes.size())) {
+        flagTooBig();
+        return;
+    }
     const Decoded d = decode(bytes);
     if (!d.error.isEmpty()) {
         Q_EMIT failed(tr("%1 can't be read back: it is no longer text").arg(name()));
@@ -735,6 +741,7 @@ void CodeDocument::reloadFrom(const QByteArray &bytes)
     Q_EMIT formatChanged();
     m_stamp = stampOf(bytes);
     m_size = bytes.size();
+    updateHighlighting(m_size);
     if (m_doc) {
         // through a diff, so the reload is one undo step and the cursor stays
         applyLines(d.text, -1, nullptr);
@@ -807,6 +814,7 @@ bool CodeDocument::writeTo(const QString &path)
         QFile::setPermissions(target, mode);
     m_stamp = stampOf(bytes);
     m_size = bytes.size();
+    updateHighlighting(m_size);
     m_backupTimer.stop();
     m_doc->setModified(false);
     removeBackup();
@@ -827,8 +835,19 @@ bool CodeDocument::save()
         Q_EMIT failed(tr("Save as: this buffer has no file yet"));
         return false;
     }
+    // a new file (create()): made where it is to go, not over another
+    if (m_status == QLatin1String("empty"))
+        return saveAs(m_path, false);
     if (m_readOnly && QFileInfo::exists(m_path)) {
         Q_EMIT failed(tr("%1 is read only").arg(name()));
+        return false;
+    }
+    // changed elsewhere and no watch event said so (a network mount, the
+    // inotify watches used up, inside the debounce): ask, don't overwrite.
+    // Once the question is up (changedOnDisk), a save answers it.
+    if (m_status == QLatin1String("ready") && !m_changedOnDisk && diskDiffers()) {
+        setChangedOnDisk(true);
+        Q_EMIT failed(tr("%1 changed on disk: reload it, or keep yours and save again").arg(name()));
         return false;
     }
     if (!writeTo(m_path))
@@ -848,21 +867,25 @@ bool CodeDocument::saveAs(const QString &path, bool overwrite)
         Q_EMIT failed(tr("%1 is a folder").arg(info.fileName()));
         return false;
     }
-    if (info.exists() && !overwrite && abs != m_path) {
+    // (a new file isn't on disk yet: one there now is someone else's)
+    if (info.exists() && !overwrite && (abs != m_path || m_status == QLatin1String("empty"))) {
         Q_EMIT failed(tr("%1 already exists").arg(info.fileName()));
         return false;
     }
     const QString old = m_path;
-    // the old name's recovery copy goes; the new one gets its own
-    if (abs != old)
-        removeBackup();
     m_path = abs;
     if (!writeTo(abs)) {
+        // the old name's recovery copy stays until something is written
         m_path = old;
         return false;
     }
-    if (abs != old)
+    // written: the old name's recovery copy goes (the new name has none)
+    if (abs != old) {
+        const QString oldCopy = backupPathFor(old);
+        if (!oldCopy.isEmpty())
+            QFile::remove(oldCopy);
         Q_EMIT pathChanged();
+    }
     updateLanguage(m_size);
     setStatus(QStringLiteral("ready"), QString());
     watch();
@@ -873,9 +896,16 @@ bool CodeDocument::saveAs(const QString &path, bool overwrite)
 void CodeDocument::keepMine()
 {
     // what is on disk now is what the next save overwrites: stop flagging it
-    QFile file(m_path);
-    if (file.open(QIODevice::ReadOnly))
-        m_stamp = stampOf(file.readAll());
+    const QFileInfo info(m_path);
+    if (tooBig(info.size())) {
+        m_stamp.size = info.size();
+        m_stamp.modified = info.lastModified();
+        m_stamp.hash.clear();
+    } else {
+        QFile file(m_path);
+        if (file.open(QIODevice::ReadOnly))
+            m_stamp = stampOf(file.readAll());
+    }
     setChangedOnDisk(false);
 }
 
@@ -886,6 +916,16 @@ void CodeDocument::discardRecovery()
     if (!m_recovered)
         return;
     setRecovered(false);
+    if (m_status == QLatin1String("empty")) {
+        // a new file, not on disk yet: back to empty
+        m_loading = true;
+        if (m_doc) {
+            m_doc->setPlainText(QString());
+            m_doc->setModified(false);
+        }
+        m_loading = false;
+        return;
+    }
     QFile file(m_path);
     if (file.open(QIODevice::ReadOnly))
         reloadFrom(file.readAll());
@@ -929,6 +969,11 @@ void CodeDocument::checkDisk()
     setReadOnly(!QFileInfo(info.canonicalFilePath()).isWritable());
     if (!wasMissing && info.size() == m_stamp.size && info.lastModified() == m_stamp.modified)
         return;
+    // grown past maxBytes: not read (on the GUI thread) or put in
+    if (tooBig(info.size())) {
+        flagTooBig();
+        return;
+    }
     QFile file(m_path);
     if (!file.open(QIODevice::ReadOnly))
         return;
@@ -945,13 +990,126 @@ void CodeDocument::checkDisk()
         setChangedOnDisk(true);
 }
 
+bool CodeDocument::tooBig(qint64 size) const
+{
+    return m_maxBytes > 0 && size > m_maxBytes;
+}
+
+void CodeDocument::flagTooBig()
+{
+    // said once, until the question is answered
+    if (m_changedOnDisk)
+        return;
+    setChangedOnDisk(true);
+    Q_EMIT failed(tr("%1 changed on disk and is now too big to read back").arg(name()));
+}
+
+bool CodeDocument::diskDiffers()
+{
+    const QFileInfo info(m_path);
+    if (!info.exists())
+        return false;
+    if (info.size() == m_stamp.size && info.lastModified() == m_stamp.modified)
+        return false;
+    if (tooBig(info.size()) || m_stamp.hash.isEmpty())
+        return true;
+    QFile file(m_path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    if (QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1) != m_stamp.hash)
+        return true;
+    // touched only
+    m_stamp.modified = info.lastModified();
+    return false;
+}
+
+bool CodeDocument::create(const QString &path)
+{
+    if (path.isEmpty() || QFileInfo::exists(path))
+        return false;
+    m_diskTimer.stop();
+    m_backupTimer.stop();
+    if (!m_watcher.files().isEmpty())
+        m_watcher.removePaths(m_watcher.files());
+    if (!m_watcher.directories().isEmpty())
+        m_watcher.removePaths(m_watcher.directories());
+    const QString abs = QFileInfo(path).absoluteFilePath();
+    if (abs != m_path) {
+        m_path = abs;
+        Q_EMIT pathChanged();
+    }
+    setChangedOnDisk(false);
+    setMissing(false);
+    setReadOnly(false);
+    m_bom = false;
+    m_crlf = false;
+    m_latin1 = false;
+    Q_EMIT formatChanged();
+    m_stamp = Stamp();
+    m_size = 0;
+    updateLanguage(0);
+
+    // edits typed into it before a restart
+    QString copy;
+    const bool recovered = readBackup(QDateTime(), &copy) && !copy.isEmpty();
+    m_loading = true;
+    if (m_doc) {
+        m_doc->setPlainText(recovered ? copy : QString());
+        m_doc->setModified(recovered);
+    } else {
+        m_pending = recovered ? copy : QString();
+        m_hasPending = true;
+    }
+    m_loading = false;
+    setRecovered(recovered);
+    if (recovered)
+        detectIndentation();
+    setStatus(QStringLiteral("empty"), QString());
+    return true;
+}
+
+bool CodeDocument::moved(const QString &path)
+{
+    const QString abs = path.isEmpty() ? QString() : QFileInfo(path).absoluteFilePath();
+    if (abs.isEmpty() || abs == m_path || !QFileInfo::exists(abs))
+        return false;
+    const QString oldCopy = backupPath();
+    m_diskTimer.stop();
+    if (!m_watcher.files().isEmpty())
+        m_watcher.removePaths(m_watcher.files());
+    if (!m_watcher.directories().isEmpty())
+        m_watcher.removePaths(m_watcher.directories());
+    m_path = abs;
+    Q_EMIT pathChanged();
+    // the recovery copy goes under the new name
+    if (!oldCopy.isEmpty())
+        QFile::remove(oldCopy);
+    if (modified())
+        writeBackup();
+    setMissing(false);
+    setReadOnly(!QFileInfo(QFileInfo(m_path).canonicalFilePath()).isWritable());
+    updateLanguage(m_size);
+    watch();
+    if (m_status == QLatin1String("ready")) {
+        // compare what is there now with what was read (by hash)
+        m_stamp.modified = QDateTime();
+        checkDisk();
+    }
+    return true;
+}
+
 // ---- recovery copies ------------------------------------------------------
 
 QString CodeDocument::backupPath() const
 {
-    if (m_backupDir.isEmpty() || m_path.isEmpty())
+    return backupPathFor(m_path);
+}
+
+QString CodeDocument::backupPathFor(const QString &path) const
+{
+    if (m_backupDir.isEmpty() || path.isEmpty())
         return QString();
-    const QByteArray id = QCryptographicHash::hash(m_path.toUtf8(), QCryptographicHash::Sha1).toHex();
+    const QByteArray id = QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha1).toHex();
     return QDir(m_backupDir).filePath(QString::fromLatin1(id) + QStringLiteral(".txt"));
 }
 
@@ -989,7 +1147,8 @@ bool CodeDocument::readBackup(const QDateTime &fileModified, QString *text) cons
     if (at.isEmpty())
         return false;
     const QFileInfo info(at);
-    if (!info.exists() || info.lastModified() <= fileModified)
+    // (a file not made yet has no time: any copy is newer)
+    if (!info.exists() || (fileModified.isValid() && info.lastModified() <= fileModified))
         return false;
     QFile file(at);
     if (!file.open(QIODevice::ReadOnly))

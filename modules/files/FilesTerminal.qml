@@ -28,6 +28,8 @@ Item {
     property bool keepAlive: false
     // it has been up (a kept shell starts then, not before)
     property bool started: false
+    // the folder changed while a kept shell was down: it follows on the way up
+    property bool behind: false
 
     readonly property real minHeight: Tokens.t(120)
     readonly property real upHeight: Math.max(minHeight, Math.min(dockHeight, maxHeight))
@@ -52,16 +54,24 @@ Item {
         Sounds.play(open ? "lift" : "dismiss");
         if (open) {
             started = true;
-            // reopened mid-slide: the old tray is reused, its shell may have exited
+            // reopened mid-slide: the old tray is reused, its shell may have
+            // exited (a new one starts in the folder as it is now)
             if (tray.item && !tray.item.running)
                 tray.item.start();
+            else if (behind && tray.item)
+                tray.item.cd(directory);
+            behind = false;
             Qt.callLater(root.grabKeys);
         }
     }
     Component.onCompleted: if (open)
         started = true
-    onDirectoryChanged: if (open)
-        tray.item?.cd(directory)
+    onDirectoryChanged: {
+        if (open)
+            tray.item?.cd(directory);
+        else if (started && keepAlive)
+            behind = true;
+    }
 
     // the splitter: drag up for more terminal
     Rectangle {

@@ -12,6 +12,9 @@ import qs.services
 Scope {
     id: depot
 
+    Component.onDestruction: if (Procedures.pane === pane)
+        Procedures.pane = null
+
     EditorPane {
         id: pane
 
@@ -20,6 +23,7 @@ Scope {
         width: parent ? parent.width : 0
         height: parent ? parent.height : 0
         keysOn: Procedures.seat?.keys ?? false
+        margin: Procedures.seat?.margin ?? Tokens.t(14)
     }
 
     Connections {
@@ -36,6 +40,7 @@ Scope {
     }
 
     Component.onCompleted: {
+        Procedures.pane = pane;
         pane.restore(Config.editor.restore ? Procedures.session() : null);
         Procedures.paneReady = true;
         Procedures.drain();

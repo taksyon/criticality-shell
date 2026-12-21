@@ -201,6 +201,14 @@ public:
     Q_INVOKABLE void discardRecovery();
     // keep the recovered text (the prompt is answered; still modified)
     Q_INVOKABLE void keepRecovered();
+    // a new file at path, not on disk yet (status "empty"): the first save
+    // makes it. Its recovery copy comes back if one was left. False when
+    // the path is taken.
+    Q_INVOKABLE bool create(const QString &path);
+    // the file was moved or renamed to path: the buffer follows it, its
+    // text, edits and undo kept (the disk copy is compared, as after a
+    // change). False when nothing is at path.
+    Q_INVOKABLE bool moved(const QString &path);
 
     // editing helpers: each one undo step, returning the cursor or {start, end}
     // Enter: replaces [start, end), then a line break with the line's
@@ -305,6 +313,10 @@ private:
     void onContentsChange(int position, int removed, int added);
 
     QString backupPath() const;
+    QString backupPathFor(const QString &path) const;
+    bool tooBig(qint64 size) const;
+    void flagTooBig();
+    bool diskDiffers();
     void writeBackup();
     void removeBackup();
     bool readBackup(const QDateTime &fileModified, QString *text) const;

@@ -71,7 +71,7 @@ Item {
         buffer.centre();
     }
     function replaceOne(): void {
-        if (!buffer)
+        if (!buffer || buffer.edit.readOnly)
             return;
         const e = buffer.edit;
         const r = doc.replaceOne(e.selectionStart, e.selectionEnd, replaceField.text);
@@ -82,7 +82,7 @@ Item {
             next(false);
     }
     function replaceAll(): void {
-        if (!doc)
+        if (!doc || buffer?.edit.readOnly)
             return;
         const n = doc.replaceAll(replaceField.text);
         Toasts.show("Procedures", n === 1 ? "1 replaced" : n + " replaced", "find_replace", "ok", 2500);
@@ -193,14 +193,24 @@ Item {
         width: parent.width - Tokens.t(16)
         spacing: Tokens.t(5)
 
-        // find: the pattern, its switches, the count, the way
-        Row {
+        // find: the pattern, its switches, the count, the way. Where that
+        // leaves the field less than t(160) (a narrow bench), the field has
+        // the line and the rest goes on the next.
+        Flow {
+            id: findRow
+
+            readonly property real rest: caseKey.width + regexKey.width + wordKey.width + count.width + prevKey.width + nextKey.width + shutKey.width + spacing * 7
+            readonly property real room: width - findIcon.width - spacing - 1
+            readonly property bool stacked: room - rest - spacing < Tokens.t(160)
+
             visible: bar.mode === "find" || bar.mode === "replace"
             width: parent.width
             spacing: Tokens.t(6)
 
             Icon {
-                anchors.verticalCenter: parent.verticalCenter
+                id: findIcon
+
+                height: findField.height
                 text: "search"
                 size: Tokens.ti(15)
                 color: Colours.coolant
@@ -208,7 +218,7 @@ Item {
             SetField {
                 id: findField
 
-                width: parent.width - x - caseKey.width - regexKey.width - wordKey.width - count.width - prevKey.width - nextKey.width - shutKey.width - parent.spacing * 8
+                width: findRow.stacked ? findRow.room : findRow.room - findRow.rest - findRow.spacing
                 scratch: true
                 hint: "Find"
                 onTextChanged: typing.restart()
@@ -241,7 +251,8 @@ Item {
             Txt {
                 id: count
 
-                anchors.verticalCenter: parent.verticalCenter
+                height: findField.height
+                verticalAlignment: Text.AlignVCenter
                 width: Math.max(Tokens.t(96), implicitWidth)
                 horizontalAlignment: Text.AlignHCenter
                 label: true
@@ -279,14 +290,14 @@ Item {
             }
         }
 
-        // replace
-        Row {
+        // replace (its keys on the next line where find's are)
+        Flow {
             visible: bar.mode === "replace"
             width: parent.width
             spacing: Tokens.t(6)
 
             Icon {
-                anchors.verticalCenter: parent.verticalCenter
+                height: replaceField.height
                 text: "find_replace"
                 size: Tokens.ti(15)
                 color: Colours.hazard
@@ -294,7 +305,7 @@ Item {
             SetField {
                 id: replaceField
 
-                width: findField.width
+                width: findRow.stacked ? findRow.room : findField.width
                 scratch: true
                 hint: "Replace with"
                 Keys.onPressed: event => bar.fieldKeys(event, replaceField)

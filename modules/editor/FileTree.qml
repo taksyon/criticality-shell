@@ -239,8 +239,10 @@ FocusScope {
             openFile(r.path);
     }
     function up(): void {
-        if (root !== "/")
+        if (root !== "/") {
             Procedures.root = root.slice(0, root.lastIndexOf("/")) || "/";
+            Procedures.rootChosen = true;
+        }
     }
 
     function keys(e: var): bool {

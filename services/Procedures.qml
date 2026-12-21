@@ -20,10 +20,18 @@ import qs.config
 // it comes back. Whichever host is showing it (the window, or the bench out
 // of the assistant plate) holds it as its `seat`.
 //
+// The bench (modules/editor/EditorBench.qml) is the editor slid out from
+// under the assistant plate's free edge, as wide as the screen leaves it:
+// the slot on that edge, `editor bench` or criticality:editorBench bring
+// it out (with the plate, if that was away). Opening the bench takes the
+// editor from the window and TAKE in the window takes it back; whichever
+// has it not shows a placard.
+//
 // open() asks the editor for a file or a folder; show() does that in the
 // window. A folder becomes the project folder; a file outside the project
 // folder moves it to the file's own project (the nearest folder above it
-// with a .git, a flake.nix, ...).
+// with a .git, a flake.nix, ...), and so does a file in a project inside
+// a root that isn't one itself and wasn't picked (home, at the start).
 //   crit-shell ipc call editor toggle | open [path] | openAt <path> <line>
 //                              | close | bench [path] | unsaved
 Singleton {
@@ -38,8 +46,13 @@ Singleton {
     property Item seat: null
     // the window's own seat, while the window is up
     property Item windowSeat: null
+    // the editor itself, once it is made (EditorDepot)
+    property Item pane: null
     // the project folder: the tree's root and where the vty starts
     property string root: ""
+    // the root was picked (a folder opened, the tree's UP), not found from
+    // a file: a file inside it doesn't move it
+    property bool rootChosen: false
     // written by the editor: how many buffers have unsaved edits, and
     // [{path, modified}] for every open one
     property int unsaved: 0
@@ -130,10 +143,18 @@ Singleton {
             return;
         }
         const info = CodeFiles.probe(path);
-        if (info.dir)
+        if (info.dir) {
             root = path;
-        else if (!inside(path, root))
+            rootChosen = true;
+        } else if (!inside(path, root)) {
             root = CodeFiles.projectRoot(path, markers) || dirOf(path);
+            rootChosen = false;
+        } else if (!rootChosen) {
+            // a project deeper in a root that is no project (home)
+            const project = CodeFiles.projectRoot(path, markers);
+            if (project && project !== root && CodeFiles.projectRoot(root, markers) !== root)
+                root = project;
+        }
         openRequested(path, line ?? -1, column ?? 0);
     }
     // the requests made before the editor was up (EditorDepot, once it is)
@@ -169,8 +190,8 @@ Singleton {
     }
 
     // ---- the session: $XDG_STATE_HOME/criticality/procedures.json -----------
-    // {root, files: [{path, line, column}], active, tree, vty, treeWidth,
-    // vtyHeight, expanded: [...]}
+    // {root, rootChosen, files: [{path, line, column, fresh}], active (a
+    // path), tree, vty, treeWidth, vtyHeight, expanded: [...]}
     property var keep: null
 
     function session(): var {
@@ -202,6 +223,29 @@ Singleton {
         printErrors: false
     }
 
+    // the bench: out of the assistant plate on the focused screen (on a
+    // file or a folder if given; without one, in or out). With the
+    // assistant off there is no plate: the window instead.
+    function bench(path: string): void {
+        if (!Config.editor.enabled)
+            return;
+        if (!Config.assistant.enabled) {
+            if (path)
+                show(path);
+            else
+                toggle();
+            return;
+        }
+        started = true;
+        ShellState.editorBenchRequested(!path, expand(path));
+    }
+    // why a path from IPC can't be used: the shell's working folder isn't
+    // the caller's, so a relative one would be read from the wrong place
+    function unplaced(path: string): string {
+        const p = expand(path);
+        return p === "" || p.startsWith("/") ? "" : "Give the path from / or ~ (the shell doesn't know your working folder): " + path;
+    }
+
     // ---- IPC and shortcuts -----------------------------------------------
     IpcHandler {
         target: "editor"
@@ -211,24 +255,33 @@ Singleton {
             proc.toggle();
         }
         // the window, on a file or a folder if given
-        function open(path: string): void {
-            proc.show(path);
+        function open(path: string): string {
+            const why = proc.unplaced(path);
+            if (why === "")
+                proc.show(path);
+            return why;
         }
         // the window, on a file at a line (1 is the first)
-        function openAt(path: string, line: int): void {
-            if (!Config.editor.enabled)
-                return;
+        function openAt(path: string, line: int): string {
+            const why = proc.unplaced(path);
+            if (why !== "" || !Config.editor.enabled)
+                return why;
             proc.windowOpen = true;
             if (proc.windowSeat && proc.seat !== proc.windowSeat)
                 proc.claim(proc.windowSeat);
             proc.open(path, Math.max(0, line - 1), 0);
+            return "";
         }
         function close(): void {
             proc.close();
         }
-        // the bench out of the assistant plate (until it is built: the window)
-        function bench(path: string): void {
-            proc.show(path);
+        // the bench out of the assistant plate on the focused screen, on a
+        // file or a folder if given; without one, in or out
+        function bench(path: string): string {
+            const why = proc.unplaced(path);
+            if (why === "")
+                proc.bench(path);
+            return why;
         }
         // the files with unsaved edits, one to a line
         function unsaved(): string {
@@ -241,5 +294,11 @@ Singleton {
         name: "editor"
         description: "Show or hide the text editor (Procedures)"
         onPressed: proc.toggle()
+    }
+    GlobalShortcut {
+        appid: "criticality"
+        name: "editorBench"
+        description: "The text editor (Procedures) out of the assistant plate, or back"
+        onPressed: proc.bench("")
     }
 }

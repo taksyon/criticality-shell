@@ -125,6 +125,11 @@ void CodeAssist::setDocument(CodeDocument *d)
         connect(d, &CodeDocument::contentsChange, this, &CodeAssist::onChanged);
         connect(d, &CodeDocument::saved, this, &CodeAssist::onSaved);
         connect(d, &QObject::destroyed, this, [this] {
+            // a buffer's document goes before its CodeAssist (declared
+            // first): the server hears the file is closed now, or never
+            if (m_open && m_client && m_client->isAlive())
+                m_client->tell(QStringLiteral("textDocument/didClose"),
+                                 QJsonObject{{QStringLiteral("textDocument"), textDocumentId()}});
             m_open = false;
             m_changeTimer.stop();
             Q_EMIT documentChanged();

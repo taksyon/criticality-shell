@@ -1,0 +1,185 @@
+// modules/editor/EditorBench.qml
+import QtQuick
+import qs.config
+import qs.services
+import qs.components
+
+// The procedures bench: the editor (EditorPane, the one there is) on a
+// wide plate slid out from under the assistant plate's free edge, the
+// assistant's height, filling the room left across the screen to a little
+// short of the far frame or bar. The slot on that edge brings it out and
+// puts it back (AssistantPlate `benchOut`), as do `editor bench` and the
+// criticality:editorBench shortcut; it goes back in with the plate.
+//
+// It is laid out and mirrored exactly as the assistant plate is (the
+// window gives both the same anchors and transform), so its sums are in
+// the plate's own coordinates: x 0 is the far edge of the screen, the
+// plate's frame edge at `assistant.frameEdge`. Declared just before the
+// plate, it lies under it and over the panels declared before.
+//
+// The keyboard: it holds it while `engaged`, from a click on it (or its
+// slot, or the request that brought it out) until a click on the
+// assistant's plate or elsewhere. The editor's window shortcuts (F4,
+// Ctrl+`, Ctrl+Shift+E, Ctrl+1) only work while it is engaged and has the
+// keys, so typing to the assistant never sets them off.
+Item {
+    id: bench
+
+    required property Item assistant
+    // the far edge of the screen's frame or bar, in the plate's coordinates
+    property real farEdge: 0
+    // laid out mirrored (a bar on the right): what is read is flipped back
+    property bool mirrored: false
+    property string screenName: ""
+
+    // its overlap under the plate's free edge, and the room it leaves
+    // before the far frame or bar
+    readonly property real rim: Tokens.s(8)
+    readonly property real clear: Tokens.s(12)
+    readonly property real gap: Tokens.s(14)
+    // where the plate's free edge stands fully out, and now
+    readonly property real freeEdgeOpen: assistant.frameEdge - assistant.bodyWidth
+    readonly property real freeEdge: assistant.frameEdge - assistant.bodyWidth * assistant.reveal
+    // its body's width: all the room left (fixed from where the plate
+    // stands fully out, so the editor never resizes as it slides)
+    readonly property real benchW: Math.max(0, freeEdgeOpen - farEdge - clear)
+    // out only once the plate is all the way out
+    readonly property bool out: Config.editor.enabled && assistant.benchOut && assistant.isOpen && assistant.reveal > 0.99 && benchW > Tokens.s(200)
+    // 0 in .. 1 out
+    property real reveal: out ? 1 : 0
+
+    property bool engaged: false
+    readonly property bool wantsKeyboard: out && engaged
+    readonly property alias hitbox: hitbox
+    readonly property alias seat: seat
+
+    // the keys to the editor (a click on it, its slot, a request)
+    function engage(): void {
+        engaged = true;
+        if (seat.holds && Procedures.pane)
+            Procedures.pane.focusEditor();
+    }
+    function disengage(): void {
+        engaged = false;
+    }
+
+    Behavior on reveal {
+        Anim {
+            duration: Tokens.anim.normal
+        }
+    }
+    onOutChanged: {
+        if (out)
+            Procedures.started = true;
+        else
+            engaged = false;
+        Sounds.move(out ? "tray-out" : "tray-in");
+    }
+
+    // the assistant's box to type in took the keys
+    Connections {
+        target: bench.assistant
+
+        function onTypingChanged(): void {
+            if (bench.assistant.typing)
+                bench.engaged = false;
+        }
+    }
+    // the editor came here while engaged: the keys go to it
+    Connections {
+        target: seat
+
+        function onHoldsChanged(): void {
+            if (seat.holds && bench.engaged && Procedures.pane)
+                Qt.callLater(Procedures.pane.focusEditor);
+        }
+    }
+
+    // A direct, untransformed child, so the window's mirrored stand-in for
+    // the input mask can read its x as it is; zero-sized when in, so it
+    // leaves no dead patch on the screen. Its right edge rides the plate's
+    // free edge, a rim under it, and never past the plate's frame edge
+    // while that goes back in.
+    Item {
+        id: hitbox
+
+        x: Math.min(bench.freeEdge + bench.rim, bench.assistant.frameEdge) - width
+        y: bench.assistant.plateY
+        width: (bench.benchW + bench.rim) * bench.reveal
+        height: bench.assistant.bodyHeight + bench.assistant.gusset * 2
+        clip: true
+        visible: bench.reveal > 0
+
+        MachinedPlate {
+            id: plate
+
+            x: hitbox.width - width
+            edge: "right"
+            along: bench.assistant.bodyHeight
+            out: bench.benchW + bench.rim
+            gusset: bench.assistant.gusset
+            cutStart: Tokens.s(14)
+            cutEnd: Tokens.s(8)
+            notchAt: 0.8
+            accent: Colours.coolant
+
+            // a press on the plate itself (not on the editor) gives the
+            // editor the keys
+            MouseArea {
+                anchors.fill: parent
+                onPressed: bench.engage()
+            }
+
+            Item {
+                id: content
+
+                // (the window lays this module out mirrored: what is read
+                // stays the right way round)
+                transform: Scale {
+                    origin.x: content.width / 2
+                    xScale: bench.mirrored ? -1 : 1
+                }
+
+                x: bench.gap
+                y: bench.assistant.gusset + bench.gap
+                width: bench.benchW - bench.gap * 2
+                height: bench.assistant.bodyHeight - bench.gap * 2
+
+                EditorSeat {
+                    id: seat
+
+                    anchors.fill: parent
+                    objectName: "bench:" + bench.screenName
+                    // claimed once it is out, held until it is all the way in
+                    wanted: bench.out || (seat.holds && bench.reveal > 0)
+                    keys: bench.engaged
+                    margin: 0
+                }
+            }
+
+            // A press anywhere on the editor gives the bench the keys back
+            // (after a click on the assistant, or elsewhere with the plate
+            // locked). Over all of it, only watching: the press still goes
+            // to what is under it, which takes the keys itself; if that is
+            // nothing that does (a header key, a label), they go to the text.
+            Item {
+                anchors.fill: content
+                z: 1000
+
+                PointHandler {
+                    acceptedButtons: Qt.AllButtons
+                    onActiveChanged: {
+                        if (!active || bench.engaged)
+                            return;
+                        bench.engaged = true;
+                        Qt.callLater(() => {
+                            const p = Procedures.pane;
+                            if (p && seat.holds && !p.focus)
+                                p.focusEditor();
+                        });
+                    }
+                }
+            }
+        }
+    }
+}

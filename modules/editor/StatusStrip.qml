@@ -56,6 +56,23 @@ Item {
     }
 
     implicitHeight: Math.max(Tokens.t(24), probe.implicitHeight + Tokens.t(8))
+    clip: true
+
+    // Where it is narrow (the bench on a small screen), the readouts on
+    // the right go, least needed first: the encoding, the line endings, the
+    // indentation, the language, the server's lamp. How many go: the
+    // fewest that leave the rest room, and the left a little.
+    readonly property int shed: {
+        const room = width - Tokens.t(16) - (left.width > 0 ? left.width + Tokens.t(12) : 0) - Tokens.t(16) - Tokens.t(60);
+        const parts = right.children.filter(c => c.rank !== undefined && c.want);
+        for (let n = 0; n < 5; n++) {
+            const on = parts.filter(c => c.rank > n);
+            const w = on.reduce((a, c) => a + c.width, 0) + right.spacing * Math.max(0, on.length - 1);
+            if (w <= room)
+                return n;
+        }
+        return 5;
+    }
 
     Txt {
         id: probe
@@ -124,37 +141,81 @@ Item {
         visible: !!strip.doc
 
         Readout {
+            readonly property int rank: 100
+            readonly property bool want: true
+
             text: strip.buffer ? "LN " + (strip.buffer.line + 1) + ", COL " + (strip.buffer.column + 1) : ""
             color: Colours.text
         }
-        Dot {}
+        Dot {
+            readonly property int rank: 4
+            readonly property bool want: true
+
+            visible: rank > strip.shed
+        }
         Readout {
+            readonly property int rank: 4
+            readonly property bool want: true
+
+            visible: rank > strip.shed
             text: strip.doc && strip.doc.language !== "" ? strip.doc.language : "PLAIN TEXT"
         }
-        Dot {}
+        Dot {
+            readonly property int rank: 3
+            readonly property bool want: true
+
+            visible: rank > strip.shed
+        }
         Readout {
+            readonly property int rank: 3
+            readonly property bool want: true
+
+            visible: rank > strip.shed
             text: !strip.doc ? "" : strip.doc.indentUnit === "\t" ? "TABS " + strip.doc.tabWidth : "SPACES " + strip.doc.indentUnit.length
         }
-        Dot {}
+        Dot {
+            readonly property int rank: 2
+            readonly property bool want: true
+
+            visible: rank > strip.shed
+        }
         Readout {
+            readonly property int rank: 2
+            readonly property bool want: true
+
+            visible: rank > strip.shed
             text: strip.doc ? strip.doc.lineEnding : ""
         }
-        Dot {}
+        Dot {
+            readonly property int rank: 1
+            readonly property bool want: true
+
+            visible: rank > strip.shed
+        }
         Readout {
+            readonly property int rank: 1
+            readonly property bool want: true
+
+            visible: rank > strip.shed
             text: strip.doc ? strip.doc.encoding + (strip.doc.bom ? " BOM" : "") : ""
         }
 
         // the language server
         Dot {
-            visible: server.visible
+            readonly property int rank: 5
+            readonly property bool want: server.want
+
+            visible: want && rank > strip.shed
         }
         Item {
             id: server
 
             readonly property string state: strip.server?.state ?? "none"
             readonly property color lamp: state === "ready" ? Colours.coolant : state === "starting" || state === "stopping" ? Colours.hazard : state === "failed" ? Colours.accent : Colours.overlay0
+            readonly property int rank: 5
+            readonly property bool want: Config.editor.lsp ? state !== "none" : !!strip.doc
 
-            visible: Config.editor.lsp ? state !== "none" : !!strip.doc
+            visible: want && rank > strip.shed
             width: serverRow.width
             height: parent.height
 
@@ -208,12 +269,18 @@ Item {
 
         // the faults, counted
         Dot {
-            visible: faults.visible
+            readonly property int rank: 100
+            readonly property bool want: faults.want
+
+            visible: want
         }
         Item {
             id: faults
 
-            visible: !!strip.buffer && strip.buffer.assist.connected
+            readonly property int rank: 100
+            readonly property bool want: !!strip.buffer && strip.buffer.assist.connected
+
+            visible: want
             width: faultRow.width
             height: parent.height
 

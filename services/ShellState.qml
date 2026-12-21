@@ -249,6 +249,10 @@ Singleton {
     // "" for the one it was on
     signal assistantRequested(bool toggle, string tab)
     signal assistantCloseRequested
+    // the editor (Procedures) on the bench out of the assistant plate, on
+    // the focused monitor: `toggle` puts it back if it is out; a path is
+    // opened in it
+    signal editorBenchRequested(bool toggle, string path)
     // the service bay's rail on the focused monitor (border.tools "bay"):
     // "show", "hide" or "toggle"
     signal bayRequested(string how)

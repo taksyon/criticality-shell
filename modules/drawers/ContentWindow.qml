@@ -10,6 +10,7 @@ import qs.services
 import qs.components
 import qs.modules.bar
 import qs.modules.assistant
+import qs.modules.editor
 import qs.modules.bay
 import qs.modules.calculator
 import qs.modules.chrono
@@ -188,7 +189,7 @@ PanelWindow {
     // the moment it opened. The grab below moves the keyboard here anyway.
     // (A touch on the bar lets go of its popout's pin while the finger is
     // down; the keyboard and the focus grab are kept through it.)
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || assistant.wantsKeyboard || planner.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || assistant.wantsKeyboard || planner.wantsKeyboard || bench.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -268,6 +269,9 @@ PanelWindow {
         }
         Region {
             item: assistHitbox
+        }
+        Region {
+            item: benchHit
         }
         Region {
             item: assistHandle
@@ -376,6 +380,9 @@ PanelWindow {
             tools.close();
             calc.close();
             chrono.close();
+            // (the bench lets go of the keyboard; unlocked, it goes back
+            // in with the plate)
+            bench.disengage();
             assistant.close();
             bay.hide();
         }
@@ -755,6 +762,36 @@ PanelWindow {
 
         function onAssistantCloseRequested(): void {
             assistant.close(true);
+        }
+
+        // the editor's bench out of the assistant plate (brought out with
+        // it, on the tab it was on), or back in
+        function onEditorBenchRequested(toggle: bool, path: string): void {
+            if (!win.focused || win.fullscreen)
+                return;
+            if (toggle && assistant.isOpen && assistant.benchOut) {
+                assistant.benchOut = false;
+                return;
+            }
+            popouts.close();
+            launcher.close();
+            emoji.close();
+            log.close();
+            tools.close();
+            calc.close();
+            chrono.close();
+            if (!assistant.isOpen)
+                assistant.open("");
+            if (!assistant.isOpen)
+                return;
+            assistant.benchOut = true;
+            // already out, with the window holding the editor: the path is
+            // for the bench, so the bench takes it
+            if (path && bench.out && !bench.seat.holds)
+                bench.seat.take();
+            bench.engage();
+            if (path)
+                Procedures.open(path, -1, 0);
         }
 
         function onToolsRequested(toggle: bool, page: string): void {
@@ -1418,6 +1455,108 @@ PanelWindow {
         }
     }
 
+    // the editor's bench, out from under the assistant's plate: laid out
+    // and mirrored as the plate is, and declared just before it, so it
+    // lies under the plate and over what came before (with the plate's
+    // own z). It lies over the dashboard, the bar's panels, the control
+    // panel, the rack, the calendar, the launcher and the emoji picker, so
+    // it puts them away as it comes out, and goes back in when one of them
+    // comes out over it.
+    EditorBench {
+        id: bench
+
+        anchors.fill: parent
+        z: assistant.z
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: bench.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+        assistant: assistant
+        farEdge: win.barRight ? win.rightEdge : win.leftEdge
+        screenName: win.screen?.name ?? ""
+        onOutChanged: if (out) {
+            popouts.close(true);
+            dash.close(true);
+            controls.close();
+            apps.close();
+            planner.close();
+            launcher.close(true);
+            emoji.close();
+        }
+    }
+    Connections {
+        target: assistant
+
+        // the slot on the plate brought it out: the keys go with it
+        function onBenchOutChanged(): void {
+            if (assistant.benchOut)
+                bench.engage();
+        }
+    }
+    // one of the panels it lies over came out: back in it goes
+    Connections {
+        target: dash
+
+        function onIsOpenChanged(): void {
+            if (dash.isOpen)
+                assistant.benchOut = false;
+        }
+    }
+    Connections {
+        target: popouts
+
+        function onPinnedChanged(): void {
+            if (popouts.pinned)
+                assistant.benchOut = false;
+        }
+    }
+    Connections {
+        target: controls
+
+        function onIsOpenChanged(): void {
+            if (controls.isOpen)
+                assistant.benchOut = false;
+        }
+    }
+    Connections {
+        target: apps
+
+        function onIsOpenChanged(): void {
+            if (apps.isOpen)
+                assistant.benchOut = false;
+        }
+    }
+    Connections {
+        target: planner
+
+        function onIsOpenChanged(): void {
+            if (planner.isOpen)
+                assistant.benchOut = false;
+        }
+    }
+    // (these two take the keyboard: under the bench they'd be typed into
+    // unseen)
+    Connections {
+        target: launcher
+
+        function onIsOpenChanged(): void {
+            if (launcher.isOpen)
+                assistant.benchOut = false;
+        }
+    }
+    Connections {
+        target: emoji
+
+        function onIsOpenChanged(): void {
+            if (emoji.isOpen)
+                assistant.benchOut = false;
+        }
+    }
+
     // the assistant (Claude): its slot in the right frame between the event
     // log's and the gauges
     AssistantPlate {
@@ -1599,6 +1738,11 @@ PanelWindow {
             id: assistTag
 
             of: assistant.tag
+        }
+        Flipped {
+            id: benchHit
+
+            of: bench.hitbox
         }
         Flipped {
             id: bayEdge

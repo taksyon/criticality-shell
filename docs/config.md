@@ -396,7 +396,10 @@ toggle | open [dir] | close`): two panes, places, drag to copy.
 PROCEDURES, the shell's text editor: a file tree, tabs, a vty along the
 bottom, syntax colours, language servers and formatters (`:edit` in the
 launcher, `criticality:editor`, or `crit-shell ipc call editor toggle |
-open [path] | openAt <path> <line> | close | unsaved`). See the
+open <path> | openAt <path> <line> | close | unsaved`), or on the bench
+out of the assistant plate (its slot, `criticality:editorBench`, or
+`crit-shell ipc call editor bench <path>`, `""` to bring it out or put it
+back). IPC paths start from `/` or `~`. See the
 [manual](manual.md#procedures-text-editor) for its keys and the built-in
 server and formatter tables. The vty follows `terminal.fontSize`,
 `terminal.shell` and `terminal.scrollback`.
@@ -404,7 +407,7 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no launcher or rack entry, no EDIT key in Fuel handling, and the shortcut and IPC do nothing. |
-| `bench` | `true` | A slot on the assistant plate's free edge that slides the editor out beside it. |
+| `bench` | `true` | A slot on the assistant plate's free edge that slides the editor out from under it, as tall as the plate and across the rest of the screen ([the bench](manual.md#the-bench)). `false` takes the slot away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
 | `fontSize` | `13` | The code's size in px, before `appearance.fontScale`. The font is `appearance.font`. |
 | `tabWidth` | `4` | Columns to a tab stop and to an indent (1 to 16). |
 | `insertSpaces` | `true` | Indent with spaces; `false` with tabs. A file's own indentation wins with `detectIndent`. |
@@ -680,14 +683,15 @@ A keypad out of the right frame that works sums out with `bc -l`
 Claude on a tall plate out of the right frame, through the Claude Code CLI
 and the account it is signed in to (`criticality:assistant`, or
 `crit-shell ipc call assistant toggle`). Two tabs: CLAUDE only talks;
-CLAUDE CODE reads files and runs commands, and asks first. See the
-[manual](manual.md#assistant).
+CLAUDE CODE reads files and runs commands, and asks first. A slot on the
+plate's free edge slides the text editor out beside it (`editor.bench`).
+See the [manual](manual.md#assistant).
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, between the event log's and the gauges, that opens and closes it. It glows while a reply is coming and flashes red while leave is asked. |
-| `width` | `520` | How wide the plate's text is, in px before the shell's own scaling. Never more than half the screen. |
+| `width` | `520` | How wide the plate's text is, in px before the shell's own scaling. Never more than half the screen. The editor's bench takes the room left beside it. |
 | `command` | `"claude"` | The Claude Code CLI: a name on `PATH`, or a path. |
 | `model` | `""` | The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"` or a model's full name. Empty leaves it to the CLI. |
 | `codeModel` | `""` | The same, for the CLAUDE CODE tab. |

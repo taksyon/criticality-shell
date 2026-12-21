@@ -331,7 +331,8 @@ Item {
                     icon: "label",
                     detail: "Hang this work order"
                 }] : [];
-        return commands.filter(c => c.name.startsWith(word));
+        // (:edit only while the editor is on)
+        return commands.filter(c => c.name.startsWith(word) && (c.tool !== "editor" || Config.editor.enabled));
     }
     // The flat colours :wallpaper offers ahead of the images: "pick" (the
     // way into the colour selector), "scheme" (the scheme's background,
