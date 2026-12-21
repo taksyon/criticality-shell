@@ -231,7 +231,8 @@ The package bundles the plugin, and points the shell at Hack Nerd Font,
 DejaVu Sans (for symbols Hack lacks), STIX Two Math (the graphing calculator's) and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
-calculator's sums) and libvterm (the terminal tray's screen) for the shell to run, and for the tool rack `cliphist`,
+calculator's sums), libvterm (the terminal tray's screen) and KDE's
+KSyntaxHighlighting (the text editor's syntax colours) for the shell to run, and for the tool rack `cliphist`,
 `hyprpicker`, `ffmpeg` and Qt Multimedia (the trimmer) and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
@@ -264,8 +265,9 @@ commands (`updates.*` are NixOS's by default).
 ### Other distributions
 
 You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client
-module), PipeWire, libxkbcommon, wayland and libvterm 0.3 (all with their
-development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
+module), PipeWire, libxkbcommon, wayland, libvterm 0.3 and KDE's
+KSyntaxHighlighting 6 (`syntax-highlighting` on Arch, `libkf6syntaxhighlighting-dev`
+on Debian; all with their development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 [Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
 fonts, [Hack Nerd Font](https://www.nerdfonts.com/font-downloads) (the
 "Hack Nerd Font Propo" family), DejaVu Sans and, for the graphing
@@ -472,6 +474,27 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "files": {
     "inShell": false            // open folders in the shell's file manager (Fuel handling), not xdg-open
+  },
+  "editor": {                   // PROCEDURES, the text editor
+    "enabled": true,
+    "bench": true,              // the slot on the assistant plate that slides it out
+    "fontSize": 13,             // px, before appearance.fontScale
+    "tabWidth": 4, "insertSpaces": true,
+    "detectIndent": true,       // follow a file's own indentation
+    "wrap": false, "lineNumbers": true, "highlight": true,
+    "maxFileMiB": 4,            // bigger files aren't opened
+    "tree": true,               // the file tree out when it first opens
+    "vty": false,               // the vty up when it first opens
+    "hidden": false,            // dot files in the tree
+    "ignore": [".git", "node_modules", "result", ".direnv", "__pycache__"],
+    "directory": "",            // the folder it opens on with nothing else to go on; "" is home
+    "lsp": true,                // language servers
+    "servers": {},              // languageId: command, over the built-in table ("" turns one off)
+    "formatters": {},           // languageId: command ({file} {temp} {ext} {dir}), over the built-in table
+    "formatOnSave": false,
+    "openText": false,          // text files from Fuel handling (Enter) and the launcher open here, not xdg-open
+    "restore": true,            // reopen the last session's folder and files
+    "recovery": true            // keep copies of unsaved edits through a restart
   },
   "network": {
     "vpn": {
@@ -1361,7 +1384,7 @@ crit-shell ipc call keepAwake off
 
 A plate out of its [hot corner](#hot-corners) (bottom right with the bar on
 the left) with a key for each of the shell's own
-apps: the dashboard, files, the terminal, settings, the grapher, the
+apps: the dashboard, files, the text editor, the terminal, settings, the grapher, the
 calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
 Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
@@ -1668,8 +1691,10 @@ ringing.
   close`): the shell's own file manager. Places (with every USB volume, a
   click on an unmounted one mounts it), two panes, list or grid
   (Ctrl+G), drag between panes to copy (Shift to move), F5/F6, Ctrl+C/X/V,
-  F2 renames, Delete trashes, Ctrl+T a terminal there. `files.inShell`
-  opens folders here wherever the shell opens one.
+  F2 renames, Delete trashes, Ctrl+T a terminal there, Ctrl+E (or the
+  EDIT key) opens the picked files, or the folder, in
+  [Procedures](#procedures-text-editor). `files.inShell` opens folders
+  here wherever the shell opens one.
 - **Mimic panel** (`criticality:mimic`, Super+Tab; `crit-shell ipc call
   mimic toggle | open | close`): every workspace at once as a board of live
   window pictures. Click a board to go to it, a window to focus it; drag a
@@ -2111,6 +2136,144 @@ crit-shell ipc call assistant dictate                      # start, or stop and 
 `assistant.model` and `assistant.codeModel` are each tab's model while the
 model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
 empty leaves it to the CLI.
+
+## Procedures (text editor)
+
+PROCEDURES is the shell's text editor: a file tree down the left, the open
+files as tabs, and a shell along the bottom, like VS Code's layout, with
+syntax colours from the shell's scheme, language servers and formatters.
+It opens in a window of its own from `:edit` in the launcher, the
+PROCEDURES key on the [apparatus rack](#apparatus-rack), Ctrl+E or the EDIT
+key in [Fuel handling](#shift-log-file-manager-and-the-mimic-panel), the
+global shortcut `criticality:editor` (no key by default), or IPC:
+
+```bash
+crit-shell ipc call editor toggle            # the window; or close
+crit-shell ipc call editor open ~/src/thing  # on a folder (the tree's root) or a file
+crit-shell ipc call editor openAt lib.nix 42 # a file at a line (from 1)
+crit-shell ipc call editor unsaved           # files with unsaved edits, one per line
+```
+
+Closing the window puts the editor away without losing anything: its
+tabs, their unsaved edits and undo, and the vty's shell are all there when
+it comes back.
+
+**Layout.** The header has the project folder (and how many files are
+unsaved) and the keys: TREE and VTY (out or put away), NEW, SAVE, FORMAT,
+FIND and FAULTS (the list of the shown file's errors and warnings, with
+their count). The tree's folder is the project: a file opened from outside
+it moves the root to the file's project (the nearest folder with `.git`,
+`flake.nix`, `CMakeLists.txt`, `Cargo.toml`, `go.mod`, `package.json`,
+`pyproject.toml`, `meson.build` or a `Makefile`), else its folder. The tree's
+UP key goes a folder higher. Under the text the status strip shows what is
+wrong on the cursor's line, flags (GONE FROM DISK, CHANGED ON DISK,
+RECOVERED, READ ONLY, NEW FILE, and NO COLOURS: LARGE for a file too big
+to colour), the line and column, the language, the indentation, line
+endings, the encoding, the language server's lamp (click a failed one to
+start it again) and the fault counts. Drag the tree's edge or the vty's
+top to size them.
+
+**The vty** is Fuel handling's docked terminal, in the project folder. It
+keeps running while it is down, so a build or a REPL in it carries on. Its
+keys go to the shell in it (Ctrl+B, Ctrl+W, Ctrl+S included) apart from the
+few below that work from anywhere.
+
+**Keys.** From the text or the tree:
+
+| Key | What it does |
+|---|---|
+| Ctrl+S / Ctrl+Shift+S | Save / save as |
+| Ctrl+N / Ctrl+O | A new file (named in the tree's current folder) / the keys to the tree |
+| Ctrl+W | Close the tab (asks first when it has unsaved edits: SAVE, CANCEL, or hold DISCARD) |
+| Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDn / Ctrl+PgUp | The next / previous tab |
+| Ctrl+B | The tree out or away |
+| Ctrl+F / Ctrl+H | Find / replace (a selection fills it in); Aa, `.*` and `\b` for case, regular expressions and whole words |
+| F3 / Shift+F3, Enter / Shift+Enter in the find field | The next / previous match |
+| Ctrl+G | Go to a line |
+| Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y | Undo / redo |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut, paste (through `wl-copy` and `wl-paste`) |
+| Ctrl+/ | Comment or uncomment the lines |
+| Tab / Shift+Tab | Indent / outdent (with a completion up: take it) |
+| Enter | A new line, indented like the last (with a completion up: take it) |
+| Ctrl+Space | Completion; it also comes up as you type after a `.` and the like |
+| Ctrl+I | What the server says about the name at the cursor (also when the pointer rests on one) |
+| F12, Ctrl+click | Go to the definition; Alt+Left goes back |
+| Ctrl+Shift+I | Format |
+| Ctrl+Shift+M | The fault list |
+| F8 / Shift+F8 | The next / previous fault |
+| Escape | Puts away the completion, the card, find or the question, in that order |
+
+From anywhere in it, the vty too: F4 or Ctrl+` brings the vty up or puts it
+down, Ctrl+Shift+E brings the tree out with the keys, Ctrl+1 gives the keys
+back to the text.
+
+In the tree: the arrows, Home, End and the page keys move; Right and Left
+open and close folders; Enter opens; F2 renames; Ctrl+N a new file and
+Ctrl+Shift+N a new folder; Delete trashes and Shift+Delete deletes for good
+(held); Ctrl+C/X/V copy and move as in Fuel handling; Ctrl+H shows dot files;
+Ctrl+L types a path to go to. Drag files onto a folder to copy them
+(Shift to move), as in Fuel handling. A tab follows its file when the tree (or Fuel handling) renames
+or moves it, and is marked gone when it is trashed or deleted.
+
+**Language servers and formatters.** A file gets the server for its
+language when that server is installed (on `PATH`); one that isn't is
+skipped without a word and the file is edited without it. One server runs
+per language and project folder, shared by its files, and stops 30 s after
+its last file closes. One that crashes isn't started again until you click
+its lamp. `editor.servers` changes the command for a language or, with
+`""`, turns it off; `editor.lsp` turns them all off. The built-in table:
+
+| Language | Server | Project marker (then `.git`) |
+|---|---|---|
+| nix | `nil` | `flake.nix` |
+| c, cpp | `clangd` | `compile_commands.json`, `.clangd`, `CMakeLists.txt` |
+| qml | `qmlls` | `.qmlls.ini`, `CMakeLists.txt` |
+| lua | `lua-language-server` | `.luarc.json` |
+| go | `gopls` | `go.mod` |
+| rust | `rust-analyzer` | `Cargo.toml` |
+| python | `pylsp` | `pyproject.toml`, `setup.py` |
+| javascript, typescript | `deno lsp` | `deno.json`, `package.json` |
+| shellscript | `bash-language-server start` | |
+| markdown | `marksman server` | |
+| yaml | `yaml-language-server --stdio` | |
+| toml | `taplo lsp stdio` | |
+| cmake | `cmake-language-server` | `CMakeLists.txt` |
+
+FORMAT (Ctrl+Shift+I, or before each save with `editor.formatOnSave`) asks
+the server first and, when it can't, runs the language's formatter over
+the text: as one undo step, the cursor kept where it was. The text goes
+to the formatter on stdin unless its command has `{temp}` (a temporary
+copy of the text with the file's suffix); `{file}`, `{ext}` and `{dir}` are
+the file's path, suffix and folder. It runs in the file's folder and has
+10 s. `editor.formatters` overrides the table, `""` turns one off:
+
+| Language | Formatter |
+|---|---|
+| nix | `nixfmt -` |
+| python | `black -q -` |
+| c, cpp | `clang-format --assume-filename={file}` |
+| go | `gofmt` |
+| rust | `rustfmt --emit stdout --edition 2021` |
+| qml | `qmlformat {temp}` |
+| javascript, typescript, json, markdown, css, yaml | `deno fmt --ext={ext} -` |
+| lua | `stylua -` |
+| shellscript | `shfmt` |
+
+**Sessions and recovery.** With `editor.restore`, the next start reopens
+the last session's folder, files, tree and vty. With `editor.recovery`,
+unsaved edits are copied to `$XDG_STATE_HOME/criticality/procedures` as you
+type; after a crash or a restart the file comes back with them and the
+prompt offers KEEP (the edits stay, still unsaved) or DISCARD (back to the
+file on disk). A file changed on disk while it has no edits here is read
+again; with edits, the prompt offers RELOAD or KEEP MINE.
+
+**Limits.** Files over `editor.maxFileMiB` (4 MiB) and binary files are not
+opened. Big files open without colours or a server. A link into the Nix
+store opens read only. Files are saved as they came (UTF-8 or Latin-1, a
+byte order mark and CRLF line endings kept, through a symlink to the file
+it points to, the mode kept), by writing a copy and moving it over. There
+is no split view, no multi-cursor, and no search across files (the vty is
+there for `rg`).
 
 ## Timer and stopwatch
 
@@ -2747,6 +2910,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:network` `:bluetooth` | The [network](#network-settings) and [Bluetooth](#bluetooth) settings windows. |
 | `:alarms` | The [alarm history](#annunciator). |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
+| `:edit` | [Procedures](#procedures-text-editor), the text editor. |
 | `:nix <words>` | Searches nixpkgs (`nix search`; `launcher.nixpkgs`, else the nixpkgs your flake pins, so it's already fetched). The first search reads the whole catalogue, a minute or so; after that it's quick. Enter opens a terminal in `nix shell` with the package, Shift+Enter runs it (`nix run`). |
 | `:pass <words>` | Your password manager's entries: rbw (Bitwarden), pass, gopass or op (1Password), as `launcher.passwords` says or the first installed. Enter copies the password, Shift+Enter the user name, Ctrl+Enter the one-time code. A secret goes from the manager to `wl-copy --sensitive` without passing through the shell or any command line, is left out of clipboard history, and is cleared after `launcher.clearAfter` seconds unless something else was copied since. The manager may ask to be unlocked the first time. |
 | `:plant` | The [plant room](#plant-room). |
@@ -3315,6 +3479,14 @@ awkward at:
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
 | `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
+| `CodeFiles` | The text editor's look at a file before it opens it: there, text or binary, too big, writable (a link into the Nix store isn't), its language (KSyntaxHighlighting's definitions, by name then by MIME type) and LSP language id, and its project root (the nearest folder with a marker such as `flake.nix`). |
+| `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme, find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |
+| `CodeGutter` | The editor's line numbers, fault lamps and current-line tint, read from the document's own layout. |
+| `CodeMarks` | The editor's find matches and fault squiggles, painted under the text for the lines in view. |
+| `LanguageClient` | One language server: its process (scrubbed environment, its own process group, a death signal tied to the shell's), Content-Length framed JSON-RPC, initialize and a polite shutdown, the server's own requests answered as a client with no settings, diagnostics and progress. |
+| `LanguagePool` | The editor's built-in server and formatter tables with the user's overrides, the project folder a file belongs to, one running server per command and folder shared by its buffers, and idle shutdown. A server that isn't installed is skipped without a word; one that fails isn't retried until asked. |
+| `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover, go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
+| `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 
 ## Credits

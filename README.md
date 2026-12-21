@@ -230,6 +230,12 @@ one out.
   hung as tag-out cards.
 - **Fuel handling**: a dual-pane file manager with drag to copy, F5/F6,
   grid view, search and the shell's terminal docked at the bottom (F4).
+- **Procedures**: a text editor with a file tree, tabs and the shell's
+  terminal along the bottom, syntax colours from the scheme, and the
+  language servers and formatters you have installed (nil, clangd, qmlls,
+  gopls and more): completion, hover, go to definition, faults in the
+  gutter. Unsaved edits survive a restart.
+  ([manual](docs/manual.md#procedures-text-editor))
 - **Mimic panel** (Super+Tab): every workspace with live window thumbnails;
   drag a window to another board to move it.
 - **Window switcher** (Alt+Tab) with live pictures, type to filter.
@@ -462,8 +468,9 @@ A `criticality-shell-git` package with the `crit-shell` command; see the
 
 Build the plugin and install the shell with CMake (3.21+). You need Qt 6.5+
 (Quick, DBus, Wayland client), Quickshell 0.3+, PipeWire, wayland,
-libxkbcommon and libvterm 0.3 with their headers, wayland-scanner, Ninja
-and pkg-config, plus the fonts above. The helpers are optional: each
+libxkbcommon, libvterm 0.3 and KDE's KSyntaxHighlighting 6 (the text
+editor's colours) with their headers, wayland-scanner, Ninja and
+pkg-config, plus the fonts above. The helpers are optional: each
 feature that uses one says so in the [manual](docs/manual.md#other-distributions).
 
 ```bash

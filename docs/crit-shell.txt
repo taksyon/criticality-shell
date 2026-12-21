@@ -206,6 +206,12 @@ COMMANDS
     shiftlog wo <text>          hang a work order (! high, !! urgent)
     files toggle|close          the Fuel handling file manager
     files open [dir]            open it, on that directory
+    editor toggle|close         PROCEDURES, the text editor, in its window
+    editor open [path]          open it, on a folder (the tree's root) or
+                                a file
+    editor openAt <path> <line> open a file at a line (from 1)
+    editor bench [path]         for now the same as open
+    editor unsaved              paths with unsaved edits, one per line
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments <name>          qrread, qrmake, ruler, magnifier, archive,
                                 trim (the tool rack's later rows), or close

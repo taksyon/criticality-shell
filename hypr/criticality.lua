@@ -58,6 +58,7 @@ M.keys = {
     timer            = false,             -- the timer and stopwatch plate
     stopwatch        = false,
     terminal         = false,             -- the dashboard's terminal tray
+    editor           = false,             -- PROCEDURES, the text editor (its window)
     symbols          = "SUPER + SHIFT + Period",
     screenshot       = { "Print", "SUPER + SHIFT + ALT + S" },
     screenshotScreen = "SUPER + Print",

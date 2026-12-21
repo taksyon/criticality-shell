@@ -391,6 +391,41 @@ toggle | open [dir] | close`): two panes, places, drag to copy.
 |---|---|---|
 | `inShell` | `false` | Open folders in it wherever the shell opens one (drives, the spent fuel pool, the launcher's file search). `false`: `xdg-open`, the desktop's own file manager. |
 
+## editor
+
+PROCEDURES, the shell's text editor: a file tree, tabs, a vty along the
+bottom, syntax colours, language servers and formatters (`:edit` in the
+launcher, `criticality:editor`, or `crit-shell ipc call editor toggle |
+open [path] | openAt <path> <line> | close | unsaved`). See the
+[manual](manual.md#procedures-text-editor) for its keys and the built-in
+server and formatter tables. The vty follows `terminal.fontSize`,
+`terminal.shell` and `terminal.scrollback`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | `false` leaves it out: no launcher or rack entry, no EDIT key in Fuel handling, and the shortcut and IPC do nothing. |
+| `bench` | `true` | A slot on the assistant plate's free edge that slides the editor out beside it. |
+| `fontSize` | `13` | The code's size in px, before `appearance.fontScale`. The font is `appearance.font`. |
+| `tabWidth` | `4` | Columns to a tab stop and to an indent (1 to 16). |
+| `insertSpaces` | `true` | Indent with spaces; `false` with tabs. A file's own indentation wins with `detectIndent`. |
+| `detectIndent` | `true` | Follow the indentation a file already has (tabs or spaces, and how many). |
+| `wrap` | `false` | Wrap long lines at the edge. |
+| `lineNumbers` | `true` | Line numbers in the gutter. The fault marks show either way. |
+| `highlight` | `true` | Syntax colours (KDE's KSyntaxHighlighting definitions, coloured from the scheme). |
+| `maxFileMiB` | `4` | Files bigger than this many MiB aren't opened (1 to 64). |
+| `tree` | `true` | The file tree is out when the editor first opens; TREE and Ctrl+B change it after. |
+| `vty` | `false` | The vty is up when the editor first opens; VTY and F4 change it after. |
+| `hidden` | `false` | Dot files in the tree (Ctrl+H there flips it for now). |
+| `ignore` | `[".git", "node_modules", "result", ".direnv", "__pycache__"]` | Names left out of the tree. |
+| `directory` | `""` | The folder it opens on with nothing else to go on. Empty is the home directory; `~` works. |
+| `lsp` | `true` | Language servers. `false` edits every file without one. |
+| `servers` | `{}` | Language id to server command, over the built-in table: `{ "python": "pyright-langserver --stdio" }`. `""` turns a language's server off. Quotes group words; nothing is expanded. |
+| `formatters` | `{}` | Language id to formatter command, over the built-in table, with `{file}`, `{ext}`, `{dir}` and `{temp}` (a temporary copy of the text; without it the text goes on stdin). `""` turns one off. |
+| `formatOnSave` | `false` | Format each file before it is saved. |
+| `openText` | `false` | Text files opened from Fuel handling (Enter, a double click) and the launcher's file search go to the editor instead of `xdg-open`. |
+| `restore` | `true` | Reopen the last session's folder, files, tree and vty when it starts. |
+| `recovery` | `true` | Keep copies of unsaved edits in `$XDG_STATE_HOME/criticality/procedures`, so a crash or restart doesn't lose them; the file comes back with them and asks whether to keep them. |
+
 ## network
 
 NetworkManager's VPN profiles (WireGuard, OpenVPN and other VPN plugins,

@@ -24,6 +24,7 @@ import qs.components
 //   :displays             the displays window: arrangement, modes, scale
 //   :files :mimic         the file manager (Fuel handling), every workspace
 //                         at once
+//   :edit                 the text editor (Procedures)
 //   :log <text>           a note on today's page of the shift log; `:log`
 //                         alone opens the log
 //   :wo <text>            hang a work order (a leading ! is high, !! urgent)
@@ -91,6 +92,12 @@ Item {
             icon: "folder_open",
             detail: "Fuel handling: the shell's file manager",
             tool: "files"
+        },
+        {
+            name: "edit",
+            icon: "code",
+            detail: "Procedures: the text editor",
+            tool: "editor"
         },
         {
             name: "mimic",

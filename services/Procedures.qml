@@ -1,0 +1,245 @@
+// services/Procedures.qml
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Criticality
+import qs.config
+
+// PROCEDURES: the text editor (modules/editor). This holds what outlives
+// the editor's hosts: whether its window is open, which host holds the
+// editor (`seat`), the project folder the tree and the vty are on, the
+// language servers (one LanguagePool for every buffer) and the session
+// kept between runs.
+//
+// There is one editor, made the first time it is wanted (EditorDepot) and
+// kept until the shell ends: closing its window parks it, so the open
+// files, their undo, the tree and the vty's shell are all still there when
+// it comes back. Whichever host is showing it (the window, or the bench out
+// of the assistant plate) holds it as its `seat`.
+//
+// open() asks the editor for a file or a folder; show() does that in the
+// window. A folder becomes the project folder; a file outside the project
+// folder moves it to the file's own project (the nearest folder above it
+// with a .git, a flake.nix, ...).
+//   crit-shell ipc call editor toggle | open [path] | openAt <path> <line>
+//                              | close | bench [path] | unsaved
+Singleton {
+    id: proc
+
+    readonly property string home: Quickshell.env("HOME")
+    // the window is wanted
+    property bool windowOpen: false
+    // the editor has been wanted at all (it is made then, and kept)
+    property bool started: false
+    // the host item holding the editor, or null (parked)
+    property Item seat: null
+    // the window's own seat, while the window is up
+    property Item windowSeat: null
+    // the project folder: the tree's root and where the vty starts
+    property string root: ""
+    // written by the editor: how many buffers have unsaved edits, and
+    // [{path, modified}] for every open one
+    property int unsaved: 0
+    property var openFiles: []
+    // the editor is up and takes openRequested; until then requests wait
+    property bool paneReady: false
+    property var pending: []
+
+    readonly property alias servers: pool
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/criticality"
+    // where the buffers' recovery copies go ("" keeps none)
+    readonly property string backupDir: Config.editor.recovery ? stateDir + "/procedures" : ""
+    // markers of a project folder, nearest first
+    readonly property var markers: [".git", "flake.nix", "CMakeLists.txt", "Cargo.toml", "go.mod", "package.json", "pyproject.toml", "meson.build", "Makefile"]
+
+    // the editor opens this (0-based line, -1 for none)
+    signal openRequested(string path, int line, int column)
+
+    // "~/x" and file:// URLs to plain paths; no trailing slash
+    function expand(p: string): string {
+        p = (p ?? "").trim().replace(/^file:\/\//, "").replace(/^~(?=\/|$)/, home);
+        if (p.length > 1)
+            p = p.replace(/\/+$/, "");
+        return p;
+    }
+    function dirOf(p: string): string {
+        return p.slice(0, p.lastIndexOf("/")) || "/";
+    }
+    function inside(p: string, dir: string): bool {
+        return dir !== "" && (p === dir || p.startsWith(dir === "/" ? "/" : dir + "/"));
+    }
+    // with nothing else to go on: editor.directory, else home
+    function startDir(): string {
+        return expand(Config.editor.directory) || home;
+    }
+    // the path, shortened for a readout: ~ for home
+    function tilde(p: string): string {
+        return p === home ? "~" : p.startsWith(home + "/") ? "~" + p.slice(home.length) : p;
+    }
+
+    // a file to open in the editor rather than the desktop's app: a text
+    // file, with editor.openText on
+    function takes(path: string): bool {
+        if (!Config.editor.enabled || !Config.editor.openText)
+            return false;
+        const info = CodeFiles.probe(expand(path));
+        return info.exists === true && !info.dir && info.text === true;
+    }
+
+    // the window, with a file or folder in it if given
+    function show(path: string): void {
+        if (!Config.editor.enabled)
+            return;
+        started = true;
+        windowOpen = true;
+        if (windowSeat && seat !== windowSeat)
+            claim(windowSeat);
+        if (path)
+            open(path, -1, 0);
+    }
+    function toggle(): void {
+        if (windowOpen)
+            close();
+        else
+            show("");
+    }
+    function close(): void {
+        windowOpen = false;
+    }
+
+    // a file (at a line, 0-based) or a folder, in whichever host has the
+    // editor; it is made if need be
+    function open(path: string, line: int, column: int): void {
+        if (!Config.editor.enabled)
+            return;
+        started = true;
+        path = expand(path);
+        if (!path)
+            return;
+        if (!paneReady) {
+            pending = pending.concat([
+                {
+                    path: path,
+                    line: line ?? -1,
+                    column: column ?? 0
+                }
+            ]);
+            return;
+        }
+        const info = CodeFiles.probe(path);
+        if (info.dir)
+            root = path;
+        else if (!inside(path, root))
+            root = CodeFiles.projectRoot(path, markers) || dirOf(path);
+        openRequested(path, line ?? -1, column ?? 0);
+    }
+    // the requests made before the editor was up (EditorDepot, once it is)
+    function drain(): void {
+        const wait = pending;
+        pending = [];
+        for (const r of wait)
+            open(r.path, r.line, r.column);
+    }
+
+    // a host showing the editor takes it; letting go parks it
+    function claim(item: Item): void {
+        seat = item;
+    }
+    function release(item: Item): void {
+        if (seat === item)
+            seat = null;
+    }
+
+    // ---- language servers ------------------------------------------------
+    LanguagePool {
+        id: pool
+
+        enabled: Config.editor.lsp
+        servers: Config.editor.servers
+        formatters: Config.editor.formatters
+        fallbackRoot: proc.root
+    }
+    Binding {
+        target: CodeFiles
+        property: "maxBytes"
+        value: Math.max(1, Config.editor.maxFileMiB) * 1048576
+    }
+
+    // ---- the session: $XDG_STATE_HOME/criticality/procedures.json -----------
+    // {root, files: [{path, line, column}], active, tree, vty, treeWidth,
+    // vtyHeight, expanded: [...]}
+    property var keep: null
+
+    function session(): var {
+        try {
+            const t = sessionFile.text();
+            return t ? JSON.parse(t) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+    // the editor's state, written a second after the last change
+    function remember(state: var): void {
+        keep = state;
+        keepTimer.restart();
+    }
+
+    Timer {
+        id: keepTimer
+
+        interval: 1000
+        onTriggered: if (proc.keep)
+            sessionFile.setText(JSON.stringify(proc.keep, null, 1) + "\n")
+    }
+    FileView {
+        id: sessionFile
+
+        path: proc.stateDir + "/procedures.json"
+        blockLoading: true
+        printErrors: false
+    }
+
+    // ---- IPC and shortcuts -----------------------------------------------
+    IpcHandler {
+        target: "editor"
+
+        // the window, open or shut
+        function toggle(): void {
+            proc.toggle();
+        }
+        // the window, on a file or a folder if given
+        function open(path: string): void {
+            proc.show(path);
+        }
+        // the window, on a file at a line (1 is the first)
+        function openAt(path: string, line: int): void {
+            if (!Config.editor.enabled)
+                return;
+            proc.windowOpen = true;
+            if (proc.windowSeat && proc.seat !== proc.windowSeat)
+                proc.claim(proc.windowSeat);
+            proc.open(path, Math.max(0, line - 1), 0);
+        }
+        function close(): void {
+            proc.close();
+        }
+        // the bench out of the assistant plate (until it is built: the window)
+        function bench(path: string): void {
+            proc.show(path);
+        }
+        // the files with unsaved edits, one to a line
+        function unsaved(): string {
+            return proc.openFiles.filter(f => f.modified).map(f => f.path).join("\n");
+        }
+    }
+
+    GlobalShortcut {
+        appid: "criticality"
+        name: "editor"
+        description: "Show or hide the text editor (Procedures)"
+        onPressed: proc.toggle()
+    }
+}

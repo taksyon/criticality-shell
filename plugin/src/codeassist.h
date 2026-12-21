@@ -1,0 +1,174 @@
+// plugin/src/codeassist.h
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QTimer>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+#include "codedocument.h"
+#include "formatter.h"
+#include "languageclient.h"
+
+// One editor buffer's link to its language server and formatter.
+//
+// Give it the buffer's CodeDocument and the client LanguagePool picked for
+// it (`pool.revision, pool.clientFor(doc.languageId, doc.path)`), and the
+// formatter command for its language (pool.formatterFor). It holds the client
+// while it uses it, so the pool keeps the server running.
+//
+// The server sees the buffer as open (didOpen) once both are ready, and every
+// change as the full text 150 ms after the last edit (any request first sends
+// what is pending), each save (didSave), and the end (didClose: on a new
+// client or path, or when this goes). Files larger than the document's
+// highlightBytes are never sent.
+//
+// Its diagnostics are kept sorted by line, counted, and handed to the
+// document, which draws them. complete(), hover() and definition() answer
+// with signals; a newer request of the same kind cancels the older one, and a
+// completion or hover answer that arrives after the text has changed is
+// dropped (stale(kind) says so). format() uses the server when it can format
+// and falls back to the formatter command when it can't or answers with an
+// error (nil without its formatting setting); either way the result goes in
+// as one undo step with the cursor kept on its token.
+class CodeAssist : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+
+    Q_PROPERTY(CodeDocument *document READ document WRITE setDocument NOTIFY documentChanged)
+    Q_PROPERTY(LanguageClient *client READ client WRITE setClient NOTIFY clientChanged)
+    // the formatter command template for this language ("" none)
+    Q_PROPERTY(QString formatter READ formatter WRITE setFormatter NOTIFY formatterChanged)
+    // ms a format may take (the server's answer, or the formatter's run)
+    Q_PROPERTY(int formatTimeout READ formatTimeout WRITE setFormatTimeout NOTIFY formatTimeoutChanged)
+    // the buffer is open on a ready server
+    Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
+    // [{line, column, endLine, endColumn, severity, message, source, code}],
+    // sorted by position
+    Q_PROPERTY(QVariantList diagnostics READ diagnostics NOTIFY diagnosticsChanged)
+    Q_PROPERTY(int errors READ errors NOTIFY diagnosticsChanged)
+    Q_PROPERTY(int warnings READ warnings NOTIFY diagnosticsChanged)
+    // there is something to format with: a server that formats, or an
+    // installed formatter
+    Q_PROPERTY(bool canFormat READ canFormat NOTIFY canFormatChanged)
+    Q_PROPERTY(bool formatting READ formatting NOTIFY formattingChanged)
+
+public:
+    explicit CodeAssist(QObject *parent = nullptr);
+    ~CodeAssist() override;
+
+    CodeDocument *document() const { return m_document; }
+    void setDocument(CodeDocument *d);
+    LanguageClient *client() const { return m_client; }
+    void setClient(LanguageClient *c);
+    QString formatter() const { return m_formatterCommand; }
+    void setFormatter(const QString &v);
+    int formatTimeout() const { return m_formatter.timeout(); }
+    void setFormatTimeout(int v);
+    bool connected() const { return m_open; }
+    QVariantList diagnostics() const { return m_diagnostics; }
+    int errors() const { return m_errors; }
+    int warnings() const { return m_warnings; }
+    bool canFormat() const;
+    bool formatting() const { return m_formatting; }
+
+    // completions(pos, items, incomplete); items: [{label, detail, kind,
+    // insertText, filterText, sortText, documentation, edit: {line, column,
+    // endLine, endColumn, text} or null, extraEdits: [...]}], sorted
+    Q_INVOKABLE void complete(int pos);
+    // hovered(pos, text, markdown); text "" when there is nothing
+    Q_INVOKABLE void hover(int pos);
+    // located(path, line, column), or notFound()
+    Q_INVOKABLE void definition(int pos);
+    // formatted(ok, message, cursor): cursor is where the cursor at
+    // `cursor` went (-1 when nothing changed hands)
+    Q_INVOKABLE void format(int cursor = -1);
+    // puts a completion item in at pos (its edit, stretched over what was
+    // typed since; else over the word before pos): the new cursor
+    Q_INVOKABLE int accept(const QVariantMap &item, int pos);
+    // forget a completion or hover asked for (the popup closed)
+    Q_INVOKABLE void cancel();
+    // a character typed here opens completion (the server's trigger
+    // characters)
+    Q_INVOKABLE bool triggers(const QString &typed) const;
+
+Q_SIGNALS:
+    void documentChanged();
+    void clientChanged();
+    void formatterChanged();
+    void formatTimeoutChanged();
+    void connectedChanged();
+    void diagnosticsChanged();
+    void canFormatChanged();
+    void formattingChanged();
+
+    void completions(int pos, const QVariantList &items, bool incomplete);
+    void hovered(int pos, const QString &text, bool markdown);
+    void located(const QString &path, int line, int column);
+    void notFound();
+    void formatted(bool ok, const QString &message, int cursor);
+    // an answer came too late to use ("completion", "hover")
+    void stale(const QString &kind);
+
+private:
+    bool ready() const;
+    bool wanted() const;
+    void sync();
+    void openNow();
+    void closeNow();
+    void onChanged();
+    void flushChange();
+    void onSaved();
+    void onDiagnostics(const QString &path, const QVariantList &list);
+    void setDiagnostics(const QVariantList &list);
+    void clearDiagnostics();
+    void onClientGone();
+    QJsonObject position(int pos) const;
+    QJsonObject textDocumentId() const;
+    void formatExternal(int revision, int cursor, const QString &why);
+    void formatDone(bool ok, const QString &message, int cursor);
+    QString applyToText(const QJsonArray &edits) const;
+
+    static QVariantList toItems(const QJsonValue &result, bool *incomplete);
+    static QVariantMap toEdit(const QJsonObject &edit);
+    static QString hoverText(const QJsonValue &contents, bool *markdown);
+
+    QPointer<CodeDocument> m_document;
+    QPointer<LanguageClient> m_client;
+    QString m_formatterCommand;
+    bool m_formatterInstalled = false;
+    Formatter m_formatter;
+
+    bool m_open = false;
+    QString m_uri;
+    QString m_openPath;
+    int m_version = 0;
+    QTimer m_changeTimer;
+    bool m_changePending = false;
+
+    QVariantList m_diagnostics;
+    int m_errors = 0;
+    int m_warnings = 0;
+
+    int m_completeId = -1;
+    int m_completeSeq = 0;
+    int m_hoverId = -1;
+    int m_hoverSeq = 0;
+    int m_definitionId = -1;
+    int m_definitionSeq = 0;
+
+    bool m_formatting = false;
+    int m_formatSeq = 0;
+    int m_formatId = -1;   // the server's request
+    int m_formatJob = -1;  // the formatter's run
+    int m_formatRevision = -1;
+    int m_formatCursor = -1;
+    QTimer m_formatTimer;
+};

@@ -148,6 +148,8 @@ command -v fd >/dev/null && exec fd -i -F --max-results 400 --max-depth 8 --abso
     function openFile(path: string, folder: bool): void {
         if (folder)
             Files.openFolder(path.slice(0, path.lastIndexOf("/")) || "/");
+        else if (Procedures.takes(path))
+            Procedures.show(path);
         else
             Quickshell.execDetached(["xdg-open", path]);
     }

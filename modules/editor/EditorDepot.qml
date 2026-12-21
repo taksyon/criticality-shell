@@ -1,0 +1,45 @@
+// modules/editor/EditorDepot.qml
+import QtQuick
+import Quickshell
+import qs.config
+import qs.services
+
+// Where the one editor lives (shell.qml loads this the first time the
+// editor is wanted, and keeps it). It owns the EditorPane; whichever host
+// holds Procedures.seat shows it, by being its visual parent. With no seat
+// the pane has no parent and is drawn nowhere, but its buffers, undo
+// history, tree and vty go on as they were.
+Scope {
+    id: depot
+
+    EditorPane {
+        id: pane
+
+        parent: Procedures.seat
+        visible: !!Procedures.seat
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        keysOn: Procedures.seat?.keys ?? false
+    }
+
+    Connections {
+        target: Procedures
+
+        function onOpenRequested(path: string, line: int, column: int): void {
+            pane.open(path, line, column);
+        }
+        // a host took it: the keyboard follows
+        function onSeatChanged(): void {
+            if (Procedures.seat)
+                Qt.callLater(pane.focusEditor);
+        }
+    }
+
+    Component.onCompleted: {
+        pane.restore(Config.editor.restore ? Procedures.session() : null);
+        Procedures.paneReady = true;
+        Procedures.drain();
+        if (Procedures.seat)
+            Qt.callLater(pane.focusEditor);
+    }
+}

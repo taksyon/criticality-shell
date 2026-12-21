@@ -59,6 +59,7 @@ Singleton {
     readonly property alias colours: adapter.colours
     readonly property alias clock: adapter.clock
     readonly property alias files: adapter.files
+    readonly property alias editor: adapter.editor
 
     FileView {
         path: root.path
@@ -914,6 +915,59 @@ Singleton {
                 // the spent fuel pool, the launcher); false: xdg-open, the
                 // desktop's own file manager
                 property bool inShell: false
+            }
+
+            // PROCEDURES: the text editor (modules/editor), in a window of its
+            // own, with the file tree, a vty and language servers
+            property JsonObject editor: JsonObject {
+                // false: no editor at all (window, launcher and rack keys, IPC)
+                property bool enabled: true
+                // the slot on the assistant plate's free edge that slides the
+                // editor out beside it, the bench
+                property bool bench: true
+                // px of the code, before appearance.fontScale
+                property int fontSize: 13
+                // columns to a tab stop, and to a level of indentation
+                property int tabWidth: 4
+                // indent with spaces (unless the file says otherwise)
+                property bool insertSpaces: true
+                // follow the file's own indentation, tabs or spaces and how many
+                property bool detectIndent: true
+                // long lines wrap instead of running off to the right
+                property bool wrap: false
+                // the numbers down the gutter (faults are marked there anyway)
+                property bool lineNumbers: true
+                // syntax colours (KSyntaxHighlighting)
+                property bool highlight: true
+                // MiB: bigger files are not opened
+                property int maxFileMiB: 4
+                // the file tree is out, and the vty up, when the editor first
+                // opens (both are kept from one time to the next after that)
+                property bool tree: true
+                property bool vty: false
+                // dot files in the tree, and names left out of it
+                property bool hidden: false
+                property list<string> ignore: [".git", "node_modules", "result", ".direnv", "__pycache__"]
+                // the folder it opens on with nothing else to go on; "" is home.
+                // Takes a leading ~
+                property string directory: ""
+                // language servers: faults, completion, hover, go to definition
+                property bool lsp: true
+                // a language's server or formatter, by LSP language id, over the
+                // built-in ones: { "python": "pyright-langserver --stdio" }; ""
+                // turns one off. A formatter's command may hold {file} {ext}
+                // {dir} {temp}
+                property var servers: ({})
+                property var formatters: ({})
+                // format each file as it is saved
+                property bool formatOnSave: false
+                // text files opened from the file manager and the launcher go
+                // to the editor instead of xdg-open
+                property bool openText: false
+                // reopen the last session's folder and files
+                property bool restore: true
+                // copies of unsaved edits, offered back after a crash
+                property bool recovery: true
             }
 
             // the polkit authentication agent: the plate that asks for a

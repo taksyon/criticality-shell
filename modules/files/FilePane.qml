@@ -121,6 +121,19 @@ Item {
         else
             Files.open(r.path);
     }
+    // what is picked, in the text editor (Procedures): the files, or a
+    // folder as the editor's project
+    function edit(): void {
+        const files = rows.filter(r => !r.dir && picked.includes(r.path));
+        if (files.length > 0) {
+            Procedures.show("");
+            for (const r of files)
+                Procedures.open(r.path, -1, 0);
+        } else if (picked.length === 1)
+            Procedures.show(picked[0]);
+        else
+            Procedures.show(path);
+    }
     function toggle(p: string): void {
         const c = Object.assign({}, chosen);
         if (c[p])
@@ -249,6 +262,8 @@ Item {
             pathField.forceActiveFocus();
         else if (ctrl && k === Qt.Key_F)
             searchField.forceActiveFocus();
+        else if (ctrl && !shift && k === Qt.Key_E)
+            edit();
         else if (ctrl && shift && k === Qt.Key_T)
             Files.terminal(path);
         else if (ctrl && k === Qt.Key_T)

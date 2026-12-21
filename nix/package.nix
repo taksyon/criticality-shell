@@ -17,6 +17,7 @@
   wayland-scanner,
   libxkbcommon,
   libvterm-neovim,
+  kdePackages,
   quickshell,
   material-symbols,
   dejavu_fonts,
@@ -90,6 +91,9 @@ stdenv.mkDerivation (finalAttrs: {
     wayland
     # the terminal tray's screen (the pty and the drawing are the plugin's)
     libvterm-neovim
+    # the text editor's syntax colours (KSyntaxHighlighting's definitions,
+    # coloured by the plugin from the shell's scheme)
+    kdePackages.syntax-highlighting
   ];
 
   # the plugin is a library loaded by quickshell, not an app to wrap

@@ -20,7 +20,8 @@ import qs.modules.settings
 // Alt+Left/Right back and forward, Space to pick, Ctrl+A all, Ctrl+C/X/V,
 // F2 rename, Ctrl+Shift+N new folder, Delete to the trash, Shift+Delete
 // for good (held), Ctrl+H hidden files, Ctrl+G grid, Ctrl+L the path,
-// Ctrl+F or just typing to search.
+// Ctrl+F or just typing to search, Ctrl+E (or EDIT) the picked files in
+// the text editor (Procedures).
 // The TERMINAL docks under the directories (FilesTerminal.qml): F4, Ctrl+`
 // bring it up and put it away from anywhere in the window (Ctrl+T too,
 // from the panes); it follows the pane keys go to. Ctrl+Shift+T (or a middle click on a
@@ -219,13 +220,13 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
             }
-            // two rows of five: in one row of ten they ran over the title
+            // two rows of six: in one row of twelve they ran over the title
             Grid {
                 id: tools
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                columns: 5
+                columns: 6
                 spacing: Tokens.t(6)
 
                 SetButton {
@@ -259,6 +260,12 @@ Item {
                     glyph: "create_new_folder"
                     text: "FOLDER"
                     onClicked: root.ask("mkdir")
+                }
+                SetButton {
+                    glyph: "code"
+                    text: "EDIT"
+                    visible: Config.editor.enabled
+                    onClicked: root.here.edit()
                 }
                 SetButton {
                     glyph: "edit"

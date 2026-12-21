@@ -18,6 +18,18 @@
 #   SoundBoard    the panel sounds: WAV files mixed into one PipeWire stream
 #   KeyInfo       names for keysyms and Qt keys, for the key trace
 #   Terminal      a shell on a pty, drawn from libvterm's screen (the dashboard's tray)
+#   CodeFiles     the text editor's file probe, language detection and project roots
+#   CodeDocument  one editor buffer: file IO, editing helpers, find, recovery copies
+#   CodeHighlighter  KSyntaxHighlighting coloured from the scheme (internal to
+#                 CodeDocument)
+#   CodeGutter    the editor's line numbers, fault lamps and current line
+#   CodeMarks     the editor's find matches and fault squiggles, under the text
+#   LanguageClient  one language server process and the JSON-RPC to it
+#   LanguagePool  the editor's server and formatter tables, one server per project
+#   CodeAssist    one buffer's link to its server: sync, faults, completion,
+#                 hover, definition, formatting
+#   Formatter     runs an external formatter over a buffer's text
+#   (childprocess: the scrubbed environment and death signal they share)
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -46,6 +58,16 @@ qt_add_qml_module(criticality
         src/soundboard.h src/soundboard.cpp
         src/keyinfo.h src/keyinfo.cpp
         src/terminal.h src/terminal.cpp
+        src/codefiles.h src/codefiles.cpp
+        src/codehighlighter.h src/codehighlighter.cpp
+        src/codedocument.h src/codedocument.cpp
+        src/codegutter.h src/codegutter.cpp
+        src/codemarks.h src/codemarks.cpp
+        src/childprocess.h src/childprocess.cpp
+        src/languageclient.h src/languageclient.cpp
+        src/languagepool.h src/languagepool.cpp
+        src/formatter.h src/formatter.cpp
+        src/codeassist.h src/codeassist.cpp
 )
 
 find_package(PkgConfig REQUIRED)
@@ -53,6 +75,8 @@ pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
+# the text editor's syntax definitions and highlighter
+find_package(KF6SyntaxHighlighting 6.0 REQUIRED)
 
 # The on-screen keyboard's protocols (from wlroots; vendored, as no package
 # ships them)
@@ -68,7 +92,8 @@ target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus Qt6::WaylandClient
-    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM)
+    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM
+    KF6::SyntaxHighlighting)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
 endif()

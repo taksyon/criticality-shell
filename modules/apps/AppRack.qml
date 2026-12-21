@@ -44,6 +44,14 @@ QtObject {
             on: true
         },
         {
+            key: "editor",
+            icon: "code",
+            name: "PROCEDURES",
+            words: "editor text code procedures",
+            lamp: Colours.coolant,
+            on: Config.editor.enabled
+        },
+        {
             key: "term",
             icon: "terminal",
             name: "TERMINAL",

@@ -111,6 +111,10 @@ Singleton {
     }
 
     // ---- jobs ------------------------------------------------------------
+    // a job ended: its words, its command and its exit status (the editor
+    // follows its open files through renames and moves)
+    signal finished(string words, var cmd, int code)
+
     function run(words: string, cmd: var): void {
         queue = queue.concat([{
                 words: words,
@@ -181,8 +185,39 @@ Singleton {
             run("Deleting " + (paths.length === 1 ? base(paths[0]) : paths.length + " items"), ["rm", "-rf", "--", ...paths]);
     }
 
+    // a file: the editor, for a text file when editor.openText is on;
+    // otherwise (and for anything else) the desktop's own app
     function open(path: string): void {
-        Quickshell.execDetached(["xdg-open", path]);
+        if (Procedures.takes(path))
+            Procedures.show(path);
+        else
+            Quickshell.execDetached(["xdg-open", path]);
+    }
+    // a Material Symbols glyph for a file, from what its name ends in
+    // (FilePane's table; the editor's tree shares it)
+    function glyph(suffix: string, dir: bool, open: bool): string {
+        if (dir)
+            return open ? "folder_open" : "folder";
+        const s = suffix;
+        if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "avif", "heic", "ico"].includes(s))
+            return "image";
+        if (["mp4", "mkv", "webm", "mov", "avi", "m4v"].includes(s))
+            return "movie";
+        if (["mp3", "flac", "ogg", "opus", "wav", "m4a", "aac"].includes(s))
+            return "music_note";
+        if (["zip", "tar", "gz", "xz", "zst", "bz2", "7z", "rar", "tgz"].includes(s))
+            return "folder_zip";
+        if (["pdf", "epub", "djvu"].includes(s))
+            return "picture_as_pdf";
+        if (["nix", "qml", "js", "ts", "py", "c", "cpp", "h", "hpp", "rs", "go", "sh", "lua", "java", "json", "toml", "yaml", "yml", "html", "css", "xml", "cmake", "mjs"].includes(s))
+            return "code";
+        if (["txt", "md", "org", "rst", "log", "conf", "ini", "csv"].includes(s))
+            return "article";
+        if (["iso", "img", "qcow2"].includes(s))
+            return "album";
+        if (["desktop", "appimage", "exe"].includes(s))
+            return "terminal";
+        return "draft";
     }
     // the terminal the launcher uses (launcher.terminal), started in dir
     function terminal(dir: string): void {
@@ -204,6 +239,7 @@ Singleton {
         onExited: code => {
             if (code !== 0)
                 Toasts.show(job.words + " failed", jobErr.text.trim().split("\n").slice(-2).join(" · ") || "exit " + code, "error", "error", -1);
+            root.finished(job.words, job.command, code);
             root.busy = "";
             root.next();
         }

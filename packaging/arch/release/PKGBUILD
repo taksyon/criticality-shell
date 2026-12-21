@@ -21,7 +21,7 @@ license=('GPL-3.0-only')
 depends=(
   'quickshell>=0.3'
   'qt6-base' 'qt6-declarative' 'qt6-wayland'
-  'pipewire' 'libxkbcommon' 'wayland' 'libvterm'
+  'pipewire' 'libxkbcommon' 'wayland' 'libvterm' 'syntax-highlighting'
   # the shell's faces: Hack Nerd Font Propo, DejaVu Sans, Material Symbols Sharp
   'ttf-hack-nerd' 'ttf-dejavu' 'ttf-material-symbols-variable'
   # what the shell runs in the ordinary course of things

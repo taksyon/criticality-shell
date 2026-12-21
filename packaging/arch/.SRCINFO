@@ -19,6 +19,7 @@ pkgbase = criticality-shell-git
 	depends = libxkbcommon
 	depends = wayland
 	depends = libvterm
+	depends = syntax-highlighting
 	depends = ttf-hack-nerd
 	depends = ttf-dejavu
 	depends = ttf-material-symbols-variable

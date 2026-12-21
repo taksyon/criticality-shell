@@ -432,6 +432,36 @@
     "files": {
         "inShell": false
     },
+    "editor": {
+        "enabled": true,
+        "bench": true,
+        "fontSize": 13,
+        "tabWidth": 4,
+        "insertSpaces": true,
+        "detectIndent": true,
+        "wrap": false,
+        "lineNumbers": true,
+        "highlight": true,
+        "maxFileMiB": 4,
+        "tree": true,
+        "vty": false,
+        "hidden": false,
+        "ignore": [
+            ".git",
+            "node_modules",
+            "result",
+            ".direnv",
+            "__pycache__"
+        ],
+        "directory": "",
+        "lsp": true,
+        "servers": {},
+        "formatters": {},
+        "formatOnSave": false,
+        "openText": false,
+        "restore": true,
+        "recovery": true
+    },
     "polkit": {
         "enabled": true
     },

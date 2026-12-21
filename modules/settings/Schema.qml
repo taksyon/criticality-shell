@@ -919,6 +919,69 @@ QtObject {
             ]
         },
         {
+            id: "editor",
+            title: "Procedures",
+            icon: "code",
+            pages: [
+                {
+                    title: "Text editor",
+                    groups: [
+                        {
+                            title: "Procedures",
+                            fields: [
+                                sw("editor.enabled", true, "Text editor", "PROCEDURES: a text editor with syntax colours, language servers and formatters, the file tree down its left and a vty along its bottom. From the launcher (:edit), the apparatus rack, Fuel handling's EDIT key or crit-shell ipc call editor."),
+                                ck("editor.bench", true, "Bench slot", "The slot on the assistant plate's free edge that slides the editor out beside it."),
+                                tx("editor.directory", "", "Opens on", "The folder it opens on with nothing else to go on. Empty: the home directory. Takes a leading ~.", "home"),
+                                ck("editor.restore", true, "Reopen the last session", "The folder, the open files and where you were in each, and whether the tree and the vty were out."),
+                                ck("editor.recovery", true, "Recovery copies", "Unsaved edits are copied aside two seconds after you stop typing, and offered back when the file is next opened after a crash."),
+                                ck("editor.openText", false, "Open text files here", "Text files opened from Fuel handling (Enter) and from the launcher's file results go to the editor instead of the desktop's own app.")
+                            ]
+                        },
+                        {
+                            title: "Text",
+                            fields: [
+                                sp("editor.fontSize", 13, "Font size", "Of the code, before the text size setting.", 8, 32, 1, "px"),
+                                sp("editor.tabWidth", 4, "Tab width", "Columns to a tab stop, and to a level of indentation.", 1, 16, 1, ""),
+                                ck("editor.insertSpaces", true, "Indent with spaces", "Off: with tabs. A file's own indentation wins while the next is on."),
+                                ck("editor.detectIndent", true, "Follow the file's indentation", "Tabs or spaces, and how many, as the file already does it."),
+                                ck("editor.wrap", false, "Wrap long lines", "Off: they run off to the right, and the view scrolls sideways."),
+                                ck("editor.lineNumbers", true, "Line numbers", "Down the gutter. Faults are marked there either way."),
+                                ck("editor.highlight", true, "Syntax colours", "From KSyntaxHighlighting's definitions, in the scheme's display colours. Never for files over 1 MiB."),
+                                sp("editor.maxFileMiB", 4, "Largest file", "Bigger files are not opened.", 1, 64, 1, "MiB")
+                            ]
+                        },
+                        {
+                            title: "File tree and vty",
+                            fields: [
+                                ck("editor.tree", true, "Tree out at first", "The file tree is out when the editor first opens; after that it stays as you left it."),
+                                ck("editor.vty", false, "Vty up at first", "The vty (a shell in the folder) is up when the editor first opens; after that it stays as you left it."),
+                                ck("editor.hidden", false, "Dot files", "Show names starting with a dot in the tree (Ctrl+H there)."),
+                                ls("editor.ignore", [".git", "node_modules", "result", ".direnv", "__pycache__"], "Left out of the tree", "Names never shown in the tree, nor read.", {
+                                    ordered: false,
+                                    hint: "a file or folder name"
+                                })
+                            ]
+                        },
+                        {
+                            title: "Language servers and formatters",
+                            fields: [
+                                ck("editor.lsp", true, "Language servers", "Faults, completion, hover and go to definition from the language's server, where one is installed (nil, clangd, qmlls, ...). Missing servers are skipped quietly."),
+                                f("map", "editor.servers", ({}), "Servers", "A language's server, by LSP language id (nix, cpp, python, ...), over the built-in table: the command, split like a shell would without expansions. Empty turns that language's server off.", {
+                                    keyLabel: "Language",
+                                    valueLabel: "Command"
+                                }),
+                                f("map", "editor.formatters", ({}), "Formatters", "A language's formatter, over the built-in table: the command reads the text on its input and prints it formatted, or names it with {temp} (a copy in a temporary file). {file}, {ext} and {dir} are the file's path, ending and folder. Empty turns one off.", {
+                                    keyLabel: "Language",
+                                    valueLabel: "Command"
+                                }),
+                                ck("editor.formatOnSave", false, "Format on save", "Format each file just before it is saved, with its server or formatter.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             id: "lock",
             title: "Lock and session",
             icon: "lock",

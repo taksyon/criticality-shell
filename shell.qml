@@ -22,6 +22,7 @@ import qs.modules.osk
 import qs.modules.plantroom
 import qs.modules.displays
 import qs.modules.files
+import qs.modules.editor
 import qs.modules.mimic
 import qs.modules.shiftlog
 import qs.modules.tools
@@ -245,6 +246,20 @@ ShellRoot {
         active: Files.windowOpen
 
         FilesWindow {}
+    }
+
+    // the text editor: made the first time it is wanted and kept (its
+    // files and its vty with it), and its window
+    LazyLoader {
+        active: Procedures.started
+
+        EditorDepot {}
+    }
+
+    LazyLoader {
+        active: Procedures.windowOpen && Config.editor.enabled
+
+        EditorWindow {}
     }
 
     // every workspace at once (Super+Tab)

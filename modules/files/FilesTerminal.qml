@@ -11,7 +11,8 @@ import qs.modules.dashboard
 // the active pane is in, and it follows that pane about (a cd typed for
 // you) whenever the shell is at its prompt; a program running in it is
 // left alone. Drag the bar along its top to size it. The shell only lives
-// while the dock is up: closing it, or the shell exiting, hangs it up.
+// while the dock is up: closing it, or the shell exiting, hangs it up;
+// with keepAlive (the editor's vty) it lives on, down, once it has been up.
 Item {
     id: root
 
@@ -23,6 +24,10 @@ Item {
     property real dockHeight: Tokens.t(260)
     // the most it may take of the room it sits in
     property real maxHeight: Tokens.t(600)
+    // the shell kept, not hung up, while the dock is down
+    property bool keepAlive: false
+    // it has been up (a kept shell starts then, not before)
+    property bool started: false
 
     readonly property real minHeight: Tokens.t(120)
     readonly property real upHeight: Math.max(minHeight, Math.min(dockHeight, maxHeight))
@@ -46,12 +51,15 @@ Item {
     onOpenChanged: {
         Sounds.play(open ? "lift" : "dismiss");
         if (open) {
+            started = true;
             // reopened mid-slide: the old tray is reused, its shell may have exited
             if (tray.item && !tray.item.running)
                 tray.item.start();
             Qt.callLater(root.grabKeys);
         }
     }
+    Component.onCompleted: if (open)
+        started = true
     onDirectoryChanged: if (open)
         tray.item?.cd(directory)
 
@@ -91,7 +99,8 @@ Item {
         }
     }
 
-    // loaded only while up (or sliding down): no shell behind a closed dock
+    // loaded only while up (or sliding down): no shell behind a closed
+    // dock, unless it is kept
     Loader {
         id: tray
 
@@ -100,7 +109,7 @@ Item {
         // the full height even while sliding, so the shell isn't resized
         // on the way
         height: root.upHeight - bar.height
-        active: root.open || root.height > 0
+        active: root.open || root.height > 0 || (root.keepAlive && root.started)
 
         sourceComponent: TerminalTray {
             fill: true
