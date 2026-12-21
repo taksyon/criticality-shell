@@ -513,6 +513,9 @@ Singleton {
                 // how far the fingers go sideways, in touchpad units, to
                 // move one workspace along the line
                 property real swipeDistance: 110
+                // how far the fingers go up, in touchpad units, to draw it
+                // all the way out of the screen
+                property real riseDistance: 80
             }
 
             // the control panel out of the bottom frame, near the right corner

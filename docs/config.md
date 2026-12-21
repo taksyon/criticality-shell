@@ -327,7 +327,8 @@ key.
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves the fuel map shut, whatever asks for it. |
-| `swipeDistance` | `110` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. (All the way out of the screen is 160 units up.) |
+| `swipeDistance` | `110` | How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller runs further for the same swipe. |
+| `riseDistance` | `80` | How far the fingers go up, in touchpad units, to draw the map all the way out of the screen. Smaller opens it with a shorter swipe; past half of it, letting go goes to the card picked. |
 
 ## drives
 

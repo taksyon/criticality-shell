@@ -2332,8 +2332,8 @@ The swipe comes from Hyprland, which writes it to
 while the fingers are down and `<id> done <x> <y>` when they lift (`x` and
 `y` the travel since they landed, left and up negative; a new `<id>` for
 each swipe). `fuelmap.swipeDistance` is how far a workspace is across, and
-160 units up is all the way out (without `<y>`, it's all the way out at
-once). In a Lua config:
+`fuelmap.riseDistance` (80 units) up is all the way out (without `<y>`,
+it's all the way out at once). In a Lua config:
 
 ```lua
 local file, x, y, id, n = os.getenv("XDG_RUNTIME_DIR") .. "/criticality-fuelmap", 0, 0, "", 0

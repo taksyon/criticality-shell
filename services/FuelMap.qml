@@ -15,7 +15,7 @@ import qs.config
 // <live|done> <x> <y>": the gesture's own id, whether the fingers are
 // still down, and how far they have gone across and up since it began
 // (touchpad units, right and down positive). The map follows the fingers
-// out of the screen (`rise`, all the way out `riseDistance` up) and back
+// out of the screen (`rise`, all the way out fuelmap.riseDistance up) and back
 // in; across, they run along the line (fuelmap.swipeDistance a workspace;
 // left for the next, as the three-finger swipe goes). Letting go zooms
 // into the workspace picked, or, with the fingers brought most of the way
@@ -40,7 +40,7 @@ Singleton {
     // how far out of the screen the fingers have drawn it: 0 the screen
     // itself .. 1 the line (a swipe that says nothing of up: all the way)
     property real rise: 1
-    readonly property real riseDistance: 160
+    readonly property real riseDistance: Math.max(30, Config.fuelmap.riseDistance)
     // letting go now would go to the card picked (not back to where you
     // were): past half way up, or short of it on a quick flick up, and
     // not on a quick flick down short of the top

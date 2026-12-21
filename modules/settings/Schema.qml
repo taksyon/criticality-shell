@@ -862,7 +862,8 @@ QtObject {
                             title: "Fuel map",
                             fields: [
                                 sw("fuelmap.enabled", true, "Fuel map", "The line of workspaces, drawn out of the screen by a four-finger swipe up: swipe on sideways to pick one and let go to go there, or bring the fingers back down to change nothing."),
-                                sp("fuelmap.swipeDistance", 110, "Swipe per workspace", "How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller is quicker.", 30, 400, 10, "")
+                                sp("fuelmap.swipeDistance", 110, "Swipe per workspace", "How far the fingers go sideways, in touchpad units, to move one workspace along the line. Smaller is quicker.", 30, 400, 10, ""),
+                                sp("fuelmap.riseDistance", 80, "Swipe up to open", "How far the fingers go up, in touchpad units, to draw the map all the way out of the screen. Smaller opens it with a shorter swipe.", 30, 240, 10, "")
                             ]
                         }
                     ]
