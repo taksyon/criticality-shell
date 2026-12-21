@@ -268,12 +268,17 @@ function M.setup(opts)
         center = true,
     })
     -- The darkroom (the screenshot preview and its retouching desk, title
-    -- "Exposure") is a plate with its own edge: its window border is
-    -- see-through, so no second frame is drawn round it (the border's
-    -- width is kept, so it doesn't jump as it opens).
+    -- "Exposure") is plates on a see-through window: its border is
+    -- see-through, focused or not (two colours: one alone sets only the
+    -- focused border), so no second frame is drawn round it (the border's
+    -- width is kept, so it doesn't jump as it opens), and nothing is
+    -- blurred, shadowed or dimmed behind the empty room round the plates.
     hl.window_rule({
         match = { class = "^(org\\.quickshell)$", title = "^(Exposure)$" },
-        border_color = "rgba(00000000)",
+        border_color = "rgba(00000000) rgba(00000000)",
+        no_blur = true,
+        no_shadow = true,
+        no_dim = true,
     })
 
     if opts.autostart ~= false then

@@ -293,7 +293,11 @@ Scope {
 
             screen: root.screen
             title: "Exposure"
-            color: Colours.crust
+            // see-through round the plates in every scheme: the window has
+            // room for both trays from the start, which would otherwise
+            // stand as a slab of the scheme's crust round the shot
+            // (criticality.lua leaves its border and blur off too)
+            color: "transparent"
 
             readonly property real dpr: screen?.devicePixelRatio || 1
             // the screen's room, which the shot is fitted to
