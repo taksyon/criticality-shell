@@ -27,11 +27,16 @@ import "Highlight.js" as Highlight
 // Escape refuses.
 //
 // Under the conversation, a row of keys: attach a file (a small file list
-// on the plate), slash commands, the model and effort, the permission
-// mode, and dictation. Ctrl+V pastes a picture or copied files off the
-// clipboard as attachments (words as words). The header has the past
-// conversations, a new one, and the lock. Lists (files, commands, models,
-// history) are shown in the conversation's place: `sheet`.
+// on the plate), slash commands, the agents Claude has set going, the
+// model, effort and ultracode, the permission mode, and dictation. Ctrl+V
+// pastes a picture or copied files off the clipboard as attachments (words
+// as words). The header has the past conversations, a new one, and the
+// lock. Lists (files, commands, agents, models, history) are shown in the
+// conversation's place: `sheet`.
+//
+// A reply finished on the other tab lights that tab's lamp orange until it
+// is looked at; a reply is looked at once the plate is out on its tab with
+// no list over it (`sees`).
 Item {
     id: root
 
@@ -73,11 +78,26 @@ Item {
     property string tab: "chat"
     readonly property var talk: Assistant.channel(tab)
     readonly property bool ready: Assistant.installed && Assistant.signedIn
-    // a list in the conversation's place: "" | history | commands | model | files
+    // a list in the conversation's place: "" | history | commands | agents
+    // | model | files
     property string sheet: ""
     onTabChanged: sheet = ""
     onIsOpenChanged: if (!isOpen)
         sheet = ""
+    // this tab's reply is on show: it is no longer new (cleared after
+    // this binding has settled, not inside it)
+    readonly property bool sees: root.isOpen && root.sheet === "" && root.talk.unseen
+    onSeesChanged: if (sees)
+        Qt.callLater(root.seen)
+
+    function seen(): void {
+        if (root.sees)
+            root.talk.unseen = false;
+    }
+    // now, for the agents' running times, ticking while they are shown
+    property double now: Date.now()
+    // ultracode asked for on the code tab, and not refused by the CLI
+    readonly property bool ultraOn: root.tab === "code" && root.talk.ultracode && Assistant.ultracodeAvailable !== 0
     // the file list's directory, and what is in it (directories end in /)
     property string browseDir: ""
     property var browseList: []
@@ -86,7 +106,81 @@ Item {
         sheet = sheet === name ? "" : name;
         if (sheet === "files")
             browse(browseDir || root.talk.directory);
+        if (sheet === "model" && tab === "code")
+            Assistant.checkUltracode();
+        now = Date.now();
         engage();
+    }
+
+    Timer {
+        running: root.sheet === "agents" && root.talk.agentsRunning > 0
+        interval: 1000
+        repeat: true
+        onTriggered: root.now = Date.now()
+    }
+
+    // a time taken, as m:ss (h:mm:ss past the hour)
+    function clock(ms: real): string {
+        const t = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(t / 3600);
+        const m = Math.floor(t / 60) % 60;
+        const sec = String(t % 60).padStart(2, "0");
+        return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + sec : m + ":" + sec;
+    }
+
+    // the agents list: those at work, then those finished, latest first
+    function agentRows(list: var): var {
+        const at = list.filter(a => a.status === "run");
+        const done = list.filter(a => a.status !== "run").reverse();
+        let rows = [];
+        if (at.length > 0)
+            rows = rows.concat([
+                {
+                    head: true,
+                    label: "AT WORK"
+                }
+            ], at.map(a => root.agentRow(a)));
+        if (done.length > 0)
+            rows = rows.concat([
+                {
+                    head: true,
+                    label: "FINISHED"
+                }
+            ], done.map(a => root.agentRow(a)));
+        return rows;
+    }
+
+    // an agent as a row of the agents list
+    // (a running one's time ticks in the row itself, from `since`: the
+    // list stays as it is from one second to the next)
+    function agentRow(a: var): var {
+        const took = a.status === "run" ? -1 : a.took >= 0 ? a.took : a.ended > 0 ? a.ended - a.started : -1;
+        const word = ({
+                run: "RUNNING",
+                done: "DONE",
+                failed: "FAILED",
+                stopped: "STOPPED",
+                ended: "ENDED"
+            })[a.status] ?? a.status.toUpperCase();
+        const said = [a.type + (a.kind === "workflow" ? " workflow" : "") + (a.background ? " · background" : "") + (a.depth > 1 ? " · nested" : "")];
+        if (a.model !== "")
+            said.push(a.model.replace(/^claude-/, ""));
+        if (a.tools >= 0)
+            said.push(a.tools + (a.tools === 1 ? " tool" : " tools"));
+        if (a.tokens >= 0)
+            said.push((a.tokens >= 1000 ? (a.tokens / 1000).toFixed(1) + "k" : a.tokens) + " tokens");
+        if (a.status === "run" && a.last !== "")
+            said.push(a.last + (a.doing !== "" ? ": " + a.doing : ""));
+        else if (a.status !== "run" && a.summary !== "")
+            said.push(a.summary.replace(/\s+/g, " "));
+        return {
+            label: a.description || a.type || "agent",
+            detail: word + (took >= 0 ? " " + root.clock(took) : ""),
+            since: a.status === "run" ? a.started : 0,
+            note: said.filter(t => t.trim() !== "").join(" · "),
+            icon: a.kind === "workflow" ? "account_tree" : a.background ? "schedule" : "smart_toy",
+            lit: a.status === "run"
+        };
     }
 
     function browse(dir: string): void {
@@ -170,14 +264,18 @@ Item {
     }
 
     // A list shown in the conversation's place: a title, a key to put it
-    // away, and rows to pick from. items: [{head, label, detail, icon, lit}]
-    // (`head`: a heading, not a choice).
+    // away, and rows to pick from. items: [{head, label, detail, note,
+    // since, icon, lit}] (`head`: a heading, not a choice; `note`: a
+    // second, smaller line under the label; `since`: epoch ms, the time
+    // from then ticking after the detail). Not `pickable`: rows only to
+    // read, with no pointer over them.
     component Sheet: Item {
         id: sheetRoot
 
         property string title
         property var items: []
         property bool removable: false
+        property bool pickable: true
         property string empty: ""
         signal picked(int index)
         signal removed(int index)
@@ -235,9 +333,11 @@ Item {
                         required property var modelData
                         required property int index
                         readonly property bool head: !!modelData.head
+                        readonly property string note: String(modelData.note ?? "")
+                        readonly property real noteH: line.note !== "" ? noteLine.implicitHeight + Tokens.s(2) : 0
 
                         width: sheetRows.width
-                        height: head ? Tokens.s(30) : Math.max(Tokens.s(34), name.implicitHeight + Tokens.s(12))
+                        height: head ? Tokens.s(30) : Math.max(Tokens.s(34), name.implicitHeight + line.noteH + Tokens.s(12))
 
                         Rectangle {
                             anchors.fill: parent
@@ -269,7 +369,7 @@ Item {
                             x: line.head ? 0 : glyph.visible ? Tokens.s(32) : Tokens.s(10)
                             width: Math.max(0, more.x - x - Tokens.s(8))
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: line.head ? Tokens.s(4) : 0
+                            anchors.verticalCenterOffset: line.head ? Tokens.s(4) : -line.noteH / 2
                             text: line.modelData.label ?? ""
                             elide: Text.ElideRight
                             label: line.head
@@ -277,11 +377,23 @@ Item {
                             font.pixelSize: line.head ? Tokens.font.tiny : Tokens.font.small
                         }
                         Txt {
+                            id: noteLine
+
+                            visible: line.note !== "" && !line.head
+                            x: name.x
+                            y: name.y + name.height + Tokens.s(2)
+                            width: Math.max(0, parent.width - x - Tokens.s(8))
+                            text: line.note
+                            elide: Text.ElideRight
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
                             id: more
 
                             x: parent.width - width - (drop.visible ? drop.width + Tokens.s(14) : Tokens.s(8))
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: line.modelData.detail ?? ""
+                            anchors.verticalCenter: name.verticalCenter
+                            text: (line.modelData.detail ?? "") + (line.modelData.since > 0 ? " " + root.clock(root.now - line.modelData.since) : "")
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny
@@ -290,7 +402,7 @@ Item {
                             id: lineArea
 
                             anchors.fill: parent
-                            enabled: !line.head
+                            enabled: !line.head && sheetRoot.pickable
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -617,9 +729,11 @@ Item {
                             iconSize: 14
                             fontSize: Tokens.font.tiny
                             latch: true
-                            // its lamp runs while it works, on either tab
+                            // its lamp runs while it works, on either tab, and
+                            // is orange on the other with a reply not yet read
                             led: true
                             lit: root.tab === modelData.key
+                            ledLit: its.ask !== null || its.busy || its.unseen
                             lamp: its.ask !== null ? Colours.accent : its.busy ? Colours.hazard : Colours.peach
                             onClicked: {
                                 root.tab = modelData.key;
@@ -994,6 +1108,18 @@ Item {
                             root.sheet = "";
                         }
                     }
+                    // the agents Claude has set going: those at work first
+                    Sheet {
+                        id: agentSheet
+
+                        readonly property var choices: root.agentRows(root.talk.agents)
+
+                        visible: root.sheet === "agents"
+                        title: "AGENTS · THIS CONVERSATION"
+                        empty: "NO AGENTS SET GOING YET"
+                        pickable: false
+                        items: agentSheet.choices
+                    }
                     Sheet {
                         id: modelSheet
 
@@ -1016,17 +1142,50 @@ Item {
                                     label: e === "" ? "default" : e,
                                     lit: root.talk.effort === e,
                                     effort: e
-                                })))
+                                })), [
+                            {
+                                head: true,
+                                label: "ULTRACODE"
+                            }
+                        ], root.tab === "code" ? [
+                            {
+                                label: "off",
+                                lit: !root.ultraOn,
+                                ultra: false
+                            },
+                            {
+                                label: "on",
+                                detail: Assistant.ultracodeAvailable !== 0 ? "workflows of subagents" : root.talk.ultracode ? "asked for, not to be had here" : "not to be had here",
+                                lit: root.ultraOn,
+                                ultra: true
+                            }
+                        ] : [
+                            {
+                                label: "off",
+                                detail: "on the claude code tab only",
+                                lit: true,
+                                ultra: false
+                            }
+                        ])
 
                         visible: root.sheet === "model"
-                        title: "MODEL AND EFFORT"
+                        title: "MODEL, EFFORT AND ULTRACODE"
                         items: modelSheet.choices
                         onPicked: index => {
                             const it = modelSheet.choices[index];
-                            if (it.model !== undefined)
+                            if (it.ultra !== undefined) {
+                                // (the code tab's alone: the other has no tools)
+                                if (root.tab === "code" && (!it.ultra || Assistant.ultracodeAvailable !== 0))
+                                    root.talk.setUltracode(it.ultra);
+                                return;
+                            }
+                            if (it.model !== undefined) {
                                 root.talk.pickModel = it.model;
-                            else
+                                if (root.tab === "code")
+                                    Assistant.checkUltracode();
+                            } else {
                                 root.talk.effort = it.effort;
+                            }
                             Assistant.save();
                         }
                     }
@@ -1156,17 +1315,17 @@ Item {
                             id: busyLamp
 
                             anchors.verticalCenter: parent.verticalCenter
-                            blink: root.talk.busy || Assistant.dictating !== ""
-                            color: Assistant.dictating === "rec" ? Colours.accent : Assistant.dictating === "work" ? Colours.hazard : !root.talk.busy ? Colours.surface2 : root.talk.ask !== null ? Colours.accent : Colours.hazard
+                            blink: root.talk.busy || root.talk.lingering || Assistant.dictating !== ""
+                            color: Assistant.dictating === "rec" ? Colours.accent : Assistant.dictating === "work" ? Colours.hazard : !root.talk.busy && !root.talk.lingering ? Colours.surface2 : root.talk.ask !== null ? Colours.accent : Colours.hazard
                         }
                         Txt {
                             x: busyLamp.width + Tokens.s(8)
                             width: Math.max(0, hint.x - x - Tokens.s(8))
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
-                            text: Assistant.dictating === "rec" ? "LISTENING · THE MIC KEY STOPS" : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.busy ? root.talk.status : root.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
+                            text: Assistant.dictating === "rec" ? "LISTENING · THE MIC KEY STOPS" : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.busy ? root.talk.status : root.talk.lingering ? (root.talk.ask !== null ? "WAITING FOR LEAVE" : root.talk.agentsRunning > 0 ? "AGENTS AT WORK · NEXT MESSAGE WHEN THEY ARE DONE" : "BACKGROUND TASKS AT WORK · NEXT MESSAGE WHEN THEY ARE DONE") : root.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
                             label: true
-                            color: root.talk.busy || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
+                            color: root.talk.busy || root.talk.lingering || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
                             font.pixelSize: Tokens.font.tiny
                         }
                         Txt {
@@ -1174,7 +1333,7 @@ Item {
 
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.talk.busy ? "^C STOP" : "↵ SEND · ⇧↵ LINE"
+                            text: root.talk.busy || root.talk.lingering ? "^C STOP" : "↵ SEND · ⇧↵ LINE"
                             label: true
                             color: Colours.surface2
                             font.pixelSize: Tokens.font.tiny
@@ -1246,7 +1405,7 @@ Item {
                         }
                     }
 
-                    // attach · commands · model and effort · mode · dictate
+                    // attach · commands · agents · model and effort · mode · dictate
                     Row {
                         id: bank
 
@@ -1279,11 +1438,42 @@ Item {
                             lamp: Colours.peach
                             onClicked: root.toggleSheet("commands")
                         }
+                        // the agents Claude has set going (Claude Code's), and
+                        // how many are at work
                         Key {
-                            width: Math.max(0, bank.width - bank.small * 3 - modeKey.width - bank.spacing * 4)
+                            id: agentKey
+
+                            // (as wide with a count as without: the model
+                            // key beside it doesn't jump)
+                            width: Math.max(agentKey.implicitWidth, Math.ceil(agentsWide.implicitWidth) + Tokens.s(16))
                             height: Tokens.s(30)
                             cut: Tokens.s(4)
-                            text: (root.talk.model || "MODEL") + (root.talk.effort ? " · " + root.talk.effort : "")
+                            text: root.talk.agentsRunning > 0 ? "AGENTS " + root.talk.agentsRunning : "AGENTS"
+                            fontSize: Tokens.font.tiny
+                            enabled: root.tab === "code"
+                            latch: true
+                            led: root.tab === "code"
+                            ledLit: root.talk.agentsRunning > 0
+                            lit: root.sheet === "agents"
+                            lamp: root.sheet === "agents" ? Colours.peach : Colours.hazard
+                            onClicked: root.toggleSheet("agents")
+
+                            Txt {
+                                id: agentsWide
+
+                                visible: false
+                                text: "AGENTS 99"
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                            }
+                        }
+                        Key {
+                            width: Math.max(0, bank.width - bank.small * 3 - agentKey.width - modeKey.width - bank.spacing * 5)
+                            height: Tokens.s(30)
+                            cut: Tokens.s(4)
+                            // (ULTRA first, where it can't be cut short)
+                            text: (root.ultraOn ? "ULTRA · " : "") + (root.talk.model || "MODEL") + (root.talk.effort ? " · " + root.talk.effort : "")
                             fontSize: Tokens.font.tiny
                             latch: true
                             lit: root.sheet === "model"
@@ -1442,16 +1632,20 @@ Item {
                         Key {
                             id: sendKey
 
+                            // (after the reply, while agents work on in the
+                            // background, it stops them)
+                            readonly property bool stops: root.talk.busy || root.talk.lingering
+
                             anchors.bottom: parent.bottom
                             width: Tokens.s(44)
                             height: Tokens.s(40)
-                            icon: root.talk.busy ? "stop" : "arrow_upward"
+                            icon: sendKey.stops ? "stop" : "arrow_upward"
                             iconSize: 18
-                            lit: root.talk.busy
+                            lit: sendKey.stops
                             lamp: Colours.accent
-                            enabled: root.talk.busy || (root.ready && (entry.text.trim() !== "" || root.talk.attachments.length > 0))
+                            enabled: sendKey.stops || (root.ready && (entry.text.trim() !== "" || root.talk.attachments.length > 0))
                             onClicked: {
-                                if (root.talk.busy)
+                                if (sendKey.stops)
                                     root.talk.stop();
                                 else
                                     root.send();
@@ -1464,8 +1658,10 @@ Item {
         }
     }
 
-    // the slot in the right frame that brings it out: lit while a reply is
-    // coming, flashing while leave is asked
+    // the slot in the right frame that brings it out: lit teal while a
+    // reply is coming (or agents work on), flashing while leave is asked,
+    // and orange while the plate is out or a finished reply waits to be
+    // read, steadily (dark too)
     FrameSlot {
         id: handle
 
@@ -1474,14 +1670,16 @@ Item {
         thickness: root.thickness
         // (the service bay has its key instead: border.tools "bay")
         on: Config.assistant.enabled && Config.assistant.handle && root.thickness > 2 && !FrameTools.bay
-        lamp: Assistant.asking ? Colours.accent : Colours.peach
-        lit: root.isOpen || Assistant.busy
+        lamp: Assistant.asking ? Colours.accent : root.isOpen || Assistant.unseen ? Colours.peach : Colours.coolant
+        lit: root.isOpen || Assistant.busy || Assistant.agentsRunning > 0 || Assistant.lingering || Assistant.unseen
         open: root.isOpen
-        // dark: waiting for leave is a steady light, not a flashing one
-        caution: Assistant.asking
+        // dark: waiting for leave is a steady light, not a flashing one;
+        // so is a reply waiting to be read
+        caution: Assistant.asking || Assistant.unseen
         awake: root.edgeAwake
         flashing: Assistant.asking && !root.isOpen && !FrameTools.dark
-        onClicked: ShellState.assistantRequested(true, "")
+        // (onto the tab that wants looking at)
+        onClicked: ShellState.assistantRequested(true, Assistant.wanted)
     }
     // what the slot is, while the pointer is on it
     SlotTag {

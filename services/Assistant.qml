@@ -28,6 +28,26 @@ import qs.config
 // (archive, resume). dictate() records the microphone and has a speech
 // recogniser (assistant.dictation: whisper.cpp) write it out.
 //
+// The code tab can have ultracode on (setUltracode): Claude may then run
+// workflows of many subagents (the CLI's Workflow tool) at any effort. It
+// is a setting of the CLI's, given each turn as --settings
+// {"ultracode":true} and changed in a turn under way by an
+// apply_flag_settings control request; checkUltracode() asks the CLI
+// (get_settings, no model call) whether it can be had at all.
+//
+// A reply that finishes while nobody is looking at its tab is `unseen`
+// until the plate is opened on it (the plate clears it): the frame and the
+// bay's key light orange for it. Not kept past the shell.
+//
+// Each channel keeps the agents Claude has set going in the conversation
+// (`agents`: the Agent tool and workflows), from the stream's system
+// task_* events. An agent sent to the background outlives the turn's
+// result: the CLI stays up for it (`lingering`) and, once it is done,
+// begins a turn of its own to hand its report to Claude, which the
+// channel takes as a turn like any other. Its stdin is kept open till
+// then (`held`), so leave the agents ask for can still be given, and is
+// shut once a result comes with nothing left in the background.
+//
 // A turn is one process: started with the conversation's session id
 // (--resume), handed the message on stdin, and gone once its result is in.
 // So nothing idles between turns, and a conversation outlasts the shell.
@@ -36,6 +56,7 @@ import qs.config
 //   system/init         the session id
 //   stream_event        the reply as it is written (text deltas)
 //   assistant           each finished block: text, or a tool being used
+//   system/task_*       an agent: started, progress, updated, notification
 //   user                a tool's result
 //   control_request     can_use_tool: leave is asked (--permission-prompt-tool
 //                       stdio); answered with a control_response on stdin
@@ -89,6 +110,25 @@ Singleton {
     readonly property Channel code: codeChannel
     readonly property bool busy: chat.busy || code.busy
     readonly property bool asking: chat.ask !== null || code.ask !== null
+    // a reply finished that has not been looked at yet
+    readonly property bool unseen: chat.unseen || code.unseen
+    // agents at work on either tab
+    readonly property int agentsRunning: chat.agentsRunning + code.agentsRunning
+    // a tab whose CLI is still up after the reply, for work in the
+    // background (agents, a command); it takes no message till that is done
+    readonly property bool lingering: chat.lingering || code.lingering
+    // the tab that wants looking at: one asking leave, then one with a
+    // reply not yet read; "" for neither
+    readonly property string wanted: code.ask !== null ? "code" : chat.ask !== null ? "chat" : chat.unseen ? "chat" : code.unseen ? "code" : ""
+    // ultracode can be had on the code tab with the model it has now, as
+    // the CLI said when asked (checkUltracode): -1 not known, 0 no, 1 yes
+    readonly property int ultracodeAvailable: ultracodeAskedFor === codeChannel.model ? ultracodeSaid : -1
+    // what the CLI last said, and for which model
+    property int ultracodeSaid: -1
+    property string ultracodeAskedFor: ""
+    // the model being asked about, and another ask waiting on that one
+    property string ultracodeProbing: ""
+    property bool ultracodeAgain: false
 
     function channel(key: string): Channel {
         return key === "code" ? codeChannel : chatChannel;
@@ -97,6 +137,77 @@ Singleton {
     function check(): void {
         if (!auth.running)
             auth.running = true;
+    }
+
+    // ask the CLI whether ultracode can be had (dynamic workflows on, and
+    // a model that has it): a control request with no message, so no turn
+    // and nothing spent. Once for each model the code tab has; asked again
+    // after one that got no answer.
+    function checkUltracode(): void {
+        const m = codeChannel.model;
+        if (ultracodeAvailable >= 0)
+            return;
+        // (one at a time: asked again once that one is done)
+        if (ultraProbe.running) {
+            if (ultracodeProbing !== m)
+                ultracodeAgain = true;
+            return;
+        }
+        ultracodeProbing = m;
+        let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"];
+        if (m !== "")
+            args = args.concat(["--model", m]);
+        ultraProbe.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', codeChannel.directory].concat(args);
+        ultraProbe.stdinEnabled = true;
+        ultraProbe.running = true;
+        ultraGiveUp.restart();
+    }
+
+    Process {
+        id: ultraProbe
+
+        onStarted: write(JSON.stringify({
+            type: "control_request",
+            request_id: "ultra-check",
+            request: {
+                subtype: "get_settings"
+            }
+        }) + "\n")
+        stdout: SplitParser {
+            onRead: line => {
+                let m;
+                try {
+                    m = JSON.parse(line);
+                } catch (err) {
+                    return;
+                }
+                if (m.type !== "control_response" || m.response?.request_id !== "ultra-check")
+                    return;
+                const applied = m.response?.response?.applied;
+                if (applied && applied.ultracodeAvailable !== undefined) {
+                    root.ultracodeSaid = applied.ultracodeAvailable ? 1 : 0;
+                    root.ultracodeAskedFor = root.ultracodeProbing;
+                }
+                // stdin shut: the CLI leaves
+                ultraProbe.stdinEnabled = false;
+            }
+        }
+        onExited: {
+            ultraGiveUp.stop();
+            // the model changed while it was being asked about
+            if (root.ultracodeAgain) {
+                root.ultracodeAgain = false;
+                Qt.callLater(root.checkUltracode);
+            }
+        }
+    }
+
+    Timer {
+        id: ultraGiveUp
+
+        interval: 20000
+        onTriggered: if (ultraProbe.running)
+            ultraProbe.running = false
     }
 
     // what a tool is being used on, in a line
@@ -226,6 +337,32 @@ Singleton {
         property var written: []
         property bool stopped: false
         property string errors: ""
+        // a reply finished and nobody has looked at it yet (the plate on
+        // this tab clears it)
+        property bool unseen: false
+        // the agents set going in this conversation (not kept past the
+        // shell): {id, ref, kind, type, description, background, depth,
+        //   status, started, ended, took, tokens, tools, last, doing,
+        //   model, summary}
+        //   id      the CLI's task id ("" until it has said)
+        //   ref     the Agent tool use's id
+        //   kind    agent | workflow
+        //   status  run | done | failed | stopped | ended (the CLI left
+        //           without a word on it)
+        //   started, ended  epoch ms; took ms, as the CLI counts (-1 not said)
+        //   tokens, tools   -1 until the CLI says
+        //   last    the last tool it used; doing  what that was for
+        property var agents: []
+        readonly property int agentsRunning: agents.filter(a => a.status === "run").length
+        // what the CLI has at work in the background, as it last said
+        // (agents, workflows, commands): [{id, type}]; one process's
+        property var background: []
+        // stdin kept open after the reply, for the background's sake
+        property bool held: false
+        // the turn is over but the CLI is still up for work in the
+        // background, whose reports it brings back in a turn of its own
+        // (not the moment it takes to leave after an ordinary reply)
+        readonly property bool lingering: !busy && proc.running && (held || agentsRunning > 0)
 
         readonly property string directory: tools ? root.expand(String(Config.assistant.directory || "~")) : root.stateDir + "/assistant"
         // picked on the plate; "" leaves it to the config, then to the CLI
@@ -234,6 +371,8 @@ Singleton {
         readonly property string model: pickModel || String((tools ? Config.assistant.codeModel : Config.assistant.model) || "")
         // manual | auto | edits | plan (the code tab's)
         property string mode: "manual"
+        // the code tab's: Claude may run workflows of many subagents
+        property bool ultracode: false
         // slash commands, as the CLI named them at the last turn
         property var commands: []
         // waiting to go with the next message:
@@ -258,6 +397,186 @@ Singleton {
                     }
                 });
             root.save();
+        }
+
+        function setUltracode(on: bool): void {
+            if (!tools)
+                return;
+            ultracode = on;
+            // (stdin open: a turn under way, or one the CLI may yet begin)
+            if (proc.running)
+                proc.say({
+                    type: "control_request",
+                    request_id: "ultra-" + Date.now(),
+                    request: {
+                        subtype: "apply_flag_settings",
+                        settings: {
+                            ultracode: on
+                        }
+                    }
+                });
+            root.save();
+        }
+
+        // ---- agents ----
+
+        // an agent's row, found by task id or tool use id; made if `make`
+        function track(id: string, ref: string, patch: var, make: bool): void {
+            // by task id; by the tool use only a row with no task id yet
+            // (another task naming the same tool use is a row of its own)
+            let i = id !== "" ? agents.findIndex(a => a.id === id) : -1;
+            if (i < 0 && ref !== "")
+                i = agents.findIndex(a => a.ref === ref && (a.id === "" || id === ""));
+            if (i < 0 && !make)
+                return;
+            const list = agents.slice();
+            const known = {};
+            if (id !== "")
+                known.id = id;
+            if (ref !== "")
+                known.ref = ref;
+            if (i < 0)
+                list.push(Object.assign({
+                    id: "",
+                    ref: "",
+                    kind: "agent",
+                    type: "",
+                    description: "",
+                    background: false,
+                    depth: 1,
+                    status: "run",
+                    started: Date.now(),
+                    ended: 0,
+                    took: -1,
+                    tokens: -1,
+                    tools: -1,
+                    last: "",
+                    doing: "",
+                    model: "",
+                    summary: ""
+                }, patch, known));
+            else
+                list[i] = Object.assign({}, list[i], patch, known);
+            agents = list.slice(-60);
+        }
+
+        // what the CLI calls an agent's state, in the panel's words
+        function agentState(s: var): string {
+            switch (String(s ?? "")) {
+            case "completed":
+                return "done";
+            case "failed":
+                return "failed";
+            case "stopped":
+            case "killed":
+                return "stopped";
+            case "running":
+            case "pending":
+                return "run";
+            }
+            return "";
+        }
+
+        // the usage the CLI reports with progress and at the end
+        function usage(u: var, into: var): var {
+            if (u?.total_tokens !== undefined)
+                into.tokens = Number(u.total_tokens);
+            if (u?.tool_uses !== undefined)
+                into.tools = Number(u.tool_uses);
+            if (u?.duration_ms !== undefined)
+                into.took = Number(u.duration_ms);
+            return into;
+        }
+
+        function task(m: var): void {
+            const id = String(m.task_id ?? "");
+            switch (m.subtype) {
+            case "task_started":
+                {
+                    // (a subagent's own commands, and the CLI's housekeeping,
+                    // are not agents)
+                    const kind = m.task_type === "local_workflow" ? "workflow" : m.task_type === "local_agent" ? "agent" : "";
+                    if (kind === "" || id === "" || m.owned_by_subagent || m.skip_transcript || m.ambient)
+                        return;
+                    track(id, String(m.tool_use_id ?? ""), {
+                        kind: kind,
+                        type: String(m.workflow_name ?? m.subagent_type ?? ""),
+                        description: String(m.description ?? ""),
+                        background: !!m.is_backgrounded,
+                        depth: Number(m.spawn_depth ?? 1),
+                        status: "run"
+                    }, true);
+                }
+                break;
+            case "task_progress":
+                {
+                    const p = usage(m.usage, {});
+                    if (m.last_tool_name)
+                        p.last = String(m.last_tool_name);
+                    if (m.description)
+                        p.doing = String(m.description).replace(/^Running /, "");
+                    track(id, "", p, false);
+                }
+                break;
+            case "task_updated":
+                {
+                    const p = {};
+                    const s = agentState(m.patch?.status);
+                    if (s !== "")
+                        p.status = s;
+                    if (m.patch?.end_time)
+                        p.ended = Number(m.patch.end_time);
+                    if (m.patch?.is_backgrounded !== undefined)
+                        p.background = !!m.patch.is_backgrounded;
+                    track(id, "", p, false);
+                }
+                break;
+            case "task_notification":
+                {
+                    const p = usage(m.usage, {});
+                    const s = agentState(m.status);
+                    if (s !== "")
+                        p.status = s;
+                    if (m.summary)
+                        p.summary = String(m.summary);
+                    const a = agents.find(x => x.id === id);
+                    if (a && !a.ended)
+                        p.ended = Date.now();
+                    track(id, "", p, false);
+                }
+                break;
+            case "background_tasks_changed":
+                {
+                    // the whole set, each time
+                    const all = Array.isArray(m.tasks) ? m.tasks : [];
+                    background = all.map(t => ({
+                                id: String(t.task_id ?? ""),
+                                type: String(t.task_type ?? "")
+                            }));
+                    // when the background ones began, by the CLI's clock
+                    for (const t of all)
+                        if (t.start_time)
+                            track(String(t.task_id ?? ""), "", {
+                                started: Number(t.start_time),
+                                background: true
+                            }, false);
+                    // all done after the reply: the CLI begins a turn for
+                    // their reports straight away; if it doesn't, let it go
+                    if (all.length === 0 && held && !busy)
+                        settle.restart();
+                }
+                break;
+            }
+        }
+
+        // the CLI gone: whatever it had not reported on is over too
+        function orphan(): void {
+            if (agentsRunning === 0)
+                return;
+            agents = agents.map(a => a.status !== "run" ? a : Object.assign({}, a, {
+                    status: stopped ? "stopped" : "ended",
+                    ended: Date.now()
+                }));
         }
 
         // ---- attachments ----
@@ -407,14 +726,7 @@ Singleton {
             if (busy || (said === "" && sent.length === 0) || proc.running || reading.length > 0)
                 return false;
             add("you", said + (sent.length > 0 ? (said === "" ? "" : "\n") + "⎘ " + sent.map(a => a.name).join(", ") : ""));
-            busy = true;
-            stopped = false;
-            status = "STARTING";
-            live = -1;
-            pending = "";
-            written = [];
-            errors = "";
-            ask = null;
+            begin("STARTING");
             if (session !== "" && sessionDir !== directory)
                 session = "";
             let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"];
@@ -426,7 +738,12 @@ Singleton {
                 args = args.concat(["--effort", effort]);
             if (tools)
                 args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow."]);
-            else
+            // (a settings layer over the user's own, for this process)
+            if (tools && ultracode)
+                args = args.concat(["--settings", JSON.stringify({
+                        ultracode: true
+                    })]);
+            if (!tools)
                 args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
             // the pictures and papers first, then the words
             const content = [];
@@ -475,9 +792,30 @@ Singleton {
                 }
             });
             proc.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
+            // (a new process: nothing in its background yet)
+            background = [];
+            held = false;
             proc.stdinEnabled = true;
             proc.running = true;
             return true;
+        }
+
+        // a turn under way: sent, or begun by the CLI itself (`own`: the
+        // reply before it may not have been read yet, and an agent still
+        // at work may be waiting for leave)
+        function begin(word: string, own = false): void {
+            settle.stop();
+            busy = true;
+            stopped = false;
+            if (!own) {
+                unseen = false;
+                ask = null;
+            }
+            status = ask !== null ? "WAITING FOR LEAVE" : word;
+            live = -1;
+            pending = "";
+            written = [];
+            errors = "";
         }
 
         // the reply so far, onto its row
@@ -505,11 +843,19 @@ Singleton {
             switch (m.type) {
             case "system":
                 if (m.subtype === "init") {
+                    // a turn the CLI begins by itself, after the reply: an
+                    // agent in the background is done, and its report goes
+                    // to Claude
+                    if (!busy && proc.running)
+                        begin("THINKING", true);
                     session = String(m.session_id ?? session);
                     sessionDir = directory;
                     if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0)
                         commands = m.slash_commands.map(c => String(c)).sort();
-                    status = "THINKING";
+                    if (ask === null)
+                        status = "THINKING";
+                } else if (String(m.subtype ?? "").startsWith("task_") || m.subtype === "background_tasks_changed") {
+                    task(m);
                 }
                 break;
             case "stream_event":
@@ -523,12 +869,34 @@ Singleton {
                         block(b);
                 break;
             case "user":
-                for (const b of Array.isArray(m.message?.content) ? m.message.content : [])
-                    if (b.type === "tool_result")
-                        mark(String(b.tool_use_id ?? ""), b.is_error ? "err" : "ok");
+                for (const b of Array.isArray(m.message?.content) ? m.message.content : []) {
+                    if (b.type !== "tool_result")
+                        continue;
+                    mark(String(b.tool_use_id ?? ""), b.is_error ? "err" : "ok");
+                    // an Agent tool's own result: what it came to
+                    const r = m.tool_use_result;
+                    if (!m.parent_tool_use_id && r && typeof r === "object") {
+                        const p = {};
+                        if (r.resolvedModel)
+                            p.model = String(r.resolvedModel);
+                        if (r.totalTokens !== undefined)
+                            p.tokens = Number(r.totalTokens);
+                        if (r.totalToolUseCount !== undefined)
+                            p.tools = Number(r.totalToolUseCount);
+                        if (r.totalDurationMs !== undefined)
+                            p.took = Number(r.totalDurationMs);
+                        if (Object.keys(p).length > 0)
+                            track("", String(b.tool_use_id ?? ""), p, false);
+                    }
+                }
                 break;
             case "control_request":
                 asked(m);
+                break;
+            case "control_response":
+                // ultracode refused in a turn under way
+                if (m.response?.subtype === "error" && String(m.response?.request_id ?? "").startsWith("ultra-"))
+                    add("note", "ultracode: " + String(m.response.error ?? "refused"));
                 break;
             case "rate_limit_event":
                 {
@@ -582,6 +950,16 @@ Singleton {
                 endLive();
                 status = "WORKING";
                 add("tool", root.summary(b.name, b.input), String(b.name ?? ""), "run", String(b.id ?? ""));
+                // an agent set going (the CLI's system/task_started says
+                // the rest; the tool is "Task" to older CLIs)
+                if ((b.name === "Agent" || b.name === "Task") && b.id && !agents.some(a => a.ref === String(b.id)))
+                    track("", String(b.id), {
+                        kind: "agent",
+                        type: String(b.input?.subagent_type ?? ""),
+                        description: String(b.input?.description ?? ""),
+                        background: !!b.input?.run_in_background,
+                        model: String(b.input?.model ?? "")
+                    }, true);
             }
         }
 
@@ -591,9 +969,16 @@ Singleton {
                 if (row.role === "tool" && row.ref === ref) {
                     if (row.outcome === "run")
                         log.setProperty(i, "outcome", outcome);
-                    return;
+                    break;
                 }
             }
+            // an agent that never started (refused, or turned away)
+            const a = agents.find(x => x.ref === ref);
+            if (a && a.id === "" && a.status === "run")
+                track("", ref, {
+                    status: outcome === "ok" ? "done" : outcome === "denied" ? "stopped" : "failed",
+                    ended: Date.now()
+                }, false);
         }
 
         function asked(m: var): void {
@@ -609,6 +994,11 @@ Singleton {
                 });
                 return;
             }
+            // (stdin already shut: the answer could never get there)
+            if (!proc.stdinEnabled) {
+                add("note", "leave asked for " + String(req.tool_name ?? "a tool") + " after the reply: it can't be given now");
+                return;
+            }
             const q = {
                 id: String(m.request_id),
                 tool: String(req.tool_name ?? ""),
@@ -621,7 +1011,8 @@ Singleton {
                 return;
             }
             ask = q;
-            status = "WAITING FOR LEAVE";
+            if (busy)
+                status = "WAITING FOR LEAVE";
         }
 
         function answer(q: var, allow: bool): void {
@@ -651,12 +1042,24 @@ Singleton {
             ask = null;
             if (allow && always && !ch.always.includes(q.tool))
                 ch.always = ch.always.concat([q.tool]);
-            status = "WORKING";
+            if (busy)
+                status = "WORKING";
             answer(q, allow);
         }
 
-        // stop the turn: asked first, then made to
+        // stop the turn: asked first, then made to. After the turn, with
+        // agents (or a command) still at work in the background, it ends
+        // them; not a CLI merely leaving after its reply.
         function stop(): void {
+            if (lingering) {
+                stopped = true;
+                settle.stop();
+                held = false;
+                ask = null;
+                add("note", agentsRunning > 0 ? "agents stopped" : "background work stopped");
+                proc.running = false;
+                return;
+            }
             if (!busy)
                 return;
             stopped = true;
@@ -683,14 +1086,34 @@ Singleton {
             for (let i = log.count - 1; i >= 0 && log.get(i).role !== "you"; i--)
                 if (log.get(i).role === "tool" && log.get(i).outcome === "run")
                     log.setProperty(i, "outcome", stopped ? "denied" : "err");
+            // done, or failed, it is a reply to read (the plate, if it is
+            // open on this tab, clears it at once)
             if (stopped)
                 add("note", "stopped");
+            else
+                unseen = true;
             busy = false;
-            ask = null;
             status = "";
-            // stdin shut: the CLI takes that as the end and leaves
-            proc.stdinEnabled = false;
+            // stdin shut: the CLI takes that as the end and leaves. Kept
+            // open while it has work in the background: leave may yet be
+            // asked for it, and the CLI hands its reports to Claude in a
+            // turn of its own, whose result shuts it.
+            held = !stopped && proc.running && background.length > 0;
+            if (!held) {
+                ask = null;
+                proc.stdinEnabled = false;
+            }
             root.save();
+        }
+
+        // stdin shut after all, the background done and no turn begun
+        function release(): void {
+            settle.stop();
+            held = false;
+            if (!busy) {
+                ask = null;
+                proc.stdinEnabled = false;
+            }
         }
 
         // a new conversation; the one on the plate is put away (archive)
@@ -709,6 +1132,11 @@ Singleton {
             session = "";
             sessionDir = "";
             always = [];
+            agents = [];
+            background = [];
+            held = false;
+            settle.stop();
+            unseen = false;
             busy = false;
             ask = null;
             status = "";
@@ -738,7 +1166,8 @@ Singleton {
             return {
                 model: pickModel,
                 effort: effort,
-                mode: mode
+                mode: mode,
+                ultracode: ultracode
             };
         }
 
@@ -756,6 +1185,14 @@ Singleton {
         readonly property Timer flusher: Timer {
             interval: 100
             onTriggered: ch.flush()
+        }
+
+        // how long the CLI has, after the last of the background is done,
+        // to begin the turn that hands Claude the reports
+        readonly property Timer settle: Timer {
+            interval: 5000
+            onTriggered: if (!ch.busy && ch.held)
+                ch.release()
         }
 
         readonly property Timer kill: Timer {
@@ -783,8 +1220,15 @@ Singleton {
             }
             onStarted: write(message + "\n")
             onExited: code => {
-                if (!ch.busy)
+                ch.orphan();
+                ch.settle.stop();
+                ch.held = false;
+                ch.background = [];
+                // gone after the reply: no leave left to give
+                if (!ch.busy) {
+                    ch.ask = null;
                     return;
+                }
                 // gone without a result
                 if (code === 127) {
                     root.installed = false;
@@ -844,6 +1288,7 @@ Singleton {
                     c.effort = String(was?.prefs?.effort ?? "");
                     if (String(was?.prefs?.mode ?? "") in root.modes)
                         c.mode = was.prefs.mode;
+                    c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
             } catch (err) {}

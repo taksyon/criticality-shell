@@ -25,11 +25,12 @@ import qs.components
 // What merely goes on (unread events, a running timer) is read on the
 // rail and lights nothing in the frame. A tool that wants looking at puts
 // a flag out of the frame at its key's place: steady amber for Claude
-// waiting for leave, flashing red for a timer ringing or a critical
-// notification. A click on the flag opens the tool. One flag is out at a
-// time, the most pressing; any other, and every one while some tool's
-// plate is out, keeps to the frame as a lamp lit in it at the same place,
-// so a flag never lies over what is being read.
+// waiting for leave, steady orange for a reply of Claude's not yet read
+// (its key reads NEW MESSAGE), flashing red for a timer ringing or a
+// critical notification. A click on the flag opens the tool. One flag is
+// out at a time, the most pressing; any other, and every one while some
+// tool's plate is out, keeps to the frame as a lamp lit in it at the same
+// place, so a flag never lies over what is being read.
 //
 // Laid out for the right frame, as the other plates there: the window
 // flips the whole item along a bar on the right (`mirrored` flips what is
@@ -78,12 +79,16 @@ Item {
     readonly property real bodyTop: Math.round(thickness + (height - thickness * 2) / 2 - along / 2)
 
     // the tool whose flag is out: one ringing or critical before one
-    // waiting, then by its place on the rail
+    // waiting, before a reply to read, then by its place on the rail
     readonly property int flagAt: {
         if (covered || shown)
             return -1;
-        const now = tools.findIndex(k => root.condition(k) === "alarm");
-        return now >= 0 ? now : tools.findIndex(k => root.condition(k) === "wait");
+        for (const c of ["alarm", "wait", "new"]) {
+            const at = tools.findIndex(k => root.condition(k) === c);
+            if (at >= 0)
+                return at;
+        }
+        return -1;
     }
     readonly property bool alarmed: tools.some(k => root.condition(k) === "alarm")
     // some tool's plate is out: flags keep to the frame
@@ -150,7 +155,7 @@ Item {
         case "log":
             return Notifs.unread > 0 ? Notifs.unread + " NEW" : "";
         case "assistant":
-            return Assistant.asking ? "ASKING" : Assistant.busy ? "BUSY" : "";
+            return Assistant.asking ? "ASKING" : Assistant.unseen ? "NEW MESSAGE" : Assistant.busy ? "BUSY" : Assistant.agentsRunning > 0 ? "AGENTS " + Assistant.agentsRunning : Assistant.lingering ? "AT WORK" : "";
         case "levels":
             return Audio.muted ? "MUTE" : Math.round(Audio.volume * 100) + "%";
         case "timer":
@@ -165,13 +170,14 @@ Item {
         return "";
     }
 
-    // "" all is well; "run" going on; "wait" wants looking at; "alarm" now
+    // "" all is well; "run" going on; "new" a reply to read; "wait" wants
+    // looking at; "alarm" now
     function condition(k: string): string {
         switch (k) {
         case "log":
             return Notifs.alarm ? "alarm" : "";
         case "assistant":
-            return Assistant.asking ? "wait" : Assistant.busy ? "run" : "";
+            return Assistant.asking ? "wait" : Assistant.unseen ? "new" : Assistant.busy || Assistant.agentsRunning > 0 || Assistant.lingering ? "run" : "";
         case "timer":
             return Chrono.ringing ? "alarm" : Chrono.running || Chrono.swRunning ? "run" : "";
         }
@@ -180,12 +186,13 @@ Item {
 
     function flagged(k: string): bool {
         const c = condition(k);
-        return c === "wait" || c === "alarm";
+        return c === "wait" || c === "alarm" || c === "new";
     }
 
     // colour says condition only: the keys are otherwise all one metal
+    // (a reply to read is the assistant's own orange)
     function tint(c: string): color {
-        return c === "alarm" ? Colours.accent : c === "wait" ? Colours.hazard : c === "run" ? Colours.coolant : Colours.label;
+        return c === "alarm" ? Colours.accent : c === "wait" ? Colours.hazard : c === "new" ? Colours.peach : c === "run" ? Colours.coolant : Colours.label;
     }
 
     function zoneY(i: int): real {
@@ -234,7 +241,8 @@ Item {
             ShellState.logRequested(true);
             break;
         case "assistant":
-            ShellState.assistantRequested(true, "");
+            // onto the tab asking, or with the reply to read
+            ShellState.assistantRequested(true, Assistant.wanted);
             break;
         case "levels":
             if (opened.levels)
@@ -445,7 +453,7 @@ Item {
                 tl: key.cut
                 br: key.cut
                 color: mouse.pressed ? Colours.surface0 : Colours.plateRaised
-                borderColor: key.cond === "wait" || key.cond === "alarm" ? key.lamp : key.hovered || key.latched ? Colours.text : Colours.edge
+                borderColor: key.cond === "wait" || key.cond === "alarm" || key.cond === "new" ? key.lamp : key.hovered || key.latched ? Colours.text : Colours.edge
             }
 
             // read the right way round along a bar on the right
@@ -494,6 +502,8 @@ Item {
                         color: key.hovered ? Colours.bright : Colours.label
                         font.weight: Font.Bold
                     }
+                    // (shrunk a little, not cut short, when it is long:
+                    // NEW MESSAGE)
                     Txt {
                         width: parent.width
                         elide: Text.ElideRight
@@ -501,6 +511,8 @@ Item {
                         text: key.says
                         color: key.cond !== "" ? key.lamp : Colours.text
                         font.pixelSize: Tokens.font.small
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Math.round(Tokens.font.small * 0.7)
                     }
                 }
             }

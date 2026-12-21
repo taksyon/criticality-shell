@@ -471,11 +471,12 @@ Singleton {
     IpcHandler {
         target: "assistant"
 
+        // (onto the tab asking leave, or with a reply not yet read)
         function toggle(): void {
-            root.assistantRequested(true, "");
+            root.assistantRequested(true, Assistant.wanted);
         }
         function open(): void {
-            root.assistantRequested(false, "");
+            root.assistantRequested(false, Assistant.wanted);
         }
         function close(): void {
             root.assistantCloseRequested();
@@ -541,7 +542,7 @@ Singleton {
         appid: "criticality"
         name: "assistant"
         description: "Toggle the assistant (Claude)"
-        onPressed: root.assistantRequested(true, "")
+        onPressed: root.assistantRequested(true, Assistant.wanted)
     }
 
     // bind with hl.dsp.global("criticality:calculator")

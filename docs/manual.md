@@ -744,20 +744,24 @@ there while they are put away:
 
 - `"slots"` (the default): a lit slot for each, shining softly at rest,
   brighter under the pointer, fully lit while its plate is out or
-  something is going on (unread events, a running timer, Claude at work).
+  something is going on (unread events, a running timer, Claude at work
+  or with a reply you haven't read). Claude's slot is teal while Claude
+  is at work and orange while a reply waits to be read.
 - `"dark"`: the same slots in the same places, unlit at rest: no glow and
   no colour, only the slot's engraving. Resting the pointer against an
   edge of the screen (`border.toolsDwell`, 180 ms) wakes the slots in that
   edge, which stay lit a moment after it has gone. A slot lights by itself
   only when its tool wants looking at: steady for Claude waiting for
-  leave, flashing for a timer ringing or a critical notification. Unread
+  leave or with a finished reply you haven't read yet, flashing for a
+  timer ringing or a critical notification. Unread
   events and a running timer light nothing (the bar's lamps say those).
   The gauges' mark shows only while they are out.
 - `"bay"`: no slots at all. One service bay at mid-height of the tool edge,
   marked by two seam ticks in the frame's own line, holds all five. Rest
   the pointer on that stretch of frame and a rail of keys comes out: LOG,
   CLAUDE, LEVELS, CALC, TIMER, each with what its tool has to say (events
-  unread, Claude busy or asking, the volume, time left). A key brings its
+  unread, Claude busy, asking, with a NEW MESSAGE or with agents AT WORK
+  after the reply, the volume, time left). A key brings its
   tool's plate out and the rail goes back in: the assistant, the
   calculator and the timer level with their keys (under a bottom bar too,
   where their slots would otherwise move to the top frame), the event log
@@ -775,13 +779,15 @@ there while they are put away:
   `crit-shell ipc call bay toggle` (`open`, `close`).
 
   A tool that wants looking at puts a flag out of the frame at its key's
-  place: steady amber for Claude waiting for leave, flashing red for a
-  timer ringing or a critical notification. A click on it opens the tool.
-  One flag is out at a time, the most pressing; any other, and every one
-  while some tool's plate is out, keeps to the frame as a lamp lit in it
-  at the same place. Colour on the rail says condition only
-  (teal: going on, amber: waiting for you, red: now); the keys are
-  otherwise all one metal.
+  place: steady amber for Claude waiting for leave, steady orange for a
+  reply of Claude's that finished while you weren't looking (the CLAUDE
+  key reads NEW MESSAGE, in orange, until you open the plate on that tab),
+  flashing red for a timer ringing or a critical notification. A click on
+  it opens the tool, on the tab that wants you. One flag is out at a time,
+  the most pressing; any other, and every one while some tool's plate is
+  out, keeps to the frame as a lamp lit in it at the same place. Colour on
+  the rail says condition only (teal: going on, orange: a reply to read,
+  amber: waiting for you, red: now); the keys are otherwise all one metal.
 
   Which tools have a key follows their own `handle` settings
   (`notifications.handle`, `assistant.handle`, `calculator.handle`,
@@ -1839,7 +1845,10 @@ Claude, on a tall plate out of the right frame: click its slot (between the
 event log's and the gauges), bind the global shortcut `criticality:assistant`,
 or run `crit-shell ipc call assistant toggle` (no key is bound by default:
 `keys = { assistant = "SUPER + C" }` in the shell's Hyprland module binds
-one). It goes through the
+one). Each of these opens it on the tab that wants you, one asking leave
+or with a reply you haven't read, if there is one (with the plate out on
+the other tab, the shortcut goes over to it rather than putting the plate
+away). It goes through the
 [Claude Code](https://claude.com/claude-code) CLI (`claude`, which must be
 installed) and whatever account that is signed in to, so there is no API
 key to set: sign in once with `claude auth login` in a terminal. What it
@@ -1863,6 +1872,14 @@ Two tabs, each a conversation of its own:
   waited on with the plate away. Each tool it uses is listed with a lamp:
   amber while it runs, green done, red failed.
 
+A reply that finishes (or fails) while you aren't looking at its tab, the
+plate away or on the other tab, waits as a new message: the slot in the
+frame lights orange and stays lit (in `"dark"` too), the bay's CLAUDE key
+turns orange and reads NEW MESSAGE, and on the plate the other tab's lamp
+is orange. Opening the plate on that tab, which the slot, the key, the
+shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
+on that tab clears it too. It isn't kept across a restart of the shell.
+
 Under the conversation is a row of keys:
 
 - **Attach** (the paperclip) lists the files of the working directory on
@@ -1877,9 +1894,36 @@ Under the conversation is a row of keys:
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
   typing. The CLAUDE tab has none.
-- The **model** key lists the models (default, fable, opus, sonnet, haiku)
-  and the efforts (default, low to max). Each tab keeps its own choice;
-  "default" is `assistant.model` / `assistant.codeModel`, then the CLI's.
+- **AGENTS** (on the CLAUDE CODE tab) lists the agents Claude has set
+  going in this conversation, those at work first: what each is doing,
+  its type (general-purpose, Explore, a workflow, ...), whether it runs in
+  the background, RUNNING with its time ticking, then DONE, FAILED or
+  STOPPED with the time it took, and under it the model, how many tools
+  it has used and tokens it has spent, the last tool and what for while
+  it runs, and its report once it is done. The key reads AGENTS 2 (and its
+  lamp is amber) while two are at work. An agent sent to the background
+  works on after the reply: the status line says AGENTS AT WORK (BACKGROUND
+  TASKS AT WORK for a command left running in the background), the bay's
+  key reads AGENTS 1 or AT WORK in teal, and the next message waits until
+  they are done. Leave they ask for meanwhile is asked on the plate as in
+  a turn (WAITING FOR LEAVE). When they are done Claude Code reads their
+  reports and replies by itself, a reply like any other (NEW MESSAGE if
+  you aren't looking). Until then the stop key (or Ctrl+C) ends them. The
+  list starts afresh with each new conversation; the rows are only to
+  read.
+- The **model** key lists the models (default, fable, opus, sonnet, haiku),
+  the efforts (default, low to max) and ULTRACODE. Each tab keeps its own
+  choice; "default" is `assistant.model` / `assistant.codeModel`, then the
+  CLI's. ULTRACODE on (the CLAUDE CODE tab only: the other has no tools)
+  lets Claude run workflows of many agents at once, at whatever effort,
+  the way `/effort ultracode` does in a terminal; the key then begins
+  ULTRA ·. It goes with each turn (and changes over at once during one),
+  and is kept like the model. Claude Code offers it only with dynamic
+  workflows turned on and a model that has it, which the plate asks the
+  CLI (nothing spent) when the list is opened or a model picked. When it
+  can't be had the row says so and it can't be turned on; if it was on
+  already, the key leaves ULTRA off and the row reads "asked for, not to
+  be had here".
 - The **mode** key is Claude Code's permission mode, the next at each
   press: MANUAL (it asks leave, as above), AUTO (Claude Code's own auto
   mode decides what needs asking), EDITS (file edits go through unasked;
@@ -1925,7 +1969,8 @@ click elsewhere then only takes the keyboard away. Conversations are kept
 across restarts
 (`~/.local/state/criticality/assistant.json`, and Claude Code's own
 sessions), and a turn runs as one `claude -p` process that is gone when its
-reply is in, so nothing idles in between.
+reply is in (or, with agents in the background, when they are done and
+Claude has read their reports), so nothing idles in between.
 
 A question can be put from a script or a keybind:
 

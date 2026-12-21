@@ -195,9 +195,11 @@ one out.
   CLI and its sign-in (no API key). One tab only talks; the other is Claude
   Code, reading files and running commands, and asking leave on the plate
   first. Pictures and files attach from a list or the clipboard; model,
-  effort and permission mode are keys on the plate; dictation by
-  whisper.cpp; code in replies in syntax colours; past conversations
-  kept. ([manual](docs/manual.md#assistant))
+  effort, ultracode and permission mode are keys on the plate; the agents
+  Claude sets going are listed live; a reply you haven't read yet lights
+  the frame orange (NEW MESSAGE); dictation by whisper.cpp; code in
+  replies in syntax colours; past conversations kept.
+  ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks you can drag.
   ([manual](docs/manual.md#level-gauges))
 - **Notifications**: cards from the right edge, a tall event log with

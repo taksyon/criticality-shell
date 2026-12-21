@@ -15,6 +15,8 @@ Item {
     property bool lit: false
     property bool latch: false
     property bool led: false
+    // the LED alight with the key up: something to see behind it
+    property bool ledLit: false
     property color lamp: Colours.hazard
     property real cut: Tokens.s(6)
     property int iconSize: 20
@@ -73,7 +75,7 @@ Item {
             y: Tokens.s(4)
             width: parent.width - root.cut * 2 - Tokens.s(4) * 2
             height: 2
-            color: root.lit ? root.lamp : Colours.surface1
+            color: root.lit || root.ledLit ? root.lamp : Colours.surface1
 
             Behavior on color {
                 CAnim { duration: Tokens.anim.fast }

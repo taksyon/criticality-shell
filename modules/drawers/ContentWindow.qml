@@ -1686,7 +1686,7 @@ PanelWindow {
         visible: assistant.handle.width > 0
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!assistant.isOpen)
-            ShellState.assistantRequested(false, "")
+            ShellState.assistantRequested(false, Assistant.wanted)
     }
 
     // While the bar is carried nothing it passes over opens: this lies
