@@ -242,6 +242,7 @@ Item {
             tab = which;
         Assistant.check();
         isOpen = true;
+        Stacking.raise("assistant");
         engage();
     }
 

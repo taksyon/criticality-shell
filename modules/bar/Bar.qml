@@ -27,10 +27,11 @@ Item {
     property bool horizontal: false
     // the edge it stands on: "left", "right", "top" or "bottom"
     property string side: "left"
-    // the active window's legend is only as long as its name (its line,
-    // along the top or bottom), right after what comes before it (the
-    // workspaces), and the spacer fills: it still gives way first when the
-    // bar is short, down to nothing. The bar's pocket is cut there.
+    // the active window's legend is only as long as its name, right after
+    // what comes before it (the workspaces), and the spacer fills: it
+    // still gives way first when the bar is short, down to nothing. The
+    // bar's pocket is cut there (and the legend stands in it, like a tab,
+    // along the top or bottom and up a wide bar: see `legendInPocket`).
     // A wide bar (bar.width): once half the plate is as wide as a lamp on
     // the usual bar, the status lamps and workspace cells go two abreast,
     // the tray lies in one row and the battery on its side. Then hovering
@@ -78,19 +79,61 @@ Item {
     // spacer up a side (the slants made shallower to fit)
     readonly property real pocketRoom: !Config.bar.entries.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * Tokens.bar.widthOf(true) : Tokens.s(64)
 
-    // Up a wide bar the active window's legend stands in the pocket,
-    // across its middle, on the plate beside the channel (ActiveWindow's
-    // `pocket`), and its own entry is left out of the column, so the
-    // spacer and the pocket run on from what comes before it. On the
-    // narrow bar it keeps its place under the workspaces. The channel is
-    // ContentWindow's pocketReach deep plus the lip inside it (Frame's
-    // pocketLip), taken at the bar's full width so this doesn't change as
-    // the bar slides out (and at this bar's own width, upright: the
-    // carried bar's ghost stands as it will on its new edge). The plate
-    // beside it has to hold the legend's lines, the title's too.
-    readonly property real channel: horizontal ? 0 : Math.min(Tokens.bar.widthOf(false) - Tokens.border.thickness, Tokens.s(32)) + Tokens.s(6)
-    readonly property real besideChannel: Tokens.bar.widthOf(false) - channel
-    readonly property bool legendInPocket: wide && Config.bar.entries.includes("spacer") && Config.bar.entries.includes("activeWindow") && besideChannel >= (Tokens.font.small + (Config.bar.activeWindow.title ? Tokens.font.tiny : 0)) * 1.4 + Tokens.s(4)
+    // The pocket as the window cuts it (ContentWindow, Frame), handed in:
+    // whether there is one, how far it has closed over for the drawer
+    // coming out of it (0 open .. 1 shut), and how its sides run (along
+    // the bar per pixel deep, and the ledge halfway down). The carried
+    // bar's ghost has none.
+    property bool pocketed: false
+    property real pocketShut: 0
+    property real pocketRun: 1
+    property real pocketStep: Tokens.s(10)
+    // How deep the cut is from the bar's inner edge: ContentWindow's
+    // pocketReach, taken at the bar's full width so this doesn't change as
+    // the bar slides out (and at this bar's own width, lying along or
+    // upright: the ghost stands as it will on its new edge). Along the top
+    // or bottom it runs to the frame; up a side it is only a channel.
+    readonly property real recess: horizontal ? Tokens.bar.widthOf(true) - Tokens.border.thickness : Math.min(Tokens.bar.widthOf(false) - Tokens.border.thickness, Tokens.s(32))
+    // the least floor the frame leaves a short pocket, making its slants
+    // shallower to fit (ContentWindow hands it to Frame)
+    readonly property real pocketFloorMin: Tokens.s(24)
+    // The cut as Frame makes it at this length (its pocketGeom): as deep
+    // as the recess, or shallower where the mouth is too short for two
+    // full slants and the least floor, with a ledge no longer than it is
+    // deep; and the length of its floor, between the slants.
+    readonly property real pocketDepth: {
+        const room = pocketTo - pocketFrom - pocketFloorMin;
+        const run = Math.max(0, pocketRun);
+        return Math.max(0, run > 0.001 ? Math.min(recess, room / (2 * run)) : recess);
+    }
+    readonly property real pocketFloor: {
+        const length = Math.max(0, pocketTo - pocketFrom);
+        const run = Math.max(0, pocketRun);
+        const ledge = Math.max(0, Math.min(pocketStep, pocketDepth, (length - pocketFloorMin - 2 * pocketDepth * run) / 2));
+        return Math.max(0, length - 2 * (pocketDepth * run + ledge));
+    }
+
+    // The active window's legend stands in the pocket like a tab (its own
+    // entry left out of the row, so the spacer and the pocket run on from
+    // what comes before it), in a Loader of its own (ActiveWindow's
+    // `pocket`). Along the top or bottom it lies flat, centred on the
+    // pocket, in the recess between the frame and the bar's edge; with no
+    // pocket cut (a short bar) it lies over the spacer where it would have
+    // stood, after the entry before it. Up a wide bar it stands across the
+    // middle of the channel, if the channel is as deep as its line is
+    // tall. On the narrow bar it keeps its place under the workspaces.
+    FontMetrics {
+        id: nameLine
+
+        font.family: Tokens.font.mono
+        font.pixelSize: Tokens.font.small
+        font.weight: Font.Bold
+    }
+    readonly property bool legendInPocket: Config.bar.entries.includes("spacer") && Config.bar.entries.includes("activeWindow") && (horizontal || (wide && recess >= nameLine.height + Tokens.s(4)))
+    // and up a side, whether it is drawn there now (a short pocket may
+    // leave it no room): the frame then moves the vent off the floor into
+    // the bar beside it
+    readonly property bool legendStands: legendInPocket && !horizontal && (pocketLegend.item?.standing ?? false)
 
     // the item a popout should line up with, for popouts opened over IPC
     function anchorFor(name: string): Item {
@@ -278,24 +321,37 @@ Item {
         }
     }
 
-    // the active window's legend in the pocket (`legendInPocket`): over
-    // the spacer's length, on the plate beside the channel
+    // The active window's legend in the pocket (`legendInPocket`): over
+    // the pocket's length, across the cut, the bar's inner edge to the
+    // floor (the frame, along the top or bottom; shallower as the pocket
+    // closes over, and faded out before it has, so it never lies over the
+    // drawer coming out; up a side, shallower in a short pocket). With no
+    // cut along the top or bottom, the spacer's cell, the bar's height.
     Loader {
         id: pocketLegend
+
+        readonly property bool cut: !root.horizontal || root.pocketed
+        readonly property real deep: root.pocketDepth * (1 - root.pocketShut)
 
         // kept while the bar is tucked away too, so a panel opened over
         // IPC then still has it to line up with
         active: root.legendInPocket && root.spacerItem !== null
-        visible: item?.shown ?? false
-        x: root.side === "right" ? root.channel : 0
-        y: root.pocketFrom
-        width: root.besideChannel
-        height: Math.max(0, root.pocketTo - root.pocketFrom)
+        opacity: root.horizontal && cut ? Math.max(0, 1 - 2 * root.pocketShut) : 1
+        visible: (item?.shown ?? false) && opacity > 0
+        x: root.horizontal ? root.pocketFrom : root.side === "right" ? 0 : root.width - deep
+        y: !root.horizontal ? root.pocketFrom : !cut || root.side === "bottom" ? 0 : root.height - deep
+        width: root.horizontal ? Math.max(0, root.pocketTo - root.pocketFrom) : deep
+        height: !root.horizontal ? Math.max(0, root.pocketTo - root.pocketFrom) : cut ? deep : root.height
 
         sourceComponent: ActiveWindow {
             monitor: root.monitor
             popouts: root.popouts
-            pocket: true
+            pocket: pocketLegend.cut
+            floor: root.pocketFloor
+            // with no cut, where the entry before it ends: the bar's gap
+            // back
+            lead: grid.spacing
+            horizontal: root.horizontal
             side: root.side
             wide: root.wide
             clicks: root.clicks

@@ -71,6 +71,7 @@ Item {
             return;
         closeTimer.stop();
         isOpen = true;
+        Stacking.raise("apps");
         if (pin) {
             pinned = true;
             search.forceActiveFocus();

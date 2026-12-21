@@ -31,6 +31,15 @@ import qs.modules.tools
 // the notification popups; the input mask covers only the bar, whatever is out,
 // and the strips of frame (top, right, bottom right) that bring the
 // dashboard, the gauges and the control panel out.
+//
+// The panels (the plates above, from the bar's popouts to the tool rack)
+// lie over each other in the order they were actuated, the last on top
+// (services/Stacking): each takes its z from there, between the frame
+// and bar under them all (z -2) and what stays over them all at z 0,
+// declared after them: the service bay's rail, the toasts, the
+// notification popups, the touch zones and the carried bar. The calendar
+// comes off the dashboard and stays just over it. A panel's own trays and
+// tags are its children, so they go with it.
 PanelWindow {
     id: win
 
@@ -119,8 +128,9 @@ PanelWindow {
     readonly property real topInset: topEdge - thickness
     readonly property real bottomInset: bottomEdge - thickness
 
-    // The bar has a pocket where its spacer lies, between the window's
-    // name and the tray: its edge angles back towards the frame there and
+    // The bar has a pocket where its spacer lies, between the workspaces
+    // (the window's name, up a narrow bar) and the tray: its edge angles
+    // back towards the frame there and
     // out again (Frame), in two steps with a ledge between. Along the top
     // or bottom it reaches the frame, and the drawer on that edge comes
     // out of it, the dashboard under a top bar and the launcher over a
@@ -128,9 +138,14 @@ PanelWindow {
     // floor. As the plate comes out the pocket closes over, so it comes
     // out of a straight edge. Up a side it is only a channel, as deep
     // whatever the bar's width (so a wide bar isn't split in two), with a
-    // vent grille across its floor. No pocket where the spacer leaves too
-    // little room between the slants for a drawer, along the top or
-    // bottom; up a side a short spacer makes a shallower cut.
+    // vent grille across its floor (in the bar beside it on a wide bar,
+    // where the active window's legend stands in the channel, if it is
+    // drawn there). Along the
+    // top or bottom the legend hangs in the pocket like a tab on the
+    // drawer, fading as the pocket closes over (Bar). No pocket where the
+    // spacer leaves too little room between the slants for a drawer,
+    // along the top or bottom; up a side a short spacer makes a shallower
+    // cut.
     readonly property real pocketReach: barHorizontal ? barWidth - thickness : Math.min(barWidth - thickness, Tokens.s(32))
     // the ledge between each side's two slants
     readonly property real pocketStep: Tokens.s(10)
@@ -372,6 +387,86 @@ PanelWindow {
         enabled: KeepAwake.active
     }
 
+    // The panels that stack (Stacking), by name, each with its plate
+    // (`hitbox`) and `isOpen`.
+    readonly property var panels: ({
+            popouts: popouts,
+            dashboard: dash,
+            launcher: launcher,
+            controls: controls,
+            apps: apps,
+            emoji: emoji,
+            log: log,
+            calc: calc,
+            chrono: chrono,
+            assistant: assistant,
+            levels: osd,
+            planner: planner,
+            tools: tools
+        })
+
+    // what a panel puts out past its plate: the dashboard's terminal and
+    // fuel channels' trays, a bar panel's tray menus. Part of it for a
+    // press (Raise) and for what lies over what (`covered`).
+    readonly property var trays: ({
+            dashboard: [dash.trayHitbox, dash.channelsHitbox],
+            popouts: [popouts.overhangHitbox]
+        })
+    // panels kept just over another, which never cover that one: the full
+    // calendar over the dashboard it comes out of (so the dashboard's
+    // toggle still puts it away while the calendar is out)
+    readonly property var riders: ({
+            planner: "dashboard"
+        })
+
+    // a panel's z: from -1 (never actuated) up to just under 0
+    function layer(name: string): real {
+        return -1 + Stacking.level(name) / 100;
+    }
+
+    // where a box is on the screen, or null while it has nothing out
+    function boxRect(box: Item): var {
+        if (!box?.visible || box.width <= 0 || box.height <= 0)
+            return null;
+        return box.mapToItem(null, 0, 0, box.width, box.height);
+    }
+
+    // where a panel's plate and trays are on the screen; none while it's away
+    function plateRects(name: string): var {
+        const p = panels[name];
+        if (!p?.isOpen)
+            return [];
+        return [p.hitbox].concat(trays[name] ?? []).map(b => boxRect(b)).filter(r => r !== null);
+    }
+
+    // the panel is out and some panel over it lies across its plate or trays
+    function covered(name: string): bool {
+        const p = panels[name];
+        const mine = plateRects(name);
+        for (const k in panels) {
+            const q = panels[k];
+            if (q === p || q.z <= p.z || riders[k] === name)
+                continue;
+            for (const s of plateRects(k))
+                for (const r of mine)
+                    if (s.x < r.x + r.width && r.x < s.x + s.width && s.y < r.y + r.height && r.y < s.y + s.height)
+                        return true;
+        }
+        return false;
+    }
+
+    // A panel's own shortcut, slot, bay key or IPC, while it is out: asked
+    // to open, it comes up on top; toggled while another lies over it, it
+    // comes up on top rather than going away (toggled again, it goes).
+    // Says whether the toggle was spent on that. (Asked before the request
+    // puts other panels away, which would uncover it.)
+    function surface(name: string, toggle: bool): bool {
+        if (!panels[name]?.isOpen || (toggle && !covered(name)))
+            return false;
+        Stacking.raise(name);
+        return toggle;
+    }
+
     Connections {
         target: ShellState
 
@@ -399,9 +494,10 @@ PanelWindow {
                 dash.close();
                 return;
             }
+            const up = win.surface("dashboard", toggle);
             popouts.close();
             launcher.close();
-            if (toggle)
+            if (toggle && !up)
                 dash.toggle(tab);
             else
                 dash.open(tab, true);
@@ -418,9 +514,10 @@ PanelWindow {
             }
             if (win.fullscreen)
                 return;
+            const up = dash.termOpen && win.surface("dashboard", toggle);
             popouts.close();
             launcher.close();
-            if (toggle)
+            if (toggle && !up)
                 dash.toggleTerm();
             else
                 dash.openTerm();
@@ -440,11 +537,12 @@ PanelWindow {
                 launcher.close(true);
                 return;
             }
+            const up = win.surface("launcher", toggle);
             popouts.close();
             dash.close();
             emoji.close();
             tools.close();
-            if (toggle)
+            if (toggle && !up)
                 launcher.toggle();
             else if (!launcher.isOpen)
                 launcher.open();
@@ -468,10 +566,11 @@ PanelWindow {
                 controls.close();
                 return;
             }
+            const up = win.surface("controls", toggle);
             popouts.close();
             launcher.close();
             apps.close();
-            if (toggle)
+            if (toggle && !up)
                 controls.toggle();
             else
                 controls.open(true);
@@ -486,12 +585,13 @@ PanelWindow {
                 apps.close();
                 return;
             }
+            const up = win.surface("apps", toggle);
             popouts.close();
             launcher.close();
             controls.close();
             emoji.close();
             tools.close();
-            if (toggle)
+            if (toggle && !up)
                 apps.toggle();
             else
                 apps.open(true);
@@ -506,10 +606,11 @@ PanelWindow {
                 emoji.close();
                 return;
             }
+            const up = win.surface("emoji", toggle);
             popouts.close();
             launcher.close();
             tools.close();
-            if (toggle)
+            if (toggle && !up)
                 emoji.toggle(mode);
             else if (!emoji.isOpen)
                 emoji.open(mode);
@@ -526,13 +627,14 @@ PanelWindow {
                 log.close();
                 return;
             }
+            const up = win.surface("log", toggle);
             popouts.close();
             controls.close();
             apps.close();
             calc.close();
             chrono.close();
             assistant.close();
-            if (toggle)
+            if (toggle && !up)
                 log.toggle();
             else
                 log.open();
@@ -571,11 +673,12 @@ PanelWindow {
                 planner.close();
                 return;
             }
+            const up = win.surface("planner", toggle);
             popouts.close();
             launcher.close();
             emoji.close();
             tools.close();
-            if (toggle)
+            if (toggle && !up)
                 planner.toggle(day);
             else
                 planner.open(day);
@@ -590,6 +693,7 @@ PanelWindow {
                 calc.close(true);
                 return;
             }
+            const up = win.surface("calc", toggle);
             popouts.close();
             launcher.close();
             emoji.close();
@@ -597,7 +701,7 @@ PanelWindow {
             tools.close();
             chrono.close(true);
             assistant.close();
-            if (toggle)
+            if (toggle && !up)
                 calc.toggle();
             else
                 calc.open();
@@ -612,6 +716,7 @@ PanelWindow {
                 chrono.close(true);
                 return;
             }
+            const up = win.surface("chrono", toggle);
             popouts.close();
             launcher.close();
             emoji.close();
@@ -619,7 +724,7 @@ PanelWindow {
             tools.close();
             calc.close(true);
             assistant.close();
-            if (toggle)
+            if (toggle && !up)
                 chrono.toggle(mode);
             else
                 chrono.open(mode);
@@ -634,6 +739,7 @@ PanelWindow {
                 assistant.close(true);
                 return;
             }
+            const up = win.surface("assistant", toggle);
             popouts.close();
             launcher.close();
             emoji.close();
@@ -641,7 +747,7 @@ PanelWindow {
             tools.close();
             calc.close();
             chrono.close();
-            if (toggle)
+            if (toggle && !up)
                 assistant.toggle(tab);
             else
                 assistant.open(tab);
@@ -656,13 +762,14 @@ PanelWindow {
                 tools.close();
                 return;
             }
+            const up = win.surface("tools", toggle);
             popouts.close();
             dash.close();
             launcher.close();
             emoji.close();
             controls.close();
             apps.close();
-            if (toggle)
+            if (toggle && !up)
                 tools.toggle(page);
             else if (!tools.isOpen)
                 tools.open(page);
@@ -705,8 +812,11 @@ PanelWindow {
         }
     }
 
+    // (the frame, its edge strips, the special sign and the bar: under the
+    // panels, z -2; see the top)
     Frame {
         anchors.fill: parent
+        z: -2
         visible: win.frameShown
         leftEdge: win.leftEdge
         rightEdge: win.rightEdge
@@ -717,11 +827,12 @@ PanelWindow {
         pocketFrom: bar.pocketFrom
         pocketTo: bar.pocketTo
         pocketDepth: win.pocketReach * (1 - win.pocketShut)
-        pocketFloorMin: Tokens.s(24)
+        pocketFloorMin: bar.pocketFloorMin
         pocketRun: win.pocketRun
         pocketStep: win.pocketStep
         pocketLip: Tokens.s(6)
         pocketGrille: !win.barHorizontal
+        pocketGrilleBeside: bar.legendStands
         openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 
@@ -778,6 +889,7 @@ PanelWindow {
     EdgeWake {
         id: toolEdgeSense
 
+        z: -2
         live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2
         also: log.handle.hovered || assistant.handle.hovered || osd.triggerHovered || calc.handle.hovered || chrono.handle.hovered
         x: win.barRight ? 0 : parent.width - width
@@ -791,6 +903,7 @@ PanelWindow {
     EdgeWake {
         id: bottomSense
 
+        z: -2
         live: FrameTools.dark && win.frameShown && !win.fullscreen && win.thickness > 2 && !win.barHorizontal
         also: launcher.slotHovered || controls.triggerHovered || apps.triggerHovered
         x: win.leftEdge
@@ -804,6 +917,7 @@ PanelWindow {
         id: specialSign
 
         anchors.fill: parent
+        z: -2
         monitor: win.monitor
         leftEdge: win.leftEdge
         rightEdge: win.rightEdge
@@ -816,6 +930,7 @@ PanelWindow {
     Item {
         id: barArea
 
+        z: -2
         x: win.barRight ? parent.width - width : 0
         y: win.barSide === "bottom" ? parent.height - height : 0
         width: win.barHorizontal ? parent.width : win.barWidth
@@ -844,6 +959,11 @@ PanelWindow {
             screen: win.screen
             monitor: win.monitor
             popouts: popouts
+            // the pocket the frame cuts, for the window's legend in it
+            pocketed: win.pocketed
+            pocketShut: win.pocketShut
+            pocketRun: win.pocketRun
+            pocketStep: win.pocketStep
             // carried off (see barGhost): what's left is its imprint
             opacity: win.barReveal * (win.barLifted ? 0.12 : 1)
             // hidden once off the screen: its core would go on redrawing
@@ -1042,20 +1162,56 @@ PanelWindow {
         }
     }
 
+    // A press anywhere on a panel's plate brings that panel up over the
+    // others (Stacking), as a click does a window. One in each panel, over
+    // everything on its plate, so it is shown the press first; it only
+    // watches it (what's under it still gets the press, and the hover).
+    // Over the plate (`hitbox`), or over one of its trays (`box`, one of
+    // `trays`: the panel's own children, as the plate is).
+    component Raise: Item {
+        id: raise
+
+        required property string name
+        property Item box: parent ? parent.hitbox ?? null : null
+
+        x: box?.x ?? 0
+        y: box?.y ?? 0
+        width: box?.width ?? 0
+        height: box?.height ?? 0
+        visible: box?.visible ?? false
+        z: 1000
+
+        PointHandler {
+            acceptedButtons: Qt.AllButtons
+            onActiveChanged: if (active)
+                Stacking.raise(raise.name)
+        }
+    }
+
     Popouts {
         id: popouts
 
         anchors.fill: parent
+        z: win.layer("popouts")
         barWidth: win.barWidth
         thickness: Math.max(win.thickness, Tokens.s(6))
         screen: win.screen
         barHovered: barHover.hovered
+
+        Raise {
+            name: "popouts"
+        }
+        Raise {
+            name: "popouts"
+            box: popouts.overhangHitbox
+        }
     }
 
     Dashboard {
         id: dash
 
         anchors.fill: parent
+        z: win.layer("dashboard")
         // out of a top bar's pocket
         centreAt: win.barSide === "top" && win.pocketed ? win.pocketCentre : -1
         triggerLift: win.barSide === "top" ? win.topInset : 0
@@ -1071,11 +1227,24 @@ PanelWindow {
         onIsOpenChanged: if (isOpen || win.focused)
             ShellState.dashboardOpen = isOpen
         held: planner.isOpen
+
+        Raise {
+            name: "dashboard"
+        }
+        Raise {
+            name: "dashboard"
+            box: dash.trayHitbox
+        }
+        Raise {
+            name: "dashboard"
+            box: dash.channelsHitbox
+        }
     }
 
     Launcher {
         id: launcher
 
+        z: win.layer("launcher")
         edgeAwake: bottomSense.awake
 
         anchors.fill: parent
@@ -1085,6 +1254,7 @@ PanelWindow {
         slotRoom: win.barSide === "bottom" && win.pocketed ? win.pocketFloor : -1
         slotless: win.barSide === "bottom" && !win.pocketed
         quiet: win.barLifted
+        surfaced: () => win.surface("launcher", true)
         onIsOpenChanged: if (isOpen || win.focused)
             ShellState.launcherOpen = isOpen
         anchors.rightMargin: win.rightInset
@@ -1092,6 +1262,10 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
+
+        Raise {
+            name: "launcher"
+        }
     }
 
     // The control panel and the apparatus rack live in hot corners away
@@ -1103,6 +1277,7 @@ PanelWindow {
         id: controls
 
         anchors.fill: parent
+        z: win.layer("controls")
         fromTop: win.barSide !== "top"
         atRight: win.barSide !== "right"
         anchors.leftMargin: win.leftEdge - win.thickness
@@ -1110,12 +1285,17 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
+
+        Raise {
+            name: "controls"
+        }
     }
 
     Apparatus {
         id: apps
 
         anchors.fill: parent
+        z: win.layer("apps")
         fromTop: win.barSide === "bottom"
         atRight: win.barSide === "left"
         anchors.leftMargin: win.leftEdge - win.thickness
@@ -1123,23 +1303,33 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
+
+        Raise {
+            name: "apps"
+        }
     }
 
     EmojiPicker {
         id: emoji
 
         anchors.fill: parent
+        z: win.layer("emoji")
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
+
+        Raise {
+            name: "emoji"
+        }
     }
 
     Log {
         id: log
 
         anchors.fill: parent
+        z: win.layer("log")
         anchors.rightMargin: win.barRight ? 0 : win.rightInset
         mirrored: win.barRight
         transform: Scale {
@@ -1150,12 +1340,17 @@ PanelWindow {
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
         edgeAwake: toolEdgeSense.awake
+
+        Raise {
+            name: "log"
+        }
     }
 
     Calculator {
         id: calc
 
         anchors.fill: parent
+        z: win.layer("calc")
         anchors.rightMargin: win.barRight ? 0 : win.rightInset
         mirrored: win.barRight
         transform: Scale {
@@ -1172,6 +1367,10 @@ PanelWindow {
         handleY: FrameTools.bay ? bay.centreOf("calc") : osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
         edgeAwake: toolEdgeSense.awake
         slotX: win.leftEdge + Tokens.border.rounding + Tokens.s(40)
+
+        Raise {
+            name: "calc"
+        }
     }
 
     // the timer and stopwatch: their slot under the calculator's
@@ -1179,6 +1378,7 @@ PanelWindow {
         id: chrono
 
         anchors.fill: parent
+        z: win.layer("chrono")
         anchors.rightMargin: win.barRight ? 0 : win.rightInset
         mirrored: win.barRight
         transform: Scale {
@@ -1192,6 +1392,10 @@ PanelWindow {
         edgeAwake: toolEdgeSense.awake
         atTop: calc.atTop
         slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
+
+        Raise {
+            name: "chrono"
+        }
     }
 
     // the assistant (Claude): its slot in the right frame between the event
@@ -1200,6 +1404,7 @@ PanelWindow {
         id: assistant
 
         anchors.fill: parent
+        z: win.layer("assistant")
         anchors.rightMargin: win.barRight ? 0 : win.rightInset
         mirrored: win.barRight
         transform: Scale {
@@ -1218,14 +1423,20 @@ PanelWindow {
             const bottom = osd.centreY - Tokens.s(80);
             return Math.max(top + Tokens.s(10), (top + bottom) / 2 - assistant.handle.height / 2);
         }
+
+        Raise {
+            name: "assistant"
+        }
     }
 
-    // the level gauges: after the log, the calculator and the timer, so
-    // their plate comes out over those
+    // the level gauges: raised each time they come out or a level changes,
+    // so they come out over the other plates (until one of those is
+    // actuated after them)
     Osd {
         id: osd
 
         anchors.fill: parent
+        z: win.layer("levels")
         anchors.rightMargin: win.barRight ? 0 : win.rightInset
         mirrored: win.barRight
         transform: Scale {
@@ -1239,10 +1450,15 @@ PanelWindow {
         // the audio popout shows the volume itself, as does the service
         // bay's LEVELS key while its rail is out
         quiet: popouts.current === "audio" || bay.shown
+
+        Raise {
+            name: "levels"
+        }
     }
 
     // the service bay (border.tools "bay"): one rail of keys for the tools
-    // above, in place of their slots; over their plates
+    // above, in place of their slots; over their plates, and over every
+    // panel (it is out only while the pointer or a click holds it)
     ServiceBay {
         id: bay
 
@@ -1264,7 +1480,14 @@ PanelWindow {
                 calc: calc.isOpen,
                 timer: chrono.isOpen
             })
-        onLevelsAway: osd.hide()
+        // (the gauges' key, as every bay key: out but under another plate,
+        // they come up; out and on top, they go)
+        onLevelsAway: {
+            if (win.surface("levels", true))
+                osd.show();
+            else
+                osd.hide();
+        }
     }
 
     // The gauges, the event log, the calculator and the timer are laid out
@@ -1400,11 +1623,13 @@ PanelWindow {
         }
     }
 
-    // over the drawers: it comes off the dashboard
+    // it comes off the dashboard: always just over it, wherever that is
+    // in the stack (the dashboard actuated again brings it up too)
     Planner {
         id: planner
 
         anchors.fill: parent
+        z: Math.max(win.layer("planner"), win.layer("dashboard") + 0.005)
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
@@ -1412,17 +1637,26 @@ PanelWindow {
         thickness: win.thickness
         available: Config.calendar.enabled && !win.fullscreen
         originItem: dash.calendarPanel
+
+        Raise {
+            name: "planner"
+        }
     }
 
-    // floats over the drawers, under the toasts
+    // floats up mid-screen, under the toasts
     Toolbox {
         id: tools
 
         anchors.fill: parent
+        z: win.layer("tools")
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
+
+        Raise {
+            name: "tools"
+        }
     }
 
     ToastStack {

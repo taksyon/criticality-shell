@@ -26,21 +26,30 @@ import qs.components
 // not on hover.
 //
 // On a wide bar with a spacer, the bar stands the legend in its pocket
-// instead (`pocket`, set by the bar on an instance of its own): "| NAME"
-// turned a quarter, across the pocket's middle on the plate beside the
-// channel, reading upwards on a bar on the left and downwards on one on
-// the right (with bar.activeWindow.title, the title under the name). Its
-// own place in the column is then given up to the spacer, so the pocket
-// runs on from the workspaces, and the flat legend below is only for a
-// wide bar with no spacer. A pocket too short for a stub of the name
-// shows the mark instead, and "NO LOAD" is written whole or not at all.
+// instead (`pocket`, set by the bar on an instance of its own, which is
+// the recess the pocket cuts: the channel, the pocket's length long):
+// "| NAME" turned a quarter, across the middle of the channel's floor,
+// reading upwards on a bar on the left and downwards on one on the right
+// (with bar.activeWindow.title, the title under the name where the
+// channel is deep enough for both lines). Its own place in the column is
+// then given up to the spacer, so the pocket runs on from the
+// workspaces, and the flat legend below is only for a wide bar with no
+// spacer. A floor too short for a stub of the name (`floor`, from the
+// bar) shows the mark instead, and "NO LOAD" is written whole or not at
+// all.
 //
 // Along the top or bottom of the screen (`horizontal`) it always lies
-// flat, right after the entry before it (the workspaces): the rule, the
-// name, and (bar.activeWindow.title) the title after it on the same line,
-// both cut to the entry's length: bar.activeWindow.maxLength, three times
-// that with the title (less, if the bar is short of length). Hover for the
-// panel, as on the usual bar.
+// flat: the rule, the name, and (bar.activeWindow.title) the title after
+// it on the same line, both cut to bar.activeWindow.maxLength, three
+// times that with the title. With a spacer the bar puts it in its pocket
+// too: centred on the pocket, in the recess between the frame and the
+// bar's edge, like a tab on the drawer that comes out there (no longer
+// than the pocket's floor). Where the bar has no room for a cut, it lies
+// over the spacer instead, right after the entry before it (the
+// workspaces), as an entry of its own does on a bar with no spacer (less,
+// if the bar is short of length). Hover for the panel, as on the usual
+// bar; in the pocket, which is the drawer's way in, hover opens nothing
+// and a click does (a finger there is left to the drawer's touch zone).
 Item {
     id: root
 
@@ -48,9 +57,12 @@ Item {
     required property Item popouts
     readonly property string popoutName: "window"
     // lying along the bar, the panel lines up its left edge with the end of
-    // the entry before this one (the workspaces): the bar's gap back
-    readonly property string popoutAlign: horizontal ? "start" : ""
-    readonly property real popoutLead: horizontal ? (parent?.parent?.columnSpacing ?? 0) : 0
+    // the entry before this one (the workspaces): the bar's gap back, its
+    // row's spacing or, on the bar's own instance, handed in (in the
+    // pocket, the panel is centred on the tab)
+    readonly property string popoutAlign: horizontal && !pocket ? "start" : ""
+    property real lead: parent?.parent?.columnSpacing ?? 0
+    readonly property real popoutLead: horizontal && !pocket ? lead : 0
     readonly property bool shown: Hypr.available
     property bool wide: false
     // the details open on a click, not on hover (from the bar)
@@ -60,11 +72,17 @@ Item {
     // downwards (its back to the screen's edge), not upwards
     property string side: "left"
     readonly property bool down: side === "right"
-    // standing in the bar's pocket (see above): the item is the plate
-    // beside the channel, the pocket's length long
+    // in the bar's pocket (see above): the item is the recess the pocket
+    // cuts, the pocket's length long, and `floor` the length of its floor
+    // between the slants (-1: the item's length)
     property bool pocket: false
+    property real floor: -1
+    readonly property real floorLength: floor >= 0 ? floor : horizontal ? width : height
     // what a popout opened for it lines up with
-    readonly property Item anchor: pocket ? upright : root
+    readonly property Item anchor: !pocket ? root : horizontal ? row : upright
+    // up a side in the pocket, whether the legend (or its mark) is drawn:
+    // a channel too short or too shallow for it is left empty
+    readonly property bool standing: shown && pocket && !horizontal && upright.fits
 
     readonly property HyprlandToplevel window: Hypr.activeToplevel
     readonly property string appClass: String(window?.lastIpcObject?.class ?? "")
@@ -174,18 +192,21 @@ Item {
         }
     }
 
-    // lying along the bar: "| NAME  title" on one line, from the left
+    // lying along the bar: "| NAME  title" on one line, from the left (in
+    // the pocket, as long as it is and centred, the tab)
     Item {
         id: row
 
         // the line's length: maxLength, three times that with the title
         readonly property real most: root.maxLength * (Config.bar.activeWindow.title ? 3 : 1)
-        readonly property real room: Math.min(root.width - Tokens.s(6) * 2, most)
+        readonly property real room: Math.min(root.pocket ? root.floorLength - Tokens.s(12) * 2 : root.width - Tokens.s(6) * 2, most)
+        // what is on it, at full length
+        readonly property real content: rowRule.width + Tokens.s(6) + rowName.implicitWidth + (root.titled ? Tokens.s(10) + rowTitle.implicitWidth : 0)
 
         visible: root.horizontal
-        x: Tokens.s(6)
+        x: root.pocket ? Math.round((root.width - width) / 2) : Tokens.s(6)
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, room)
+        width: Math.max(0, root.pocket ? Math.min(room, Math.ceil(content)) : room)
         height: Math.max(Tokens.s(10), rowName.implicitHeight)
 
         HoverHandler {
@@ -193,9 +214,8 @@ Item {
 
             enabled: root.horizontal
             onHoveredChanged: if (hovered)
-                root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, root)
+                root.popouts.hoverOpen(root.empty || root.clicks || root.pocket ? "" : root.popoutName, root)
         }
-
         Rectangle {
             id: rowRule
 
@@ -235,15 +255,37 @@ Item {
         }
     }
 
-    // flat, or lying along the bar with clicks: the whole entry is the
-    // legend's
+    // Lying along the bar, the line and a margin either side, across the
+    // whole bar (or the recess), opens the panel on a click: with clicks,
+    // or in the pocket always, there to a mouse or pen only (a finger in
+    // the pocket is the drawer's). With no cut, where the instance spans
+    // the spacer, only the legend's own length, so the empty bar past it
+    // isn't a button.
+    Item {
+        visible: root.horizontal
+        x: Math.max(0, row.x - Tokens.s(6))
+        width: Math.max(0, Math.min(root.width - x, row.width + Tokens.s(6) * 2))
+        height: root.height
+
+        TapHandler {
+            enabled: root.horizontal && !root.empty && (root.pocket || root.clicks)
+            acceptedDevices: root.pocket ? PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus : PointerDevice.AllDevices
+            cursorShape: Qt.PointingHandCursor
+            onTapped: if (root.popouts.current === root.popoutName)
+                root.popouts.close(true)
+            else
+                root.popouts.openPinned(root.popoutName, root.pocket ? row : root)
+        }
+    }
+
+    // flat, a wide bar's: the whole entry is the legend's
     TapHandler {
-        enabled: !root.empty && (root.horizontal ? root.clicks : root.flat)
+        enabled: !root.empty && !root.pocket && !root.horizontal && root.flat
         cursorShape: Qt.PointingHandCursor
         onTapped: if (root.popouts.current === root.popoutName)
             root.popouts.close(true)
         else
-            root.popouts.openPinned(root.popoutName, root.horizontal ? root : flat)
+            root.popouts.openPinned(root.popoutName, flat)
     }
 
     // at the entry's head, under the workspaces (the mark in its middle)
@@ -359,23 +401,29 @@ Item {
         }
     }
 
-    // In the pocket: the flat legend, "| NAME" (and the title under it on
-    // a wide bar), stood up across the middle of the item. `upright` is
-    // what it takes on the bar, as long as the line and as wide as its
-    // lines are tall; the line itself is turned a quarter about its
-    // middle in it, left (reading upwards) or right on a bar on the right.
+    // In the pocket up a side: the flat legend, "| NAME" (and the title
+    // under it on a wide bar), stood up across the middle of the channel.
+    // `upright` is what it takes on the bar, as long as the line and as
+    // wide as its lines are tall; the line itself is turned a quarter
+    // about its middle in it, left (reading upwards) or right on a bar on
+    // the right.
     Item {
         id: upright
 
         // as long as the name, but never more than maxLength or the
-        // pocket leaves (a margin at either end)
-        readonly property real most: Math.max(0, Math.min(root.maxLength, root.height - Tokens.s(12) * 2))
+        // channel's floor leaves (a margin at either end)
+        readonly property real most: Math.max(0, Math.min(root.maxLength, root.floorLength - Tokens.s(6) * 2))
         // too short for a stub of the name: the mark, across the bar
         readonly property bool cramped: !root.empty && most < root.minLength
         // "NO LOAD" whole, or only the rule
         readonly property bool idleFits: most >= uprightRule.width + Tokens.s(6) + uprightName.implicitWidth
+        // the title's line as well, if the channel is deep enough for both
+        readonly property bool titleFits: uprightName.height + uprightTitle.implicitHeight <= root.width - Tokens.s(2)
+        // and drawn only inside the cut: across the channel (shallower in
+        // a short pocket) and along its floor, not over its slants
+        readonly property bool fits: width <= root.width + 0.5 && height <= root.floorLength
 
-        visible: root.pocket && root.height >= pocketMark.height
+        visible: root.pocket && !root.horizontal && fits
         anchors.centerIn: parent
         width: cramped ? pocketMark.width : line.height
         height: cramped ? pocketMark.height + Tokens.s(4) : line.width
@@ -405,12 +453,12 @@ Item {
         HoverHandler {
             id: uprightHover
 
-            enabled: root.pocket
+            enabled: root.pocket && !root.horizontal
             onHoveredChanged: if (hovered)
                 root.popouts.hoverOpen(root.empty || root.clicks ? "" : root.popoutName, upright)
         }
         TapHandler {
-            enabled: root.pocket && root.clicks && !root.empty
+            enabled: root.pocket && !root.horizontal && root.clicks && !root.empty
             cursorShape: Qt.PointingHandCursor
             onTapped: if (root.popouts.current === root.popoutName)
                 root.popouts.close(true)
@@ -464,7 +512,7 @@ Item {
                 Txt {
                     id: uprightTitle
 
-                    visible: root.wide && root.titled
+                    visible: root.wide && root.titled && upright.titleFits
                     width: parent.width
                     elide: Text.ElideRight
                     text: root.window?.title ?? ""

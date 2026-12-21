@@ -22,7 +22,9 @@ import qs.components
 FloatingWindow {
     id: win
 
-    title: "Shell settings"
+    // (the shell finds it among Hyprland's windows by this, to bring it to
+    // you when it is asked for from another workspace)
+    title: ShellState.settingsTitle
     color: Colours.base
     // opens at settings.size of the screen's area, in the screen's shape
     readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))

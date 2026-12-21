@@ -20,9 +20,24 @@ Drive it from another shell:
     ./fake-hyprland.py ctl title "new title"
     ./fake-hyprland.py ctl fullscreen 1
     ./fake-hyprland.py ctl submap MODE     (reset: no submap)
+    ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID
+                                           (a window more; prints its address)
+    ./fake-hyprland.py ctl where ADDRESS   (prints the window's workspace)
+
+FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
+and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes
+every dispatch it is sent to FILE, a line each. Moving a window by address
+(`hl.dsp.window.move({ window = "address:0x...", workspace = "3" })`, alone
+or inside a `function() ... end`, or `movetoworkspace[silent] 3,address:0x...`)
+is applied and announced.
 
 It also answers `hyprctl`-style requests: symlink this file as `hyprctl` and
-`hyprctl devices -j` prints the fake keyboard.
+`hyprctl devices -j` prints the fake keyboard; `hyprctl --batch "dispatch a;
+dispatch b"` sends them in order.
+
+Any first argument but `serve` or `ctl` prints this and does nothing, and
+`serve` refuses to start where a Hyprland already answers on the request
+socket, so it can't cut the real session off when run from its environment.
 
 Only the standard library; Linux only (Unix sockets).
 """
@@ -40,6 +55,8 @@ REQ = os.path.join(DIR, ".socket.sock")
 EVT = os.path.join(DIR, ".socket2.sock")
 CTL = os.path.join(DIR, ".fake-ctl.sock")
 MON = "HEADLESS-1"
+LUA = os.environ.get("FAKE_HYPRLAND_LUA", "") not in ("", "0")
+LOG = os.environ.get("FAKE_HYPRLAND_LOG", "")
 
 
 def addr(n):
@@ -67,6 +84,8 @@ class Desktop:
             (-97, "foot", "btop", False),
         ]
         self.focus_addr = 1
+        # pids of windows added over ctl, by their place in clients (1-based)
+        self.pids = {}
 
     # --- JSON views ---------------------------------------------------
     def ws_name(self, wid):
@@ -118,9 +137,9 @@ class Desktop:
                 "address": addr(i), "mapped": True, "hidden": False,
                 "at": [60, 20], "size": [1200, 800],
                 "workspace": {"id": wid, "name": self.ws_name(wid)},
-                "floating": False, "pseudo": False, "monitor": 0,
+                "floating": i in self.pids, "pseudo": False, "monitor": 0,
                 "class": cls, "title": title, "initialClass": cls, "initialTitle": title,
-                "pid": 4000 + i, "xwayland": xw, "pinned": False,
+                "pid": self.pids.get(i, 4000 + i), "xwayland": xw, "pinned": False,
                 "fullscreen": 2 if (self.fullscreen and wid == self.active) else 0,
                 "fullscreenClient": 0, "grouped": [], "tags": [], "swallowing": "0x0",
                 "focusHistoryID": 0 if i == self.focus_addr else i,
@@ -202,7 +221,37 @@ def toggle_special(name):
         emit(f"activespecial>>{full},{MON}", f"activespecialv2>>{wid},{full},{MON}")
 
 
+def move_window(address, target):
+    i = next((i for i in range(1, len(D.clients) + 1) if addr(i) == address), None)
+    if not i:
+        return
+    t = target.strip().strip('"')
+    if t.startswith("special:"):
+        wid = D.special_id(t)
+    elif t.lstrip("-").isdigit():
+        wid = int(t)
+    else:
+        return
+    _, cls, title, xw = D.clients[i - 1]
+    D.clients[i - 1] = (wid, cls, title, xw)
+    emit(f"movewindow>>{address[2:]},{D.ws_name(wid)}", f"movewindowv2>>{address[2:]},{wid},{D.ws_name(wid)}")
+
+
 def dispatch(arg):
+    if LOG:
+        with open(LOG, "a") as f:
+            f.write(arg + "\n")
+    import re
+    # a window moved by address, in the Lua form (also inside a function
+    # that goes on to focus it) or the classic one
+    m = re.search(r'hl\.dsp\.window\.move\(\{\s*window\s*=\s*"address:(0x[0-9a-f]+)",\s*workspace\s*=\s*"([^"]*)"', arg)
+    if m:
+        move_window(m.group(1), m.group(2))
+        return
+    m = re.match(r'movetoworkspace(?:silent)?\s+([^,]+),address:(0x[0-9a-f]+)', arg)
+    if m:
+        move_window(m.group(2), m.group(1))
+        return
     # classic syntax ("workspace 3") and the Lua form ("hl.dsp.focus({ workspace = "3" })")
     if arg.startswith("hl.dsp.focus"):
         import re
@@ -230,6 +279,9 @@ def dispatch(arg):
 
 def answer(req):
     req = req.strip()
+    # `hyprctl --batch "dispatch a; dispatch b"`: each in order
+    if req.startswith("[[BATCH]]"):
+        return "\n\n\n".join(answer(r) for r in req[len("[[BATCH]]"):].split(";") if r.strip())
     with D.lock:
         if req.startswith("dispatch "):
             dispatch(req[len("dispatch "):])
@@ -243,6 +295,8 @@ def answer(req):
         }
         if cmd == "submap":
             return (getattr(D, "submap", "") or "default") + "\n"
+        if cmd == "status" and LUA:
+            return json.dumps({"configProvider": "lua"})
         if cmd in table:
             return json.dumps(table[cmd]())
         return "unknown request"
@@ -318,6 +372,20 @@ def serve_control():
                 emit(f"submap>>{D.submap}")
             elif what == "layout":
                 emit(f"activelayout>>at-translated-set-2-keyboard,{args[1]}")
+            elif what == "client":
+                D.clients.append((int(args[1]), args[2], args[3], False))
+                i = len(D.clients)
+                if len(args) > 4:
+                    D.pids[i] = int(args[4])
+                emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(int(args[1]))},{args[2]},{args[3]}")
+                c.sendall(addr(i).encode())
+                c.close()
+                continue
+            elif what == "where":
+                i = next((i for i in range(1, len(D.clients) + 1) if addr(i) == args[1]), None)
+                c.sendall(D.ws_name(D.clients[i - 1][0]).encode() if i else b"none")
+                c.close()
+                continue
         c.sendall(b"ok")
         c.close()
 
@@ -332,6 +400,8 @@ def main():
         req = ("j/" if "-j" in sys.argv else "") + " ".join(argv)
         if argv and argv[0] == "dispatch":
             req = " ".join(argv)
+        elif argv and argv[0] == "--batch":
+            req = "[[BATCH]]" + " ".join(argv[1:])
         c = socket.socket(socket.AF_UNIX)
         c.connect(REQ)
         c.sendall(req.encode())
@@ -342,9 +412,25 @@ def main():
         c = socket.socket(socket.AF_UNIX)
         c.connect(CTL)
         c.sendall("\0".join(sys.argv[2:]).encode())
-        print(c.recv(16).decode())
+        print(c.recv(256).decode())
         return
 
+    if mode != "serve":
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(0 if mode in ("-h", "--help", "help") else 2)
+    # never take over a Hyprland that is running: started from the real
+    # session's environment, unlinking its sockets cuts off every new
+    # hyprctl and Quickshell connection until it restarts
+    if os.path.exists(REQ):
+        probe = socket.socket(socket.AF_UNIX)
+        try:
+            probe.connect(REQ)
+        except OSError:
+            pass
+        else:
+            probe.close()
+            sys.exit(f"{REQ} answers: a Hyprland (or another fake) is running there. "
+                     "Run this with its own HYPRLAND_INSTANCE_SIGNATURE and XDG_RUNTIME_DIR.")
     os.makedirs(DIR, exist_ok=True)
     for p in (REQ, EVT, CTL):
         if os.path.exists(p):

@@ -66,6 +66,10 @@ Item {
     // it has the keyboard: always while unlocked, and while locked until
     // Escape or a click elsewhere lets go of it
     property bool engaged: true
+    // asked by a click on the slot before it puts the plate away: says
+    // whether the plate was out under another and was brought up instead
+    // (the window's `surface`), as every panel's slot does
+    property var surfaced: null
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
     readonly property alias hitbox: clipper
     readonly property alias handle: handle
@@ -175,6 +179,7 @@ Item {
         pinned = true;
         prepare();
         isOpen = true;
+        Stacking.raise("launcher");
         engage();
         strike.restart();
     }
@@ -188,6 +193,8 @@ Item {
     function openWith(text: string): void {
         if (!isOpen)
             open();
+        else
+            Stacking.raise("launcher");
         search.text = text;
         search.cursorPosition = text.length;
     }
@@ -239,6 +246,7 @@ Item {
             prepare();
         driver.halt();
         dragging = true;
+        Stacking.raise("launcher");
     }
 
     function dragTo(r: real): void {
@@ -262,6 +270,9 @@ Item {
     // brought up by the pointer on the edge: ready to type in, but it goes
     // again when the pointer leaves, until something pins it
     function peek(): void {
+        // (already out: it comes up over the other panels all the same)
+        if (isOpen)
+            Stacking.raise("launcher");
         if (isOpen || dragging)
             return;
         open();
@@ -1015,7 +1026,7 @@ Item {
                 else if (root.isOpen && !root.pinned)
                     // up on hover: a click keeps it up rather than shutting it
                     root.pinned = true;
-                else
+                else if (!root.surfaced?.())
                     root.toggle();
                 moved = false;
             }

@@ -15,7 +15,7 @@ From top to bottom:
 | `logo` | The reactor core. Its rings spin faster as CPU load rises, and it SCRAMs (dims, red trefoil) past `plant.tempWarn`. | Core monitor (with the shell's own PID under the core) |
 | `workspaces` | Hex fuel cells, one per workspace. Pips count the windows; a red rail slides to the active one, its leading end first. Urgent cells flash amber. Special workspaces get cells of their own below, yellow, blue and green by turns and labelled with their name's first two letters, plus a spare **+**. They stay tucked in a drawer under the numbered cells until a special workspace opens, then slide out, and the rail runs down to it in its colour. | Click to go there, scroll to step (one workspace per touchpad swipe; with a special workspace open, through the specials); click a special cell to open it or switch to it (again to close it), **+** for a new one |
 | `launcher` | Not in the default list, and no key: the [launcher](#launcher) has its slot in the frame. Up a side bar it says where the core logo goes instead (the logo moves to its place). | |
-| `activeWindow` | The app's name, reading up the bar right under the entry before it (the workspaces), in a stretch of the bar always `bar.activeWindow.maxLength` long, so the pocket's cut after it stays put: a longer name is cut short. On a wide bar (`bar.width`) it stands in the bar's pocket instead (the `spacer`), `\| NAME` across the pocket's middle on the plate beside its channel, reading upwards on a bar on the left and downwards on one on the right, cut to `maxLength` or the pocket (`bar.activeWindow.title` adds the window's title under the name); its own place is given up to the spacer, so the pocket runs on from the entry before it. On a top or bottom bar it lies along it right after the entry before it (`bar.activeWindow.title` adds the window's title after the name, in three times that length). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
+| `activeWindow` | The app's name, reading up the bar right under the entry before it (the workspaces), in a stretch of the bar always `bar.activeWindow.maxLength` long, so the pocket's cut after it stays put: a longer name is cut short. On a wide bar (`bar.width`) it stands in the bar's pocket instead (the `spacer`), `\| NAME` in the channel the pocket cuts, across the middle of its floor, reading upwards on a bar on the left and downwards on one on the right, cut to `maxLength` or the floor (`bar.activeWindow.title` adds the window's title under the name, where the channel is deep enough for both lines); its own place is given up to the spacer, so the pocket runs on from the entry before it, and the vent grille moves out of the channel onto the bar beside it (a pocket too short for even the `… ›` mark keeps the grille in the channel instead). On a top or bottom bar it hangs in the pocket like a tab: centred on it, in the recess between the frame and the bar's edge, cut to `maxLength` or the pocket's floor (`bar.activeWindow.title` adds the window's title after the name, in three times that length); it fades as the drawer coming out of the pocket closes it over. A top or bottom bar with no room for a pocket has it lying right after the entry before it instead. In the pocket its panel opens on a click only (hover there is the drawer's way in, and a finger there opens the drawer). `NO LOAD` when nothing has focus. Where the bar has no room for even a stub of the name (a short screen, or one scaled up), it becomes `… ›`. | Window details (title, class, workspace) |
 | `spacer` | Pushes everything after it to the bottom (or the right). The bar's pocket is cut where it lies. | |
 | `tray` | System tray icons, less any named in `bar.tray.hidden`. | Left: activate. Middle: secondary. Right: menu |
 | `status` | The master alarm lamp, then annunciator lamps for Caps/Num Lock, a Hyprland submap that is on (a locked key layer, by name; click lets go), keyboard layout, audio, network, Bluetooth and notifications, a drive lamp while a removable drive is in (see [Removable drives](#removable-drives)), plus the battery as a control rod. Audio is one lamp for speaker and mic: lit red when the output is muted, amber with a mic-off mark when only the mic is. The notification lamp lights amber while some wait unread (with how many), flashes red for a critical one, and shows a struck-out bell while silenced. The alarm lamp flashes while an alarm on the [annunciator](#annunciator) waits to be acknowledged and stays amber while acknowledged ones stand. | Panels for each; on the alarm lamp, click pins the board and right-click acknowledges; the audio panel has a mixer with a level for each app playing sound, picks the output device, and its chevron folds out the input devices. The network panel connects on click, and for a new network with a password opens a key field under it. On the audio lamp: click mutes the output, right- or middle-click the mic, scroll sets the volume. On the notification lamp: hover for the latest few (a two-finger swipe right on one dismisses it), click for the event log (the hover panel goes away for it), right-click to silence |
@@ -51,19 +51,24 @@ given.
 
 On a top or bottom bar (`bar.side`, `bar.height`) the entries run left to
 right: the workspace cells in a row with the rail along the screen edge,
-the active window's name right after them, the tray, lamps, clock and
-SCRAM at the end. Popouts drop down from a top bar and rise from a bottom
-one, over the item that opened them; near either end of the screen one
-fits into that corner instead, flush with the side frame and braced into
-it. The window panel lines up with the end of the workspaces.
+the active window's name in the pocket after them, like a tab, the tray,
+lamps, clock and SCRAM at the end. Popouts drop down from a top bar and
+rise from a bottom one, over the item that opened them; near either end
+of the screen one fits into that corner instead, flush with the side
+frame and braced into it. The window panel is centred on the name in the
+pocket (with no pocket, it lines up with the end of the workspaces).
 
-Between the window's name and the tray (where the `spacer` lies) the bar
+Between the workspaces (the window's name, up a narrow bar) and the tray
+(where the `spacer` lies) the bar
 has a pocket cut in it, on any edge: its edge angles out to the frame and
 back in at the tray, so the frame itself shows there. At the bar's usual
 size the cut runs at 45°; the wider the bar, the steeper it stands, square
 to the frame at the widest the settings window offers (160 px up a side,
-120 along the top or bottom). Up a side, that's all it is. Along the top
-or bottom, the drawer on the bar's edge comes out of the pocket. Under a
+120 along the top or bottom). Up a side, that's all it is: a channel with
+a vent grille across its floor (on a wide bar the window's name stands
+in the channel and the grille is on the bar beside it). Along the top
+or bottom, the drawer on the bar's edge comes out of the pocket, under
+the window's name hanging in it. Under a
 top bar that is the dashboard: rest the pointer on the top edge of the screen in the pocket to bring it
 down. Over a bottom bar it is the launcher, with its slot down in the
 bottom frame at the pocket's floor (hover, click or drag it, as on the
@@ -384,7 +389,7 @@ is the whole file at its defaults, to copy and start from (it is made from
       "specialOrder": ["special"], // these first; then other names, then s1, s2, ...
       "specialSign": true       // a sign while an empty special workspace is open
     },
-    "activeWindow": { "maxLength": 180 },  // the length kept for the app name (px); longer names are cut
+    "activeWindow": { "maxLength": 180 },  // the longest the app name is drawn (px; kept for it up a narrow bar); longer names are cut
     "status": {
       "alarms": true,           // the master alarm lamp (see Annunciator)
       "lockKeys": true, "audio": true, "kbLayout": false,
@@ -840,6 +845,27 @@ one up a side bar) is unlit at rest too, wakes with the pointer against
 the bottom frame and is lit while the launcher is out. The idea of both is the dark cockpit rule:
 while all is well nothing at the edge of the screen is lit, so nothing
 there draws the eye from the window being worked in.
+
+### Which plate is on top
+
+Plates that come out over each other (the assistant and the apparatus
+rack, the dashboard and the control panel, a bar panel and whatever is
+beside the bar) stack in the order you brought them out: the last one is
+on top. Bringing one out again while it is already out puts it back on
+top: hovering its corner or edge, its shortcut, its slot or bay key, or
+IPC. Its shortcut, slot or bay key, pressed while the plate is out but
+partly under another, brings it up instead of putting it away; pressed
+again, it goes. A click anywhere on a plate, or on a tray it puts out
+(the dashboard's terminal and fuel channels, a bar panel's tray menu),
+brings it up too, as a click does a window. The level gauges come up on
+top each time they come out or a level changes, and the full calendar
+always lies just over the dashboard it comes out of (it doesn't count as
+covering it: the dashboard's shortcut still puts the dashboard away). The
+bar and the frame stay under every plate, and the service bay's rail,
+toasts and notification cards over every one. The shell's screen-wide layers (the
+window switcher, mimic panel, fuel map, cheatsheet, SCRAM confirm and
+two-key authorisation) and the on-screen keyboard are always over all of
+them.
 
 ## Annunciator
 
@@ -2398,6 +2424,15 @@ global shortcut `criticality:settings` (no key by default: give
 `crit-shell ipc call settings toggle`. It is a normal window, which
 `hypr/criticality.lua` floats.
 
+There is one of it, and it follows you: asked for while it is open on
+another workspace (or on another screen), it moves to the workspace in
+front of you and takes the keyboard, rather than sending you back to it.
+Its key and `toggle` bring it the first time and put it away only once it
+is in front of you; open on this workspace already, `open`, `:settings` and
+the gear just give it the keyboard. With a scratchpad (a special
+workspace) open, it comes into the scratchpad. Brought to another screen,
+it is centred there; on the same screen it keeps where you left it.
+
 - A **tab down the left** to each part of the shell, with a count of what is
   off its default there; a part with a lot to it has pages, on tabs across
   the top. The last tab is **every setting in one table**: click a header to
@@ -2428,7 +2463,7 @@ can't be written (one that Home Manager generated into the Nix store, say)
 the window shows the settings and says so.
 
 ```bash
-crit-shell ipc call settings toggle        # or open, close
+crit-shell ipc call settings toggle        # or open, close (open elsewhere: brought here)
 crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, terminal, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
 
@@ -3248,7 +3283,15 @@ HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
 ```
 
 The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
-`title <text>`, `fullscreen` and `layout <name>`.
+`title <text>`, `fullscreen`, `layout <name>`, `client <workspace> <class>
+<title> [pid]` (one window more; prints its address) and `where <address>`.
+`FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
+`FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file.
+Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
+including `hyprctl --batch "dispatch a; dispatch b"`.
+It won't serve where a Hyprland already answers on the socket (run from inside
+a real session, it would cut that session's IPC off until Hyprland restarts),
+and any first argument but `serve` or `ctl` only prints its usage.
 
 ## The plugin
 

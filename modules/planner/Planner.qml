@@ -125,6 +125,7 @@ Item {
             pick(dayKey);
         else if (!isOpen)
             pick(Agenda.todayKey);
+        Stacking.raise("planner");
         if (isOpen)
             return;
         cancel();

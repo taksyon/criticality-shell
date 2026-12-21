@@ -51,6 +51,7 @@ Item {
             return;
         now = Date.now();
         isOpen = true;
+        Stacking.raise("log");
         keys.forceActiveFocus();
     }
 

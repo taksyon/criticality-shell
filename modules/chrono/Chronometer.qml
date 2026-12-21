@@ -99,6 +99,7 @@ Item {
         if (m)
             mode = m;
         isOpen = true;
+        Stacking.raise("chrono");
         engage();
     }
     function close(force = false): void {

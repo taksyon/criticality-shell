@@ -282,6 +282,74 @@ Singleton {
             dispatch(`focuswindow address:${a}`);
     }
 
+    // A window that follows you (the settings window): asked for while it
+    // is open on some other workspace, it comes to the one in front of you
+    // instead of sending you to it.
+
+    // The workspace in front of you: the special workspace open on the
+    // focused monitor (a window left on the one under it would sit behind
+    // the scratchpad), else that monitor's own.
+    function hereWorkspace(): HyprlandWorkspace {
+        const mon = Hyprland.focusedMonitor;
+        return specialWorkspaceFor(mon) ?? mon?.activeWorkspace ?? null;
+    }
+
+    // One of the shell's own windows as Hyprland lists it, by its title:
+    // null off Hyprland, or until it has mapped. Only this process's, once
+    // Hyprland has said whose it is.
+    function shellToplevel(title: string): HyprlandToplevel {
+        if (!available)
+            return null;
+        const pid = Quickshell.processId;
+        return Hyprland.toplevels.values.find(t => t.title === title && (t.lastIpcObject?.pid ?? pid) === pid) ?? null;
+    }
+
+    // What asking for such a window comes to: "open" it (it isn't),
+    // "bring" it (open on a workspace other than `here`, which is where it
+    // goes), "focus" it or, for a toggle, "close" it (open here, or where
+    // Hyprland can't say). `at` and `here` are workspaces, or null.
+    function summonPlan(open: bool, toggle: bool, at: var, here: var): string {
+        if (!open)
+            return "open";
+        if (at && here && at.name !== here.name)
+            return "bring";
+        return toggle ? "close" : "focus";
+    }
+
+    // The dispatch that brings a window (`address` as Hyprland gives it)
+    // to workspace `ws` and gives it the keyboard. With a Lua config it is
+    // one Lua function, so the three steps can't arrive out of order: a
+    // silent move (a following one would close a special workspace the
+    // window leaves), a recentre when it changes monitor (`recentre`; a
+    // floating window keeps its offset from the monitor's corner, which
+    // on a smaller screen can be off it), then a focus, which on the
+    // workspace in front of you switches nothing. Without `luaSyntax`
+    // (a Hyprland from before the Lua config) it is the same three steps
+    // in the old syntax, as one `hyprctl --batch` line so they keep their
+    // order; `centerwindow` there acts on the focused window, so it comes
+    // last.
+    function bringRequest(address: string, ws: var, recentre: bool, luaSyntax: bool): string {
+        const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
+        const name = String(ws.name);
+        const sel = name.startsWith("special:") ? name : ws.id > 0 ? String(ws.id) : "name:" + name;
+        if (!luaSyntax)
+            return `dispatch movetoworkspacesilent ${sel},${a}; dispatch focuswindow ${a}` + (recentre ? "; dispatch centerwindow" : "");
+        const w = lua(a);
+        return `function() hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${lua(sel)}, follow = false })); `
+            + (recentre ? `hl.dispatch(hl.dsp.window.center({ window = ${w} })); ` : "")
+            + `hl.dispatch(hl.dsp.focus({ window = ${w} })) end`;
+    }
+
+    function bringWindow(t: HyprlandToplevel, ws: HyprlandWorkspace): void {
+        if (!t || !ws)
+            return;
+        const req = bringRequest(t.address, ws, (t.monitor?.name ?? "") !== (ws.monitor?.name ?? ""), Hyprland.usingLua);
+        if (Hyprland.usingLua)
+            dispatch(req);
+        else
+            Quickshell.execDetached(["hyprctl", "--batch", req]);
+    }
+
     function toggleSpecial(name: string): void {
         const n = trimSpecial(name);
         if (Hyprland.usingLua)

@@ -93,6 +93,7 @@ Item {
         if (page >= 0)
             tab = page;
         isOpen = true;
+        Stacking.raise("dashboard");
         if (pin) {
             pinned = true;
             if (termOpen && termFocus)
@@ -111,6 +112,7 @@ Item {
         closeTimer.stop();
         termLoaded = true;
         isOpen = true;
+        Stacking.raise("dashboard");
         termOpen = true;
         focusTerm();
         tray.item?.start();

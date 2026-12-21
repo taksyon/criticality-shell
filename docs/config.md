@@ -167,7 +167,7 @@ The bar down the left (or right) side of the screen.
 | Key | Default | What it does |
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
-| `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. Up a side the bar's pocket is a channel 32 px deep, whatever the width, cut at 45° in two steps with a ledge between, a fainter lip line inside the bar along it and a vent grille across its floor. |
+| `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. Up a side the bar's pocket is a channel 32 px deep, whatever the width, cut at 45° in two steps with a ledge between, a fainter lip line inside the bar along it and a vent grille across its floor (on the bar beside it instead where the `activeWindow` name stands in the channel, from about 90). |
 | `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. The bar has a pocket cut in it where the `spacer` lies, its edge stepping in and back out (along the top or bottom as far as the frame): the dashboard comes down out of it under a top bar (rest the pointer on the screen's top edge there) and the launcher up out of it over a bottom one (its slot is in the bottom frame there). With no room for a pocket that drawer has no hover strip or slot. The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Dragging the bar off its edge and dropping it on another sets this. |
 | `sideSizes` | `{"left": 0, "right": 0, "top": 0, "bottom": 0}` | The size the bar stood at when it was last on each edge: its width on the left or right, its height along the top or bottom. The shell keeps these as the bar moves: on going back to an edge it takes that edge's size again (into `width` or `height`), unless the size was changed along with the side. 0: never on that edge yet, so `width` or `height` stands as it is. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. The pocket's cut, in two steps with a ledge between, stands at 45° up to 44 and steepens as the bar thickens, square at 120 (the settings window's widest) and beyond. |
@@ -182,7 +182,7 @@ Bar entries:
 | `logo` | The reactor core, which spins faster as CPU load rises. Hover for the core monitor. |
 | `workspaces` | One cell per workspace, plus cells for special workspaces. |
 | `launcher` | Not in the default list. Up a side bar, where the core `logo` goes (it moves to this place). The launcher has no key on the bar: its slot is in the frame, or in the pocket of a bottom bar. (`dashboard`, a key that once was, is passed over.) |
-| `activeWindow` | The focused app's name, reading up the bar right under the entry before it (downwards on a bar on the right). On a wide bar, stood up across the middle of the pocket (the `spacer`) beside its channel instead. On a top or bottom bar, lying along it after the entry before it. |
+| `activeWindow` | The focused app's name, reading up the bar right under the entry before it (downwards on a bar on the right). On a wide bar, stood up in the pocket's channel (the `spacer`), across the middle of its floor, instead. On a top or bottom bar, lying flat in the pocket like a tab, centred on it between the frame and the bar's edge (after the entry before it, where the bar has no room for a pocket). In the pocket its panel opens on a click. |
 | `spacer` | Pushes everything after it to the bottom (or the right). The bar's pocket is cut where it lies. |
 | `tray` | System tray icons. |
 | `status` | Status lamps (alarms, lock keys, audio, network, Bluetooth, keyboard layout) and the battery. |
@@ -214,8 +214,8 @@ Bar entries:
 
 | Key | Default | What it does |
 |---|---|---|
-| `maxLength` | `180` | The longest the app's name is drawn, in px; longer names are cut short. Up the usual bar this much bar is kept for it under the entry before it, whatever the name, so the pocket's cut after it stays put as the focus moves. On a wide bar it stands in the pocket, as long as the name up to this (and the pocket's length). On a top or bottom bar with `title`, the name and title share three times this. |
-| `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it (stood up in the pocket with the name) on a wide one. `false` shows the name alone. |
+| `maxLength` | `180` | The longest the app's name is drawn, in px; longer names are cut short. Up the usual bar this much bar is kept for it under the entry before it, whatever the name, so the pocket's cut after it stays put as the focus moves. On a wide bar, or a top or bottom one, it stands in the pocket, as long as the name up to this (and the pocket's floor). On a top or bottom bar with `title`, the name and title share three times this. |
+| `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it (stood up in the pocket with the name, where the channel is deep enough for both lines) on a wide one. `false` shows the name alone. |
 
 ### bar.status
 

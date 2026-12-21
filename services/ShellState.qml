@@ -41,8 +41,12 @@ Singleton {
     property real cheatsheetZoom: 1
     // its window while it's up, for the drawers' focus grab to let through
     property var cheatsheetWindow: null
-    // the settings window (modules/settings): a window of its own
+    // the settings window (modules/settings): a window of its own. Open
+    // it with summonSettings(), which brings it to you when it is open on
+    // another workspace
     property bool settingsOpen: false
+    // its title, which is how the shell finds it among Hyprland's windows
+    readonly property string settingsTitle: "Shell settings"
     // the tab it opens on, or is sent to while open: a section's id
     // ("appearance", "bar", ...) or "all"
     property string settingsSection: ""
@@ -68,8 +72,47 @@ Singleton {
         settingsSection = section;
         if (settingsOpen)
             settingsSectionRequested(section);
-        else
+        summonSettings(false);
+    }
+
+    // Open the settings window, or follow you with it: open on another
+    // workspace (another monitor's too) it moves to the one in front of
+    // you (Hypr.hereWorkspace) and takes the keyboard; open on this one it
+    // takes the keyboard, or with `toggle` (its key, ipc toggle) closes.
+    // So its key brings it from elsewhere and only a second press puts it
+    // away. Off Hyprland it opens and closes as ever.
+    function summonSettings(toggle: bool): void {
+        const t = settingsOpen ? Hypr.shellToplevel(settingsTitle) : null;
+        const plan = Hypr.summonPlan(settingsOpen, toggle, t?.workspace ?? null, Hypr.hereWorkspace());
+        if (plan === "open")
             settingsOpen = true;
+        else if (plan === "close")
+            settingsOpen = false;
+        else if (t) {
+            settingsSummoned = t;
+            settingsBring = plan === "bring";
+            settingsSummon.restart();
+        }
+    }
+    property HyprlandToplevel settingsSummoned: null
+    property bool settingsBring: false
+    // A moment later, as the switcher's: a panel it was asked from (the
+    // launcher, the control panel) may still hold the keyboard, and would
+    // hand it back to the window it came from as it closes.
+    Timer {
+        id: settingsSummon
+
+        interval: 60
+        onTriggered: {
+            const t = root.settingsSummoned;
+            root.settingsSummoned = null;
+            if (!t || !root.settingsOpen)
+                return;
+            if (root.settingsBring)
+                Hypr.bringWindow(t, Hypr.hereWorkspace());
+            else
+                Hypr.focusWindow(t.address);
+        }
     }
 
     // the window switcher (modules/switcher), on the focused monitor.
@@ -586,11 +629,12 @@ Singleton {
     IpcHandler {
         target: "settings"
 
+        // open, bring it here, or close it once it is here
         function toggle(): void {
-            root.settingsOpen = !root.settingsOpen;
+            root.summonSettings(true);
         }
         function open(): void {
-            root.settingsOpen = true;
+            root.summonSettings(false);
         }
         function close(): void {
             root.settingsOpen = false;
@@ -680,8 +724,8 @@ Singleton {
     GlobalShortcut {
         appid: "criticality"
         name: "settings"
-        description: "Toggle the settings window"
-        onPressed: root.settingsOpen = !root.settingsOpen
+        description: "Toggle the settings window (or bring it here)"
+        onPressed: root.summonSettings(true)
     }
 
     // bind with hl.dsp.global("criticality:cheatsheet")

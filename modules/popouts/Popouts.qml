@@ -121,6 +121,7 @@ Item {
         payload = null;
         anchorItem = item;
         current = name;
+        Stacking.raise("popouts");
     }
 
     function openPinned(name: string, item: Item, data: var): void {
@@ -136,6 +137,7 @@ Item {
         payload = data ?? null;
         current = name;
         pinned = true;
+        Stacking.raise("popouts");
     }
 
     // `force`: close even when locked (its own bar item, IPC, fullscreen)

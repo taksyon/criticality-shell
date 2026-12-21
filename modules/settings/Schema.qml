@@ -262,8 +262,8 @@ QtObject {
                         {
                             title: "Window title, tray and wheel",
                             fields: [
-                                sp("bar.activeWindow.maxLength", 180, "App name length", "The longest the app name is drawn; longer names are cut short. On the usual bar this much bar is kept for it under the workspaces; on a wide bar it stands in the pocket.", 40, 600, 10, "px"),
-                                ck("bar.activeWindow.title", false, "Window title beside the name", "Along a top or bottom bar, the focused window's title after the app's name (under it in the pocket on a wide bar). Off: the name alone."),
+                                sp("bar.activeWindow.maxLength", 180, "App name length", "The longest the app name is drawn; longer names are cut short. On the usual bar this much bar is kept for it under the workspaces; on a wide bar, or along the top or bottom, it stands in the pocket.", 40, 600, 10, "px"),
+                                ck("bar.activeWindow.title", false, "Window title beside the name", "Along a top or bottom bar, the focused window's title after the app's name (under it in the pocket on a wide bar, where the channel is deep enough). Off: the name alone."),
                                 ls("bar.tray.hidden", [], "Hidden tray items", "Tray items left out, by a part of their id or title (any case): \"blueman\" where the Bluetooth panel stands in for Blueman's applet.", {
                                     ordered: false,
                                     hint: "part of an id or title"

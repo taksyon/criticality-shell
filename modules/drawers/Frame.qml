@@ -12,8 +12,9 @@ import qs.components
 // angles in and back out (`pocketRun`), in two steps with a ledge between
 // (`pocketStep`), with a fainter lip line inside the bar following it
 // (`pocketLip`) and, up a side, a vent grille across its floor
-// (`pocketGrille`). Along the top or bottom it reaches the frame, where a
-// drawer comes out of it.
+// (`pocketGrille`), or in the bar beside it where the active window's
+// legend stands on the floor (`pocketGrilleBeside`). Along the top or
+// bottom it reaches the frame, where a drawer comes out of it.
 Item {
     id: root
 
@@ -54,6 +55,10 @@ Item {
     // vent slots across the pocket's floor (for a pocket no drawer comes
     // out of)
     property bool pocketGrille: false
+    // the vent in the bar beside the cut instead, alongside the floor,
+    // between the lip and the screen's edge, where something else stands
+    // on the floor (the active window's legend up a wide bar)
+    property bool pocketGrilleBeside: false
 
     // the pocket's measures along the inner edge: its mouth (from, to),
     // depth, the depth of the first step, the ledge, how far the bar
@@ -200,7 +205,10 @@ Item {
     }
 
     // The grille: slots across the pocket's floor, from the mouth's side
-    // to the floor, inset from its walls, at a steady pitch centred on it
+    // to the floor, inset from its walls, at a steady pitch centred on it.
+    // Beside the cut (`pocketGrilleBeside`) the same slots, as long and
+    // as far along, lie in the bar instead, centred between the lip and
+    // the screen's edge (shorter if the bar is too narrow for them).
     readonly property var grilleLines: {
         const g = pocketGeom;
         if (!pocketGrille || !g.on)
@@ -212,13 +220,27 @@ Item {
         const hi = g.to - e - inset;
         if (g.depth < inset * 3 || hi - lo < pitch)
             return [];
+        let near = inset;
+        let far = g.depth - inset;
+        if (pocketGrilleBeside) {
+            // depths past the inner edge: the lip, then the bar out to the
+            // screen's edge (the frame is the bar's there)
+            const from = g.depth + Math.max(0, pocketLip) + inset;
+            const to = g.reach + thickness - inset;
+            const half = Math.min(far - near, to - from) / 2;
+            if (half * 2 < inset)
+                return [];
+            const mid = (from + to) / 2;
+            near = mid - half;
+            far = mid + half;
+        }
         const n = Math.floor((hi - lo) / pitch) + 1;
         const start = (lo + hi - (n - 1) * pitch) / 2;
         const r = inner;
         const lines = [];
         for (let i = 0; i < n; i++) {
             const a = Math.round(start + i * pitch) + 0.5;
-            lines.push([pocketPoint(r.x, r.y, r.width, r.height, a, inset), pocketPoint(r.x, r.y, r.width, r.height, a, g.depth - inset)]);
+            lines.push([pocketPoint(r.x, r.y, r.width, r.height, a, near), pocketPoint(r.x, r.y, r.width, r.height, a, far)]);
         }
         return lines;
     }

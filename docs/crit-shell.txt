@@ -96,7 +96,8 @@ COMMANDS
     switcher toggle|open|close  the window switcher (Alt+Tab)
     switcher next|prev          open it, or step on or back in it
     fuelmap toggle|open|close   the fuel map: the line of workspaces
-    settings toggle|open|close  the settings window
+    settings toggle|open|close  the settings window (open on another
+                                workspace: brought to yours)
     settings section <id>       open it on a tab: appearance, bar, plant,
                                 alarms, sounds, panels, launcher, terminal,
                                 lock, capture, screens, network, bluetooth,

@@ -230,6 +230,7 @@ Item {
         current = 0;
         // (open first: an item that isn't visible can't take the keyboard)
         isOpen = true;
+        Stacking.raise("tools");
         showPage(openedOn);
         Clipboard.refresh();
         strike.restart();
@@ -293,7 +294,7 @@ Item {
             else if (key === "mimic")
                 Mimic.open = true;
             else if (key === "settings")
-                ShellState.settingsOpen = true;
+                ShellState.summonSettings(false);
             else if (key === "plant")
                 ShellState.plantRoomOpen = true;
             else if (key === "displays")

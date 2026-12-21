@@ -100,6 +100,10 @@ Each area links to its section of the [manual](docs/manual.md).
   keys comes out of the middle of the edge. Either way a tool lights up in
   the frame by itself only when it wants looking at.
   ([manual](docs/manual.md#frame-tools))
+- **Plates stack in the order you bring them out**: the last one actuated
+  (pointer, click, shortcut, IPC, hot corner) comes out on top, and one
+  already out comes back up when you reach for it again.
+  ([manual](docs/manual.md#which-plate-is-on-top))
 - **Live reactor core logo.** Its rings spin faster as CPU load rises; past
   the temperature limit it SCRAMs, dimming and showing a red trefoil.
 - **Workspaces as fuel assemblies.** Hex cells: red and glowing when active,
@@ -107,7 +111,8 @@ Each area links to its section of the [manual](docs/manual.md).
   red rail runs to the active cell with a glitchy bad-signal motion. Special
   workspaces get cells of their own.
 - **Active window legend.** The focused app's name runs up the bar (on a
-  wide bar, stood up in its pocket); its
+  wide bar, stood up in its pocket; along the top or bottom, hanging in
+  the pocket like a tab); its
   ACTIVE LOAD panel floats, pins, fullscreens, moves or closes the window
   (hold CLOSE to kill it).
 - **Seven-segment shift clock** with seconds in the hazard colour; its panel
@@ -260,7 +265,8 @@ one out.
   KEEP. ([manual](docs/manual.md#displays))
 - **Network and Bluetooth** windows.
 - **Settings window**: every `shell.json` key in tabs, with a help column,
-  live writes and Ctrl+Z. ([manual](docs/manual.md#settings))
+  live writes and Ctrl+Z; asked for from another workspace, it comes to
+  you. ([manual](docs/manual.md#settings))
 - **Alarm history**: the annunciator's past, the journal's errors and the
   logs behind them.
 - **Operating procedures cheatsheet** (Super+/): keybinds as keycaps and

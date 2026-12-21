@@ -61,6 +61,7 @@ Item {
         if (!Config.osd.enabled)
             return;
         isOpen = true;
+        Stacking.raise("levels");
         hideTimer.restart();
     }
 

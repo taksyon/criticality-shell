@@ -61,6 +61,7 @@ Item {
             return;
         closeTimer.stop();
         isOpen = true;
+        Stacking.raise("controls");
         if (pin) {
             pinned = true;
             keys.forceActiveFocus();
@@ -334,7 +335,7 @@ Item {
                             iconSize: 16
                             onClicked: {
                                 root.close();
-                                ShellState.settingsOpen = true;
+                                ShellState.summonSettings(false);
                             }
                         }
                     }

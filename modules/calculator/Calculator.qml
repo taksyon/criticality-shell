@@ -167,6 +167,7 @@ Item {
         if (!Config.calculator.enabled)
             return;
         isOpen = true;
+        Stacking.raise("calc");
         engage();
     }
 

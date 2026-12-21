@@ -97,6 +97,7 @@ Item {
         search.text = "";
         refresh();
         isOpen = true;
+        Stacking.raise("emoji");
         search.forceActiveFocus();
         strike.restart();
     }
