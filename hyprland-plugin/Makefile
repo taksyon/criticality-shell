@@ -3,8 +3,8 @@
 #   make && hyprctl plugin load "$PWD/criticality-scram.so"
 # Rebuild after every Hyprland update.
 NAME     = criticality-scram
-SOURCES  = main.cpp Scram.cpp
-HEADERS  = Scram.hpp globals.hpp shader.hpp
+SOURCES  = main.cpp Scram.cpp FocusLeave.cpp PalmGuard.cpp
+HEADERS  = Scram.hpp FocusLeave.hpp PalmGuard.hpp globals.hpp shader.hpp
 CXX     ?= g++
 CXXFLAGS += -shared -fPIC -fno-gnu-unique -std=c++26 -O2 \
             $(shell pkg-config --cflags pixman-1 libdrm hyprland)

@@ -36,7 +36,9 @@ import "Highlight.js" as Highlight
 //
 // A reply finished on the other tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the plate is out on its tab with
-// no list over it (`sees`).
+// no list over it (`sees`). Which tab is on show is told to the service
+// (`looking`), which leaves that tab out of its notifications; a clicked
+// one brings its reply into view (bringIn).
 Item {
     id: root
 
@@ -93,6 +95,23 @@ Item {
     function seen(): void {
         if (root.sees)
             root.talk.unseen = false;
+    }
+    // the tab whose conversation is on show, for the notifications (none
+    // for a tab in view)
+    readonly property string looking: isOpen && sheet === "" ? tab : ""
+    onLookingChanged: Assistant.look(root, looking)
+    Component.onDestruction: Assistant.look(root, "")
+
+    // a notification clicked: the row it was about, its start at the top
+    // (the conversation's end if it is near there)
+    function bringIn(row: int): void {
+        sheet = "";
+        const it = row >= 0 ? talkRows.itemAt(row) : null;
+        if (!it)
+            return;
+        // (the rows of a tab just changed to may not be laid out yet)
+        rows.forceLayout();
+        view.contentY = Math.max(0, Math.min(it.y, view.contentHeight - view.height));
     }
     // now, for the agents' running times, ticking while they are shown
     property double now: Date.now()
@@ -204,6 +223,10 @@ Item {
 
         function onPasteText(): void {
             entry.paste();
+        }
+        function onPointTo(key: string, row: int): void {
+            if (key === root.tab)
+                Qt.callLater(root.bringIn, row);
         }
         function onDictated(text: string): void {
             const gap = entry.cursorPosition > 0 && !/\s$/.test(entry.text.slice(0, entry.cursorPosition)) ? " " : "";
@@ -785,6 +808,8 @@ Item {
                             spacing: Tokens.s(12)
 
                             Repeater {
+                                id: talkRows
+
                                 model: root.talk.log
 
                                 Item {

@@ -192,6 +192,25 @@ without Nix, `make -C hyprland-plugin` and pass the `.so`'s path as
 `setup({ plugin = "/path/to/criticality-scram.so" })`. Close windows with
 `require("criticality").close()` so it plays before the window goes.
 
+The same plugin lets a floating window go when the pointer leaves it
+(`windows.unfocusOnLeave`, [config](config.md#windows)). With Hyprland's
+follow-mouse, focus moves to whatever window the pointer enters, but
+leaving a floating window for the bare desktop kept it focused: the
+desktop is the wallpaper, which takes no focus. Now the window loses focus
+there and shows as inactive, and coming back over it focuses it again. It
+takes a real leave: a window focused from the keyboard or the switcher, or
+opened while the pointer was out on the desktop, keeps focus until the
+pointer has been over it and left, and a pointer that doesn't move never
+unfocuses. Crossing the bar, the frame or a popout on the way out counts as
+leaving once the pointer reaches the desktop; holding a button (a drag, a
+text selection), an open menu, a fullscreen window and touch never do. The
+rules in full are in `hyprland-plugin/README.md`.
+
+It also keeps a hand resting on a touchscreen away from the apps
+(`touch.*`, [Palm rejection](#palm-rejection)): touches while the pen is
+near, and touches beside one already held back, never reach a window,
+and Hyprland neither refocuses nor swipes for them.
+
 Without Home Manager, `nix run .#` or `nix profile install .#` gives you a
 `crit-shell` command.
 
@@ -321,6 +340,9 @@ is the whole file at its defaults, to copy and start from (it is made from
     "flash": true,              // the plate flashes
     "sound": "glitch",          // played as it starts; "" for none
     "themed": true              // the scheme's colours
+  },
+  "windows": {                  // focus (needs the shell's Hyprland plugin)
+    "unfocusOnLeave": true      // a floating window the pointer leaves for the desktop goes inactive
   },
   "scroll": {
     "speed": 1,                 // how far a list moves for how far two fingers go
@@ -491,6 +513,16 @@ is the whole file at its defaults, to copy and start from (it is made from
     "output": "",               // the screen that turns; "" is the built-in one
     "keyboard": true            // tablet mode counts as a touch for the on-screen keyboard
   },
+  "touch": {
+    "palmRejection": true,      // tell a resting hand from a finger (the plugin, the touch zones, the gesture daemon)
+    "penGuard": true,           // the whole screen ignores touches while its pen is in range
+    "penGrace": 500,            // and this long after the pen goes, ms
+    "palmReach": 30,            // a touch this close to one held back is the same hand, mm; 0 for no
+    "holdTime": 500,            // a finger resting still this long is a grip, ms
+    "clusterDistance": 10,      // touches landing this close together are a palm, mm
+    "clusterTime": 150,         // within this long of each other, ms
+    "clusterApps": false        // the cluster rule for the apps too (it can take a pinch's second finger)
+  },
   "lock": {
     "enabled": true,            // false: no lock screen; session.lock runs instead
     "beforeSleep": true,        // lock when logind announces sleep
@@ -560,6 +592,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "model": "",                // the CLAUDE tab's model ("sonnet", "opus", ...); "" for the CLI's own
     "codeModel": "",            // the CLAUDE CODE tab's
     "directory": "~",           // where CLAUDE CODE works
+    "notify": true,             // a reply (or leave asked) out of view as a desktop notification
     "dictation": ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]
                                 // writes out what was dictated: the recording is added to the end
   },
@@ -1365,6 +1398,49 @@ crit-shell ipc call tablet mode on  # pretend the hinge folded back
 crit-shell ipc call tablet rotate left   # turn the screen by hand; or right, normal
 ```
 
+### Palm rejection
+
+A hand on a touchscreen touches it too: a hand gripping the edge to tilt
+the lid, thumbs holding the machine in tablet mode, the heel of the hand
+as the pen lifts away, knuckles beside the pen. The shell tells those from
+a finger meaning it (`touch.*`, [config](config.md#touch)) in three
+places.
+
+- **Every app**, through the shell's Hyprland plugin (the one that draws
+  the [SCRAM close](#scram-close)). libinput already ignores touches in a
+  patch beside the pen while it is in range. The plugin ignores them all
+  over the screen instead (`touch.penGuard`), and for half a second after
+  the pen leaves range (`touch.penGrace`). A touch landing within 30 mm of
+  one it is holding back is the same hand, held back too (`touch.palmReach`).
+  A held-back touch reaches no window: not where it lands, not as it moves,
+  not as it lifts, and Hyprland neither refocuses nor swipes for it. A
+  touch already let through is never taken back part way.
+- **The touch zones** at the screen's edges (each drawer's, see Touch
+  under [Units, storage and processes](#units-storage-and-processes)). A
+  finger resting still on one for `touch.holdTime` (half a second) is a
+  grip: it opens nothing, whether it lifts or slides on. Two fingers on a
+  zone at once, or a second landing on it within `touch.clusterTime`, are a
+  hand: nothing opens until they have all lifted. A tap has to be quick.
+- **The gesture daemon's swipes and pinches.** It makes no gestures while
+  the pen is in range or just gone. A finger resting still within 20 mm of
+  the screen's edge past `touch.holdTime` (a thumb holding the tablet) is
+  left out of the finger count, so a three-finger swipe beside it is still
+  a three-finger swipe and two fingers moving against it are no pinch. Two
+  touches landing closer than `touch.clusterDistance` (10 mm) are a palm
+  and left out until they spread apart: fingertips bunched for a pinch out
+  can land that close, but a palm's parts stay together. Past five fingers
+  at once it makes no gesture. The daemon reads these from `shell.json`, and again
+  when it changes.
+
+The plugin doesn't by default ignore the second of two touches landing
+close together for the apps (`touch.clusterApps`): a pinch can begin with
+the fingers together, and an app that lost the second finger would pan
+instead of zooming. A touch already down when the pen comes into range is
+cancelled by libinput, but Hyprland doesn't pass that on, so the app never
+hears it end. And a drag and drop in progress (a file dragged with the
+pen) still ends where the pen is when a held-back touch lifts: Hyprland's
+drag code listens to every touch, held back or not.
+
 ## Displays
 
 The screens, in a window of their own (`:displays` in the launcher, or
@@ -1442,7 +1518,8 @@ crit-shell ipc call displays reset    # forget the kept layouts
   their rows have no further to scroll that way), and so does one on the
   bay's rail back toward its edge.
   The gesture daemon (Hyprland's) takes three fingers and more; one is the
-  shell's.
+  shell's. A finger resting still on a zone, or two at once, open nothing
+  ([Palm rejection](#palm-rejection)).
 
 ### Effluent monitor
 
@@ -1879,6 +1956,21 @@ turns orange and reads NEW MESSAGE, and on the plate the other tab's lamp
 is orange. Opening the plate on that tab, which the slot, the key, the
 shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
 on that tab clears it too. It isn't kept across a restart of the shell.
+
+Such a reply also comes as a desktop notification (`assistant.notify`,
+on by default), from Criticality: "Claude replied" or "Claude Code
+replied" for the tab, the first 200 or so characters of the reply as
+plain text under it ("Claude: the reply failed" and the error, for one
+that failed). Clicking it brings the plate out on that tab with the start
+of the reply at the top. Each tab has one notification at most: a newer
+reply takes the old one's place, and the reply looked at some other way
+(the slot, the key, a new message) takes it back, out of the event log
+too. Nothing comes for a reply on the tab you are looking at, or for one
+you stopped. Leave asked on a tab that isn't in view comes the same way,
+as "Claude Code asks leave" with the tool and what it is for; clicking
+it opens the plate on the question, and it goes once leave is given or
+refused. The notification's sound is the event log's own: the assistant
+adds none.
 
 Under the conversation is a row of keys:
 

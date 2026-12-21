@@ -198,7 +198,8 @@ one out.
   first. Pictures and files attach from a list or the clipboard; model,
   effort, ultracode and permission mode are keys on the plate; the agents
   Claude sets going are listed live; a reply you haven't read yet lights
-  the frame orange (NEW MESSAGE); dictation by whisper.cpp; code in
+  the frame orange (NEW MESSAGE) and comes as a notification that opens
+  the plate on it; dictation by whisper.cpp; code in
   replies in syntax colours; past conversations kept.
   ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks you can drag.
@@ -232,6 +233,9 @@ one out.
   and snows under a flashing SCRAM plate, folds to a line and a dot that
   cools) while it is still in its tile, and only then closes it.
   ([manual](docs/manual.md#scram-close))
+- **Floating windows let go**: the same plugin unfocuses a floating window
+  when the pointer leaves it for the bare desktop, so it shows as inactive
+  until the pointer comes back. ([manual](docs/manual.md#hyprland))
 - **Fuel map**: a four-finger swipe up zooms out to the line of
   workspaces, each card with its windows and their programs in colour;
   swipe on sideways and let go to zoom into another.
@@ -300,6 +304,11 @@ one out.
   virtual-keyboard protocols in C++) that rises for a focused field, with
   swipe typing.
   ([manual](docs/manual.md#tablet), [keyboard](docs/manual.md#on-screen-keyboard))
+- **Palm rejection** on a touchscreen: while the pen is near and just
+  after, and beside a touch already held back, a hand's touches never
+  reach an app (the shell's Hyprland plugin); a grip or two
+  fingers at once open no drawer; the gesture daemon leaves grips and
+  palms out of its finger count. ([manual](docs/manual.md#palm-rejection))
 - **Touchpad scroll normalisation**: Hyprland's scroll factor is divided
   back out, and lists coast after you lift. ([manual](docs/manual.md#scrolling))
 
@@ -556,8 +565,10 @@ crit-shell help                          # the full manual page
 
 On a touchscreen, swipes from the frame edges open the panels, and the
 on-screen keyboard rises when a text field takes focus. In tablet mode the
-screen follows the accelerometer, with a rotation lock. See
-[Tablet](docs/manual.md#tablet) and
+screen follows the accelerometer, with a rotation lock. A hand resting on
+the screen, or the pen hand, is told from a finger. See
+[Tablet](docs/manual.md#tablet),
+[Palm rejection](docs/manual.md#palm-rejection) and
 [On-screen keyboard](docs/manual.md#on-screen-keyboard).
 
 ### Logs

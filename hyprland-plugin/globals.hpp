@@ -23,3 +23,10 @@ inline SP<Config::Values::CColorValue>  g_colCaption, g_colPlate;
 
 inline SP<Config::Values::CIntValue>    g_minSize, g_ignoreChildren;
 inline SP<Config::Values::CStringValue> g_ignoreClass, g_ignoreTitle;
+
+// plugin:crit_focus:<name> (FocusLeave.cpp)
+inline SP<Config::Values::CIntValue>    g_floatLeave;
+
+// plugin:crit_palm:<name> (PalmGuard.cpp)
+inline SP<Config::Values::CIntValue>    g_palmEnabled, g_palmPen, g_palmPenGrace, g_palmClusterMs;
+inline SP<Config::Values::CFloatValue>  g_palmReach, g_palmCluster;

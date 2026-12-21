@@ -19,6 +19,7 @@ The sections:
 
 - [appearance](#appearance): fonts, colours, animation
 - [closeEffect](#closeeffect): the SCRAM window close (a Hyprland plugin)
+- [windows](#windows): how windows take and lose focus (a Hyprland plugin)
 - [scroll](#scroll): two-finger touchpad scrolling in the shell's lists
 - [nightLight](#nightlight): the screen warmed for the evening
 - [border](#border): the frame around the screen
@@ -35,6 +36,7 @@ The sections:
 - [idle](#idle): dim, lock, screens off and sleep when nobody is there
 - [displays](#displays): the displays window
 - [tablet](#tablet): a convertible's tablet mode and auto-rotate
+- [touch](#touch): palm rejection on a touchscreen
 - [screenshot](#screenshot): the screenshot tool and preview
 - [controls](#controls): the control panel, in a hot corner
 - [apps](#apps): the apparatus rack, the shell's own apps, in a hot corner
@@ -93,6 +95,18 @@ See [the manual](manual.md#scram-close) for which closes it plays on.
 | `flash` | `true` | The plate flashes; `false` burns it steady. |
 | `sound` | `"glitch"` | Played as an effect starts, a name from `assets/sounds` (or your own sounds directory). `""` for none. The window panel's CLOSE key then skips its own click. |
 | `themed` | `true` | The scheme's colours: the phosphor in `tertiary` (amber), the split fringes in `red` and `teal`, the dead screen in `background`, a `red` plate lettered in `onPrimary`. They follow the scheme as it changes. `false` leaves the plugin's own (or what your Hyprland config sets). |
+
+## windows
+
+How windows take and lose focus, where Hyprland's own settings leave a gap.
+Done by the shell's Hyprland plugin, the same one as the
+[SCRAM close](#closeeffect): these keys reach it over `hyprctl eval`, and
+again after each config reload. Without the plugin (or with a
+`hyprland.conf`) they do nothing.
+
+| Key | Default | What it does |
+|---|---|---|
+| `unfocusOnLeave` | `true` | A focused floating window loses keyboard focus, and shows as inactive, when the pointer leaves it for the bare desktop (the wallpaper, or no surface). Coming back over it focuses it again. Only a pointer that was over the window and then left counts: a window focused from the keyboard, the switcher, or by opening while the pointer was out on the desktop keeps focus until the pointer has been in and out, and a pointer that doesn't move never unfocuses. Passing over the bar, the frame or a popout on the way is not leaving, and moving onto another window is Hyprland's own follow-mouse. Never while a button is held, a window is dragged, a menu is open or the window is fullscreen, and not from touch. Needs Hyprland's `input:follow_mouse` at `1` (its default). `false`: focus stays until another window takes it. |
 
 ## scroll
 
@@ -489,6 +503,28 @@ iio-sensor-proxy). See [Tablet](../README.md#tablet).
 | `output` | `""` | The output that turns, such as `"eDP-1"`. `""` is the built-in one (the first eDP, LVDS or DSI screen). |
 | `keyboard` | `true` | Folding into tablet mode counts as a touch for the [on-screen keyboard](#osk), so a focused text field brings it up (with `osk.show` `"touch"`); folding back puts it away. |
 
+## touch
+
+Telling a hand resting on the touchscreen from a finger meaning it (palm
+rejection). Three things read these keys: the shell's Hyprland plugin (the
+same one as the [SCRAM close](#closeeffect)), which holds a resting hand's
+touches back from every app and from Hyprland's focus and swipes, over `hyprctl eval`
+and again after each config reload; the shell's own touch zones at the
+screen's edges; and the touchscreen gesture daemon, which reads this file
+and reads it again when it changes. Without the plugin the apps get every
+touch, as before. See [Palm rejection](manual.md#palm-rejection).
+
+| Key | Default | What it does |
+|---|---|---|
+| `palmRejection` | `true` | All of it. `false`: every touch counts, as before (a touch zone takes the first finger only). |
+| `penGuard` | `true` | While the screen's own pen is in range, a touch anywhere on the screen is the hand holding it: it reaches no app and no touch zone, and the gesture daemon makes no gestures. libinput alone only drops touches in a patch beside the pen. A pen on another device (a tablet on the desk) changes nothing. |
+| `penGrace` | `500` | And for this long after the pen leaves range, ms: the heel of the hand lands as the pen lifts away. |
+| `palmReach` | `30` | A touch landing within this many mm of one held back is the same hand (its knuckles, its little finger), and is held back too until it lifts. `0`: no. |
+| `holdTime` | `500` | A finger that rests still this long, ms, is a grip (a thumb holding the tablet, a hand on the lid's edge). On a touch zone it opens nothing, when it lifts or if it then slides, so a tap there has to lift sooner. Within 20 mm of the screen's edge the gesture daemon leaves it out of its finger count. |
+| `clusterDistance` | `10` | Two touches landing closer together than this, mm, within `clusterTime` of each other are parts of one palm: the gesture daemon leaves both out until they spread apart (fingertips bunched for a pinch out can land that close; a palm's parts move together or not at all). |
+| `clusterTime` | `150` | That time, ms. On a touch zone, two fingers at once, or a second landing within this of the first, are a hand: neither opens anything, and nothing does until all have lifted. |
+| `clusterApps` | `false` | Hold back from the apps, too, a touch landing that close to another so soon (only the later one: the first has already gone to the app). Off, as a pinch can begin with the fingers together, and an app that loses the second finger pans instead of zooming. |
+
 ## screenshot
 
 The screenshot tool and its preview window.
@@ -620,6 +656,7 @@ CLAUDE CODE reads files and runs commands, and asks first. See the
 | `model` | `""` | The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"` or a model's full name. Empty leaves it to the CLI. |
 | `codeModel` | `""` | The same, for the CLAUDE CODE tab. |
 | `directory` | `"~"` | Where CLAUDE CODE works: files in it are read without asking, anything outside it is asked about. `~` is the home directory. A conversation belongs to the directory it began in; change this and the next message starts a new one. |
+| `notify` | `true` | A reply that finishes while its tab isn't in view, and leave asked on a tab that isn't, come as a desktop notification ("Claude replied", with the start of the reply). Clicking it opens the plate on that tab with the reply in view; one per tab, a newer one in the old one's place, taken back once the reply is seen. `false` for none. |
 | `dictation` | `["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]` | The command that writes out what was dictated: the recording (a 16 kHz WAV file) is added to the end, and what it prints is typed in. `~` is the home directory. The default is whisper.cpp with its base English model, which has to be fetched to that path (`whisper-cpp-download-ggml-model base.en`). `[]` for no dictation. |
 
 ## timer

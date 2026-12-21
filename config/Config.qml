@@ -15,6 +15,7 @@ Singleton {
 
     readonly property alias appearance: adapter.appearance
     readonly property alias closeEffect: adapter.closeEffect
+    readonly property alias windows: adapter.windows
     readonly property alias border: adapter.border
     readonly property alias scroll: adapter.scroll
     readonly property alias bar: adapter.bar
@@ -24,6 +25,7 @@ Singleton {
     readonly property alias idle: adapter.idle
     readonly property alias displays: adapter.displays
     readonly property alias tablet: adapter.tablet
+    readonly property alias touch: adapter.touch
     readonly property alias polkit: adapter.polkit
     readonly property alias drives: adapter.drives
     readonly property alias network: adapter.network
@@ -144,6 +146,14 @@ Singleton {
                 // in the scheme's colours: amber phosphor, a red plate; off
                 // leaves the plugin's (or your Hyprland config's) own
                 property bool themed: true
+            }
+
+            // how windows take and lose focus, beyond Hyprland's own
+            property JsonObject windows: JsonObject {
+                // a focused floating window loses focus (reads inactive) when
+                // the pointer leaves it for the bare desktop; needs the
+                // shell's Hyprland plugin and follow_mouse = 1
+                property bool unfocusOnLeave: true
             }
 
             // two-finger touchpad scrolling in the shell's lists
@@ -620,6 +630,10 @@ Singleton {
                 property string codeModel: ""
                 // where CLAUDE CODE works; "~" is the home directory
                 property string directory: "~"
+                // a reply finished while its tab isn't in view, and leave
+                // asked, as a desktop notification: clicked, it opens the
+                // plate on the reply
+                property bool notify: true
                 // dictation: the recording (a WAV file) is added to the end of
                 // this and what it prints is typed in; [] for none
                 property list<string> dictation: ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]
@@ -949,6 +963,35 @@ Singleton {
                 // folding into tablet mode counts as a touch for the
                 // on-screen keyboard (osk.show "touch")
                 property bool keyboard: true
+            }
+
+            // the touchscreen: telling a hand resting on it from a finger
+            // meaning it (palm rejection). The pen rules and palmReach hold
+            // touches back from every app, through the shell's Hyprland
+            // plugin; holdTime and the cluster keep a grip from opening the
+            // shell's drawers or making a gesture (the gesture daemon reads
+            // them from this file too)
+            property JsonObject touch: JsonObject {
+                property bool palmRejection: true
+                // while the screen's own pen is in range, a touch anywhere
+                // on the screen is the hand holding it (libinput alone only
+                // drops a patch beside the pen); no gestures either
+                property bool penGuard: true
+                // and for this long after the pen goes, ms
+                property int penGrace: 500
+                // a touch landing this close to one held back is the same
+                // hand, mm; 0 for no
+                property real palmReach: 30
+                // a finger that rests still this long is a grip: no tap,
+                // no stroke, not one of a gesture's fingers, ms
+                property int holdTime: 500
+                // touches landing this close together, mm, within
+                // clusterTime of each other are a hand
+                property real clusterDistance: 10
+                property int clusterTime: 150
+                // the cluster rule for the apps too: off, as it can take a
+                // pinch's second finger
+                property bool clusterApps: false
             }
 
             property JsonObject lock: JsonObject {

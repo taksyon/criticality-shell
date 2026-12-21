@@ -858,12 +858,15 @@ PanelWindow {
         // and a tap anywhere else goes to the focus grab below, like a
         // click elsewhere. A stroke toward the edge puts it all away. The
         // touch is only watched (the items' own clicks still get it), and
-        // the mouse never comes here.
+        // the mouse never comes here. A grip or a hand resting on the bar
+        // (palm rejection) pins and closes nothing, and gets back the
+        // popout it unpinned as it landed.
         TouchSwipe {
             id: barTouch
 
             property string wasCurrent: ""
             property Item wasAnchor: null
+            property var wasPayload: null
             property bool wasPinned: false
             property bool spent: false
 
@@ -877,6 +880,7 @@ PanelWindow {
                     barRest.stop();
                     wasCurrent = popouts.current;
                     wasAnchor = popouts.anchorItem;
+                    wasPayload = popouts.payload;
                     wasPinned = popouts.pinned && !popouts.locked;
                     // let go for the touch, so the item under the finger
                     // can open its own over it (hoverOpen won't past a pin)
@@ -897,6 +901,13 @@ PanelWindow {
                 if (spent || touching)
                     return;
                 barRest.restart();
+                if (rejected) {
+                    // a grip: what its hover opened goes with the hover,
+                    // and a pinned popout it let go of comes back
+                    if (wasPinned && wasCurrent && wasAnchor && !popouts.locked)
+                        popouts.openPinned(wasCurrent, wasAnchor, wasPayload);
+                    return;
+                }
                 if (!popouts.current || popouts.locked)
                     return;
                 if (wasPinned && popouts.current === wasCurrent && popouts.anchorItem === wasAnchor)

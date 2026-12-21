@@ -136,6 +136,12 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Window focus",
+                            fields: [
+                                ck("windows.unfocusOnLeave", true, "Floating windows let go", "A focused floating window loses focus, and shows as inactive, when the pointer leaves it for the bare desktop; coming back over it focuses it again. Only a pointer that was over the window and left: one focused from the keyboard keeps focus until then. Needs the shell's Hyprland plugin and Hyprland's follow_mouse at 1.")
+                            ]
+                        },
+                        {
                             title: "Touchpad scrolling",
                             fields: [
                                 sl("scroll.speed", 1, "Speed", "How far a list moves for how far two fingers go on the touchpad: 1 is as far, 1.5 half as far again. A mouse wheel keeps its own steps.", 0.25, 4, 0.05),
@@ -657,6 +663,7 @@ QtObject {
                                 tx("assistant.model", "", "Model, CLAUDE", "sonnet, opus, haiku or a model's full name. Empty: the CLI's own."),
                                 tx("assistant.codeModel", "", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tab."),
                                 tx("assistant.directory", "~", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory."),
+                                ck("assistant.notify", true, "Notify", "A reply that finishes while its tab isn't in view, and leave asked, as a desktop notification. Clicking it opens the plate on the reply."),
                                 ls("assistant.dictation", ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"], "Dictation command", "One word to a row. The recording (a WAV file) is added to the end, and what the command prints is typed in. Empty: no dictation.", {})
                             ]
                         },
@@ -1080,6 +1087,19 @@ QtObject {
                                 }),
                                 tx("tablet.output", "", "Screen", "The output that turns. Empty: the built-in one (eDP, LVDS, DSI).", "the built-in screen"),
                                 ck("tablet.keyboard", true, "Keyboard in tablet mode", "Folding into tablet mode counts as a touch, so a focused text field brings up the on-screen keyboard.")
+                            ]
+                        },
+                        {
+                            title: "Palm rejection",
+                            fields: [
+                                sw("touch.palmRejection", true, "Palm rejection", "Tell a hand resting on the touchscreen from a finger meaning it. The pen rules and the reach keep touches from every app, through the shell's Hyprland plugin; the grip and cluster rules keep the shell's edge zones and the gesture daemon from taking a hand for a tap, a stroke or a gesture."),
+                                ck("touch.penGuard", true, "Whole screen while the pen is near", "While the screen's own pen is in range, a touch anywhere on the screen is the hand holding it, and the gesture daemon makes no gestures. libinput alone only drops a patch beside the pen. Needs the shell's Hyprland plugin for the apps."),
+                                sp("touch.penGrace", 500, "After the pen goes", "And for this long after the pen leaves range: the heel of the hand lands as the pen lifts away.", 0, 5000, 50, "ms"),
+                                sp("touch.palmReach", 30, "Reach", "A touch landing this close to one already held back is the same hand (its knuckles, its little finger). 0: no.", 0, 200, 5, "mm"),
+                                sp("touch.holdTime", 500, "Grip", "A finger that rests still this long is a grip (a thumb holding the tablet, a hand on the lid's edge): no tap when it lifts, no stroke if it slides, not one of a gesture's fingers. A tap has to lift sooner.", 100, 3000, 50, "ms"),
+                                sp("touch.clusterDistance", 10, "Cluster distance", "Touches landing closer together than this, within the cluster time, are parts of one hand: two fingertips can't land that close. The gesture daemon leaves them out of its finger counts.", 0, 50, 1, "mm"),
+                                sp("touch.clusterTime", 150, "Cluster time", "How close in time those landings are. The shell's edge zones also take any two fingers on one zone, or a second landing on it this soon after the first, for a hand.", 0, 2000, 10, "ms"),
+                                ck("touch.clusterApps", false, "Cluster rule for the apps", "Hold back from the apps a touch landing that close to another, too. Off by default: a pinch can start with the fingers together, and losing the second finger turns a zoom into a pan.")
                             ]
                         }
                     ]

@@ -39,6 +39,14 @@ import qs.config
 // until the plate is opened on it (the plate clears it): the frame and the
 // bay's key light orange for it. Not kept past the shell.
 //
+// Such a reply is also a desktop notification (assistant.notify), and so
+// is leave asked on a tab that isn't in view: one a tab, a newer one
+// taking the place of the one up. Clicked, it brings the plate out on the
+// tab with the reply in view (pointTo); the reply seen another way, or the
+// leave given, takes it back. It is posted with notify-send, which waits
+// on it (--wait) and is gone once it is closed: SIGTERM leaves the
+// notification up for a newer one to replace (-r), SIGINT closes it.
+//
 // Each channel keeps the agents Claude has set going in the conversation
 // (`agents`: the Agent tool and workflows), from the stream's system
 // task_* events. An agent sent to the background outlives the turn's
@@ -132,6 +140,37 @@ Singleton {
 
     function channel(key: string): Channel {
         return key === "code" ? codeChannel : chatChannel;
+    }
+
+    // the plates out with a tab's conversation showing: [{plate, tab}]
+    // (a tab in view gets no notification)
+    property var lookers: []
+
+    function look(plate: var, tab: string): void {
+        const rest = lookers.filter(l => l.plate !== plate);
+        lookers = tab === "" ? rest : rest.concat([
+            {
+                plate: plate,
+                tab: tab
+            }
+        ]);
+    }
+
+    // a notification was clicked: the plate out on that tab is to show
+    // this row of its conversation (-1 for none)
+    signal pointTo(string key, int row)
+
+    // a reply as a notification's body: plain words, not Markdown, about
+    // 200 characters of its start, with what notification markup (< &) and
+    // notify-send (\) would take as their own spelt out
+    function noticeText(md: string): string {
+        let t = String(md ?? "").replace(/```[^\n]*\n?/g, "").replace(/`([^`\n]*)`/g, "$1").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[ \t]*(#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, "").replace(/(\*\*|__|~~|\*)(\S(?:[^\n]*?\S)?)\1/g, "$2").replace(/\s+/g, " ").trim();
+        if (t.length > 200) {
+            const cut = t.slice(0, 200);
+            const space = cut.lastIndexOf(" ");
+            t = (space > 140 ? cut.slice(0, space) : cut).replace(/[\s.,;:]+$/, "") + "…";
+        }
+        return t.replace(/\\/g, "\\\\").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
     function check(): void {
@@ -340,6 +379,19 @@ Singleton {
         // a reply finished and nobody has looked at it yet (the plate on
         // this tab clears it)
         property bool unseen: false
+        // where this turn's rows begin in the log, and whether it failed
+        property int turnStart: 0
+        property bool failed: false
+        // the plate is out on this tab with the conversation showing
+        readonly property bool inView: root.lookers.some(l => l.tab === key)
+        // the desktop notification up for this tab: what it is about (""
+        // none, "reply" or "ask") and the notify-send waiting on it
+        property string noticeOf: ""
+        property var noticeProc: null
+        // to be posted once the plate has had its look (noticeLater)
+        property bool dueReply: false
+        property bool dueAsk: false
+        readonly property bool notifies: Config.assistant.notify
         // the agents set going in this conversation (not kept past the
         // shell): {id, ref, kind, type, description, background, depth,
         //   status, started, ended, took, tokens, tools, last, doing,
@@ -416,6 +468,182 @@ Singleton {
                     }
                 });
             root.save();
+        }
+
+        // ---- the desktop notification ----
+
+        onUnseenChanged: if (!unseen && noticeOf === "reply")
+            withdraw()
+        onAskChanged: {
+            if (ask !== null)
+                noticeSoon(false);
+            else if (noticeOf === "ask")
+                withdraw();
+        }
+        onInViewChanged: if (inView && noticeOf === "ask")
+            withdraw()
+        onNotifiesChanged: if (!notifies)
+            withdraw()
+
+        // a reply finished, or leave asked: looked at once the plate has
+        // had its chance to see it (it clears `unseen` a moment after)
+        function noticeSoon(reply: bool): void {
+            if (reply)
+                dueReply = true;
+            else
+                dueAsk = true;
+            noticeLater.restart();
+        }
+
+        // the row a notification about this turn's reply points to: its
+        // last words from Claude, or the note it failed with
+        function replyRow(): int {
+            let any = -1;
+            for (let i = log.count - 1; i >= Math.max(0, turnStart); i--) {
+                const r = log.get(i);
+                if (failed ? r.role === "note" : r.role === "claude" && r.body.trim() !== "")
+                    return i;
+                if (any < 0 && r.role !== "tool")
+                    any = i;
+            }
+            return any;
+        }
+
+        // post one, in place of the one up for this tab
+        function post(kind: string): void {
+            const name = tools ? "Claude Code" : "Claude";
+            let summary, body, icon, label;
+            let row = -1;
+            if (kind === "ask") {
+                summary = name + " asks leave";
+                body = ask.tool + (ask.summary !== "" ? ": " + ask.summary : "");
+                icon = "dialog-question";
+                label = "Answer it";
+            } else {
+                row = replyRow();
+                summary = failed ? name + ": the reply failed" : name + " replied";
+                body = row >= 0 ? log.get(row).body : failed ? "No reply came." : "";
+                icon = failed ? "dialog-error" : "mail-message-new";
+                label = "Show the reply";
+            }
+            // (a newer one replaces it in place, if its id is known; if not,
+            // it is closed)
+            const old = noticeProc;
+            const over = old ? old.nid : 0;
+            if (old) {
+                if (over > 0) {
+                    old.stale = true;
+                    old.signal(15);
+                } else {
+                    drop(old);
+                }
+            }
+            noticeOf = kind;
+            noticeProc = noticeMaker.createObject(ch, {
+                row: row,
+                command: ["notify-send", "-a", "Criticality", "-i", icon, "-A", "default=" + label, "-p", "--wait"].concat(over > 0 ? ["-r", String(over)] : [], ["--", summary, root.noticeText(body)])
+            });
+        }
+
+        // take the one up back
+        function withdraw(): void {
+            const p = noticeProc;
+            noticeProc = null;
+            noticeOf = "";
+            if (p)
+                drop(p);
+        }
+
+        function drop(p: var): void {
+            p.stale = true;
+            // (closed once it has said its id)
+            if (p.nid > 0)
+                shut(p);
+            else
+                p.dropped = true;
+        }
+
+        function shut(p: var): void {
+            // out of the shell's own event log too: nothing to keep there
+            if (Notifs.serving) {
+                const e = Notifs.list.find(x => x.notification?.id === p.nid);
+                if (e)
+                    Notifs.dismiss(e);
+            }
+            // (notify-send closes it at SIGINT, and leaves)
+            if (p.running)
+                p.signal(2);
+        }
+
+        readonly property Timer noticeLater: Timer {
+            interval: 250
+            onTriggered: {
+                const reply = ch.dueReply;
+                const asked = ch.dueAsk;
+                ch.dueReply = false;
+                ch.dueAsk = false;
+                if (!ch.notifies)
+                    return;
+                if (ch.ask !== null) {
+                    if (asked && !ch.inView)
+                        ch.post("ask");
+                } else if (reply && ch.unseen && !ch.inView) {
+                    ch.post("reply");
+                }
+            }
+        }
+
+        // one notify-send: it prints the notification's id, then "default"
+        // if it is clicked, and leaves once the notification is closed
+        readonly property Component noticeMaker: Component {
+            Process {
+                id: np
+
+                // the log row it points to
+                property int row: -1
+                property int nid: 0
+                // replaced, or taken back: what it says is no longer heard
+                property bool stale: false
+                // taken back before it had said its id
+                property bool dropped: false
+                // has said its id (0 if no notification server took it)
+                property bool said: false
+
+                running: true
+                stdout: SplitParser {
+                    onRead: line => {
+                        const said = line.trim();
+                        if (!np.said && /^\d+$/.test(said)) {
+                            np.said = true;
+                            np.nid = Number(said);
+                            if (np.nid <= 0) {
+                                // nothing took it (no notification server):
+                                // notify-send would wait for good for a
+                                // close that never comes
+                                np.stale = true;
+                                if (ch.noticeProc === np) {
+                                    ch.noticeProc = null;
+                                    ch.noticeOf = "";
+                                }
+                                np.signal(15);
+                            } else if (np.dropped) {
+                                ch.shut(np);
+                            }
+                        } else if (said === "default" && !np.stale) {
+                            ShellState.assistantRequested(false, ch.key);
+                            root.pointTo(ch.key, np.row);
+                        }
+                    }
+                }
+                onExited: {
+                    if (ch.noticeProc === np) {
+                        ch.noticeProc = null;
+                        ch.noticeOf = "";
+                    }
+                    // (what it printed last may be read after this)
+                    np.destroy(2000);
+                }
+            }
         }
 
         // ---- agents ----
@@ -811,6 +1039,8 @@ Singleton {
                 unseen = false;
                 ask = null;
             }
+            turnStart = log.count;
+            failed = false;
             status = ask !== null ? "WAITING FOR LEAVE" : word;
             live = -1;
             pending = "";
@@ -909,8 +1139,10 @@ Singleton {
                 break;
             case "result":
                 endLive();
-                if (m.is_error && !stopped)
+                if (m.is_error && !stopped) {
                     add("note", String(m.result ?? m.subtype ?? "the turn failed"));
+                    failed = true;
+                }
                 finish();
                 break;
             }
@@ -1088,10 +1320,13 @@ Singleton {
                     log.setProperty(i, "outcome", stopped ? "denied" : "err");
             // done, or failed, it is a reply to read (the plate, if it is
             // open on this tab, clears it at once)
-            if (stopped)
+            if (stopped) {
                 add("note", "stopped");
-            else
+            } else {
                 unseen = true;
+                // (a notification, unless it is seen straight away)
+                noticeSoon(true);
+            }
             busy = false;
             status = "";
             // stdin shut: the CLI takes that as the end and leaves. Kept
@@ -1139,6 +1374,10 @@ Singleton {
             unseen = false;
             busy = false;
             ask = null;
+            noticeLater.stop();
+            dueReply = false;
+            dueAsk = false;
+            withdraw();
             status = "";
             live = -1;
             pending = "";
@@ -1230,6 +1469,8 @@ Singleton {
                     return;
                 }
                 // gone without a result
+                if (!ch.stopped)
+                    ch.failed = true;
                 if (code === 127) {
                     root.installed = false;
                 } else if (!ch.stopped) {

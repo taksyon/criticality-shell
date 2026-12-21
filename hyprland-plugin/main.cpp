@@ -1,6 +1,8 @@
 // hyprland-plugin/main.cpp
 // criticality-scram: the SCRAM window close for Hyprland 0.57+ (Lua config).
 // See README.md beside this file.
+#include "FocusLeave.hpp"
+#include "PalmGuard.hpp"
 #include "Scram.hpp"
 #include "globals.hpp"
 
@@ -112,6 +114,20 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     option(g_ignoreClass, "plugin:crit_scram:ignore_class", "regex (ECMAScript) of classes that close plainly", "^(xdg-desktop-portal.*)$");
     option(g_ignoreTitle, "plugin:crit_scram:ignore_title", "regex (ECMAScript) of titles that close plainly", "");
 
+    // focus (FocusLeave.cpp): 0 here, so loading the plugin changes nothing
+    option(g_floatLeave, "plugin:crit_focus:float_leave", "1 = a focused floating window loses focus when the pointer leaves it for the bare desktop (follow_mouse = 1)", 0,
+           SIntValueOptions{.min = 0, .max = 1});
+
+    // palm rejection (PalmGuard.cpp): off here too; the shell turns it on
+    option(g_palmEnabled, "plugin:crit_palm:enabled", "1 = touches that are a hand resting on the screen are held back from Hyprland and the apps", 0, SIntValueOptions{.min = 0, .max = 1});
+    option(g_palmPen, "plugin:crit_palm:pen", "touches while a pen is in range: 0 left to libinput, 1 held back while this screen's own pen is near, 2 while any pen is", 1,
+           SIntValueOptions{.min = 0, .max = 2});
+    option(g_palmPenGrace, "plugin:crit_palm:pen_grace", "and for this long after the pen goes, ms", 500, SIntValueOptions{.min = 0, .max = 5000});
+    option(g_palmReach, "plugin:crit_palm:reach", "a touch landing closer than this to one held back is held back too, mm (0 = no)", 30.F, SFloatValueOptions{.min = 0.F, .max = 200.F});
+    option(g_palmCluster, "plugin:crit_palm:cluster", "a touch landing closer than this to one that landed under cluster_ms ago is held back, mm (0 = no)", 0.F,
+           SFloatValueOptions{.min = 0.F, .max = 100.F});
+    option(g_palmClusterMs, "plugin:crit_palm:cluster_ms", "see cluster, ms", 150, SIntValueOptions{.min = 0, .max = 2000});
+
     HyprlandAPI::addDispatcherV2(PHANDLE, "scram:close", [](std::string arg) -> SDispatchResult {
         const auto W = windowFor(arg);
         if (!arg.empty() && !W)
@@ -124,6 +140,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_onClose  = Event::bus()->m_events.window.close.listen([](const PHLWINDOW& w) { g_scram.onWindowClose(w); });
     g_onRender = Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { g_scram.onRenderStage(ev); });
     g_onReload = Event::bus()->m_events.config.reloaded.listen([] { g_scram.onConfigReloaded(); });
+    g_focusLeave.init();
+    g_palmGuard.init();
 
     return {"criticality-scram", "SCRAM: a closing window loses its picture like a cut monitor feed", "criticality-shell", "1.0"};
 }
@@ -133,6 +151,13 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_onRender.reset();
     g_onReload.reset();
     g_scram.reset();
+    g_focusLeave.reset();
+    g_floatLeave.reset();
+    g_palmGuard.reset();
+    for (auto* v : {&g_palmEnabled, &g_palmPen, &g_palmPenGrace, &g_palmClusterMs})
+        v->reset();
+    g_palmReach.reset();
+    g_palmCluster.reset();
 
     for (auto* v : {&g_enabled, &g_duration, &g_fade, &g_hold, &g_announce, &g_captionSize, &g_captionBlink, &g_captionPadding, &g_minSize, &g_ignoreChildren})
         v->reset();

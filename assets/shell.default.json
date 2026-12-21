@@ -22,6 +22,9 @@
         "sound": "glitch",
         "themed": true
     },
+    "windows": {
+        "unfocusOnLeave": true
+    },
     "scroll": {
         "speed": 1,
         "followHyprland": true,
@@ -263,6 +266,7 @@
         "model": "",
         "codeModel": "",
         "directory": "~",
+        "notify": true,
         "dictation": [
             "whisper-cli",
             "-nt",
@@ -447,6 +451,16 @@
         "autoRotate": "tablet",
         "output": "",
         "keyboard": true
+    },
+    "touch": {
+        "palmRejection": true,
+        "penGuard": true,
+        "penGrace": 500,
+        "palmReach": 30,
+        "holdTime": 500,
+        "clusterDistance": 10,
+        "clusterTime": 150,
+        "clusterApps": false
     },
     "lock": {
         "enabled": true,

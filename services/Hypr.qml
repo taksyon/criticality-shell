@@ -47,6 +47,8 @@ Singleton {
         applyBlur();
         applyBorders();
         applyScram();
+        applyFocus();
+        applyPalm();
     }
 
     function applyBlur(): void {
@@ -140,6 +142,44 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: root.scramLoaded = text.trim() === "ok"
         }
+    }
+
+    // windows.unfocusOnLeave: the plugin's crit_focus. Sent on its own, so
+    // a plugin from before it (no such option) can't drop the SCRAM's
+    // settings with it; same guard, same re-send after each reload
+    readonly property string focusLua: `if hl.plugin and hl.plugin.scram then hl.config({ plugin = { crit_focus = { float_leave = ${Config.windows.unfocusOnLeave ? 1 : 0} } } }) end`
+
+    onFocusLuaChanged: applyFocus()
+
+    function applyFocus(): void {
+        if (!available || !Hyprland.usingLua)
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", focusLua]);
+    }
+
+    // touch.*: the plugin's crit_palm, which holds a resting hand's touches
+    // back from every app. On its own eval too, guarded and re-sent the same
+    readonly property string palmLua: {
+        const t = Config.touch;
+        const on = t.palmRejection;
+        const n = v => Number(v).toFixed(1);
+        const opts = [
+            `enabled = ${on ? 1 : 0}`,
+            `pen = ${on && t.penGuard ? 1 : 0}`,
+            `pen_grace = ${Math.max(0, Math.min(5000, Math.round(t.penGrace)))}`,
+            `reach = ${n(Math.max(0, Math.min(200, t.palmReach)))}`,
+            `cluster = ${n(t.clusterApps ? Math.max(0, Math.min(100, t.clusterDistance)) : 0)}`,
+            `cluster_ms = ${Math.max(0, Math.min(2000, Math.round(t.clusterTime)))}`
+        ];
+        return `if hl.plugin and hl.plugin.scram then hl.config({ plugin = { crit_palm = { ${opts.join(", ")} } } }) end`;
+    }
+
+    onPalmLuaChanged: applyPalm()
+
+    function applyPalm(): void {
+        if (!available || !Hyprland.usingLua)
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", palmLua]);
     }
 
     // close a window (`selector` as the dispatchers take it, e.g.
@@ -436,6 +476,8 @@ Singleton {
                 root.applyBlur();
                 root.applyBorders();
                 root.applyScram();
+                root.applyFocus();
+                root.applyPalm();
             }
         }
     }
