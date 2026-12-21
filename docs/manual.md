@@ -2291,7 +2291,11 @@ crit-shell ipc call switcher toggle     # the window switcher; or open, close, n
 A four-finger swipe up on the touchpad draws the focused screen out to
 the FUEL MAP as the fingers go up: every workspace in a line of cards, the
 one you were on in the middle. You have hold of the whole of it: bring the
-fingers back down and it goes back into the screen with them. Each card is
+fingers back down and it goes back into the screen with them. Three
+quarters of the way up it springs all the way out and holds there, still
+under small movements of the fingers, until they come a little way back
+down (`fuelmap.holdDistance`, half the way back at most); then it follows
+them in again, and where they began is still back where you were. Each card is
 the screen's work area in small (the bar and the frame left off) with its
 windows at their places: a live picture on the card in hand and on the
 one you're on, the program's icon and name on the rest. Under each card,

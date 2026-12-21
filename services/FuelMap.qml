@@ -41,6 +41,22 @@ Singleton {
     // itself .. 1 the line (a swipe that says nothing of up: all the way)
     property real rise: 1
     readonly property real riseDistance: Math.max(30, Config.fuelmap.riseDistance)
+    // three quarters of the way up it springs all the way out and holds
+    // there (`locked`): small movements of the fingers leave it be, and
+    // they come fuelmap.holdDistance back down from their highest (half
+    // the way back to where they began at most) before it lets go. Then it
+    // follows them in again, under half by where they began, so letting go
+    // there still changes nothing.
+    readonly property real lockAt: 0.75
+    readonly property real holdDistance: Math.max(0, Config.fuelmap.holdDistance)
+    property bool locked: false
+    // this gesture's own: its id; the fingers' highest while held; where
+    // the hold let go (0: it hasn't); and whether it has been under lockAt
+    // since (until then it holds again only back up at that highest)
+    property string gesture: ""
+    property real peak: 0
+    property real top: 0
+    property bool armed: true
     // letting go now would go to the card picked (not back to where you
     // were): past half way up, or short of it on a quick flick up, and
     // not on a quick flick down short of the top
@@ -101,6 +117,7 @@ Singleton {
         landing = false;
         drift = 0;
         rise = 1;
+        locked = false;
         going = true;
         open = true;
     }
@@ -153,9 +170,42 @@ Singleton {
 
     function decide(): bool {
         const v = speed();
-        if (v > flick && rise < 0.8)
+        if (v > flick && (rise < 0.8 || locked))
             return false;
         return rise >= 0.5 || (rise > 0.25 && -v > flick);
+    }
+
+    // how far out the fingers have it, with the hold at the top
+    function follow(id: string, y: real): void {
+        if (id !== gesture) {
+            gesture = id;
+            locked = false;
+            armed = true;
+            top = 0;
+        }
+        if (locked) {
+            peak = Math.min(peak, y);
+            if (y - peak <= Math.min(holdDistance, -peak / 2)) {
+                rise = 1;
+                return;
+            }
+            locked = false;
+            armed = false;
+            top = y;
+        }
+        // let go of, it comes in at the fingers' usual pace, or a little
+        // quicker if that is what it takes to be under half by where they
+        // began
+        const r = Math.max(0, Math.min(1, top < 0 ? 1 - (y - top) / Math.min(riseDistance, -top / 0.55) : -y / riseDistance));
+        if (r < lockAt)
+            armed = true;
+        if (armed ? r >= lockAt : y <= peak) {
+            locked = true;
+            peak = y;
+            rise = 1;
+            return;
+        }
+        rise = r;
     }
 
     function take(text: string): void {
@@ -172,7 +222,7 @@ Singleton {
             return;
         const across = -Number(m[3]) / Math.max(20, Config.fuelmap.swipeDistance);
         const y = m[4] === undefined ? -riseDistance : Number(m[4]);
-        rise = Math.max(0, Math.min(1, -y / riseDistance));
+        follow(m[1], y);
         const now = Date.now();
         const s = samples.filter(p => now - p.t < 200);
         s.push({
@@ -198,6 +248,7 @@ Singleton {
         going = decide();
         const back = !going;
         samples = [];
+        locked = false;
         drift = across;
         steered = false;
         if (!open && back)

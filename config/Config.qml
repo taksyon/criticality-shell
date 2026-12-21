@@ -516,6 +516,10 @@ Singleton {
                 // how far the fingers go up, in touchpad units, to draw it
                 // all the way out of the screen
                 property real riseDistance: 80
+                // how far the fingers come back down from their highest,
+                // once it has sprung all the way out (three quarters of
+                // riseDistance up), before it follows them back in
+                property real holdDistance: 50
             }
 
             // the control panel out of the bottom frame, near the right corner

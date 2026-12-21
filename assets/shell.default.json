@@ -217,7 +217,8 @@
     "fuelmap": {
         "enabled": true,
         "swipeDistance": 110,
-        "riseDistance": 80
+        "riseDistance": 80,
+        "holdDistance": 50
     },
     "controls": {
         "enabled": true,

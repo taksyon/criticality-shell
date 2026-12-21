@@ -260,11 +260,12 @@ PanelWindow {
         easing.bezierCurve: Tokens.anim.popoutCurve
     }
 
-    // the fingers' height, eased into over a frame, so a sparse reading
-    // doesn't jump
+    // the fingers' height, eased into, so a sparse reading doesn't jump
+    // and the smallest twitch of the fingers doesn't shake it; slower on
+    // the spring out to the top when it holds there
     FrameAnimation {
         running: root.fingered && root.steering && !root.leaving
-        onTriggered: root.zoom += (root.fingerZoom - root.zoom) * (1 - Math.exp(-frameTime / 0.016))
+        onTriggered: root.zoom += (root.fingerZoom - root.zoom) * (1 - Math.exp(-frameTime / (FuelMap.locked ? 0.07 : 0.03)))
     }
 
     // the picked card's picture goes live once it has held still a moment
