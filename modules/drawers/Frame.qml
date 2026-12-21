@@ -9,8 +9,11 @@ import qs.components
 // cut at 45° (border.rounding is the cut), a hairline along the inner edge
 // and, optionally, the corner brackets with a red pip from the GRUB /
 // Plymouth screens. The bar has a pocket cut in it (`pocket`): its edge
-// angles out to the frame and back (at 45°, steeper on a wider bar:
-// `pocketRun`), so the frame proper shows between (where a drawer comes out of it, along the top or bottom).
+// angles in and back out (`pocketRun`), in two steps with a ledge between
+// (`pocketStep`), with a fainter lip line inside the bar following it
+// (`pocketLip`) and, up a side, a vent grille across its floor
+// (`pocketGrille`). Along the top or bottom it reaches the frame, where a
+// drawer comes out of it.
 Item {
     id: root
 
@@ -39,9 +42,83 @@ Item {
     // how far each side runs along the edge for each pixel of depth: 1 is
     // a 45° slant, 0 a wall square to the edge (cot of the slant's angle)
     property real pocketRun: 1
+    // each side breaks halfway down for a ledge this long, parallel to the
+    // edge (0: one straight slant). Never longer than the pocket is deep, so
+    // a pocket closing over flattens smoothly; shorter where the mouth is
+    // too narrow for it.
+    property real pocketStep: 0
+    // a second, fainter hairline this far inside the bar, along the cut and
+    // a little past it on either side (0: none). It goes no deeper than the
+    // bar does.
+    property real pocketLip: 0
+    // vent slots across the pocket's floor (for a pocket no drawer comes
+    // out of)
+    property bool pocketGrille: false
+
+    // the pocket's measures along the inner edge: its mouth (from, to),
+    // depth, the depth of the first step, the ledge, how far the bar
+    // reaches in from the frame there, and whether there is one at all
+    readonly property var pocketGeom: {
+        const upright = pocket === "left" || pocket === "right";
+        const lo = (upright ? inner.y : inner.x) + cut;
+        const hi = (upright ? inner.y + inner.height : inner.x + inner.width) - cut;
+        const from = Math.max(pocketFrom, lo);
+        const to = Math.min(pocketTo, hi);
+        const run = Math.max(0, pocketRun);
+        const room = to - from - pocketFloorMin;
+        const d = run > 0.001 ? Math.min(pocketDepth, room / (2 * run)) : pocketDepth;
+        const ledge = Math.max(0, Math.min(pocketStep, d, (room - 2 * d * run) / 2));
+        const bar = pocket === "left" ? leftEdge : pocket === "right" ? rightEdge : pocket === "top" ? topEdge : bottomEdge;
+        return {
+            on: pocket !== "" && d > 0.5 && room > 0,
+            from: from,
+            to: to,
+            run: run,
+            depth: d,
+            step: d / 2,
+            ledge: ledge,
+            reach: bar - thickness
+        };
+    }
 
     readonly property var innerPath: outline(inner.x, inner.y, inner.width, inner.height, 0)
     readonly property var edgePath: outline(inner.x - 0.5, inner.y - 0.5, inner.width + 1, inner.height + 1, 0.5)
+
+    // The pocket's side profile, `k` out from the inner edge, as [along the
+    // edge, depth past it] pairs from its mouth's start to its end: down a
+    // slant, along the ledge, down the second slant, across the floor and
+    // back up the other side. Moved out by k, each side's slants and ledge
+    // shift along the edge together (`slant`), so they stay parallel to
+    // the ones at k = 0.
+    function pocketProfile(k: real): var {
+        const g = pocketGeom;
+        const slant = k * (Math.sqrt(1 + g.run * g.run) - g.run);
+        const e1 = g.step * g.run;
+        const e2 = (g.depth - g.step) * g.run;
+        const pts = [[g.from - slant, 0]];
+        if (g.ledge > 0)
+            pts.push([g.from + e1 - slant, g.step], [g.from + e1 + g.ledge - slant, g.step]);
+        pts.push([g.from + e1 + g.ledge + e2 - slant, g.depth], [g.to - e1 - g.ledge - e2 + slant, g.depth]);
+        if (g.ledge > 0)
+            pts.push([g.to - e1 - g.ledge + slant, g.step], [g.to - e1 + slant, g.step]);
+        pts.push([g.to + slant, 0]);
+        return pts;
+    }
+
+    // [along, depth] in the pocket's edge of the rectangle (x, y, w, h) as
+    // a point on screen, depth running into the bar
+    function pocketPoint(x: real, y: real, w: real, h: real, along: real, depth: real): point {
+        switch (pocket) {
+        case "top":
+            return Qt.point(along, y - depth);
+        case "bottom":
+            return Qt.point(along, y + h + depth);
+        case "left":
+            return Qt.point(x - depth, along);
+        default:
+            return Qt.point(x + w + depth, along);
+        }
+    }
 
     // the inner edge round (x, y, w, h), with the corners cut and the
     // pocket in it; `k` is how far that is out from the edge itself (the
@@ -50,50 +127,100 @@ Item {
         const c = Math.min(cut, w / 2, h / 2);
         const pts = [];
         const add = (px, py) => pts.push(Qt.point(px, py));
-        // the slant's shift along the edge for an offset of k across it
-        const run = Math.max(0, pocketRun);
-        const slant = k * (Math.sqrt(1 + run * run) - run);
-        const upright = pocket === "left" || pocket === "right";
-        const from = Math.max(pocketFrom, (upright ? y : x) + c);
-        const to = Math.min(pocketTo, upright ? y + h - c : x + w - c);
-        const d = run > 0.001 ? Math.min(pocketDepth, (to - from - pocketFloorMin) / (2 * run)) : pocketDepth;
-        // the slant's length along the edge
-        const e = d * run;
-        const cuts = pocket !== "" && d > 0.5 && to - from > pocketFloorMin;
+        const at = pocketGeom.on ? pocket : "";
+        // clockwise: the bottom and left run against the profile's order
+        const notch = backwards => {
+            const prof = pocketProfile(k);
+            if (backwards)
+                prof.reverse();
+            for (const [a, d] of prof)
+                pts.push(pocketPoint(x, y, w, h, a, d));
+        };
         add(x + c, y);
-        if (cuts && pocket === "top") {
-            add(from - slant, y);
-            add(from + e - slant, y - d);
-            add(to - e + slant, y - d);
-            add(to + slant, y);
-        }
+        if (at === "top")
+            notch(false);
         add(x + w - c, y);
         add(x + w, y + c);
-        if (cuts && pocket === "right") {
-            add(x + w, from - slant);
-            add(x + w + d, from + e - slant);
-            add(x + w + d, to - e + slant);
-            add(x + w, to + slant);
-        }
+        if (at === "right")
+            notch(false);
         add(x + w, y + h - c);
         add(x + w - c, y + h);
-        if (cuts && pocket === "bottom") {
-            add(to + slant, y + h);
-            add(to - e + slant, y + h + d);
-            add(from + e - slant, y + h + d);
-            add(from - slant, y + h);
-        }
+        if (at === "bottom")
+            notch(true);
         add(x + c, y + h);
         add(x, y + h - c);
-        if (cuts && pocket === "left") {
-            add(x, to + slant);
-            add(x - d, to - e + slant);
-            add(x - d, from + e - slant);
-            add(x, from - slant);
-        }
+        if (at === "left")
+            notch(true);
         add(x, y + c);
         add(x + c, y);
         return pts;
+    }
+
+    // The lip: the pocket's profile `pocketLip` into the bar, running on
+    // along the edge a little past the mouth. Where the pocket reaches the
+    // frame (along the top or bottom) the lip would run into the frame
+    // across the floor: it stops at the bar's far side instead, in two
+    // pieces.
+    readonly property var lipLines: {
+        const g = pocketGeom;
+        const k = pocketLip;
+        if (!g.on || k <= 0)
+            return [];
+        const r = inner;
+        // depths from the lip's own edge, k into the bar
+        const prof = pocketProfile(k);
+        const tail = Math.max(k * 2, Tokens.s(14));
+        prof.unshift([prof[0][0] - tail, 0]);
+        prof.push([prof[prof.length - 1][0] + tail, 0]);
+        const lim = g.reach - k;
+        const lines = [];
+        let cur = [];
+        const put = (a, d) => cur.push(pocketPoint(r.x, r.y, r.width, r.height, a, d + k));
+        for (let i = 0; i < prof.length; i++) {
+            const [a, d] = prof[i];
+            if (i > 0) {
+                const [pa, pd] = prof[i - 1];
+                // crossing the limit: cut the segment there
+                if ((pd <= lim) !== (d <= lim)) {
+                    const u = (lim - pd) / (d - pd);
+                    put(pa + (a - pa) * u, lim);
+                    if (d > lim) {
+                        if (cur.length > 1)
+                            lines.push(cur);
+                        cur = [];
+                    }
+                }
+            }
+            if (d <= lim)
+                put(a, d);
+        }
+        if (cur.length > 1)
+            lines.push(cur);
+        return lines;
+    }
+
+    // The grille: slots across the pocket's floor, from the mouth's side
+    // to the floor, inset from its walls, at a steady pitch centred on it
+    readonly property var grilleLines: {
+        const g = pocketGeom;
+        if (!pocketGrille || !g.on)
+            return [];
+        const inset = Tokens.s(6);
+        const pitch = Tokens.s(10);
+        const e = g.depth * g.run + g.ledge;
+        const lo = g.from + e + inset;
+        const hi = g.to - e - inset;
+        if (g.depth < inset * 3 || hi - lo < pitch)
+            return [];
+        const n = Math.floor((hi - lo) / pitch) + 1;
+        const start = (lo + hi - (n - 1) * pitch) / 2;
+        const r = inner;
+        const lines = [];
+        for (let i = 0; i < n; i++) {
+            const a = Math.round(start + i * pitch) + 0.5;
+            lines.push([pocketPoint(r.x, r.y, r.width, r.height, a, inset), pocketPoint(r.x, r.y, r.width, r.height, a, g.depth - inset)]);
+        }
+        return lines;
     }
 
     // The drawers' visible windows (their hitboxes): the hairline stops
@@ -104,15 +231,22 @@ Item {
     // may stand in from the edge, under a bar: mapped here. Its drawer
     // moves only with the bar, which moves the edge as well.)
     property list<Item> openings
-    readonly property var edgeLines: {
-        const holes = [];
+    readonly property var holes: {
+        const out = [];
         for (const o of openings) {
             if (!o.visible || o.width <= 0 || o.height <= 0)
                 continue;
             const at = o.parent.mapToItem(root, o.x, o.y);
-            holes.push(Qt.rect(at.x, at.y, o.width, o.height));
+            out.push(Qt.rect(at.x, at.y, o.width, o.height));
         }
-        return cutPath(edgePath, holes);
+        return out;
+    }
+    readonly property var edgeLines: cutPath(edgePath, holes)
+    readonly property var lipCut: {
+        const out = [];
+        for (const l of lipLines)
+            out.push(...cutPath(l, holes));
+        return out;
     }
 
     // `path` split into polylines that skip the stretches of its straight
@@ -200,6 +334,30 @@ Item {
 
             PathMultiline {
                 paths: root.edgeLines
+            }
+        }
+
+        // the pocket's lip, fainter, broken where a plate is out too
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.alpha(Colours.edge, 0.55)
+            strokeWidth: 1
+            joinStyle: ShapePath.MiterJoin
+
+            PathMultiline {
+                paths: root.lipCut
+            }
+        }
+
+        // the vent grille across the pocket's floor
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.alpha(Colours.edge, 0.4)
+            strokeWidth: Math.max(1, Tokens.s(2))
+            capStyle: ShapePath.FlatCap
+
+            PathMultiline {
+                paths: root.grilleLines
             }
         }
     }

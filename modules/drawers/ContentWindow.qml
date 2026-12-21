@@ -120,28 +120,28 @@ PanelWindow {
     readonly property real bottomInset: bottomEdge - thickness
 
     // The bar has a pocket where its spacer lies, between the window's
-    // name and the tray: its edge angles back to the frame there and out
-    // again (Frame). Along the top or bottom the drawer on that edge comes
+    // name and the tray: its edge angles back towards the frame there and
+    // out again (Frame), in two steps with a ledge between. Along the top
+    // or bottom it reaches the frame, and the drawer on that edge comes
     // out of it, the dashboard under a top bar and the launcher over a
     // bottom one: its hover strip and slot in the frame at the pocket's
     // floor. As the plate comes out the pocket closes over, so it comes
-    // out of a straight edge. Up a side it is only the cut. No pocket
-    // where the spacer leaves too little room between the slants for a
-    // drawer, along the top or bottom; up a side a short spacer makes a
-    // shallower cut.
-    readonly property real pocketReach: barWidth - thickness
-    // The slants stand at 45° to the screen's edge on a bar of the usual
-    // width (bar.width 52, bar.height 44), steepening as it is made wider,
-    // to square to the edge at the widest (160 up a side, 120 along the
-    // top or bottom). `pocketRun`: along the edge per pixel deep.
-    readonly property real pocketAngle: {
-        const w = barHorizontal ? Config.bar.height : Config.bar.width;
-        const lo = barHorizontal ? 44 : 52;
-        const hi = barHorizontal ? 120 : 160;
-        return 45 + 45 * Math.max(0, Math.min(1, (w - lo) / (hi - lo)));
-    }
+    // out of a straight edge. Up a side it is only a channel, as deep
+    // whatever the bar's width (so a wide bar isn't split in two), with a
+    // vent grille across its floor. No pocket where the spacer leaves too
+    // little room between the slants for a drawer, along the top or
+    // bottom; up a side a short spacer makes a shallower cut.
+    readonly property real pocketReach: barHorizontal ? barWidth - thickness : Math.min(barWidth - thickness, Tokens.s(32))
+    // the ledge between each side's two slants
+    readonly property real pocketStep: Tokens.s(10)
+    // Up a side the slants stand at 45°. Along the top or bottom they stand
+    // at 45° on a bar of the usual height (bar.height 44), steepening as
+    // it is made taller, to square to the edge at 120, so the deeper pocket
+    // still leaves the drawer room. `pocketRun`: along the edge per pixel
+    // deep.
+    readonly property real pocketAngle: barHorizontal ? 45 + 45 * Math.max(0, Math.min(1, (Config.bar.height - 44) / (120 - 44))) : 45
     readonly property real pocketRun: pocketAngle >= 90 ? 0 : 1 / Math.tan(pocketAngle * Math.PI / 180)
-    readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * pocketReach * pocketRun
+    readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * (pocketReach * pocketRun + pocketStep)
     readonly property bool pocketed: barEnabled && Config.bar.entries.includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
     readonly property real pocketShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : barSide === "bottom" ? launcher.reveal : 0))
@@ -719,6 +719,9 @@ PanelWindow {
         pocketDepth: win.pocketReach * (1 - win.pocketShut)
         pocketFloorMin: Tokens.s(24)
         pocketRun: win.pocketRun
+        pocketStep: win.pocketStep
+        pocketLip: Tokens.s(6)
+        pocketGrille: !win.barHorizontal
         openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
     }
 

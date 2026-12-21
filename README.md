@@ -84,9 +84,10 @@ Each area links to its section of the [manual](docs/manual.md).
 - **Control-room bar** on any edge of the screen (`bar.side`, or drag
   the bar there): up the
   left or right, or along the top or bottom, with its entries set by
-  `bar.entries` (it has a pocket cut in it, angled out to the frame,
-  that along the top or bottom the dashboard or the launcher comes out
-  of). From about
+  `bar.entries` (it has a pocket cut in it in two angled steps, with a
+  lip line along it: up a side a shallow vented channel, along the top
+  or bottom reaching the frame, for the dashboard or the launcher to
+  come out of). From about
   90 px wide
   (`bar.width`) it goes two columns: lamps sit two abreast, the clock and
   battery lie on their side, and panels open on a click instead of hover
