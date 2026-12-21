@@ -729,8 +729,12 @@ PanelWindow {
 
                         anchors.fill: parent
                         // out of the screen and back into it (the card you
-                        // were on is the screen's own picture, whole at once)
-                        opacity: still ? 1 : Math.min(1, root.zoom * 2)
+                        // were on is the screen's own picture, whole at once).
+                        // The card it zooms into on the way out stays solid
+                        // all the way to the screen, where the workspace is
+                        // the same picture: faded as it came, it showed the
+                        // real windows through it at another size, a smear.
+                        opacity: still || (root.leaving && slot.index === root.target) ? 1 : Math.min(1, root.zoom * 2)
                         color: slot.wins.length === 0 ? "transparent" : Colours.surface0
                         clip: true
 

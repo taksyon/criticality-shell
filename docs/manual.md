@@ -2543,7 +2543,8 @@ four-finger swipe on the touchpad steers an open map too, from the card in
 hand, and it stays open when the fingers lift. Escape or a click off the
 cards zooms back into the workspace you were on; going to a workspace on
 another screen fades the map out instead of zooming into a card that
-isn't on this one. The map follows windows opening, closing and moving
+isn't on this one. The card it zooms into comes up solid, its windows
+whole, until it is the screen. The map follows windows opening, closing and moving
 while it's up.
 
 The swipe comes from Hyprland, which writes it to
