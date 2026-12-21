@@ -69,6 +69,9 @@ public:
     Q_INVOKABLE bool has(const QString &name);
     // seconds as heard at the current speed; 0 for a sound that isn't there
     Q_INVOKABLE qreal duration(const QString &name);
+    // seconds, as heard, until the first sound in it ends (where it first
+    // falls quiet after sounding): a horn's beep, against the gap after it
+    Q_INVOKABLE qreal firstSound(const QString &name);
 
     // called on PipeWire's thread
     void mix(float *out, int frames);

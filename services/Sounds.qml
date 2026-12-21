@@ -272,12 +272,17 @@ Singleton {
     }
 
     // the annunciator's horn: for Config.sounds.horn seconds, or until
-    // silenced (acknowledged)
-    function horn(): void {
+    // silenced (acknowledged). True when it starts afresh (not already
+    // sounding), for the lamps to take their time from
+    property bool hornOn: false
+
+    function horn(): bool {
         const s = Config.sounds.horn;
-        if (s === 0)
-            return;
+        if (s === 0 || !allowed("alarm"))
+            return false;
         toastQuietUntil = Date.now() + 200;
+        const fresh = !hornOn;
+        hornOn = true;
         loop("alarm");
         if (s > 0) {
             hornOff.interval = s * 1000;
@@ -285,10 +290,21 @@ Singleton {
         } else {
             hornOff.stop();
         }
+        return fresh;
+    }
+
+    // the horn's loop, and its first sound, in seconds as heard (Alarms
+    // flashes the lamps to it)
+    function hornCycle(): real {
+        return board("alarm").duration("alarm");
+    }
+    function hornLit(): real {
+        return board("alarm").firstSound("alarm");
     }
 
     function silence(): void {
         hornOff.stop();
+        hornOn = false;
         stop("alarm");
     }
 
@@ -303,6 +319,7 @@ Singleton {
 
     onOnChanged: if (!on) {
         hornOff.stop();
+        hornOn = false;
         bundled.stopAll();
         own.stopAll();
     }
@@ -326,7 +343,10 @@ Singleton {
     Timer {
         id: hornOff
 
-        onTriggered: root.stop("alarm")
+        onTriggered: {
+            root.hornOn = false;
+            root.stop("alarm");
+        }
     }
 
     Timer {

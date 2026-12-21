@@ -24,9 +24,12 @@ Item {
     property bool lift: false
     // the hand over it: it does something on a click
     property bool pointing: true
+    // flash with the annunciator's horn (Alarms.beat), not on its own
+    property bool onHorn: false
 
     readonly property bool glowing: lit || Alarms.lampTest
-    readonly property bool showLit: Alarms.lampTest || (lit && (!alarm || flash.phase))
+    readonly property bool flashing: lit && alarm
+    readonly property bool showLit: Alarms.lampTest || (lit && (!alarm || (onHorn ? Alarms.beat : flash.phase)))
 
     signal clicked(var mouse)
     signal wheel(var event)
@@ -38,7 +41,7 @@ Item {
     // its own, so each flash redraws that and not the screen (see Lift)
     Lift {
         anchors.fill: parent
-        active: root.lift && flash.running
+        active: root.lift && root.flashing
         face: Component {
             Item {
                 Rectangle {
@@ -51,11 +54,11 @@ Item {
                     // flash is a hard switch, as an annunciator's is: a fade on each
                     // phase would turn a 2 Hz blink into ~20 full-window redraws a second
                     Behavior on color {
-                        enabled: root.visible && !flash.running
+                        enabled: root.visible && !root.flashing
                         CAnim { duration: Tokens.anim.fast }
                     }
                     Behavior on border.color {
-                        enabled: root.visible && !flash.running
+                        enabled: root.visible && !root.flashing
                         CAnim { duration: Tokens.anim.fast }
                     }
                 }
@@ -92,7 +95,7 @@ Item {
 
         property bool phase: true
 
-        running: root.lit && root.alarm
+        running: root.flashing && !root.onHorn
         interval: 520
         repeat: true
         onRunningChanged: phase = true

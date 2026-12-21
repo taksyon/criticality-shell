@@ -216,6 +216,34 @@ qreal SoundBoard::duration(const QString &name)
     return c ? qreal(c->size()) / Rate / m_speed.load() : 0;
 }
 
+qreal SoundBoard::firstSound(const QString &name)
+{
+    const Clip c = clip(name);
+    if (!c)
+        return 0;
+    // the level in 5 ms steps; quiet is under a tenth of the loudest
+    constexpr size_t Step = Rate / 200;
+    std::vector<float> level;
+    for (size_t i = 0; i + Step <= c->size(); i += Step) {
+        float sum = 0;
+        for (size_t j = i; j < i + Step; j++)
+            sum += (*c)[j] * (*c)[j];
+        level.push_back(std::sqrt(sum / Step));
+    }
+    const float loudest = level.empty() ? 0 : *std::max_element(level.begin(), level.end());
+    size_t end = level.size();
+    bool sounding = false;
+    for (size_t i = 0; i < level.size(); i++) {
+        if (level[i] >= loudest * 0.1f) {
+            sounding = true;
+        } else if (sounding) {
+            end = i;
+            break;
+        }
+    }
+    return qreal(std::min(end * Step, c->size())) / Rate / m_speed.load();
+}
+
 bool SoundBoard::play(const QString &name, qreal gain, int delayMs, bool patient)
 {
     return add(name, gain, delayMs, false, patient);

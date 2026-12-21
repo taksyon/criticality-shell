@@ -127,6 +127,72 @@ Singleton {
     // something flashing is a full alarm, not only a warning
     readonly property bool severe: tiles.some(t => t.latched && !t.acked && !t.warn)
 
+    // The flashing, timed to the horn: once round the horn's loop is a
+    // flash, lit while its first sound plays (a beep, against the gap
+    // after it; the bundled horn's first note, against its second).
+    // `beat` is that, for the master alarm lamp; `fast` and `slow` are the
+    // windows' two rates, first out and the rest: fast is the flash cut
+    // into as many as make it about 0.4 s, slow is a flash every 0.9 s or
+    // so (every other beep of a quick horn). The clock starts with the
+    // horn, so they keep step with it; it doesn't hear the output, so an
+    // output slow to wake puts the horn behind by that much.
+    property bool beat: true
+    property bool fast: true
+    property bool slow: true
+    property real flashFrom: 0
+    property real flashCycle: 1.04
+    property real flashLit: 0.52
+
+    function flashStart(): void {
+        const cycle = Sounds.hornCycle();
+        flashCycle = cycle > 0.1 ? cycle : 1.04;
+        const lit = Sounds.hornLit();
+        flashLit = lit > 0.02 && lit < flashCycle ? lit : flashCycle / 2;
+        flashFrom = Date.now();
+        flashTick();
+    }
+
+    // periodic: [period, lit] in seconds; on now, and ms to its next change
+    function wave(t: real, period: real, lit: real): var {
+        const at = t % period;
+        return at < lit ? [true, (lit - at) * 1000] : [false, (period - at) * 1000];
+    }
+
+    function flashTick(): void {
+        if (unacked === 0) {
+            beat = fast = slow = true;
+            flashClock.stop();
+            return;
+        }
+        const t = (Date.now() - flashFrom) / 1000;
+        const c = flashCycle;
+        const k = Math.max(1, Math.round(c / 0.4));
+        const m = Math.max(1, Math.round(0.9 / c));
+        const b = wave(t, c, flashLit);
+        const f = k === 1 ? b : wave(t, c / k, c / k / 2);
+        const s = m === 1 ? b : wave(t, c * m, flashLit);
+        beat = b[0];
+        fast = f[0];
+        slow = s[0];
+        flashClock.interval = Math.max(10, Math.ceil(Math.min(b[1], f[1], s[1])) + 1);
+        flashClock.restart();
+    }
+
+    Timer {
+        id: flashClock
+
+        onTriggered: root.flashTick()
+    }
+
+    onUnackedChanged: {
+        if (unacked > 0 && !flashClock.running)
+            flashStart();
+        else if (unacked === 0)
+            flashTick();
+    }
+    Component.onCompleted: if (unacked > 0)
+        flashStart()
+
     // the acknowledged alarms as last saved: { key: { level, since } }
     property var known: ({})
     property bool ready: false
@@ -230,7 +296,9 @@ Singleton {
         if (t.warn) {
             Sounds.over("advisory");
         } else {
-            Sounds.horn();
+            // the lamps keep step with the horn from its start
+            if (Sounds.horn())
+                flashStart();
         }
         // once the bindings have settled: the detail may trail the condition
         Qt.callLater(announce, t);

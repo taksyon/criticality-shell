@@ -786,7 +786,11 @@ the way a control room's does:
 
 - A window that **trips** flashes, and a toast says what tripped. The first
   to go since the board was last quiet flashes fast and any that follow it
-  flash slowly, so you can tell what started it.
+  flash slowly, so you can tell what started it. The flashing keeps time
+  with the horn: the master alarm lamp is lit while each round of the
+  horn's loop sounds its first note or beep, and dark for the rest. A
+  horn of your own in `sounds.directory` sets the beat too (one round of
+  `alarm.wav` is one flash).
 - **ACK** (or a right-click on the bar's lamp) acknowledges: every flashing
   window goes steady.
 - When its cause **clears**, an acknowledged window drops to an outline and

@@ -75,26 +75,9 @@ Item {
     property QtObject pointed: null
     readonly property QtObject shownTile: pointed ?? Alarms.tiles.find(t => t.stage === 1) ?? Alarms.tiles.find(t => t.stage === 2) ?? Alarms.tiles.find(t => t.stage === 3) ?? null
 
-    // the two flash rates, shared so every window keeps step
-    property bool fast: true
-    property bool slow: true
-
-    Timer {
-        running: Alarms.unacked > 0
-        interval: 170
-        repeat: true
-        property int n: 0
-        onRunningChanged: {
-            n = 0;
-            root.fast = root.slow = true;
-        }
-        onTriggered: {
-            n++;
-            root.fast = n % 2 === 0;
-            if (n % 3 === 0)
-                root.slow = !root.slow;
-        }
-    }
+    // the two flash rates: Alarms', timed to the horn
+    readonly property bool fast: Alarms.fast
+    readonly property bool slow: Alarms.slow
 
     // a window is as wide as the longest line engraved on any of them needs
     readonly property real tileWidth: Math.max(Tokens.s(112), Math.ceil(legendProbe.width) + Tokens.s(3) * 2 + 2)

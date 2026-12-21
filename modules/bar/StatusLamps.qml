@@ -187,6 +187,7 @@ Item {
                 colour: Colours.label
                 lit: Alarms.unacked > 0 || Alarms.standing > 0
                 alarm: Alarms.unacked > 0
+                onHorn: true
                 lampColour: Alarms.unacked > 0 && Alarms.severe ? Colours.accent : Colours.hazard
                 onClicked: m => {
                     if (m.button === Qt.LeftButton)
