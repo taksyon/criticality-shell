@@ -8,10 +8,11 @@ import qs.components
 
 // The focused window's app, written up the bar like a panel legend in teal
 // capitals, reading bottom to top. Only the name: a title can be any length.
-// The entry is as long as the name (up to bar.activeWindow.maxLength),
-// right under what comes before it (the workspaces); the spacer after it
-// takes the bar's free length, where the frame cuts the bar's pocket.
-// Hover the legend for the title and details.
+// The entry is always bar.activeWindow.maxLength long, whatever the name,
+// right under what comes before it (the workspaces), the name at its head
+// and cut short to fit; the spacer after it takes the bar's free length,
+// where the frame cuts the bar's pocket, so the cut stays put as the focus
+// moves. Hover the legend for the title and details.
 //
 // With the bar too short for even a stub of the name (a small screen, or
 // one scaled well up), the legend gives way to a mark across the bar, an
@@ -20,17 +21,16 @@ import qs.components
 // On a wide bar (bar.width, `wide` from the bar) the legend lies flat
 // instead: the coolant rule standing at the left, the name beside it and
 // (bar.activeWindow.title) the window's title in small grey under it, both
-// cut to the bar's width. As on
-// the bar's other wide entries, the panel opens on a click, not on hover.
-// A name that would lose more than seven letters to the cut stands up the
-// bar there too, as on the narrow one (hover for the panel).
+// cut to the bar's width (the title's line is kept with no title to
+// show). As on the bar's other wide entries, the panel opens on a click,
+// not on hover.
 //
 // Along the top or bottom of the screen (`horizontal`) it always lies
 // flat, right after the entry before it (the workspaces): the rule, the
 // name, and (bar.activeWindow.title) the title after it on the same line,
-// as long as that line and cut to the room there is (never more than three
-// times bar.activeWindow.maxLength). Hover for the panel, as on the usual
-// bar.
+// both cut to the entry's length: bar.activeWindow.maxLength, three times
+// that with the title (less, if the bar is short of length). Hover for the
+// panel, as on the usual bar.
 Item {
     id: root
 
@@ -69,22 +69,18 @@ Item {
     // the window's title beside the name, or under it (lying flat), with
     // bar.activeWindow.title, where it says more than the name
     readonly property bool titled: Config.bar.activeWindow.title && !empty && !!window?.title && window.title.toUpperCase() !== appName
-    // Wide, the name lies flat only if most of it fits: cut by more than
-    // `flatCut` letters it would say too little ("VISUAL…"), so it stands
-    // up the bar instead, as on the narrow one, where it has the length.
-    readonly property int flatCut: 7
-    readonly property real flatRoom: width - Tokens.s(6) * 2 - 2 - Tokens.s(6)
-    readonly property int lettersCut: appName.length > 0 && flatMeasure.advanceWidth > flatRoom ? Math.ceil((flatMeasure.advanceWidth - flatRoom) / (flatMeasure.advanceWidth / appName.length)) + 1 : 0
-    readonly property bool flat: horizontal || (wide && (empty || lettersCut <= flatCut))
+    // wide, the name lies flat, cut to the bar's width: standing up it
+    // would move the pocket's cut with every long name
+    readonly property bool flat: horizontal || wide
 
-    TextMetrics {
-        id: flatMeasure
+    // the name's line, at its own size even for "NO LOAD" in smaller
+    // letters: the flat legend's height doesn't change with what it says
+    FontMetrics {
+        id: nameLine
 
-        text: root.appName
         font.family: Tokens.font.mono
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold
-        font.letterSpacing: Tokens.font.tracking
     }
     // px at ui 1, as the bar's width is
     readonly property int maxLength: Tokens.s(Config.bar.activeWindow.maxLength)
@@ -95,15 +91,16 @@ Item {
     // "NO LOAD" is written whole or not at all
     readonly property bool idleFits: room >= idle.implicitWidth
 
-    // as long as the text, but never more than maxLength or the room there is
+    // the name as long as it is, but never more than maxLength or the room
+    // there is (the entry is that long whatever the name)
     readonly property real textLength: Math.max(0, Math.min(maxLength, room, empty ? idle.implicitWidth : name.implicitWidth))
 
-    // along the bar: as long as its line
-    implicitWidth: horizontal ? Math.ceil(Math.min(row.natural, row.most)) + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
+    // along the bar: its line's full length, whatever is on it
+    implicitWidth: horizontal ? Math.ceil(row.most) + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
     // wide and flat: room for both lines at any text size; standing up
-    // the bar, as long as the name (the layout may give it less: then it
-    // is cut, or marked)
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : root.flat ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Math.max(Tokens.s(40), Math.ceil(Math.min(root.maxLength, root.empty ? idle.implicitWidth : name.implicitWidth)) + Tokens.s(10) + Tokens.s(12) * 2)
+    // the bar, maxLength (the layout may give it less: then the name is
+    // cut, or marked)
+    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : root.flat ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Math.max(Tokens.s(40), root.maxLength + Tokens.s(10) + Tokens.s(12) * 2)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)
@@ -141,6 +138,8 @@ Item {
 
             Txt {
                 width: parent.width
+                height: Math.max(implicitHeight, nameLine.height)
+                verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 text: root.empty ? "NO LOAD" : root.appName
                 color: root.empty ? Colours.engraving : Colours.coolant
@@ -148,11 +147,12 @@ Item {
                 font.weight: Font.Bold
                 font.letterSpacing: Tokens.font.tracking
             }
+            // kept, empty, with no title to show (bar.activeWindow.title)
             Txt {
-                visible: root.titled
+                visible: Config.bar.activeWindow.title
                 width: parent.width
                 elide: Text.ElideRight
-                text: root.window?.title ?? ""
+                text: root.titled ? (root.window?.title ?? "") : ""
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
             }
@@ -163,14 +163,14 @@ Item {
     Item {
         id: row
 
-        readonly property real most: Tokens.s(Config.bar.activeWindow.maxLength) * 3
+        // the line's length: maxLength, three times that with the title
+        readonly property real most: root.maxLength * (Config.bar.activeWindow.title ? 3 : 1)
         readonly property real room: Math.min(root.width - Tokens.s(6) * 2, most)
-        readonly property real natural: 2 + Tokens.s(6) + rowName.implicitWidth + (rowTitle.visible ? Tokens.s(10) + rowTitle.implicitWidth : 0)
 
         visible: root.horizontal
         x: Tokens.s(6)
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, Math.min(room, natural))
+        width: Math.max(0, room)
         height: Math.max(Tokens.s(10), rowName.implicitHeight)
 
         HoverHandler {
@@ -221,7 +221,7 @@ Item {
     }
 
     // flat, or lying along the bar with clicks: the whole entry is the
-    // legend's (lying along the bar it is only as long as its line)
+    // legend's
     TapHandler {
         enabled: !root.empty && (root.horizontal ? root.clicks : root.flat)
         cursorShape: Qt.PointingHandCursor
@@ -231,10 +231,12 @@ Item {
             root.popouts.openPinned(root.popoutName, root.horizontal ? root : flat)
     }
 
+    // at the entry's head, under the workspaces (the mark in its middle)
     Item {
         id: legend
 
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.compact ? (parent.height - height) / 2 : Math.min(Tokens.s(12), Math.max(0, (parent.height - height) / 2))
         // with no length at all, not even the mark: it would lie over the
         // plates either side
         visible: !root.flat && (!root.compact || root.height >= mark.height)

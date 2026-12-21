@@ -56,8 +56,19 @@ Item {
         if (!steady)
             return;
         const p = mapToItem(null, 0, 0);
-        if (p.x !== origin.x || p.y !== origin.y)
+        const moved = p.x !== origin.x || p.y !== origin.y;
+        if (moved)
             origin = Qt.point(p.x, p.y);
+        // moved from under its small window (the bar put on another edge
+        // as it stands, sliding in there; a lamp fitted above): the frame
+        // draws it until it has held still, then a new small window comes
+        // up there. Moved by its margins, the old one could stay where it
+        // was, or not show at all, and the face with it.
+        if (moved && placed) {
+            placed = false;
+            settle.restart();
+            return;
+        }
         placed = true;
     }
 
@@ -68,6 +79,13 @@ Item {
             placed = false;
     }
     Component.onCompleted: Qt.callLater(place)
+
+    Timer {
+        id: settle
+
+        interval: 300
+        onTriggered: root.place()
+    }
 
     // the bar's entries can move it (a lamp fitted above, say)
     Timer {

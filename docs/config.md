@@ -175,7 +175,7 @@ Bar entries:
 
 | Key | Default | What it does |
 |---|---|---|
-| `maxLength` | `180` | The longest the app's name may run down the bar, in px. Longer names are cut short. |
+| `maxLength` | `180` | The length of bar kept for the app's name, in px, whatever the name: the bar's pocket starts after it, so its cut stays put as the focus moves, and longer names are cut short. On a top or bottom bar with `title`, the name and title share three times this. On a wide bar the name lies flat across it instead, cut to the bar's width. |
 | `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it on a wide one. `false` shows the name alone. |
 
 ### bar.status

@@ -72,6 +72,12 @@ Item {
     readonly property real pocketFrom: !spacerItem?.visible ? 0 : horizontal ? spacerItem.parent.x + grid.x : spacerItem.parent.y + grid.y
     readonly property real pocketTo: !spacerItem?.visible ? 0 : pocketFrom + (horizontal ? spacerItem.width : spacerItem.height)
 
+    // what the active window's legend leaves the spacer, so a short screen
+    // keeps its pocket: ContentWindow cuts one into a spacer with a floor
+    // 160 px long between its slants along the bar, and into any 64 px of
+    // spacer up a side (the slants made shallower to fit)
+    readonly property real pocketRoom: !Config.bar.entries.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * Tokens.bar.widthOf(true) : Tokens.s(64)
+
     // the item a popout should line up with, for popouts opened over IPC
     function anchorFor(name: string): Item {
         for (let i = 0; i < entries.count; i++) {
@@ -175,10 +181,10 @@ Item {
                 Layout.fillWidth: root.horizontal && fills
                 Layout.minimumHeight: root.horizontal ? -1 : reserve
                 Layout.minimumWidth: root.horizontal ? reserve : -1
-                // lying along the bar the legend grows to its line and no
-                // further, nor past what the other entries leave it
-                Layout.maximumWidth: root.horizontal && modelData === "activeWindow" ? Math.max(0, Math.min(length, root.lengthFor(entry))) : Number.POSITIVE_INFINITY
-                Layout.maximumHeight: !root.horizontal && modelData === "activeWindow" ? Math.max(reserve, Math.min(length, root.lengthFor(entry))) : Number.POSITIVE_INFINITY
+                // the legend is its own length and no more, nor past what
+                // the other entries leave it and the pocket (`pocketRoom`)
+                Layout.maximumWidth: root.horizontal && modelData === "activeWindow" ? Math.max(0, Math.min(length, root.lengthFor(entry) - root.pocketRoom)) : Number.POSITIVE_INFINITY
+                Layout.maximumHeight: !root.horizontal && modelData === "activeWindow" ? Math.max(reserve, Math.min(length, root.lengthFor(entry) - root.pocketRoom)) : Number.POSITIVE_INFINITY
                 Layout.preferredWidth: root.horizontal ? (modelData === "spacer" ? -1 : length) : across
                 Layout.preferredHeight: root.horizontal ? across : (modelData === "spacer" ? -1 : length)
                 visible: fitted

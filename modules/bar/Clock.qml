@@ -11,10 +11,11 @@ import qs.components
 // wide bar (`wide` from the bar) it lies on its side: HH:MM on one line,
 // seconds beside, and the date as one legend ("FRI 18 DEC"); a click opens
 // the calendar there, as on the bar's other wide entries. Along the top or
-// bottom of the screen (`horizontal`) it is one line: HH:MM and the seconds
-// behind their glass, as tall as the bar leaves room for, and the date
-// before it as one legend, dropped first when the bar is short of length;
-// hover opens the calendar as on the usual bar.
+// bottom of the screen (`horizontal`) it is short: HH:MM and the seconds
+// on one line behind their glass, the date as one legend under it, and the
+// digits as tall as the bar leaves room for over the date (dropped when
+// the bar is short of length, the digits keeping their size); hover opens
+// the calendar as on the usual bar.
 Item {
     id: root
 
@@ -29,10 +30,12 @@ Item {
     property bool clicks: wide
     property bool horizontal: false
     readonly property bool dated: Config.bar.clock.showDate && !tight
-    // lying along the bar: the digits' height, from the plate's
-    readonly property real rowDigits: Math.max(Tokens.s(12), Tokens.bar.innerOf(root.horizontal) - Tokens.s(4) * 2 - Tokens.s(3) * 2)
+    // lying along the bar: the digits' height, from the plate's, less the
+    // date's line under them (with the date shown at all: dropped for want
+    // of length, the digits stay as they are)
+    readonly property real rowDigits: Math.max(Tokens.s(12), Tokens.bar.innerOf(root.horizontal) - Tokens.s(3) * 2 - Tokens.s(3) * 2 - (Config.bar.clock.showDate ? rowDate.implicitHeight + column.rowSpacing : 0))
     // (lying along the bar its length with the date, as looseHeight is)
-    readonly property real looseWidth: glass.width + (Config.bar.clock.showDate ? rowDate.implicitWidth + column.columnSpacing : 0) + Tokens.s(8) * 2
+    readonly property real looseWidth: Math.max(glass.width, Config.bar.clock.showDate ? rowDate.implicitWidth : 0) + Tokens.s(8) * 2
     readonly property real looseHeight: glass.height + (Config.bar.clock.showDate ? (wide ? wideDate.implicitHeight : date.implicitHeight) + column.rowSpacing : 0) + Tokens.s(8) * 2
 
     implicitWidth: horizontal ? column.implicitWidth + Tokens.s(8) * 2 : Tokens.bar.innerOf(root.horizontal)
@@ -43,17 +46,14 @@ Item {
         ticks: true
     }
 
-    // the glass over the date, or (lying along the bar) beside it
+    // the glass over the date
     Grid {
         id: column
 
         x: root.horizontal ? Tokens.s(8) : (parent.width - width) / 2
         y: root.horizontal ? (parent.height - height) / 2 : Tokens.s(8)
-        columns: root.horizontal ? 2 : 1
-        // lying along the bar: the date, then the digits
-        layoutDirection: root.horizontal ? Qt.RightToLeft : Qt.LeftToRight
+        columns: 1
         rowSpacing: 2
-        columnSpacing: Tokens.s(8)
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
 
@@ -193,7 +193,7 @@ Item {
             }
         }
 
-        // lying along the bar: the date as one legend beside the glass
+        // lying along the bar: the date as one legend under the glass
         FitTxt {
             id: rowDate
 

@@ -28,6 +28,8 @@
         "persistent": true,
         "width": 52,
         "side": "left",
+        "height": 44,
+        "clickToOpen": false,
         "entries": [
             "logo",
             "workspaces",
@@ -420,6 +422,8 @@
         "screenOff": 0,
         "sleep": 0,
         "sleepCommand": [],
+        "holdOnAudio": true,
+        "holdOnVideo": true,
         "hosts": {}
     },
     "displays": {
