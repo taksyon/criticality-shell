@@ -1188,6 +1188,14 @@ PanelWindow {
         }
     }
 
+    // The window panel (the bar's active-window legend's, pinned or not)
+    // put away: the drawer out of the bar's pocket is coming out where it
+    // hangs.
+    function dropWindowPanel(): void {
+        if (popouts.current === "window")
+            popouts.close(true);
+    }
+
     Popouts {
         id: popouts
 
@@ -1224,8 +1232,14 @@ PanelWindow {
         leftEdge: win.leftEdge
         thickness: win.thickness
         available: Config.dashboard.enabled && !win.fullscreen
-        onIsOpenChanged: if (isOpen || win.focused)
-            ShellState.dashboardOpen = isOpen
+        // the window panel (the bar's active-window legend) goes as it
+        // comes out: on a top bar it hangs where the dashboard comes down
+        onIsOpenChanged: {
+            if (isOpen || win.focused)
+                ShellState.dashboardOpen = isOpen;
+            if (isOpen)
+                win.dropWindowPanel();
+        }
         held: planner.isOpen
 
         Raise {
@@ -1255,8 +1269,14 @@ PanelWindow {
         slotless: win.barSide === "bottom" && !win.pocketed
         quiet: win.barLifted
         surfaced: () => win.surface("launcher", true)
-        onIsOpenChanged: if (isOpen || win.focused)
-            ShellState.launcherOpen = isOpen
+        // out of a bottom bar's pocket, it puts the window panel away as
+        // the dashboard does out of a top one's
+        onIsOpenChanged: {
+            if (isOpen || win.focused)
+                ShellState.launcherOpen = isOpen;
+            if (isOpen && win.barSide === "bottom")
+                win.dropWindowPanel();
+        }
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
