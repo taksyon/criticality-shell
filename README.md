@@ -229,8 +229,14 @@ one out.
   an import key in the calendar or in settings, shown in local time. ([manual](docs/manual.md#calendar))
 - **Shift log and work orders**: a page per day of notes, with work orders
   hung as tag-out cards.
-- **Fuel handling**: a dual-pane file manager with drag to copy, F5/F6,
-  grid view, search and the shell's terminal docked at the bottom (F4).
+- **Fuel handling**: a dual-pane file manager with a right-click (and
+  long-press) menu showing every action's key, drag to copy, F5/F6, the
+  freedesktop trash with restore, copies that ask before replacing
+  anything and can be cancelled with nothing half-written left, undo,
+  vim keys (`files.vimKeys`), a search of the folders below, properties
+  with the mode, open with, archives, and the shell's terminal docked at
+  the bottom (F4). Folders of tens of thousands of files open without
+  the shell stopping. ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with a file tree, tabs and the shell's
   terminal along the bottom, syntax colours from the scheme, and the
   language servers and formatters you have installed (nil, clangd, qmlls,

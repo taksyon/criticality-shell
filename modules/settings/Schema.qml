@@ -724,7 +724,8 @@ QtObject {
                                 ck("drives.automount", false, "Mount when plugged in", "Mount a drive's volumes as it comes in. An encrypted one waits for its passphrase."),
                                 ck("drives.openOnMount", false, "Open once mounted", "Open the file manager on a volume as it is mounted from the shell."),
                                 ck("drives.toast", true, "Toasts", "A toast as a drive comes in, and once it is safe to pull."),
-                                ck("files.inShell", false, "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's.")
+                                ck("files.inShell", false, "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's."),
+                                ck("files.vimKeys", false, "Vim keys in the file manager", "h j k l, gg/G, / to search, yy dd p, v for a range, r to rename, a/A for a new file or folder, D to the trash, u to undo. Typing then no longer starts a search; the usual keys still work. F1 (or ?) lists them all.")
                             ]
                         },
                         {

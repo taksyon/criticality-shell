@@ -56,6 +56,7 @@
   gawk,
   gnugrep,
   udisks,
+  libarchive,
   ddcutil,
   libinput,
   runtimeShell,
@@ -135,7 +136,7 @@ stdenv.mkDerivation (finalAttrs: {
           ffmpeg-headless
           # the tool rack's QR read (a region shot read by zbarimg) and
           # QR make; the calendar's subscriptions (curl); the file
-          # manager's trash (gio)
+          # manager's open with (gio mime)
           grim
           zbar
           qrencode
@@ -152,6 +153,8 @@ stdenv.mkDerivation (finalAttrs: {
           bash
           # the drive panel's passphrase unlock (the rest is busctl)
           udisks
+          # the file manager's archives: extract and compress (bsdtar)
+          libarchive
           # the night light; the update status (git, pgrep, awk)
           hyprsunset
           git

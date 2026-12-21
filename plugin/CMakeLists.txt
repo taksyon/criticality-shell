@@ -29,6 +29,11 @@
 #   CodeAssist    one buffer's link to its server: sync, faults, completion,
 #                 hover, definition, formatting
 #   Formatter     runs an external formatter over a buffer's text
+#   DirModel      one directory for the file manager: read, sorted and watched
+#                 off the GUI thread
+#   FileOps       the file manager's jobs: copy, move, trash, delete, with
+#                 progress, cancel, name-clash questions and undo
+#   (fileutil: file names as bytes, and the trash, which those two share)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
 #   clangd's compile database and include folders, qmlls's import paths)
@@ -71,6 +76,9 @@ qt_add_qml_module(criticality
         src/languagepool.h src/languagepool.cpp
         src/formatter.h src/formatter.cpp
         src/codeassist.h src/codeassist.cpp
+        src/fileutil.h src/fileutil.cpp
+        src/dirmodel.h src/dirmodel.cpp
+        src/fileops.h src/fileops.cpp
 )
 
 find_package(PkgConfig REQUIRED)

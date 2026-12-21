@@ -473,7 +473,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "toast": true               // a toast as one comes in (click: open it) and once it's safe to pull
   },
   "files": {
-    "inShell": false            // open folders in the shell's file manager (Fuel handling), not xdg-open
+    "inShell": false,           // open folders in the shell's file manager (Fuel handling), not xdg-open
+    "vimKeys": false            // vim's keys in its panes (h j k l, gg G, / n N, yy dd p, v, r a A D u, q); typing no longer searches
   },
   "editor": {                   // PROCEDURES, the text editor
     "enabled": true,
@@ -1692,13 +1693,10 @@ ringing.
   click there opens its page. Kept in
   `$XDG_STATE_HOME/criticality/shiftlog.json`.
 - **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
-  close`): the shell's own file manager. Places (with every USB volume, a
-  click on an unmounted one mounts it), two panes, list or grid
-  (Ctrl+G), drag between panes to copy (Shift to move), F5/F6, Ctrl+C/X/V,
-  F2 renames, Delete trashes, Ctrl+T a terminal there, Ctrl+E (or the
-  EDIT key) opens the picked files, or the folder, in
-  [Procedures](#procedures-text-editor). `files.inShell` opens folders
-  here wherever the shell opens one.
+  close`): the shell's own file manager, two panes side by side with a
+  right-click menu, the trash, and copies that ask before they replace
+  anything. All of it is in [Fuel handling](#fuel-handling) below.
+  `files.inShell` opens folders here wherever the shell opens one.
 - **Mimic panel** (`criticality:mimic`, Super+Tab; `crit-shell ipc call
   mimic toggle | open | close`): every workspace at once as a board of live
   window pictures. Click a board to go to it, a window to focus it; drag a
@@ -1713,6 +1711,175 @@ ringing.
   `$XDG_STATE_HOME/criticality/simulator.json`.
 - **SCRAM dry run**: `crit-shell ipc call session scramTest` plays the trip
   alarm and shuts the doors, then opens them again without powering off.
+
+### Fuel handling
+
+The shell's file manager (`crit-shell ipc call files toggle | open [dir] |
+close`, or wherever the shell opens a folder with `files.inShell` on). Down
+the left are the places: home, root, **Spent fuel** (the trash, with a
+count), the XDG folders, the drives (**Casks**: every USB volume; a click on an unmounted
+one mounts it and goes there, the eject key at the right of a mounted one
+unmounts it), GTK bookmarks (**Marked**) and the last folders visited
+(**Recent**). Then two panes, each a folder as a list or a grid (Ctrl+G).
+Under about 1000 (text-sized) pixels the places shrink to icons, and under
+about 640 only the pane the keys are in shows (Tab swaps). The window
+remembers each pane's folder, list or grid, the sort and hidden files
+(`$XDG_STATE_HOME/criticality/files.json`).
+
+A pane reads its folder off the shell's main thread, so a folder of tens of
+thousands of files opens without the shell stopping, and a mount that has
+stopped answering holds up nothing but itself. Names sort in natural order
+(`file2` before `file10`), folders first. Every entry is listed: dot files
+with Ctrl+H, a link with an arrow to what it points at, a broken link in
+red, names that are not UTF-8 with a mark where the bad bytes are. The pane
+follows the disk: a file put in or taken out elsewhere comes and goes
+without the list jumping, and the cursor stays on its file. A folder that
+cannot be read says so in the middle of the pane; one that goes away under
+the pane (deleted, a drive pulled) leaves it for the nearest folder above,
+with a toast. The foot counts what is there and what is picked (with the
+size of the picked files) and the room left on the volume.
+
+The path along the top is crumbs: a click goes to that folder (the cursor
+lands on the one you came from), a click on the bare part or Ctrl+L types a
+path (`~` works, Tab completes folders, one after another); one that is not
+there stays in the field, marked. Right-click or hold the back key for
+where the pane has been.
+
+**The menu.** A right click (a long press with a finger; the Menu key or
+Shift+F10 from the keys, `m` with vim keys) opens a menu of what can be done
+there, each row with its key:
+
+- on a file: Open, Open with…, Open in the editor, Terminal here (in the
+  folder shown), Cut, Copy, Paste (into the folder shown; grey when there
+  is nothing to paste), Copy path, Copy or Move to the other pane, Rename,
+  Compress…, Extract here and to the other pane (an archive, when `bsdtar`
+  or `tar`/`unzip`/`7z` and `zip`/`zstd` are on the PATH), Move to trash,
+  Delete permanently, Properties;
+- on a folder: the same, with Open in the other pane, Paste into, Terminal
+  here (in that folder) and Bookmark this folder;
+- on several picked: what applies to all, with the count ("Move 5 to
+  trash");
+- on the folder's empty space: Terminal here, Paste (grey when there is
+  nothing to paste), Copy path, New (file, folder), Undo, Select all,
+  Invert the selection, Search subfolders, Sort by (name,
+  size, changed, type, reversed, folders first), View (grid, hidden files),
+  Read again, Bookmark, Properties;
+- in the trash: Restore, Delete permanently, Empty the trash;
+- on a place: Open, Open in the other pane, Copy path; Mount, Unmount and
+  Eject the drive on a volume; Remove the bookmark on a bookmark.
+
+A right click on a row that is not picked picks it alone; one inside what
+is picked keeps it all. A right button held down opens it as well, and a
+right click elsewhere while it is open moves it there. From the keys it is
+for what the keys act on: what is picked, wherever the cursor is, or the
+row under the cursor. The menu keeps inside the window, goes on Escape, a
+click elsewhere or a row taken, and takes the keys: Up/Down or `j`/`k`,
+Right/`l` into a submenu and Left/`h` out, Home/End or `g`/`G`, Enter, and a
+letter goes to the next row starting with it (and takes it when it is the
+only one). Opened under a finger, the finger's lifting takes no row. The
+**MENU** key in the header opens the same for what is picked, or for the
+folder.
+
+**Keys.** F1 (`?` with vim keys) lists them all, for the mode you are in.
+
+- Moving: arrows, Home/End, PgUp/PgDn, Enter opens, Backspace or Alt+Up up
+  a folder, Alt+Left/Right back and forward, Tab the other pane, Ctrl+L the
+  path.
+- Picking: a click picks a row, Ctrl+click adds one, Shift+click or
+  Shift+arrows take exactly the rows from where it started; Space picks the
+  row under the cursor, Ctrl+A all, Ctrl+I the others. With nothing picked,
+  a key acts on the row under the cursor.
+- Files: Ctrl+C/X/V (Ctrl+Shift+C copies the path as text), F5/F6 copy or
+  move to the other pane, F2 renames in place (the name without its ending
+  is picked, `.tar.gz` kept whole), Ctrl+N a new file, Ctrl+Shift+N a new
+  folder; the field says as you type why a name will not do (taken, empty,
+  a `/`, over 255 bytes) and Enter waits until it will. Delete to the
+  trash, Shift+Delete for good, Ctrl+Z undo, Shift+Enter open with, Alt+Enter
+  properties, Ctrl+E the editor, Ctrl+Shift+T a terminal window there,
+  Ctrl+T (or F4, Ctrl+`) the docked terminal, Ctrl+D bookmark the folder
+  (with vim keys Ctrl+D is half a page down; the menu still bookmarks),
+  Ctrl+Shift+A compress, Ctrl+Shift+X extract an archive here.
+- The view: Ctrl+1 to Ctrl+4 sort by name, size, time changed or type,
+  Ctrl+0 reverses the order, Ctrl+G grid or list, Ctrl+H dot files, Ctrl+R
+  reads the folder again.
+- Search: typing narrows the folder (Ctrl+F); Ctrl+Shift+F searches the
+  folders under this one by name, whatever the case, as a list of what was
+  found with the folder each is in; Enter on one goes to it. Escape stops.
+- Escape backs out one thing at a time (a menu, a prompt, the search, a
+  range, what is picked) and never closes the window: Ctrl+W or Ctrl+Q
+  does (`q` with vim keys).
+- With `files.vimKeys`: `j k` down and up, `h` up a folder and `l` in (or
+  open), `gg G`, Ctrl+D/Ctrl+U half a page, `/` to search (it jumps, it does
+  not narrow) and `n N` through the matches, `yy` copy, `dd` cut, `p` paste,
+  `yp` the path, `v` a range (moving extends it, Escape ends it), `V` all,
+  `r` rename, `a` new file, `A` new folder, `D` trash, `u` undo (restore in
+  the trash), `.` hidden files, `o` open with, `i` properties, `e` editor,
+  `t` terminal, `H L` back and forward, `g/` search the tree, `q` close.
+  The foot shows a chord half typed (`d…`). The plain keys above still work.
+
+**With the pointer and a finger.** A double click opens; a middle click on a
+folder opens a terminal there; drag what is picked onto the other pane, a
+folder in it or a place to copy it (Shift as you let go moves it; onto
+Spent fuel trashes it). A finger scrolls the list (it never drags files),
+a tap moves the cursor (or picks, once something is picked), a double tap
+opens, a long press picks the row and opens the menu.
+
+**Opening.** Enter opens a folder, and a file with the desktop's own app
+(`xdg-open`), or in [Procedures](#procedures-text-editor) when
+`editor.openText` is on and the file is text (found out off the main
+thread). A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
+**Open with…** lists the shell's editor, then the applications that say
+they take the file's type (the default first, as `gio mime` has it), then
+the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
+default for the type.
+
+**Jobs.** Copies, moves, trashing, deleting, extracting and compressing are
+done by the shell itself, one after another, off its main thread, and keep
+going when the window closes. Each is counted first; the line under the
+title says what is running and how far (items and bytes, with a bar), with
+a **CANCEL** key that stops it between files or between 1 MiB pieces of
+one. What is being written goes under a hidden `.name.crit-part-…` name
+(with the shell's process id and a random tag, so it is never the name of
+a file of yours) and is renamed into place only when whole, so a cancel, a failure, a full disk
+or the shell dying never leaves half a file under the real name. Links are
+copied as links, never followed. A folder cannot go inside itself. A copy
+into the folder a thing is already in keeps both, as `name (2).ext`.
+
+When a name is taken where a copy, a move or a restore is going, it asks,
+both sides shown: **REPLACE** (`r`; the copy is made first and swapped in
+after, so a copy that fails leaves the old file as it was, and a folder
+that could not all be copied never replaces the one there: what came
+across is kept beside it as `name (2)`, and the toast says so), **SKIP** (`s`),
+**KEEP BOTH** (`b`, lit to start with: `name (2).ext`), **MERGE** (`m`, a
+folder into a folder), **THE SAME FOR THE REST** (`a`), and Escape cancels
+the job. The job waits; the rest of the shell does not, and a question left
+when the window closes is there again when it opens.
+
+A job that could not do everything says so in one toast, naming the first
+thing and why (permission denied, no space left, name too long, gone), and
+the **JOBS** key lists the last jobs with every item that failed. What was
+cut stays on the clipboard until it has moved; a paste that fails keeps it.
+
+**Undo** (Ctrl+Z, `u`, the UNDO key after a job) takes back the last rename,
+move, trash, or new file or folder that is still empty, through the same
+questions if the old name has been taken since. Copies that replaced
+something and deletions are not undone.
+
+**The trash.** Delete moves things to the freedesktop.org trash (the home
+one, or a `.Trash-<uid>` at the top of another volume), so the desktop's
+own trash can give them back too. Spent fuel lists everything in the trash
+of home and of every mounted volume, with where each thing was and when it
+went: Enter (`u`) restores to where it was, Shift+Delete deletes for good,
+and EMPTY THE TRASH empties every one. A volume that cannot hold a trash
+offers to delete for good instead. Delete permanently, emptying the trash
+and that offer are a held key (hold the button, or Enter or Space on it):
+the prompt counts what goes and how much ("12 items · 3.4 G") and says it
+cannot be undone; Escape or `n` backs out.
+
+**Properties** (Alt+Enter, `i`): kind and type, where a link points, the
+size (a folder's is counted as you watch, links not followed), the dates,
+owner and group, and the mode, which the nine keys change (on your own
+files). For several things picked, their count and total size.
 
 ### Night light
 

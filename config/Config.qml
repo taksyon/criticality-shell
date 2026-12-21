@@ -915,6 +915,10 @@ Singleton {
                 // the spent fuel pool, the launcher); false: xdg-open, the
                 // desktop's own file manager
                 property bool inShell: false
+                // vim's keys in its panes: h j k l, gg/G, / to search, yy dd
+                // p, v for a range, r a A D u... (F1 or ? lists them). Typing
+                // then no longer starts a search; the usual keys still work.
+                property bool vimKeys: false
             }
 
             // PROCEDURES: the text editor (modules/editor), in a window of its

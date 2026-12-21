@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // FUEL HANDLING: the shell's own file manager (modules/files). This holds
@@ -11,9 +12,9 @@ import qs.config
 // clipboard of files, and the jobs (copy, move, trash, delete) that run on
 // them one after another.
 //
-// Files are moved with the coreutils (cp, mv, mkdir, rm) and put in the
-// trash with `gio trash`, so the desktop's trash can give them back. A
-// paste over a name already there keeps both (--backup=numbered).
+// Files are copied, moved, trashed and deleted by the plugin's FileOps, not
+// by a shell: nothing is overwritten without asking, and the trash is the
+// freedesktop.org one, so the desktop's trash can give things back too.
 //
 // openFolder() is what the rest of the shell calls to show a directory:
 // the window here when files.inShell is on, xdg-open (the desktop's own
@@ -32,10 +33,6 @@ Singleton {
             paths: [],
             cut: false
         })
-
-    // a job running, as words for the status line, or ""
-    property string busy: ""
-    property var queue: []
 
     // XDG user dirs and GTK bookmarks: [{ name, path, icon }], read as the
     // window opens
@@ -110,31 +107,53 @@ Singleton {
         bookmarks = out;
     }
 
+    // a folder into the GTK bookmarks (the "Marked" places), or out of them
+    function mark(p: string): void {
+        if (!p || bookmarks.some(b => b.path === p))
+            return;
+        const lines = marksFile.text().split("\n").filter(l => l.trim() !== "");
+        lines.push("file://" + p.split("/").map(encodeURIComponent).join("/"));
+        marksFile.setText(lines.join("\n") + "\n");
+        parseMarks(lines.join("\n"));
+    }
+    function unmark(p: string): void {
+        const enc = "file://" + p.split("/").map(encodeURIComponent).join("/");
+        const lines = marksFile.text().split("\n").filter(l => l.trim() !== "" && l.trim().split(/\s+/)[0] !== enc && l.trim().split(/\s+/)[0] !== "file://" + p);
+        marksFile.setText(lines.join("\n") + (lines.length > 0 ? "\n" : ""));
+        parseMarks(lines.join("\n"));
+    }
+
     // ---- jobs ------------------------------------------------------------
-    // a job ended: its words, its command and its exit status (the editor
+    // The jobs are FileOps's (plugin/src/fileops.h): on a thread of their
+    // own, counted, cancellable, asking before a name that is taken is
+    // touched, and saying what failed item by item. The functions here keep
+    // the shapes the editor's tree calls them by.
+
+    // a job ended: its words, the job as the coreutils would have been
+    // called (["mv", "-T", "--", from, to]) and its exit status (the editor
     // follows its open files through renames and moves)
     signal finished(string words, var cmd, int code)
+    // a job put things at these paths (a paste, a new folder, a rename): the
+    // pane showing their folder puts its cursor on the first
+    signal placed(var paths)
+    // a volume with no trash refused these: the window offers to delete
+    // them for good instead
+    signal trashRefused(var paths)
 
-    function run(words: string, cmd: var): void {
-        queue = queue.concat([{
-                words: words,
-                cmd: cmd
-            }]);
-        next();
-    }
-    function next(): void {
-        if (job.running || queue.length === 0)
-            return;
-        const j = queue[0];
-        queue = queue.slice(1);
-        busy = j.words;
-        job.words = j.words;
-        job.command = j.cmd;
-        job.running = true;
-    }
+    readonly property alias ops: ops
+    // the job running, as words for a status line, or ""
+    readonly property string busy: ops.active.words ?? ""
+    // the paste whose cut items leave the clipboard as they move
+    property int cutJob: 0
+    // only this trash directory is emptied by emptyTrash() ("" for every
+    // one, which is what the window means by it)
+    property string trashScope: ""
 
     function base(p: string): string {
         return p.slice(p.lastIndexOf("/") + 1);
+    }
+    function dirOf(p: string): string {
+        return p.slice(0, p.lastIndexOf("/")) || "/";
     }
 
     function copy(paths: var, cut: bool): void {
@@ -146,54 +165,171 @@ Singleton {
     function paste(dest: string): void {
         if (clip.paths.length === 0)
             return;
-        transfer(clip.paths, dest, clip.cut);
+        const id = transfer(clip.paths, dest, clip.cut);
+        // what was cut stays cut until it has moved: a paste that fails
+        // leaves it on the clipboard
         if (clip.cut)
-            clip = {
-                paths: [],
-                cut: false
-            };
+            cutJob = id;
     }
-    // copy (or move) paths into dest; a path already in dest is skipped
-    // for a move (nothing to do) and doubled for a copy
-    function transfer(paths: var, dest: string, move: bool): void {
-        const from = move ? paths.filter(p => p.slice(0, p.lastIndexOf("/")) !== dest) : paths;
-        if (from.length === 0)
-            return;
-        const n = from.length === 1 ? base(from[0]) : from.length + " items";
-        if (move)
-            run("Moving " + n, ["mv", "--backup=numbered", "-t", dest, "--", ...from]);
-        else
-            run("Copying " + n, ["cp", "-a", "--backup=numbered", "-t", dest, "--", ...from]);
+    // copy (or move) paths into dest. A name taken there is asked about; a
+    // copy into the folder a thing is already in is kept beside it as
+    // "name (2)"; a move there does nothing.
+    function transfer(paths: var, dest: string, move: bool): int {
+        if (!dest || paths.length === 0)
+            return 0;
+        return move ? ops.move(paths, dest) : ops.copy(paths, dest);
+    }
+    // why a name will not do, or "" (the panes check as it is typed)
+    function nameFault(name: string): string {
+        if (name === "")
+            return "A name is needed";
+        if (name.includes("/"))
+            return "A name cannot hold a /";
+        if (name === "." || name === "..")
+            return "That name is the folder itself";
+        // UTF-8 bytes: the limit is 255 of them
+        if (unescape(encodeURIComponent(name)).length > 255)
+            return "Too long: 255 bytes at most";
+        return "";
     }
     function rename(path: string, name: string): void {
-        if (!name || name.includes("/") || name === base(path))
+        if (nameFault(name) !== "" || name === base(path))
             return;
-        // never over another file, and a refusal is a failure (mv -n
-        // would say 0 for a move it skipped)
-        run("Renaming " + base(path), ["mv", "--update=none-fail", "-T", "--", path, path.slice(0, path.lastIndexOf("/") + 1) + name]);
+        ops.rename(path, path.slice(0, path.lastIndexOf("/") + 1) + name);
     }
     function mkdir(dir: string, name: string): void {
-        if (!name || name.includes("/"))
-            return;
-        run("Making " + name, ["mkdir", "--", dir.replace(/\/$/, "") + "/" + name]);
+        if (nameFault(name) === "")
+            ops.mkdir(dir.replace(/\/$/, "") + "/" + name);
+    }
+    function newFile(dir: string, name: string): void {
+        if (nameFault(name) === "")
+            ops.touch(dir.replace(/\/$/, "") + "/" + name);
     }
     function trash(paths: var): void {
-        if (paths.length > 0)
-            run("Trashing " + (paths.length === 1 ? base(paths[0]) : paths.length + " items"), ["gio", "trash", "--", ...paths]);
+        ops.trash(paths);
     }
     // for good: the pane asks for a hold first
     function remove(paths: var): void {
-        if (paths.length > 0)
-            run("Deleting " + (paths.length === 1 ? base(paths[0]) : paths.length + " items"), ["rm", "-rf", "--", ...paths]);
+        ops.remove(paths);
+    }
+    // files in a trash: back where they were, or gone for good
+    function restore(trashFiles: var): void {
+        ops.restore(trashFiles);
+    }
+    function purge(trashFiles: var): void {
+        ops.purge(trashFiles);
+    }
+    function emptyTrash(): void {
+        ops.emptyTrash(trashScope);
+    }
+    function undo(): void {
+        ops.undo();
+    }
+
+    FileOps {
+        id: ops
+
+        onFinished: (id, kind, words, cmd, code, failures, result) => {
+            if (id === root.cutJob) {
+                root.cutJob = 0;
+                const moved = result.from ?? [];
+                const left = root.clip.paths.filter(p => !moved.includes(p));
+                root.clip = {
+                    paths: left,
+                    cut: left.length > 0
+                };
+            }
+            // one toast a job, naming the first thing that failed; the rest
+            // are in the window's job list
+            if (failures.length > 0) {
+                const f = failures[0];
+                const more = failures.length - 1 + (result.moreFailures ?? 0);
+                Toasts.show(words + ": " + (failures.length + (result.moreFailures ?? 0)) + " failed", root.base(f.path) + ": " + f.error + (more > 0 ? " · and " + more + " more, in the job list" : ""), "error", "error", -1);
+            } else if (code === 130)
+                Toasts.show(words + ": cancelled", "Nothing half-done was left behind.", "cancel", "info", -1);
+            if ((result.noTrash ?? []).length > 0)
+                root.trashRefused(result.noTrash);
+            if (["copy", "move", "mkdir", "touch", "rename", "unmove", "restore", "extract", "compress"].includes(kind) && (result.to ?? []).length > 0)
+                root.placed(result.to);
+            root.finished(words, cmd, code);
+        }
+    }
+
+    // ---- what the window remembers -----------------------------------------
+    // Hidden files, list or grid, the sort and the folder of each pane, the
+    // terminal's height and the last folders visited, kept in
+    // $XDG_STATE_HOME/criticality/files.json. For all folders, not each.
+    property var view: ({
+            panes: [{}, {}],
+            recent: []
+        })
+    function remember(side: int, what: var): void {
+        const v = {
+            panes: [Object.assign({}, view.panes?.[0] ?? {}), Object.assign({}, view.panes?.[1] ?? {})],
+            recent: (view.recent ?? []).slice()
+        };
+        Object.assign(v.panes[side], what);
+        if (what.path && what.path !== "trash:" && what.path !== home)
+            v.recent = [what.path].concat(v.recent.filter(p => p !== what.path)).slice(0, 8);
+        if (JSON.stringify(v) === JSON.stringify(view))
+            return;
+        view = v;
+        saveView.restart();
+    }
+    Timer {
+        id: saveView
+
+        interval: 500
+        onTriggered: viewFile.setText(JSON.stringify(root.view))
+    }
+    FileView {
+        id: viewFile
+
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/criticality/files.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const j = JSON.parse(text());
+                if (j && Array.isArray(j.panes))
+                    root.view = {
+                        panes: [j.panes[0] ?? {}, j.panes[1] ?? {}],
+                        recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 8) : []
+                    };
+            } catch (e) {}
+        }
     }
 
     // a file: the editor, for a text file when editor.openText is on;
-    // otherwise (and for anything else) the desktop's own app
+    // otherwise (and for anything else) the desktop's own app. Whether it is
+    // text is found out off the GUI thread (FileOps.describe reads its first
+    // bytes), so a file on a mount that has stopped answering holds up
+    // nothing.
+    property var opening: ({})
     function open(path: string): void {
-        if (Procedures.takes(path))
-            Procedures.show(path);
-        else
+        if (!(Config.editor?.enabled ?? false) || !(Config.editor?.openText ?? false)) {
             Quickshell.execDetached(["xdg-open", path]);
+            return;
+        }
+        const o = Object.assign({}, opening);
+        o[ops.describe(path)] = path;
+        opening = o;
+    }
+    Connections {
+        target: ops
+
+        function onDescribed(ticket: int, facts: var): void {
+            const path = root.opening[ticket];
+            if (path === undefined)
+                return;
+            const o = Object.assign({}, root.opening);
+            delete o[ticket];
+            root.opening = o;
+            if (facts.text === true && !facts.dir)
+                Procedures.show(path);
+            else
+                Quickshell.execDetached(["xdg-open", path]);
+        }
     }
     // a Material Symbols glyph for a file, from what its name ends in
     // (FilePane's table; the editor's tree shares it)
@@ -228,23 +364,6 @@ Singleton {
             command: t.length > 0 ? [...t] : ["xdg-terminal-exec"],
             workingDirectory: dir
         });
-    }
-
-    Process {
-        id: job
-
-        property string words
-
-        stderr: StdioCollector {
-            id: jobErr
-        }
-        onExited: code => {
-            if (code !== 0)
-                Toasts.show(job.words + " failed", jobErr.text.trim().split("\n").slice(-2).join(" · ") || "exit " + code, "error", "error", -1);
-            root.finished(job.words, job.command, code);
-            root.busy = "";
-            root.next();
-        }
     }
 
     FileView {

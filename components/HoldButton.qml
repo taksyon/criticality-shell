@@ -4,7 +4,8 @@ import qs.config
 import qs.services
 
 // Press and hold to confirm (from the SDDM plant-power panel): a bar fills
-// while held; let go early to cancel. Fires `activated` when full.
+// while held; let go early to cancel. Fires `activated` when full. With the
+// keys on it (Tab reaches it), Enter or Space held does the same.
 Item {
     id: root
 
@@ -22,6 +23,36 @@ Item {
 
     implicitWidth: Tokens.s(250)
     implicitHeight: Tokens.s(52)
+    activeFocusOnTab: true
+
+    function press(): void {
+        Sounds.play("hold-charge");
+        drain.stop();
+        fill.restart();
+    }
+    function release(): void {
+        if (progress >= 1)
+            return;
+        Sounds.stop("hold-charge");
+        fill.stop();
+        drain.start();
+    }
+    Keys.onPressed: event => {
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
+            return;
+        if (!event.isAutoRepeat)
+            press();
+        event.accepted = true;
+    }
+    Keys.onReleased: event => {
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
+            return;
+        if (!event.isAutoRepeat)
+            release();
+        event.accepted = true;
+    }
+    onActiveFocusChanged: if (!activeFocus && progress > 0)
+        release()
 
     NumberAnimation {
         id: fill
@@ -50,8 +81,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Colours.alpha(Colours.crust, 0.6)
-        border.color: mouse.containsMouse || root.progress > 0 ? root.accent : Colours.edgeStrong
-        border.width: 1
+        border.color: mouse.containsMouse || root.progress > 0 || root.activeFocus ? root.accent : Colours.edgeStrong
+        border.width: root.activeFocus ? 2 : 1
 
         Behavior on border.color {
             CAnim { duration: Tokens.anim.fast }
@@ -105,20 +136,8 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onPressed: {
-            Sounds.play("hold-charge");
-            drain.stop();
-            fill.restart();
-        }
-        onReleased: if (root.progress < 1) {
-            Sounds.stop("hold-charge");
-            fill.stop();
-            drain.start();
-        }
-        onCanceled: {
-            Sounds.stop("hold-charge");
-            fill.stop();
-            drain.start();
-        }
+        onPressed: root.press()
+        onReleased: root.release()
+        onCanceled: root.release()
     }
 }

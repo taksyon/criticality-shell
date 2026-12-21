@@ -385,11 +385,16 @@ and its panel. See [Removable drives](../README.md#removable-drives).
 ## files
 
 The shell's own file manager, FUEL HANDLING (`crit-shell ipc call files
-toggle | open [dir] | close`): two panes, places, drag to copy.
+toggle | open [dir] | close`): two panes, places, drag to copy, a
+right-click menu, the trash, jobs that ask before replacing anything
+([manual](manual.md#fuel-handling)). What the window was showing (each
+pane's folder, list or grid, the sort, hidden files) and the recent
+folders are kept in `$XDG_STATE_HOME/criticality/files.json`, not here.
 
 | Key | Default | What it does |
 |---|---|---|
 | `inShell` | `false` | Open folders in it wherever the shell opens one (drives, the spent fuel pool, the launcher's file search). `false`: `xdg-open`, the desktop's own file manager. |
+| `vimKeys` | `false` | Vim's keys in its panes, beside the usual ones: `j k` down and up, `h` up a folder and `l` into one (or open a file), `gg G` the ends, Ctrl+D/Ctrl+U half pages, `/` to search then `n N` through the matches, `yy` copy, `dd` cut, `p` paste, `yp` copy the path, `v` a range, Space picks a row, `V` all, `r` rename, `a` a new file, `A` a new folder, `D` to the trash, `u` undo (restore in the trash), `.` hidden files, `o` open with, `i` properties, `e` the editor, `t` a terminal, `m` the menu, `?` the list of keys, `q` closes. Typing then no longer starts a search. |
 
 ## editor
 
