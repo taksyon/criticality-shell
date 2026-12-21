@@ -1434,7 +1434,7 @@ Item {
                             width: Math.max(0, hint.x - x - Tokens.s(8))
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
-                            text: Assistant.dictating === "rec" ? "LISTENING · THE MIC KEY STOPS" : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.busy ? root.talk.status : root.talk.lingering ? (root.talk.ask !== null ? "WAITING FOR LEAVE" : root.talk.agentsRunning > 0 ? "AGENTS AT WORK · NEXT MESSAGE WHEN THEY ARE DONE" : "BACKGROUND TASKS AT WORK · NEXT MESSAGE WHEN THEY ARE DONE") : root.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
+                            text: Assistant.dictating === "rec" ? "LISTENING · THE MIC KEY STOPS" : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.busy ? root.talk.status : root.talk.lingering ? (root.talk.ask !== null ? "WAITING FOR LEAVE" : root.talk.agentsRunning > 0 ? "AGENTS AT WORK" : "BACKGROUND TASKS AT WORK") : root.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
                             label: true
                             color: root.talk.busy || root.talk.lingering || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
                             font.pixelSize: Tokens.font.tiny
@@ -1444,10 +1444,51 @@ Item {
 
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.talk.busy || root.talk.lingering ? "^C STOP" : "↵ SEND · ⇧↵ LINE"
+                            text: root.talk.busy || root.talk.lingering ? "↵ QUEUE · ^C STOP" : "↵ SEND · ⇧↵ LINE"
                             label: true
                             color: Colours.surface2
                             font.pixelSize: Tokens.font.tiny
+                        }
+                    }
+
+                    // sent on while Claude was at work, and not read yet
+                    Column {
+                        width: parent.width
+                        spacing: Tokens.s(3)
+                        visible: queued.count > 0
+
+                        Repeater {
+                            id: queued
+
+                            model: root.talk.queue.concat(root.talk.later)
+
+                            Item {
+                                id: waiting
+
+                                required property var modelData
+
+                                width: parent.width
+                                height: Tokens.s(18)
+
+                                Icon {
+                                    id: waitingIcon
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "schedule"
+                                    size: 12
+                                    color: Colours.hazard
+                                }
+                                Txt {
+                                    x: waitingIcon.width + Tokens.s(6)
+                                    width: parent.width - x
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                    text: "QUEUED · " + waiting.modelData.shown.replace(/\s+/g, " ")
+                                    color: Colours.label
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                            }
                         }
                     }
 
@@ -1739,13 +1780,16 @@ Item {
                             }
                         }
 
-                        // sends; while a reply is coming, stops it
+                        // sends; while a reply is coming, stops it, unless
+                        // there is something typed: that is sent on, to
+                        // wait its turn (Assistant: queue)
                         Key {
                             id: sendKey
 
+                            readonly property bool filled: entry.text.trim() !== "" || root.talk.attachments.length > 0
                             // (after the reply, while agents work on in the
                             // background, it stops them)
-                            readonly property bool stops: root.talk.busy || root.talk.lingering
+                            readonly property bool stops: (root.talk.busy || root.talk.lingering) && !sendKey.filled
 
                             anchors.bottom: parent.bottom
                             width: Tokens.s(44)
@@ -1754,7 +1798,7 @@ Item {
                             iconSize: 18
                             lit: sendKey.stops
                             lamp: Colours.accent
-                            enabled: sendKey.stops || (root.ready && (entry.text.trim() !== "" || root.talk.attachments.length > 0))
+                            enabled: sendKey.stops || (root.ready && sendKey.filled)
                             onClicked: {
                                 if (sendKey.stops)
                                     root.talk.stop();

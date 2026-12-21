@@ -409,8 +409,17 @@ Singleton {
         // what the CLI has at work in the background, as it last said
         // (agents, workflows, commands): [{id, type}]; one process's
         property var background: []
-        // stdin kept open after the reply, for the background's sake
+        // stdin kept open after the reply, for the background's sake (or
+        // for messages sent on that the CLI has yet to take up)
         property bool held: false
+        // sent while the CLI was up (a turn under way, or agents at work
+        // after it), and not taken up yet: [{id, shown, said, line}]. The
+        // CLI takes one up between two tool calls of the turn, or in a turn
+        // of its own after it, and says so (--replay-user-messages): then
+        // it goes on the log
+        property var queue: []
+        // sent while the CLI was leaving (stdin shut): for the next one
+        property var later: []
         // the turn is over but the CLI is still up for work in the
         // background, whose reports it brings back in a turn of its own
         // (not the moment it takes to leave after an ordinary reply)
@@ -948,32 +957,9 @@ Singleton {
             return log.count - 1;
         }
 
-        function send(text: string): bool {
-            const said = text.trim();
-            const sent = attachments;
-            if (busy || (said === "" && sent.length === 0) || proc.running || reading.length > 0)
-                return false;
-            add("you", said + (sent.length > 0 ? (said === "" ? "" : "\n") + "⎘ " + sent.map(a => a.name).join(", ") : ""));
-            begin("STARTING");
-            if (session !== "" && sessionDir !== directory)
-                session = "";
-            let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"];
-            if (session !== "")
-                args = args.concat(["--resume", session]);
-            if (model !== "")
-                args = args.concat(["--model", model]);
-            if (effort !== "")
-                args = args.concat(["--effort", effort]);
-            if (tools)
-                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow."]);
-            // (a settings layer over the user's own, for this process)
-            if (tools && ultracode)
-                args = args.concat(["--settings", JSON.stringify({
-                        ultracode: true
-                    })]);
-            if (!tools)
-                args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
-            // the pictures and papers first, then the words
+        // a message as the CLI reads it: the pictures and papers first,
+        // then the words. The id comes back when the CLI takes it up.
+        function make(said: string, sent: var): var {
             const content = [];
             const paths = [];
             for (const a of sent) {
@@ -1011,21 +997,96 @@ Singleton {
                     type: "text",
                     text: words
                 });
-            attachments = [];
-            proc.message = JSON.stringify({
-                type: "user",
-                message: {
-                    role: "user",
-                    content: content
-                }
-            });
+            const id = "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+            return {
+                id: id,
+                said: said,
+                shown: said + (sent.length > 0 ? (said === "" ? "" : "\n") + "⎘ " + sent.map(a => a.name).join(", ") : ""),
+                line: JSON.stringify({
+                    type: "user",
+                    uuid: id,
+                    message: {
+                        role: "user",
+                        content: content
+                    }
+                })
+            };
+        }
+
+        // a CLI started on the first of these; the rest wait on its stdin
+        function launch(entries: var): void {
+            add("you", entries[0].shown);
+            begin("STARTING");
+            if (session !== "" && sessionDir !== directory)
+                session = "";
+            let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages"];
+            if (session !== "")
+                args = args.concat(["--resume", session]);
+            if (model !== "")
+                args = args.concat(["--model", model]);
+            if (effort !== "")
+                args = args.concat(["--effort", effort]);
+            if (tools)
+                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow."]);
+            // (a settings layer over the user's own, for this process)
+            if (tools && ultracode)
+                args = args.concat(["--settings", JSON.stringify({
+                        ultracode: true
+                    })]);
+            if (!tools)
+                args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
+            queue = entries.slice(1);
+            proc.message = entries.map(e => e.line).join("\n");
             proc.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
             // (a new process: nothing in its background yet)
             background = [];
             held = false;
             proc.stdinEnabled = true;
             proc.running = true;
+        }
+
+        // With the CLI up (a turn under way, or agents at work after it)
+        // the message goes to it at once and waits there: see `queue`.
+        function send(text: string): bool {
+            const said = text.trim();
+            const sent = attachments;
+            if ((said === "" && sent.length === 0) || reading.length > 0)
+                return false;
+            const e = make(said, sent);
+            attachments = [];
+            if (!proc.running) {
+                launch([e]);
+            } else if (!proc.stdinEnabled) {
+                // (leaving after its reply: the next one has it)
+                later = later.concat([e]);
+            } else {
+                queue = queue.concat([e]);
+                proc.write(e.line + "\n");
+                // after the turn, it begins one
+                if (!busy)
+                    begin("STARTING", true);
+            }
             return true;
+        }
+
+        // the CLI has taken a queued message up: here it goes on the log
+        function taken(id: string): void {
+            const e = queue.find(q => q.id === id);
+            if (!e)
+                return;
+            queue = queue.filter(q => q !== e);
+            endLive();
+            add("you", e.shown);
+        }
+
+        // queued, and now never to be read (stopped, or the CLI gone):
+        // the words are kept on the log, to send again
+        function unsent(): void {
+            const lost = queue.concat(later);
+            queue = [];
+            later = [];
+            for (const e of lost)
+                add("note", "not sent: " + e.shown);
         }
 
         // a turn under way: sent, or begun by the CLI itself (`own`: the
@@ -1099,6 +1160,10 @@ Singleton {
                         block(b);
                 break;
             case "user":
+                if (m.isReplay) {
+                    taken(String(m.uuid ?? ""));
+                    break;
+                }
                 for (const b of Array.isArray(m.message?.content) ? m.message.content : []) {
                     if (b.type !== "tool_result")
                         continue;
@@ -1333,10 +1398,19 @@ Singleton {
             // open while it has work in the background: leave may yet be
             // asked for it, and the CLI hands its reports to Claude in a
             // turn of its own, whose result shuts it.
-            held = !stopped && proc.running && background.length > 0;
+            // The same with messages waiting on it: it begins a turn for
+            // the next (and if it doesn't, is let go: settle).
+            if (stopped && queue.length + later.length > 0) {
+                unsent();
+                if (proc.running)
+                    proc.running = false;
+            }
+            held = !stopped && proc.running && (background.length > 0 || queue.length > 0);
             if (!held) {
                 ask = null;
                 proc.stdinEnabled = false;
+            } else if (background.length === 0) {
+                settle.restart();
             }
             root.save();
         }
@@ -1370,6 +1444,8 @@ Singleton {
             agents = [];
             background = [];
             held = false;
+            queue = [];
+            later = [];
             settle.stop();
             unseen = false;
             busy = false;
@@ -1463,9 +1539,15 @@ Singleton {
                 ch.settle.stop();
                 ch.held = false;
                 ch.background = [];
-                // gone after the reply: no leave left to give
+                // gone after the reply: no leave left to give. What was
+                // sent as it left (or it never took up) starts the next.
                 if (!ch.busy) {
                     ch.ask = null;
+                    const next = ch.queue.concat(ch.later);
+                    ch.queue = [];
+                    ch.later = [];
+                    if (next.length > 0)
+                        Qt.callLater(ch.launch, next);
                     return;
                 }
                 // gone without a result
@@ -1484,6 +1566,7 @@ Singleton {
                     Logger.warn("assistant", `${ch.key}: exit ${code}: ${why}`);
                 }
                 ch.finish();
+                ch.unsent();
             }
         }
     }

@@ -2227,8 +2227,13 @@ Under the conversation is a row of keys:
   lamp is amber) while two are at work. An agent sent to the background
   works on after the reply: the status line says AGENTS AT WORK (BACKGROUND
   TASKS AT WORK for a command left running in the background), the bay's
-  key reads AGENTS 1 or AT WORK in teal, and the next message waits until
-  they are done. Leave they ask for meanwhile is asked on the plate as in
+  key reads AGENTS 1 or AT WORK in teal. A message sent meanwhile (or
+  while a reply is coming: with something typed the send key sends, and
+  only stops with the box empty) goes to Claude Code at once and waits its
+  turn, shown as QUEUED over the box: it is read between two steps of the
+  turn under way, or in a turn of its own after it, and goes on the
+  conversation when it is. Stopping the turn drops what is still queued
+  (left as a "not sent" note to send again). Leave they ask for meanwhile is asked on the plate as in
   a turn (WAITING FOR LEAVE). When they are done Claude Code reads their
   reports and replies by itself, a reply like any other (NEW MESSAGE if
   you aren't looking). Until then the stop key (or Ctrl+C) ends them. The
