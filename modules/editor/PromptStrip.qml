@@ -22,7 +22,8 @@ Item {
 
     // what is asked ("" for nothing)
     property string what: ""
-    // the paths it is about, and the file (CodeBuffer)
+    // the paths it is about, and the file (CodeBuffer, or an engine's tab:
+    // TermBuffer, whose askName says which of its files)
     property var paths: []
     property var buffer: null
 
@@ -30,7 +31,7 @@ Item {
     signal cancelled
 
     readonly property bool typing: ["rename", "newfile", "mkdir", "saveas"].includes(what)
-    readonly property string fileName: buffer ? (buffer.name || "untitled") : ""
+    readonly property string fileName: buffer ? (buffer.askName || buffer.name || "untitled") : ""
 
     // Where the keys leave the question (or, asking a name, the field)
     // too little room beside them (a narrow bench), the question has a

@@ -245,6 +245,14 @@ public:
     // lines that differ; returns the cursor, kept on its line and token
     Q_INVOKABLE int replaceText(const QString &text, int cursor);
     Q_INVOKABLE QString text() const;
+    // [start, end) replaced by text, one undo step (the vim keys' edits);
+    // returns the position after what went in
+    Q_INVOKABLE int replaceRange(int start, int end, const QString &text);
+    // how many steps the undo stack holds, back and forward: the vim keys
+    // undo a whole change (an operator and what was typed after it) by
+    // going back to the count it started at
+    Q_INVOKABLE int undoSteps() const;
+    Q_INVOKABLE int redoSteps() const;
 
 Q_SIGNALS:
     void textDocumentChanged();

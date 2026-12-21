@@ -101,6 +101,15 @@ void CodeGutter::setCurrentLine(int v)
     refresh();
 }
 
+void CodeGutter::setHotLine(int v)
+{
+    if (v == m_hotLine)
+        return;
+    m_hotLine = v;
+    Q_EMIT hotLineChanged();
+    refresh();
+}
+
 #define COLOUR_SETTER(name, member)                                                                                    \
     void CodeGutter::name(const QColor &c)                                                                             \
     {                                                                                                                  \
@@ -205,6 +214,25 @@ void CodeGutter::paint(QPainter *p)
             const QColor colour = severity == 1 ? m_error : severity == 2 ? m_warning : severity == 3 ? m_info : m_dim;
             // a small diamond lamp, centred on the line
             const qreal cx = pad + mark / 2, cy = y + lineHeight / 2, h = mark / 2;
+            if (line == m_hotLine) {
+                // under the pointer: the line tinted, a ring round the lamp
+                QColor tint = colour;
+                tint.setAlphaF(0.22f);
+                p->fillRect(QRectF(0, r.top() - top, width(), r.height()), tint);
+                const qreal o = h + std::max<qreal>(2.0, std::round(mark * 0.3));
+                QPainterPath ring;
+                ring.moveTo(cx, cy - o);
+                ring.lineTo(cx + o, cy);
+                ring.lineTo(cx, cy + o);
+                ring.lineTo(cx - o, cy);
+                ring.closeSubpath();
+                p->save();
+                p->setRenderHint(QPainter::Antialiasing);
+                p->setPen(QPen(colour, 1));
+                p->setBrush(Qt::NoBrush);
+                p->drawPath(ring);
+                p->restore();
+            }
             QPainterPath diamond;
             diamond.moveTo(cx, cy - h);
             diamond.lineTo(cx + h, cy);

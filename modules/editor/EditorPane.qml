@@ -29,10 +29,19 @@ import qs.modules.files
 // save as, Ctrl+N new file, Ctrl+O the tree, Ctrl+W close, Ctrl+Tab and
 // Ctrl+PgDn/PgUp the next and previous tab, Ctrl+B the tree out or away,
 // Ctrl+F find, Ctrl+H replace, Ctrl+G go to a line, F3 the next match,
-// Ctrl+Shift+I format, Ctrl+Shift+M the faults, F8 the next fault,
+// Ctrl+Shift+I format, Ctrl+Shift+M the faults, F8 the next fault (and
+// its card: the hover card says the faults at a place before the word),
 // Alt+Left back from a definition, Escape puts away what is up. From
 // anywhere in it, the vty too: F4 or Ctrl+` the vty, Ctrl+Shift+E the
 // tree, Ctrl+1 the text.
+//
+// editor.vim: Vim's keys in the text (CodeBuffer, VimKeys.js) and the tree;
+// what they ask of the editor (:w, :q, :e, gt, gd, Ctrl+O...) comes to
+// vimAction(). editor.engine: the files open in nvim, Vim or a command of
+// the user's own instead, in a terminal tab (TermBuffer.qml) after the
+// buffers' tabs; nvim takes every file into the one it runs. It has all the
+// keys but F4/Ctrl+`, Ctrl+Shift+E, Ctrl+1 and Ctrl+Tab/Ctrl+Shift+Tab
+// (Ctrl+PgDn/PgUp): the vty, the tree, back to it, the tabs.
 FocusScope {
     id: pane
 
@@ -45,6 +54,17 @@ FocusScope {
     property var buffers: []
     property int current: -1
     readonly property var buffer: current >= 0 && current < buffers.length ? buffers[current] : null
+    // editor.engine's tabs (TermBuffer: nvim, Vim or a command in a
+    // terminal), after the buffers in the tab strip, and the one shown
+    // (-1: a buffer is, or nothing)
+    property var terms: []
+    property int termShown: -1
+    readonly property var term: termShown >= 0 && termShown < terms.length ? terms[termShown] : null
+    // every tab, and the one shown, as the tab strip has them
+    readonly property var tabList: buffers.concat(terms)
+    readonly property int tabShown: termShown >= 0 ? buffers.length + termShown : current
+    // the engine's program wasn't found: said once
+    property bool engineWarned: false
 
     property bool treeShown: Config.editor.tree
     property real treeWidth: Tokens.t(280)
@@ -63,8 +83,17 @@ FocusScope {
     property int hoverPos: -1
     property bool hoverKeyed: false
     property point hoverPoint
-    // back from a definition: [{path, pos}]
+    // the faults on it (their places in the buffer's `faults`), and the
+    // line when it is up for a gutter mark (-1: for a place in the text)
+    property var hoverFaults: []
+    property int hoverLine: -1
+    // back from a definition (and with the vim keys, from any jump):
+    // [{path, pos}]; and forward again, after going back
     property var history: []
+    property var future: []
+    // :set number and :set wrap (the vim keys), over the config for the
+    // session: {number, wrap}
+    property var options: ({})
     // a question asked (PromptStrip): what, about what, of which buffer
     property string asking: ""
     property var askPaths: []
@@ -153,10 +182,21 @@ FocusScope {
         for (const b of buffers)
             if (b.dirty)
                 m[b.path] = true;
+        for (const t of terms) {
+            for (const f of t.files)
+                if (f.modified)
+                    m[f.path] = true;
+            if (t.dirty && t.files.length === 0)
+                m[t.path] = true;
+        }
         return m;
     }
     onDirtyChanged: share()
     onBuffersChanged: {
+        share();
+        keep();
+    }
+    onTermsChanged: {
         share();
         keep();
     }
@@ -183,6 +223,12 @@ FocusScope {
                 Qt.callLater(tree.focusView);
             return;
         }
+        // editor.engine: in nvim (or Vim, or a command) instead
+        const outside = engineCommand();
+        if (outside) {
+            openOutside(outside, path, line);
+            return;
+        }
         let i = buffers.findIndex(b => b.path === path);
         if (i < 0) {
             const b = bufferMaker.createObject(page, {
@@ -202,6 +248,9 @@ FocusScope {
             }
             buffers = buffers.concat([b]);
             i = buffers.length - 1;
+            // (the text read in leaves the TextEdit's cursor at its end)
+            if (line < 0)
+                b.edit.cursorPosition = 0;
         }
         select(i);
         if (line >= 0) {
@@ -229,6 +278,7 @@ FocusScope {
     function select(i: int): void {
         if (i < 0 || i >= buffers.length)
             return;
+        termShown = -1;
         current = i;
         const b = buffers[i];
         tree.reveal(b.path);
@@ -236,8 +286,22 @@ FocusScope {
             Qt.callLater(() => b.focusText());
     }
     function cycle(by: int): void {
-        if (buffers.length > 0)
-            select((current + by + buffers.length) % buffers.length);
+        const n = tabList.length;
+        if (n > 0)
+            pickTab(((tabShown < 0 ? 0 : tabShown) + by + n) % n);
+    }
+    // a tab of the strip's: a buffer, or after them an engine's tab
+    function pickTab(i: int): void {
+        if (i < buffers.length)
+            select(i);
+        else
+            showTerm(terms[i - buffers.length]);
+    }
+    function closeTab(i: int): void {
+        if (i < buffers.length)
+            closeBuffer(i, false);
+        else if (terms[i - buffers.length])
+            terms[i - buffers.length].close(false);
     }
     // close a tab; one with unsaved edits asks first, unless `force`
     function closeBuffer(i: int, force: bool): void {
@@ -268,6 +332,10 @@ FocusScope {
         b.destroy();
         if (buffer)
             select(current);
+        else if (term)
+            showTerm(term);
+        else if (terms.length > 0)
+            showTerm(terms[terms.length - 1]);
         else if (Procedures.seat)
             Qt.callLater(tree.focusView);
     }
@@ -275,6 +343,8 @@ FocusScope {
     function focusEditor(): void {
         if (asking !== "")
             prompt.ready();
+        else if (term)
+            term.focusText();
         else if (buffer)
             buffer.focusText();
         else
@@ -288,13 +358,117 @@ FocusScope {
         }
     }
 
+    // ---- editor.engine: nvim, Vim or a command, in a terminal tab ----------------
+    // [the program as found on PATH, its arguments] and the kind ("nvim",
+    // "vim", "command"); null for the built-in editor, and for a program
+    // that isn't installed (said once: the built-in editor instead)
+    function engineCommand(): var {
+        const e = String(Config.editor.engine ?? "builtin").trim();
+        if (e === "" || e === "builtin")
+            return null;
+        const words = (e.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(w => /^(["']).*\1$/.test(w) ? w.slice(1, -1) : w);
+        const found = words.length > 0 ? CodeFiles.which(Procedures.expand(words[0])) : "";
+        if (!found) {
+            if (!engineWarned) {
+                engineWarned = true;
+                Toasts.show("Procedures", (words[0] ?? e) + " isn't installed (editor.engine): files open in the built-in editor", "terminal", "warn", -1);
+            }
+            return null;
+        }
+        const name = base(words[0]);
+        return {
+            command: [found].concat(words.slice(1)),
+            kind: name === "nvim" ? "nvim" : name === "vim" || name === "vi" ? "vim" : "command"
+        };
+    }
+    // a file in the engine: into the nvim running (its --remote), or the
+    // tab it is already open in, or a new tab
+    function openOutside(engine: var, path: string, line: int): void {
+        if (engine.kind === "nvim") {
+            const t = terms.find(x => x.kind === "nvim" && !x.over);
+            if (t && t.take(path, line)) {
+                showTerm(t);
+                return;
+            }
+        } else {
+            const t = terms.find(x => x.path === path && !x.over);
+            if (t) {
+                showTerm(t);
+                return;
+            }
+        }
+        const t = termMaker.createObject(page, {
+            pane: pane,
+            command: engine.command,
+            kind: engine.kind,
+            path: path,
+            line: line,
+            socket: engine.kind === "nvim" ? (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-nvim-" + Date.now().toString(36) + "-" + terms.length + ".sock" : ""
+        });
+        t.ended.connect(() => pane.termEnded(t));
+        terms = terms.concat([t]);
+        showTerm(t);
+        // started once the page has given it its size (the screen's
+        // columns and rows are taken from it)
+        Qt.callLater(t.begin);
+    }
+    function showTerm(t: var): void {
+        const i = terms.indexOf(t);
+        if (i < 0)
+            return;
+        if (completing)
+            closeCompletion();
+        closeHover();
+        if (findBar.mode !== "")
+            findBar.close();
+        current = -1;
+        termShown = i;
+        if (Procedures.seat && !t.screen.activeFocus)
+            Qt.callLater(() => t.focusText());
+    }
+    // its title said something new: the tab, the unsaved count, the session
+    function termHeard(t: var): void {
+        share();
+        keep();
+        if (t === term)
+            tree.reveal(t.path);
+    }
+    // the program ended: its tab goes, the one before it shown
+    function termEnded(t: var): void {
+        const i = terms.indexOf(t);
+        if (i < 0)
+            return;
+        const shown = term;
+        if (asking !== "" && askBuffer === t)
+            unask();
+        terms = terms.filter(x => x !== t);
+        if (shown === t) {
+            termShown = -1;
+            if (terms.length > 0)
+                showTerm(terms[Math.max(0, i - 1)]);
+            else if (buffers.length > 0)
+                select(buffers.length - 1);
+            else if (Procedures.seat)
+                Qt.callLater(tree.focusView);
+        } else
+            termShown = terms.indexOf(shown);
+        t.destroy();
+    }
+
     // ---- saving --------------------------------------------------------------
+    // ms a save waits for its format
+    readonly property int formatBudget: 4000
     function save(b: var): void {
         if (!b)
             return;
-        if (Config.editor.formatOnSave && b.doc.status === "ready" && !b.edit.readOnly && b.assist.canFormat && !b.assist.formatting) {
+        // editor.formatOnSave: the format first, then the write whatever
+        // came of it (CodeBuffer's onFormatted). It gets formatBudget ms,
+        // one already going included; a read-only buffer, one past the
+        // size the servers take, and one with nothing to format it are
+        // written as they are
+        if (Config.editor.formatOnSave && b.doc.status === "ready" && !b.edit.readOnly && b.assist.canFormat && b.assist.formatsUnasked()) {
             b.savePending = true;
-            b.assist.format(b.edit.cursorPosition);
+            b.assist.format(b.edit.cursorPosition, formatBudget);
             return;
         }
         b.write();
@@ -381,6 +555,12 @@ FocusScope {
         if (!d)
             d = back ? list[list.length - 1] : list[0];
         buffer.goTo(d.line, d.column);
+        // and what it says, on a card over it (once the text has moved)
+        const b = buffer;
+        Qt.callLater(() => {
+            if (b === pane.buffer)
+                pane.hoverAt(b, b.edit.cursorPosition, true);
+        });
     }
 
     // ---- completion ----------------------------------------------------------
@@ -489,54 +669,138 @@ FocusScope {
     }
 
     // ---- hover ---------------------------------------------------------------
-    // what is at `pos`: the server's word on it, and the faults there
+    // What is at `pos`: the faults whose squiggle is there, at once, and
+    // the server's word on it when that comes (showHover). `keyed`: asked
+    // with a key, at the cursor, where a fault ending there counts too.
     function hoverAt(b: var, pos: int, keyed: bool): void {
+        if (hoverBuffer && hoverBuffer !== b)
+            hoverBuffer.cardFault = -1;
+        // (a card on its way out for the place left doesn't take this one)
+        hoverAway.stop();
         hoverBuffer = b;
         hoverPos = pos;
         hoverKeyed = keyed;
+        hoverLine = -1;
+        let faults = b.faultsUnder(pos);
+        if (faults.length === 0 && keyed)
+            faults = b.faultsUnder(pos - 1);
+        hoverFaults = faults;
+        b.cardFault = keyed && faults.length > 0 ? faults[0] : -1;
+        if (faults.length > 0)
+            present(b, pos, "", false);
         if (b.assist.connected)
             b.assist.hover(pos);
-        else
+        else if (faults.length === 0)
             showHover(b, pos, "", false);
     }
-    function showHover(b: var, pos: int, text: string, markdown: bool): void {
-        if (b !== buffer || b !== hoverBuffer || pos !== hoverPos)
+    // the faults a line's gutter mark stands for (the pointer rested on it)
+    function faultsAtLine(b: var, line: int): void {
+        const faults = b.faultsOnLine(line);
+        if (b !== buffer || faults.length === 0)
             return;
-        const faults = b.faultsAt(pos);
-        if (text === "" && faults === "") {
+        closeHover();
+        hoverBuffer = b;
+        hoverPos = b.doc.positionOf(line, 0);
+        hoverKeyed = false;
+        hoverLine = line;
+        hoverFaults = faults;
+        // its squiggle lit with the mark
+        b.cardFault = faults[0];
+        present(b, hoverPos, "", false);
+    }
+    // the server's word on `pos`
+    function showHover(b: var, pos: int, text: string, markdown: bool): void {
+        if (b !== buffer || b !== hoverBuffer || pos !== hoverPos || hoverLine >= 0)
+            return;
+        if (text === "" && hoverFaults.length === 0) {
             card.visible = false;
             return;
         }
+        present(b, pos, text, markdown);
+    }
+    function present(b: var, pos: int, text: string, markdown: bool): void {
+        card.faults = hoverFaults.map(i => b.faults[i]).filter(d => !!d);
         card.markdown = markdown;
-        card.text = faults === "" ? text : text === "" ? (markdown ? faults.replace(/\n/g, "  \n") : faults) : markdown ? faults.replace(/\n/g, "  \n") + "\n\n---\n\n" + text : faults + "\n\n" + text;
+        card.text = text;
         const r = b.edit.positionToRectangle(pos);
         const p = b.edit.mapToItem(page, r.x, r.y);
         hoverPoint = Qt.point(p.x, p.y);
         Qt.callLater(placeHover);
         card.visible = true;
     }
+    // over the line if there is room, else under it; never off the page
     function placeHover(): void {
         const p = hoverPoint;
         const lineH = buffer ? buffer.edit.cursorRectangle.height : Tokens.t(18);
         card.x = Math.max(0, Math.min(page.width - card.width, p.x - Tokens.t(16)));
-        card.y = p.y - card.height - Tokens.t(4) >= 0 ? p.y - card.height - Tokens.t(4) : Math.min(page.height - card.height, p.y + lineH + Tokens.t(4));
+        card.y = p.y - card.height - Tokens.t(4) >= 0 ? p.y - card.height - Tokens.t(4) : Math.max(0, Math.min(page.height - card.height, p.y + lineH + Tokens.t(4)));
     }
-    // the pointer moved over the text: off the word the card is for, the
-    // card goes (unless the pointer goes onto it)
-    function pointerAt(b: var, p: point, inside: bool): void {
+    // the card is up for this fault of this buffer (asked by the pointer)
+    function showsFault(b: var, fault: int): bool {
+        return fault >= 0 && card.visible && hoverBuffer === b && !hoverKeyed && hoverLine < 0 && hoverFaults.includes(fault);
+    }
+    // the pointer moved over the text (on the fault `hot`, -1 for none):
+    // off what the card is for, the card goes, unless the pointer goes onto
+    // it
+    function pointerAt(b: var, p: point, inside: bool, hot: int): void {
         if (!card.visible || hoverKeyed || hoverBuffer !== b)
             return;
+        if (inside && hoverLine < 0 && hot >= 0 && hoverFaults.includes(hot)) {
+            hoverAway.stop();
+            return;
+        }
         const q = b.edit.mapToItem(page, p.x, p.y);
         const lineH = b.edit.cursorRectangle.height;
-        if (!inside || Math.abs(q.y - hoverPoint.y - lineH / 2) > lineH || Math.abs(q.x - hoverPoint.x) > Tokens.t(120))
+        if (!inside || hoverLine >= 0 || Math.abs(q.y - hoverPoint.y - lineH / 2) > lineH || Math.abs(q.x - hoverPoint.x) > Tokens.t(120))
             hoverAway.restart();
+        else
+            hoverAway.stop();
+    }
+    // the pointer left the gutter mark its card is up for
+    function pointerOff(b: var): void {
+        if (card.visible && hoverBuffer === b && hoverLine >= 0)
+            hoverAway.restart();
+    }
+    // the text scrolled under the card, or its faults are other ones now
+    function scrolled(b: var): void {
+        if (hoverBuffer === b && card.visible)
+            closeHover();
+    }
+    // A server sends its list again whenever it likes (clangd after its
+    // preamble, rust-analyzer after cargo check), most often the same
+    // faults: the card stays for whatever is still at its place, and goes
+    // only when nothing is
+    function faultsMoved(b: var): void {
+        if (hoverBuffer !== b || hoverFaults.length === 0)
+            return;
+        let faults = hoverLine >= 0 ? b.faultsOnLine(hoverLine) : b.faultsUnder(hoverPos);
+        if (faults.length === 0 && hoverKeyed && hoverLine < 0)
+            faults = b.faultsUnder(hoverPos - 1);
+        if (faults.length === 0) {
+            closeHover();
+            return;
+        }
+        hoverFaults = faults;
+        if (hoverLine >= 0) {
+            b.cardFault = faults[0];
+            b.hotLine = hoverLine;
+        } else if (hoverKeyed)
+            b.cardFault = faults[0];
+        else
+            b.pointFault = faults[0];
+        card.faults = faults.map(i => b.faults[i]).filter(d => !!d);
     }
     function closeHover(): void {
         if (card.visible && hoverBuffer && !completing)
             hoverBuffer.assist.cancel();
         card.visible = false;
+        hoverAway.stop();
+        if (hoverBuffer)
+            hoverBuffer.cardFault = -1;
         hoverBuffer = null;
         hoverPos = -1;
+        hoverLine = -1;
+        hoverFaults = [];
     }
 
     // ---- go to definition, and back ------------------------------------------
@@ -551,16 +815,56 @@ FocusScope {
         open(path, line, column);
     }
     function goBack(): void {
+        // (a place on the cursor's own line is where it already is)
+        while (history.length > 0 && same(history[history.length - 1]))
+            history = history.slice(0, -1);
         if (history.length === 0)
             return;
         const h = history[history.length - 1];
         history = history.slice(0, -1);
+        if (buffer)
+            future = future.concat([here()]).slice(-50);
+        goPlace(h);
+    }
+    function goForward(): void {
+        while (future.length > 0 && same(future[future.length - 1]))
+            future = future.slice(0, -1);
+        if (future.length === 0)
+            return;
+        const h = future[future.length - 1];
+        future = future.slice(0, -1);
+        if (buffer)
+            history = history.concat([here()]).slice(-50);
+        goPlace(h);
+    }
+    function here(): var {
+        return {
+            path: buffer.path,
+            pos: buffer.edit.cursorPosition
+        };
+    }
+    function same(h: var): bool {
+        return !!buffer && h.path === buffer.path && buffer.doc.lineColumn(Math.min(h.pos, buffer.edit.length)).line === buffer.line;
+    }
+    function goPlace(h: var): void {
         open(h.path, -1, 0);
         const b = buffers.find(x => x.path === h.path);
         if (b) {
             b.edit.cursorPosition = Math.min(h.pos, b.edit.length);
             Qt.callLater(b.centre);
         }
+    }
+    // a place left by a jump (the vim keys' G, /, %...): Ctrl+O comes back
+    function pushJump(b: var, pos: int): void {
+        const h = {
+            path: b.path,
+            pos: pos
+        };
+        const last = history[history.length - 1];
+        if (last && last.path === h.path && b.doc.lineColumn(Math.min(last.pos, b.edit.length)).line === b.doc.lineColumn(Math.min(pos, b.edit.length)).line)
+            return;
+        history = history.concat([h]).slice(-100);
+        future = [];
     }
 
     // ---- the clipboard: wl-copy and wl-paste, in the window and on the bench ---
@@ -628,6 +932,28 @@ FocusScope {
             onStreamFinished: pane.pasted(text)
         }
     }
+    // the clipboard's text to a function (the vim keys' "+ register); ""
+    // when there is none
+    property var readers: []
+    function readClipboard(then: var): void {
+        readers = readers.concat([then]);
+        if (!reader.running)
+            reader.running = true;
+    }
+    Process {
+        id: reader
+
+        command: ["wl-paste", "--no-newline"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const wait = pane.readers;
+                pane.readers = [];
+                const t = text.replace(/\r\n?/g, "\n");
+                for (const then of wait)
+                    then(t);
+            }
+        }
+    }
 
     // ---- questions -----------------------------------------------------------
     function ask(what: string, paths: var, b: var): void {
@@ -659,7 +985,13 @@ FocusScope {
             b.doc.saveAs(to, false);
         } else if (what === "delete")
             Files.remove(askPaths);
-        else if (what === "close" && b) {
+        else if (what === "close" && b && b.external) {
+            // an engine's tab: nvim writes, or quits without
+            asking = "";
+            b.answer(choice);
+            focusEditor();
+            return;
+        } else if (what === "close" && b) {
             if (choice === "save") {
                 closeAfterSave = b;
                 save(b);
@@ -683,6 +1015,157 @@ FocusScope {
             unask();
         else
             focusEditor();
+    }
+
+    // ---- the vim keys' commands -----------------------------------------------
+    // what VimKeys.js asks of the editor (see EX and NORMAL there): :w, :q,
+    // :e, gt, gd, K, ]d, Ctrl+O, :set ... A message for the status strip,
+    // or ""; for "get", an option's value.
+    function where(arg: string, b: var): string {
+        const p = Procedures.expand(arg);
+        return p.startsWith("/") ? p : (Procedures.root || Procedures.dirOf(b.path)).replace(/\/$/, "") + "/" + p;
+    }
+    function vimAction(b: var, name: string, arg: var): var {
+        const i = buffers.indexOf(b);
+        const unsaved = "E37: No write since last change (add ! to override)";
+        switch (name) {
+        case "save":
+            if (b.edit.readOnly)
+                return "E45: The file is read only";
+            save(b);
+            return "\"" + b.name + "\" written";
+        case "saveAs":
+            {
+                const to = where(arg, b);
+                if (CodeFiles.probe(to).exists && to !== b.path)
+                    return "E13: File exists: " + Procedures.tilde(to);
+                return b.doc.saveAs(to, false) ? "\"" + base(to) + "\" written" : "E212: Can't open file for writing";
+            }
+        case "saveAll":
+            for (const x of buffers)
+                if (x.dirty && !x.edit.readOnly)
+                    save(x);
+            return "";
+        case "close":
+            if (b.dirty)
+                return unsaved;
+            closeBuffer(i, false);
+            return "";
+        case "closeNow":
+            closeBuffer(i, true);
+            return "";
+        case "quitAll":
+        case "quitAllNow":
+            if (name === "quitAll" && buffers.some(x => x.dirty))
+                return "E37: " + buffers.filter(x => x.dirty).length + " file(s) not written (add ! to override)";
+            for (let k = buffers.length - 1; k >= 0; k--)
+                closeBuffer(k, true);
+            return "";
+        case "saveClose":
+            if (!b.dirty && b.doc.status === "ready") {
+                closeBuffer(i, false);
+                return "";
+            }
+            if (b.edit.readOnly)
+                return "E45: The file is read only";
+            closeAfterSave = b;
+            save(b);
+            return "";
+        case "revert":
+            if (b.doc.status === "ready")
+                b.doc.reload();
+            return "";
+        case "name":
+            return Procedures.inside(b.path, Procedures.root) && b.path !== Procedures.root ? b.path.slice(Procedures.root.replace(/\/$/, "").length + 1) : Procedures.tilde(b.path);
+        case "edit":
+            Procedures.open(where(arg, b), -1, 0);
+            return "";
+        case "tab":
+            select(Math.max(0, Math.min(buffers.length - 1, arg - 1)));
+            return "";
+        case "tabNext":
+            cycle(1);
+            return "";
+        case "tabPrev":
+            cycle(-1);
+            return "";
+        case "format":
+            if (!b.assist.canFormat)
+                return "No formatter for this file";
+            format(b);
+            return "";
+        case "term":
+            toggleVty();
+            if (dock.open)
+                Qt.callLater(dock.grabKeys);
+            return "";
+        case "tree":
+            toggleTree();
+            return "";
+        case "focusTree":
+            treeShown = true;
+            tree.focusView();
+            return "";
+        case "focusTerm":
+            dock.open = true;
+            Qt.callLater(dock.grabKeys);
+            return "";
+        case "definition":
+            b.assist.definition(arg);
+            return "";
+        case "hover":
+        case "faultCard":
+            hoverAt(b, arg, true);
+            return "";
+        case "faultNext":
+        case "faultPrev":
+            if (b.assist.diagnostics.length === 0)
+                return "No faults";
+            nextFault(name === "faultPrev");
+            return "";
+        case "jumpBack":
+            goBack();
+            return "";
+        case "jumpForward":
+            goForward();
+            return "";
+        case "pushJump":
+            pushJump(b, arg);
+            return "";
+        case "closePopups":
+            if (completing)
+                closeCompletion();
+            closeHover();
+            return "";
+        case "completeNext":
+        case "completePrev":
+            if (completing === b && completion.items.length > 0)
+                completion.move(name === "completeNext" ? 1 : -1);
+            else if (b.assist.connected)
+                b.assist.complete(b.edit.cursorPosition);
+            return "";
+        case "get":
+            if (arg === "number")
+                return options.number ?? Config.editor.lineNumbers;
+            if (arg === "wrap")
+                return options.wrap ?? Config.editor.wrap;
+            if (arg === "tabWidth")
+                return b.doc.tabWidth;
+            if (arg === "expandTab")
+                return b.doc.insertSpaces;
+            return "";
+        case "set":
+            if (arg.name === "number" || arg.name === "wrap") {
+                const o = Object.assign({}, options);
+                o[arg.name] = arg.value;
+                options = o;
+            } else if (arg.name === "tabWidth")
+                b.doc.tabWidth = Math.max(1, Math.min(16, arg.value));
+            else if (arg.name === "expandTab")
+                b.doc.insertSpaces = arg.value;
+            return "";
+        }
+        return "";
     }
 
     // ---- keys -----------------------------------------------------------------
@@ -732,7 +1215,7 @@ FocusScope {
                 treeShown = true;
                 tree.focusView();
             } else if (k === Qt.Key_W && !shift)
-                closeBuffer(current, false);
+                closeTab(tabShown);
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
                 cycle(shift || k === Qt.Key_Backtab ? -1 : 1);
             else if (k === Qt.Key_PageDown)
@@ -759,6 +1242,8 @@ FocusScope {
             nextFault(shift);
         else if (alt && !ctrl && k === Qt.Key_Left)
             goBack();
+        else if (alt && !ctrl && k === Qt.Key_Right)
+            goForward();
         else if (k === Qt.Key_Escape && !ctrl && !alt)
             return putAway();
         else
@@ -788,18 +1273,46 @@ FocusScope {
         sequence: "Ctrl+1"
         enabled: pane.keysOn && pane.visible
         onActivated: {
-            if (pane.buffer)
+            if (pane.term)
+                pane.term.focusText();
+            else if (pane.buffer)
                 pane.buffer.focusText();
         }
+    }
+    // the tabs, past nvim (or Vim...) when it has the keys: everything
+    // else is its own
+    Shortcut {
+        sequences: ["Ctrl+Tab", "Ctrl+PgDown"]
+        enabled: pane.keysOn && pane.visible && !!pane.term && pane.term.screen.activeFocus
+        onActivated: pane.cycle(1)
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab", "Ctrl+PgUp"]
+        enabled: pane.keysOn && pane.visible && !!pane.term && pane.term.screen.activeFocus
+        onActivated: pane.cycle(-1)
     }
 
     // ---- the session ----------------------------------------------------------
     function share(): void {
-        Procedures.unsaved = buffers.filter(b => b.dirty).length;
+        Procedures.unsaved = buffers.filter(b => b.dirty).length + terms.reduce((n, t) => n + t.modified, 0);
         Procedures.openFiles = buffers.map(b => ({
                     path: b.path,
                     modified: b.dirty
-                }));
+                })).concat(termFiles());
+    }
+    // the files open in the engine's tabs: nvim's own list, or the one
+    // each tab was opened on
+    function termFiles(): var {
+        let out = [];
+        for (const t of terms)
+            out = out.concat(t.files.length > 0 ? t.files : t.path !== "" ? [
+                {
+                    path: t.path,
+                    line: -1,
+                    modified: t.dirty
+                }
+            ] : []);
+        return out;
     }
     function keep(): void {
         if (restored)
@@ -819,8 +1332,13 @@ FocusScope {
                         line: b.line,
                         column: b.column,
                         fresh: b.doc.status === "empty"
-                    })),
-            active: pane.buffer?.path ?? "",
+                    })).concat(pane.termFiles().map(f => ({
+                        path: f.path,
+                        line: f.line,
+                        column: 0,
+                        fresh: false
+                    }))),
+            active: (pane.term ?? pane.buffer)?.path ?? "",
             tree: pane.treeShown,
             vty: dock.open,
             treeWidth: pane.treeWidth,
@@ -867,6 +1385,12 @@ FocusScope {
             const active = typeof s.active === "string" ? buffers.findIndex(b => b.path === s.active) : s.active;
             if (active >= 0 && active < buffers.length)
                 select(active);
+            else if (typeof s.active === "string" && s.active !== "") {
+                // in nvim: the file shown there again
+                const t = terms.find(x => x.kind === "nvim");
+                if (t && t.take(s.active, -1))
+                    showTerm(t);
+            }
             dock.open = s.vty === true;
         } else {
             treeShown = Config.editor.tree;
@@ -906,7 +1430,7 @@ FocusScope {
         Rectangle {
             width: Tokens.t(4)
             height: parent.height
-            color: pane.buffer?.dirty ? Colours.peach : Colours.coolant
+            color: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
         }
         Column {
             id: title
@@ -980,6 +1504,15 @@ FocusScope {
                 legend: "FORMAT"
                 enabled: !!pane.buffer && pane.buffer.assist.canFormat && !pane.buffer.assist.formatting
                 onClicked: pane.format(pane.buffer)
+            }
+            // editor.formatOnSave, flipped here and kept in shell.json
+            HeadKey {
+                icon: "published_with_changes"
+                legend: "ON SAVE"
+                latch: true
+                lit: Config.editor.formatOnSave
+                led: true
+                onClicked: Procedures.toggleFormatOnSave()
             }
             HeadKey {
                 icon: "search"
@@ -1056,7 +1589,7 @@ FocusScope {
                 height: parent.height - 2
                 pane: pane
                 root: Procedures.root || Files.home
-                active: pane.buffer?.path ?? ""
+                active: (pane.term ?? pane.buffer)?.path ?? ""
                 dirty: pane.dirty
                 onOpenFile: path => pane.open(path, -1, 0)
                 onAsk: (what, paths) => pane.ask(what, paths, null)
@@ -1111,10 +1644,10 @@ FocusScope {
 
                 width: parent.width
                 height: implicitHeight
-                buffers: pane.buffers
-                current: pane.current
-                onPicked: i => pane.select(i)
-                onClosing: i => pane.closeBuffer(i, false)
+                buffers: pane.tabList
+                current: pane.tabShown
+                onPicked: i => pane.pickTab(i)
+                onClosing: i => pane.closeTab(i)
             }
             FindBar {
                 id: findBar
@@ -1132,12 +1665,12 @@ FocusScope {
 
                 y: findBar.y + findBar.height
                 width: parent.width
-                height: parent.height - y - faultList.height - status.height
+                height: parent.height - y - vimLine.height - faultList.height - status.height
 
                 // nothing open
                 Column {
                     anchors.centerIn: parent
-                    visible: pane.buffers.length === 0
+                    visible: pane.buffers.length === 0 && pane.terms.length === 0
                     spacing: Tokens.t(12)
 
                     Icon {
@@ -1177,6 +1710,8 @@ FocusScope {
                     visible: false
                     width: implicitWidth
                     height: implicitHeight
+                    maxWidth: Math.max(Tokens.t(120), Math.min(Tokens.t(560), page.width))
+                    maxHeight: Math.max(Tokens.t(60), Math.min(Tokens.t(320), page.height * 0.7))
                     onWidthChanged: if (visible)
                         pane.placeHover()
                     onHeightChanged: if (visible)
@@ -1193,10 +1728,18 @@ FocusScope {
                 }
             }
 
+            VimLine {
+                id: vimLine
+
+                y: page.y + page.height
+                width: parent.width
+                height: implicitHeight
+                buffer: pane.buffer
+            }
             FaultList {
                 id: faultList
 
-                y: page.y + page.height
+                y: vimLine.y + vimLine.height
                 width: parent.width
                 // never more than a third of the column: with the vty up the
                 // text keeps most of what's left
@@ -1219,7 +1762,9 @@ FocusScope {
 
                 y: parent.height - height
                 width: parent.width
-                height: implicitHeight
+                // (nvim and the rest draw their own)
+                height: pane.term ? 0 : implicitHeight
+                visible: !pane.term
                 buffer: pane.buffer
                 onFaultsClicked: pane.faultsShown = !pane.faultsShown
             }
@@ -1269,6 +1814,17 @@ FocusScope {
 
             anchors.fill: parent
             visible: pane.buffer === made
+        }
+    }
+    // an engine's tab, made by openOutside()
+    Component {
+        id: termMaker
+
+        TermBuffer {
+            id: madeTerm
+
+            anchors.fill: parent
+            visible: pane.term === madeTerm
         }
     }
 }

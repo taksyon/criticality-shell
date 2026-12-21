@@ -10,11 +10,12 @@ import qs.components
 // shown is lit, an orange dot marks unsaved edits and a struck name a file
 // gone from the disk. A click shows one, a middle click or its × closes it
 // (asking first when it is unsaved). Two files of one name show their
-// folder too. More tabs than fit scroll sideways.
+// folder too. More tabs than fit scroll sideways. A tab of editor.engine's
+// (nvim, Vim or a command in a terminal: TermBuffer) has a terminal glyph.
 Item {
     id: strip
 
-    // the CodeBuffers, in order, and the one shown
+    // the CodeBuffers (and TermBuffers), in order, and the one shown
     property var buffers: []
     property int current: -1
 
@@ -115,7 +116,7 @@ Item {
 
                         x: Tokens.t(10)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: tab.modelData.doc.readOnly ? "lock" : Files.glyph(tab.modelData.name.includes(".") ? tab.modelData.name.split(".").pop().toLowerCase() : "", false, false)
+                        text: tab.modelData.external ? "terminal" : tab.modelData.doc.readOnly ? "lock" : Files.glyph(tab.modelData.name.includes(".") ? tab.modelData.name.split(".").pop().toLowerCase() : "", false, false)
                         size: Tokens.ti(14)
                         color: tab.lit ? Colours.coolant : Colours.label
                     }

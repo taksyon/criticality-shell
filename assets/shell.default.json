@@ -445,7 +445,7 @@
         "maxFileMiB": 4,
         "tree": true,
         "vty": false,
-        "hidden": false,
+        "hidden": true,
         "ignore": [
             ".git",
             "node_modules",
@@ -453,6 +453,7 @@
             ".direnv",
             "__pycache__"
         ],
+        "treeSingleClick": false,
         "directory": "",
         "lsp": true,
         "servers": {},
@@ -460,7 +461,10 @@
         "formatOnSave": false,
         "openText": false,
         "restore": true,
-        "recovery": true
+        "recovery": true,
+        "vim": false,
+        "vimMaps": {},
+        "engine": "builtin"
     },
     "polkit": {
         "enabled": true

@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QMimeDatabase>
+#include <QStandardPaths>
 #include <QStringDecoder>
 #include <KSyntaxHighlighting/Definition>
 
@@ -124,6 +125,17 @@ QString CodeFiles::languageIdFor(const QString &name)
     if (name.isEmpty())
         return QString();
     return ids.value(name, name.toLower());
+}
+
+QString CodeFiles::which(const QString &program) const
+{
+    if (program.isEmpty())
+        return {};
+    if (program.contains(QLatin1Char('/'))) {
+        const QFileInfo info(program);
+        return info.isFile() && info.isExecutable() ? info.absoluteFilePath() : QString();
+    }
+    return QStandardPaths::findExecutable(program);
 }
 
 QVariantMap CodeFiles::probe(const QString &path) const

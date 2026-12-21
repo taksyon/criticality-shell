@@ -3,6 +3,7 @@
 #include "languagepool.h"
 #include "childprocess.h"
 #include "languageclient.h"
+#include "serversetup.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -11,32 +12,50 @@
 
 namespace {
 
+// A server's project folder is the nearest one above the file holding one
+// of `markers` (what the server itself reads: its own project file); else
+// the nearest with a .git; else the nearest with one of `loose` (files a
+// project has several of, one per subfolder: the nearest CMakeLists.txt
+// is rarely the project's top).
 struct Server
 {
     const char *command;
-    QStringList markers; // the project's marker files, before .git
+    QStringList markers;
+    QStringList loose;
 };
+
+QStringList list(std::initializer_list<const char *> names)
+{
+    QStringList out;
+    for (const char *n : names)
+        out << QString::fromLatin1(n);
+    return out;
+}
 
 const QHash<QString, Server> &serverTable()
 {
+    // where clangd looks by itself: the folder and its build/
+    const QStringList clang = list({"compile_commands.json", "build/compile_commands.json", "compile_flags.txt", ".clangd"});
+    const QStringList built = list({"CMakeLists.txt", "meson.build", "Makefile"});
+    const QStringList js = list({"deno.json", "deno.jsonc", "package.json", "tsconfig.json"});
     static const QHash<QString, Server> table = {
-        {QStringLiteral("nix"), {"nil", {QStringLiteral("flake.nix")}}},
-        {QStringLiteral("c"),
-         {"clangd", {QStringLiteral("compile_commands.json"), QStringLiteral(".clangd"), QStringLiteral("CMakeLists.txt")}}},
-        {QStringLiteral("cpp"),
-         {"clangd", {QStringLiteral("compile_commands.json"), QStringLiteral(".clangd"), QStringLiteral("CMakeLists.txt")}}},
-        {QStringLiteral("qml"), {"qmlls", {QStringLiteral(".qmlls.ini"), QStringLiteral("CMakeLists.txt")}}},
-        {QStringLiteral("lua"), {"lua-language-server", {QStringLiteral(".luarc.json")}}},
-        {QStringLiteral("go"), {"gopls", {QStringLiteral("go.mod")}}},
-        {QStringLiteral("rust"), {"rust-analyzer", {QStringLiteral("Cargo.toml")}}},
-        {QStringLiteral("python"), {"pylsp", {QStringLiteral("pyproject.toml"), QStringLiteral("setup.py")}}},
-        {QStringLiteral("javascript"), {"deno lsp", {QStringLiteral("deno.json"), QStringLiteral("package.json")}}},
-        {QStringLiteral("typescript"), {"deno lsp", {QStringLiteral("deno.json"), QStringLiteral("package.json")}}},
-        {QStringLiteral("shellscript"), {"bash-language-server start", {}}},
-        {QStringLiteral("markdown"), {"marksman server", {}}},
-        {QStringLiteral("yaml"), {"yaml-language-server --stdio", {}}},
-        {QStringLiteral("toml"), {"taplo lsp stdio", {}}},
-        {QStringLiteral("cmake"), {"cmake-language-server", {QStringLiteral("CMakeLists.txt")}}},
+        {QStringLiteral("nix"), {"nil", list({"flake.nix"}), {}}},
+        {QStringLiteral("c"), {"clangd", clang, built}},
+        {QStringLiteral("cpp"), {"clangd", clang, built}},
+        {QStringLiteral("qml"), {"qmlls", list({".qmlls.ini", "shell.qml"}), list({"CMakeLists.txt"})}},
+        {QStringLiteral("lua"), {"lua-language-server", list({".luarc.json", ".luarc.jsonc"}), {}}},
+        {QStringLiteral("go"), {"gopls", list({"go.work", "go.mod"}), {}}},
+        {QStringLiteral("rust"), {"rust-analyzer", list({"Cargo.toml", "rust-project.json", ".rust-project.json"}), {}}},
+        {QStringLiteral("python"), {"pylsp", list({"pyproject.toml", "setup.py", "setup.cfg"}), list({"requirements.txt"})}},
+        {QStringLiteral("javascript"), {"deno lsp", js, {}}},
+        {QStringLiteral("typescript"), {"deno lsp", js, {}}},
+        {QStringLiteral("javascriptreact"), {"deno lsp", js, {}}},
+        {QStringLiteral("typescriptreact"), {"deno lsp", js, {}}},
+        {QStringLiteral("shellscript"), {"bash-language-server start", {}, {}}},
+        {QStringLiteral("markdown"), {"marksman server", list({".marksman.toml"}), {}}},
+        {QStringLiteral("yaml"), {"yaml-language-server --stdio", {}, {}}},
+        {QStringLiteral("toml"), {"taplo lsp stdio", {}, {}}},
+        {QStringLiteral("cmake"), {"cmake-language-server", {}, list({"CMakeLists.txt"})}},
     };
     return table;
 }
@@ -49,12 +68,16 @@ const QHash<QString, QString> &formatterTable()
         {QStringLiteral("c"), QStringLiteral("clang-format --assume-filename={file}")},
         {QStringLiteral("cpp"), QStringLiteral("clang-format --assume-filename={file}")},
         {QStringLiteral("go"), QStringLiteral("gofmt")},
-        {QStringLiteral("rust"), QStringLiteral("rustfmt --emit stdout --edition 2021")},
+        {QStringLiteral("rust"), QStringLiteral("rustfmt --emit stdout --edition {edition}")},
         // qmlformat can't read stdin
         {QStringLiteral("qml"), QStringLiteral("qmlformat {temp}")},
         {QStringLiteral("javascript"), QStringLiteral("deno fmt --ext={ext} -")},
         {QStringLiteral("typescript"), QStringLiteral("deno fmt --ext={ext} -")},
+        {QStringLiteral("javascriptreact"), QStringLiteral("deno fmt --ext={ext} -")},
+        {QStringLiteral("typescriptreact"), QStringLiteral("deno fmt --ext={ext} -")},
         {QStringLiteral("json"), QStringLiteral("deno fmt --ext={ext} -")},
+        {QStringLiteral("jsonc"), QStringLiteral("deno fmt --ext={ext} -")},
+        {QStringLiteral("scss"), QStringLiteral("deno fmt --ext={ext} -")},
         {QStringLiteral("markdown"), QStringLiteral("deno fmt --ext={ext} -")},
         {QStringLiteral("css"), QStringLiteral("deno fmt --ext={ext} -")},
         {QStringLiteral("yaml"), QStringLiteral("deno fmt --ext={ext} -")},
@@ -134,6 +157,8 @@ void LanguagePool::setFormatters(const QVariantMap &v)
         return;
     m_formatters = v;
     Q_EMIT tablesChanged();
+    // formatterFor()'s answers changed: bindings on revision ask again
+    bump();
 }
 
 void LanguagePool::setFallbackRoot(const QString &v)
@@ -179,6 +204,7 @@ QVariantList LanguagePool::clients() const
             {QStringLiteral("state"), c->state()},
             {QStringLiteral("serverName"), c->serverName()},
             {QStringLiteral("error"), c->error()},
+            {QStringLiteral("note"), c->note()},
             {QStringLiteral("progress"), c->progress()},
             {QStringLiteral("holds"), c->holds()},
         });
@@ -245,11 +271,21 @@ QString LanguagePool::rootFor(const QString &languageId, const QString &path) co
 {
     if (path.isEmpty())
         return m_fallbackRoot;
-    QString root = nearest(path, serverTable().value(languageId).markers);
+    const Server server = serverTable().value(languageId);
+    QString root = nearest(path, server.markers);
+    // a crate in a workspace is served from the workspace
+    if (!root.isEmpty() && languageId == QLatin1String("rust"))
+        root = criticality::cargoWorkspace(root);
     if (root.isEmpty())
         root = nearest(path, {QStringLiteral(".git")});
+    if (root.isEmpty())
+        root = nearest(path, server.loose);
     if (root.isEmpty()) {
         const QFileInfo info(path);
+        // rust-analyzer outside a project is told of a folder's files
+        // one by one (serversetup.h): the file's own folder
+        if (languageId == QLatin1String("rust"))
+            return info.isDir() ? info.absoluteFilePath() : info.absolutePath();
         root = inside(path, m_fallbackRoot) ? QDir::cleanPath(m_fallbackRoot)
                                             : (info.isDir() ? info.absoluteFilePath() : info.absolutePath());
     }
@@ -268,7 +304,9 @@ QVariantMap LanguagePool::statusFor(const QString &languageId, const QString &pa
     QVariantMap out{{QStringLiteral("command"), argv.join(u' ')},
                     {QStringLiteral("root"), root},
                     {QStringLiteral("serverName"), argv.isEmpty() ? QString() : QFileInfo(argv.first()).fileName()},
-                    {QStringLiteral("error"), QString()}};
+                    {QStringLiteral("error"), QString()},
+                    {QStringLiteral("note"), QString()},
+                    {QStringLiteral("detail"), QString()}};
     if (!m_enabled) {
         out[QStringLiteral("state")] = QStringLiteral("off");
     } else if (argv.isEmpty()) {
@@ -277,9 +315,11 @@ QVariantMap LanguagePool::statusFor(const QString &languageId, const QString &pa
         out[QStringLiteral("state")] = c->state();
         out[QStringLiteral("serverName")] = c->serverName();
         out[QStringLiteral("error")] = c->error();
+        out[QStringLiteral("note")] = c->note();
+        out[QStringLiteral("detail")] = c->detail();
     } else if (criticality::findProgram(argv.first()).isEmpty()) {
         out[QStringLiteral("state")] = QStringLiteral("missing");
-        out[QStringLiteral("error")] = QStringLiteral("%1 is not installed").arg(argv.first());
+        out[QStringLiteral("error")] = QStringLiteral("%1 isn't installed (or not on the shell's PATH)").arg(argv.first());
     } else {
         out[QStringLiteral("state")] = QStringLiteral("idle");
     }
@@ -314,12 +354,23 @@ LanguageClient *LanguagePool::clientFor(const QString &languageId, const QString
 
     auto *c = new LanguageClient(this);
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
-    c->setCommand(argv);
+    // what this server needs in this folder beyond its command
+    const criticality::ServerSetup setup = criticality::serverSetup(argv, root);
+    c->setCommand(argv + setup.arguments);
+    c->setEnvironment(setup.environment);
+    c->setOptions(setup.options);
+    c->setSettings(setup.settings);
+    c->setNote(setup.note, setup.detail);
     c->setRoot(root);
     c->setLanguageId(languageId);
     c->setStartTimeout(m_startTimeout);
     m_clients.insert(key, c);
-    connect(c, &LanguageClient::stateChanged, this, [this, c] {
+    connect(c, &LanguageClient::stateChanged, this, [this, c, last = QString()]() mutable {
+        const QString state = c->state();
+        // once per failure, for whoever tells the user
+        if (state == QLatin1String("failed") && last != state)
+            Q_EMIT serverFailed(c->languageId(), c->serverName(), c->error(), c->root());
+        last = state;
         Q_EMIT clientsChanged();
         if (!c->isAlive() && m_clients.values().contains(c)) {
             armIdle(c);
@@ -395,11 +446,16 @@ void LanguagePool::retire(LanguageClient *c)
 
 void LanguagePool::restart(const QString &languageId)
 {
-    const auto clients = m_clients.values();
-    for (LanguageClient *c : clients) {
-        if (c->languageId() == languageId)
-            retire(c);
+    // by command: a server is shared by the languages it serves (clangd
+    // by C and C++), and is listed under whichever asked first
+    const QString prefix = argvFor(languageId).join(QChar(0x1f)) + QChar(0x1e);
+    QList<LanguageClient *> gone;
+    for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it) {
+        if (it.key().startsWith(prefix) || it.value()->languageId() == languageId)
+            gone << it.value();
     }
+    for (LanguageClient *c : std::as_const(gone))
+        retire(c);
 }
 
 void LanguagePool::stopAll()

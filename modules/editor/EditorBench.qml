@@ -7,8 +7,8 @@ import qs.components
 // The procedures bench: the editor (EditorPane, the one there is) on a
 // wide plate slid out from under the assistant plate's free edge, the
 // assistant's height, filling the room left across the screen to a little
-// short of the far frame or bar. The slot on that edge brings it out and
-// puts it back (AssistantPlate `benchOut`), as do `editor bench` and the
+// short of the far frame or bar. The plate's EDITOR key, or the slot on
+// that edge, brings it out and puts it back (AssistantPlate `benchOut`), as do `editor bench` and the
 // criticality:editorBench shortcut; it goes back in with the plate.
 //
 // It is laid out and mirrored exactly as the assistant plate is (the

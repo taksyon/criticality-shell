@@ -30,6 +30,8 @@
 #                 hover, definition, formatting
 #   Formatter     runs an external formatter over a buffer's text
 #   (childprocess: the scrubbed environment and death signal they share)
+#   (serversetup: what a server needs in a project beyond its command:
+#   clangd's compile database and include folders, qmlls's import paths)
 
 qt_add_qml_module(criticality
     URI Criticality
@@ -64,6 +66,7 @@ qt_add_qml_module(criticality
         src/codegutter.h src/codegutter.cpp
         src/codemarks.h src/codemarks.cpp
         src/childprocess.h src/childprocess.cpp
+        src/serversetup.h src/serversetup.cpp
         src/languageclient.h src/languageclient.cpp
         src/languagepool.h src/languagepool.cpp
         src/formatter.h src/formatter.cpp

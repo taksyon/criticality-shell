@@ -7,6 +7,7 @@ import Criticality
 import qs.config
 import qs.services
 import qs.components
+import "VimKeys.js" as VimKeys
 
 // One open file in the editor (EditorPane makes one per tab): the text on
 // display glass, with the line numbers and fault marks down its gutter.
@@ -16,7 +17,9 @@ import qs.components
 // syntax, keeps recovery copies and does the editing the keys below ask
 // for, each one undo step; its CodeAssist talks to the language's server
 // (faults, completion, hover, definition) and formats. CodeMarks, under the
-// text, draws the faults' squiggles and the find matches.
+// text, draws the faults' squiggles and the find matches. The fault under
+// the pointer (in the text, or its mark in the gutter) is lit, and after a
+// short rest the pane's card says what it is.
 //
 // Keys here (the rest go to the pane): Enter indents the new line, Tab and
 // Shift+Tab indent and outdent (the lines of a selection), Backspace in
@@ -24,6 +27,13 @@ import qs.components
 // Ctrl+Space completes, Ctrl+I shows what is under the cursor, F12 or
 // Ctrl+click goes to the definition, Ctrl+C/X/V copy, cut and paste
 // through the Wayland clipboard (wl-copy, wl-paste).
+//
+// With editor.vim the keys go through Vim's modes first (VimKeys.js, `vim`
+// here): normal mode takes every key, insert mode hands back what Vim
+// doesn't use and the keys above go on as before. The cursor is a block
+// outside insert mode; `vimState` is what the status strip and the
+// command line (VimLine.qml) show. Every Vim change is one step on the
+// TextEdit's own undo stack (CodeDocument.replaceRange).
 Item {
     id: buffer
 
@@ -42,10 +52,21 @@ Item {
     readonly property int column: at.column ?? 0
     // a save is waiting for the format before it (editor.formatOnSave)
     property bool savePending: false
+    // and is written anyway if the format never comes back (CodeAssist
+    // gives it the pane's budget; this is past that, in case)
+    Timer {
+        interval: buffer.pane ? buffer.pane.formatBudget + 2000 : 6000
+        running: buffer.savePending
+        onTriggered: {
+            buffer.savePending = false;
+            buffer.write();
+        }
+    }
     // the code's size: editor.fontSize at the text size
     readonly property int codePx: Math.max(6, Math.round(Config.editor.fontSize * Tokens.font.scale))
     readonly property real charWidth: fm.advanceWidth(" ")
-    readonly property bool wrap: Config.editor.wrap
+    // (:set wrap and :set number, with the vim keys, hold for the session)
+    readonly property bool wrap: pane.options.wrap ?? Config.editor.wrap
 
     // the file in, or a new file for one that isn't there (the first save
     // makes it; until then its recovery copy keeps what is typed). False
@@ -89,21 +110,301 @@ Item {
             return doc.saveAs(path, false);
         return doc.save();
     }
-    // the faults on the line of `pos`, under it if any are, as text
-    function faultsAt(pos: int): string {
+
+    // ---- the fault under the pointer --------------------------------------------
+    // the document's faults (read once a change, not once a pointer move)
+    readonly property var faults: doc.diagnostics
+    // the fault lit in the text (its place in `faults`): the one the
+    // pointer is on, else the one a card asked for by a key is up for; -1
+    // for none
+    property int pointFault: -1
+    property int cardFault: -1
+    readonly property int hotFault: pointFault >= 0 ? pointFault : cardFault
+    // the gutter line whose mark the pointer is on; -1 for none
+    property int hotLine: -1
+    onFaultsChanged: {
+        pointFault = -1;
+        cardFault = -1;
+        hotLine = -1;
+        pane.faultsMoved(buffer);
+    }
+
+    // the position of the character under a point of the text, -1 when the
+    // point is on none (past a line's end, under the last line)
+    function charAt(p: point): int {
+        const pos = edit.positionAt(p.x, p.y);
+        const r = edit.positionToRectangle(pos);
+        if (p.y < r.y - 2 || p.y > r.y + r.height + 2)
+            return -1;
+        // (positionAt gives the nearest gap between characters)
+        if (p.x >= r.x)
+            return p.x - r.x <= charWidth * 1.5 ? pos : -1;
+        return r.x - p.x <= charWidth * 1.5 ? pos - 1 : -1;
+    }
+    // the faults whose squiggle is under a position (their places in
+    // `faults`, the worst first): the range as CodeMarks draws it, an empty
+    // one on the character there, or on the last of the line
+    function faultsUnder(pos: int): var {
+        if (pos < 0 || faults.length === 0)
+            return [];
         const lc = doc.lineColumn(pos);
+        const span = doc.lineSpan(lc.line);
+        const length = span.end - span.start;
         const out = [];
-        for (const d of assist.diagnostics) {
+        for (let i = 0; i < faults.length; i++) {
+            const d = faults[i];
             if (lc.line < d.line || lc.line > d.endLine)
                 continue;
-            if (lc.line === d.line && lc.column < d.column && d.endLine === d.line && d.endColumn > d.column)
-                continue;
-            if (lc.line === d.endLine && lc.column > d.endColumn && d.endLine === d.line && d.endColumn > d.column)
-                continue;
-            out.push((d.severity === 1 ? "✕ " : d.severity === 2 ? "⚠ " : "• ") + d.message + (d.source ? "  (" + d.source + ")" : ""));
+            let s = d.line === lc.line ? Math.max(0, Math.min(length, d.column)) : 0;
+            let e = d.endLine === lc.line ? Math.max(0, Math.min(length, d.endColumn)) : length;
+            if (e <= s) {
+                if (s < length)
+                    e = s + 1;
+                else if (length > 0) {
+                    s = length - 1;
+                    e = length;
+                } else
+                    continue;
+            }
+            if (lc.column >= s && lc.column < e)
+                out.push(i);
         }
-        return out.join("\n");
+        return out.sort((a, b) => faults[a].severity - faults[b].severity);
     }
+    // the faults a line's gutter mark stands for: the ones starting on it
+    // first, then those running over it
+    function faultsOnLine(line: int): var {
+        const from = [], over = [];
+        for (let i = 0; i < faults.length; i++) {
+            const d = faults[i];
+            if (d.line === line)
+                from.push(i);
+            else if (d.line < line && d.endLine >= line && line <= d.line + 200)
+                over.push(i);
+        }
+        const worst = (a, b) => faults[a].severity - faults[b].severity;
+        return from.sort(worst).concat(over.sort(worst));
+    }
+
+    // ---- vim keys (editor.vim) ------------------------------------------------
+    // the keys' state, or null without editor.vim
+    property var vim: null
+    // what the strip and the command line show: the mode's name, the keys
+    // of a command being typed, a recording, the : / ? line ({type, text,
+    // at}), a message (bad: an error), and where Vim's cursor is
+    property var vimState: ({
+            mode: "",
+            pending: "",
+            recording: "",
+            line: null,
+            message: "",
+            bad: false,
+            pos: 0
+        })
+    // the cursor is a block: Vim, out of insert and replace mode
+    readonly property bool vimBlock: vim !== null && vimState.mode !== "INSERT" && vimState.mode !== "REPLACE"
+    // Vim moves the cursor itself: not to be read back as a click
+    property bool vimBusy: false
+    readonly property bool vimWanted: Config.editor.vim
+    onVimWantedChanged: vimSetup()
+    readonly property var vimMaps: Config.editor.vimMaps
+    onVimMapsChanged: if (vim)
+        vim.setMaps(vimMaps)
+
+    function vimSetup(): void {
+        if (vimWanted && !vim) {
+            vim = VimKeys.create(vimHost());
+            vim.setMaps(vimMaps);
+            vim.sync();
+            vimShow();
+        } else if (!vimWanted && vim) {
+            edit.overwriteMode = false;
+            vim = null;
+            vimState = {
+                mode: "",
+                pending: "",
+                recording: "",
+                line: null,
+                message: "",
+                bad: false,
+                pos: 0
+            };
+        }
+    }
+    function vimShow(): void {
+        if (!vim)
+            return;
+        const l = vim.line;
+        vimState = {
+            mode: vim.modeName(),
+            pending: vim.pending(),
+            recording: vim.recordingName(),
+            line: l ? {
+                type: l.type,
+                text: l.text,
+                at: l.at
+            } : null,
+            message: vim.message,
+            bad: vim.messageBad,
+            pos: vim.pos
+        };
+    }
+    // a key by its Vim name through the modes; true when Vim took it
+    function vimFeed(name: string): bool {
+        vimBusy = true;
+        let taken = false;
+        try {
+            taken = vim.feed(name);
+        } finally {
+            vimBusy = false;
+        }
+        vimShow();
+        return taken;
+    }
+    // the text and the editor, for VimKeys.js (positions are offsets)
+    function vimHost(): var {
+        let cached = "";
+        let rev = -1;
+        const lineHeight = () => Math.max(1, edit.cursorRectangle.height);
+        return {
+            text: () => {
+                if (rev !== doc.revision) {
+                    cached = doc.text();
+                    rev = doc.revision;
+                }
+                return cached;
+            },
+            readOnly: () => edit.readOnly,
+            cursor: () => edit.cursorPosition,
+            setCursor: p => {
+                edit.cursorPosition = Math.max(0, Math.min(edit.length, p));
+            },
+            selection: () => ({
+                        start: edit.selectionStart,
+                        end: edit.selectionEnd
+                    }),
+            select: (a, c) => {
+                const n = edit.length;
+                edit.select(Math.max(0, Math.min(n, a)), Math.max(0, Math.min(n, c)));
+            },
+            replace: (s, e, t) => {
+                doc.replaceRange(s, e, t);
+            },
+            undoSteps: () => doc.undoSteps(),
+            redoSteps: () => doc.redoSteps(),
+            undo: () => edit.undo(),
+            redo: () => edit.redo(),
+            setClipboard: t => pane.copyText(t),
+            getClipboard: then => pane.readClipboard(text => {
+                    vimBusy = true;
+                    try {
+                        then(text);
+                    } finally {
+                        vimBusy = false;
+                    }
+                    vimShow();
+                }),
+            indentUnit: () => doc.indentUnit,
+            view: () => {
+                const h = lineHeight();
+                const top = edit.positionAt(0, flick.contentY + edit.topPadding);
+                const bottom = edit.positionAt(0, Math.max(flick.contentY, flick.contentY + flick.height - h));
+                return {
+                    top: top,
+                    bottom: Math.max(top, bottom),
+                    rows: Math.max(1, Math.floor(flick.height / h))
+                };
+            },
+            scrollLines: n => {
+                const h = lineHeight();
+                flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), flick.contentY + n * h));
+            },
+            scrollTo: (pos, how) => {
+                const r = edit.positionToRectangle(pos);
+                const most = Math.max(0, flick.contentHeight - flick.height);
+                if (how === "top")
+                    flick.contentY = Math.max(0, Math.min(most, r.y - edit.topPadding));
+                else if (how === "centre")
+                    flick.contentY = Math.max(0, Math.min(most, r.y + r.height / 2 - flick.height / 2));
+                else if (how === "bottom")
+                    flick.contentY = Math.max(0, Math.min(most, r.y + r.height - flick.height + edit.bottomPadding));
+                else
+                    buffer.ensureVisible();
+            },
+            setOverwrite: on => {
+                edit.overwriteMode = on;
+            },
+            highlight: (pattern, cs) => doc.setFind(pattern, cs, true, false),
+            comment: (s, e) => doc.toggleComment(s, e),
+            action: (name, arg) => pane.vimAction(buffer, name, arg) ?? "",
+            changed: () => {},
+            timer: ms => {
+                if (ms > 0) {
+                    vimTimer.interval = ms;
+                    vimTimer.restart();
+                } else
+                    vimTimer.stop();
+            }
+        };
+    }
+    Timer {
+        id: vimTimer
+
+        // a map's keys, held for its next one: on as themselves
+        onTriggered: if (buffer.vim) {
+            buffer.vimBusy = true;
+            try {
+                buffer.vim.timeout();
+            } finally {
+                buffer.vimBusy = false;
+            }
+            buffer.vimShow();
+        }
+    }
+    // the keys through Vim; true when they are dealt with, false for the
+    // text's own keys below (insert mode only)
+    function vimKeys(e: var): bool {
+        const name = VimKeys.keyName(Qt, e);
+        if (name === "")
+            return false;
+        const inserting = vim.inserting();
+        // the completion list: Ctrl+Y takes, Ctrl+E shuts, Escape shuts it
+        // and leaves insert mode
+        if (pane.completing === buffer && inserting) {
+            if (name === "<C-y>" && completionTake())
+                return true;
+            if (name === "<C-e>") {
+                pane.closeCompletion();
+                return true;
+            }
+            if (name === "<Esc>" || name === "<C-[>" || name === "<C-c>")
+                pane.closeCompletion();
+            else if (pane.completionKeys(e))
+                return true;
+        }
+        if (vimFeed(name))
+            return true;
+        if (inserting && vim.inserting())
+            return false;
+        // normal and visual mode: what Vim leaves is the editor's (Escape
+        // putting things away, Ctrl+S, F8...), never typed into the text
+        pane.commonKeys(e);
+        return true;
+    }
+    function completionTake(): bool {
+        if (pane.completions.items.length === 0)
+            return false;
+        pane.acceptCompletion(pane.completions.index);
+        return true;
+    }
+    // the cursor or the selection moved by the pointer (or the pane)
+    function vimSync(): void {
+        if (vim && !vimBusy) {
+            vim.sync();
+            vimShow();
+        }
+    }
+    Component.onCompleted: vimSetup()
 
     // ---- keys --------------------------------------------------------------
     // the text's own keys; false for the pane to try
@@ -115,6 +416,8 @@ Item {
         const selStart = edit.selectionStart, selEnd = edit.selectionEnd;
         const picked = selStart !== selEnd;
 
+        if (vim && vimKeys(e))
+            return true;
         if (pane.completing === buffer && pane.completionKeys(e))
             return true;
         // read only: the keys that edit do nothing (a cut only copies)
@@ -174,7 +477,9 @@ Item {
         } else if (ctrl && !shift && k === Qt.Key_Space) {
             assist.complete(edit.cursorPosition);
         } else if (ctrl && !shift && k === Qt.Key_I) {
+            // (not on to the end, which puts the card away)
             pane.hoverAt(buffer, edit.cursorPosition, true);
+            return true;
         } else if (k === Qt.Key_F12 && !ctrl) {
             assist.definition(edit.cursorPosition);
         } else {
@@ -219,6 +524,10 @@ Item {
             buffer.pane.wasSaved(buffer);
         }
         onReloaded: buffer.ensureVisible()
+        onContentsChange: (position, removed, added) => {
+            if (buffer.vim)
+                buffer.vim.textChanged(position, removed, added);
+        }
     }
     CodeAssist {
         id: assist
@@ -231,10 +540,22 @@ Item {
         onHovered: (pos, text, markdown) => buffer.pane.showHover(buffer, pos, text, markdown)
         onLocated: (path, line, column) => buffer.pane.jump(path, line, column)
         onNotFound: Toasts.show("Procedures", "No definition found there", "search_off", "info", 2500)
+        // the view stays on the text it showed: where the cursor's line
+        // stood in it as the formatted text went in, it stands after
+        // (lines above may have come or gone)
+        property real anchor: NaN
+        onReplacing: anchor = edit.cursorRectangle.y - flick.contentY
         onFormatted: (ok, message, cursor) => {
-            if (cursor >= 0)
+            if (cursor >= 0) {
                 edit.cursorPosition = cursor;
-            if (!ok && message)
+                if (!isNaN(anchor))
+                    flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), edit.cursorRectangle.y - anchor));
+            }
+            anchor = NaN;
+            // before a save it is no error: the file is written as it was
+            if (!ok && message && buffer.savePending)
+                Toasts.show("Saved unformatted: " + buffer.name, message, "format_align_left", "warn", 7000);
+            else if (!ok && message)
                 Toasts.show("Couldn't format " + buffer.name, message, "error", "error", -1);
             if (buffer.savePending) {
                 buffer.savePending = false;
@@ -270,7 +591,7 @@ Item {
                 topPadding: edit.topPadding
                 font: edit.font
                 currentLine: buffer.line
-                numbers: Config.editor.lineNumbers
+                numbers: buffer.pane.options.number ?? Config.editor.lineNumbers
                 // the cursor's line number, the others, the cursor line's tint
                 textColour: Colours.displayText
                 dimColour: Colours.alpha(Colours.displayLabel, 0.7)
@@ -278,6 +599,40 @@ Item {
                 errorColour: Colours.displayAccent
                 warningColour: Colours.displayHazard
                 infoColour: Colours.displayBlue
+                hotLine: buffer.hotLine
+                // a fault's mark under the pointer: lit at once, its card
+                // after a short rest
+                HoverHandler {
+                    id: gutterHover
+
+                    onPointChanged: {
+                        if (!hovered)
+                            return;
+                        const line = gutter.lineAt(point.position.y);
+                        const marked = doc.faultAt(line) > 0 ? line : -1;
+                        if (marked === buffer.hotLine)
+                            return;
+                        buffer.hotLine = marked;
+                        if (marked >= 0)
+                            gutterDwell.restart();
+                        else {
+                            gutterDwell.stop();
+                            buffer.pane.pointerOff(buffer);
+                        }
+                    }
+                    onHoveredChanged: if (!hovered) {
+                        gutterDwell.stop();
+                        buffer.hotLine = -1;
+                        buffer.pane.pointerOff(buffer);
+                    }
+                }
+                Timer {
+                    id: gutterDwell
+
+                    interval: 300
+                    onTriggered: if (buffer.hotLine >= 0)
+                        buffer.pane.faultsAtLine(buffer, buffer.hotLine)
+                }
                 onLineClicked: (line, modifiers) => {
                     const span = doc.lineSpan(line);
                     const end = Math.min(span.end + 1, edit.length);
@@ -325,6 +680,7 @@ Item {
                 contentY: flick.contentY
                 leftPadding: edit.leftPadding
                 topPadding: edit.topPadding
+                hot: buffer.hotFault
             }
 
             Flickable {
@@ -339,6 +695,9 @@ Item {
                 flickableDirection: buffer.wrap ? Flickable.VerticalFlick : Flickable.AutoFlickDirection
                 boundsBehavior: Flickable.StopAtBounds
                 pixelAligned: true
+                // the card is for a place in the text: it goes as that moves
+                onContentYChanged: buffer.pane.scrolled(buffer)
+                onContentXChanged: buffer.pane.scrolled(buffer)
 
                 T.ScrollBar.vertical: T.ScrollBar {
                     width: Tokens.t(7)
@@ -382,7 +741,7 @@ Item {
                     cursorDelegate: Rectangle {
                         width: Math.max(2, Tokens.t(2))
                         color: Colours.displayCoolant
-                        visible: edit.activeFocus && blink.on
+                        visible: edit.activeFocus && blink.on && !buffer.vimBlock
 
                         QtObject {
                             id: blink
@@ -414,24 +773,46 @@ Item {
                             event.accepted = true;
                     }
                     onCursorRectangleChanged: buffer.ensureVisible()
-                    onCursorPositionChanged: buffer.pane.cursorMoved(buffer)
+                    onCursorPositionChanged: {
+                        buffer.vimSync();
+                        buffer.pane.cursorMoved(buffer);
+                    }
                     onActiveFocusChanged: if (activeFocus)
                         buffer.pane.focusedBuffer(buffer)
 
-                    // the pointer resting on a word: what it is
+                    // the pointer resting on a word: what it is. On a
+                    // fault's squiggle the fault is lit at once and its
+                    // card comes sooner (it needs no answer from a server).
                     HoverHandler {
                         id: hover
+
+                        // where the pointer last was (-1: not on the text)
+                        property point last: Qt.point(-1, -1)
 
                         cursorShape: Qt.IBeamCursor
                         onPointChanged: {
                             if (!hovered)
                                 return;
+                            // (the window says where the pointer is again
+                            // with every frame it draws, the cursor's
+                            // blink too: only a move counts, or the rest
+                            // would never be long enough)
+                            const at = point.position;
+                            if (at.x === last.x && at.y === last.y)
+                                return;
+                            last = at;
+                            const under = buffer.faultsUnder(buffer.charAt(point.position));
+                            const hot = under.length > 0 ? under[0] : -1;
+                            buffer.pointFault = hot;
+                            dwell.interval = hot >= 0 ? 300 : 600;
                             dwell.restart();
-                            buffer.pane.pointerAt(buffer, point.position, true);
+                            buffer.pane.pointerAt(buffer, point.position, true, hot);
                         }
                         onHoveredChanged: if (!hovered) {
                             dwell.stop();
-                            buffer.pane.pointerAt(buffer, Qt.point(0, 0), false);
+                            last = Qt.point(-1, -1);
+                            buffer.pointFault = -1;
+                            buffer.pane.pointerAt(buffer, Qt.point(0, 0), false, -1);
                         }
                     }
                     Timer {
@@ -439,13 +820,27 @@ Item {
 
                         interval: 600
                         onTriggered: {
-                            const p = hover.point.position;
-                            const pos = edit.positionAt(p.x, p.y);
-                            const r = edit.positionToRectangle(pos);
                             // over the text itself, not the space after a line
-                            if (Math.abs(p.x - r.x) <= buffer.charWidth * 1.5 && p.y >= r.y - 2 && p.y <= r.y + r.height + 2)
+                            const pos = buffer.charAt(hover.point.position);
+                            // (along one squiggle the card stays as it is)
+                            if (pos >= 0 && !buffer.pane.showsFault(buffer, buffer.pointFault))
                                 buffer.pane.hoverAt(buffer, pos, false);
                         }
+                    }
+                    // Vim's block cursor, on the character it is on (in
+                    // visual mode the TextEdit's own is at the selection's
+                    // far end); hollow while the keys are elsewhere
+                    Rectangle {
+                        readonly property rect at: (doc.revision, edit.width, buffer.codePx, edit.positionToRectangle(buffer.vimState.pos))
+
+                        visible: buffer.vimBlock
+                        x: at.x
+                        y: at.y
+                        width: Math.max(2, buffer.charWidth)
+                        height: at.height
+                        color: edit.activeFocus ? Colours.alpha(Colours.displayCoolant, 0.55) : "transparent"
+                        border.width: edit.activeFocus ? 0 : 1
+                        border.color: Colours.displayCoolant
                     }
                     // Ctrl+click: to the definition
                     TapHandler {

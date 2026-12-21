@@ -4,9 +4,11 @@
 #include "childprocess.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QPointer>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QTimer>
@@ -28,6 +30,29 @@ QString tail(const QByteArray &bytes)
     if (out.size() > 600)
         out = QStringLiteral("…") + out.right(600);
     return out;
+}
+
+// the Rust edition of the crate a file is in: the first `edition = "..."`
+// in a Cargo.toml above it (a member that takes its workspace's finds it
+// there), else 2021
+QString rustEdition(const QString &path)
+{
+    static const QRegularExpression edition(QStringLiteral(R"rx(^\s*edition\s*=\s*"(\d{4})")rx"),
+                                            QRegularExpression::MultilineOption);
+    if (!path.isEmpty()) {
+        QDir dir(QFileInfo(path).absolutePath());
+        while (true) {
+            QFile manifest(dir.filePath(QStringLiteral("Cargo.toml")));
+            if (manifest.open(QIODevice::ReadOnly)) {
+                const auto m = edition.match(QString::fromUtf8(manifest.read(256 * 1024)));
+                if (m.hasMatch())
+                    return m.captured(1);
+            }
+            if (dir.isRoot() || !dir.cdUp())
+                break;
+        }
+    }
+    return QStringLiteral("2021");
 }
 
 } // namespace
@@ -66,6 +91,8 @@ QStringList Formatter::expand(const QString &commandTemplate, const QString &pat
         w.replace(QLatin1String("{file}"), path.isEmpty() ? QString() : info.absoluteFilePath());
         w.replace(QLatin1String("{ext}"), info.suffix());
         w.replace(QLatin1String("{dir}"), path.isEmpty() ? QString() : info.absolutePath());
+        if (w.contains(QLatin1String("{edition}")))
+            w.replace(QLatin1String("{edition}"), rustEdition(path));
     }
     return words;
 }

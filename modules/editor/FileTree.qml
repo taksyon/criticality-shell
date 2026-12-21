@@ -9,6 +9,7 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.settings
+import "VimKeys.js" as VimKeys
 
 // The editor's file tree: the project folder (Procedures.root) down the
 // left, folders opened in place. Fuel handling's own ways with files
@@ -18,19 +19,38 @@ import qs.modules.settings
 //
 // Each open folder is read and watched by a FolderListModel of its own
 // (made while it is open, and only then); the rows are those, flattened
-// with their depth, made again whenever one changes.
+// with their depth, and the view's own list is brought up to them row by
+// row when one changes, so the rows that stay keep their items, the view
+// its place and the keys their file.
+//
+// A click puts the keys' row (the cyan frame) on a row; a double click, or
+// a click with editor.treeSingleClick, opens a file or opens and shuts a
+// folder, and a click on a folder's chevron does that either way.
 //
 // Keys: arrows (Right opens a folder, Left shuts it or goes to its
 // parent), Enter opens a file or a folder, Space picks, F2 renames, Ctrl+N
 // a new file and Ctrl+Shift+N a new folder (in the folder the keys are on),
 // Delete to the trash and Shift+Delete for good (held), Ctrl+C/X/V, Ctrl+H
 // dot files, Ctrl+L the path. The others go on to the editor.
+//
+// With editor.vim, Vim's keys besides (VimKeys.treeKeys; counts work): j k
+// down and up, h shuts a folder or goes to its parent, l opens one (or
+// steps into it) or opens a file, Enter and o open, gg G the ends, Ctrl+D
+// Ctrl+U half a page, Ctrl+F Ctrl+B a page, / finds a name (n N the next
+// and the one before), a a new file, A a new folder, r renames, dd deletes
+// (asking), D to the trash, yy copies, x cuts, p pastes, zo zc za open,
+// shut or flip a folder, zM shuts them all, - and u up a folder, R reads
+// it all again, . or gh the dot files, Space picks, q or Ctrl+W L back to
+// the text, Ctrl+W J the vty.
 FocusScope {
     id: tree
 
     required property Item pane
     property string root: Files.home
     property bool showHidden: Config.editor.hidden
+    // a click opens (editor.treeSingleClick); otherwise it picks the row and
+    // a double click opens, as in Fuel handling
+    readonly property bool singleClick: Config.editor.treeSingleClick
     readonly property var ignore: Config.editor.ignore
     // the folders open, as a set of paths
     property var expanded: ({})
@@ -54,6 +74,14 @@ FocusScope {
         const r = rows[current];
         return !r ? root : r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/")) || "/";
     }
+
+    // the vim keys: what is being typed, and the name being looked for
+    // (/, then n and N)
+    property var vimKeys: ({
+            keys: []
+        })
+    property string vimPending: ""
+    property string seek: ""
 
     signal openFile(string path)
     // the editor's prompts: "rename", "newfile", "mkdir", "delete"
@@ -81,46 +109,66 @@ FocusScope {
         }
         return out;
     }
+    // each read folder's FolderListModel, by its path. They are kept by
+    // hand, not by an Instantiator over `dirs`: that made every one of them
+    // again (and read every folder again, the tree empty meanwhile)
+    // whenever a folder opened or a file did.
     property var models: ({})
-    // bumped when a folder's contents change, for the rows to be made again
+    // counts the times the rows were made again (the lists reading `reading`
+    // follow it)
     property int rev: 0
-    function bump(): void {
-        Qt.callLater(() => tree.rev++);
-    }
-
-    Instantiator {
-        model: tree.dirs
-
-        delegate: FolderListModel {
-            required property string modelData
-            readonly property string dir: modelData
-
-            folder: tree.url(modelData)
-            showHidden: tree.showHidden
-            showDirsFirst: true
-            showDotAndDotDot: false
-            caseSensitive: false
-            sortCaseSensitive: false
-            onCountChanged: tree.bump()
-            onStatusChanged: tree.bump()
-        }
-        onObjectAdded: (index, object) => {
-            const m = Object.assign({}, tree.models);
-            m[object.dir] = object;
-            tree.models = m;
-            tree.bump();
-        }
-        onObjectRemoved: (index, object) => {
-            const m = Object.assign({}, tree.models);
-            if (m[object.dir] === object)
-                delete m[object.dir];
-            tree.models = m;
-            tree.bump();
-        }
-    }
-
-    readonly property var rows: {
+    // the rows as they are, [{name, path, dir, depth, open, suffix}]; the
+    // view shows `rowModel`, which is brought up to them row by row
+    property var rows: []
+    readonly property bool reading: {
         const _ = rev;
+        const m = models[root];
+        return !m || m.status === FolderListModel.Loading;
+    }
+    // a path to show once its row is there
+    property string revealing: ""
+    // the row the keys are on, by its path: it stays on its file when rows
+    // come and go above it
+    property string currentPath: ""
+
+    onCurrentChanged: currentPath = rows[current]?.path ?? ""
+    onDirsChanged: readDirs()
+    onExpandedChanged: bump()
+    onIgnoreChanged: bump()
+    Component.onCompleted: readDirs()
+
+    // the rows made again, once, after whatever changed has settled
+    function bump(): void {
+        Qt.callLater(tree.rebuild);
+    }
+    // a model for each folder in `dirs` that has none, and the others' gone
+    function readDirs(): void {
+        const want = {};
+        for (const d of dirs)
+            want[d] = true;
+        const m = Object.assign({}, models);
+        let changed = false;
+        for (const d in m) {
+            if (!want[d]) {
+                m[d].destroy();
+                delete m[d];
+                changed = true;
+            }
+        }
+        for (const d of dirs) {
+            if (!m[d]) {
+                m[d] = folderMaker.createObject(tree, {
+                    dir: d
+                });
+                changed = true;
+            }
+        }
+        if (changed) {
+            models = m;
+            bump();
+        }
+    }
+    function rebuild(): void {
         const out = [];
         const walk = (dir, depth) => {
             const m = models[dir];
@@ -146,30 +194,65 @@ FocusScope {
             }
         };
         walk(root, 0);
-        return out;
-    }
-    readonly property bool reading: {
-        const _ = rev;
-        const m = models[root];
-        return !m || m.status === FolderListModel.Loading;
-    }
+        rev++;
 
-    // a path to show once its row is there
-    property string revealing: ""
-    onRowsChanged: {
-        if (current >= rows.length)
-            current = Math.max(0, rows.length - 1);
+        // the view's rows brought up to these: the ones that stay are left
+        // alone (their items too, so nothing blinks and the view stays
+        // where it was scrolled to), the gone taken out, the new put in
+        const have = {};
+        for (const r of out)
+            have[r.path] = true;
+        // (the rows already there: only those are looked for further down,
+        // so a big folder opening is no scan per new row)
+        const had = {};
+        for (let i = rowModel.count - 1; i >= 0; i--) {
+            const path = rowModel.get(i).path;
+            if (!have[path])
+                rowModel.remove(i);
+            else
+                had[path] = true;
+        }
+        for (let i = 0; i < out.length; i++) {
+            const r = out[i];
+            const old = i < rowModel.count ? rowModel.get(i) : null;
+            if (old && old.path === r.path) {
+                if (old.name !== r.name || old.dir !== r.dir || old.depth !== r.depth || old.open !== r.open || old.suffix !== r.suffix)
+                    rowModel.set(i, r);
+                continue;
+            }
+            // further down (the order changed): brought up
+            let j = -1;
+            for (let k = i + 1; had[r.path] && k < rowModel.count; k++)
+                if (rowModel.get(k).path === r.path) {
+                    j = k;
+                    break;
+                }
+            if (j >= 0) {
+                rowModel.move(j, i, 1);
+                rowModel.set(i, r);
+            } else
+                rowModel.insert(i, r);
+        }
+        if (rowModel.count > out.length)
+            rowModel.remove(out.length, rowModel.count - out.length);
+
+        const was = currentPath;
+        rows = out;
+        // the keys stay on their file; one that went leaves them where it was
+        const at = was === "" ? -1 : out.findIndex(r => r.path === was);
+        if (at >= 0)
+            current = at;
+        else if (current >= out.length)
+            current = Math.max(0, out.length - 1);
+        currentPath = out[current]?.path ?? "";
         if (revealing !== "") {
-            const i = rows.findIndex(r => r.path === revealing);
+            const i = out.findIndex(r => r.path === revealing);
             if (i >= 0) {
                 revealing = "";
                 setCurrent(i);
             }
         }
         // what was picked and is gone is no longer picked
-        const have = {};
-        for (const r of rows)
-            have[r.path] = true;
         let dropped = false;
         const c = {};
         for (const p in chosen)
@@ -180,9 +263,35 @@ FocusScope {
         if (dropped)
             chosen = c;
     }
+
+    Component {
+        id: folderMaker
+
+        FolderListModel {
+            property string dir
+
+            folder: tree.url(dir)
+            showHidden: tree.showHidden
+            showDirsFirst: true
+            showDotAndDotDot: false
+            caseSensitive: false
+            sortCaseSensitive: false
+            // the folder's watcher: files made, gone, or renamed (a rename
+            // keeps the count, and only says the rows' data changed)
+            onCountChanged: tree.bump()
+            onStatusChanged: tree.bump()
+            onDataChanged: tree.bump()
+            onModelReset: tree.bump()
+        }
+    }
+    ListModel {
+        id: rowModel
+    }
+
     onRootChanged: {
         chosen = {};
         current = 0;
+        currentPath = "";
         revealing = "";
     }
 
@@ -191,14 +300,21 @@ FocusScope {
         if (!path || !path.startsWith(root === "/" ? "/" : root + "/"))
             return;
         const e = Object.assign({}, expanded);
+        let opened = false;
         let d = path.slice(0, path.lastIndexOf("/"));
         while (d.length > root.length) {
-            e[d] = true;
+            if (!e[d]) {
+                e[d] = true;
+                opened = true;
+            }
             d = d.slice(0, d.lastIndexOf("/"));
         }
-        expanded = e;
+        // only when a folder has to open: every change of `expanded` has the
+        // rows gone over again
+        if (opened)
+            expanded = e;
         const i = rows.findIndex(r => r.path === path);
-        if (i >= 0)
+        if (i >= 0 && !opened)
             setCurrent(i);
         else
             revealing = path;
@@ -245,7 +361,191 @@ FocusScope {
         }
     }
 
+    // ---- the vim keys ------------------------------------------------------------
+    // a key through VimKeys.treeKeys: true when it was one of them (or the
+    // start of one)
+    function vimKey(e: var): bool {
+        const name = VimKeys.keyName(Qt, e);
+        if (name === "")
+            return false;
+        const r = VimKeys.treeKeys(vimKeys, name);
+        vimPending = vimKeys.keys.join("");
+        if (r === "more")
+            return true;
+        if (r === null)
+            return false;
+        return vimRun(r.command, r.count, r.had);
+    }
+    function vimRun(command: string, n: int, had: bool): bool {
+        const r = rows[current];
+        const page = Math.max(1, Math.floor(view.height / Math.max(1, view.currentItem?.height ?? Tokens.t(26))) - 1);
+        switch (command) {
+        case "down":
+            setCurrent(current + n);
+            break;
+        case "up":
+            setCurrent(current - n);
+            break;
+        case "collapse":
+            if (r?.dir && r.open)
+                toggleDir(r.path);
+            else
+                toParent();
+            break;
+        case "open":
+            if (r?.dir && r.open)
+                setCurrent(current + 1);
+            else
+                openRow(r);
+            break;
+        case "first":
+            setCurrent(had ? n - 1 : 0);
+            break;
+        case "last":
+            setCurrent(had ? n - 1 : rows.length - 1);
+            break;
+        case "halfDown":
+            setCurrent(current + Math.max(1, Math.floor(page / 2)));
+            break;
+        case "halfUp":
+            setCurrent(current - Math.max(1, Math.floor(page / 2)));
+            break;
+        case "pageDown":
+            setCurrent(current + page);
+            break;
+        case "pageUp":
+            setCurrent(current - page);
+            break;
+        case "filter":
+            seekField.text = "";
+            seekField.from = current;
+            seekField.visible = true;
+            seekField.forceActiveFocus();
+            break;
+        case "next":
+        case "previous":
+            if (seek === "")
+                return true;
+            for (let k = 0; k < n; k++)
+                seekFrom(command === "next" ? current + 1 : current - 1, command === "previous");
+            break;
+        case "newFile":
+            ask("newfile", [here]);
+            break;
+        case "newFolder":
+            ask("mkdir", [here]);
+            break;
+        case "rename":
+            if (picked.length === 1)
+                ask("rename", picked);
+            break;
+        case "delete":
+            if (picked.length > 0)
+                ask("delete", picked);
+            break;
+        case "trash":
+            if (picked.length > 0)
+                Files.trash(picked);
+            break;
+        case "copy":
+        case "cut":
+            if (picked.length > 0) {
+                Files.copy(picked, command === "cut");
+                Sounds.play("tick");
+            }
+            break;
+        case "paste":
+            Files.paste(here);
+            break;
+        case "fold":
+            if (r?.dir && r.open)
+                toggleDir(r.path);
+            else if (r && r.depth > 0) {
+                toParent();
+                const p = rows[current];
+                if (p?.dir && p.open)
+                    toggleDir(p.path);
+            }
+            break;
+        case "unfold":
+            if (r?.dir && !r.open)
+                toggleDir(r.path);
+            break;
+        case "toggleFold":
+            if (r?.dir)
+                toggleDir(r.path);
+            break;
+        case "foldAll":
+            expanded = {};
+            Sounds.play("tick");
+            break;
+        case "parent":
+            up();
+            break;
+        case "refresh":
+            refresh();
+            break;
+        case "text":
+            if (pane.buffer || pane.term)
+                pane.focusEditor();
+            break;
+        case "term":
+            pane.vimAction(pane.buffer, "focusTerm", null);
+            break;
+        case "hidden":
+            showHidden = !showHidden;
+            Sounds.play("tick");
+            break;
+        case "choose":
+            if (r) {
+                toggle(r.path);
+                setCurrent(current + 1);
+            }
+            break;
+        case "escape":
+            if (Object.keys(chosen).length > 0)
+                chosen = {};
+            else if (seek !== "")
+                seek = "";
+            else
+                return false;
+            break;
+        }
+        return true;
+    }
+    function toParent(): void {
+        const r = rows[current];
+        if (r && r.depth > 0) {
+            const up = r.path.slice(0, r.path.lastIndexOf("/"));
+            setCurrent(rows.findIndex(x => x.path === up));
+        }
+    }
+    // the next row from i (back: the one before) whose name has `seek` in
+    // it, round the ends; false when none has
+    function seekFrom(i: int, back: bool): bool {
+        const q = seek.toLowerCase();
+        const n = rows.length;
+        for (let k = 0; k < n; k++) {
+            const at = ((back ? i - k : i + k) % n + n) % n;
+            if (rows[at].name.toLowerCase().includes(q)) {
+                setCurrent(at);
+                return true;
+            }
+        }
+        return false;
+    }
+    // every open folder read again
+    function refresh(): void {
+        for (const d in models)
+            models[d].destroy();
+        models = {};
+        readDirs();
+        Sounds.play("tick");
+    }
+
     function keys(e: var): bool {
+        if (Config.editor.vim && vimKey(e))
+            return true;
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
         const alt = (e.modifiers & Qt.AltModifier) !== 0;
@@ -338,7 +638,7 @@ FocusScope {
         Txt {
             id: rootName
 
-            visible: !pathField.visible
+            visible: !pathField.visible && !seekField.visible
             anchors.left: rootGlyph.right
             anchors.leftMargin: Tokens.t(6)
             anchors.right: upKey.left
@@ -388,6 +688,53 @@ FocusScope {
                 tree.focusView();
             }
         }
+        // the vim keys' /: a name to find, found as it is typed
+        SetField {
+            id: seekField
+
+            // the row the search started from (Escape goes back to it)
+            property int from: 0
+
+            objectName: "treeSeek"
+            visible: false
+            anchors.left: rootGlyph.right
+            anchors.leftMargin: Tokens.t(6)
+            anchors.right: upKey.left
+            anchors.rightMargin: Tokens.t(6)
+            anchors.verticalCenter: parent.verticalCenter
+            scratch: true
+            hint: "/ a name"
+            onTextChanged: if (visible) {
+                tree.seek = text;
+                if (text !== "" && !tree.seekFrom(from, false))
+                    tree.setCurrent(from);
+            }
+            onActiveFocusChanged: if (!activeFocus)
+                visible = false
+            Keys.onReturnPressed: {
+                visible = false;
+                tree.focusView();
+            }
+            Keys.onEnterPressed: {
+                visible = false;
+                tree.focusView();
+            }
+            Keys.onEscapePressed: {
+                tree.seek = "";
+                tree.setCurrent(from);
+                visible = false;
+                tree.focusView();
+            }
+        }
+        Txt {
+            anchors.right: upKey.left
+            anchors.rightMargin: Tokens.t(6)
+            anchors.verticalCenter: parent.verticalCenter
+            visible: tree.vimPending !== ""
+            text: tree.vimPending
+            color: Colours.hazard
+            font.pixelSize: Tokens.font.tiny
+        }
         SetButton {
             id: upKey
 
@@ -424,7 +771,7 @@ FocusScope {
         width: parent.width
         height: parent.height - y
         clip: true
-        model: tree.rows
+        model: rowModel
         boundsBehavior: Flickable.StopAtBounds
         currentIndex: tree.current
         highlightFollowsCurrentItem: false
@@ -448,11 +795,17 @@ FocusScope {
         delegate: Item {
             id: row
 
-            required property var modelData
             required property int index
-            readonly property bool isChosen: tree.chosen[modelData.path] === true
-            readonly property bool isActive: modelData.path === tree.active
-            readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(modelData.path)
+            required property string name
+            required property string path
+            required property bool dir
+            required property int depth
+            required property bool open
+            required property string suffix
+            readonly property bool isChosen: tree.chosen[path] === true
+            readonly property bool isActive: path === tree.active
+            readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path)
+            readonly property bool isCurrent: index === tree.current
 
             width: ListView.view.width
             height: Math.max(Tokens.t(26), label.implicitHeight + Tokens.t(6))
@@ -461,16 +814,19 @@ FocusScope {
                 anchors.fill: parent
                 color: row.isChosen ? Colours.alpha(Colours.coolant, 0.2) : row.isActive ? Colours.alpha(Colours.coolant, 0.1) : hit.containsMouse ? Colours.surface1 : "transparent"
             }
+            // the row the keys are on (a click's too): the selector, dimmer
+            // while the keys are elsewhere
             Rectangle {
-                visible: row.index === tree.current && view.activeFocus
+                objectName: "selector"
+                visible: row.isCurrent
                 anchors.fill: parent
                 color: "transparent"
-                border.color: Colours.coolant
+                border.color: view.activeFocus ? Colours.coolant : Colours.alpha(Colours.coolant, 0.4)
                 border.width: 1
             }
             // the depth, as faint guides
             Repeater {
-                model: row.modelData.depth
+                model: row.depth
 
                 Rectangle {
                     required property int index
@@ -484,22 +840,22 @@ FocusScope {
             Icon {
                 id: chevron
 
-                x: Tokens.t(14) * row.modelData.depth + Tokens.t(4)
+                x: Tokens.t(14) * row.depth + Tokens.t(4)
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.modelData.dir
-                text: row.modelData.open ? "expand_more" : "chevron_right"
+                visible: row.dir
+                text: row.open ? "expand_more" : "chevron_right"
                 size: Tokens.ti(14)
                 color: Colours.displayLabel
             }
             Icon {
                 id: glyph
 
-                x: Tokens.t(14) * row.modelData.depth + Tokens.t(22)
+                x: Tokens.t(14) * row.depth + Tokens.t(22)
                 anchors.verticalCenter: parent.verticalCenter
-                text: Files.glyph(row.modelData.suffix, row.modelData.dir, row.modelData.open)
-                fill: row.modelData.dir ? 1 : 0
+                text: Files.glyph(row.suffix, row.dir, row.open)
+                fill: row.dir ? 1 : 0
                 size: Tokens.ti(15)
-                color: row.modelData.dir ? Colours.hazard : row.isActive ? Colours.coolant : Colours.displayLabel
+                color: row.dir ? Colours.hazard : row.isActive ? Colours.coolant : Colours.displayLabel
                 opacity: row.isCut ? 0.4 : 1
             }
             Txt {
@@ -510,10 +866,10 @@ FocusScope {
                 anchors.right: dot.left
                 anchors.rightMargin: Tokens.t(4)
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.name
+                text: row.name
                 elide: Text.ElideMiddle
                 font.pixelSize: Tokens.font.small
-                color: row.isActive ? Colours.bright : row.modelData.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
+                color: tree.seek !== "" && row.name.toLowerCase().includes(tree.seek.toLowerCase()) ? Colours.uranium : row.isActive ? Colours.bright : row.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
                 opacity: row.isCut ? 0.5 : 1
             }
             // unsaved in the editor
@@ -523,7 +879,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.rightMargin: Tokens.t(10)
                 anchors.verticalCenter: parent.verticalCenter
-                width: tree.dirty[row.modelData.path] ? Tokens.t(7) : 0
+                width: tree.dirty[row.path] ? Tokens.t(7) : 0
                 height: width
                 radius: width / 2
                 color: Colours.peach
@@ -542,10 +898,10 @@ FocusScope {
                     if (mouse.button === Qt.MiddleButton)
                         return;
                     if (mouse.modifiers & Qt.ControlModifier)
-                        tree.toggle(row.modelData.path);
+                        tree.toggle(row.path);
                     else if (mouse.modifiers & Qt.ShiftModifier)
                         tree.span(row.index);
-                    else if (!tree.chosen[row.modelData.path])
+                    else if (!tree.chosen[row.path])
                         tree.chosen = {};
                     tree.current = row.index;
                     const p = mapToItem(tree, mouse.x, mouse.y);
@@ -555,13 +911,25 @@ FocusScope {
                 }
                 onClicked: mouse => {
                     if (mouse.button === Qt.MiddleButton) {
-                        if (row.modelData.dir)
-                            Files.terminal(row.modelData.path);
+                        if (row.dir)
+                            Files.terminal(row.path);
                         return;
                     }
                     if (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
                         return;
-                    tree.openRow(row.modelData);
+                    // a folder's chevron opens and shuts it either way
+                    if (row.dir && mouse.x < glyph.x)
+                        tree.toggleDir(row.path);
+                    else if (tree.singleClick)
+                        tree.openRow(row);
+                }
+                // (with a handler here the second click of a double one
+                // isn't a click: a folder doesn't open and shut again)
+                onDoubleClicked: mouse => {
+                    if (mouse.button !== Qt.LeftButton || (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
+                        return;
+                    if (!tree.singleClick && !(row.dir && mouse.x < glyph.x))
+                        tree.openRow(row);
                 }
                 drag.onActiveChanged: if (drag.active && ghost.paths.length > 0)
                     tree.dragOn = true
@@ -576,17 +944,17 @@ FocusScope {
             // a drop on a folder: into it
             DropArea {
                 anchors.fill: parent
-                enabled: row.modelData.dir
+                enabled: row.dir
                 keys: ["crit-files"]
                 onEntered: drag => {
-                    if ((drag.source?.paths ?? []).includes(row.modelData.path))
+                    if ((drag.source?.paths ?? []).includes(row.path))
                         drag.accepted = false;
                 }
                 onDropped: drop => {
                     const src = drop.source;
                     if (!src)
                         return;
-                    Files.transfer(src.paths, row.modelData.path, src.move);
+                    Files.transfer(src.paths, row.path, src.move);
                     Sounds.play("drop");
                     drop.accept(Qt.CopyAction);
                 }

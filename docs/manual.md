@@ -477,7 +477,7 @@ is the whole file at its defaults, to copy and start from (it is made from
   },
   "editor": {                   // PROCEDURES, the text editor
     "enabled": true,
-    "bench": true,              // the slot on the assistant plate that slides it out (the bench)
+    "bench": true,              // the EDITOR key and the slot on the assistant plate that slide it out (the bench)
     "fontSize": 13,             // px, before appearance.fontScale
     "tabWidth": 4, "insertSpaces": true,
     "detectIndent": true,       // follow a file's own indentation
@@ -485,16 +485,20 @@ is the whole file at its defaults, to copy and start from (it is made from
     "maxFileMiB": 4,            // bigger files aren't opened
     "tree": true,               // the file tree out when it first opens
     "vty": false,               // the vty up when it first opens
-    "hidden": false,            // dot files in the tree
+    "hidden": true,             // dot files in the tree
     "ignore": [".git", "node_modules", "result", ".direnv", "__pycache__"],
+    "treeSingleClick": false,   // a click in the tree opens; false: a double click does
     "directory": "",            // the folder it opens on with nothing else to go on; "" is home
     "lsp": true,                // language servers
     "servers": {},              // languageId: command, over the built-in table ("" turns one off)
     "formatters": {},           // languageId: command ({file} {temp} {ext} {dir}), over the built-in table
-    "formatOnSave": false,
+    "formatOnSave": false,      // format before each save (the editor's ON SAVE key flips it)
     "openText": false,          // text files from Fuel handling (Enter) and the launcher open here, not xdg-open
     "restore": true,            // reopen the last session's folder and files
-    "recovery": true            // keep copies of unsaved edits through a restart
+    "recovery": true,           // keep copies of unsaved edits through a restart
+    "vim": false,               // Vim's keys in the text and the tree
+    "vimMaps": {},              // Vim maps, mode letters first: { "i jk": "<Esc>", "nv H": "^" }
+    "engine": "builtin"         // "builtin", "nvim", "vim" or a command: your own editor in a terminal tab
   },
   "network": {
     "vpn": {
@@ -2137,11 +2141,14 @@ crit-shell ipc call assistant dictate                      # start, or stop and 
 model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
 empty leaves it to the CLI.
 
-A slot on the plate's free edge, half way down (lit teal while it is out;
-`editor.bench` turns it off), slides the text editor out from under the
-plate: the [procedures bench](#the-bench), as tall as the plate and as wide
-as the rest of the screen allows. It goes back in with the plate, and a
-click on the plate gives the keys back to the box to type in.
+The EDITOR key beside the two tabs (there on either tab, locked or not, lit
+teal while it is out) slides the text editor out from under the plate: the
+[procedures bench](#the-bench), as tall as the plate and as wide as the rest
+of the screen allows. The slot half way down the plate's free edge does the
+same; `editor.bench` takes both away. On a narrow plate the key keeps only
+its glyph, and rest the pointer on it to be told what it is. The bench goes
+back in with the plate, and a click on the plate gives the keys back to the
+box to type in.
 
 ## Procedures (text editor)
 
@@ -2174,7 +2181,9 @@ it comes back.
 The same editor also slides out from under the [assistant](#assistant)'s
 plate, on its far side: a wide plate as tall as the assistant's, reaching
 across the screen to a little short of the far frame (or the bar, if it is
-there). It comes out with the slot on the assistant plate's free edge, the
+there). It comes out with the EDITOR key beside the assistant plate's tabs
+(or the slot half way down the plate's free edge, which shines softly
+whenever the plate is out, whatever `border.tools` is), the
 global shortcut `criticality:editorBench` (no key by default; in the
 shell's Hyprland module `keys = { editorBench = "..." }`), or
 `crit-shell ipc call editor bench <path>` on the focused screen, which
@@ -2196,7 +2205,7 @@ to it. When the bench goes back in, the editor goes back to an
 open window by itself.
 
 It goes back in with the assistant plate (Escape there, a click elsewhere,
-the plate's slot), with its own slot or shortcut, and when the dashboard,
+the plate's slot), with its own key, slot or shortcut, and when the dashboard,
 the control panel, the apparatus rack, the calendar or a bar panel opened
 with a click comes out over it; it puts those away as it comes out. A
 locked plate stays out through a click elsewhere, and the bench with it;
@@ -2218,7 +2227,8 @@ server's lamp, in that order, as it needs the room.
 
 **Layout.** The header has the project folder (and how many files are
 unsaved) and the keys: TREE and VTY (out or put away), NEW, SAVE, FORMAT,
-FIND and FAULTS (the list of the shown file's errors and warnings, with
+ON SAVE (lit while files are formatted as they are saved: it flips
+`editor.formatOnSave` in shell.json), FIND and FAULTS (the list of the shown file's errors and warnings, with
 their count). The tree's folder is the project: a file opened from outside
 it moves the root to the file's project (the nearest folder with `.git`,
 `flake.nix`, `CMakeLists.txt`, `Cargo.toml`, `go.mod`, `package.json`,
@@ -2227,12 +2237,30 @@ in a project under a root that is no project itself (home, where it
 starts) moves the root to that project too, unless you picked the root:
 opened that folder, gave it with Ctrl+L, or went UP to it. The tree's
 UP key goes a folder higher. Under the text the status strip shows what is
-wrong on the cursor's line, flags (GONE FROM DISK, CHANGED ON DISK,
+wrong on the cursor's line (or, with nothing wrong there, with the file's
+language server: why it failed, or which header it can't find), flags (GONE FROM DISK, CHANGED ON DISK,
 RECOVERED, READ ONLY, NEW FILE, and NO COLOURS: LARGE for a file too big
 to colour), the line and column, the language, the indentation, line
-endings, the encoding, the language server's lamp (click a failed one to
-start it again) and the fault counts. Drag the tree's edge or the vty's
+endings, the encoding, the language server's lamp and the fault counts.
+A click on the lamp starts a failed or stopped server again, and for a
+running one says where it runs and what it found there; a right click
+starts a running one afresh. Drag the tree's edge or the vty's
 top to size them.
+
+**Faults.** What a language server finds wrong is drawn as a wavy line
+under the text in its severity's colour, with a lamp in the gutter on its
+line. Rest the pointer on a squiggle, or on a gutter lamp, and it lights
+(the range tinted, a ring round the lamp) and a card comes up beside it
+with each fault there, the worst first: its severity, what is wrong, and
+who says so with its code (`WARNING · clangd · unused-variable`). Under a
+rule the card goes on with what the server says of the word itself, when
+it has anything. Ctrl+I brings the same card for the cursor's place, and
+F8 and Shift+F8 show it for the fault they land on. The card never takes
+the keys; it goes when the pointer leaves (move onto the card to keep it,
+and scroll it if it is long), when you type, when the text scrolls, or on
+Escape. A server that sends its faults again while you read keeps the card
+up as long as a fault is still there. The status strip still names the
+fault on the cursor's line.
 
 **The vty** is Fuel handling's docked terminal, in the project folder. It
 keeps running while it is down, so a build or a REPL in it carries on. Its
@@ -2257,18 +2285,24 @@ few below that work from anywhere.
 | Tab / Shift+Tab | Indent / outdent (with a completion up: take it) |
 | Enter | A new line, indented like the last (with a completion up: take it) |
 | Ctrl+Space | Completion; it also comes up as you type after a `.` and the like |
-| Ctrl+I | What the server says about the name at the cursor (also when the pointer rests on one) |
+| Ctrl+I | A card over the cursor: the faults there (severity, what is wrong, who says so and its code), then what the server says about the name (also when the pointer rests on one) |
 | F12, Ctrl+click | Go to the definition; Alt+Left goes back |
 | Ctrl+Shift+I | Format |
 | Ctrl+Shift+M | The fault list |
-| F8 / Shift+F8 | The next / previous fault |
+| F8 / Shift+F8 | The next / previous fault, with its card |
 | Escape | Puts away the completion, the card, find or the question, in that order |
 
 From anywhere in it, the vty too: F4 or Ctrl+` brings the vty up or puts it
 down, Ctrl+Shift+E brings the tree out with the keys, Ctrl+1 gives the keys
 back to the text.
 
-In the tree: the arrows, Home, End and the page keys move; Right and Left
+In the tree a click puts the keys on a row (the cyan frame, which stays,
+dimmer, while the keys are in the text) and a double click opens the file,
+or opens and shuts the folder, as in Fuel handling; a folder's chevron
+takes a single click. With `editor.treeSingleClick` one click opens.
+Ctrl+click and Shift+click pick several. The tree keeps its place, its open
+folders and the row the keys are on when files come and go under it. The
+arrows, Home, End and the page keys move; Right and Left
 open and close folders; Enter opens; F2 renames; Ctrl+N a new file and
 Ctrl+Shift+N a new folder; Delete trashes and Shift+Delete deletes for good
 (held); Ctrl+C/X/V copy and move as in Fuel handling; Ctrl+H shows dot files;
@@ -2280,33 +2314,84 @@ or moves it, and is marked gone when it is trashed or deleted.
 language when that server is installed (on `PATH`); one that isn't is
 skipped without a word and the file is edited without it. One server runs
 per language and project folder, shared by its files, and stops 30 s after
-its last file closes. One that crashes isn't started again until you click
-its lamp. `editor.servers` changes the command for a language or, with
-`""`, turns it off; `editor.lsp` turns them all off. The built-in table:
+its last file closes. One that doesn't start, crashes or never answers is
+said once in a toast, with why, and its lamp reads FAILED with the reason
+beside it; it isn't started again until you click its lamp.
+`editor.servers` changes the command for a language or, with `""`, turns it
+off; `editor.lsp` turns them all off. A server's project folder is the
+nearest folder above the file with one of its markers, else the nearest
+with a `.git`, else the nearest with one of its looser markers (files a
+project has one of in every subfolder), else the editor's project folder.
+The built-in table:
 
-| Language | Server | Project marker (then `.git`) |
-|---|---|---|
-| nix | `nil` | `flake.nix` |
-| c, cpp | `clangd` | `compile_commands.json`, `.clangd`, `CMakeLists.txt` |
-| qml | `qmlls` | `.qmlls.ini`, `CMakeLists.txt` |
-| lua | `lua-language-server` | `.luarc.json` |
-| go | `gopls` | `go.mod` |
-| rust | `rust-analyzer` | `Cargo.toml` |
-| python | `pylsp` | `pyproject.toml`, `setup.py` |
-| javascript, typescript | `deno lsp` | `deno.json`, `package.json` |
-| shellscript | `bash-language-server start` | |
-| markdown | `marksman server` | |
-| yaml | `yaml-language-server --stdio` | |
-| toml | `taplo lsp stdio` | |
-| cmake | `cmake-language-server` | `CMakeLists.txt` |
+| Language | Server | Project marker | Looser, after `.git` |
+|---|---|---|---|
+| nix | `nil` | `flake.nix` | |
+| c, cpp | `clangd` | `compile_commands.json` (also in `build/`), `compile_flags.txt`, `.clangd` | `CMakeLists.txt`, `meson.build`, `Makefile` |
+| qml | `qmlls` | `.qmlls.ini`, `shell.qml` | `CMakeLists.txt` |
+| lua | `lua-language-server` | `.luarc.json`, `.luarc.jsonc` | |
+| go | `gopls` | `go.work`, `go.mod` | |
+| rust | `rust-analyzer` | `Cargo.toml` (the workspace's, for a member crate), `rust-project.json` | |
+| python | `pylsp` | `pyproject.toml`, `setup.py`, `setup.cfg` | `requirements.txt` |
+| javascript, typescript (and their React kinds) | `deno lsp` | `deno.json`, `deno.jsonc`, `package.json`, `tsconfig.json` | |
+| shellscript | `bash-language-server start` | | |
+| markdown | `marksman server` | `.marksman.toml` | |
+| yaml | `yaml-language-server --stdio` | | |
+| toml | `taplo lsp stdio` | | |
+| cmake | `cmake-language-server` | | `CMakeLists.txt` |
 
-FORMAT (Ctrl+Shift+I, or before each save with `editor.formatOnSave`) asks
-the server first and, when it can't, runs the language's formatter over
-the text: as one undo step, the cursor kept where it was. The text goes
+Some servers get more than their command, whichever command runs them:
+
+- **clangd** finds a `compile_commands.json` in the project folder or its
+  `build/` by itself; one in another folder a level down (`build-debug`,
+  `out`, `cmake-build-*`; the newest of several) is given with
+  `--compile-commands-dir`. A database CMake wrote inside a Nix shell names
+  a compiler that learns its include folders from that shell's
+  environment, which clangd never sees, so every header of a dependency
+  would be "not found": the folders CMake noted in the build folder
+  (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES`) go to clangd in `CPATH`. A
+  build folder made before a dependency was added doesn't know it:
+  configure again. For a project whose flags clangd can only get from
+  inside its shell, run it there: `"cpp": "nix develop -c clangd"` in
+  `editor.servers`. Without a database or a `compile_flags.txt` clangd
+  guesses: the standard headers are found, the project's own may not be.
+- When a header isn't found, the errors that follow from it (unknown
+  types down the whole file) are left out: the missing header's error
+  stays, the count shows the rest as `+19`, the lamp reads LIMITED and
+  the strip says what is missing. clang's "too many errors emitted,
+  stopping now" on line 1 is never shown.
+- **rust-analyzer** from rustup is only there once
+  `rustup component add rust-analyzer` has run for the toolchain in use;
+  until then the lamp reads FAILED and says so. Outside a Cargo project
+  it reads each `.rs` file of the folder on its own: syntax faults,
+  completion and hover with the standard library, no crates and no type
+  errors.
+- **qmlls** is told where the shell itself finds its QML modules (QtQuick,
+  Quickshell, Criticality). In a Quickshell configuration (a folder with a
+  `shell.qml`) the `qs.<folder>` imports resolve too: a tree of `qmldir`
+  files naming the configuration's types is written under
+  `$XDG_CACHE_HOME/criticality/qmlls` as the server starts (start it
+  afresh after adding a file). It runs with `--no-cmake-calls`, so it
+  never builds a project behind your back.
+- **deno** is switched on for every JavaScript and TypeScript file, with
+  or without a `deno.json`.
+
+FORMAT (Ctrl+Shift+I) asks the server first and, when it can't, runs the
+language's formatter over the text: as one undo step, the cursor kept on
+its word and the view on the lines it showed. The text goes
 to the formatter on stdin unless its command has `{temp}` (a temporary
 copy of the text with the file's suffix); `{file}`, `{ext}` and `{dir}` are
-the file's path, suffix and folder. It runs in the file's folder and has
-10 s. `editor.formatters` overrides the table, `""` turns one off:
+the file's path, suffix and folder, and `{edition}` the Rust edition its
+crate's `Cargo.toml` names (2021 without one). It runs in the file's folder and has
+10 s. `editor.formatters` overrides the table, `""` turns one off.
+
+With `editor.formatOnSave` (the ON SAVE key) every save formats first.
+The save never waits more than 4 s for it and never fails for it: a file
+the formatter rejects (a syntax error), a formatter that hangs, or text
+typed while it ran, and the file is written as it is with a short
+"Saved unformatted" note saying why. Read-only files, files too big for
+colours (over 1 MiB) and languages with nothing to format them are saved
+as they are. The table:
 
 | Language | Formatter |
 |---|---|
@@ -2314,9 +2399,9 @@ the file's path, suffix and folder. It runs in the file's folder and has
 | python | `black -q -` |
 | c, cpp | `clang-format --assume-filename={file}` |
 | go | `gofmt` |
-| rust | `rustfmt --emit stdout --edition 2021` |
+| rust | `rustfmt --emit stdout --edition {edition}` |
 | qml | `qmlformat {temp}` |
-| javascript, typescript, json, markdown, css, yaml | `deno fmt --ext={ext} -` |
+| javascript, typescript (and their React kinds), json, jsonc, markdown, css, scss, yaml | `deno fmt --ext={ext} -` |
 | lua | `stylua -` |
 | shellscript | `shfmt` |
 
@@ -2342,6 +2427,115 @@ byte order mark and CRLF line endings kept, through a symlink to the file
 it points to, the mode kept), by writing a copy and moving it over. There
 is no split view, no multi-cursor, and no search across files (the vty is
 there for `rg`).
+
+### Vim keys
+
+With `editor.vim` the text has Vim's modes. It starts in normal mode with
+a block cursor; `i a I A o O s S c` and the rest go to insert mode, with a
+bar cursor, and Escape or Ctrl+[ come back (they never put the editor, the
+window or the bench away). The status strip's left end shows the mode
+(NORMAL, INSERT, REPLACE, VISUAL, V-LINE), what you have typed of a command
+so far (`2d`, `"a`) and `recording @q`; its messages (`"lib.nix" written`,
+`E37: No write since last change`, `search hit BOTTOM`) show beside them.
+A `:`, `/` or `?` line opens over the status strip, with the match count
+as you type a search. What it has, checked key for key against nvim:
+
+- **Motions:** `h j k l`, `w W b B e E ge gE`, `0 ^ $ g_ |`, `+ - _`,
+  `gg G`, `{ }`, `%`, `f t F T ; ,`, `H M L`, `/ ? n N * # g* g#`, marks
+  (`m`, then `'` or `` ` ``), all with counts.
+- **Operators** with a motion, a text object or doubled for lines:
+  `d y c > < = gu gU g~` and `gc` (comment); and `x X s S D C Y r R J gJ
+  ~ p P gp gP`, `Ctrl+A`/`Ctrl+X` on numbers.
+- **Text objects:** `iw aw iW aW`, quotes `i" a" i' a'` and `` i` a` ``,
+  brackets `i( a( ib ab i[ a[ i{ a{ iB aB i< a<`, `it at` (tags) and `ip
+  ap`; `gn gN` for the next match.
+- **Visual mode:** `v` and `V`, `o` to the other end, `gv`, then an
+  operator or `I A r J ~ u U p`, or `:` for the lines.
+- **Registers:** `"a`–`"z` (`"A` appends), `"0` the last yank, `"1`–`"9`
+  deletes, `"_` none, `"+` and `"*` the system clipboard; the unnamed
+  register is not the clipboard. Ctrl+R in insert mode and on the `:`
+  line puts one in.
+- **Undo and repeat:** `u` and Ctrl+R, each normal-mode change one step
+  (a change and what you typed after it are one); `.` repeats the last
+  change, with a new count if given. Macros: `qa`…`q`, `@a`, `@@`, `@:`.
+- **Insert mode:** Ctrl+W and Ctrl+U delete a word or to where typing
+  started, Ctrl+T and Ctrl+D indent and outdent, Ctrl+O one normal-mode
+  command, Ctrl+N and Ctrl+P the completion list (Ctrl+Y takes, Ctrl+E
+  puts it away). Auto-indent is taken back off a line left empty.
+- **Scrolling:** Ctrl+D Ctrl+U Ctrl+F Ctrl+B Ctrl+E Ctrl+Y, `zz zt zb`
+  (`z. z<CR> z-`).
+- **The editor:** `gt gT` (and `3gt`) the tabs, `gd` (or Ctrl+]) the
+  definition, `K` the card for the word, `gl` the faults' card, `]d [d`
+  the next and previous fault, Ctrl+O and Ctrl+I (Tab) back and forward
+  through the jumps (a search, `G`, `%`, a definition), Ctrl+W h / l / j
+  the tree, the text and the vty, `ZZ ZQ`.
+- **`:` commands:** `:w` (`:w name` to save as), `:wa :q :q! :qa :wq :x
+  :wqa`, `:e file` (relative to the project), `:e!`, `:bn :bp :bd`,
+  `:tabe`, `:<line>`, `:s/pat/rep/flags` on any range (`%`, `'<,'>`,
+  `.,+3`, marks; flags `g i I e n &`, a `c` is taken as yes to all), `:&`
+  and `:&&`, `:d :y
+  :j :> :< :sort :norm`, `:noh`, `:set nu wrap ts=4 sw=4 et ic scs hls`
+  (and `no…`, `…?`), `:format`, `:term`, `:tree`, `:reg`, `:marks`. Up
+  and Down on the `:` line go through what you ran before. Patterns are
+  Vim's (`\<word\>`, `\(…\)`, `\v` very magic, `\c`); `ignorecase` and
+  `smartcase` are on.
+
+Ctrl+S and Ctrl+/ still save and comment in normal mode, and the keys Vim
+has no use for (F3, F8, Alt+Left) keep their meaning. Not there: visual
+block mode (Ctrl+V), `:g`, folds in the text, and replace with confirm
+(`c`).
+
+`editor.vimMaps` adds maps, Vim's notation on both sides, the modes
+first: `{ "i jk": "<Esc>", "nv H": "^", "<Space>w": ":w<CR>" }`. A key that
+starts a map waits a second for the rest (then it is typed as itself).
+Maps aren't recursive.
+
+In the tree the keys are a file manager's: `j k` (and counts), `h` shuts
+a folder or goes to its parent, `l`, `o` or Enter opens, `gg G`, Ctrl+D
+Ctrl+U Ctrl+F Ctrl+B, `/` finds a name as you type it (`n N` the next and
+the one before; Enter keeps it, Escape goes back), `a` a new file, `A` a
+new folder, `r` renames, `dd` deletes for good (it asks), `D` trashes,
+`yy x p` copy, cut and paste, `zo zc za` open, shut and flip a folder, `zM`
+shut them all, `-` (or Backspace) the folder above, `R` reads it again, `.`
+the dot files, Space picks rows, `q` or Ctrl+W l back to the text, Ctrl+W
+j the vty. The arrow keys work as always.
+
+### nvim or Vim instead
+
+With `editor.engine` set to `"nvim"`, `"vim"` or a command of your own
+(`"nvim -u ~/.config/nvim/lean.lua"`, `"hx"`), files open in that editor
+instead, with your own config, plugins and keys: a terminal tab (marked
+with a terminal glyph) in the project folder, sized to the page and
+coloured by the shell's terminal palette, beside the tree and the vty.
+
+- **nvim** runs with a socket of its own in `$XDG_RUNTIME_DIR`
+  (`--listen`), and every file opened after the first goes into it
+  (`:drop`, at the line asked for), so there is one tab, as there is one
+  nvim. Its title names the tab and says how many of its buffers are
+  unsaved, which the header, the tree's dots and `editor unsaved` count.
+  Closing the tab asks nvim for its unsaved buffers: with none it quits,
+  with some the editor's question comes up (SAVE writes them all and
+  quits, hold DISCARD quits without). When nvim can't answer (a plugin's
+  prompt is up, or a plain quit is refused, as by a terminal buffer), the
+  editor gives up after a few seconds and nvim's own `:confirm qall` asks
+  in the tab instead. The files nvim has open are the session's, and come
+  back into one nvim at the next start.
+- **Vim** (and `vi`) get a tab a file. Its title says whether it has
+  unsaved edits; closing the tab sends it `:confirm qall`, so Vim asks
+  for itself.
+- **Any other command** gets a tab a file, with `+<line>` and the file's
+  path last on its command line; quit it from inside (its tab's close key
+  says so).
+
+The tab goes when the editor in it quits. Every key is the editor's,
+Escape and Ctrl+W included, but for the editor's few that work from
+anywhere: F4 or Ctrl+` (the vty), Ctrl+Shift+E (the tree), Ctrl+1 (back
+to the text), and Ctrl+Tab / Ctrl+Shift+Tab (Ctrl+PgDn / Ctrl+PgUp) to the
+next and previous tab. A click on the screen gives it the keys; Ctrl+Shift+C
+and Ctrl+Shift+V copy and paste as in the terminal tray. FIND, FORMAT,
+FAULTS and the status strip are the built-in editor's and do nothing for
+these tabs: nvim has its own. An engine that isn't installed (not on
+`PATH`) is said once, and files open in the built-in editor instead.
 
 ## Timer and stopwatch
 

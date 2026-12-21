@@ -22,8 +22,8 @@ import qs.config
 //
 // The bench (modules/editor/EditorBench.qml) is the editor slid out from
 // under the assistant plate's free edge, as wide as the screen leaves it:
-// the slot on that edge, `editor bench` or criticality:editorBench bring
-// it out (with the plate, if that was away). Opening the bench takes the
+// the plate's EDITOR key, the slot on that edge, `editor bench` or
+// criticality:editorBench bring it out (with the plate, if that was away). Opening the bench takes the
 // editor from the window and TAKE in the window takes it back; whichever
 // has it not shows a placard.
 //
@@ -182,6 +182,18 @@ Singleton {
         servers: Config.editor.servers
         formatters: Config.editor.formatters
         fallbackRoot: proc.root
+
+        // a server that did not start, crashed or never answered: said
+        // once, with why; the status strip's lamp starts it again
+        onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1)
+    }
+    // format on save, flipped from the editor's ON SAVE key: kept in
+    // shell.json. "" or why it couldn't be written
+    function toggleFormatOnSave(): string {
+        const why = ShellJson.put("editor.formatOnSave", !Config.editor.formatOnSave);
+        if (why !== "")
+            Toasts.show("Procedures", why, "error", "error", -1);
+        return why;
     }
     Binding {
         target: CodeFiles

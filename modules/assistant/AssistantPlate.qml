@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 import "Highlight.js" as Highlight
 
 // The assistant: a tall plate driven out of the right side of the frame,
@@ -40,10 +41,10 @@ import "Highlight.js" as Highlight
 // (`looking`), which leaves that tab out of its notifications; a clicked
 // one brings its reply into view (bringIn).
 //
-// A slot half way down the free edge (`benchOut`) slides the text editor
-// out from under the plate (the bench: modules/editor/EditorBench.qml,
-// which the window lays beside this); it goes back in when the plate goes
-// away.
+// The EDITOR key beside the tabs, or the slot half way down the free edge
+// (`benchOut`), slides the text editor out from under the plate (the
+// bench: modules/editor/EditorBench.qml, which the window lays beside
+// this); it goes back in when the plate goes away.
 Item {
     id: root
 
@@ -71,6 +72,8 @@ Item {
     // requests; it goes back in when the plate goes away (not when a
     // locked plate only lets go of the keyboard)
     property bool benchOut: false
+    // the bench's key and slot are on the plate (editor.bench)
+    readonly property bool benchOn: Config.editor.enabled && Config.editor.bench
     // border.tools "dark": the pointer is against this edge of the frame
     // (the window says), which wakes the slot
     property bool edgeAwake: false
@@ -277,6 +280,15 @@ Item {
             close(true);
         else
             open(which);
+    }
+
+    // the bench out or back in, by its key or the edge slot alike; back in,
+    // the keys go to the box to type in again (a press on the plate is
+    // asking for it, locked or not)
+    function toggleBench(): void {
+        benchOut = !benchOut;
+        if (!benchOut)
+            engage();
     }
 
     function engage(): void {
@@ -737,9 +749,42 @@ Item {
                 Row {
                     id: tabs
 
+                    // On a narrow plate (or at a big text size) the EDITOR key
+                    // keeps only its glyph (1), and then the tabs lose theirs
+                    // (2), so the tabs' names are read whole for as long as
+                    // they can be.
+                    readonly property real nameRoom: Math.ceil(tabWide.implicitWidth)
+                    readonly property real benchFull: Math.ceil(benchWide.implicitWidth) + Tokens.s(40)
+                    readonly property real benchSmall: Tokens.s(38)
+                    readonly property int tight: {
+                        if (!root.benchOn)
+                            return 0;
+                        const room = w => (width - spacing * 2 - w) / 2 - nameRoom - Tokens.s(8);
+                        return room(benchFull) >= Tokens.s(22) ? 0 : room(benchSmall) >= Tokens.s(22) ? 1 : 2;
+                    }
+
                     y: header.height + Tokens.s(10)
                     width: parent.width
                     spacing: Tokens.s(8)
+
+                    Txt {
+                        id: tabWide
+
+                        visible: false
+                        text: "CLAUDE CODE"
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                        font.weight: Font.Bold
+                    }
+                    Txt {
+                        id: benchWide
+
+                        visible: false
+                        text: "EDITOR"
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                        font.weight: Font.Bold
+                    }
 
                     Repeater {
                         model: [
@@ -761,10 +806,10 @@ Item {
                             required property var modelData
                             readonly property var its: Assistant.channel(modelData.key)
 
-                            width: (tabs.width - tabs.spacing) / 2
+                            width: (tabs.width - tabs.spacing - (benchKey.visible ? benchKey.width + tabs.spacing : 0)) / 2
                             height: Tokens.s(34)
                             text: modelData.name
-                            icon: modelData.icon
+                            icon: tabs.tight > 1 ? "" : modelData.icon
                             iconSize: 14
                             fontSize: Tokens.font.tiny
                             latch: true
@@ -779,6 +824,31 @@ Item {
                                 view.stick = true;
                                 root.engage();
                             }
+                        }
+                    }
+                    // the text editor out from under the plate's free edge
+                    // (the bench), and back: beside the tabs, so it is there
+                    // on either; lit while the bench is out
+                    Key {
+                        id: benchKey
+
+                        objectName: "benchKey"
+                        visible: root.benchOn
+                        width: tabs.tight > 0 ? tabs.benchSmall : Math.max(implicitWidth, tabs.benchFull)
+                        height: Tokens.s(34)
+                        text: tabs.tight > 0 ? "" : "EDITOR"
+                        icon: "edit_note"
+                        iconSize: 16
+                        fontSize: Tokens.font.tiny
+                        latch: true
+                        led: true
+                        lit: root.benchOut
+                        lamp: Colours.coolant
+                        onClicked: root.toggleBench()
+
+                        SetTip {
+                            want: benchKey.hovered && !benchKey.pressed
+                            text: root.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
                         }
                     }
                 }
@@ -1709,12 +1779,15 @@ Item {
                 y: root.gusset + root.bodyHeight / 2 - height / 2
                 height: on ? Tokens.s(72) : 0
                 thickness: Tokens.s(10)
-                on: Config.editor.enabled && Config.editor.bench
+                on: root.benchOn
                 lamp: Colours.coolant
-                // (dark: unlit at rest, as the frame's are)
+                // (dark: lit softly while the plate is out, which is when it
+                // is there at all. Unlit at rest as the frame's own slots
+                // are, it was a strip nobody could find.)
+                awake: true
                 lit: root.benchOut
                 open: root.benchOut
-                onClicked: root.benchOut = !root.benchOut
+                onClicked: root.toggleBench()
             }
         }
     }

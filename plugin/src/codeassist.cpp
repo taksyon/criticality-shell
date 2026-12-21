@@ -76,6 +76,21 @@ CodeAssist::CodeAssist(QObject *parent) : QObject(parent)
         ++m_formatSeq;
         formatExternal(m_formatRevision, m_formatCursor, QStringLiteral("the server did not answer"));
     });
+    m_budgetTimer.setSingleShot(true);
+    connect(&m_budgetTimer, &QTimer::timeout, this, [this] {
+        if (!m_formatting)
+            return;
+        const int ms = m_budgetTimer.interval();
+        if (m_formatId >= 0 && m_client)
+            m_client->cancel(m_formatId);
+        const int job = m_formatJob;
+        m_formatId = -1;
+        m_formatJob = -1;
+        ++m_formatSeq;
+        if (job >= 0)
+            m_formatter.cancel(job);
+        formatDone(false, QStringLiteral("formatting took longer than %1 s").arg(ms / 1000.0), -1);
+    });
     connect(&m_formatter, &Formatter::finished, this,
             [this](int id, bool ok, const QString &output, const QString &error) {
                 if (id != m_formatJob)
@@ -89,6 +104,7 @@ CodeAssist::CodeAssist(QObject *parent) : QObject(parent)
                     formatDone(false, QStringLiteral("the text changed while formatting"), -1);
                     return;
                 }
+                Q_EMIT replacing();
                 const int cursor = m_document->replaceText(output, std::max(0, m_formatCursor));
                 formatDone(true, QString(), m_formatCursor < 0 ? -1 : cursor);
             });
@@ -333,7 +349,34 @@ void CodeAssist::onDiagnostics(const QString &path, const QVariantList &list)
 
 void CodeAssist::setDiagnostics(const QVariantList &list)
 {
-    QVariantList sorted = list;
+    // a compiler that lost its footing: see the top of codeassist.h
+    QVariantList sorted;
+    sorted.reserve(list.size());
+    int hidden = 0;
+    QString why;
+    bool lostHeader = false;
+    for (const QVariant &v : list) {
+        if (v.toMap().value(QStringLiteral("code")).toString() == QLatin1String("pp_file_not_found"))
+            lostHeader = true;
+    }
+    for (const QVariant &v : list) {
+        const QVariantMap d = v.toMap();
+        const QString code = d.value(QStringLiteral("code")).toString();
+        if (code == QLatin1String("fatal_too_many_errors"))
+            continue;
+        if (code == QLatin1String("pp_file_not_found")) {
+            if (why.isEmpty())
+                why = d.value(QStringLiteral("message")).toString().section(u'\n', 0, 0).remove(
+                    QStringLiteral("In included file: "), Qt::CaseInsensitive);
+        } else if (lostHeader && d.value(QStringLiteral("severity")).toInt() == 1
+                   && d.value(QStringLiteral("source")).toString() == QLatin1String("clang")) {
+            ++hidden;
+            continue;
+        }
+        sorted.append(v);
+    }
+    if (hidden == 0)
+        why.clear();
     std::stable_sort(sorted.begin(), sorted.end(), [](const QVariant &a, const QVariant &b) {
         const QVariantMap x = a.toMap(), y = b.toMap();
         const int lx = x.value(QStringLiteral("line")).toInt(), ly = y.value(QStringLiteral("line")).toInt();
@@ -349,8 +392,10 @@ void CodeAssist::setDiagnostics(const QVariantList &list)
         else if (s == 2)
             ++warnings;
     }
-    if (sorted == m_diagnostics)
+    if (sorted == m_diagnostics && hidden == m_hidden && why == m_hiddenWhy)
         return;
+    m_hidden = hidden;
+    m_hiddenWhy = why;
     m_diagnostics = sorted;
     m_errors = errors;
     m_warnings = warnings;
@@ -361,8 +406,10 @@ void CodeAssist::setDiagnostics(const QVariantList &list)
 
 void CodeAssist::clearDiagnostics()
 {
-    if (m_diagnostics.isEmpty())
+    if (m_diagnostics.isEmpty() && m_hidden == 0)
         return;
+    m_hidden = 0;
+    m_hiddenWhy.clear();
     m_diagnostics.clear();
     m_errors = m_warnings = 0;
     if (m_document)
@@ -637,8 +684,9 @@ void CodeAssist::definition(int pos)
                                  : QStringLiteral("range"))
                     .toObject();
             const QJsonObject start = range.value(QStringLiteral("start")).toObject();
-            const QString path = QUrl(uri).toLocalFile();
-            if (path.isEmpty()) {
+            // cleaned: qmlls answers through the qmldir's ../ path
+            const QString path = QDir::cleanPath(QUrl(uri).toLocalFile());
+            if (path.isEmpty() || path == QLatin1String(".")) {
                 Q_EMIT self->notFound();
                 return;
             }
@@ -649,14 +697,27 @@ void CodeAssist::definition(int pos)
 
 // ---- formatting -----------------------------------------------------------
 
-void CodeAssist::format(int cursor)
+bool CodeAssist::formatsUnasked() const
 {
-    if (m_formatting)
+    if (!m_document || !m_document->document())
+        return false;
+    const qint64 limit = m_document->highlightBytes();
+    return limit <= 0 || m_document->document()->characterCount() <= limit;
+}
+
+void CodeAssist::format(int cursor, int budget)
+{
+    if (m_formatting) {
+        if (budget > 0)
+            m_budgetTimer.start(budget);
         return;
+    }
     if (!m_document || m_document->status() != QLatin1String("ready")) {
         Q_EMIT formatted(false, QStringLiteral("nothing to format"), -1);
         return;
     }
+    if (budget > 0)
+        m_budgetTimer.start(budget);
     m_formatting = true;
     Q_EMIT formattingChanged();
     m_formatRevision = m_document->revision();
@@ -703,6 +764,7 @@ void CodeAssist::format(int cursor)
             // as a whole new text, so the cursor stays on its token even
             // when the server replaces everything in one edit
             const QString text = self->applyToText(edits);
+            Q_EMIT self->replacing();
             const int cursor = self->m_document->replaceText(text, std::max(0, self->m_formatCursor));
             self->formatDone(true, QString(), self->m_formatCursor < 0 ? -1 : cursor);
         });
@@ -732,6 +794,7 @@ void CodeAssist::formatExternal(int revision, int cursor, const QString &why)
 void CodeAssist::formatDone(bool ok, const QString &message, int cursor)
 {
     m_formatTimer.stop();
+    m_budgetTimer.stop();
     m_formatting = false;
     m_formatId = -1;
     m_formatJob = -1;

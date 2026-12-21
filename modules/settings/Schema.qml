@@ -930,7 +930,7 @@ QtObject {
                             title: "Procedures",
                             fields: [
                                 sw("editor.enabled", true, "Text editor", "PROCEDURES: a text editor with syntax colours, language servers and formatters, the file tree down its left and a vty along its bottom. From the launcher (:edit), the apparatus rack, Fuel handling's EDIT key or crit-shell ipc call editor."),
-                                ck("editor.bench", true, "Bench slot", "The slot on the assistant plate's free edge that slides the editor out from under it, across the rest of the screen: the bench. Its shortcut and crit-shell ipc call editor bench work without it. The bench needs the assistant: with it off, they open the window."),
+                                ck("editor.bench", true, "Bench key", "The EDITOR key beside the assistant plate's tabs, and the slot on its free edge, that slide the editor out from under it, across the rest of the screen: the bench. Its shortcut and crit-shell ipc call editor bench work without it. The bench needs the assistant: with it off, they open the window."),
                                 tx("editor.directory", "", "Opens on", "The folder it opens on with nothing else to go on. Empty: the home directory. Takes a leading ~.", "home"),
                                 ck("editor.restore", true, "Reopen the last session", "The folder, the open files and where you were in each, and whether the tree and the vty were out."),
                                 ck("editor.recovery", true, "Recovery copies", "Unsaved edits are copied aside two seconds after you stop typing, and offered back when the file is next opened after a crash."),
@@ -955,7 +955,8 @@ QtObject {
                             fields: [
                                 ck("editor.tree", true, "Tree out at first", "The file tree is out when the editor first opens; after that it stays as you left it."),
                                 ck("editor.vty", false, "Vty up at first", "The vty (a shell in the folder) is up when the editor first opens; after that it stays as you left it."),
-                                ck("editor.hidden", false, "Dot files", "Show names starting with a dot in the tree (Ctrl+H there)."),
+                                ck("editor.hidden", true, "Dot files", "Show names starting with a dot in the tree (Ctrl+H there)."),
+                                ck("editor.treeSingleClick", false, "One click opens", "A click in the tree opens the file or the folder. Off, a click picks the row and a double click opens, as in Fuel handling."),
                                 ls("editor.ignore", [".git", "node_modules", "result", ".direnv", "__pycache__"], "Left out of the tree", "Names never shown in the tree, nor read.", {
                                     ordered: false,
                                     hint: "a file or folder name"
@@ -974,7 +975,21 @@ QtObject {
                                     keyLabel: "Language",
                                     valueLabel: "Command"
                                 }),
-                                ck("editor.formatOnSave", false, "Format on save", "Format each file just before it is saved, with its server or formatter.")
+                                ck("editor.formatOnSave", false, "Format on save", "Format each file just before it is saved, with its server or formatter (the editor's ON SAVE key flips this too). A file that can't be formatted is saved as it is.")
+                            ]
+                        },
+                        {
+                            title: "Vim",
+                            fields: [
+                                ck("editor.vim", false, "Vim keys", "Vim's modes in the text: normal, insert, visual and replace, counts, registers, the dot, motions, operators and text objects, searches, marks, macros and : commands (:w :q :e :s :set ...). In the file tree, j k h l, gg G, / n N, dd yy p and the rest. The mode shows under the text."),
+                                f("map", "editor.vimMaps", ({}), "Maps", "Keys that stand for others, in Vim's names: the modes (n normal, i insert, v visual; none is n), a space and the keys typed, to what they do. \"i jk\" to \"<Esc>\" leaves insert mode with jk.", {
+                                    keyLabel: "Modes and keys",
+                                    valueLabel: "Stands for"
+                                }),
+                                f("combo", "editor.engine", "builtin", "Editing with", "builtin: this editor. nvim or vim: your own Neovim or Vim, with your config, plugins and keys, in a terminal tab (nvim takes every file into one, through a socket of its own; vim gets a tab a file); the tree, the vty and the bench work beside it. Or a command of your own, given +line and the file. Without it installed, the built-in editor, with a note.", {
+                                    opts: ["builtin", "nvim", "vim"],
+                                    free: true
+                                })
                             ]
                         }
                     ]

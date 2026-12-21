@@ -17,7 +17,9 @@ class QTimer;
 
 // The text editor's language servers and formatters: which command serves
 // which language, which project folder a file belongs to, and one running
-// server per (command, folder), shared by every buffer in it.
+// server per (command, folder), shared by every buffer in it. Each is
+// started with what it needs in that folder beyond its command
+// (serversetup.h: clangd's compile database and include folders).
 //
 // Built-in tables (commandFor / formatterFor) cover the common servers and
 // formatters; servers and formatters (editor.servers / editor.formatters)
@@ -86,9 +88,11 @@ public:
     Q_INVOKABLE QString formatterFor(const QString &languageId) const;
     // the project folder a file's server runs in
     Q_INVOKABLE QString rootFor(const QString &languageId, const QString &path) const;
-    // for the status strip: {state, command, root, serverName, error}, state
-    // "off" (LSP off), "none" (no server for it), "missing" (not on PATH),
-    // or the client's ("idle" before one is asked for)
+    // for the status strip: {state, command, root, serverName, error, note,
+    // detail}, state "off" (LSP off), "none" (no server for it), "missing"
+    // (not on PATH), or the client's ("idle" before one is asked for). note
+    // is what a running server can't do in this folder (no compile
+    // database, no Cargo.toml), detail what was found for it
     Q_INVOKABLE QVariantMap statusFor(const QString &languageId, const QString &path) const;
     // stops the language's servers and forgets their failures
     Q_INVOKABLE void restart(const QString &languageId);
@@ -108,6 +112,9 @@ Q_SIGNALS:
     void startTimeoutChanged();
     void clientsChanged();
     void revisionChanged();
+    // a server ended in "failed" (it did not start, crashed, or never
+    // answered initialize): once per failure, error a sentence to show
+    void serverFailed(const QString &languageId, const QString &serverName, const QString &error, const QString &root);
 
 private:
     QString keyOf(const QStringList &argv, const QString &root) const;

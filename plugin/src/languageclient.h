@@ -32,8 +32,10 @@
 // framed with Content-Length headers in UTF-8 bytes; positions are UTF-16
 // (the LSP default, a QTextBlock's columns).
 //
-// The server's own requests are answered here, as a client that keeps no
-// settings: workspace/configuration gets a null per item, capability
+// The server's own requests are answered here, as a client that keeps few
+// settings: workspace/configuration gets, per item, what the pool set for
+// its section (setSettings; "deno.enable" is looked up as deno, then
+// enable) or null, capability
 // registration, progress creation and message prompts get null,
 // workspace/applyEdit {applied: false}, workspace/workspaceFolders the root,
 // anything else "method not found". Without these clangd and qmlls stall.
@@ -41,9 +43,15 @@
 // form, $/progress as progress, and window messages of the error kind as
 // warnings in the log.
 //
-// It fails (state "failed", error saying why: not installed, exited 1 before
-// initialize with its last stderr line, no answer to initialize within
-// startTimeout, or stopped on its own later) and never restarts on its own:
+// A command that is one of rustup's stand-ins (rust-analyzer, when rustup
+// is what put it on PATH) is asked about first, `rustup which`: without the
+// component the stand-in only ever ends in "infinite recursion detected",
+// and the failure says what to install instead.
+//
+// It fails (state "failed", error saying why in a sentence the status strip
+// shows: not installed, exited 1 before initialize with its last stderr
+// line, no answer to initialize within startTimeout, or stopped on its own
+// later) and never restarts on its own:
 // LanguagePool::restart() does that when asked. stop() is polite: shutdown,
 // exit, SIGTERM after 2 s, SIGKILL 2 s later, each to the process group.
 // Deleting the client kills the server at once.
@@ -63,6 +71,10 @@ class LanguageClient : public QObject
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     // why it failed, in words ("" otherwise)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
+    // what it can't do in this folder though it runs, and what was found
+    // for it (ServerSetup's, set by the pool)
+    Q_PROPERTY(QString note READ note NOTIFY noteChanged)
+    Q_PROPERTY(QString detail READ detail NOTIFY noteChanged)
     // initialize's serverInfo.name, else the program's name
     Q_PROPERTY(QString serverName READ serverName NOTIFY capabilitiesChanged)
     // what the server is busy with ($/progress), "" when nothing
@@ -95,6 +107,15 @@ public:
     void setStartTimeout(int v);
     QString state() const { return m_state; }
     QString error() const { return m_error; }
+    QString note() const { return m_note; }
+    QString detail() const { return m_detail; }
+    void setNote(const QString &note, const QString &detail);
+    // set over the scrubbed environment, and initialize's
+    // initializationOptions (before start())
+    void setEnvironment(const QHash<QString, QString> &v) { m_environment = v; }
+    void setOptions(const QJsonValue &v) { m_options = v; }
+    // the answers to the server's workspace/configuration, by section
+    void setSettings(const QJsonObject &v) { m_settings = v; }
     QString serverName() const;
     QString progress() const { return m_progressText; }
     QVariantMap capabilities() const { return m_capabilities.toVariantMap(); }
@@ -143,6 +164,7 @@ Q_SIGNALS:
     void languageIdChanged();
     void startTimeoutChanged();
     void stateChanged();
+    void noteChanged();
     void progressChanged();
     void capabilitiesChanged();
     void holdsChanged();
@@ -162,6 +184,8 @@ private:
 
     void setState(const QString &state, const QString &error = QString());
     void fail(const QString &why);
+    void launch(const QString &program);
+    void askRustup(const QString &program, const QString &rustup);
     void send(const QJsonObject &message);
     void sendNow(const QByteArray &body);
     void flushQueue();
@@ -185,6 +209,12 @@ private:
     int m_startTimeout = 30000;
     QString m_state = QStringLiteral("idle");
     QString m_error;
+    QString m_note;
+    QString m_detail;
+    QHash<QString, QString> m_environment;
+    QJsonValue m_options = QJsonValue(QJsonValue::Undefined);
+    QJsonObject m_settings;
+    QProcess *m_preflight = nullptr;
     QJsonObject m_capabilities;
     QString m_serverName;
     QHash<QString, QString> m_progress; // token -> text

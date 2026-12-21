@@ -7,11 +7,16 @@ import qs.services
 import qs.components
 
 // The strip under the text: on the left the fault on the cursor's line (or
-// what is wrong with the file: read only, changed on disk, gone); on the
+// what is wrong with the file: read only, changed on disk, gone; or with
+// its language server: why it failed, or what it can't do here); on the
 // right where the cursor is, the language, the indentation, the line
 // endings and encoding, the language server's lamp, and the faults
-// counted. A click on a failed server's lamp starts it again; on the
-// counts, the fault list.
+// counted. A click on the server's lamp starts a failed or stopped one
+// again, and for any other says what it is doing and where (a toast); a
+// right click starts a running one afresh. On the counts, the fault list.
+// With editor.vim the mode leads on the left (NORMAL, INSERT, VISUAL,
+// V-LINE, REPLACE), with the keys of a command being typed and a q
+// recording, and Vim's messages take the left's text.
 Item {
     id: strip
 
@@ -35,6 +40,47 @@ Item {
         const line = buffer.line;
         const d = buffer.assist.diagnostics.find(x => line >= x.line && line <= x.endLine);
         return d ? (d.severity === 1 ? "✕ " : d.severity === 2 ? "⚠ " : "• ") + d.message.split("\n")[0] : "";
+    }
+    // the server's own trouble, when the cursor's line has none: why it
+    // failed, or the errors left out as the fallout of a missing header
+    // (CodeAssist.hidden) and what would bring the header back
+    readonly property string hiddenLine: {
+        const n = buffer?.assist.hidden ?? 0;
+        if (n === 0)
+            return "";
+        const first = buffer.assist.hiddenWhy + ": " + n + (n === 1 ? " more error follows" : " more errors follow") + " from it and " + (n === 1 ? "is" : "are") + " not shown.";
+        return first + (strip.server?.note ? " " + strip.server.note : "");
+    }
+    readonly property string trouble: {
+        const s = strip.server;
+        if (!s || !Config.editor.lsp)
+            return "";
+        const name = s.serverName || (s.command ?? "").split(" ")[0];
+        if (s.state === "failed")
+            return "✕ " + name + ": " + s.error;
+        if (hiddenLine !== "")
+            return "⚠ " + hiddenLine;
+        return "";
+    }
+    // the lamp's click on a server that runs (or isn't there): what it is,
+    // where, and what it lacks
+    function describe(): void {
+        const s = strip.server;
+        if (!s)
+            return;
+        const name = s.serverName || (s.command ?? "").split(" ")[0] || "server";
+        const lines = [];
+        if (s.state === "missing")
+            lines.push(s.error + ". Install it, or name another server for " + doc.languageId + " in editor.servers.");
+        else
+            lines.push((s.state === "idle" ? "Not started yet" : s.state.charAt(0).toUpperCase() + s.state.slice(1)) + " in " + Procedures.tilde(s.root) + (s.detail ? " (" + s.detail + ")" : "") + ".");
+        if (hiddenLine !== "")
+            lines.push(hiddenLine);
+        else if (s.note)
+            lines.push(s.note + ".");
+        if (s.state === "ready" || s.state === "starting")
+            lines.push("Right-click the lamp to start it afresh.");
+        Toasts.show(name, lines.join("\n"), "dns", s.note || s.state === "missing" ? "warn" : "info", 9000);
     }
     readonly property var flags: {
         if (!doc)
@@ -63,7 +109,9 @@ Item {
     // indentation, the language, the server's lamp. How many go: the
     // fewest that leave the rest room, and the left a little.
     readonly property int shed: {
-        const room = width - Tokens.t(16) - (left.width > 0 ? left.width + Tokens.t(12) : 0) - Tokens.t(16) - Tokens.t(60);
+        // the server's trouble is a sentence: it gets up to 45% of the strip
+        const said = trouble !== "" ? Math.min(width * 0.45, troubleProbe.implicitWidth) : Tokens.t(60);
+        const room = width - Tokens.t(16) - (left.width > 0 ? left.width + Tokens.t(12) : 0) - Tokens.t(16) - said;
         const parts = right.children.filter(c => c.rank !== undefined && c.want);
         for (let n = 0; n < 5; n++) {
             const on = parts.filter(c => c.rank > n);
@@ -79,6 +127,13 @@ Item {
 
         visible: false
         text: "Ag"
+        font.pixelSize: Tokens.font.tiny
+    }
+    Txt {
+        id: troubleProbe
+
+        visible: false
+        text: strip.trouble
         font.pixelSize: Tokens.font.tiny
     }
     Rectangle {
@@ -100,6 +155,9 @@ Item {
         font.pixelSize: Tokens.font.tiny
     }
 
+    // the vim keys' mode and what is being typed
+    readonly property var vim: buffer?.vim ? buffer.vimState : null
+
     Row {
         id: left
 
@@ -107,6 +165,21 @@ Item {
         height: parent.height
         spacing: Tokens.t(10)
 
+        Readout {
+            objectName: "vimMode"
+            visible: !!strip.vim
+            text: strip.vim ? strip.vim.mode : ""
+            font.weight: Font.Bold
+            color: !strip.vim ? Colours.label : strip.vim.mode === "INSERT" ? Colours.uranium : strip.vim.mode === "REPLACE" ? Colours.accent : strip.vim.mode.startsWith("V") ? Colours.peach : Colours.coolant
+        }
+        Txt {
+            objectName: "vimPending"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!strip.vim && (strip.vim.pending !== "" || strip.vim.recording !== "")
+            text: !strip.vim ? "" : [strip.vim.pending, strip.vim.recording].filter(x => x !== "").join("  ")
+            color: Colours.hazard
+            font.pixelSize: Tokens.font.tiny
+        }
         Repeater {
             model: strip.flags
 
@@ -121,14 +194,18 @@ Item {
     }
     Txt {
         anchors.left: left.right
-        anchors.leftMargin: strip.flags.length > 0 ? Tokens.t(12) : 0
+        anchors.leftMargin: left.width > 0 ? Tokens.t(12) : 0
         anchors.right: right.left
         anchors.rightMargin: Tokens.t(16)
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         elide: Text.ElideRight
         font.pixelSize: Tokens.font.tiny
-        text: strip.fault !== "" ? strip.fault : strip.buffer ? Procedures.tilde(strip.buffer.path) : ""
-        color: strip.fault.startsWith("✕") ? Colours.accent : strip.fault.startsWith("⚠") ? Colours.hazard : strip.fault !== "" ? Colours.blue : Colours.label
+        objectName: "say"
+        readonly property string said: strip.vim?.message ?? ""
+        readonly property string say: said !== "" ? said : strip.fault !== "" ? strip.fault : strip.trouble
+
+        text: say !== "" ? say : strip.buffer ? Procedures.tilde(strip.buffer.path) : ""
+        color: said !== "" ? (strip.vim.bad ? Colours.accent : Colours.text) : say.startsWith("✕") ? Colours.accent : say.startsWith("⚠") ? Colours.hazard : say !== "" ? Colours.blue : Colours.label
     }
 
     Row {
@@ -211,7 +288,9 @@ Item {
             id: server
 
             readonly property string state: strip.server?.state ?? "none"
-            readonly property color lamp: state === "ready" ? Colours.coolant : state === "starting" || state === "stopping" ? Colours.hazard : state === "failed" ? Colours.accent : Colours.overlay0
+            // it runs, but errors are being left out for want of headers
+            readonly property bool limited: state === "ready" && strip.hiddenLine !== ""
+            readonly property color lamp: limited ? Colours.hazard : state === "ready" ? Colours.coolant : state === "starting" || state === "stopping" ? Colours.hazard : state === "failed" ? Colours.accent : Colours.overlay0
             readonly property int rank: 5
             readonly property bool want: Config.editor.lsp ? state !== "none" : !!strip.doc
 
@@ -244,7 +323,7 @@ Item {
                         const name = (s.serverName || (s.command ?? "").split(" ")[0] || "server").toUpperCase();
                         switch (s.state) {
                         case "ready":
-                            return name + (strip.progress !== "" ? " · " + strip.progress : " READY");
+                            return name + (strip.progress !== "" ? " · " + strip.progress : server.limited ? " LIMITED" : " READY");
                         case "starting":
                             return name + " STARTING";
                         case "failed":
@@ -261,9 +340,16 @@ Item {
             }
             MouseArea {
                 anchors.fill: parent
-                enabled: server.state === "failed" || server.state === "stopped"
+                enabled: Config.editor.lsp && !!strip.server
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: Procedures.servers.restart(strip.doc.languageId)
+                onClicked: mouse => {
+                    const down = server.state === "failed" || server.state === "stopped";
+                    if (down || (mouse.button === Qt.RightButton && server.state !== "missing" && server.state !== "off"))
+                        Procedures.servers.restart(strip.doc.languageId);
+                    else
+                        strip.describe();
+                }
             }
         }
 
@@ -291,7 +377,7 @@ Item {
                 spacing: Tokens.t(8)
 
                 Readout {
-                    text: "✕ " + (strip.buffer?.assist.errors ?? 0)
+                    text: "✕ " + (strip.buffer?.assist.errors ?? 0) + ((strip.buffer?.assist.hidden ?? 0) > 0 ? " +" + strip.buffer.assist.hidden : "")
                     color: (strip.buffer?.assist.errors ?? 0) > 0 ? Colours.accent : Colours.label
                 }
                 Readout {

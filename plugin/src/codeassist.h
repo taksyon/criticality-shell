@@ -30,13 +30,20 @@
 // highlightBytes are never sent.
 //
 // Its diagnostics are kept sorted by line, counted, and handed to the
-// document, which draws them. complete(), hover() and definition() answer
+// document, which draws them. What a compiler says after it has lost its
+// footing is left out: clang's "too many errors emitted, stopping now"
+// (which it pins to line 1), and, when a header was not found, every other
+// error of the file (they follow from the missing header: unknown types
+// down the whole file). `hidden` counts those and hiddenWhy names the first
+// missing header. complete(), hover() and definition() answer
 // with signals; a newer request of the same kind cancels the older one, and a
 // completion or hover answer that arrives after the text has changed is
 // dropped (stale(kind) says so). format() uses the server when it can format
 // and falls back to the formatter command when it can't or answers with an
 // error (nil without its formatting setting); either way the result goes in
-// as one undo step with the cursor kept on its token.
+// as one undo step with the cursor kept on its token. A format given a
+// budget (the one before a save) is given up when that runs out, whoever
+// was at it: formatted(false, ...) and the text as it was.
 class CodeAssist : public QObject
 {
     Q_OBJECT
@@ -55,6 +62,10 @@ class CodeAssist : public QObject
     Q_PROPERTY(QVariantList diagnostics READ diagnostics NOTIFY diagnosticsChanged)
     Q_PROPERTY(int errors READ errors NOTIFY diagnosticsChanged)
     Q_PROPERTY(int warnings READ warnings NOTIFY diagnosticsChanged)
+    // errors left out as the fallout of a missing header, and that header's
+    // fault ("'QtCore/qprocess.h' file not found"; "" when none are hidden)
+    Q_PROPERTY(int hidden READ hidden NOTIFY diagnosticsChanged)
+    Q_PROPERTY(QString hiddenWhy READ hiddenWhy NOTIFY diagnosticsChanged)
     // there is something to format with: a server that formats, or an
     // installed formatter
     Q_PROPERTY(bool canFormat READ canFormat NOTIFY canFormatChanged)
@@ -76,6 +87,8 @@ public:
     QVariantList diagnostics() const { return m_diagnostics; }
     int errors() const { return m_errors; }
     int warnings() const { return m_warnings; }
+    int hidden() const { return m_hidden; }
+    QString hiddenWhy() const { return m_hiddenWhy; }
     bool canFormat() const;
     bool formatting() const { return m_formatting; }
 
@@ -88,8 +101,12 @@ public:
     // located(path, line, column), or notFound()
     Q_INVOKABLE void definition(int pos);
     // formatted(ok, message, cursor): cursor is where the cursor at
-    // `cursor` went (-1 when nothing changed hands)
-    Q_INVOKABLE void format(int cursor = -1);
+    // `cursor` went (-1 when nothing changed hands). With a budget (ms) it
+    // is given up after that long; one already going takes the budget on
+    Q_INVOKABLE void format(int cursor = -1, int budget = 0);
+    // the text is small enough to format unasked (within the document's
+    // highlightBytes, as for the server)
+    Q_INVOKABLE bool formatsUnasked() const;
     // puts a completion item in at pos (its edit, stretched over what was
     // typed since; else over the word before pos): the new cursor
     Q_INVOKABLE int accept(const QVariantMap &item, int pos);
@@ -114,6 +131,8 @@ Q_SIGNALS:
     void located(const QString &path, int line, int column);
     void notFound();
     void formatted(bool ok, const QString &message, int cursor);
+    // a format's text is about to go in (the view notes where it stands)
+    void replacing();
     // an answer came too late to use ("completion", "hover")
     void stale(const QString &kind);
 
@@ -156,6 +175,8 @@ private:
     QVariantList m_diagnostics;
     int m_errors = 0;
     int m_warnings = 0;
+    int m_hidden = 0;
+    QString m_hiddenWhy;
 
     int m_completeId = -1;
     int m_completeSeq = 0;
@@ -171,4 +192,5 @@ private:
     int m_formatRevision = -1;
     int m_formatCursor = -1;
     QTimer m_formatTimer;
+    QTimer m_budgetTimer;
 };

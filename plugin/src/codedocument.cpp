@@ -1702,6 +1702,35 @@ QVariantMap CodeDocument::applyEdits(const QVariantList &list, int cursor)
     return {{QStringLiteral("cursor"), follow.position()}};
 }
 
+int CodeDocument::replaceRange(int start, int end, const QString &text)
+{
+    if (!m_doc)
+        return start;
+    const int last = m_doc->characterCount() - 1;
+    start = std::clamp(start, 0, last);
+    end = std::clamp(end, start, last);
+    QTextCursor c(m_doc);
+    c.beginEditBlock();
+    c.setPosition(start);
+    c.setPosition(end, QTextCursor::KeepAnchor);
+    if (c.hasSelection())
+        c.removeSelectedText();
+    if (!text.isEmpty())
+        c.insertText(text);
+    c.endEditBlock();
+    return c.position();
+}
+
+int CodeDocument::undoSteps() const
+{
+    return m_doc ? m_doc->availableUndoSteps() : 0;
+}
+
+int CodeDocument::redoSteps() const
+{
+    return m_doc ? m_doc->availableRedoSteps() : 0;
+}
+
 void CodeDocument::applyLines(const QString &newText, int cursor, int *newCursor)
 {
     const QString oldText = text();

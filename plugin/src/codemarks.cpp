@@ -83,6 +83,15 @@ VIEW_SETTER(setTopPadding, m_topPadding)
 VIEW_SETTER(setThickness, m_thickness)
 #undef VIEW_SETTER
 
+void CodeMarks::setHot(int v)
+{
+    if (v == m_hot)
+        return;
+    m_hot = v;
+    Q_EMIT hotChanged();
+    repaint();
+}
+
 void CodeMarks::paintRange(QPainter *p, const QTextBlock &block, int from, int to, bool wave, const QColor &colour,
                            bool pastEnd)
 {
@@ -203,6 +212,11 @@ void CodeMarks::paint(QPainter *p)
                             s = length - 1, e = length;
                         else
                             continue;
+                    }
+                    if (i == m_hot) {
+                        QColor tint = colour;
+                        tint.setAlphaF(0.28f);
+                        paintRange(p, b, s, e, false, tint, false);
                     }
                     paintRange(p, b, s, e, true, colour, false);
                 }

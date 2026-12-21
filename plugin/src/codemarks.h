@@ -40,6 +40,9 @@ class CodeMarks : public LazyPaintedItem
     Q_PROPERTY(qreal topPadding READ topPadding WRITE setTopPadding NOTIFY viewChanged)
     // the wavy line's stroke, px
     Q_PROPERTY(qreal thickness READ thickness WRITE setThickness NOTIFY viewChanged)
+    // the fault under the pointer (its place in the document's diagnostics),
+    // lit: its range tinted in its colour under the wave; -1 for none
+    Q_PROPERTY(int hot READ hot WRITE setHot NOTIFY hotChanged)
 
 public:
     explicit CodeMarks(QQuickItem *parent = nullptr);
@@ -58,10 +61,13 @@ public:
     void setTopPadding(qreal v);
     qreal thickness() const { return m_thickness; }
     void setThickness(qreal v);
+    int hot() const { return m_hot; }
+    void setHot(int v);
 
 Q_SIGNALS:
     void documentChanged();
     void viewChanged();
+    void hotChanged();
 
 private:
     void attach();
@@ -79,5 +85,6 @@ private:
     qreal m_leftPadding = 0;
     qreal m_topPadding = 0;
     qreal m_thickness = 1.5;
+    int m_hot = -1;
     bool m_drawn = false;
 };

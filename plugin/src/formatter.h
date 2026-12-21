@@ -18,6 +18,8 @@ class QTimer;
 //   {file}  the buffer's path (a name hint: clang-format --assume-filename)
 //   {ext}   its suffix ("ts")
 //   {dir}   its folder
+//   {edition}  the Rust edition of its crate (the Cargo.toml above it; 2021
+//           without one), for rustfmt, which reads no Cargo.toml itself
 //   {temp}  a temporary file in $XDG_RUNTIME_DIR with the same suffix,
 //           holding the text (for formatters that can't read stdin); it is
 //           removed when the run ends

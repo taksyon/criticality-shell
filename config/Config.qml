@@ -922,9 +922,9 @@ Singleton {
             property JsonObject editor: JsonObject {
                 // false: no editor at all (window, launcher and rack keys, IPC)
                 property bool enabled: true
-                // the slot on the assistant plate's free edge that slides the
-                // editor out from under it, the bench (its shortcut and IPC
-                // work without it)
+                // the EDITOR key beside the assistant plate's tabs, and the slot
+                // on its free edge, that slide the editor out from under it,
+                // the bench (its shortcut and IPC work without them)
                 property bool bench: true
                 // px of the code, before appearance.fontScale
                 property int fontSize: 13
@@ -947,8 +947,12 @@ Singleton {
                 property bool tree: true
                 property bool vty: false
                 // dot files in the tree, and names left out of it
-                property bool hidden: false
+                property bool hidden: true
                 property list<string> ignore: [".git", "node_modules", "result", ".direnv", "__pycache__"]
+                // a click in the tree opens the file (or the folder); false:
+                // a click picks the row and a double click opens, as in Fuel
+                // handling
+                property bool treeSingleClick: false
                 // the folder it opens on with nothing else to go on; "" is home.
                 // Takes a leading ~
                 property string directory: ""
@@ -960,7 +964,8 @@ Singleton {
                 // {dir} {temp}
                 property var servers: ({})
                 property var formatters: ({})
-                // format each file as it is saved
+                // format each file as it is saved (the editor's ON SAVE key
+                // flips this); a file that can't be formatted is saved as it is
                 property bool formatOnSave: false
                 // text files opened from the file manager and the launcher go
                 // to the editor instead of xdg-open
@@ -969,6 +974,17 @@ Singleton {
                 property bool restore: true
                 // copies of unsaved edits, offered back after a crash
                 property bool recovery: true
+                // Vim's keys: modes, motions, operators, registers, : commands
+                // in the text, and Vim's moves in the file tree
+                property bool vim: false
+                // the vim keys' own maps: "<modes> <keys>" (modes n, i, v;
+                // none is n) to the keys they stand for, in Vim's names:
+                // { "i jk": "<Esc>", "nv H": "^" }
+                property var vimMaps: ({})
+                // what edits the text: "builtin" (this editor), "nvim" or "vim"
+                // (in a terminal in the tab, with your own config), or a
+                // command that takes a file and +line
+                property string engine: "builtin"
             }
 
             // the polkit authentication agent: the plate that asks for a

@@ -206,7 +206,7 @@ one out.
   Claude sets going are listed live; a reply you haven't read yet lights
   the frame orange (NEW MESSAGE) and comes as a notification that opens
   the plate on it; dictation by whisper.cpp; code in
-  replies in syntax colours; past conversations kept. A slot on its edge
+  replies in syntax colours; past conversations kept. Its EDITOR key
   slides the text editor out beside it, across the rest of the screen.
   ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks you can drag.
@@ -235,10 +235,12 @@ one out.
   terminal along the bottom, syntax colours from the scheme, and the
   language servers and formatters you have installed (nil, clangd, qmlls,
   gopls and more): completion, hover, go to definition, faults in the
-  gutter. Unsaved edits survive a restart. In a window of its own, or
+  gutter and on a card under the pointer, format on save. Unsaved edits survive a restart. In a window of its own, or
   slid out from under the assistant plate as a bench as wide as the
   screen leaves (the same editor, moved: its files, undo and shell go
-  with it).
+  with it). Vim's keys if you like (`editor.vim`: modes, counts,
+  registers, `.`, text objects, `:s`, macros, in the tree too), or your
+  own nvim or Vim with your config in its tabs (`editor.engine`).
   ([manual](docs/manual.md#procedures-text-editor))
 - **Mimic panel** (Super+Tab): every workspace with live window thumbnails;
   drag a window to another board to move it.

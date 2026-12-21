@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <csignal>
@@ -204,6 +205,15 @@ void LanguageClient::unhold()
     Q_EMIT holdsChanged();
 }
 
+void LanguageClient::setNote(const QString &note, const QString &detail)
+{
+    if (note == m_note && detail == m_detail)
+        return;
+    m_note = note;
+    m_detail = detail;
+    Q_EMIT noteChanged();
+}
+
 void LanguageClient::setState(const QString &state, const QString &error)
 {
     if (state == m_state && error == m_error)
@@ -255,6 +265,71 @@ void LanguageClient::start()
         return;
     }
 
+    setState(QStringLiteral("starting"));
+    m_startTimer.start(m_startTimeout);
+    // one of rustup's stand-ins: every tool rustup manages is a link to
+    // rustup itself, there whether or not the toolchain has the tool
+    const QFileInfo real(QFileInfo(program).canonicalFilePath());
+    if (real.fileName() == QLatin1String("rustup") && QFileInfo(program).fileName() != QLatin1String("rustup"))
+        askRustup(program, real.absoluteFilePath());
+    else
+        launch(program);
+}
+
+// `rustup which <tool>` in the project folder (the folder's toolchain
+// override counts): the tool's path, or why there is none
+void LanguageClient::askRustup(const QString &program, const QString &rustup)
+{
+    const QString tool = QFileInfo(program).fileName();
+    if (m_preflight) {
+        m_preflight->disconnect(this);
+        m_preflight->deleteLater();
+    }
+    auto *p = new QProcess(this);
+    m_preflight = p;
+    p->setProgram(rustup);
+    p->setArguments({QStringLiteral("which"), tool});
+    p->setProcessEnvironment(criticality::scrubbedEnvironment());
+    p->setWorkingDirectory(!m_root.isEmpty() && QFileInfo(m_root).isDir() ? m_root : QDir::homePath());
+    p->setStandardInputFile(QProcess::nullDevice());
+    criticality::dieWithParent(*p);
+    connect(p, &QProcess::errorOccurred, this, [this, p, program](QProcess::ProcessError e) {
+        if (e != QProcess::FailedToStart || p != m_preflight)
+            return;
+        // rustup itself can't be asked: let the stand-in speak for itself
+        m_preflight = nullptr;
+        p->deleteLater();
+        if (m_state == QLatin1String("starting"))
+            launch(program);
+    });
+    connect(p, &QProcess::finished, this, [this, p, program, tool](int code, QProcess::ExitStatus status) {
+        if (p != m_preflight)
+            return;
+        m_preflight = nullptr;
+        p->deleteLater();
+        if (m_state != QLatin1String("starting"))
+            return;
+        if (status == QProcess::NormalExit && code == 0) {
+            launch(program);
+            return;
+        }
+        // error: unknown binary 'rust-analyzer' in toolchain 'stable-…'
+        const QString said = QString::fromUtf8(p->readAllStandardError());
+        static const QRegularExpression chain(QStringLiteral("toolchain '([^']+)'"));
+        const QString toolchain = chain.match(said).captured(1);
+        if (said.contains(QLatin1String("unknown binary")) || said.contains(QLatin1String("is not installed"))) {
+            fail(QStringLiteral("%1 isn't installed for the Rust toolchain in use%2. Run: rustup component add %1")
+                     .arg(tool, toolchain.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(toolchain)));
+        } else {
+            const QString line = said.trimmed().section(u'\n', 0, 0);
+            fail(QStringLiteral("rustup can't run %1%2").arg(tool, line.isEmpty() ? QString() : QStringLiteral(": ") + line));
+        }
+    });
+    p->start();
+}
+
+void LanguageClient::launch(const QString &program)
+{
     if (m_process) {
         m_process->disconnect(this);
         m_process->deleteLater();
@@ -263,7 +338,10 @@ void LanguageClient::start()
     m_process->setProgram(program);
     m_process->setArguments(m_command.mid(1));
     m_process->setProcessChannelMode(QProcess::SeparateChannels);
-    m_process->setProcessEnvironment(criticality::scrubbedEnvironment());
+    QProcessEnvironment env = criticality::scrubbedEnvironment();
+    for (auto it = m_environment.cbegin(); it != m_environment.cend(); ++it)
+        env.insert(it.key(), it.value());
+    m_process->setProcessEnvironment(env);
     m_process->setWorkingDirectory(!m_root.isEmpty() && QFileInfo(m_root).isDir() ? m_root : QDir::homePath());
     criticality::dieWithParent(*m_process);
     connect(m_process, &QProcess::readyReadStandardOutput, this, &LanguageClient::onReadyRead);
@@ -274,9 +352,6 @@ void LanguageClient::start()
         if (e == QProcess::FailedToStart)
             fail(QStringLiteral("%1 did not start: %2").arg(serverName(), m_process->errorString()));
     });
-
-    setState(QStringLiteral("starting"));
-    m_startTimer.start(m_startTimeout);
     m_process->start();
 }
 
@@ -558,6 +633,9 @@ void LanguageClient::initialize()
         {QStringLiteral("capabilities"), capabilities},
         {QStringLiteral("trace"), QStringLiteral("off")},
     };
+    QJsonObject withOptions = params;
+    if (!m_options.isUndefined())
+        withOptions.insert(QStringLiteral("initializationOptions"), m_options);
     m_initId = ++m_nextId;
     QPointer<LanguageClient> self(this);
     m_replies.insert(m_initId, [self](const QJsonValue &result, const QJsonObject &error) {
@@ -567,7 +645,7 @@ void LanguageClient::initialize()
     const QJsonObject msg{{QStringLiteral("jsonrpc"), QStringLiteral("2.0")},
                           {QStringLiteral("id"), m_initId},
                           {QStringLiteral("method"), QStringLiteral("initialize")},
-                          {QStringLiteral("params"), params}};
+                          {QStringLiteral("params"), withOptions}};
     sendNow(QJsonDocument(msg).toJson(QJsonDocument::Compact));
 }
 
@@ -677,11 +755,19 @@ void LanguageClient::handle(const QJsonObject &message)
 void LanguageClient::handleServerRequest(const QJsonValue &id, const QString &method, const QJsonValue &params)
 {
     if (method == QLatin1String("workspace/configuration")) {
-        // no settings of our own: the server's defaults, item by item
+        // the few settings the pool set for this server, by section; null
+        // (the server's default) for the rest
         QJsonArray out;
         const QJsonArray items = params.toObject().value(QStringLiteral("items")).toArray();
-        for (qsizetype i = 0; i < items.size(); ++i)
-            out.append(nullValue());
+        for (const QJsonValue &item : items) {
+            QJsonValue at = m_settings;
+            const QStringList keys = item.toObject().value(QStringLiteral("section")).toString().split(u'.', Qt::SkipEmptyParts);
+            if (keys.isEmpty())
+                at = nullValue();
+            for (const QString &key : keys)
+                at = at.toObject().value(key);
+            out.append(at.isUndefined() ? nullValue() : at);
+        }
         reply(id, out);
     } else if (method == QLatin1String("client/registerCapability")
                || method == QLatin1String("client/unregisterCapability")

@@ -42,6 +42,9 @@ class CodeGutter : public LazyPaintedItem
     Q_PROPERTY(QColor infoColour READ infoColour WRITE setInfoColour NOTIFY styleChanged)
     // numbers drawn; fault marks show either way
     Q_PROPERTY(bool numbers READ numbers WRITE setNumbers NOTIFY styleChanged)
+    // the line whose fault mark is under the pointer, lit (a ring round the
+    // lamp, the line tinted in its colour); -1 for none
+    Q_PROPERTY(int hotLine READ hotLine WRITE setHotLine NOTIFY hotLineChanged)
 
 public:
     explicit CodeGutter(QQuickItem *parent = nullptr);
@@ -72,6 +75,8 @@ public:
     void setInfoColour(const QColor &c);
     bool numbers() const { return m_numbers; }
     void setNumbers(bool v);
+    int hotLine() const { return m_hotLine; }
+    void setHotLine(int v);
 
     // the line at a y in the gutter (clamped to the document's lines)
     Q_INVOKABLE int lineAt(qreal y) const;
@@ -81,6 +86,7 @@ Q_SIGNALS:
     void contentYChanged();
     void styleChanged();
     void currentLineChanged();
+    void hotLineChanged();
     void lineClicked(int line, int modifiers);
 
 protected:
@@ -107,4 +113,5 @@ private:
     QColor m_warning{0xe0, 0xb0, 0x40};
     QColor m_info{0x50, 0x90, 0xe0};
     bool m_numbers = true;
+    int m_hotLine = -1;
 };

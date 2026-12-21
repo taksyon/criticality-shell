@@ -46,6 +46,9 @@ public:
     Q_INVOKABLE QString languageId(const QString &definitionName) const;
     // every definition's name, sorted (the hidden ones left out)
     Q_INVOKABLE QStringList languages() const;
+    // where a program is on PATH (or the path itself, when it names a file
+    // that can be run); "" when there is none (editor.engine's nvim)
+    Q_INVOKABLE QString which(const QString &program) const;
 
     // shared with CodeDocument
     static QString languageIdFor(const QString &definitionName);
