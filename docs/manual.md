@@ -929,7 +929,9 @@ A laptop's own power-mode key often changes only the firmware's profile
 move half of the power mode and the panel would not show it. The shell
 passes such a change on to the daemon (`battery.followPlatformProfile`), so
 the key and the panel set the same thing, and a toast names the mode
-whenever it changes (`toasts.powerProfile`). The panel lights the mode as
+whenever it changes (`toasts.powerProfile`). When it changes because the
+charger went in or out (TLP switches it), that toast sounds the charger's
+sound instead of its own. The panel lights the mode as
 soon as it is asked for. The daemon gets three tries to take it: after
 that the panel goes back to the mode the daemon has, a toast says so, and
 if it was the key's change the annunciator lights LOAD DISPATCH MISMATCH

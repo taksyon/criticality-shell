@@ -16,7 +16,9 @@ import qs.config
 // the GPU's limits) where it was. This passes the key's change on to the
 // daemon (battery.followPlatformProfile), and raises a toast when the mode
 // changes, whoever changed it (toasts.powerProfile). `shown` is the mode to
-// show: the change as soon as it is asked for.
+// show: the change as soon as it is asked for. When the charger going in
+// or out changes the mode (TLP does), its toast sounds the charger's sound
+// in place of its own.
 Singleton {
     id: root
 
@@ -54,8 +56,22 @@ Singleton {
         answer.restart();
     }
 
+    // when the charger last went in or out, and when a mode was last
+    // picked here: a change since the charger's, and soon after, is its
+    property real chargerAt: 0
+    property real pickedAt: 0
+
+    Connections {
+        target: UPower
+
+        function onOnBatteryChanged(): void {
+            root.chargerAt = Date.now();
+        }
+    }
+
     // a pick from the panel
     function choose(profile: int): void {
+        root.pickedAt = Date.now();
         settle.stop();
         root.send(profile);
     }
@@ -156,6 +172,15 @@ Singleton {
             }
             if (!root.armed || !Config.toasts.powerProfile)
                 return;
+            // the charger's sound, unless it is still ringing from the
+            // charger itself (then the toast's is kept quiet)
+            const since = Date.now() - root.chargerAt;
+            if (Config.toasts.enabled && since < 10000 && root.chargerAt > root.pickedAt && UPower.displayDevice?.isLaptopBattery) {
+                if (since < 800)
+                    Sounds.toastQuietUntil = Date.now() + 200;
+                else
+                    Sounds.over(UPower.onBattery ? "charger-out" : "charger-in");
+            }
             const p = PowerProfiles.profile;
             if (p === PowerProfile.PowerSaver)
                 Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1);
