@@ -2376,7 +2376,7 @@ config, the shell switches the `workspaces` animation off for that one
 switch and puts it back as it was).
 
 Keep the fingers down and carry on sideways to run along the line, a card
-at a time: it rests on each and pulls gently towards it, so a card is easy
+at a time, the way the fingers go (left towards the cards on the left): it rests on each and pulls gently towards it, so a card is easy
 to land on, and stretches a little past either end. Let go and it zooms
 into the card picked, which takes you to that workspace: to stay where
 you were, run back to its card (ON LINE) and let go there. Before the map

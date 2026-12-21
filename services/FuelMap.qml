@@ -17,7 +17,7 @@ import qs.config
 // (touchpad units, right and down positive). The map follows the fingers
 // out of the screen (`rise`, all the way out fuelmap.riseDistance up) and back
 // in; across, they run along the line (fuelmap.swipeDistance a workspace;
-// left for the next, as the three-finger swipe goes). Letting go zooms
+// the way the fingers go: left towards the cards on the left). Letting go zooms
 // into the workspace picked, or, with the fingers brought most of the way
 // back down, into the one you were on, as if nothing had happened: past
 // half way up it goes, under half it stays, and a quick flick decides
@@ -194,7 +194,7 @@ Singleton {
         const m = line.match(/^(\S+)\s+(live|done)\s+(-?[\d.]+)(?:\s+(-?[\d.]+))?/);
         if (!m || !enabled)
             return;
-        const across = -Number(m[3]) / Math.max(20, Config.fuelmap.swipeDistance);
+        const across = Number(m[3]) / Math.max(20, Config.fuelmap.swipeDistance);
         const y = m[4] === undefined ? -riseDistance : Number(m[4]);
         follow(m[1], y);
         const now = Date.now();
