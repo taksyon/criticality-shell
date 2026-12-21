@@ -42,21 +42,17 @@ Singleton {
     property real rise: 1
     readonly property real riseDistance: Math.max(30, Config.fuelmap.riseDistance)
     // three quarters of the way up it springs all the way out and holds
-    // there (`locked`): small movements of the fingers leave it be, and
-    // they come fuelmap.holdDistance back down from their highest (half
-    // the way back to where they began at most) before it lets go. Then it
-    // follows them in again, under half by where they began, so letting go
-    // there still changes nothing.
+    // there (`locked`), whatever the fingers do on their way along the
+    // line, until they are back down within fuelmap.cancelHeight of where
+    // they began: only there does it let go and follow them in (`loose`),
+    // under half, where letting go changes nothing, at half that height
     readonly property real lockAt: 0.75
-    readonly property real holdDistance: Math.max(0, Config.fuelmap.holdDistance)
+    readonly property real cancelHeight: Math.max(2, Math.min(Config.fuelmap.cancelHeight, lockAt * riseDistance / 2))
     property bool locked: false
-    // this gesture's own: its id; the fingers' highest while held; where
-    // the hold let go (0: it hasn't); and whether it has been under lockAt
-    // since (until then it holds again only back up at that highest)
+    // this gesture's own: its id, and whether the hold has let go (until
+    // the fingers are back where they began)
     property string gesture: ""
-    property real peak: 0
-    property real top: 0
-    property bool armed: true
+    property bool loose: false
     // letting go now would go to the card picked (not back to where you
     // were): past half way up, or short of it on a quick flick up, and
     // not on a quick flick down short of the top
@@ -170,7 +166,7 @@ Singleton {
 
     function decide(): bool {
         const v = speed();
-        if (v > flick && (rise < 0.8 || locked))
+        if (v > flick && rise < 0.8)
             return false;
         return rise >= 0.5 || (rise > 0.25 && -v > flick);
     }
@@ -180,32 +176,24 @@ Singleton {
         if (id !== gesture) {
             gesture = id;
             locked = false;
-            armed = true;
-            top = 0;
+            loose = false;
         }
         if (locked) {
-            peak = Math.min(peak, y);
-            if (y - peak <= Math.min(holdDistance, -peak / 2)) {
+            if (y <= -cancelHeight) {
                 rise = 1;
                 return;
             }
             locked = false;
-            armed = false;
-            top = y;
+            loose = true;
         }
-        // let go of, it comes in at the fingers' usual pace, or a little
-        // quicker if that is what it takes to be under half by where they
-        // began
-        const r = Math.max(0, Math.min(1, top < 0 ? 1 - (y - top) / Math.min(riseDistance, -top / 0.55) : -y / riseDistance));
-        if (r < lockAt)
-            armed = true;
-        if (armed ? r >= lockAt : y <= peak) {
+        if (-y >= lockAt * riseDistance) {
             locked = true;
-            peak = y;
             rise = 1;
             return;
         }
-        rise = r;
+        if (y >= 0)
+            loose = false;
+        rise = Math.max(0, Math.min(1, -y / (loose ? cancelHeight : riseDistance)));
     }
 
     function take(text: string): void {
