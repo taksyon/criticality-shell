@@ -68,6 +68,10 @@ class CShape {
         return m_inputFailed;
     }
 
+    // an outline too large to draw (ShapeDecoration.cpp): a warning in the
+    // log, once for a window
+    void warnTooLarge(const PHLWINDOW& w, const char* what, double fw, double fh, double max);
+
     // the focus fade, 0 inactive .. 1 active, for one window; asks for
     // another frame while it runs
     float focusFade(const PHLWINDOW& w);
@@ -109,7 +113,7 @@ class CShape {
         CHyprSignalListener onCommit;
         uint64_t            lastRegion = 0;
 
-        bool                loggedOffset = false;
+        bool                loggedOffset = false, loggedTooLarge = false;
 
         // focus fade
         float   fadeFrom = 0.F, fadeTo = -1.F;

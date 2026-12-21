@@ -291,6 +291,7 @@ namespace CritShape {
     }
 
     void applyCorners(std::vector<Contour>& contours, const CornerMods& mods, double flatness) {
+        constexpr double SPIKE = 170.0 * std::numbers::pi / 180.0; // a turn past this is cut, not rounded
         if (!(mods.convex > 0) && !(mods.concave > 0))
             return;
         for (auto& c : contours) {
@@ -315,22 +316,56 @@ namespace CritShape {
                 }
                 // filled side on the right: a right turn is a convex corner
                 const double AMOUNT = CR > 0 ? mods.convex : mods.concave;
-                const double T      = std::min({AMOUNT, LIN / 2, LOUT / 2});
-                if (!(T > 1e-9)) {
+                const double LIMIT  = std::min(LIN, LOUT) / 2;
+                if (!(AMOUNT > 1e-9)) {
                     out.push_back(V);
                     continue;
                 }
-                const Vec2   P1    = V - DIN * T;
-                const Vec2   P2    = V + DOUT * T;
-                const double ALPHA = std::atan2(CR, DT); // the turn, positive right
-                if (mods.kind == CornerMods::CUT || std::fabs(ALPHA) > 170.0 * std::numbers::pi / 180.0) {
-                    out.push_back(P1);
-                    out.push_back(P2);
+                if (mods.kind == CornerMods::CUT) {
+                    const double T = std::min(AMOUNT, LIMIT);
+                    out.push_back(V - DIN * T);
+                    out.push_back(V + DOUT * T);
                     continue;
                 }
-                // a circle tangent to both edges at P1 and P2: its centre is
-                // on the turn side of the incoming edge
-                const double RHO   = T * std::tan(std::fabs(ALPHA) / 2);
+                // A circle of radius RHO in the corner touches both edges
+                // at T from the vertex. With ALPHA the turn at the vertex
+                // (0 straight on, pi back the way it came; the angle inside
+                // the corner is pi - |ALPHA|), the centre is on the corner's
+                // bisector and the radius to a touching point, that edge
+                // and the bisector make a right triangle with half the
+                // inside angle at the vertex:
+                //   RHO / T = tan((pi - |ALPHA|) / 2) = 1 / tan(|ALPHA| / 2)
+                // so T = RHO tan(|ALPHA| / 2): the radius asked for takes
+                // AMOUNT px of each edge at a right angle, less at a
+                // blunter corner, more at a sharper one. It is the same
+                // for a concave corner, the circle then outside the shape.
+                // tan(|ALPHA| / 2) = sin / (1 + cos) = |CR| / (1 + DT),
+                // which is exactly 1 at a right angle.
+                // A corner that turns nearly all the way back (a spike)
+                // has T run off and the arc shrink to a point: past 170
+                // degrees it is cut across where the arc would have begun
+                // at 170.
+                const double ALPHA = std::atan2(CR, DT); // the turn, positive right
+                if (std::fabs(ALPHA) > SPIKE) {
+                    const double T = std::min(AMOUNT * std::tan(SPIKE / 2), LIMIT);
+                    out.push_back(V - DIN * T);
+                    out.push_back(V + DOUT * T);
+                    continue;
+                }
+                // T is held to half of both edges, so the arcs of two
+                // neighbouring corners end at most at the middle of the
+                // edge between them and never cross; the radius is then
+                // the largest that fits, RHO = T / tan(|ALPHA| / 2).
+                const double TANH = std::fabs(CR) / (1 + DT);
+                const double T    = std::min(AMOUNT * TANH, LIMIT);
+                const double RHO  = T / TANH;
+                if (!(T > 1e-9) || !(RHO > 1e-9)) {
+                    out.push_back(V);
+                    continue;
+                }
+                const Vec2 P1 = V - DIN * T;
+                const Vec2 P2 = V + DOUT * T;
+                // the centre is on the turn side of the incoming edge
                 const Vec2   NRM   = CR > 0 ? Vec2{-DIN.y, DIN.x} : Vec2{DIN.y, -DIN.x};
                 const Vec2   C     = P1 + NRM * RHO;
                 const double A0    = std::atan2(P1.y - C.y, P1.x - C.x);
@@ -426,6 +461,62 @@ namespace CritShape {
                 const auto& B = c.v[(i + 1) % c.v.size()];
                 out.insert(out.end(), {static_cast<float>(A.x), static_cast<float>(A.y), static_cast<float>(B.x), static_cast<float>(B.y)});
             }
+        return out;
+    }
+
+    namespace {
+        void quad(std::vector<float>& out, const Vec2& a, const Vec2& b, const Vec2& c, const Vec2& d) {
+            // a-b-c and c-b-d: the strip a, b, c, d
+            for (const Vec2* p : {&a, &b, &c, &c, &b, &d}) {
+                out.push_back(static_cast<float>(p->x));
+                out.push_back(static_cast<float>(p->y));
+            }
+        }
+
+        // the quad `reach` px round one segment
+        void bandQuad(std::vector<float>& out, const Vec2& p0, const Vec2& p1, double reach) {
+            const double LEN = length(p1 - p0);
+            const Vec2   T   = LEN > 1e-6 ? (p1 - p0) * (reach / LEN) : Vec2{reach, 0.0};
+            const Vec2   N{-T.y, T.x};
+            quad(out, p0 - T - N, p0 - T + N, p1 + T - N, p1 + T + N);
+        }
+
+        size_t usable(const std::vector<float>& segs, size_t n) {
+            return std::min(n, segs.size() / 4);
+        }
+    }
+
+    std::vector<float> outlineCover(const std::vector<float>& segs, size_t n, const Vec2& origin, double reach) {
+        std::vector<float> out;
+        n = usable(segs, n);
+        if (!(reach > 0) || !std::isfinite(reach) || !finite(origin))
+            return out;
+        out.reserve(n * 12);
+        for (size_t i = 0; i < n; ++i)
+            bandQuad(out, Vec2{segs[i * 4], segs[i * 4 + 1]} + origin, Vec2{segs[i * 4 + 2], segs[i * 4 + 3]} + origin, reach);
+        return out;
+    }
+
+    std::vector<float> shadowCover(const std::vector<float>& segs, size_t n, const Vec2& origin, const Vec2& offset, double reach) {
+        if (!finite(offset))
+            return {};
+        std::vector<float> out = outlineCover(segs, n, origin + offset, reach);
+        n                      = usable(segs, n);
+        const double OL        = length(offset);
+        if (out.empty() || !(OL > 1e-6))
+            return out;
+        constexpr double PAD = 1.0, EDGE = 2.0;
+        out.reserve(n * 36);
+        const Vec2 OH = offset * (PAD / OL); // PAD px along the offset
+        for (size_t i = 0; i < n; ++i) {
+            const Vec2   P0  = Vec2{segs[i * 4], segs[i * 4 + 1]} + origin, P1 = Vec2{segs[i * 4 + 2], segs[i * 4 + 3]} + origin;
+            const double LEN = length(P1 - P0);
+            const Vec2   U   = LEN > 1e-6 ? (P1 - P0) * (PAD / LEN) : Vec2{};
+            // the segment's path to where the offset puts it
+            const Vec2 A = P0 - U - OH, B = P1 + U - OH;
+            quad(out, A, B, A + offset + OH * 2, B + offset + OH * 2);
+            bandQuad(out, P0, P1, EDGE);
+        }
         return out;
     }
 

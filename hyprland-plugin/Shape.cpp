@@ -561,6 +561,22 @@ CritShape::SHitShape CShape::hitShape(const PHLWINDOW& w) {
     return h;
 }
 
+// The decorations skip an outline whose picture would be larger than their
+// framebuffer may be (8192 device px a side, or what GL allows). With
+// shaped_rule Hyprland's own border is hidden, so such a window has none:
+// said once for a window (by whichever of the two comes first), not every
+// frame.
+void CShape::warnTooLarge(const PHLWINDOW& w, const char* what, double fw, double fh, double max) {
+    auto* s = find(w);
+    if (!s || s->loggedTooLarge)
+        return;
+    s->loggedTooLarge = true;
+    Log::logger->log(Log::WARN,
+                     std::format("[criticality-scram] shape: {} \"{}\": its {} would take a picture of {}x{} device px, more than {} a side: the border and the shadow are each left out while "
+                                 "theirs is that large (said once for this window)",
+                                 address(w), s->text, what, fw, fh, max));
+}
+
 // Linear over the border animation's duration (Hyprland eases its own with
 // the animation's curve; the difference is a few frames of tint).
 float CShape::focusFade(const PHLWINDOW& w) {

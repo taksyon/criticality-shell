@@ -14,7 +14,12 @@
 // a quad round every segment, as far out as the band reaches, on a cleared
 // target, not one quad over all of it: every fragment loops over every
 // segment, and a fragment far from the outline comes out transparent
-// anyway. Plugin
+// anyway. A shadow with an offset is solid well inside the moved outline;
+// its quads also cover that (CritShape::shadowCover). The program gives the
+// same answer for a px whichever quad it came from, so they may overlap.
+// With a border of no width (thick 0) the decorations don't run mode 0 at
+// all (Hyprland draws no border then); the program itself would leave the
+// antialiased half px of a cut or curve. Plugin
 // shaders reach the driver as given (no #include, no defines.h), so the
 // gradient and OkLab code of Hyprland's border.frag/gradient.glsl is
 // inlined here. Compile only with createProgram(v, f, true, true): with the
@@ -73,14 +78,16 @@
 //   range         float, device px: decoration:shadow:range * scale. <= 0
 //                 draws nothing.
 //   power         float, decoration:shadow:render_power clamped to 1..4.
-//   shadowOff     vec2, logical px: decoration:shadow:offset.
+//   shadowOff     vec2, px of the segments' frame: decoration:shadow:offset
+//                 (times the monitor's scale when the segments are device px).
 //   thick         as above: the shadow starts at the border's outer edge,
 //                 because Hyprland's shadow box is the window with its
 //                 decorations.
 // Shadow alpha at a point = shadowCol.a * ((range - e) / range)^power, e being
 // the device-px distance of (point - shadowOff) outside the outline grown by
-// thick; 0 inside the shape itself. decoration:shadow:scale and :sharp are
-// not followed.
+// thick (so 1 everywhere inside the moved shape); 0 inside the shape itself,
+// as Hyprland's shadow shader leaves the window's box out.
+// decoration:shadow:scale and :sharp are not followed.
 //
 // Cost: every fragment loops over nseg segments (twice for the shadow), one
 // texelFetch each; fine for a band that is re-rendered only on a change,

@@ -7,6 +7,7 @@
 // shape language; ShapeSpec.hpp parses it.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -95,10 +96,16 @@ namespace CritShape {
     Contour reversed(const Contour& c);
 
     // Cuts or rounds every corner: convex ones by mods.convex, concave ones
-    // by mods.concave (px along each edge from the corner). Each corner's
-    // amount is clamped to half of both edges next to it, so neighbouring
-    // corners never cross. Nearly straight corners are left alone. Rounded
-    // ones take arcSteps() segments each.
+    // by mods.concave. A cut takes that many px of each edge from the
+    // corner. A rounded corner is an arc of that radius touching both
+    // edges, whatever the corner's angle: it leaves them at
+    // radius * tan(turn / 2) from the corner (the radius itself at a right
+    // angle, more at a sharper corner). Either way a corner takes at most
+    // half of both edges next to it, so neighbouring corners never cross;
+    // a rounded corner without that much room gets the largest radius that
+    // fits. Nearly straight corners are left alone, a corner turning back
+    // by more than 170 degrees is cut across. Rounded ones take arcSteps()
+    // segments each.
     void applyCorners(std::vector<Contour>& contours, const CornerMods& mods, double flatness = FLATNESS);
 
     // signed area of one contour (positive: filled side on the right, y down)
@@ -124,6 +131,31 @@ namespace CritShape {
     // x0, y0, x1, y1 per segment, every contour in order: the segment
     // texture's texels
     std::vector<float> packSegments(const ShapeGeom& g);
+
+    // What the outline's program has to be run over, as triangles: x, y
+    // pairs, three a triangle, in px of the target the segments are drawn
+    // into. `segs` are packSegments()'s (the first `n` of them), `origin`
+    // is where their 0,0 lies in the target. The triangles overlap; the
+    // program's answer for a px does not depend on which one it came from.
+    //
+    // outlineCover(): a quad round every segment, `reach` px to every side
+    // of it: every point within `reach` of the outline (a border, the debug
+    // line).
+    std::vector<float> outlineCover(const std::vector<float>& segs, size_t n, const Vec2& origin, double reach);
+
+    // shadowCover(): everything the shadow of the shape moved by `offset`
+    // can colour outside the shape itself: all of the moved shape that the
+    // shape does not hide, and `reach` px round the moved outline (the
+    // border's width, the falloff and a margin). Three sets of quads:
+    // round every segment of the moved outline as outlineCover(); over what
+    // every segment passes on its way from the outline to the moved one
+    // (a point of the moved shape outside the shape is on such a path: go
+    // back from it against the offset and the shape's edge is crossed
+    // before the offset is used up), a px wider all round so neighbouring
+    // ones overlap; and 2 px round the outline where it stands, for the
+    // antialiased px on the shape's own edge. With no offset the first set
+    // is all of it. Drawn px outside all of that would come out clear.
+    std::vector<float> shadowCover(const std::vector<float>& segs, size_t n, const Vec2& origin, const Vec2& offset, double reach);
 
     // a copy moved by d (for global coords in get())
     ShapeGeom translated(const ShapeGeom& g, const Vec2& d);

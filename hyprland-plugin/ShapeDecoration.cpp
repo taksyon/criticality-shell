@@ -27,7 +27,14 @@
 // or the shadow reaches, on a cleared framebuffer. The program asks every
 // segment about every fragment, so a full-size quad over a large window
 // would cost its whole area times the segment count each time the outline
-// is drawn again (every frame of a focus fade).
+// is drawn again (every frame of a focus fade). A shadow with an offset is
+// solid between the window and that band too: there the quads are the
+// paths the segments take from the outline to where the offset puts them
+// (CritShape::shadowCover), which is all of the moved shape the window
+// does not hide and little else.
+//
+// No border at border_size 0, as Hyprland (CHyprOpenGLImpl::renderBorder
+// returns at borderSize < 1); the shadow is drawn all the same.
 #include "ShapeDecoration.hpp"
 #include "Shape.hpp"
 #include "globals.hpp"
@@ -148,13 +155,13 @@ namespace {
         const bool DEBUG = r.debug || (g_shapeDebug && g_shapeDebug->value() == 1);
         const bool DRAW  = g_shapeDraw && g_shapeDraw->value() == 1 && !r.nodraw;
         p.range          = std::max<int>(0, *O.range);
+        p.bs             = std::max(0, w->presentation().borderSize());
         if (kind == CShapeDecoration::BORDER)
-            p.mode = DEBUG ? eMode::DEBUG : DRAW ? eMode::BORDER : NONE;
+            p.mode = DEBUG ? eMode::DEBUG : DRAW && p.bs >= 1 ? eMode::BORDER : NONE;
         else if (DRAW && !DEBUG && g_shapeShadow && g_shapeShadow->value() == 1 && *O.shadows == 1 && p.range > 0)
             p.mode = eMode::SHADOW;
         if (p.mode == NONE)
             return p;
-        p.bs                = std::max(0, w->presentation().borderSize());
         p.off               = Vector2D{(*O.offset).x, (*O.offset).y};
         const auto&  B      = r.geom.bounds;
         const double MARGIN = p.mode == eMode::SHADOW ? p.bs + p.range + std::max(std::abs(p.off.x), std::abs(p.off.y)) + 2.0 : p.mode == eMode::BORDER ? p.bs + 2.0 : 2.0;
@@ -446,7 +453,12 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         const double X0 = std::floor(L.x * SCALE) - 2, Y0 = std::floor(L.y * SCALE) - 2;
         const double X1 = std::ceil((L.x + L.w) * SCALE) + 2, Y1 = std::ceil((L.y + L.h) * SCALE) + 2;
         const double FW = X1 - X0, FH = Y1 - Y0;
-        if (FW < 1 || FH < 1 || FW > g_gl.maxFB || FH > g_gl.maxFB || Vector2D{FW, FH} == m_failedSize)
+        if (FW > g_gl.maxFB || FH > g_gl.maxFB) {
+            // nothing of it is drawn at that size; said once a window
+            g_shape.warnTooLarge(W, m_kind == BORDER ? "border" : "shadow", FW, FH, g_gl.maxFB);
+            return;
+        }
+        if (FW < 1 || FH < 1 || Vector2D{FW, FH} == m_failedSize)
             return;
         const CBox DEV{A.x + X0 * k.x, A.y + Y0 * k.y, FW * k.x, FH * k.y};
 
@@ -531,24 +543,19 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 m_segHash = D.hash;
             }
 
-            // the band: a quad round every segment, as far out as anything
-            // is drawn (the shadow's are moved by its offset), in the
-            // framebuffer's 0..1
-            const double         REACH = mode == eMode::SHADOW ? THICK + RANGE * SCALE + 2.0 : mode == eMode::BORDER ? THICK + 2.0 : 3.0;
-            const Vector2D       SHIFT = mode == eMode::SHADOW ? Vector2D{OFF.x * SCALE - X0, OFF.y * SCALE - Y0} : Vector2D{-X0, -Y0};
-            const size_t         NSEG  = std::min<size_t>(SEGS.size() / 4, static_cast<size_t>(std::max(m_nseg, 0)));
+            // what the program is run over, in the framebuffer's 0..1: a
+            // quad round every segment, as far out as anything is drawn;
+            // for a shadow round the moved outline, with what lies between
+            // it and the window (ShapeGeom.hpp)
+            const double REACH  = mode == eMode::SHADOW ? THICK + RANGE * SCALE + 2.0 : mode == eMode::BORDER ? THICK + 2.0 : 3.0;
+            const size_t NSEG   = static_cast<size_t>(std::max(m_nseg, 0));
+            const auto   ORIGIN = CritShape::Vec2{-X0, -Y0};
+            const auto   COVER  = mode == eMode::SHADOW ? CritShape::shadowCover(SEGS, NSEG, ORIGIN, {OFF.x * SCALE, OFF.y * SCALE}, REACH) : CritShape::outlineCover(SEGS, NSEG, ORIGIN, REACH);
             std::vector<GLfloat> verts;
-            verts.reserve(NSEG * 24);
-            for (size_t i = 0; i < NSEG; ++i) {
-                const Vector2D P0{SEGS[i * 4] + SHIFT.x, SEGS[i * 4 + 1] + SHIFT.y}, P1{SEGS[i * 4 + 2] + SHIFT.x, SEGS[i * 4 + 3] + SHIFT.y};
-                const double   LEN = std::hypot(P1.x - P0.x, P1.y - P0.y);
-                const Vector2D T   = LEN > 1e-6 ? Vector2D{(P1.x - P0.x) / LEN * REACH, (P1.y - P0.y) / LEN * REACH} : Vector2D{REACH, 0.0};
-                const Vector2D N{-T.y, T.x};
-                const Vector2D Q[4] = {P0 - T - N, P0 - T + N, P1 + T - N, P1 + T + N};
-                for (const int c : {0, 1, 2, 2, 1, 3}) {
-                    const auto X = static_cast<GLfloat>(Q[c].x / FW), Y = static_cast<GLfloat>(Q[c].y / FH);
-                    verts.insert(verts.end(), {X, Y, X, Y});
-                }
+            verts.reserve(COVER.size() * 2);
+            for (size_t i = 0; i + 1 < COVER.size(); i += 2) {
+                const auto X = static_cast<GLfloat>(COVER[i] / FW), Y = static_cast<GLfloat>(COVER[i + 1] / FH);
+                verts.insert(verts.end(), {X, Y, X, Y});
             }
 
             {

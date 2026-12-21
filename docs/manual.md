@@ -3278,7 +3278,9 @@ hyprctl eval 'error(hl.plugin.shape.status())'   # what has a shape, and why not
 The shape language in short: parts `rect`, `rects:X,Y,W,H;...`,
 `poly:X Y,X Y,...`, `ellipse`, `cross:W,H`, `hole:X,Y,W,H` and `input` (the
 window's own input region, for apps that set one), joined with ` | `, then
-`cut:N`, `round:N` (corners, px), `nodraw` (no border: pass-through only)
+`cut:N` (corners cut `N` px along each edge), `round:N` (corners rounded
+with radius `N`, at any angle: a triangle or a hexagon gets true round
+corners), `nodraw` (no border: pass-through only)
 or `debug` (a thin magenta outline). Sizes take px, `%` of the window, or
 `-N` for "to N from the far edge". The whole grammar, the limits and the
 plugin's options are in `hyprland-plugin/README.md`.
@@ -3287,7 +3289,10 @@ The border is as wide as Hyprland's own and sits where that would: at a
 fractional scale its straight edges land on whole screen pixels, flush
 with the window's picture, wherever the window stands. Ellipses and
 rounded corners are smooth curves at any size, and the pointer follows the
-same curve.
+same curve. With `general:border_size` 0 there is no border, as for any
+window. With Hyprland's shadows on, a shaped window's shadow has its shape:
+solid where the shape, moved by the shadow's offset, would lie, fading
+round it over the shadow's range.
 
 Set from `windows.shapes` ([config](config.md#windows)): shapes on or off
 altogether, the outline, the pointer passing through, the darkroom's
@@ -3304,7 +3309,9 @@ crosses empty corners like anywhere else, but where it is dropped (into
 a group, say) counts the shaped window's whole box, and a
 button held down keeps going to the window it was pressed on. A spec with a
 mistake leaves the window a rectangle; `status()` and Hyprland's log say
-what was wrong. A window drawn with its shape closes without the SCRAM
+what was wrong. A shape larger than 8192 screen pixels a side (about 5100
+px wide at scale 1.6) is drawn without its outline, with a warning in
+Hyprland's log. A window drawn with its shape closes without the SCRAM
 (one that is a rectangle for now, a tiled one say, closes with it). With
 "Floating windows let go" on, the pointer in an empty part of the focused
 window's shape hasn't left it: the window keeps the keyboard until the

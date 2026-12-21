@@ -7,7 +7,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
 #include <numbers>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 using namespace CritShape;
 
@@ -464,6 +469,232 @@ TEST(corner_amount_is_clamped) {
     EXPECT(validate(geom(R)).empty());
 }
 
+// round: on corners that are not right angles. The checker's finding: the
+// radius was worked out as T tan(turn/2) where it is T / tan(turn/2), right
+// only at 90 degrees: a rounded triangle grew hooks outside the window and
+// a hexagon kinks. What a corner should be is worked out here on its own,
+// from the corner's bisector, not the way applyCorners does it.
+namespace {
+    struct SCornerWant {
+        Vec2   v, din, dout, centre;
+        double turn = 0, t = 0, rho = 0; // the turn's size, the tangent length, the radius
+        bool   convex = true, fits = true;
+    };
+    std::vector<SCornerWant> cornersOf(const Contour& c, double convex, double concave) {
+        std::vector<SCornerWant> out;
+        const size_t             N = c.v.size();
+        for (size_t i = 0; i < N; ++i) {
+            const Vec2 &P = c.v[(i + N - 1) % N], &V = c.v[i], &Q = c.v[(i + 1) % N];
+            const double LIN = std::hypot(V.x - P.x, V.y - P.y), LOUT = std::hypot(Q.x - V.x, Q.y - V.y);
+            SCornerWant  w;
+            w.v                = V;
+            w.din              = {(V.x - P.x) / LIN, (V.y - P.y) / LIN};
+            w.dout             = {(Q.x - V.x) / LOUT, (Q.y - V.y) / LOUT};
+            const double CR    = w.din.x * w.dout.y - w.din.y * w.dout.x;
+            w.convex           = CR > 0;
+            w.turn             = std::acos(std::clamp(w.din.x * w.dout.x + w.din.y * w.dout.y, -1.0, 1.0));
+            const double INNER = std::numbers::pi - w.turn; // the angle inside the corner
+            const double R     = w.convex ? convex : concave;
+            // a circle of radius R in a wedge of angle INNER touches its
+            // sides R / tan(INNER / 2) from the tip
+            const double WANT = R / std::tan(INNER / 2);
+            w.t               = std::min({WANT, LIN / 2, LOUT / 2});
+            w.fits            = w.t == WANT;
+            w.rho             = w.t * std::tan(INNER / 2);
+            // and its centre is rho / sin(INNER / 2) along the bisector of
+            // the two edges as they leave the corner
+            Vec2         b  = {w.dout.x - w.din.x, w.dout.y - w.din.y};
+            const double BL = std::hypot(b.x, b.y);
+            w.centre        = {V.x + b.x / BL * w.rho / std::sin(INNER / 2), V.y + b.y / BL * w.rho / std::sin(INNER / 2)};
+            out.push_back(w);
+        }
+        return out;
+    }
+
+    struct SRounded {
+        int corners = 0, fitting = 0;
+    };
+    // rounds `pts` and checks every corner against cornersOf(): inside the
+    // unrounded bounds, each arc on its circle, touching both edges where
+    // it should, the radius the one asked for wherever it fits, no kink
+    SRounded checkRounded(const std::vector<Vec2>& pts, double convex, double concave, double flat = FLATNESS) {
+        SRounded res;
+        Contour  orig;
+        EXPECT(polygonContour(pts, orig));
+        const auto        B0 = geom({orig}).bounds;
+        std::vector<Contour> cs{orig};
+        applyCorners(cs, {.convex = convex, .concave = concave, .kind = CornerMods::ROUND}, flat);
+        EXPECT(cs.size() == 1);
+        const auto& R = cs[0].v;
+        const auto  G = geom(cs);
+        EXPECT(validate(G).empty());
+        // inside the unrounded bounds
+        EXPECT(G.bounds.x >= B0.x - 1e-9 && G.bounds.y >= B0.y - 1e-9);
+        EXPECT(G.bounds.x + G.bounds.w <= B0.x + B0.w + 1e-9 && G.bounds.y + G.bounds.h <= B0.y + B0.h + 1e-9);
+        // rounding convex corners only takes away: every point of it is in
+        // (or on) the polygon it was
+        if (!(concave > 0))
+            for (const auto& p : R)
+                EXPECT(signedDistance(geom({orig}), p) <= 1e-9);
+        // and it stays the same way round, with less area for a convex
+        // polygon's corners gone
+        EXPECT(area(cs[0]) > 0);
+
+        double maxStep = 0;
+        bool   every   = true; // every corner is rounded
+        for (const auto& w : cornersOf(orig, convex, concave)) {
+            if (!(w.rho > 1e-9)) {
+                every = false;
+                continue;
+            }
+            ++res.corners;
+            res.fitting += w.fits ? 1 : 0;
+            if (w.fits)
+                EXPECT_NEAR(w.rho, w.convex ? convex : concave, 1e-9);
+            else
+                EXPECT(w.rho < (w.convex ? convex : concave));
+            const Vec2 P1{w.v.x - w.din.x * w.t, w.v.y - w.din.y * w.t}, P2{w.v.x + w.dout.x * w.t, w.v.y + w.dout.y * w.t};
+            // tangent: the radius to each touching point is square to its edge
+            EXPECT_NEAR((P1.x - w.centre.x) * w.din.x + (P1.y - w.centre.y) * w.din.y, 0, 1e-9);
+            EXPECT_NEAR((P2.x - w.centre.x) * w.dout.x + (P2.y - w.centre.y) * w.dout.y, 0, 1e-9);
+            EXPECT_NEAR(std::hypot(P1.x - w.centre.x, P1.y - w.centre.y), w.rho, 1e-9);
+            // the rounded outline has both touching points, and between
+            // them only points of that circle
+            const auto find = [&](const Vec2& p) {
+                for (size_t i = 0; i < R.size(); ++i)
+                    if (std::hypot(R[i].x - p.x, R[i].y - p.y) < 1e-7)
+                        return static_cast<long>(i);
+                return -1L;
+            };
+            const long I1 = find(P1), I2 = find(P2);
+            EXPECT(I1 >= 0 && I2 >= 0);
+            if (I1 < 0 || I2 < 0)
+                continue;
+            const size_t STEPS = (static_cast<size_t>(I2) + R.size() - static_cast<size_t>(I1)) % R.size();
+            EXPECT(STEPS >= 2 && STEPS <= static_cast<size_t>(CORNER_MAX_STEPS));
+            maxStep = std::max(maxStep, w.turn / static_cast<double>(STEPS));
+            for (size_t k = 0; k <= STEPS; ++k) {
+                const Vec2& A = R[(static_cast<size_t>(I1) + k) % R.size()];
+                EXPECT_NEAR(std::hypot(A.x - w.centre.x, A.y - w.centre.y), w.rho, 1e-7);
+                if (k == STEPS)
+                    break;
+                // each chord within the flatness of the circle
+                const Vec2& Bn = R[(static_cast<size_t>(I1) + k + 1) % R.size()];
+                EXPECT(w.rho - std::hypot((A.x + Bn.x) / 2 - w.centre.x, (A.y + Bn.y) / 2 - w.centre.y) <= flat + 1e-9);
+            }
+        }
+        // no kink: nowhere does the outline turn by more than one step of
+        // an arc (where an arc leaves its edge it turns by half a step)
+        for (size_t i = 0; every && i < R.size(); ++i) {
+            const Vec2 &A = R[(i + R.size() - 1) % R.size()], &V = R[i], &C = R[(i + 1) % R.size()];
+            const double T = std::fabs(std::atan2((V.x - A.x) * (C.y - V.y) - (V.y - A.y) * (C.x - V.x), (V.x - A.x) * (C.x - V.x) + (V.y - A.y) * (C.y - V.y)));
+            EXPECT(T <= maxStep + 1e-6);
+        }
+        return res;
+    }
+}
+
+TEST(round_triangle_stays_inside_and_touches_its_edges) {
+    // the checker's case: poly:50% 0,100% 100%,0 100% round:30 at 400x300
+    // had bounds -26,5 419x357
+    const auto R = checkRounded({{200, 0}, {400, 300}, {0, 300}}, 30, 0);
+    EXPECT(R.corners == 3 && R.fitting == 3);
+    for (const double FLAT : {0.25 / 1.6, 0.125})
+        checkRounded({{200, 0}, {400, 300}, {0, 300}}, 30, 0, FLAT);
+    // a right triangle, its corners 90, 53.1 and 36.9 degrees
+    EXPECT(checkRounded({{0, 0}, {300, 0}, {0, 400}}, 25, 0).fitting == 3);
+}
+
+TEST(round_hexagon_has_no_kinks) {
+    const auto R = checkRounded({{100, 0}, {300, 0}, {400, 150}, {300, 300}, {100, 300}, {0, 150}}, 20, 0);
+    EXPECT(R.corners == 6 && R.fitting == 6);
+    // a regular one, radius 40: each corner turns 60 degrees and takes
+    // 40 tan(30) = 23.09 px of its edges
+    std::vector<Vec2> reg;
+    for (int k = 0; k < 6; ++k)
+        reg.push_back({200 + 150 * std::cos(k * std::numbers::pi / 3), 150 + 150 * std::sin(k * std::numbers::pi / 3)});
+    EXPECT(checkRounded(reg, 40, 0).fitting == 6);
+    Contour c;
+    EXPECT(polygonContour(reg, c));
+    std::vector<Contour> cs{c};
+    applyCorners(cs, {.convex = 40, .concave = 0, .kind = CornerMods::ROUND});
+    // the corner at (350,150): its arc starts 23.09 px back along the edge
+    // from (275, 20.1), and its middle is 40 / cos(30) - 40 inside the tip
+    const auto G = geom(cs);
+    // (the arc is chords: its outermost vertex is within the flatness of that)
+    const double TIP = 350 - (40 / std::cos(std::numbers::pi / 6) - 40);
+    EXPECT(G.bounds.x + G.bounds.w <= TIP + 1e-9 && G.bounds.x + G.bounds.w >= TIP - FLATNESS);
+}
+
+TEST(round_arrow_and_concave_polygons) {
+    // poly:0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70% at 400x300:
+    // two concave corners where the head meets the shaft
+    const std::vector<Vec2> ARROW{{0, 90}, {240, 90}, {240, 0}, {400, 150}, {240, 300}, {240, 210}, {0, 210}};
+    const auto              A = checkRounded(ARROW, 16, 16);
+    EXPECT(A.corners == 7 && A.fitting == 7);
+    EXPECT(checkRounded(ARROW, 16, 0).corners == 5);
+    EXPECT(checkRounded(ARROW, 0, 16).corners == 2);
+    // a chevron: reflex corners of other angles than 90
+    const std::vector<Vec2> CHEVRON{{0, 0}, {200, 80}, {400, 0}, {300, 300}, {200, 160}, {100, 300}};
+    const auto              C = checkRounded(CHEVRON, 12, 12);
+    EXPECT(C.corners == 6 && C.fitting == 6);
+    checkRounded(CHEVRON, 12, 30);
+    checkRounded(CHEVRON, 12, 0, 0.125);
+}
+
+TEST(round_radius_is_limited_to_what_fits) {
+    // more than fits: every corner takes half of its shorter edge and the
+    // largest radius that leaves; still inside, still tangent
+    const auto T = checkRounded({{200, 0}, {400, 300}, {0, 300}}, 500, 0);
+    EXPECT(T.corners == 3 && T.fitting == 0);
+    const auto H = checkRounded({{100, 0}, {300, 0}, {400, 150}, {300, 300}, {100, 300}, {0, 150}}, 1000, 0);
+    EXPECT(H.corners == 6 && H.fitting == 0);
+    // fits at the blunt corners, not at the sharp one (an 18.4 degree tip
+    // would need 60 / tan(9.2) = 370 px of its edges, and has 300)
+    const auto K = checkRounded({{0, 0}, {600, 0}, {600, 200}}, 60, 0);
+    EXPECT(K.corners == 3 && K.fitting == 2);
+    checkRounded({{0, 90}, {240, 90}, {240, 0}, {400, 150}, {240, 300}, {240, 210}, {0, 210}}, 200, 200);
+}
+
+TEST(round_spike_is_cut_across) {
+    // a tip of 5 degrees turns by 175: no room for an arc, cut across at
+    // the same place an arc would start at 170 degrees; nothing outside
+    Contour c;
+    EXPECT(polygonContour({{0, 0}, {400, 0}, {400, 300}, {200, 300}, {180, 20}, {160, 300}, {0, 300}}, c));
+    const auto           B0 = geom({c}).bounds;
+    std::vector<Contour> cs{c};
+    applyCorners(cs, {.convex = 10, .concave = 10, .kind = CornerMods::ROUND});
+    const auto G = geom(cs);
+    EXPECT(validate(G).empty());
+    EXPECT(G.bounds.x >= B0.x - 1e-9 && G.bounds.y >= B0.y - 1e-9 && G.bounds.x + G.bounds.w <= B0.x + B0.w + 1e-9 && G.bounds.y + G.bounds.h <= B0.y + B0.h + 1e-9);
+    for (const auto& p : cs[0].v)
+        EXPECT(std::isfinite(p.x) && std::isfinite(p.y));
+    // the notch's tip (a concave corner turning 171.8 degrees) is gone
+    EXPECT(signedDistance(G, {180, 20}) < -1);
+    // a corner that turns all the way back (zero width) does not divide by nothing
+    Contour z;
+    z.v = {{0, 0}, {100, 0}, {100, 100}, {50, 100}, {50, 50}, {50, 100}, {0, 100}};
+    std::vector<Contour> zs{z};
+    applyCorners(zs, {.convex = 10, .concave = 10, .kind = CornerMods::ROUND});
+    for (const auto& p : zs[0].v)
+        EXPECT(std::isfinite(p.x) && std::isfinite(p.y));
+}
+
+TEST(round_at_right_angles_is_what_it_was) {
+    // a rect's corners: the radius is the px taken of each edge, exactly
+    auto C = rectsToContours({{0, 0, 400, 300}});
+    applyCorners(C, {.convex = 30, .concave = 0, .kind = CornerMods::ROUND});
+    bool tl = false, tr = false;
+    for (const auto& p : C[0].v) {
+        tl = tl || (p.x == 30 && p.y == 0);
+        tr = tr || (p.x == 370 && p.y == 0);
+    }
+    EXPECT(tl && tr);
+    EXPECT(checkRounded({{0, 0}, {400, 0}, {400, 300}, {0, 300}}, 30, 0).fitting == 4);
+    // an L with both kinds of corner
+    EXPECT(checkRounded({{0, 0}, {400, 0}, {400, 48}, {240, 48}, {240, 300}, {0, 300}}, 10, 10).fitting == 6);
+}
+
 TEST(polygon) {
     Contour c;
     // counter-clockwise on screen: turned round
@@ -522,6 +753,171 @@ TEST(pack_segments) {
         chained        = P[i * 4 + 2] == P[N * 4] && P[i * 4 + 3] == P[N * 4 + 1];
     }
     EXPECT(chained);
+}
+
+// What the decorations run the outline's program over. The checker's
+// finding: with only a band round the moved outline, a shadow whose offset
+// is larger than the band left the solid middle of the shadow undrawn (a
+// hollow ring). The cover has to hold every px the program would colour:
+// outside the shape (or on its antialiased edge) and within the border and
+// the falloff of the shape moved by the offset.
+namespace {
+    // which of five points of every px (its centre and a sixteenth of a px
+    // to each side) lie in some triangle: a px counts as covered only with
+    // all five, so it is inside the triangles' union and not on its rim,
+    // where the rasteriser's fill rule decides
+    struct SCoverage {
+        int                  w = 0, h = 0;
+        std::vector<uint8_t> bits;
+        double               area = 0;
+
+        SCoverage(const std::vector<float>& tris, int w_, int h_) : w(w_), h(h_), bits(static_cast<size_t>(w_) * h_, 0) {
+            constexpr double D        = 1.0 / 16;
+            constexpr double SX[5]    = {0, D, -D, 0, 0};
+            constexpr double SY[5]    = {0, 0, 0, D, -D};
+            for (size_t i = 0; i + 5 < tris.size(); i += 6) {
+                const double X[3] = {tris[i], tris[i + 2], tris[i + 4]}, Y[3] = {tris[i + 1], tris[i + 3], tris[i + 5]};
+                const double AREA = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+                area += std::fabs(AREA) / 2;
+                if (std::fabs(AREA) < 1e-12)
+                    continue;
+                const int X0 = std::max(0, static_cast<int>(std::floor(std::min({X[0], X[1], X[2]}))) - 1), X1 = std::min(w - 1, static_cast<int>(std::ceil(std::max({X[0], X[1], X[2]}))) + 1);
+                const int Y0 = std::max(0, static_cast<int>(std::floor(std::min({Y[0], Y[1], Y[2]}))) - 1), Y1 = std::min(h - 1, static_cast<int>(std::ceil(std::max({Y[0], Y[1], Y[2]}))) + 1);
+                for (int y = Y0; y <= Y1; ++y)
+                    for (int x = X0; x <= X1; ++x)
+                        for (int k = 0; k < 5; ++k) {
+                            const double PX = x + 0.5 + SX[k], PY = y + 0.5 + SY[k];
+                            bool         in = true;
+                            for (int e = 0; e < 3 && in; ++e) {
+                                const int    F = (e + 1) % 3;
+                                const double C = ((X[F] - X[e]) * (PY - Y[e]) - (Y[F] - Y[e]) * (PX - X[e])) * (AREA > 0 ? 1 : -1);
+                                in             = C >= 0;
+                            }
+                            if (in)
+                                bits[static_cast<size_t>(y) * w + x] |= static_cast<uint8_t>(1U << k);
+                        }
+            }
+        }
+        bool covered(int x, int y) const {
+            return bits[static_cast<size_t>(y) * w + x] == 31;
+        }
+    };
+
+    struct SCoverResult {
+        int    needed = 0, missed = 0, solid = 0;
+        double area = 0;
+    };
+    // `cover`: the triangles for (segments, origin, offset, reach)
+    template <typename F>
+    SCoverResult coverCase(const ShapeGeom& g, const Vec2& off, double thick, double range, F&& cover) {
+        SCoverResult       r;
+        const double       REACH  = thick + range + 2;
+        const double       MARGIN = std::ceil(thick + range + std::max(std::fabs(off.x), std::fabs(off.y))) + 4;
+        const Vec2         ORIGIN{MARGIN - std::floor(g.bounds.x), MARGIN - std::floor(g.bounds.y)};
+        const int          W = static_cast<int>(std::ceil(g.bounds.w + 2 * MARGIN)) + 1, H = static_cast<int>(std::ceil(g.bounds.h + 2 * MARGIN)) + 1;
+        const auto         SEGS = packSegments(g);
+        const auto         TRIS = cover(SEGS, SEGS.size() / 4, ORIGIN, off, REACH);
+        for (const float V : TRIS)
+            EXPECT(std::isfinite(V));
+        EXPECT(TRIS.size() % 6 == 0);
+        const SCoverage C{TRIS, W, H};
+        r.area = C.area;
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                // as the program: the fragment's centre in the segments' frame
+                const Vec2   P{x + 0.5 - ORIGIN.x, y + 0.5 - ORIGIN.y};
+                const double OWN = signedDistance(g, P);
+                if (!(OWN > -0.5))
+                    continue; // the shape itself: cut out of its shadow
+                const double E = signedDistance(g, {P.x - off.x, P.y - off.y}) - thick;
+                if (!(E < range))
+                    continue;
+                ++r.needed;
+                r.solid += E <= 0 ? 1 : 0;
+                r.missed += C.covered(x, y) ? 0 : 1;
+            }
+        return r;
+    }
+
+    std::vector<std::pair<const char*, ShapeGeom>> coverShapes() {
+        std::vector<std::pair<const char*, ShapeGeom>> out;
+        const auto corners = [](std::vector<Contour> c, double a, double b, CornerMods::eKind k) {
+            applyCorners(c, {.convex = a, .concave = b, .kind = k}, FLATNESS / 1.6);
+            return c;
+        };
+        out.push_back({"rect", geom(rectsToContours({{0, 0, 90, 60}}))});
+        out.push_back({"cut", geom(corners(rectsToContours({{0, 0, 90, 60}}), 14, 0, CornerMods::CUT))});
+        out.push_back({"cross", geom(corners(rectsToContours({{30, 0, 30, 60}, {0, 20, 90, 20}}), 6, 0, CornerMods::CUT))});
+        out.push_back({"round", geom(corners(rectsToContours({{0, 0, 90, 26}, {0, 26, 40, 34}}), 9, 7, CornerMods::ROUND))});
+        out.push_back({"hole", geom(rectsToContours({{0, 0, 90, 60}}, {{25, 18, 40, 24}}))});
+        Contour e;
+        EXPECT(ellipseContour({0, 0, 90, 60}, e, FLATNESS / 1.6));
+        out.push_back({"ellipse", geom({e})});
+        Contour t;
+        EXPECT(polygonContour({{45, 0}, {90, 60}, {0, 60}}, t));
+        out.push_back({"triangle", geom(corners({t}, 8, 0, CornerMods::ROUND))});
+        // as the decorations have it: on a monitor's px grid, at a place
+        // between two device px
+        out.push_back({"cut@1.6", toDevice(geom(corners(rectsToContours({{0, 0, 57, 39}}), 14, 0, CornerMods::CUT)), {.scale = 1.6, .pos = {101, 103}, .size = {57, 39}})});
+        return out;
+    }
+}
+
+TEST(shadow_cover_holds_everything_the_shadow_colours) {
+    struct SCase {
+        Vec2   off;
+        double thick, range;
+    };
+    // the suite's offsets at scale 1.6 and 1.0, along an edge, tiny, and
+    // further than the shape is wide; borders of 0, 3 and 5 px; falloffs
+    // from 1 px to 32
+    const SCase CASES[] = {
+        {{0, 0}, 5, 6.4},      {{48, 48}, 5, 6.4},  {{48, 48}, 0, 32},   {{-19.2, 32}, 5, 32}, {{-19.2, 32}, 0, 6.4}, {{30, 30}, 3, 4}, {{-12, 20}, 3, 20},
+        {{30, 0}, 0, 1},       {{0, -20}, 3, 4},    {{7.5, 0.3}, 0, 1},  {{0.4, -0.2}, 5, 3},  {{140, 85}, 2, 3},     {{-33, -33}, 0, 2},
+    };
+    for (const auto& [name, g] : coverShapes()) {
+        EXPECT(validate(g).empty());
+        for (const auto& c : CASES) {
+            const auto R = coverCase(g, c.off, c.thick, c.range, shadowCover);
+            EXPECT(R.needed > 0);
+            if (R.missed)
+                std::fprintf(stderr, "  %s offset %g,%g thick %g range %g: %d of %d px not covered\n", name, c.off.x, c.off.y, c.thick, c.range, R.missed, R.needed);
+            EXPECT(R.missed == 0);
+        }
+    }
+}
+
+TEST(shadow_cover_band_alone_was_hollow) {
+    // what was drawn before: only the band round the moved outline. With
+    // the offset past the band's reach it leaves the middle out; without
+    // an offset, or one inside the reach, it is enough.
+    const auto band = [](const std::vector<float>& segs, size_t n, const Vec2& origin, const Vec2& off, double reach) { return outlineCover(segs, n, {origin.x + off.x, origin.y + off.y}, reach); };
+    for (const auto& [name, g] : coverShapes()) {
+        // (a shape of thin parts, the cross or the frame round a hole,
+        // has no middle further from its edge than the band reaches)
+        const auto HOLLOW = coverCase(g, {48, 48}, 5, 6.4, band);
+        const bool THIN   = std::string_view{name} == "cross" || std::string_view{name} == "hole" || std::string_view{name} == "round";
+        if (HOLLOW.missed == 0 && !THIN)
+            std::fprintf(stderr, "  %s: the band alone covered it\n", name);
+        EXPECT(THIN || HOLLOW.missed > 0);
+        EXPECT(coverCase(g, {0, 0}, 5, 6.4, band).missed == 0);
+        EXPECT(coverCase(g, {48, 48}, 5, 6.4, shadowCover).missed == 0);
+        // and wider bands instead (reach + the offset's length), which
+        // would also do, run the program over far more px than the paths do
+        const auto WIDE  = coverCase(g, {48, 48}, 5, 6.4 + std::hypot(48, 48), band);
+        const auto PATHS = coverCase(g, {48, 48}, 5, 6.4, shadowCover);
+        EXPECT(PATHS.area < WIDE.area / 2);
+    }
+    // no offset: the band and nothing else
+    const auto G    = geom(rectsToContours({{0, 0, 90, 60}}));
+    const auto SEGS = packSegments(G);
+    EXPECT(shadowCover(SEGS, 4, {10, 10}, {0, 0}, 9) == outlineCover(SEGS, 4, {10, 10}, 9));
+    EXPECT(shadowCover(SEGS, 4, {10, 10}, {5, 0}, 9).size() == 3 * outlineCover(SEGS, 4, {10, 10}, 9).size());
+    // bad input: nothing, not garbage
+    EXPECT(outlineCover(SEGS, 4, {10, 10}, 0).empty() && outlineCover(SEGS, 4, {NAN, 0}, 5).empty());
+    EXPECT(shadowCover(SEGS, 4, {10, 10}, {NAN, 0}, 9).empty());
+    EXPECT(outlineCover(SEGS, 99, {10, 10}, 5).size() == 4 * 12); // never past the segments given
+    EXPECT(outlineCover({}, 4, {10, 10}, 5).empty());
 }
 
 TEST(bounds_hash_translate) {

@@ -296,9 +296,16 @@ cut to the window; a polygon or ellipse wholly outside it is an error.
 | mod | |
 |---|---|
 | `cut:N[/M]` | cut corners: convex ones `N` px along each edge, concave ones `M` (default 0) |
-| `round:N[/M]` | rounded corners, the same way |
+| `round:N[/M]` | rounded corners: an arc of radius `N` at convex corners, `M` at concave ones (default 0), touching both edges whatever the corner's angle |
 | `nodraw` | pass-through only: no border, no shadow from the plugin |
 | `debug` | a 1 px magenta line on the outline instead of the border |
+
+A cut or an arc takes at most half of each edge next to its corner, so
+two corners never run into each other. At a right angle an arc of radius
+`N` takes `N` px of each edge; at a sharper corner it takes more (`N *
+tan(turn / 2)`, the turn being how far the outline changes direction
+there), so a pointed tip without that much edge gets the largest radius
+that fits, and one sharper than 10 degrees is cut across instead.
 
 Curves (an ellipse, `round:` corners) are drawn and hit-tested as straight
 segments, as many as keep them within a quarter of a device px of the true
@@ -311,6 +318,15 @@ curves would pass that is made coarser until it fits). A spec that doesn't
 parse, an empty result, or one past a limit leaves the window a rectangle
 and says why in Hyprland's log (as an error) and in `status()`. A shape
 never makes a window invisible.
+
+The border and the shadow are each drawn from a picture of their own, at
+most 8192 device px a side (less if the GPU's textures are smaller): the
+shape's bounds with the border round them, for the shadow with its range
+and offset too. A window too large for that (a shape more than about 5100
+logical px wide at scale 1.6) is drawn without that part: no shadow, or no
+outline at all, which with `shaped_rule` means no border, Hyprland's own
+being hidden. Hyprland's log has a warning, once for the window; the
+pointer still follows the shape.
 
 ### Lua
 
@@ -343,10 +359,20 @@ It also goes to Hyprland's log.
 The border is drawn outside the outline, `general:border_size` wide, in
 `general:col.active_border` / `inactive_border` (gradients and angle
 included, blended in OkLab as Hyprland does), fading between them on focus
-over the `border` animation's time (linearly). Per-window `border_color`
+over the `border` animation's time (linearly). With `border_size` 0 there
+is no border, as in Hyprland (not a hairline along cuts and curves either);
+the shadow is still drawn. Per-window `border_color`
 rules are not followed: the helper uses them to hide Hyprland's own. The
 shadow follows `decoration:shadow:range`, `render_power`, `offset` and
 `color` / `color_inactive` (their first colour); not `scale` or `sharp`.
+It is filled as Hyprland's is for a rectangle: solid over everything the
+shape, moved by `offset` and grown by the border, covers, fading out over
+`range` round that, and left out where the shape itself is (Hyprland leaves
+the window's box out of its own). Next to Hyprland's shadow on a rectangle
+of the same size, a `rect` shape's is the same picture along the straight
+edges to within a device px of falloff at a fractional scale (Hyprland cuts
+the scaled range to whole px), and a little tighter at the corners, where
+this border is round.
 The outline is redrawn in the next frame when the shape changes (`set()`,
 `clear()`, a rule, an `input` window committing another region) or an
 option it is drawn with does; nothing else about the window has to.
