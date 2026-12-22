@@ -17,6 +17,11 @@ import qs.components
 //   crit-shell ipc call apps toggle | open | close
 // A key puts the rack away and opens its app the way the app's own
 // shortcut or IPC does (ShellState and the services).
+// The lock key in the title line keeps it out: a key started leaves it
+// there with a fresh line, for the next one; Escape, a click elsewhere and
+// another plate coming out only take the keyboard away, and a click on its
+// line brings it back. Its own shortcut, IPC, a stroke back toward the
+// frame and a fullscreen window still put it away (and unlock it).
 Item {
     id: root
 
@@ -96,6 +101,8 @@ Item {
 
     property bool isOpen: false
     property bool pinned: false
+    // held out by the lock key
+    property bool locked: false
     readonly property alias hitbox: clipper
     // a stroke on the plate back toward the frame puts it away, unless its
     // keys would scroll that way instead (ContentWindow)
@@ -147,9 +154,17 @@ Item {
         }
     }
 
-    function close(): void {
+    // `force`: put it away even when locked (its own shortcut, IPC, a
+    // stroke back, fullscreen); otherwise a locked rack only lets go of
+    // the keyboard
+    function close(force = false): void {
         closeTimer.stop();
         sortOpen = false;
+        if (locked && !force) {
+            pinned = false;
+            return;
+        }
+        locked = false;
         pinned = false;
         isOpen = false;
         query = "";
@@ -159,7 +174,7 @@ Item {
 
     function toggle(): void {
         if (isOpen)
-            close();
+            close(true);
         else
             open(true);
     }
@@ -169,8 +184,15 @@ Item {
     }
 
     // put the rack away and start an app
+    // (locked, it stays, with a fresh line)
     function launch(key: string): void {
-        close();
+        if (locked) {
+            sortOpen = false;
+            search.text = "";
+            current = 0;
+        } else {
+            close();
+        }
         rack.launch(key);
     }
 
@@ -191,7 +213,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !corner.hovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !corner.hovered && !plateHover.hovered)
             root.close()
     }
 
@@ -480,6 +502,17 @@ Item {
                             onClicked: {
                                 RackState.setView("list");
                                 root.current = 0;
+                            }
+                        }
+                        // the lock: a latching key that keeps the plate out
+                        HeadKey {
+                            objectName: "rack-lock"
+                            icon: root.locked ? "lock" : "lock_open"
+                            lit: root.locked
+                            onClicked: {
+                                root.locked = !root.locked;
+                                if (root.locked)
+                                    root.open(true);
                             }
                         }
                     }

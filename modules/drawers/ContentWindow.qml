@@ -338,7 +338,7 @@ PanelWindow {
             popouts.close(true);
             launcher.close(true);
             controls.close();
-            apps.close();
+            apps.close(true);
             emoji.close();
             log.close();
             tools.close();
@@ -589,7 +589,7 @@ PanelWindow {
 
         function onAppsRequested(toggle: bool): void {
             if (!win.focused || win.fullscreen) {
-                apps.close();
+                apps.close(true);
                 return;
             }
             const up = win.surface("apps", toggle);
@@ -605,7 +605,7 @@ PanelWindow {
         }
 
         function onAppsCloseRequested(): void {
-            apps.close();
+            apps.close(true);
         }
 
         function onEmojiRequested(toggle: bool, mode: string): void {
@@ -665,7 +665,7 @@ PanelWindow {
             dash.close(true);
             launcher.close(true);
             controls.close();
-            apps.close();
+            apps.close(true);
             emoji.close();
             log.close();
             tools.close();
@@ -1484,7 +1484,7 @@ PanelWindow {
             popouts.close(true);
             dash.close(true);
             controls.close();
-            apps.close();
+            apps.close(true);
             planner.close();
             launcher.close(true);
             emoji.close();
@@ -2025,7 +2025,7 @@ PanelWindow {
         direction: apps.fromTop ? "up" : "down"
         distance: Tokens.s(60)
         armed: apps.canStow
-        onSwiped: apps.close()
+        onSwiped: apps.close(true)
     }
 
     // the event log, the calculator and the timer: in from their slots in

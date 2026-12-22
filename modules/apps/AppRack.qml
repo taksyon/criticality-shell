@@ -12,34 +12,22 @@ QtObject {
 
     // the search line
     property string query: ""
-    // keys left off (the launcher's tab leaves off the launcher's own)
+    // keys left off by whoever shows them
     property var omit: []
 
-    // Every app the shell has, in the order they stand on the rack. `on`
+    // The shell's apps, in the order they stand on the rack (not the
+    // dashboard, the launcher or the simulator, which have their own ways
+    // in). `on`
     // says whether it's there at all (its part of the shell turned on);
-    // `words` are more names to find it by.
+    // `words` are more names to find it by; `about` says what it is, in a
+    // line (the rack's list shows it).
     readonly property var apps: [
-        {
-            key: "dashboard",
-            icon: "dashboard",
-            name: "DASHBOARD",
-            words: "overview media performance weather operator",
-            lamp: Colours.coolant,
-            on: true
-        },
-        {
-            key: "launcher",
-            icon: "apps",
-            name: "LAUNCHER",
-            words: "run programs applications search",
-            lamp: Colours.coolant,
-            on: Config.launcher.enabled
-        },
         {
             key: "files",
             icon: "folder_open",
             name: "FILES",
             words: "file manager folders browse",
+            about: "Browse folders and manage files",
             lamp: Colours.hazard,
             on: true
         },
@@ -48,6 +36,7 @@ QtObject {
             icon: "code",
             name: "PROCEDURES",
             words: "editor text code procedures",
+            about: "The shell's text and code editor",
             lamp: Colours.coolant,
             on: Config.editor.enabled
         },
@@ -56,6 +45,7 @@ QtObject {
             icon: "forum",
             name: "ASSISTANT",
             words: "claude code ai chat window",
+            about: "Talk to Claude in its own window",
             lamp: Colours.peach,
             on: Config.assistant.enabled
         },
@@ -64,6 +54,7 @@ QtObject {
             icon: "terminal",
             name: "TERMINAL",
             words: "shell console command",
+            about: "A terminal that drops down from the dashboard",
             lamp: Colours.uranium,
             on: Config.terminal.enabled
         },
@@ -72,6 +63,7 @@ QtObject {
             icon: "settings",
             name: "SETTINGS",
             words: "preferences config options",
+            about: "Every option of the shell, in one window",
             lamp: Colours.overlay0,
             on: true
         },
@@ -80,6 +72,7 @@ QtObject {
             icon: "function",
             name: "GRAPHER",
             words: "graph plot graphing calculator maths math",
+            about: "Plot functions and explore graphs",
             lamp: Colours.coolant,
             on: true
         },
@@ -88,6 +81,7 @@ QtObject {
             icon: "calculate",
             name: "CALCULATOR",
             words: "sums bc maths math",
+            about: "Quick sums on a pull-out calculator",
             lamp: Colours.coolant,
             on: Config.calculator.enabled
         },
@@ -96,6 +90,7 @@ QtObject {
             icon: "calendar_month",
             name: "CALENDAR",
             words: "planner agenda events date",
+            about: "Month view, agenda and upcoming events",
             lamp: Colours.sapphire,
             on: Config.calendar.enabled
         },
@@ -104,6 +99,7 @@ QtObject {
             icon: "hourglass_top",
             name: "TIMER",
             words: "countdown bell chrono",
+            about: "Count down to a bell",
             lamp: Colours.sapphire,
             on: Config.timer.enabled
         },
@@ -112,6 +108,7 @@ QtObject {
             icon: "timer",
             name: "STOPWATCH",
             words: "laps splits chrono",
+            about: "Time something, with laps",
             lamp: Colours.sky,
             on: Config.timer.enabled
         },
@@ -120,6 +117,7 @@ QtObject {
             icon: "menu_book",
             name: "SHIFT LOG",
             words: "journal notes diary work orders todo",
+            about: "Your journal, notes and work orders",
             lamp: Colours.peach,
             on: true
         },
@@ -128,6 +126,7 @@ QtObject {
             icon: "notifications",
             name: "EVENT LOG",
             words: "notifications messages history",
+            about: "Notifications, past and present",
             lamp: Colours.accent,
             on: true
         },
@@ -136,6 +135,7 @@ QtObject {
             icon: "warning",
             name: "ALARMS",
             words: "annunciator alarm history",
+            about: "History of the annunciator's alarms",
             lamp: Colours.accent,
             on: true
         },
@@ -144,6 +144,7 @@ QtObject {
             icon: "memory",
             name: "PROCESSES",
             words: "tasks task manager kill cpu top",
+            about: "What is running, and what it costs",
             lamp: Colours.hazard,
             on: true
         },
@@ -152,6 +153,7 @@ QtObject {
             icon: "radar",
             name: "EFFLUENT",
             words: "network monitor traffic connections sockets ports firewall suspicious netstat",
+            about: "Network traffic, connections and suspicious activity",
             lamp: Colours.accent,
             on: true
         },
@@ -160,6 +162,7 @@ QtObject {
             icon: "account_tree",
             name: "UNITS",
             words: "systemd services daemons journal",
+            about: "systemd services and their journals",
             lamp: Colours.ion,
             on: true
         },
@@ -168,6 +171,7 @@ QtObject {
             icon: "storage",
             name: "STORAGE",
             words: "disk usage space drives",
+            about: "Disk usage and what fills the drives",
             lamp: Colours.hazard,
             on: true
         },
@@ -176,6 +180,7 @@ QtObject {
             icon: "desktop_windows",
             name: "DISPLAYS",
             words: "monitors screens resolution scale",
+            about: "Arrange monitors, resolution and scale",
             lamp: Colours.blue,
             on: true
         },
@@ -184,6 +189,7 @@ QtObject {
             icon: "wifi",
             name: "NETWORK",
             words: "wifi wi-fi ethernet vpn",
+            about: "Wi-Fi, Ethernet and VPN connections",
             lamp: Colours.coolant,
             on: true
         },
@@ -192,6 +198,7 @@ QtObject {
             icon: "bluetooth",
             name: "BLUETOOTH",
             words: "devices pair headphones",
+            about: "Pair and connect Bluetooth devices",
             lamp: Colours.blue,
             on: true
         },
@@ -200,6 +207,7 @@ QtObject {
             icon: "factory",
             name: "PLANT ROOM",
             words: "updates nixos rebuild flake",
+            about: "System updates and NixOS rebuilds",
             lamp: Colours.uranium,
             on: Config.updates.enabled
         },
@@ -208,15 +216,8 @@ QtObject {
             icon: "grid_view",
             name: "MIMIC",
             words: "workspaces windows overview",
+            about: "Every workspace and window at a glance",
             lamp: Colours.coolant,
-            on: true
-        },
-        {
-            key: "simulator",
-            icon: "science",
-            name: "SIMULATOR",
-            words: "reactor game physics",
-            lamp: Colours.uranium,
             on: true
         },
         {
@@ -224,6 +225,7 @@ QtObject {
             icon: "handyman",
             name: "TOOL RACK",
             words: "tools instruments",
+            about: "All of the small tools on one plate",
             lamp: Colours.hazard,
             on: Config.tools.enabled
         },
@@ -232,6 +234,7 @@ QtObject {
             icon: "screenshot_region",
             name: "SCREENSHOT",
             words: "capture region window grab",
+            about: "Capture a region, a window or the screen",
             lamp: Colours.accent,
             on: Config.tools.enabled
         },
@@ -240,6 +243,7 @@ QtObject {
             icon: "photo_library",
             name: "ARCHIVE",
             words: "screenshots recordings pictures videos",
+            about: "Your screenshots and recordings",
             lamp: Colours.accent,
             on: Config.tools.enabled
         },
@@ -248,6 +252,7 @@ QtObject {
             icon: "content_cut",
             name: "TRIM",
             words: "video cut crop clip recording editor ends",
+            about: "Cut the ends off a recording",
             lamp: Colours.uranium,
             on: Config.tools.enabled
         },
@@ -256,6 +261,7 @@ QtObject {
             icon: "document_scanner",
             name: "TEXT GRAB",
             words: "ocr read text",
+            about: "Read text off the screen (OCR)",
             lamp: Colours.coolant,
             on: Config.tools.enabled
         },
@@ -264,6 +270,7 @@ QtObject {
             icon: "colorize",
             name: "COLOUR PICK",
             words: "color picker pixel hex eyedropper",
+            about: "Pick a colour from any pixel",
             lamp: Colours.hazard,
             on: Config.tools.enabled
         },
@@ -272,6 +279,7 @@ QtObject {
             icon: "content_paste",
             name: "CLIPBOARD",
             words: "history copy paste",
+            about: "What you copied, to paste again",
             lamp: Colours.ion,
             on: Config.tools.enabled
         },
@@ -280,6 +288,7 @@ QtObject {
             icon: "add_reaction",
             name: "EMOJI",
             words: "symbols unicode glyphs",
+            about: "Emoji, symbols and glyphs to insert",
             lamp: Colours.uranium,
             on: Config.tools.enabled
         },
@@ -288,6 +297,7 @@ QtObject {
             icon: "keyboard",
             name: "CHEATSHEET",
             words: "keys keybinds shortcuts gestures help",
+            about: "The shell's keys and gestures",
             lamp: Colours.blue,
             on: Config.tools.enabled
         },
@@ -296,6 +306,7 @@ QtObject {
             icon: "keyboard_keys",
             name: "KEY TRACE",
             words: "identify key keycode",
+            about: "Shows which key you press",
             lamp: Colours.peach,
             on: Config.tools.enabled
         },
@@ -304,6 +315,7 @@ QtObject {
             icon: "qr_code_scanner",
             name: "QR READ",
             words: "scan code",
+            about: "Scan a QR code on the screen",
             lamp: Colours.coolant,
             on: Config.tools.enabled
         },
@@ -312,6 +324,7 @@ QtObject {
             icon: "qr_code_2",
             name: "QR MAKE",
             words: "make code clipboard",
+            about: "Make a QR code from the clipboard",
             lamp: Colours.ion,
             on: Config.tools.enabled
         },
@@ -320,6 +333,7 @@ QtObject {
             icon: "straighten",
             name: "RULER",
             words: "measure pixels distance",
+            about: "Measure distances on the screen in pixels",
             lamp: Colours.hazard,
             on: Config.tools.enabled
         },
@@ -328,6 +342,7 @@ QtObject {
             icon: "zoom_in",
             name: "MAGNIFIER",
             words: "zoom lens",
+            about: "Zoom in on part of the screen",
             lamp: Colours.sky,
             on: Config.tools.enabled
         },
@@ -336,6 +351,7 @@ QtObject {
             icon: "keyboard_alt",
             name: "KEYBOARD",
             words: "on-screen osk touch typing",
+            about: "An on-screen keyboard for touch",
             lamp: Colours.sky,
             on: Osk.enabled
         }
@@ -410,15 +426,6 @@ QtObject {
         const delay = Tokens.anim.retract + 120;
         RackState.used(key);
         switch (key) {
-        case "dashboard":
-            ShellState.dashboardRequested(0, false);
-            return;
-        case "simulator":
-            ShellState.dashboardRequested(ShellState.tabIndex("simulator"), false);
-            return;
-        case "launcher":
-            ShellState.launcherRequested(false);
-            return;
         case "grapher":
             ShellState.grapherOpen = true;
             return;

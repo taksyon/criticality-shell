@@ -135,7 +135,6 @@ Item {
 
     readonly property AppRack rack: AppRack {
         query: root.racking ? search.text : ""
-        omit: ["launcher"]
     }
 
     function setTab(t: string): void {

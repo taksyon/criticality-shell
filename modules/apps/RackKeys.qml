@@ -17,8 +17,8 @@ Item {
     required property AppRack rack
     readonly property var shown: rack.shown
     property int columns: 5
-    // rows instead of keys: one to a line, its icon, its name and the
-    // other names it answers to
+    // rows instead of keys: one to a line, its icon, its name and a line
+    // saying what it is
     property bool list: false
     // how many stand across
     readonly property int across: list ? 1 : columns
@@ -27,8 +27,6 @@ Item {
     readonly property real rowHeight: Math.max(Tokens.s(30), Math.ceil(widest.implicitHeight) + Tokens.s(14)) + Tokens.s(3)
     readonly property real cellWidth: list ? gridWidth : tileWidth
     readonly property real cellHeight: list ? rowHeight : tileHeight
-    // the most rows a list stands before it scrolls
-    readonly property int listRows: 12
     readonly property bool atStart: scroller.atYBeginning
     readonly property bool atEnd: scroller.atYEnd
     // the key picked by the keyboard, in `shown`
@@ -48,9 +46,10 @@ Item {
     // the height of every key that can stand, however few a search finds:
     // the rack's plate keeps it, so the search line doesn't move under the
     // eye at each letter typed (the keys found stand at the top)
-    // (a list stands `listRows` rows at most, and scrolls)
-    readonly property int fullRows: list ? Math.min(listRows, rack.available.length) : Math.ceil(rack.available.length / columns)
-    readonly property real fullHeight: fullRows > 0 ? cellHeight * fullRows + gapY * (fullRows - 1) : none.implicitHeight
+    // (a list keeps the grid's height, so the plate is one size either
+    // way, and scrolls in it)
+    readonly property int fullRows: Math.ceil(rack.available.length / columns)
+    readonly property real fullHeight: fullRows > 0 ? tileHeight * fullRows + Tokens.s(8) * (fullRows - 1) : none.implicitHeight
 
     implicitWidth: gridWidth
     implicitHeight: Math.max(fullHeight, none.implicitHeight)
@@ -197,8 +196,7 @@ Item {
                             color: tile.picked ? tile.ink : Colours.alpha(Colours.edge, 0.35)
                         }
 
-                        // a row of the list: icon, name, and the other
-                        // names it answers to
+                        // a row of the list: icon, name, and what it is
                         Row {
                             visible: root.list
                             x: Tokens.s(16)
@@ -225,7 +223,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.max(0, tile.width - x - Tokens.s(28))
                                 elide: Text.ElideRight
-                                text: tile.modelData.words
+                                text: tile.modelData.about
                                 font.pixelSize: Tokens.font.tiny
                                 color: tile.picked ? tile.ink : Colours.engraving
                             }

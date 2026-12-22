@@ -38,7 +38,7 @@ Singleton {
         }
     ]
 
-    property string view: "grid"
+    property string view: "list"
     property string sort: "rack"
     // {key: times started}, {key: when last started, ms}
     property var counts: ({})

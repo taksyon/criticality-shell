@@ -117,7 +117,7 @@ def check_list_view(rig):
     try:
         rig.click(*rig.spot("objectName", "rack-view-list"))
         rig.wait_probe("RackState.view", "list")
-        a, b = rig.spot("text", "DASHBOARD"), rig.spot("text", "LAUNCHER")
+        a, b = rig.spot("text", "FILES"), rig.spot("text", "PROCEDURES")
         assert a[0] == b[0] and b[1] > a[1], (a, b)
         full = rig.probe(RACK + ".bodyHeight")
         _found(rig, "net")
@@ -126,7 +126,7 @@ def check_list_view(rig):
         rig.wait_for(lambda: (rig.read_state("apps.json") or {}).get("view") == "list", what="the view in apps.json")
         rig.click(*rig.spot("objectName", "rack-view-grid"))
         rig.wait_probe("RackState.view", "grid")
-        a, b = rig.spot("text", "DASHBOARD"), rig.spot("text", "LAUNCHER")
+        a, b = rig.spot("text", "FILES"), rig.spot("text", "PROCEDURES")
         assert a[1] == b[1] and b[0] > a[0], (a, b)
         rig.click(*rig.spot("objectName", "rack-sort"))
         rig.wait_probe(RACK + ".sortOpen", True)
@@ -135,6 +135,55 @@ def check_list_view(rig):
         rig.wait_probe(RACK + ".sortOpen", False)
         assert rig.ipc("apps", "view", "heap").startswith("unknown")
     finally:
-        rig.ipc("apps", "view", "grid")
+        rig.ipc("apps", "view", "list")
         rig.ipc("apps", "sort", "rack")
+        rig.ipc("apps", "close")
+
+
+def check_not_on_the_rack(rig):
+    """The dashboard, the launcher and the simulator have no key."""
+    keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
+    assert not {"dashboard", "launcher", "simulator"} & set(keys), keys
+    assert len(keys) == 37, len(keys)
+
+
+def check_one_size(rig):
+    """The plate is as wide and as tall showing a list as a grid, and
+    every app says what it is in a line (the list's)."""
+    _open(rig)
+    try:
+        sizes = {}
+        for view in ("grid", "list"):
+            rig.ipc("apps", "view", view)
+            rig.wait_probe("RackState.view", view)
+            sizes[view] = rig.probe("[%s.bodyWidth, %s.bodyHeight]" % (RACK, RACK))
+        assert sizes["grid"] == sizes["list"], sizes
+        blank = rig.probe(RACK + ".rack.apps.filter(a => !(a.about && a.about.length > 8)).map(a => a.key)")
+        assert blank == [], blank
+        assert rig.spot("text", "Quick sums on a pull-out calculator") or rig.probe(RACK + ".rack.available.some(a => a.key === 'calc')") is False
+    finally:
+        rig.ipc("apps", "view", "list")
+        rig.ipc("apps", "close")
+
+
+def check_lock(rig):
+    """The lock key keeps the rack out: a key started and a soft close
+    (Escape, a click elsewhere) leave it there, the second without the
+    keyboard; its IPC close puts it away and unlocks it."""
+    _open(rig)
+    try:
+        rig.click(*rig.spot("objectName", "rack-lock"))
+        rig.wait_probe(RACK + ".locked", True)
+        rig.probe(RACK + ".query = 'proc'")
+        rig.probe(RACK + ".launch('processes')")
+        rig.wait_probe("Processes.windowOpen", True)
+        assert rig.probe(RACK + ".isOpen") is True
+        rig.probe("Processes.windowOpen = false")
+        rig.probe(RACK + ".close()")
+        assert rig.probe("[%s.isOpen, %s.pinned, %s.locked]" % (RACK, RACK, RACK)) == [True, False, True]
+        rig.ipc("apps", "close")
+        rig.wait_plate("apps", out=False)
+        assert rig.probe(RACK + ".locked") is False
+    finally:
+        rig.probe("Processes.windowOpen = false")
         rig.ipc("apps", "close")

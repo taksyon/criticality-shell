@@ -1440,16 +1440,19 @@ crit-shell ipc call keepAwake off
 
 A plate out of its [hot corner](#hot-corners) (bottom right with the bar on
 the left) with a key for each of the shell's own
-apps: the dashboard, files, the text editor, the assistant (in its window), the terminal, settings, the grapher, the
+apps: files, the text editor, the assistant (in its window), the terminal, settings, the grapher, the
 calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
-Bluetooth windows, the plant room, the mimic panel, the simulator, the tool
+Bluetooth windows, the plant room, the mimic panel, the tool
 rack and each of its tools, and the on-screen keyboard. Push the pointer
 into its corner, tap or stroke from there on a touchscreen, or use
 `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut
 (Super+A by default), which
 give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
+The dashboard, the launcher and the simulator are not on it: the first
+two have their own shortcuts and places in the frame, and the simulator
+is a tab of the dashboard.
 
 What you type puts the best answers first, and Enter starts the first:
 a key whose name is what you typed, then names that start with it, then
@@ -1465,16 +1468,25 @@ light legend, whichever reads. The
 pointer over a key only lifts its face a little and leaves its lamp
 dark, so the lit key is always the one Enter starts.
 
-Three keys stand at the end of its title line. The first is a drop-down
+Four keys stand at the end of its title line. The first is a drop-down
 of the order the keys stand in: RACK ORDER (the shell's own, the one to
 learn places by), A TO Z, Z TO A, MOST USED (the ones you start most
 first) and LAST USED (the latest started first); Ctrl+S goes round them.
-The other two choose how the keys are shown, the lit one being the one
-in use: a grid of keys, or a list, a row to each app with its icon, its
-name and the other names it answers to, twelve rows standing and the
-rest scrolling (Ctrl+T changes between them). With something typed, the
-best answers still come first and the order chosen only settles equals.
-The rack remembers both, and how often and how lately each app was
+The next two choose how the apps are shown, the lit one being the one
+in use: a grid of keys, or a list (the one it starts with), a row to
+each app with its icon, its name and a line saying what it is (Ctrl+T
+changes between them). The plate is the same size either way; the list
+scrolls in it. With something typed, the best answers still come first
+and the order chosen only settles equals.
+
+The last is the lock key, which keeps the rack out: an app started
+leaves it there with a fresh line, for the next one; Escape, a click
+elsewhere and another plate coming out only take the keyboard away, and
+a click on its line brings it back. Its own shortcut, `apps close`, a
+stroke back toward the frame and a fullscreen window still put it away,
+and unlock it.
+
+The rack remembers the order and the view, and how often and how lately each app was
 started, in `$XDG_STATE_HOME/criticality/apps.json`. Over IPC:
 
 ```sh
