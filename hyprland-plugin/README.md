@@ -47,7 +47,7 @@ build:
   NixOS test VM (QEMU in the Nix sandbox; nothing runs in your session),
   measuring screenshots px by px against Hyprland's own border and shadow
   and driving the pointer. `tests/vm/run.sh --flake <your system's flake>
-  --host <host>`, about a quarter of an hour; see
+  --host <host>`, about 25 minutes; see
   [tests/vm/README.md](tests/vm/README.md).
 
 ## Closing
@@ -472,7 +472,9 @@ alpha plainly there (Hyprland uses the monitor's own curve).
 shadow a different colour from an ordinary window's until Hyprland is
 restarted (Hyprland keeps the shader it compiled at start, as that option
 says it does; the plugin reads the option as it stands). A shadow offset
-that is not a number draws no shadow.
+that is not a number draws no shadow (Hyprland 0.57.2 itself aborts on
+one as soon as it draws an ordinary window's shadow, plugin or no
+plugin).
 
 ### Pointer pass-through
 

@@ -249,38 +249,49 @@ first load.
 
 ```sh
 tests/vm/run.sh --flake <flake> --host <host> --sections <the feature's> --jobs 2
-tests/vm/run.sh --flake <flake> --host <host> --jobs 2          # all of it, a quarter of an hour
+tests/vm/run.sh --flake <flake> --host <host> --jobs 2          # all of it, 25 minutes
 ```
 
 [vm/README.md](vm/README.md) has what it proves and what it leaves. One
 at a time: two VMs on one machine starve each other, and so does a long
 compile beside one.
 
-A section for a new feature, in `vm/shapes-test.py`:
+A section for a new feature is a file of its own in `vm/`
+([vm/README.md](vm/README.md#adding-a-section) has the steps and every
+helper by name):
 
-1. Write `def sec_<name>():` beside the others. Drive Hyprland with the
-   helpers the other sections use (`lua()` for `hyprctl eval`, `cfg()` for
-   config values, `dsp()` for dispatchers), take screenshots, and record
-   every check with `rec("<name>.<case>", ok, "what was measured")`. A
-   check that could not be made is recorded with `"NOT TESTED"` in place
-   of `ok` and the reason, never left out.
-2. Add `run("<name>", sec_<name>)` to the list at the end, and the name to
-   the `sections` comment of `vm/shapes-test.nix` and the table in
-   `vm/README.md`.
+1. `vm/<name>.py` with `def sec_<name>():`, its name in `scriptParts` of
+   `vm/shapes-test.nix` and a `run("<name>", sec_<name>)` line in
+   `vm/main.py`. `vm/fadelife.py` is one to copy from.
+2. Drive Hyprland with the helpers the other sections use (`lua()` for
+   `hyprctl eval`, `cfg()` for config values, `dsp()` for dispatchers,
+   `spawn()` for windows), measure (`shot()` and `pix.py` for what is on
+   screen, `frames_in()` and `wait_idle()` for whether anything is still
+   being drawn, `plugin_errs()` for the log), and record every check
+   with `rec("<number>.<case>", ok, "what was measured")`. A check that
+   could not be made is recorded with `"NOT TESTED"` in place of `ok` and
+   the reason, never left out; something measured but not judged, a
+   stated limit say, with `"NOTE"`.
 3. Leave the session as the next section expects it: windows closed,
    config values put back.
 4. A new pixel check goes into `vm/pix.py` with a case in
    `vm/pix_selftest.py` that passes a right picture and fails the fault it
    is there to find, so the check itself is tested without a VM (`python3
    pix_selftest.py`).
-5. `git add` new files before a run (the suite takes the checkout's
+5. A case that may bring Hyprland down asks `death()` after each step and
+   says which it was: `crashed()`, or `provoked()` when the same thing
+   kills a Hyprland without the plugin and no frame of the plugin's is on
+   the stack (`vm/hostile.py` does both). A provoked death is a NOTE with
+   the stack in it, never a silent pass.
+6. `git add` new files before a run (the suite takes the checkout's
    tracked files), run with `--sections <name>` until it holds, then the
    whole suite once.
 
 What belongs here and nowhere else: the lifecycle (load, unload and
-reload with the feature in use, a client killed mid-way, a config reload),
-hostile config values through Hyprland's own parser, and anything on
-screen.
+reload with the feature in use, a client killed mid-way, a config reload;
+section `fadelife` does these to a window in the middle of an animation),
+hostile config values through Hyprland's own parser (section `hostile`),
+and anything on screen.
 
 Does not prove: a real GPU (the VM renders in software), HDR, several
 monitors, or timing under load.
@@ -303,7 +314,7 @@ monitors, or timing under load.
 | `symcheck.sh [--hyprland running\|flake\|PATH] [--so FILE] [--hook NAME] F` | every symbol, library, version and hook target of the built `.so` against a Hyprland binary, read only | 12 s | that `pluginInit` succeeds; a hooked function's arguments |
 | `mutate.sh [SET...] [--only NAME] [--list] F` | one fault at a time into the logic; the unit tests have to fail | 22 s for 21 | faults not listed |
 | `fuzz.sh [HARNESS.cpp...] [--seconds N] [--seed N] F [-- flags]` | hostile inputs under ASan and UBSan, properties checked | 20 s by default | inputs not made, properties not written |
-| `vm/run.sh --flake .. --host .. [--sections LIST]` | the plugin in a real Hyprland in a VM, screenshots measured | 15 min all | a real GPU, HDR, several monitors |
+| `vm/run.sh --flake .. --host .. [--sections LIST]` | the plugin in a real Hyprland in a VM, screenshots measured | 25 min all, 3 to 6 min a section | a real GPU, HDR, several monitors |
 
 `env.sh` (sourced by all of them) has the arguments they share, where
 output goes and how a test binary is run; `env.nix` what they take from
