@@ -15,6 +15,7 @@ import qs.config
 //   { "log": { "2026-12-18": [ { "id": "…", "at": "14:30",
 //                                "text": "fixed the dongle" } ] },
 //     "orders": [ { "id": "…", "title": "Replace the fan",
+//                   "description": "the bearing is gone",
 //                   "priority": "high", "open": true,
 //                   "created": 1797600000000, "closed": 0,
 //                   "shots": [ "shot-20261221-183000-4242.png" ] } ] }
@@ -28,6 +29,13 @@ import qs.config
 //
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
+// An order has a title and, if it needs one, a description under it; both
+// and its priority can be changed while it hangs (the card's EDIT key).
+//
+// Beside the dated log there is a page of free-form notes, kept as plain
+// text in $XDG_STATE_HOME/criticality/shiftlog-notes.txt (any editor can
+// change it; the window follows).
+//
 // Nothing here runs on a clock: the file is read at the start, written when
 // something changes here, and read again when something else changes it
 // (an editor, a script): a tag cleared in the file is cleared in the window.
@@ -49,6 +57,18 @@ import qs.config
 //                                              a picture file onto an open
 //                                              order (named as for clear)
 //   crit-shell ipc call shiftlog shots <which> its pictures, a path a line
+//   crit-shell ipc call shiftlog search <words> the open orders whose title
+//                                              or description holds every
+//                                              word, a line each
+//   crit-shell ipc call shiftlog priority <which> <level>
+//                                              low | routine | priority |
+//                                              urgent for an open order
+//   crit-shell ipc call shiftlog retitle <which> <title>
+//   crit-shell ipc call shiftlog describe <which> <text>
+//                                              its description ("" for none)
+//   crit-shell ipc call shiftlog scrap <which> an open order gone for good
+//                                              (one hung by mistake)
+//   crit-shell ipc call shiftlog notes         the window, on the notes page
 //   crit-shell ipc call shiftlog show <day>    the page for 2026-12-18
 Singleton {
     id: root
@@ -59,10 +79,18 @@ Singleton {
     // "log" | "orders": the side the window shows on a narrow screen and
     // where the keyboard starts
     property string side: "log"
+    // "log" | "notes": what the left side shows, the dated log or the
+    // page of free-form notes
+    property string leaf: "log"
+    // the order the window is to bring into view and light (the
+    // launcher's :wo --search), by id; the window puts it out again
+    property string sought: ""
+    // the window's pane while it is up (modules/shiftlog/ShiftLogPane)
+    property var pane: null
 
     // { "2026-12-18": [ { id, at, text } ] }
     property var log: ({})
-    // [ { id, title, priority, open, created, closed } ]
+    // [ { id, title, description, priority, open, created, closed, shots } ]
     property var orders: []
     property bool loaded: false
     // notes and orders made before the file was read, put in after it is
@@ -210,6 +238,7 @@ Singleton {
         const o = {
             id: newId(),
             title: t,
+            description: "",
             priority: priorities.some(x => x.key === p) ? p : "normal",
             open: true,
             created: Date.now(),
@@ -227,6 +256,50 @@ Singleton {
     function changeOrder(id: string, changes: var): void {
         orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes));
         save();
+    }
+    // What an order's card can have changed: its title (an empty one is
+    // not taken), its description, its priority. `changes` holds those of
+    // the three that change. False when there is no such order or nothing
+    // in it was different.
+    function amend(id: string, changes: var): bool {
+        const o = orders.find(x => x.id === id);
+        if (!o)
+            return false;
+        const next = {};
+        if (typeof changes?.title === "string" && changes.title.trim() !== "" && changes.title.trim() !== o.title)
+            next.title = changes.title.trim();
+        if (typeof changes?.description === "string" && changes.description.trim() !== (o.description ?? ""))
+            next.description = changes.description.trim();
+        if (priorities.some(x => x.key === changes?.priority) && changes.priority !== o.priority)
+            next.priority = changes.priority;
+        if (Object.keys(next).length === 0)
+            return false;
+        changeOrder(id, next);
+        return true;
+    }
+    // a priority as it is said (ROUTINE, --urgent, high), as its key; ""
+    // for none of them
+    function priorityKey(said: string): string {
+        const w = (said ?? "").trim().toLowerCase();
+        return priorityFlags[w.startsWith("--") ? w : "--" + w] ?? "";
+    }
+    // The open orders whose title or description holds every word of
+    // `words` (case ignored), as they are sorted on the rack; all of them
+    // for no words.
+    function search(words: string): var {
+        const want = (words ?? "").toLowerCase().split(/\s+/).filter(w => w !== "");
+        return sortedOrders().filter(o => {
+            if (!o.open)
+                return false;
+            const hay = (o.title + "\n" + (o.description ?? "")).toLowerCase();
+            return want.every(w => hay.includes(w));
+        });
+    }
+    // the window on the orders, with this one in view
+    function seek(id: string): void {
+        side = "orders";
+        sought = id;
+        show(todayKey());
     }
     // The open order `which` names (case ignored): by its id, else by its
     // whole title, else by words that only one open title holds. Gives
@@ -440,7 +513,16 @@ Singleton {
                 at: now
             }];
         store.setText(text);
+        // (a file that wasn't there at the start is not watched until
+        // it has been read once)
+        if (unwatched) {
+            unwatched = false;
+            reread.restart();
+        }
     }
+    // no file yet when the shell started
+    property bool unwatched: false
+    property bool notesUnwatched: false
     function ownWrite(text: string): bool {
         const now = Date.now();
         return written.some(w => w.text === text && now - w.at < echoMs);
@@ -464,6 +546,7 @@ Singleton {
         orders = Array.isArray(raw?.orders) ? raw.orders.filter(o => o && typeof o.title === "string").map(o => ({
                     id: String(o.id || newId()),
                     title: o.title,
+                    description: typeof o.description === "string" ? o.description : "",
                     priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
                     open: o.open !== false,
                     created: Number(o.created) || 0,
@@ -517,7 +600,10 @@ Singleton {
             }
             root.settle();
         }
-        onLoadFailed: root.settle()
+        onLoadFailed: {
+            root.unwatched = true;
+            root.settle();
+        }
     }
     Timer {
         id: reread
@@ -525,6 +611,82 @@ Singleton {
         interval: 200
         onTriggered: store.reload()
     }
+    // ---- the notes page ---------------------------------------------------
+    // Free-form text, a file of its own. What is typed is written a moment
+    // after the typing stops (and at once when the window goes); a change
+    // made to the file from outside is taken, as the log's is.
+    property string notes: ""
+    property bool notesLoaded: false
+    property var notesWritten: []
+
+    function setNotes(text: string): void {
+        if (text === notes)
+            return;
+        notes = text;
+        if (notesLoaded)
+            notesLater.restart();
+    }
+    function flushNotes(): void {
+        if (!notesLater.running)
+            return;
+        notesLater.stop();
+        writeNotes();
+    }
+    function writeNotes(): void {
+        const now = Date.now();
+        notesWritten = [...notesWritten.filter(w => now - w.at < echoMs), {
+                text: notes,
+                at: now
+            }];
+        noteStore.setText(notes);
+        if (notesUnwatched) {
+            notesUnwatched = false;
+            notesReread.restart();
+        }
+    }
+    Timer {
+        id: notesLater
+
+        interval: 600
+        onTriggered: root.writeNotes()
+    }
+    FileView {
+        id: noteStore
+
+        path: root.stateDir + "/shiftlog-notes.txt"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: notesReread.restart()
+        onLoaded: {
+            const now = text();
+            const mine = root.notesWritten.some(w => w.text === now && Date.now() - w.at < root.echoMs);
+            // (typed before the file was read: the typing stands)
+            if (!root.notesLoaded && root.notes !== "") {
+                root.notesLoaded = true;
+                notesLater.restart();
+                return;
+            }
+            root.notesLoaded = true;
+            // (typing not yet written is newer than the file's own echo)
+            if (mine || now === root.notes)
+                return;
+            notesLater.stop();
+            root.notes = now;
+        }
+        onLoadFailed: {
+            root.notesUnwatched = true;
+            root.notesLoaded = true;
+            if (root.notes !== "")
+                notesLater.restart();
+        }
+    }
+    Timer {
+        id: notesReread
+
+        interval: 200
+        onTriggered: noteStore.reload()
+    }
+
     // FileView won't make the folder for its first write
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
 
@@ -570,6 +732,63 @@ Singleton {
                 return found.error;
             root.setOpen(found.order.id, false);
             return "tag cleared: " + found.order.title;
+        }
+        function search(words: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const hits = root.search(words);
+            return hits.length === 0 ? "no open work order matches" : hits.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
+        }
+        function priority(which: string, level: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            const p = root.priorityKey(level);
+            if (!p)
+                return "no such priority (low, routine, priority, urgent): " + level;
+            root.amend(found.order.id, {
+                priority: p
+            });
+            return `${root.priorities.find(x => x.key === p).name}: ${found.order.title}`;
+        }
+        function retitle(which: string, title: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            if ((title ?? "").trim() === "")
+                return "no title given";
+            root.amend(found.order.id, {
+                title: title
+            });
+            return "retitled: " + title.trim();
+        }
+        function describe(which: string, text: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.amend(found.order.id, {
+                description: text ?? ""
+            });
+            return ((text ?? "").trim() === "" ? "description taken off: " : "described: ") + found.order.title;
+        }
+        function scrap(which: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.removeOrder(found.order.id);
+            return "scrapped: " + found.order.title;
+        }
+        function notes(): void {
+            root.leaf = "notes";
+            root.show(root.todayKey());
         }
         function attach(which: string, file: string): string {
             if (!root.loaded)

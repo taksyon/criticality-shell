@@ -29,7 +29,9 @@ import qs.components
 //   :log <text>           a note on today's page of the shift log; `:log`
 //                         alone opens the log
 //   :wo <text>            hang a work order: routine, or `:wo --urgent
-//                         <text>` (--low, --routine, --priority, --urgent)
+//                         <text>` (--low, --routine, --priority, --urgent);
+//                         `:wo --search <words>` (or -s) lists the open
+//                         orders that hold them, Enter shows the card
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
 //   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive :trim
 //                         the tool rack's instruments, each by itself
@@ -121,7 +123,7 @@ Item {
         {
             name: "wo",
             icon: "label",
-            detail: "Work order: hang a tag-out card (--low, --priority, --urgent)"
+            detail: "Work order: hang a tag-out card (--low, --priority, --urgent), or --search the open ones"
         },
         {
             name: "screenshot",
@@ -269,6 +271,13 @@ Item {
     readonly property string arg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim().toLowerCase() : ""
     // the same, its case kept (a note keeps the case it was typed in)
     readonly property string rawArg: body.includes(" ") ? body.slice(body.indexOf(" ") + 1).trim() : ""
+    // what is searched for in the work orders (`:wo --search fan`, `-s`
+    // for short): the words, "" for all of them; null when it is not a
+    // search
+    readonly property var woSearch: {
+        const m = /^(?:--search|-s)(?:\s+(.*))?$/i.exec(rawArg);
+        return m ? (m[1] ?? "").trim() : null;
+    }
     readonly property string view: commands.some(c => c.name === word && !c.tool) ? word : "commands"
 
     // `:wallpaper colour`: the colour selector in place of the plates. A
@@ -333,6 +342,24 @@ Item {
                     detail: "Open the shift log",
                     open: true
                 }];
+        if (view === "wo" && woSearch !== null) {
+            // :wo --search <words>: the open orders that hold them, and
+            // never a new one
+            const hits = ShiftLog.search(woSearch);
+            return hits.length > 0 ? hits.map(o => ({
+                        name: o.title,
+                        bare: true,
+                        icon: "label",
+                        detail: (ShiftLog.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE") + (o.description ? "  ·  " + o.description.replace(/\s+/g, " ") : ""),
+                        order: o.id
+                    })) : [{
+                    name: "NO OPEN WORK ORDER HOLDS THAT",
+                    bare: true,
+                    icon: "search_off",
+                    detail: "Enter does nothing here: nothing is hung from a search",
+                    order: ""
+                }];
+        }
         if (view === "wo") {
             // the card as it will hang: its title, and the priority read
             // from a --flag (or a leading !) in what is typed
@@ -368,8 +395,8 @@ Item {
     property int currentIndex: 0
 
     readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : view === "nix" ? "PACKAGE CATALOGUE" : view === "pass" ? "KEY CABINET" + (Vault.managerName ? " · " + Vault.managerName : "") : view === "log" ? "SHIFT LOG" : view === "wo" ? "WORK ORDERS" : "COMMAND LINE"
-    readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : view === "nix" ? (NixStore.searching ? "SEARCHING…" : count + (count === 1 ? " PACKAGE" : " PACKAGES")) : view === "pass" ? (Vault.loading ? "READING…" : count + (count === 1 ? " KEY" : " KEYS")) : count + (count === 1 ? " COMMAND" : " COMMANDS")
-    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : view === "nix" ? "↑↓ SELECT   ↵ SHELL   ⇧↵ RUN   ESC ABORT" : view === "pass" ? "↵ PASSWORD   ⇧↵ USER   ^↵ CODE   ESC ABORT" : view === "log" || view === "wo" ? "↵ WRITE   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
+    readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : view === "nix" ? (NixStore.searching ? "SEARCHING…" : count + (count === 1 ? " PACKAGE" : " PACKAGES")) : view === "pass" ? (Vault.loading ? "READING…" : count + (count === 1 ? " KEY" : " KEYS")) : view === "wo" && woSearch !== null ? (results.length > 0 && results[0].order ? count + (count === 1 ? " ORDER" : " ORDERS") : "0 ORDERS") : count + (count === 1 ? " COMMAND" : " COMMANDS")
+    readonly property string keys: picking ? "←→ HUE   ↑↓ SAT   ⇧↑↓ LEVEL   ↵ SET   ESC BACK" : view === "commands" ? "↑↓ SELECT   ↵ CHOOSE   ESC ABORT" : view === "wallpaper" ? "↑↓ ⇥ SELECT   ↵ APPLY   ESC ABORT" : view === "nix" ? "↑↓ SELECT   ↵ SHELL   ⇧↵ RUN   ESC ABORT" : view === "pass" ? "↵ PASSWORD   ⇧↵ USER   ^↵ CODE   ESC ABORT" : view === "wo" && woSearch !== null ? "↑↓ SELECT   ↵ SHOW   ESC ABORT" : view === "log" || view === "wo" ? "↵ WRITE   ESC ABORT" : "↑↓ SELECT   ↵ APPLY   ESC ABORT"
 
     // the package search goes as the words are typed (debounced there)
     onArgChanged: if (view === "nix")
@@ -459,6 +486,12 @@ Item {
                 ShiftLog.show(ShiftLog.todayKey());
             else if (ShiftLog.add(rawArg, "", ""))
                 Sounds.play("key-down");
+            finished();
+        } else if (view === "wo" && woSearch !== null) {
+            // found, not hung: the log comes up with the card in view
+            if (!r.order)
+                return;
+            ShiftLog.seek(r.order);
             finished();
         } else if (view === "wo") {
             if (ShiftLog.addOrder(rawArg, ""))
@@ -552,7 +585,7 @@ Item {
 
                 Txt {
                     width: parent.width
-                    text: row.isScheme ? Colours.schemeLabel(row.modelData).toUpperCase() : row.isPackage ? row.modelData.attr + (row.modelData.version ? "  " + row.modelData.version : "") : row.isKey ? row.modelData.name : ":" + row.modelData.name
+                    text: row.isScheme ? Colours.schemeLabel(row.modelData).toUpperCase() : row.isPackage ? row.modelData.attr + (row.modelData.version ? "  " + row.modelData.version : "") : row.isKey || row.modelData.bare ? row.modelData.name : ":" + row.modelData.name
                     elide: Text.ElideRight
                     font.pixelSize: Tokens.font.px(15)
                     color: row.current ? Colours.bright : Colours.text

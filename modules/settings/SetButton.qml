@@ -44,6 +44,8 @@ T.Button {
                 color: root.tone
             }
             Txt {
+                // (an icon alone sits in the middle)
+                visible: root.text !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 label: true

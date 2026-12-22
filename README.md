@@ -235,9 +235,11 @@ one out.
   bank and coolant pump while faults come in. Your best time in band is kept.
 - **Shift calendar** with ICS/webcal feeds and local .ics files, added from
   an import key in the calendar or in settings, shown in local time. ([manual](docs/manual.md#calendar))
-- **Shift log and work orders**: a page per day of notes, with work orders
-  hung as tag-out cards that carry screenshots (from the clipboard, or
-  straight from the screenshot preview).
+- **Shift log and work orders**: a page per day of notes and a free-form
+  notes page, with work orders hung as tag-out cards that have a title,
+  a description and a priority you can change, carry screenshots (from the
+  clipboard, or straight from the screenshot preview) and can be searched
+  from the launcher (`:wo --search`).
 - **Fuel handling**: a dual-pane file manager with a right-click (and
   long-press) menu showing every action's key, drag to copy, F5/F6, the
   freedesktop trash with restore, copies that ask before replacing

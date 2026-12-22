@@ -79,6 +79,10 @@ Scope {
                 if (found)
                     return found;
             }
+            // (what a Flickable or a list holds is under its contentItem,
+            // which is not among its children)
+            if (item.contentItem && item.contentItem !== item && !Array.prototype.includes.call(kids, item.contentItem))
+                return walk(item.contentItem);
             return null;
         }
         return walk(top ?? root.frame("")?.contentItem ?? null);

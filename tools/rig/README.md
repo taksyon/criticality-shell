@@ -197,6 +197,8 @@ State and IPC:
   whose property `key` is `value` has its middle,
   `rig.spot("text", "CLAUDE CODE")`, to click it. `top=` is a probe
   expression for the item to look under (default: the frame window).
+  It looks through what a Flickable or a list holds too (their
+  `contentItem`).
 - `rig.wait_probe(expr, want=True, timeout=10)`: until the value equals
   `want` (or `want(value)` is true). `rig.wait_for(predicate, timeout=10,
   what="...")`: until `predicate()` is true; returns its value.
@@ -260,6 +262,12 @@ Input and pictures:
 - Keys go to what has the keyboard. sway gives a panel the keyboard only
   after a click on it (Hyprland does that by itself), so click a quiet
   spot of the panel before `type` or `key`.
+- Between two runs of wtype the shell's window has no keyboard, so
+  `activeFocus` and `activeFocusItem` read false and null there: prove
+  where the focus is by what the next typing reaches.
+- A state file that was not there when the shell started is watched only
+  after the shell has written it once (the shift log's): let the shell
+  make it before a check writes it from outside.
 - The bar, the drawers and popups are layer surfaces: `windows()` does not
   list them, and sway has no listing of them. Use `rig.plates()` for the
   frame's plates, the state a panel's loader is bound to for the others,

@@ -1,0 +1,261 @@
+# tools/rig/checks/check_shiftlog.py
+"""The shift log: notes and their times, the free-form notes page, work
+orders with a description that can be changed and scrapped while they
+hang, the launcher's search of them, and the day's notes in the calendar."""
+
+import time
+
+from rig import RigError
+
+RIG = {"group": "shiftlog", "timeout": 180}
+
+PANE = "ShiftLog.pane"
+# the launcher's command line (as in check_desktop.py)
+LAUNCHER_LINE = (900, 728)
+REST = (900, 400)
+
+
+def _orders(rig):
+    return rig.probe("ShiftLog.orders.map(o => ({id: o.id, title: o.title, description: o.description, priority: o.priority, open: o.open}))")
+
+
+def _fresh(rig, orders=(), log=None):
+    """The log as given, read by the shell, and the window shut."""
+    rig.ipc("shiftlog", "close")
+    rig.wait_probe("ShiftLog.loaded", True)
+    # (the shell watches the file once there is one: its own first write
+    # makes it)
+    if rig.read_state("shiftlog.json") is None:
+        rig.ipc("shiftlog", "add", "the first note")
+        rig.wait_for(lambda: rig.read_state("shiftlog.json") is not None, what="the log's file")
+    made = [dict({"id": "o%d" % i, "priority": "normal", "open": True, "created": 1797900000000 + i, "closed": 0, "shots": []}, **o)
+            for i, o in enumerate(orders)]
+    want = [len(made), len(log or {})]
+
+    # (a change made while the shell is still taking up its watch again
+    # after a write of its own is missed: written until it is seen)
+    def taken():
+        rig.write_state("shiftlog.json", {"log": log or {}, "orders": made})
+        try:
+            rig.wait_probe("[ShiftLog.orders.length, Object.keys(ShiftLog.log).length]", want, 1.5)
+        except RigError:
+            return False
+        return True
+
+    rig.wait_for(taken, 20, what="the shell to read the log's file")
+    rig.probe("ShiftLog.leaf = 'log'")
+    return made
+
+
+def _open(rig):
+    rig.ipc("shiftlog", "open")
+    rig.wait_probe(PANE + " !== null", True)
+    win = rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Shift Log"], 10, what="the window")[0]
+    # (sway gives a window the pointer's clicks after the first: one on
+    # a quiet spot of the header)
+    rig.settle(1.0)
+    rig.click(win["rect"][0] + win["rect"][2] // 2, win["rect"][1] + 40)
+    rig.settle(0.3)
+    return win
+
+
+def _at(rig, win, name, top=PANE):
+    """Where on the screen the item called `name` is."""
+    at = rig.wait_for(lambda: rig.spot("objectName", name, top=top), 10, what=name)
+    return (win["rect"][0] + at[0], win["rect"][1] + at[1])
+
+
+def _shut(rig):
+    rig.ipc("shiftlog", "close")
+    rig.wait_probe(PANE + " === null", True)
+    rig.move(*REST)
+
+
+def check_order_calls(rig):
+    """describe, retitle, priority, search and scrap over IPC."""
+    _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door"}])
+    mark = rig.mark()
+    assert "described" in rig.ipc("shiftlog", "describe", "o0", "the bearing is gone")
+    assert "URGENT" in rig.ipc("shiftlog", "priority", "fan", "urgent")
+    assert "retitled" in rig.ipc("shiftlog", "retitle", "o1", "Oil the hinge")
+    assert "no such priority" in rig.ipc("shiftlog", "priority", "o1", "soonish")
+    rig.wait_for(lambda: (rig.read_state("shiftlog.json") or {}).get("orders", [{}])[0].get("description") == "the bearing is gone", what="the file")
+    got = {o["id"]: o for o in _orders(rig)}
+    assert got["o0"]["priority"] == "urgent" and got["o0"]["description"] == "the bearing is gone", got
+    assert got["o1"]["title"] == "Oil the hinge", got
+    # the description is searched too, and every word must be there
+    assert rig.ipc("shiftlog", "search", "bearing").split()[0] == "o0"
+    assert rig.ipc("shiftlog", "search", "the").count("\n") == 1
+    assert "no open work order" in rig.ipc("shiftlog", "search", "bearing hinge")
+    assert "scrapped" in rig.ipc("shiftlog", "scrap", "o1")
+    assert [o["id"] for o in _orders(rig)] == ["o0"]
+    # a description in the file is kept through a read
+    rig.wait_for(lambda: len((rig.read_state("shiftlog.json") or {}).get("orders", [])) == 1, what="the file")
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_order_edit(rig):
+    """The card's pencil opens it: title, description and priority change on Ctrl+Enter; Escape changes nothing."""
+    _fresh(rig, [{"title": "Replace the fan"}])
+    mark = rig.mark()
+    try:
+        win = _open(rig)
+        rig.click(*_at(rig, win, "cardEdit"))
+        rig.wait_probe(PANE + ".changing", "o0")
+        rig.settle(0.3)
+        rig.key("ctrl+a")
+        rig.type("Replace both fans")
+        rig.wait_probe(PANE + ".draftTitle", "Replace both fans")
+        rig.key("Tab")
+        # (between two runs of wtype the window has no keyboard, so the
+        # focus shows only in what the typing reaches)
+        rig.settle(0.3)
+        rig.type("left one rattles")
+        rig.wait_probe(PANE + ".draftText", "left one rattles")
+        rig.probe(PANE + ".draftPriority = 'high'")
+        rig.key("ctrl+Return")
+        rig.wait_probe(PANE + ".changing", "")
+        assert _orders(rig) == [{"id": "o0", "title": "Replace both fans", "description": "left one rattles", "priority": "high", "open": True}], _orders(rig)
+        # the description shows on the card
+        assert rig.spot("text", "left one rattles", top=PANE) is not None
+        # Escape: as it was
+        rig.click(*_at(rig, win, "cardEdit"))
+        rig.wait_probe(PANE + ".changing", "o0")
+        rig.settle(0.3)
+        rig.type("zzz")
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".changing", "")
+        assert _orders(rig)[0]["title"] == "Replace both fans"
+        assert rig.probe("ShiftLog.windowOpen") is True
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_order_scrap_held(rig):
+    """A hanging card's SCRAP takes the order away when held, not on a click."""
+    _fresh(rig, [{"title": "Hung by mistake"}, {"title": "Stays"}])
+    try:
+        win = _open(rig)
+        at = _at(rig, win, "cardScrap", top="root.find(%s, 'objectName', 'card-o0')" % PANE)
+        rig.click(*at)
+        rig.settle(0.5)
+        assert len(_orders(rig)) == 2
+        rig.move(*at)
+        rig.pointer.press()
+        try:
+            rig.wait_probe("ShiftLog.orders.map(o => o.id)", ["o1"], 5)
+        finally:
+            rig.pointer.release()
+    finally:
+        _shut(rig)
+
+
+def check_note_time_and_edit(rig):
+    """A time at the front of the line is marked while it is one; the note is stamped with it; a click on a note changes it."""
+    _fresh(rig)
+    mark = rig.mark()
+    try:
+        win = _open(rig)
+        line = "root.find(%s, 'objectName', 'logEntry')" % PANE
+        stamp = "(function(f) { const m = root.find(f, 'objectName', 'timeMark'); return m ? m.text : null; })(%s)" % line
+        rig.click(*_at(rig, win, "logEntry"))
+        rig.settle(0.3)
+        rig.type("6:40 no")
+        rig.wait_probe(line + ".text", "6:40 no")
+        assert rig.probe(stamp) is None
+        rig.key("ctrl+a")
+        rig.type("06:40 pump started")
+        rig.wait_probe(stamp, "06:40")
+        rig.key("Return")
+        rig.wait_probe("[].concat(...Object.values(ShiftLog.log)).map(e => [e.at, e.text])", [["06:40", "pump started"]])
+        # change it
+        note = rig.probe("[].concat(...Object.values(ShiftLog.log))[0].id")
+        # (the list may still be settling under the new row on a busy
+        # machine: clicked until the note is open)
+        def opened():
+            rig.click(*_at(rig, win, "note-" + note))
+            rig.settle(0.5)
+            return rig.probe(PANE + ".editing") == note
+
+        rig.wait_for(opened, 10, what="the note to open")
+        rig.settle(0.3)
+        rig.key("ctrl+a")
+        rig.type("07:15 pump stopped", enter=True)
+        rig.wait_probe("[].concat(...Object.values(ShiftLog.log)).map(e => [e.at, e.text])", [["07:15", "pump stopped"]])
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_notes_page(rig):
+    """The notes leaf: what is typed reaches its file, and the file changed from outside reaches the page."""
+    _fresh(rig)
+    rig.probe("ShiftLog.setNotes('')")
+    mark = rig.mark()
+    try:
+        rig.ipc("shiftlog", "notes")
+        win = _open(rig)
+        assert rig.probe("ShiftLog.leaf") == "notes"
+        rig.click(*_at(rig, win, "notesPad"))
+        rig.type("spare fuses are in the grey cabinet")
+        rig.wait_for(lambda: rig.read_state("shiftlog-notes.txt") == "spare fuses are in the grey cabinet", what="the notes file")
+        # (past the time the shell knows its own writes by)
+        time.sleep(3.2)
+        rig.write_state("shiftlog-notes.txt", "written elsewhere\n")
+        rig.wait_probe("root.find(%s, 'objectName', 'notesPad').text" % PANE, "written elsewhere\n")
+        # and back to the log
+        rig.click(*_at(rig, win, "leaf-log"))
+        rig.wait_probe("ShiftLog.leaf", "log")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("ShiftLog.leaf = 'log'")
+        _shut(rig)
+
+
+def check_launcher_search(rig):
+    """`:wo --search` lists and shows, and hangs nothing."""
+    _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door", "description": "the fan room's"}, {"title": "Paint", "open": False}])
+    try:
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        rig.click(*LAUNCHER_LINE)
+        rig.type(":wo --search door")
+        rig.settle(0.4)
+        rig.key("Return")
+        rig.wait_probe("ShiftLog.windowOpen", True)
+        rig.wait_probe("ShellState.launcherOpen", False)
+        assert rig.probe("ShiftLog.sought") == "o1"
+        assert len(_orders(rig)) == 3
+        # the light goes out by itself
+        rig.wait_probe("ShiftLog.sought", "", 8)
+        _shut(rig)
+        # nothing found: Enter hangs nothing
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        rig.click(*LAUNCHER_LINE)
+        rig.type(":wo --search paint")
+        rig.settle(0.4)
+        rig.key("Return")
+        rig.settle(0.5)
+        assert len(_orders(rig)) == 3, _orders(rig)
+        assert rig.probe("ShiftLog.windowOpen") is False
+    finally:
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _shut(rig)
+
+
+def check_calendar_shows_the_days_notes(rig):
+    """The shift calendar lists the picked day's log notes under its entries."""
+    today = rig.probe("ShiftLog.todayKey()")
+    _fresh(rig, log={today: [{"id": "n1", "at": "06:40", "text": "pump started"}]})
+    try:
+        rig.ipc("calendar", "open")
+        rig.wait_for(lambda: rig.spot("text", "pump started"), 10, what="the note in the calendar")
+        assert rig.spot("text", "SHIFT LOG") is not None
+    finally:
+        rig.ipc("calendar", "close")
+        rig.move(*REST)

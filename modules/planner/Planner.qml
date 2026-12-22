@@ -19,7 +19,9 @@ import qs.components
 // entry there; click an entry to change it. With the form open, a click on
 // another day moves the entry to it. Arrows move the day, PgUp/PgDn or the
 // wheel the month, T comes back to today, Escape puts the form away, then
-// the calendar. The entries and their reminders are Agenda's.
+// the calendar. The entries and their reminders are Agenda's. Under the
+// picked day's entries are its notes in the shift log, to read: a click on
+// one opens the log on that day.
 //
 // IMPORT (or I) turns the right side to the subscribed calendars: the ones
 // there are, each with a key to drop it and what went wrong if it didn't
@@ -62,6 +64,8 @@ Item {
     // the weeks the month runs over
     readonly property int weeks: Math.ceil((lead + new Date(year, month + 1, 0).getDate()) / 7)
     readonly property var dayEntries: Agenda.on(sel)
+    // what the shift log has on the day picked
+    readonly property var dayNotes: ShiftLog.entries(selKey)
 
     // the form: "" away, "new", or the id of the entry being changed
     property string editing: ""
@@ -642,7 +646,7 @@ Item {
                         id: listTitle
 
                         y: dayGlass.height + Tokens.s(12)
-                        text: root.importing ? (CalendarSync.subscriptions.length === 0 ? "NO SUBSCRIBED CALENDARS" : CalendarSync.subscriptions.length === 1 ? "1 SUBSCRIBED CALENDAR" : CalendarSync.subscriptions.length + " SUBSCRIBED CALENDARS") + (CalendarSync.busy ? "  ·  FETCHING" : "") : root.dayEntries.length === 0 ? "NOTHING LOGGED" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES"
+                        text: root.importing ? (CalendarSync.subscriptions.length === 0 ? "NO SUBSCRIBED CALENDARS" : CalendarSync.subscriptions.length === 1 ? "1 SUBSCRIBED CALENDAR" : CalendarSync.subscriptions.length + " SUBSCRIBED CALENDARS") + (CalendarSync.busy ? "  ·  FETCHING" : "") : (root.dayEntries.length === 0 ? "NO ENTRIES" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES") + (root.dayNotes.length === 0 ? "" : "  ·  " + root.dayNotes.length + (root.dayNotes.length === 1 ? " LOG NOTE" : " LOG NOTES"))
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -734,6 +738,80 @@ Item {
                                         iconSize: 16
                                         lamp: Colours.accent
                                         onClicked: root.strike(row.modelData.id)
+                                    }
+                                }
+                            }
+
+                            // ---- the day's page of the shift log, to
+                            // read: a click opens the log on it
+                            Item {
+                                visible: root.dayNotes.length > 0
+                                width: rows.width
+                                height: logHead.implicitHeight + Tokens.s(10)
+
+                                Txt {
+                                    id: logHead
+
+                                    y: Tokens.s(8)
+                                    text: "SHIFT LOG"
+                                    label: true
+                                    color: Colours.hazard
+                                    font.pixelSize: Tokens.font.tiny
+                                }
+                                Rectangle {
+                                    x: logHead.width + Tokens.s(8)
+                                    y: logHead.y + logHead.height / 2
+                                    width: parent.width - x
+                                    height: 1
+                                    color: Colours.edge
+                                }
+                            }
+                            Repeater {
+                                model: root.dayNotes
+
+                                Item {
+                                    id: logRow
+
+                                    required property var modelData
+
+                                    width: rows.width
+                                    height: Math.max(Tokens.s(30), logText.implicitHeight + Tokens.s(12))
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: logMouse.containsMouse ? Colours.plateRaised : "transparent"
+                                        border.width: 1
+                                        border.color: logMouse.containsMouse ? Colours.edgeStrong : Colours.edge
+                                    }
+                                    Txt {
+                                        id: logAt
+
+                                        x: Tokens.s(10)
+                                        y: Tokens.s(6)
+                                        text: logRow.modelData.at
+                                        color: Colours.hazard
+                                        font.pixelSize: Tokens.font.small
+                                    }
+                                    Txt {
+                                        id: logText
+
+                                        x: logAt.x + logAt.implicitWidth + Tokens.s(10)
+                                        y: Tokens.s(6)
+                                        width: parent.width - x - Tokens.s(10)
+                                        text: logRow.modelData.text
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 6
+                                        elide: Text.ElideRight
+                                        color: Colours.text
+                                        font.pixelSize: Tokens.font.small
+                                    }
+                                    MouseArea {
+                                        id: logMouse
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShiftLog.show(root.selKey)
                                     }
                                 }
                             }

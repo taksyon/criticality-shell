@@ -219,14 +219,24 @@ COMMANDS
     netmon status               the counts and every mark, red first
     shiftlog toggle|open|close  the shift log window (today's page)
     shiftlog today|show <day>   open it on today, or on a YYYY-MM-DD
+    shiftlog notes              open it on the free-form notes page
     shiftlog add <text>         a note on today's page, stamped now
     shiftlog wo <text>          hang a work order: routine, or with --low,
                                 --routine, --priority or --urgent as its
                                 last word: wo "replace the fan --urgent"
                                 (! priority, !! urgent)
     shiftlog orders             the open work orders: id, priority, title
+    shiftlog search <words>     the open orders whose title or description
+                                holds every word
     shiftlog clear <which>      clear an open order's tag, named by its id,
                                 its title, or words only one title holds
+    shiftlog retitle <which> <title>
+    shiftlog describe <which> <text>
+                                an open order's title, and its description
+                                ("" takes it off)
+    shiftlog priority <which> <level>
+                                low, routine, priority or urgent
+    shiftlog scrap <which>      an open order gone for good
     shiftlog attach <which> <file>
                                 a picture file (png, jpg, webp, gif) onto
                                 an open order

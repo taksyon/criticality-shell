@@ -1706,8 +1706,9 @@ ringing.
 ### Shift log, file manager and the mimic panel
 
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
-  today | show <YYYY-MM-DD> | add <text> | wo <text> | orders | clear
-  <which>`, `:log <text>` and `:wo <text>` in the launcher): a page of time-stamped notes for each day
+  today | show <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
+  search <words> | clear <which>`, `:log <text>` and `:wo <text>` in the
+  launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
   unless its first or last word says otherwise: `:wo --urgent replace the
@@ -1717,6 +1718,40 @@ ringing.
   leading `--urgent` for an option of its own. `orders` lists the open
   ones with their ids, and `clear` clears the tag of the one you name, by
   its id, its title, or words that only one open title holds.
+
+  A note is written on the line at the foot of the log; one that starts
+  with a time (`06:40 pump started`) is stamped with it, and the time
+  shows in cyan as you type while it is one the note will take. Click a
+  note, or the pencil that shows when the pointer is on it, to change its
+  words or its time (Enter keeps it, Escape leaves it; emptied, it goes);
+  the cross takes it out.
+
+  **NOTES**, beside LOG over the left side, turns it to one page of
+  free-form text that belongs to no day: type anything, it is written as
+  you go. It is plain text in
+  `$XDG_STATE_HOME/criticality/shiftlog-notes.txt`, and a change made to
+  that file elsewhere shows on the page. `shiftlog notes` opens the
+  window on it.
+
+  A work order has a title and, if it needs one, a **description** under
+  it. The pencil key on a hanging card (or a click on its title) opens the
+  card: change the title, write the description (several lines if you
+  like), pick another priority, then **SAVE** (Enter in the title,
+  Ctrl+Enter in the description); **CANCEL** or Escape leaves the card as
+  it was. Tab goes between the two fields. A hanging card also has a small
+  **SCRAP** key, held like the one on a cleared card, for an order hung
+  by mistake: it is gone for good, pictures and all. From a terminal:
+  `shiftlog retitle <which> <title>`, `shiftlog describe <which> <text>`
+  (`""` takes the description off), `shiftlog priority <which> low |
+  routine | priority | urgent` and `shiftlog scrap <which>`, the order
+  named as for `clear`.
+
+  **Searching the orders:** `:wo --search fan door` (or `:wo -s …`) in the
+  launcher lists the open orders whose title or description holds every
+  word typed, the most pressing first; `:wo --search` alone lists them
+  all. Enter on one brings the log up with that card in view and lit for
+  a few seconds. Nothing is ever hung from a search, whatever Enter is
+  pressed on. `shiftlog search <words>` prints the same list with ids.
 
   A work order carries pictures. **PASTE SHOT** on a card puts the
   clipboard's picture on it (a screenshot just copied, or a picture file
@@ -1730,7 +1765,9 @@ ringing.
   in its corner, held, takes it off. The pictures are copies, kept in
   `$XDG_STATE_HOME/criticality/shiftlog-shots` and named in the order's
   `shots`; they go when the order is scrapped. A dot on the clock panel's month
-  marks a day with notes; a right click there opens its page. Kept in
+  marks a day with notes; a right click there opens its page. In the
+  shift calendar the picked day's notes are listed under its entries
+  (SHIFT LOG), and a click on one opens the log on that day. Kept in
   `$XDG_STATE_HOME/criticality/shiftlog.json`, which the log follows: change
   the file (an editor, a script) and the window shows it within a moment.
 - **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
