@@ -480,6 +480,23 @@ def check_panel_clipboard(rig):
     _errors(rig, mark)
 
 
+def check_dashboard_first_page_after_stowing(rig):
+    """Opened on another page and stowed, the dashboard comes down on its
+    first page the next time."""
+    try:
+        rig.ipc("dashboard", "open", "performance")
+        rig.wait_probe("ShellState.dashboardOpen", True, 5)
+        rig.wait_probe("ShellState.dashboardTab", 2, 5)
+        rig.ipc("dashboard", "close")
+        rig.wait_probe("ShellState.dashboardOpen", False, 5)
+        rig.wait_probe("ShellState.dashboardTab", 0, 8)
+        rig.ipc("dashboard", "toggle")
+        rig.wait_probe("ShellState.dashboardOpen", True, 5)
+        assert rig.probe("ShellState.dashboardTab") == 0
+    finally:
+        rig.ipc("dashboard", "close")
+
+
 def check_panel_terminal(rig):
     """`terminal open` brings the dashboard down with its terminal tray
     out; `terminal close` puts the tray back and leaves the dashboard."""

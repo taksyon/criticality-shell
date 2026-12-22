@@ -1271,6 +1271,8 @@ PanelWindow {
         available: Config.dashboard.enabled && !win.fullscreen
         // the window panel (the bar's active-window legend) goes as it
         // comes out: on a top bar it hangs where the dashboard comes down
+        onTabChanged: if (isOpen || win.focused)
+            ShellState.dashboardTab = tab
         onIsOpenChanged: {
             if (isOpen || win.focused)
                 ShellState.dashboardOpen = isOpen;

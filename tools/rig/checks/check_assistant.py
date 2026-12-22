@@ -260,6 +260,8 @@ def check_plate_send_and_reply(rig):
         # kept with the state
         kept = rig.wait_for(lambda: rig.read_state("assistant.json")["chat"]["log"], 10, what="the conversation in assistant.json")
         assert [r["body"] for r in kept][0] == "hello plate", kept
+        # each message with the time it was said
+        assert all(r.get("at", 0) > 1e12 for r in kept), kept
         # Escape on an empty box puts the plate away
         rig.key("Escape")
         rig.wait_probe("Assistant.plateOut", None, 5)

@@ -1389,13 +1389,16 @@ Singleton {
             root.save();
         }
 
-        function add(role: string, body: string, tag = "", outcome = "", ref = ""): int {
+        // `at`: when it was said, epoch ms (0: not known, a conversation
+        // kept from before messages were timed)
+        function add(role: string, body: string, tag = "", outcome = "", ref = "", at = -1): int {
             log.append({
                 role: role,
                 body: body,
                 tag: tag,
                 outcome: outcome,
-                ref: ref
+                ref: ref,
+                at: at >= 0 ? at : Date.now()
             });
             return log.count - 1;
         }
@@ -1910,7 +1913,8 @@ Singleton {
                     role: r.role,
                     body: r.body,
                     tag: r.tag,
-                    outcome: r.outcome === "run" ? "err" : r.outcome
+                    outcome: r.outcome === "run" ? "err" : r.outcome,
+                    at: r.at
                 });
             }
             return {
@@ -1935,7 +1939,7 @@ Singleton {
             session = String(j.session ?? "");
             sessionDir = String(j.dir ?? "");
             for (const r of Array.isArray(j.log) ? j.log : [])
-                add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""));
+                add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0);
         }
 
         // the reply is put on the panel ten times a second, not at every

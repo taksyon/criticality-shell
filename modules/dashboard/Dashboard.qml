@@ -243,8 +243,13 @@ Item {
         target: root
         property: "reveal"
         easing.type: Easing.BezierSpline
-        onFinished: if (hard && root.isOpen && Tokens.anim.speed > 0 && Tokens.anim.strokes.drop.rebound > 0)
-            settle.start()
+        onFinished: {
+            if (hard && root.isOpen && Tokens.anim.speed > 0 && Tokens.anim.strokes.drop.rebound > 0)
+                settle.start();
+            // stowed: the next time down it shows its first page again
+            if (!root.isOpen && root.reveal === 0)
+                root.tab = 0;
+        }
     }
     // off the stop and back onto it, the way a thrown thing goes: fastest
     // as it leaves and as it lands. Then a last, much smaller one

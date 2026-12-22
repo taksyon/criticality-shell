@@ -67,6 +67,9 @@ Singleton {
     property bool launcherOpen: false
     // the dashboard is down, on whichever screen (the bar's dashboard key)
     property bool dashboardOpen: false
+    // the page it shows (an index into dashboardTabs): back to the first
+    // one each time it has stowed
+    property int dashboardTab: 0
     signal settingsSectionRequested(string name)
 
     function showSettings(section: string): void {

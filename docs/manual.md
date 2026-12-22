@@ -1171,7 +1171,8 @@ once: it reports something over). The record is kept in
 
 The auxiliary console drops out of the top of the frame. It has Caelestia's
 four dashboard pages, as control-room instruments, and an operator page of
-its own:
+its own. Once it has stowed, it comes down on its first page again the
+next time, whichever page it was left on:
 
 ![The dashboard page: shift clock and operator, the month, the core, the audio feed and the weather outside](dashboard.png)
 
@@ -2196,6 +2197,11 @@ uses comes out of that account's allowance, the same as Claude Code in a
 terminal does; the header shows how much of the five hours and of the week
 is used. Nothing is read from a browser's claude.ai session. The same
 assistant also stands in [a window of its own](#in-a-window-of-its-own).
+
+Each message has the time it was said beside its name (with the day, when
+that wasn't today). What is said can be selected with the mouse, a
+paragraph or a block of code at a time, and copied with Ctrl+C; click the
+box again to go on typing.
 
 Two tabs, each a conversation of its own:
 

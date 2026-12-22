@@ -190,6 +190,14 @@ Item {
         onTriggered: root.now = Date.now()
     }
 
+    // when a message was said: the time, with the day before it when that
+    // isn't today
+    function saidAt(at: real): string {
+        const d = new Date(at);
+        const today = d.toDateString() === new Date().toDateString();
+        return Qt.formatDateTime(d, today ? "hh:mm" : "d MMM hh:mm");
+    }
+
     // a time taken, as m:ss (h:mm:ss past the hour)
     function clock(ms: real): string {
         const t = Math.max(0, Math.floor(ms / 1000));
@@ -855,6 +863,7 @@ Item {
                         required property string body
                         required property string tag
                         required property string outcome
+                        required property real at
                         readonly property bool writing: root.talk.busy && root.talk.live === index
 
                         width: rows.width
@@ -876,6 +885,17 @@ Item {
                             text: row.role === "you" ? "YOU" : "CLAUDE"
                             label: true
                             color: row.role === "you" ? Colours.coolant : Colours.peach
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        // when it was said (none for a conversation kept
+                        // from before messages were timed)
+                        Txt {
+                            visible: who.visible && row.at > 0
+                            anchors.left: who.right
+                            anchors.leftMargin: Tokens.s(8)
+                            anchors.baseline: who.baseline
+                            text: row.at > 0 ? root.saidAt(row.at) : ""
+                            color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny
                         }
                         // copies the reply (or what you asked)
@@ -906,22 +926,28 @@ Item {
                                 interval: 1200
                             }
                         }
-                        // your own words, as typed
-                        Text {
+                        // your own words, as typed (a TextEdit that can't be
+                        // typed in, here and for Claude's below: the
+                        // mouse selects in it and Ctrl+C copies)
+                        TextEdit {
                             id: said
 
                             visible: row.role === "you"
                             x: Tokens.s(10)
                             y: who.height + Tokens.s(4)
                             width: parent.width - x
-                            textFormat: Text.PlainText
+                            textFormat: TextEdit.PlainText
                             text: row.role === "you" ? row.body : ""
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             color: Colours.bright
                             font.family: Tokens.font.mono
                             font.pixelSize: Tokens.font.body
                             font.weight: Font.Medium
-                            renderType: Text.NativeRendering
+                            renderType: TextEdit.NativeRendering
+                            readOnly: true
+                            selectByMouse: true
+                            selectionColor: Colours.alpha(Colours.coolant, 0.35)
+                            selectedTextColor: Colours.bright
                         }
                         // Claude's, a paragraph or a block of code at a time
                         Column {
@@ -944,20 +970,24 @@ Item {
                                     width: reply.width
                                     height: modelData.code ? glass.height : prose.height
 
-                                    Text {
+                                    TextEdit {
                                         id: prose
 
                                         visible: !part.modelData.code
                                         width: parent.width
-                                        textFormat: Text.MarkdownText
+                                        textFormat: TextEdit.MarkdownText
                                         text: part.modelData.code ? "" : root.safe(part.modelData.text)
-                                        wrapMode: Text.Wrap
+                                        wrapMode: TextEdit.Wrap
                                         color: Colours.text
-                                        linkColor: Colours.coolant
+                                        palette.link: Colours.coolant
                                         font.family: Tokens.font.mono
                                         font.pixelSize: Tokens.font.body
                                         font.weight: Font.Medium
-                                        renderType: Text.NativeRendering
+                                        renderType: TextEdit.NativeRendering
+                                        readOnly: true
+                                        selectByMouse: true
+                                        selectionColor: Colours.alpha(Colours.coolant, 0.35)
+                                        selectedTextColor: Colours.text
                                         onLinkActivated: link => {
                                             if (/^https?:\/\//i.test(link))
                                                 Qt.openUrlExternally(link);
@@ -978,17 +1008,21 @@ Item {
                                         padX: Tokens.s(10)
                                         padY: Tokens.s(8)
 
-                                        Text {
+                                        TextEdit {
                                             id: codeText
 
                                             width: parent.width - Tokens.s(18)
-                                            textFormat: Text.RichText
+                                            textFormat: TextEdit.RichText
                                             text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.ink) : ""
-                                            wrapMode: Text.WrapAnywhere
+                                            wrapMode: TextEdit.WrapAnywhere
                                             color: Colours.displayText
                                             font.family: Tokens.font.mono
                                             font.pixelSize: Tokens.font.small
-                                            renderType: Text.NativeRendering
+                                            renderType: TextEdit.NativeRendering
+                                            readOnly: true
+                                            selectByMouse: true
+                                            selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
+                                            selectedTextColor: Colours.displayText
                                         }
                                         Icon {
                                             anchors.right: parent.right
