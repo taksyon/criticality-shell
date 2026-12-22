@@ -402,7 +402,8 @@ Item {
                             text: note.modelData.at
                             font.family: Tokens.font.mono
                             font.pixelSize: Tokens.font.small
-                            color: Colours.hazard
+                            // (on the glass: lit, not printed)
+                            color: Colours.displayHazard
                         }
                         Txt {
                             id: body

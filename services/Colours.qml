@@ -32,7 +32,19 @@ Singleton {
             "dark-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-dark-high-contrast.txt",
             "light-high-contrast": Quickshell.shellDir + "/assets/scheme/criticality-light-high-contrast.txt",
             "dark-sanrio": Quickshell.shellDir + "/assets/scheme/criticality-dark-sanrio.txt",
-            "light-sanrio": Quickshell.shellDir + "/assets/scheme/criticality-light-sanrio.txt"
+            "light-sanrio": Quickshell.shellDir + "/assets/scheme/criticality-light-sanrio.txt",
+            // well-known editor themes, under their own names: a dark
+            // and a light one of each (tools/gen-schemes.py, THEMES)
+            "tokyo-night": Quickshell.shellDir + "/assets/scheme/tokyo-night.txt",
+            "tokyo-night-day": Quickshell.shellDir + "/assets/scheme/tokyo-night-day.txt",
+            "github-dark": Quickshell.shellDir + "/assets/scheme/github-dark.txt",
+            "github-light": Quickshell.shellDir + "/assets/scheme/github-light.txt",
+            "one-dark": Quickshell.shellDir + "/assets/scheme/one-dark.txt",
+            "one-light": Quickshell.shellDir + "/assets/scheme/one-light.txt",
+            "gruvbox-dark": Quickshell.shellDir + "/assets/scheme/gruvbox-dark.txt",
+            "gruvbox-light": Quickshell.shellDir + "/assets/scheme/gruvbox-light.txt",
+            "catppuccin-mocha": Quickshell.shellDir + "/assets/scheme/catppuccin-mocha.txt",
+            "catppuccin-latte": Quickshell.shellDir + "/assets/scheme/catppuccin-latte.txt"
         })
     readonly property string defaultScheme: builtins.dark
     property string picked: ""

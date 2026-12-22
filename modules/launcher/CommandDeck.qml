@@ -262,6 +262,16 @@ Item {
             "light-high-contrast": "SURVEY SHEET: WHITE PLATE, BLACK INK, 7:1 LEGENDS",
             "dark-sanrio": "SLEEPOVER: PLUM-BLACK PLATE, BOW PINK, CUSTARD AND CLOUD-BLUE LAMPS",
             "light-sanrio": "STRAWBERRY MILK: PINK PLATE, PLUM INK, RIBBON-RED LEGENDS",
+            "tokyo-night": "THE NIGHT STYLE: INK-BLUE PLATE, NEON LAMPS",
+            "tokyo-night-day": "THE DAY STYLE: BLUE-GREY PLATE, BLUE INK",
+            "github-dark": "BLUE-BLACK PLATE, PRIMER'S LAMPS",
+            "github-light": "WHITE PLATE, PRIMER'S INKS",
+            "one-dark": "ATOM'S: SLATE PLATE, SOFT LAMPS",
+            "one-light": "ATOM'S: OFF-WHITE PLATE, CLEAR INKS",
+            "gruvbox-dark": "MEDIUM: CHARCOAL PLATE, RETRO LAMPS",
+            "gruvbox-light": "MEDIUM: CREAM PLATE, FADED INKS",
+            "catppuccin-mocha": "THE DARKEST FLAVOUR: PASTEL LAMPS",
+            "catppuccin-latte": "THE LIGHT FLAVOUR: PASTEL INKS",
             wallpaper: "DRAWN FROM THE WALLPAPER IMAGE ON SHOW"
         })
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # tools/gen-schemes.py
-"""Generate the grey, high-contrast and sanrio schemes:
-assets/scheme/criticality-{dark,light}-{grey,high-contrast,sanrio}.txt.
+"""Generate the grey, high-contrast and sanrio schemes,
+assets/scheme/criticality-{dark,light}-{grey,high-contrast,sanrio}.txt,
+and the ones taken from well-known editor themes, assets/scheme/<name>.txt
+(THEMES, further down: Tokyo Night, GitHub, One, Gruvbox, Catppuccin).
 
 Both are painted in real control-panel greys. Their lamps are not the
 default scheme's red, teal and amber lightened or darkened: each grey scheme
@@ -418,9 +420,437 @@ PALETTES = {
 }
 
 
+# ---- other people's schemes ------------------------------------------------
+# Well-known editor themes, a dark and a light one of each, named as their
+# authors name them (Tokyo Night's dark one is plain "Tokyo Night", its
+# style "night"; its light one is "Day". Catppuccin's are Mocha and Latte).
+# The colours are theirs, copied from the palettes they publish, not
+# adjusted: where a light theme's ink is thin on its paper (Latte's yellow)
+# it is thin here too, as it is in an editor. What is ours is where each
+# colour goes:
+#
+#   base      the editor's background: the plates
+#   crust     the darker chrome round it (side bar, title bar): the frame
+#   surface*  selection, line highlight, borders: cells and edges
+#   overlay*, subtext*, text
+#             comments, line numbers, dim and plain foreground, in order
+#   red       the alarm (accent), with a dimmer red for accentDim
+#   yellow    the warning (hazard)     teal   nominal (coolant): the
+#   green     good (uranium)                  theme's cyan or aqua
+#   mauve     the violet extra (ion)   peach  its orange
+#   pink, sky, sapphire, lavender, rosewater, flamingo
+#             the theme's second red, cyan, blue and purple and two warm
+#             extras where it has them, mixed from its own where it
+#             doesn't (said beside each)
+#
+# The roles stay put, so a gauge reads the same in every scheme: a theme
+# whose own accent is blue or mauve still rings its alarms in its red.
+#
+# A dark one names its display (glass darker than its frame). A light one
+# names the dark one it is the sibling of and has that one's glass, lifted
+# as glass() lifts it, lit in that one's colours: Latte's clock is Mocha's.
+#
+# Sources (2026-12): folke/tokyonight.nvim extras/lua/tokyonight_{night,day}.lua;
+# catppuccin/palette palette.json; primer primitives as in
+# projekt0n/github-nvim-theme palette/primitives/{dark,light}.lua; Atom's
+# one-dark-syntax and one-light-syntax (and navarasu/onedark.nvim
+# palette.lua for the greys); morhetz/gruvbox.
+THEMES = {
+    "tokyo-night": {
+        "dark": True,
+        "crust": "16161e",      # bg_dark: side bar, status line
+        "mantle": "18181f",
+        "base": "1a1b26",       # bg
+        "surface0": "292e42",   # bg_highlight
+        "container": "1f2230",
+        "containerHigh": "232637",
+        "surface1": "3b4261",   # fg_gutter
+        "surface2": "414868",   # terminal_black
+        "overlay0": "565f89",   # comment
+        "overlay1": "656d96",
+        "overlay2": "737aa2",   # dark5
+        "subtext0": "9199bf",
+        "subtext1": "a9b1d6",   # fg_dark
+        "text": "c0caf5",       # fg
+        "bright": "dfe4fa",
+        "red": "f7768e",
+        "maroon": "db4b4b",     # red1, its error colour
+        "pink": "ff007c",       # magenta2
+        "error": "db4b4b",
+        "peach": "ff9e64",      # orange
+        "yellow": "e0af68",
+        "green": "9ece6a",
+        "teal": "7dcfff",       # cyan
+        "sky": "a4daff",        # terminal bright cyan
+        "blue": "7aa2f7",
+        "sapphire": "8db0ff",   # terminal bright blue
+        "mauve": "bb9af7",      # magenta
+        "lavender": "c7a9ff",   # terminal bright magenta
+        "rosewater": "faba4a",  # terminal bright yellow
+        "flamingo": "1abc9c",   # its teal: a place for it
+        "display": "0c0e14",    # bg_dark1
+        "displayEdge": "414868",
+        "displayGrid": "1f2335",    # Storm's bg_dark
+        "displayText": "c0caf5",
+        "displayLabel": "9199bf",
+    },
+    "tokyo-night-day": {
+        "dark": False,
+        "sibling": "tokyo-night",
+        "crust": "d0d5e3",      # bg_dark
+        "mantle": "d9dce5",
+        "base": "e1e2e7",       # bg
+        "surface0": "c4c8da",   # bg_highlight
+        "container": "d7d9e2",
+        "containerHigh": "d0d2df",
+        "surface1": "a8aecb",   # fg_gutter
+        "surface2": "8990b3",   # dark3
+        "overlay0": "848cb5",   # comment
+        "overlay1": "767ea8",
+        "overlay2": "68709a",   # dark5
+        "subtext0": "546aa9",
+        "subtext1": "4665b4",
+        "text": "3760bf",       # fg: Day's ink is blue
+        "bright": "233d7d",
+        "red": "f52a65",
+        "maroon": "c64343",     # red1
+        "pink": "d20065",       # magenta2
+        "error": "c64343",
+        "peach": "b15c00",
+        "yellow": "8c6c3e",
+        "green": "587539",
+        "teal": "007197",       # cyan
+        "sky": "07879d",        # blue2
+        "blue": "2e7de9",
+        "sapphire": "188092",   # blue1
+        "mauve": "9854f1",
+        "lavender": "7847bd",   # purple
+        "rosewater": "a27629",  # terminal bright yellow
+        "flamingo": "118c74",   # teal
+    },
+    "github-dark": {
+        "dark": True,
+        "crust": "010409",      # canvas.inset
+        "mantle": "070b10",
+        "base": "0d1117",       # canvas.default
+        "surface0": "21262d",   # gray.7
+        "container": "161b22",  # canvas.subtle
+        "containerHigh": "1c2128",
+        "surface1": "30363d",   # border.default
+        "surface2": "484f58",
+        "overlay0": "6e7681",   # fg.subtle
+        "overlay1": "7d8590",
+        "overlay2": "848d97",   # fg.muted
+        "subtext0": "8b949e",
+        "subtext1": "c9d1d9",
+        "text": "e6edf3",       # fg.default
+        "bright": "ffffff",
+        "red": "ff7b72",
+        "maroon": "da3633",     # red.5
+        "pink": "f778ba",
+        "error": "f85149",      # danger.fg
+        "peach": "ffa657",      # orange.2
+        "yellow": "d29922",     # attention.fg
+        "green": "3fb950",      # success.fg
+        "teal": "39c5cf",       # ansi cyan
+        "sky": "56d4dd",        # ansi bright cyan
+        "blue": "58a6ff",       # accent.fg
+        "sapphire": "79c0ff",
+        "mauve": "bc8cff",      # done.fg
+        "lavender": "d2a8ff",
+        "rosewater": "e3b341",  # yellow.2
+        "flamingo": "f78166",   # coral.3, the tab underline
+        "display": "010409",
+        "displayEdge": "30363d",
+        "displayGrid": "161b22",
+        "displayText": "e6edf3",
+        "displayLabel": "8b949e",
+    },
+    "github-light": {
+        "dark": False,
+        "sibling": "github-dark",
+        "crust": "f6f8fa",      # canvas.subtle
+        "mantle": "fafbfc",
+        "base": "ffffff",       # canvas.default
+        "surface0": "eaeef2",   # gray.1
+        "container": "f3f5f7",
+        "containerHigh": "eaeef2",
+        "surface1": "d0d7de",   # border.default
+        "surface2": "afb8c1",
+        "overlay0": "8c959f",
+        "overlay1": "6e7781",   # fg.subtle
+        "overlay2": "656d76",   # fg.muted
+        "subtext0": "57606a",
+        "subtext1": "424a53",
+        "text": "1f2328",       # fg.default
+        "bright": "010409",
+        "red": "cf222e",        # danger.fg
+        "maroon": "a40e26",     # red.6
+        "pink": "bf3989",
+        "error": "cf222e",
+        "peach": "bc4c00",      # severe.fg
+        "yellow": "9a6700",     # attention.fg
+        "green": "1a7f37",      # success.fg
+        "teal": "1b7c83",       # ansi cyan
+        "sky": "3192aa",        # ansi bright cyan
+        "blue": "0969da",       # accent.fg
+        "sapphire": "218bff",
+        "mauve": "8250df",      # done.fg
+        "lavender": "a475f9",
+        "rosewater": "bf8700",  # yellow.4
+        "flamingo": "c4432b",   # coral.5
+    },
+    # One has no pink, pale cyan, second blue or lavender of its own:
+    # pink is its red and purple mixed, lavender its purple and blue, sky
+    # its cyan thinned (dark) or deepened (light), and so on
+    "one-dark": {
+        "dark": True,
+        "crust": "21252b",      # the UI's background
+        "mantle": "25292f",
+        "base": "282c34",       # the editor's
+        "surface0": "393f4a",
+        "container": "2c313a",  # the cursor's line
+        "containerHigh": "31353f",
+        "surface1": "3e4451",   # selection
+        "surface2": "4b5263",   # gutter text
+        "overlay0": "5c6370",   # comment
+        "overlay1": "707784",
+        "overlay2": "848b98",
+        "subtext0": "9da5b4",   # the UI's text
+        "subtext1": "a4abb9",
+        "text": "abb2bf",
+        "bright": "d7dae0",     # the UI's highlighted text
+        "red": "e06c75",
+        "maroon": "be5046",     # the darker red
+        "pink": mix("e06c75", "c678dd", 0.5),
+        "error": "e06c75",
+        "peach": "d19a66",      # the darker yellow: its orange
+        "yellow": "e5c07b",
+        "green": "98c379",
+        "teal": "56b6c2",       # cyan
+        "sky": mix("56b6c2", "ffffff", 0.3),
+        "blue": "61afef",
+        "sapphire": "73b8f1",
+        "mauve": "c678dd",      # purple
+        "lavender": mix("c678dd", "61afef", 0.4),
+        "rosewater": "ebd09c",
+        "flamingo": mix("be5046", "d19a66", 0.5),
+        "display": "181a1f",    # its black, the UI's border
+        "displayEdge": "3e4451",
+        "displayGrid": "282c34",
+        "displayText": "abb2bf",
+        "displayLabel": "9da5b4",
+    },
+    "one-light": {
+        "dark": False,
+        "sibling": "one-dark",
+        "crust": "eaeaeb",      # the UI's background
+        "mantle": "f2f2f3",
+        "base": "fafafa",       # the editor's
+        "surface0": "e5e5e6",   # selection
+        "container": "f0f0f0",
+        "containerHigh": "e6e6e6",
+        "surface1": "dbdbdc",   # the UI's border
+        "surface2": "c9c9c9",
+        "overlay0": "a0a1a7",   # comment
+        "overlay1": "8e8f96",
+        "overlay2": "818387",
+        "subtext0": "696c77",
+        "subtext1": "50525c",
+        "text": "383a42",
+        "bright": "101012",
+        "red": "e45649",
+        "maroon": "ca1243",     # the deeper red
+        "pink": mix("e45649", "a626a4", 0.5),
+        "error": "e45649",
+        "peach": "986801",      # the darker yellow: its orange
+        "yellow": "c18401",
+        "green": "50a14f",
+        "teal": "0184bc",       # cyan
+        "sky": mix("0184bc", "383a42", 0.3),
+        "blue": "4078f2",
+        "sapphire": mix("4078f2", "0184bc", 0.5),
+        "mauve": "a626a4",      # purple
+        "lavender": mix("a626a4", "4078f2", 0.4),
+        "rosewater": "7c5c20",
+        "flamingo": "833b3b",
+    },
+    # Gruvbox, medium contrast. Its second colours are the "neutral" ones
+    # of the same hue; its one purple is pink enough to be the pink's half
+    "gruvbox-dark": {
+        "dark": True,
+        "crust": "1d2021",      # bg0_h
+        "mantle": "232425",
+        "base": "282828",       # bg0
+        "surface0": "3c3836",   # bg1
+        "container": "32302f",  # bg0_s
+        "containerHigh": "373433",
+        "surface1": "504945",   # bg2
+        "surface2": "665c54",   # bg3
+        "overlay0": "7c6f64",   # bg4
+        "overlay1": "928374",   # gray
+        "overlay2": "a89984",   # fg4
+        "subtext0": "bdae93",   # fg3
+        "subtext1": "d5c4a1",   # fg2
+        "text": "ebdbb2",       # fg1
+        "bright": "fbf1c7",     # fg0
+        "red": "fb4934",
+        "maroon": "cc241d",
+        "pink": mix("fb4934", "d3869b", 0.5),
+        "error": "fb4934",
+        "peach": "fe8019",      # orange
+        "yellow": "fabd2f",
+        "green": "b8bb26",
+        "teal": "8ec07c",       # aqua
+        "sky": "689d6a",
+        "blue": "83a598",
+        "sapphire": "458588",
+        "mauve": "d3869b",      # purple
+        "lavender": "b16286",
+        "rosewater": "d79921",
+        "flamingo": "d65d0e",
+        "display": mix("1d2021", "000000", 0.4),
+        "displayEdge": "504945",
+        "displayGrid": "282828",
+        "displayText": "ebdbb2",
+        "displayLabel": "a89984",
+    },
+    "gruvbox-light": {
+        "dark": False,
+        "sibling": "gruvbox-dark",
+        "crust": "f2e5bc",      # bg0_s
+        "mantle": "f6ebc1",
+        "base": "fbf1c7",       # bg0
+        "surface0": "ebdbb2",   # bg1
+        "container": "f5e8bf",
+        "containerHigh": "f0e2b8",
+        "surface1": "d5c4a1",   # bg2
+        "surface2": "bdae93",   # bg3
+        "overlay0": "a89984",   # bg4
+        "overlay1": "928374",   # gray
+        "overlay2": "7c6f64",   # fg4
+        "subtext0": "665c54",   # fg3
+        "subtext1": "504945",   # fg2
+        "text": "3c3836",       # fg1
+        "bright": "282828",     # fg0
+        "red": "9d0006",
+        "maroon": "cc241d",
+        "pink": mix("9d0006", "8f3f71", 0.5),
+        "error": "9d0006",
+        "peach": "af3a03",      # orange
+        "yellow": "b57614",
+        "green": "79740e",
+        "teal": "427b58",       # aqua
+        "sky": "689d6a",
+        "blue": "076678",
+        "sapphire": "458588",
+        "mauve": "8f3f71",      # purple
+        "lavender": "b16286",
+        "rosewater": "d79921",
+        "flamingo": "d65d0e",
+    },
+    # Catppuccin's names are the shell's own, so these two go in as they
+    # are; only the alarm's dim half and the error are picked
+    "catppuccin-mocha": {
+        "dark": True,
+        "crust": "11111b",
+        "mantle": "181825",
+        "base": "1e1e2e",
+        "surface0": "313244",
+        "container": mix("1e1e2e", "313244", 0.4),
+        "containerHigh": mix("1e1e2e", "313244", 0.7),
+        "surface1": "45475a",
+        "surface2": "585b70",
+        "overlay0": "6c7086",
+        "overlay1": "7f849c",
+        "overlay2": "9399b2",
+        "subtext0": "a6adc8",
+        "subtext1": "bac2de",
+        "text": "cdd6f4",
+        "bright": mix("cdd6f4", "ffffff", 0.5),
+        "red": "f38ba8",
+        "maroon": "eba0ac",
+        "accentDim": mix("f38ba8", "1e1e2e", 0.4),
+        "pink": "f5c2e7",
+        "error": "eba0ac",      # maroon
+        "peach": "fab387",
+        "yellow": "f9e2af",
+        "green": "a6e3a1",
+        "teal": "94e2d5",
+        "sky": "89dceb",
+        "blue": "89b4fa",
+        "sapphire": "74c7ec",
+        "mauve": "cba6f7",
+        "lavender": "b4befe",
+        "rosewater": "f5e0dc",
+        "flamingo": "f2cdcd",
+        "display": mix("11111b", "000000", 0.35),
+        "displayEdge": "45475a",
+        "displayGrid": "1e1e2e",
+        "displayText": "cdd6f4",
+        "displayLabel": "a6adc8",
+    },
+    "catppuccin-latte": {
+        "dark": False,
+        "sibling": "catppuccin-mocha",
+        "crust": "dce0e8",
+        "mantle": "e6e9ef",
+        "base": "eff1f5",
+        "surface0": "ccd0da",
+        "container": mix("eff1f5", "ccd0da", 0.3),
+        "containerHigh": mix("eff1f5", "ccd0da", 0.6),
+        "surface1": "bcc0cc",
+        "surface2": "acb0be",
+        "overlay0": "9ca0b0",
+        "overlay1": "8c8fa1",
+        "overlay2": "7c7f93",
+        "subtext0": "6c6f85",
+        "subtext1": "5c5f77",
+        "text": "4c4f69",
+        "bright": mix("4c4f69", "11111b", 0.5),
+        "red": "d20f39",
+        "maroon": "e64553",
+        "accentDim": mix("d20f39", "11111b", 0.35),
+        "pink": "ea76cb",
+        "error": "e64553",      # maroon
+        "peach": "fe640b",
+        "yellow": "df8e1d",
+        "green": "40a02b",
+        "teal": "179299",
+        "sky": "04a5e5",
+        "blue": "1e66f5",
+        "sapphire": "209fb5",
+        "mauve": "8839ef",
+        "lavender": "7287fd",
+        "rosewater": "dc8a78",
+        "flamingo": "dd7878",
+    },
+}
+
+
+def themed(name):
+    """A theme's palette, whole: a light one with its dark sibling's glass
+    and lit colours, and the ink that goes on a lit lamp."""
+    p = dict(THEMES[name])
+    if p["dark"]:
+        p["lit"] = {}
+        p.setdefault("ink", p["crust"])
+        return p
+    dark = THEMES[p["sibling"]]
+    for k in ("display", "displayEdge", "displayGrid"):
+        p[k] = glass(dark[k], p["crust"])
+    p["displayText"] = dark["displayText"]
+    p["displayLabel"] = dark["displayLabel"]
+    p["lit"] = {c: dark[c] for c in LIT}
+    p.setdefault("ink", p["base"])
+    return p
+
+
 def roles(p):
     dark = p["dark"]
-    ink = "101214" if dark else "ffffff"   # text on a lit lamp
+    ink = p.get("ink", "101214" if dark else "ffffff")   # text on a lit lamp
+    dim = p.get("accentDim", p["maroon"])       # the alarm's dim half
+    error = p.get("error", p["pink"])
     # containers: the lamp washed into the plate
     cont = lambda c: mix(p["base"], p[c], 0.22 if dark else 0.2)
     oncont = lambda c: mix(p[c], p["bright"], 0.45) if dark else mix(p[c], p["bright"], 0.55)
@@ -456,7 +886,7 @@ def roles(p):
         "primaryContainer": cont("red"),
         # the brightest text, as in the dark scheme
         "onPrimaryContainer": p["bright"],
-        "inversePrimary": p["maroon"],
+        "inversePrimary": dim,
         "secondary": p["teal"],
         "onSecondary": ink,
         "secondaryContainer": cont("teal"),
@@ -465,14 +895,14 @@ def roles(p):
         "onTertiary": ink,
         "tertiaryContainer": cont("yellow"),
         "onTertiaryContainer": oncont("yellow"),
-        "error": p["pink"],
+        "error": error,
         "onError": ink,
-        "errorContainer": cont("maroon"),
+        "errorContainer": mix(p["base"], dim, 0.22 if dark else 0.2),
         "onErrorContainer": p["bright"],
         "primaryFixed": p["pink"],
         "primaryFixedDim": p["red"],
         "onPrimaryFixed": ink,
-        "onPrimaryFixedVariant": p["maroon"],
+        "onPrimaryFixedVariant": dim,
         "secondaryFixed": p["sky"],
         "secondaryFixedDim": p["teal"],
         "onSecondaryFixed": ink,
@@ -523,12 +953,14 @@ def report(name, p):
 
 def main():
     order = [l.split()[0] for l in open(os.path.join(SCHEMES, "criticality-dark.txt")) if l.strip()]
-    for name, p in PALETTES.items():
+    made = [(f"criticality-{name}", name, p) for name, p in PALETTES.items()]
+    made += [(name, name, themed(name)) for name in THEMES]
+    for file, name, p in made:
         r = roles(p)
         missing = [k for k in order if k not in r]
         if missing:
             raise SystemExit(f"{name}: no value for {missing}")
-        path = os.path.join(SCHEMES, f"criticality-{name}.txt")
+        path = os.path.join(SCHEMES, f"{file}.txt")
         with open(path, "w") as f:
             f.writelines(f"{k} {r[k]}\n" for k in order)
         print("wrote", os.path.relpath(path))

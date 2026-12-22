@@ -363,7 +363,9 @@ one out.
   ([manual](docs/manual.md#wallpaper))
 - **Colour schemes**: dark, light, dark-grey and light-grey with
   reactor-named lamps (Corium, Cherenkov, Yellowcake...), high-contrast and
-  sanrio variants, or a scheme drawn from the wallpaper.
+  sanrio variants, well-known editor themes (Tokyo Night and Day, GitHub
+  dark and light, One Dark and Light, Gruvbox dark and light, Catppuccin
+  Mocha and Latte), or a scheme drawn from the wallpaper.
   ([manual](docs/manual.md#colours))
 - **Transparency** with Hyprland blur that the shell sets itself.
 - **UI scale**: `appearance.fontScale` scales the text, and past a point the

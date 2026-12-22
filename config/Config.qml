@@ -190,7 +190,11 @@ Singleton {
                 // a bundled scheme ("dark", "light", "dark-grey",
                 // "light-grey", "dark-high-contrast",
                 // "light-high-contrast", "dark-sanrio",
-                // "light-sanrio"), or a file: a Caelestia
+                // "light-sanrio", and the editor themes: "tokyo-night",
+                // "tokyo-night-day", "github-dark", "github-light",
+                // "one-dark", "one-light", "gruvbox-dark",
+                // "gruvbox-light", "catppuccin-mocha",
+                // "catppuccin-latte"), or a file: a Caelestia
                 // scheme.json, or a "name hex" list like
                 // assets/scheme/criticality-dark.txt. The launcher's :scheme
                 // picks one too, and that wins until changed there
