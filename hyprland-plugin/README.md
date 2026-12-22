@@ -464,6 +464,11 @@ Blur is behind the window's whole box too, unless the window limits it
 windows (switcher, fuel map, window panel), which stay rectangles. HDR
 monitors get the outline in sRGB, and a shadow's colour multiplied by its
 alpha plainly there (Hyprland uses the monitor's own curve).
+`render:cm_enabled` changed while Hyprland runs leaves a shaped window's
+shadow a different colour from an ordinary window's until Hyprland is
+restarted (Hyprland keeps the shader it compiled at start, as that option
+says it does; the plugin reads the option as it stands). A shadow offset
+that is not a number draws no shadow.
 
 ### Pointer pass-through
 

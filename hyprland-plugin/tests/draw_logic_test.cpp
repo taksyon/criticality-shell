@@ -85,6 +85,33 @@ TEST(picture_is_whole_px_and_too_large_past_the_limit) {
     EXPECT(tooLarge(SPicture{0, 0, 8193, 100}, MAX_PICTURE));
     EXPECT(tooLarge(SPicture{0, 0, 100, 8193}, MAX_PICTURE));
     EXPECT(tooLarge(SPicture{0, 0, 5000, 100}, 4096)); // a GPU with smaller textures
+    // a size to allocate: a px a side at least, and a number
+    EXPECT(sized(SPicture{0, 0, 1, 1}));
+    EXPECT(!sized(SPicture{0, 0, 0.5, 100}));
+    EXPECT(!sized(SPicture{0, 0, 100, 0}));
+    EXPECT(!sized(SPicture{0, 0, -4, 100}));
+    {
+        // a NaN shadow offset (Hyprland's config takes one) reaches the
+        // picture's size: not sized, so no framebuffer is asked for
+        const double NaN = std::numeric_limits<double>::quiet_NaN();
+        const double M   = drawMargin(DRAW_SHADOW, 3, 20, NaN, 0);
+        const auto   P   = pictureOf(-M, -M, 300 + 2 * M, 200 + 2 * M, 1.6);
+        EXPECT(!sized(P));
+        EXPECT(!sized(SPicture{0, 0, NaN, 100}));
+        EXPECT(!sized(SPicture{0, 0, 100, NaN}));
+        // which is why the offset is asked first: a NaN in y alone is lost
+        // in the margin's max()
+        EXPECT(std::isfinite(drawMargin(DRAW_SHADOW, 3, 20, 0, NaN)));
+        EXPECT(!offsetOk(NaN, 0));
+        EXPECT(!offsetOk(0, NaN));
+        EXPECT(!offsetOk(std::numeric_limits<double>::infinity(), 0));
+        EXPECT(!offsetOk(0, -std::numeric_limits<double>::infinity()));
+        EXPECT(offsetOk(0, 0));
+        EXPECT(offsetOk(-30, 40.5));
+        // an endless one is too large, as any other
+        const double INF = std::numeric_limits<double>::infinity();
+        EXPECT(tooLarge(SPicture{0, 0, INF, 100}, MAX_PICTURE));
+    }
 }
 
 TEST(fade_runs_from_the_first_frame_to_its_target) {

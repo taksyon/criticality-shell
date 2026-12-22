@@ -181,7 +181,15 @@ namespace {
                                       });
         if (p.mode == CritShape::DRAW_NONE)
             return p;
-        p.off               = Vector2D{(*O.offset).x, (*O.offset).y};
+        p.off = Vector2D{(*O.offset).x, (*O.offset).y};
+        if (!CritShape::offsetOk(p.off.x, p.off.y)) {
+            // (a shadow only: the border's margin has no offset in it)
+            if (p.mode == CritShape::DRAW_SHADOW) {
+                p.mode = CritShape::DRAW_NONE;
+                return p;
+            }
+            p.off = Vector2D{};
+        }
         const auto&  B      = r.geom.bounds;
         const double MARGIN = CritShape::drawMargin(p.mode, p.bs, p.range, p.off.x, p.off.y);
         p.local             = CBox{B.x - MARGIN, B.y - MARGIN, B.w + 2 * MARGIN, B.h + 2 * MARGIN};
@@ -471,12 +479,15 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         // again.
         const auto   PIC = CritShape::pictureOf(L.x, L.y, L.w, L.h, SCALE);
         const double X0 = PIC.x0, Y0 = PIC.y0, FW = PIC.w, FH = PIC.h;
+        // (first: a size that is not a number is none of the cases below)
+        if (!CritShape::sized(PIC))
+            return;
         if (CritShape::tooLarge(PIC, g_gl.maxFB)) {
             // nothing of it is drawn at that size; said once a window
             g_shape.warnTooLarge(W, m_kind == BORDER ? "border" : "shadow", FW, FH, g_gl.maxFB);
             return;
         }
-        if (FW < 1 || FH < 1 || Vector2D{FW, FH} == m_failedSize)
+        if (Vector2D{FW, FH} == m_failedSize)
             return;
         const CBox DEV{A.x + X0 * k.x, A.y + Y0 * k.y, FW * k.x, FH * k.y};
 

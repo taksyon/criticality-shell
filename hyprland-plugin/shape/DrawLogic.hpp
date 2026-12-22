@@ -47,6 +47,14 @@ namespace CritShape {
         }
     }
 
+    // A shadow offset to draw with: numbers. Hyprland's config takes a NaN
+    // for decoration:shadow:offset; no shadow is drawn with one (the
+    // margin above loses a NaN in y and keeps one in x, so it can't be
+    // told there).
+    inline bool offsetOk(double offX, double offY) {
+        return std::isfinite(offX) && std::isfinite(offY);
+    }
+
     // The picture of a part of the window's frame (logical px, x y w h):
     // where it starts, in device px from the window's origin, and its size.
     // Whole px, from the logical numbers alone, so it is not allocated
@@ -65,6 +73,13 @@ namespace CritShape {
     constexpr double MAX_PICTURE = 8192;
     inline bool      tooLarge(const SPicture& p, double max) {
         return p.w > max || p.h > max;
+    }
+    // A picture with a size to allocate: a whole px a side at least, and a
+    // number (a NaN in a config value, decoration:shadow:offset takes one,
+    // makes the size NaN, which is neither too large nor under 1 by a
+    // plain comparison, and a framebuffer of that size aborts Hyprland).
+    inline bool sized(const SPicture& p) {
+        return p.w >= 1 && p.h >= 1;
     }
 
     // The focus fade of one decoration: 0 inactive .. 1 active, linear from
