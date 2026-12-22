@@ -30,7 +30,11 @@ the one it was built against: rebuild after each Hyprland update.
 
 ### Tests
 
-Two kinds, neither part of the build:
+[tests/README.md](tests/README.md) has how a feature of the plugin gets
+tested, step by step, and the tools for it (`tests/tools/`: a build with
+warnings, shader checks, the symbol check against a Hyprland binary,
+mutation testing, fuzzing). The two kinds of test, neither part of the
+build:
 
 - `tests/*.cpp`: unit tests of everything that needs no Hyprland (the
   shape language, the outlines' geometry and what is drawn round them,
