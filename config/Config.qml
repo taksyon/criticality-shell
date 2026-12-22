@@ -70,6 +70,7 @@ Singleton {
     // the read now under way (or the last one) began after
     property int changes: 0
     property int readAt: 0
+    property bool reading: false
 
     // (an empty file is one being written in place: not a document)
     function parsed(text: string): var {
@@ -87,15 +88,15 @@ Singleton {
         for (const key of Object.keys(was)) {
             if (defaults[key] === undefined || at[key] === undefined)
                 continue;
-            const section = at[key] instanceof JsonObject;
             const here = now[key];
-            if (here === undefined) {
-                if (section)
-                    restore(at[key], was[key] ?? {}, {}, defaults[key]);
-                else
-                    at[key] = defaults[key];
-            } else if (section && was[key] !== null && typeof was[key] === "object" && here !== null && typeof here === "object") {
-                restore(at[key], was[key], here, defaults[key]);
+            if (at[key] instanceof JsonObject) {
+                // a section: what it held before, less what it holds now
+                // (gone, or something that isn't a section: nothing)
+                const held = was[key] !== null && typeof was[key] === "object" ? was[key] : {};
+                const holds = here !== null && typeof here === "object" && !Array.isArray(here) ? here : {};
+                restore(at[key], held, holds, defaults[key]);
+            } else if (here === undefined) {
+                at[key] = defaults[key];
             }
         }
     }
@@ -131,9 +132,22 @@ Singleton {
 
         interval: 30
         onTriggered: {
+            // (one under way: it says when it is done, below)
+            if (root.reading)
+                return;
             root.readAt = root.changes;
+            root.reading = true;
             file.reload();
         }
+    }
+
+    // the file gone, and still gone a moment later (not one being put in
+    // place of another): every key at its default
+    Timer {
+        id: gone
+
+        interval: 300
+        onTriggered: root.fileRead("{}")
     }
 
     FileView {
@@ -148,6 +162,8 @@ Singleton {
             reread.restart();
         }
         onLoaded: {
+            root.reading = false;
+            gone.stop();
             root.fileRead(text());
             if (root.changes !== root.readAt)
                 reread.restart();
@@ -160,6 +176,9 @@ Singleton {
         onLoadFailed: err => {
             if (err !== FileViewError.FileNotFound)
                 console.warn("Config: couldn't read", root.path, "-", FileViewError.toString(err));
+            else if (root.lastDoc !== null)
+                gone.restart();
+            root.reading = false;
             if (root.changes !== root.readAt)
                 reread.restart();
         }

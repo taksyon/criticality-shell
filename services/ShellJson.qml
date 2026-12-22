@@ -101,7 +101,13 @@ Singleton {
         let doc;
         try {
             const text = cfg.text();
-            doc = text.trim() ? JSON.parse(text) : {};
+            // no file yet: this write makes one. One that can't be read,
+            // or is empty (being written in place), is left alone
+            if (cfg.unread)
+                return "shell.json can't be read: " + cfg.unread;
+            if (!cfg.missing && !text.trim())
+                return "shell.json is empty";
+            doc = cfg.missing ? {} : JSON.parse(text);
         } catch (err) {
             return "shell.json isn't JSON: " + err;
         }
@@ -134,6 +140,19 @@ Singleton {
         // written before put() returns, so a second put reads the first
         blockWrites: true
         printErrors: false
+
+        // how the last read went (told before text() returns)
+        property bool missing: false
+        property string unread: ""
+
+        onLoaded: {
+            missing = false;
+            unread = "";
+        }
+        onLoadFailed: err => {
+            missing = err === FileViewError.FileNotFound;
+            unread = missing ? "" : FileViewError.toString(err);
+        }
         onSaveFailed: err => {
             const why = FileViewError.toString(err);
             Logger.warn("config", `couldn't write ${Config.path}: ${why}`);

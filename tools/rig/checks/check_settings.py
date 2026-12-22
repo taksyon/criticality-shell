@@ -519,6 +519,51 @@ def check_put_keeps_outside_edits(rig):
         put_back(rig, text, used_put=True)
 
 
+def check_put_leaves_an_empty_or_unreadable_file(rig):
+    """ShellJson.put says why and writes nothing when shell.json is empty
+    (one being written in place) or cannot be read; with no file at all it
+    makes one."""
+    text = file_text(rig)
+    try:
+        write_text(rig, "")
+        rig.settle(0.5)
+        why = put(rig, "toasts.timeout", 4110)
+        assert why == "shell.json is empty" and file_text(rig) == "", "on an empty shell.json put answered %r and left %r" % (why, file_text(rig)[:200])
+        write_text(rig, text)
+        os.chmod(rig.config_path, 0o200)
+        try:
+            why = put(rig, "toasts.timeout", 4111)
+        finally:
+            os.chmod(rig.config_path, 0o644)
+        assert why.startswith("shell.json can't be read") and file_text(rig) == text, "on an unreadable shell.json put answered %r and left %r" % (why, file_text(rig)[:200])
+        os.remove(rig.config_path)
+        why = put(rig, "toasts.timeout", 4112)
+        assert why == "" and json.loads(file_text(rig)) == {"toasts": {"timeout": 4112}}, "with no shell.json put answered %r" % why
+    finally:
+        put_back(rig, text, used_put=True)
+
+
+def check_lost_sections_go_back_to_default(rig):
+    """A section that becomes something else than a section, and a file
+    taken away, put the keys they held back to their defaults, live."""
+    text = file_text(rig)
+    default = [f["d"] for f in schema(rig) if f["k"] == "toasts.timeout"][0]
+    try:
+        rig.write_config({"toasts": {"timeout": 4321}})
+        rig.wait_probe("Config.toasts.timeout", 4321, 10)
+        doc = rig.read_config()
+        doc["toasts"] = 5
+        write_doc(rig, doc)
+        rig.wait_probe("Config.toasts.timeout", default, 10)
+        doc["toasts"] = {"timeout": 4322}
+        write_doc(rig, doc)
+        rig.wait_probe("Config.toasts.timeout", 4322, 10)
+        os.remove(rig.config_path)
+        rig.wait_probe("Config.toasts.timeout", default, 10)
+    finally:
+        put_back(rig, text)
+
+
 def check_put_refuses_a_broken_file(rig):
     """ShellJson.put says why and writes nothing when shell.json is not a
     JSON object (services/ShellJson.qml putAll)."""

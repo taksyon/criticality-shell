@@ -195,13 +195,17 @@ Item {
     // again during the read (as config/Config.qml does)
     property int changes: 0
     property int readAt: 0
+    property bool reading: false
 
     Timer {
         id: reread
 
         interval: 30
         onTriggered: {
+            if (root.reading)
+                return;
             root.readAt = root.changes;
+            root.reading = true;
             file.reload();
         }
     }
@@ -224,11 +228,13 @@ Item {
             reread.restart();
         }
         onLoaded: {
+            root.reading = false;
             root.read(text());
             if (root.changes !== root.readAt)
                 reread.restart();
         }
         onLoadFailed: err => {
+            root.reading = false;
             if (root.changes !== root.readAt)
                 reread.restart();
             // no file yet: every key at its default, and the first change
@@ -239,10 +245,15 @@ Item {
                 root.broken = FileViewError.toString(err);
         }
         onSaved: {
+            // (a save drops a read under way, whose end is never told)
+            root.reading = false;
+            if (root.changes !== root.readAt)
+                reread.restart();
             root.pending = false;
             root.savedAt = Date.now();
         }
         onSaveFailed: err => {
+            root.reading = false;
             root.pending = false;
             root.readOnly = true;
             Logger.warn("settings", `couldn't write ${Config.path}: ${FileViewError.toString(err)}`);
