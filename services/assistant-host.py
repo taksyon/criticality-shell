@@ -1195,6 +1195,13 @@ def stop(args):
         for job in jobs(d):
             if match(job) and job["state"] != "running":
                 remove(d, job["key"], job["id"])
+        # (the first lines a relay left for a host it never started: it
+        # was ended between the two, and no host will come for them)
+        if named and not found:
+            try:
+                os.unlink(stem(d, args.key, args.id) + ".in")
+            except OSError:
+                pass
     index(d)
     return 0
 
