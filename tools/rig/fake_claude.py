@@ -8,12 +8,25 @@ What it answers depends on how the prompt starts:
     slow ...   the reply comes after four seconds
     ask ...    it asks leave to run a tool first (Bash: echo hi)
     fail ...   the turn ends in an error
+    steps ...  a turn of six steps, half a second each: a tool, its
+               result, a line of the reply; "steps 12 ..." makes twelve
+    agents ... an agent is sent to the background and the turn ends; three
+               seconds on the agent is done and its report is a turn of
+               the CLI's own (its stdin has to be open till then)
+    chain ...  a two-second reply; then every message that was written to
+               its stdin meanwhile is taken up as the real CLI does (said
+               back with isReplay, then answered), until stdin is shut
+    big ...    a reply of two megabytes, in one line
+    spawn ...  it starts a `sleep` of its own, in another process group
+               (its pid in claude-child.pid beside the copy), then is slow
+    exit N ... it leaves with status N, and no result
     anything else: a short Markdown reply at once
 `claude auth status` says a subscription is logged in.
 """
 
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -30,6 +43,21 @@ def say(words):
     out({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": words}}})
     out({"type": "stream_event", "event": {"type": "content_block_stop"}})
     out({"type": "assistant", "message": {"content": [{"type": "text", "text": words}]}})
+
+
+def tool(ref, command):
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": ref, "name": "Bash", "input": {"command": command}}]}})
+
+
+def tool_done(ref):
+    out({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": ref, "content": "ok"}]}})
+
+
+def words_of(message):
+    content = message["message"]["content"]
+    if isinstance(content, str):
+        return content
+    return "".join(c.get("text", "") for c in content if c.get("type") == "text")
 
 
 def result(error=False):
@@ -58,11 +86,7 @@ def main():
         # a control request with no message (get_settings): answer and leave
         out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"), "response": {"applied": {"ultracodeAvailable": True}}}})
         return 0
-    content = message["message"]["content"]
-    if isinstance(content, str):
-        text = content
-    else:
-        text = "".join(c.get("text", "") for c in content if c.get("type") == "text")
+    text = words_of(message)
     with open(os.path.join(HERE, "claude.log"), "a") as log:
         log.write(json.dumps({"args": args, "text": text}) + "\n")
     out({"type": "system", "subtype": "init", "session_id": "s-1", "slash_commands": ["compact", "review"]})
@@ -80,6 +104,70 @@ def main():
     elif text.startswith("fail"):
         say("This turn fails.")
         result(error=True)
+    elif text.startswith("steps"):
+        count = int(text.split()[1]) if len(text.split()) > 1 and text.split()[1].isdigit() else 6
+        for i in range(1, count + 1):
+            tool("step-%d" % i, "step %d" % i)
+            time.sleep(0.5)
+            tool_done("step-%d" % i)
+            say("Step %d done." % i)
+        say("All steps done: " + text)
+        result()
+    elif text.startswith("agents"):
+        tool("agent-1", "look into it")
+        out({"type": "system", "subtype": "task_started", "task_id": "t1", "task_type": "local_agent", "tool_use_id": "agent-1",
+             "subagent_type": "general-purpose", "description": "look into it", "is_backgrounded": True})
+        out({"type": "system", "subtype": "background_tasks_changed", "tasks": [{"task_id": "t1", "task_type": "local_agent"}]})
+        tool_done("agent-1")
+        say("An agent is on it.")
+        result()
+        time.sleep(3)
+        if eof.is_set():
+            # stdin shut under the agent: the real CLI would leave too
+            return 3
+        out({"type": "system", "subtype": "task_notification", "task_id": "t1", "status": "completed", "summary": "looked into it"})
+        out({"type": "system", "subtype": "background_tasks_changed", "tasks": []})
+        out({"type": "system", "subtype": "init", "session_id": "s-1"})
+        say("The agent reports: all is well.")
+        result()
+    elif text.startswith("chain"):
+        time.sleep(2)
+        say("Chain reply to: " + text)
+        result()
+        done = 0
+        while not eof.is_set() or done < len(lines):
+            if done == len(lines):
+                time.sleep(0.05)
+                continue
+            line = lines[done]
+            done += 1
+            try:
+                more = json.loads(line)
+            except ValueError:
+                continue
+            if more.get("type") != "user":
+                continue
+            with open(os.path.join(HERE, "claude.log"), "a") as log:
+                log.write(json.dumps({"args": args, "text": words_of(more)}) + "\n")
+            out({"type": "user", "isReplay": True, "uuid": more.get("uuid"), "message": more["message"]})
+            out({"type": "system", "subtype": "init", "session_id": "s-1"})
+            time.sleep(1)
+            say("Chain reply to: " + words_of(more))
+            result()
+        return 0
+    elif text.startswith("big"):
+        say("big " + "x" * (2 * 1024 * 1024))
+        result()
+    elif text.startswith("spawn"):
+        child = subprocess.Popen(["sleep", "300"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, process_group=0)
+        with open(os.path.join(HERE, "claude-child.pid"), "w") as f:
+            f.write(str(child.pid))
+        time.sleep(4)
+        say("Slow reply to: " + text)
+        result()
+    elif text.startswith("exit"):
+        sys.stderr.write("leaving as told\n")
+        return int(text.split()[1])
     else:
         say("Reply to **" + text + "**:\n\n- one\n- two\n\n```python\nprint('hello from the rig')\n```")
         result()

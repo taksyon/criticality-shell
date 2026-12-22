@@ -1,0 +1,888 @@
+#!/usr/bin/env python3
+# services/assistant-host.py
+"""Keeps a `claude` of the assistant panel running while the shell is away.
+
+services/Assistant.qml runs one `claude -p` a conversation turn. As a child
+of the shell it died with it: a restart, a crash or a rebuild of the shell
+lost the turn and whatever worked in its background. With
+assistant.detached on, the shell runs this script instead, in two parts:
+
+  the host    owns claude. It is started apart from the shell (a systemd
+              scope of its own where the user manager can be reached, a
+              double fork with setsid where not), so it outlives it. It
+              writes every line claude prints to a journal file as it
+              comes, holds claude's stdin, and listens on a Unix socket.
+  the relay   is what the shell runs in claude's place (`run`, `attach`).
+              It prints the journal on its stdout from a given record on
+              and follows it, hands what the shell writes on its stdin to
+              the host, and leaves with claude's exit status. If it dies
+              (the shell died), the host and claude carry on.
+
+One job is one claude: `<key>-<id>` (key: the conversation, "chat" or
+"code"; id: the shell's). Its files, in $XDG_RUNTIME_DIR/criticality/
+assistant (0700; the files 0600):
+
+  <key>-<id>.log    the journal
+  <key>-<id>.sock   the host's socket, there while claude runs
+  <key>-<id>.json   what the job is: {proto, key, id, pid, start, claude,
+                    claudeStart, unit, since, exit}
+  jobs              every job there, as `list` last wrote it (the shell
+                    reads this one for `ipc call assistant jobs`)
+
+The journal is one record a line, `<kind> <epoch ms> <text>`:
+
+  O  a line claude printed on stdout
+  E  a line claude printed on stderr
+  I  a line written to claude's stdin
+  C  claude's stdin was shut, because the shell asked
+  N  a word from the host itself
+  X  claude is gone; the text is its exit status (negative: the signal)
+
+The relay prints these records as they are, and two of its own:
+
+  H <ms> hello {"proto": 1, "key": ..., "id": ..., "from": n}
+               first: the job is found; records follow from number n
+  H <ms> caught-up   everything written before now has been printed
+  H <ms> gone        the host went without an X record (it was killed)
+
+What the shell writes to the relay, a line each: `I <text>` (a line for
+claude's stdin) and `C` (shut claude's stdin). The relay's own stdin
+closing, or a SIGTERM to it, asks for nothing: that is what a dying shell
+looks like. A job is stopped by `stop` alone.
+
+The socket (relay to host), a line each: `I <text>`, `C`, `S` (stop the
+job). The host says `criticality-assistant-host <proto>` once, then a
+newline whenever the journal has grown. It never sends the journal itself:
+clients read the file, so a slow or dead one cannot hold claude up.
+
+PROTO is raised only by a change an older relay or host could not live
+with. A shell rebuilt while a job runs talks to the old package's host:
+records and socket lines of a kind it does not know are skipped, never an
+error, so more can be added without raising it.
+
+  assistant-host.py run --key K --id J -- command...   start a job, relay it
+  assistant-host.py attach --key K --id J [--from N]   relay one that is there
+  assistant-host.py stop [--key K] [--id J] [--all]    end jobs: claude, what
+                                                       it started, the host
+  assistant-host.py forget --key K --id J              a finished job's files
+  assistant-host.py list                               the jobs, as JSON
+
+`run` leaves with 125 when no host could be started and `attach` with 124
+when the job is not there, both before the hello. After it, the exit status
+is claude's (128 + the signal when a signal ended it), or 1 after `gone`.
+
+Python's standard library only.
+"""
+
+import argparse
+import json
+import os
+import re
+import select
+import selectors
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+import traceback
+
+PROTO = 1
+# between asking claude to go (SIGTERM) and making it (SIGKILL), seconds
+GRACE = 2.0
+# a finished job nobody came back for is removed after this long, seconds
+STALE = 7 * 24 * 3600
+# how long a new host has to come up, seconds
+START = 10.0
+NO_HOST = 125
+NO_JOB = 124
+
+KEY = re.compile(r"[a-z]{1,16}")
+ID = re.compile(r"[a-z0-9]{1,32}")
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+# ---- the directory and its files ---------------------------------------
+
+
+def job_dir(make=False):
+    """Where the jobs are, or None when there is no place for them."""
+    d = os.environ.get("CRITICALITY_ASSISTANT_DIR")
+    if not d:
+        run = os.environ.get("XDG_RUNTIME_DIR")
+        if not run:
+            return None
+        d = os.path.join(run, "criticality", "assistant")
+    if make:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    try:
+        st = os.lstat(d)
+    except OSError:
+        return None
+    # ours, and a real directory: nobody else may put a socket in our way
+    if not os.path.isdir(d) or os.path.islink(d) or st.st_uid != os.getuid():
+        return None
+    if make and st.st_mode & 0o077:
+        os.chmod(d, 0o700)
+    return d
+
+
+def stem(d, key, jid):
+    return os.path.join(d, "%s-%s" % (key, jid))
+
+
+def start_time(pid):
+    """When a process started (clock ticks since boot), or None when it is
+    gone. With the pid it names one process for good."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            return int(f.read().rsplit(b")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def alive(pid, start):
+    return bool(pid) and start is not None and start_time(pid) == start
+
+
+def session_pids(sid):
+    """Every process of that session: claude and what it started that did
+    not make a session of its own."""
+    out = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % name, "rb") as f:
+                fields = f.read().rsplit(b")", 1)[1].split()
+            if int(fields[3]) == sid and fields[0] != b"Z":
+                out.append(int(name))
+        except (OSError, ValueError, IndexError):
+            pass
+    return out
+
+
+def kill_session(sid, sig):
+    for pid in session_pids(sid):
+        try:
+            os.kill(pid, sig)
+        except OSError:
+            pass
+
+
+def read_meta(path):
+    try:
+        with open(path) as f:
+            m = json.load(f)
+        return m if isinstance(m, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def write_file(path, text):
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def remove(d, key, jid):
+    for ext in (".sock", ".json", ".log"):
+        try:
+            os.unlink(stem(d, key, jid) + ext)
+        except OSError:
+            pass
+
+
+def jobs(d):
+    """The jobs in the directory: [{key, id, state, exit, pid, claude, unit,
+    since}], the oldest first. state: running (the host is up), finished
+    (claude left, the journal is there to read) or dead (the host went
+    without a word)."""
+    out = []
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        m = read_meta(os.path.join(d, name))
+        if not m or not KEY.fullmatch(str(m.get("key", ""))) or not ID.fullmatch(str(m.get("id", ""))):
+            continue
+        if m.get("exit") is not None:
+            state = "finished"
+        elif alive(m.get("pid"), m.get("start")):
+            state = "running"
+        else:
+            state = "dead"
+        out.append({"key": m["key"], "id": m["id"], "state": state, "exit": m.get("exit"), "pid": m.get("pid"),
+                    "claude": m.get("claude"), "claudeStart": m.get("claudeStart"), "unit": m.get("unit", ""),
+                    "since": m.get("since", 0)})
+    out.sort(key=lambda j: j["since"])
+    return out
+
+
+def index(d):
+    """Write the list of jobs where the shell can read it at once."""
+    found = jobs(d)
+    try:
+        write_file(os.path.join(d, "jobs"), json.dumps(found) + "\n")
+    except OSError:
+        pass
+    return found
+
+
+def connect(d, key, jid):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(stem(d, key, jid) + ".sock")
+        return s
+    except OSError:
+        s.close()
+        return None
+
+
+def end_job(d, job):
+    """Ask a job's host to stop it. A host that is gone can't: what is left
+    of its claude is stopped from here. True when there was something to
+    stop."""
+    s = connect(d, job["key"], job["id"]) if job["state"] == "running" else None
+    if s is not None:
+        try:
+            s.sendall(b"S\n")
+            # (until the host has read it and let go of us)
+            s.shutdown(socket.SHUT_WR)
+            s.settimeout(3.0)
+            while s.recv(4096):
+                pass
+            return True
+        except OSError:
+            pass
+        finally:
+            s.close()
+    pid = job.get("claude")
+    if job["state"] != "finished" and alive(pid, job.get("claudeStart")):
+        kill_session(pid, signal.SIGTERM)
+        end = time.monotonic() + GRACE
+        while time.monotonic() < end and session_pids(pid):
+            time.sleep(0.05)
+        kill_session(pid, signal.SIGKILL)
+        return True
+    return False
+
+
+def sweep(d, key, jid):
+    """Before a new job: one job a conversation, so another of this key is
+    stopped, and its files go if it is over; so do those of any job over
+    for longer than STALE."""
+    for job in jobs(d):
+        mine = job["key"] == key and job["id"] != jid
+        if job["state"] == "running":
+            if mine:
+                end_job(d, job)
+            continue
+        try:
+            old = time.time() - os.stat(stem(d, job["key"], job["id"]) + ".log").st_mtime > STALE
+        except OSError:
+            old = True
+        if mine or old:
+            if job["state"] == "dead":
+                end_job(d, job)
+            remove(d, job["key"], job["id"])
+
+
+# ---- the host -----------------------------------------------------------
+
+
+class Lines:
+    """Bytes in, whole lines out. A line can be megabytes long and come in
+    many pieces: what was searched for its end is not searched again."""
+
+    def __init__(self):
+        self.buf = bytearray()
+        self.seen = 0
+
+    def feed(self, data):
+        self.buf += data
+        out = []
+        start = 0
+        while True:
+            end = self.buf.find(b"\n", max(start, self.seen))
+            if end < 0:
+                break
+            out.append(bytes(self.buf[start:end]))
+            start = end + 1
+            self.seen = start
+        if start:
+            del self.buf[:start]
+        self.seen = len(self.buf)
+        return out
+
+    def rest(self):
+        """What came after the last newline (a stream that ended mid-line)."""
+        data = bytes(self.buf)
+        self.buf = bytearray()
+        self.seen = 0
+        return data
+
+
+class Host:
+    def __init__(self, d, key, jid, unit, argv):
+        self.d = d
+        self.key = key
+        self.jid = jid
+        self.unit = unit
+        self.argv = argv
+        self.stem = stem(d, key, jid)
+        self.sel = selectors.DefaultSelector()
+        self.clients = {}
+        self.journal = -1
+        self.proc = None
+        self.out = {}
+        # what is yet to be written to claude's stdin, and whether to shut
+        # it once that is written
+        self.inbuf = bytearray()
+        self.shut = False
+        self.stdin = -1
+        self.stopping = False
+        self.kill_at = 0.0
+        self.exited_at = 0.0
+        self.since = now_ms()
+
+    # the journal: all of a record, or an error that ends the job (a journal
+    # that cannot be written is a job nobody can read)
+    def record(self, kind, text=b""):
+        data = b"%s %d %s\n" % (kind, now_ms(), text)
+        view = memoryview(data)
+        while view:
+            view = view[os.write(self.journal, view):]
+
+    def nudge(self):
+        # one byte, and never a wait: a client that reads nothing has its
+        # buffer full of nudges already
+        # (nor is one that has gone dropped here: what it wrote before it
+        # went is still to be read)
+        for sock in list(self.clients):
+            try:
+                sock.send(b"\n")
+            except OSError:
+                pass
+
+    def drop(self, sock):
+        self.clients.pop(sock, None)
+        try:
+            self.sel.unregister(sock)
+        except (KeyError, ValueError):
+            pass
+        sock.close()
+
+    def meta(self, code=None):
+        write_file(self.stem + ".json", json.dumps({
+            "proto": PROTO, "key": self.key, "id": self.jid, "pid": os.getpid(), "start": start_time(os.getpid()),
+            "claude": self.proc.pid if self.proc else 0, "claudeStart": start_time(self.proc.pid) if self.proc and code is None else None,
+            "unit": self.unit, "since": self.since, "exit": code}) + "\n")
+
+    def run(self):
+        os.umask(0o077)
+        self.journal = os.open(self.stem + ".log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            os.unlink(self.stem + ".sock")
+        except OSError:
+            pass
+        listener.bind(self.stem + ".sock")
+        listener.listen(8)
+        listener.setblocking(False)
+
+        # signals only wake the loop, which then looks at what happened
+        wake_r, wake_w = os.pipe()
+        os.set_blocking(wake_r, False)
+        os.set_blocking(wake_w, False)
+        signal.set_wakeup_fd(wake_w, warn_on_full_buffer=False)
+        asked = []
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(sig, lambda n, _f: asked.append(n))
+        signal.signal(signal.SIGCHLD, lambda _n, _f: None)
+
+        try:
+            # a session of its own: stopping the job reaches claude and
+            # what it started, and nothing of the host's
+            self.proc = subprocess.Popen(self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         start_new_session=True, pass_fds=())
+        except OSError as e:
+            self.record(b"E", str(e).encode())
+            self.record(b"X", b"126")
+            self.proc = None
+            self.meta(126)
+            return 0
+        self.stdin = self.proc.stdin.fileno()
+        os.set_blocking(self.stdin, False)
+        for kind, pipe in ((b"O", self.proc.stdout), (b"E", self.proc.stderr)):
+            os.set_blocking(pipe.fileno(), False)
+            self.out[pipe.fileno()] = (kind, Lines())
+            self.sel.register(pipe.fileno(), selectors.EVENT_READ, "out")
+        self.sel.register(listener, selectors.EVENT_READ, "listen")
+        self.sel.register(wake_r, selectors.EVENT_READ, "wake")
+        self.meta()
+
+        code = None
+        while code is None:
+            if asked:
+                del asked[:]
+                self.stop(b"the host was told to stop")
+            timeout = None
+            if self.kill_at:
+                timeout = max(0.0, self.kill_at - time.monotonic())
+            if self.exited_at:
+                timeout = 0.1
+            for sel_key, events in self.sel.select(timeout):
+                what = sel_key.data
+                if what == "out":
+                    self.read_claude(sel_key.fd)
+                elif what == "in":
+                    self.write_claude()
+                elif what == "listen":
+                    self.accept(listener)
+                elif what == "wake":
+                    try:
+                        os.read(wake_r, 4096)
+                    except OSError:
+                        pass
+                else:
+                    self.read_client(sel_key.fileobj)
+            if self.kill_at and time.monotonic() >= self.kill_at:
+                # it had its time
+                self.kill_at = 0.0
+                kill_session(self.proc.pid, signal.SIGKILL)
+            if self.proc.poll() is not None:
+                if not self.exited_at:
+                    self.exited_at = time.monotonic()
+                # gone, and its pipes read out. Something it started may
+                # hold them open for good: not waited for
+                if not self.out or time.monotonic() - self.exited_at > 0.5:
+                    code = self.proc.returncode
+
+        for fd in list(self.out):
+            self.read_claude(fd, last=True)
+        if self.stopping:
+            # stopped: nothing it started in its session is left behind
+            end = self.kill_at or time.monotonic()
+            while time.monotonic() < end and session_pids(self.proc.pid):
+                time.sleep(0.05)
+            kill_session(self.proc.pid, signal.SIGKILL)
+        self.record(b"X", str(code).encode())
+        self.meta(code)
+        # the socket goes first: a relay that sees it shut reads the
+        # journal to its end, and finds the X
+        try:
+            os.unlink(self.stem + ".sock")
+        except OSError:
+            pass
+        listener.close()
+        for sock in list(self.clients):
+            self.drop(sock)
+        index(self.d)
+        return 0
+
+    def read_claude(self, fd, last=False):
+        kind, lines = self.out[fd]
+        try:
+            data = os.read(fd, 1 << 18)
+        except BlockingIOError:
+            data = None
+        except OSError:
+            data = b""
+        found = lines.feed(data) if data else []
+        if data == b"" or last:
+            rest = lines.rest()
+            if rest:
+                found.append(rest)
+            del self.out[fd]
+            self.sel.unregister(fd)
+        if found:
+            for line in found:
+                self.record(kind, line)
+            self.nudge()
+
+    def write_claude(self):
+        try:
+            if self.inbuf:
+                n = os.write(self.stdin, memoryview(self.inbuf)[:1 << 16])
+                del self.inbuf[:n]
+        except BlockingIOError:
+            return
+        except OSError:
+            # claude shut its stdin, or is gone
+            self.inbuf = bytearray()
+            self.shut = True
+        if not self.inbuf:
+            self.sel.unregister(self.stdin)
+            if self.shut:
+                self.close_stdin()
+
+    def close_stdin(self):
+        if self.stdin >= 0:
+            self.stdin = -1
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass
+
+    def to_claude(self, line):
+        if self.stdin < 0 or self.shut:
+            self.record(b"N", b"claude's stdin is shut: a line was dropped")
+            return
+        self.record(b"I", line)
+        if not self.inbuf:
+            self.sel.register(self.stdin, selectors.EVENT_WRITE, "in")
+        self.inbuf += line + b"\n"
+
+    def shut_stdin(self):
+        if self.stdin < 0 or self.shut:
+            return
+        self.record(b"C")
+        self.shut = True
+        if not self.inbuf:
+            self.close_stdin()
+
+    def stop(self, why):
+        if self.stopping:
+            return
+        self.stopping = True
+        self.record(b"N", why)
+        self.nudge()
+        # asked first (claude ends its own tools as it goes), then made to
+        try:
+            os.killpg(self.proc.pid, signal.SIGTERM)
+        except OSError:
+            pass
+        self.kill_at = time.monotonic() + GRACE
+
+    def accept(self, listener):
+        try:
+            sock, _ = listener.accept()
+        except OSError:
+            return
+        sock.setblocking(False)
+        self.clients[sock] = Lines()
+        self.sel.register(sock, selectors.EVENT_READ, "client")
+        try:
+            sock.send(b"criticality-assistant-host %d\n" % PROTO)
+        except OSError:
+            pass
+
+    def read_client(self, sock):
+        try:
+            data = sock.recv(1 << 18)
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        if not data:
+            # a client gone asks for nothing
+            self.drop(sock)
+            return
+        said = False
+        for line in self.clients[sock].feed(data):
+            if line.startswith(b"I "):
+                self.to_claude(line[2:])
+            elif line == b"C":
+                self.shut_stdin()
+            elif line == b"S":
+                self.stop(b"stop asked")
+            else:
+                # (a kind this host does not know: skipped)
+                continue
+            said = True
+        if said:
+            self.nudge()
+
+
+def host(args):
+    """Become the host: apart from whoever started this (a session of its
+    own, no terminal, nothing held open), then run the job."""
+    d = job_dir(make=True)
+    if d is None:
+        return NO_HOST
+    os.umask(0o077)
+    if os.fork():
+        os._exit(0)
+    os.setsid()
+    if os.fork():
+        os._exit(0)
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    os.closerange(3, 1024)
+    os.chdir("/")
+    # (the relay that started this had the shell as its parent, and may
+    # have been told to die with it: not the host)
+    h = Host(d, args.key, args.id, args.unit, args.command)
+    try:
+        h.run()
+    except BaseException:
+        # nothing to tell it to: the journal, if it still can be written
+        try:
+            if h.proc is not None:
+                kill_session(h.proc.pid, signal.SIGKILL)
+            h.record(b"N", ("the host failed: " + traceback.format_exc().strip().replace("\n", " | ")).encode())
+        except Exception:
+            pass
+        try:
+            os.unlink(h.stem + ".sock")
+        except OSError:
+            pass
+    os._exit(0)
+
+
+# ---- the relay ----------------------------------------------------------
+
+
+def start_host(d, key, jid, command):
+    """Start a host for a new job and wait until it listens. In a systemd
+    scope of its own where the user manager is there: a restart of the
+    unit the shell is in stops everything in that unit, and a scope keeps
+    the shell's environment and directory as they are. Where there is no
+    user manager, or it refuses, the host's own double fork is all."""
+    unit = "criticality-assistant-%s-%s" % (key, jid)
+    me = [sys.executable, os.path.abspath(__file__), "host", "--key", key, "--id", jid]
+    tries = []
+    run = os.environ.get("XDG_RUNTIME_DIR", "")
+    if run and shutil.which("systemd-run") and os.path.exists(os.path.join(run, "systemd", "private")):
+        tries.append(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--unit", unit, "--"] + me + ["--unit", unit + ".scope"])
+    tries.append(me)
+    said = ""
+    for argv in tries:
+        try:
+            r = subprocess.run(argv + ["--"] + command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=START)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            said = str(e)
+            continue
+        if r.returncode != 0:
+            said = r.stderr.decode(errors="replace").strip() or "exit status %d" % r.returncode
+            continue
+        end = time.monotonic() + START
+        while time.monotonic() < end:
+            s = connect(d, key, jid)
+            if s is not None:
+                return s
+            # (claude gone before the socket was looked for: the journal says)
+            m = read_meta(stem(d, key, jid) + ".json")
+            if m and m.get("exit") is not None:
+                return None
+            time.sleep(0.02)
+        said = "the host did not come up"
+        break
+    raise RuntimeError(said)
+
+
+def emit(out, data):
+    out.write(data)
+    out.flush()
+
+
+def pump(sock):
+    """The shell's lines, to the host. The end of our stdin asks for
+    nothing."""
+    try:
+        for line in sys.stdin.buffer:
+            if line.startswith(b"I ") or line.rstrip(b"\n") == b"C":
+                sock.sendall(line if line.endswith(b"\n") else line + b"\n")
+    except (OSError, ValueError):
+        pass
+
+
+def follow(d, key, jid, start, sock):
+    """Print the journal from record `start` on, and follow it until claude
+    is gone. Returns the exit status."""
+    try:
+        journal = open(stem(d, key, jid) + ".log", "rb", buffering=0)
+    except OSError:
+        return NO_JOB
+    out = sys.stdout.buffer
+    emit(out, b"H %d hello %s\n" % (now_ms(), json.dumps({"proto": PROTO, "key": key, "id": jid, "from": start}).encode()))
+    if sock is not None:
+        threading.Thread(target=pump, args=(sock,), daemon=True).start()
+    lines = Lines()
+    skip = start
+    caught = False
+    gone = sock is None
+    while True:
+        data = journal.read(1 << 20)
+        if data:
+            found = lines.feed(data)
+            code = None
+            for i, line in enumerate(found):
+                if line.startswith(b"X "):
+                    try:
+                        code = int(line.split(b" ", 2)[2])
+                    except (ValueError, IndexError):
+                        code = 1
+                    found = found[:i + 1]
+                    break
+            if skip:
+                n = min(skip, len(found))
+                skip -= n
+                found = found[n:]
+            if found:
+                emit(out, b"\n".join(found) + b"\n")
+            if code is not None:
+                return code if code >= 0 else 128 - code
+            continue
+        if not caught:
+            caught = True
+            emit(out, b"H %d caught-up\n" % now_ms())
+        if gone:
+            # the host is not there, and the journal has no more to say
+            emit(out, b"H %d gone\n" % now_ms())
+            return 1
+        # a nudge from the host, or a look at the journal every second anyway
+        try:
+            if select.select([sock], [], [], 1.0)[0]:
+                while True:
+                    if sock.recv(4096, socket.MSG_DONTWAIT) == b"":
+                        gone = True
+                        break
+        except (BlockingIOError, InterruptedError):
+            pass
+        except OSError:
+            gone = True
+        if gone:
+            # what it wrote last, the X among it, is read before giving up
+            time.sleep(0.05)
+
+
+def relay(args):
+    d = job_dir(make=args.cmd == "run")
+    if d is None:
+        sys.stderr.write("assistant-host: no directory for the jobs ($XDG_RUNTIME_DIR)\n")
+        return NO_HOST if args.cmd == "run" else NO_JOB
+    # (a dying shell's SIGTERM, or its pipe shut: leave, and ask for nothing)
+    signal.signal(signal.SIGTERM, lambda _n, _f: os._exit(143))
+    if args.cmd == "run":
+        os.umask(0o077)
+        try:
+            sweep(d, args.key, args.id)
+            sock = start_host(d, args.key, args.id, args.command)
+        except Exception as e:
+            sys.stderr.write("assistant-host: no host: %s\n" % e)
+            return NO_HOST
+        index(d)
+    else:
+        m = read_meta(stem(d, args.key, args.id) + ".json")
+        if m is None:
+            return NO_JOB
+        if int(m.get("proto", 0)) > PROTO:
+            sys.stderr.write("assistant-host: the job is a newer shell's (protocol %s)\n" % m.get("proto"))
+            return NO_JOB
+        sock = None
+        end = time.monotonic() + 2.0
+        # (up, but not listening this instant: tried again)
+        while sock is None and m.get("exit") is None and alive(m.get("pid"), m.get("start")) and time.monotonic() < end:
+            sock = connect(d, args.key, args.id)
+            if sock is None:
+                time.sleep(0.05)
+                m = read_meta(stem(d, args.key, args.id) + ".json") or m
+    try:
+        return follow(d, args.key, args.id, max(0, args.start), sock)
+    except (BrokenPipeError, KeyboardInterrupt):
+        # nobody reads us any more
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+        except OSError:
+            pass
+        return 141
+
+
+# ---- stop, forget, list -------------------------------------------------
+
+
+def stop(args):
+    d = job_dir()
+    if d is None:
+        return 0
+    hit = []
+    for job in jobs(d):
+        if not args.all and not (args.key and job["key"] == args.key and (not args.id or job["id"] == args.id)):
+            continue
+        if end_job(d, job):
+            hit.append(job)
+    # until they are gone (the host waits GRACE for claude, then kills)
+    def over(job):
+        m = read_meta(stem(d, job["key"], job["id"]) + ".json")
+        return m is None or m.get("exit") is not None or not alive(m.get("pid"), m.get("start"))
+
+    end = time.monotonic() + GRACE + 3.0
+    while time.monotonic() < end and not all(over(j) for j in hit):
+        time.sleep(0.05)
+    index(d)
+    for job in hit:
+        print("stopped %s-%s" % (job["key"], job["id"]))
+    return 0
+
+
+def forget(args):
+    d = job_dir()
+    if d is None:
+        return 0
+    for job in jobs(d):
+        if job["key"] == args.key and job["id"] == args.id and job["state"] != "running":
+            if job["state"] == "dead":
+                end_job(d, job)
+            remove(d, job["key"], job["id"])
+    index(d)
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser(description="The assistant panel's claude, kept running apart from the shell.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    for name in ("run", "attach", "host", "stop", "forget", "list"):
+        s = sub.add_parser(name)
+        if name in ("run", "attach", "host", "forget"):
+            s.add_argument("--key", required=True)
+            s.add_argument("--id", required=True)
+        if name in ("run", "attach"):
+            s.add_argument("--from", dest="start", type=int, default=0)
+        if name == "host":
+            s.add_argument("--unit", default="")
+        if name in ("run", "host"):
+            s.add_argument("command", nargs="+")
+        if name == "stop":
+            s.add_argument("--key", default="")
+            s.add_argument("--id", default="")
+            s.add_argument("--all", action="store_true")
+    args = p.parse_args()
+    if getattr(args, "key", "") and not KEY.fullmatch(args.key):
+        p.error("--key: lower-case letters")
+    if getattr(args, "id", "") and not ID.fullmatch(args.id):
+        p.error("--id: lower-case letters and digits")
+    if args.cmd in ("run", "attach"):
+        code = relay(args)
+        # (not the interpreter's own way out: it would wait for the thread
+        # that reads our stdin)
+        try:
+            sys.stdout.flush()
+        except OSError:
+            pass
+        os._exit(code)
+    if args.cmd == "host":
+        return host(args)
+    if args.cmd == "stop":
+        return stop(args)
+    if args.cmd == "forget":
+        return forget(args)
+    d = job_dir()
+    print(json.dumps(index(d) if d else []))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
