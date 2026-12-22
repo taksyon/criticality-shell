@@ -71,3 +71,70 @@ def check_pick_lit(rig):
                 assert drift < 3, (scheme, key, drift)
     finally:
         rig.write_config({"appearance": {"scheme": "dark"}})
+
+
+def _keys(rig):
+    return rig.probe(RACK + ".shown.map(a => a.key)")
+
+
+def check_sorted(rig):
+    """The drop-down's orders: by name either way, the most started and
+    the last started first; the choice is kept in apps.json, and what's
+    typed still puts the best answer first."""
+    _open(rig)
+    try:
+        _found(rig, "")
+        rack = _keys(rig)
+        names = dict(rig.probe(RACK + ".rack.available.map(a => [a.key, a.name])"))
+        assert rig.ipc("apps", "sort", "az") == "ok"
+        assert _keys(rig) == sorted(rack, key=lambda k: names[k]), _keys(rig)
+        rig.wait_for(lambda: (rig.read_state("apps.json") or {}).get("sort") == "az", what="the order in apps.json")
+        rig.ipc("apps", "sort", "za")
+        assert _keys(rig) == sorted(rack, key=lambda k: names[k], reverse=True)
+        assert _found(rig, "net")[0] == "network"
+        _found(rig, "")
+        rig.probe("RackState.used('ruler')")
+        rig.probe("RackState.used('ruler')")
+        rig.probe("RackState.used('timer')")
+        rig.ipc("apps", "sort", "used")
+        assert _keys(rig)[:2] == ["ruler", "timer"], _keys(rig)[:3]
+        assert _keys(rig)[2:] == [k for k in rack if k not in ("ruler", "timer")]
+        rig.ipc("apps", "sort", "recent")
+        assert _keys(rig)[:2] == ["timer", "ruler"], _keys(rig)[:3]
+        assert rig.ipc("apps", "sort", "sideways").startswith("unknown")
+        rig.ipc("apps", "sort", "rack")
+        assert _keys(rig) == rack
+    finally:
+        rig.ipc("apps", "sort", "rack")
+        rig.ipc("apps", "close")
+
+
+def check_list_view(rig):
+    """The two view keys: the list is a row to each app, one under the
+    other and the plate's width, and the grid comes back; the drop-down's
+    key opens it and a choice in it sets the order."""
+    _open(rig)
+    try:
+        rig.click(*rig.spot("objectName", "rack-view-list"))
+        rig.wait_probe("RackState.view", "list")
+        a, b = rig.spot("text", "DASHBOARD"), rig.spot("text", "LAUNCHER")
+        assert a[0] == b[0] and b[1] > a[1], (a, b)
+        full = rig.probe(RACK + ".bodyHeight")
+        _found(rig, "net")
+        assert rig.probe(RACK + ".bodyHeight") == full
+        _found(rig, "")
+        rig.wait_for(lambda: (rig.read_state("apps.json") or {}).get("view") == "list", what="the view in apps.json")
+        rig.click(*rig.spot("objectName", "rack-view-grid"))
+        rig.wait_probe("RackState.view", "grid")
+        a, b = rig.spot("text", "DASHBOARD"), rig.spot("text", "LAUNCHER")
+        assert a[1] == b[1] and b[0] > a[0], (a, b)
+        rig.click(*rig.spot("objectName", "rack-sort"))
+        rig.wait_probe(RACK + ".sortOpen", True)
+        rig.click(*rig.spot("objectName", "rack-sort-az"))
+        rig.wait_probe("RackState.sort", "az")
+        rig.wait_probe(RACK + ".sortOpen", False)
+        assert rig.ipc("apps", "view", "heap").startswith("unknown")
+    finally:
+        rig.ipc("apps", "view", "grid")
+        rig.ipc("apps", "sort", "rack")
+        rig.ipc("apps", "close")

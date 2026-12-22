@@ -392,7 +392,8 @@ Singleton {
         onPressed: root.controlsRequested(true)
     }
 
-    // criticality-shell ipc call apps toggle | open | close
+    // criticality-shell ipc call apps toggle | open | close | view <grid|list>
+    //   | sort <rack|az|za|used|recent>
     IpcHandler {
         target: "apps"
 
@@ -404,6 +405,14 @@ Singleton {
         }
         function close(): void {
             root.appsCloseRequested();
+        }
+        // grid | list
+        function view(v: string): string {
+            return RackState.setView(v) ? "ok" : "unknown view: " + RackState.views.join(" | ");
+        }
+        // rack | az | za | used | recent
+        function sort(s: string): string {
+            return RackState.setSort(s) ? "ok" : "unknown order: " + RackState.sorts.map(x => x.key).join(" | ");
         }
     }
 

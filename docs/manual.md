@@ -1465,7 +1465,25 @@ light legend, whichever reads. The
 pointer over a key only lifts its face a little and leaves its lamp
 dark, so the lit key is always the one Enter starts.
 
-The same keys are the launcher's APPARATUS tab too.
+Three keys stand at the end of its title line. The first is a drop-down
+of the order the keys stand in: RACK ORDER (the shell's own, the one to
+learn places by), A TO Z, Z TO A, MOST USED (the ones you start most
+first) and LAST USED (the latest started first); Ctrl+S goes round them.
+The other two choose how the keys are shown, the lit one being the one
+in use: a grid of keys, or a list, a row to each app with its icon, its
+name and the other names it answers to, twelve rows standing and the
+rest scrolling (Ctrl+T changes between them). With something typed, the
+best answers still come first and the order chosen only settles equals.
+The rack remembers both, and how often and how lately each app was
+started, in `$XDG_STATE_HOME/criticality/apps.json`. Over IPC:
+
+```sh
+crit-shell ipc call apps view list     # or grid
+crit-shell ipc call apps sort az       # rack, az, za, used, recent
+```
+
+The same keys are the launcher's APPARATUS tab too, in the order chosen
+on the rack (always as a grid).
 
 
 ### Vigilance device
@@ -4184,6 +4202,8 @@ crit-shell ipc call tools toggle        # the tool rack; or open, close, clipboa
 crit-shell ipc call tools run keys      # one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, timer, stopwatch, keys
 crit-shell ipc call controls toggle     # the control panel
 crit-shell ipc call apps toggle         # the apparatus rack: the shell's own apps; or open, close
+crit-shell ipc call apps view list      # its keys as a list; or grid
+crit-shell ipc call apps sort az        # their order: rack, az, za, used, recent
 crit-shell ipc call record toggle       # start/stop a screen recording
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call nightlight toggle   # the night light; or on, off, auto, warmth <K>, status

@@ -20,6 +20,73 @@ import qs.components
 Item {
     id: root
 
+    // a small key of the title line: an icon, and a legend when it has one;
+    // `lit` while what it sets is on
+    component HeadKey: Item {
+        id: key
+
+        property string icon
+        property string text
+        property string trailing
+        property bool lit: false
+        property real textWidth: 0
+
+        signal clicked
+
+        anchors.verticalCenter: parent.verticalCenter
+        width: inner.implicitWidth + Tokens.s(16)
+        height: Math.min(parent.height, Math.max(Tokens.s(28), inner.implicitHeight + Tokens.s(10)))
+
+        CutBox {
+            anchors.fill: parent
+            tl: Tokens.s(5)
+            br: Tokens.s(5)
+            color: key.lit ? Colours.lampFill(Colours.hazard) : keyMouse.containsMouse ? Colours.plateRaised : Colours.frame
+            borderColor: key.lit ? Colours.alpha(Colours.hazard, 0.7) : keyMouse.containsMouse ? Colours.edgeStrong : Colours.edge
+        }
+        Row {
+            id: inner
+
+            anchors.centerIn: parent
+            spacing: Tokens.s(6)
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                text: key.icon
+                size: 16
+                fill: key.lit ? 1 : 0
+                color: key.lit ? Colours.hazard : keyMouse.containsMouse ? Colours.bright : Colours.label
+            }
+            Txt {
+                visible: key.text.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(key.textWidth, implicitWidth)
+                text: key.text
+                label: true
+                font.pixelSize: Tokens.font.tiny
+                font.weight: Font.Bold
+                color: key.lit || keyMouse.containsMouse ? Colours.bright : Colours.label
+            }
+            Icon {
+                visible: key.trailing.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: key.trailing
+                size: 16
+                color: Colours.label
+            }
+        }
+        MouseArea {
+            id: keyMouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: Sounds.play("key-down")
+            onReleased: Sounds.play("key-up")
+            onClicked: key.clicked()
+        }
+    }
+
     required property real thickness
     // its corner: driven down out of the top frame rather than up out of
     // the bottom, in the right corner or the left
@@ -58,6 +125,8 @@ Item {
     // the key picked by the keyboard, in `shown`
     property alias current: keys.current
     property string query: ""
+    // the drop-down of orders is down
+    property bool sortOpen: false
 
     // the apps, the ones the line finds, and how to start them
     readonly property AppRack rack: AppRack {
@@ -80,6 +149,7 @@ Item {
 
     function close(): void {
         closeTimer.stop();
+        sortOpen = false;
         pinned = false;
         isOpen = false;
         query = "";
@@ -262,7 +332,8 @@ Item {
 
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(Tokens.s(120), parent.width - title.width - Tokens.s(16))
+                        anchors.rightMargin: tools.width + Tokens.s(8)
+                        width: Math.max(Tokens.s(120), parent.width - title.width - tools.width - Tokens.s(24))
                         height: parent.height
 
                         CutBox {
@@ -305,8 +376,12 @@ Item {
 
                             Keys.onPressed: event => {
                                 const ctrl = event.modifiers & Qt.ControlModifier;
-                                if (event.key === Qt.Key_Escape)
-                                    root.close();
+                                if (event.key === Qt.Key_Escape) {
+                                    if (root.sortOpen)
+                                        root.sortOpen = false;
+                                    else
+                                        root.close();
+                                }
                                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                     const a = root.shown[root.current];
                                     if (a)
@@ -319,7 +394,13 @@ Item {
                                     root.move(0, 1);
                                 else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
                                     root.move(0, -1);
-                                else if (event.key === Qt.Key_Tab)
+                                else if (ctrl && event.key === Qt.Key_S) {
+                                    RackState.cycleSort();
+                                    root.current = 0;
+                                } else if (ctrl && event.key === Qt.Key_T) {
+                                    RackState.setView(RackState.view === "list" ? "grid" : "list");
+                                    root.current = 0;
+                                } else if (event.key === Qt.Key_Tab)
                                     root.move(1, 0);
                                 else if (event.key === Qt.Key_Backtab)
                                     root.move(-1, 0);
@@ -349,6 +430,155 @@ Item {
                             onClicked: root.open(true)
                         }
                     }
+
+                    // the order the keys stand in (a drop-down), and the
+                    // two ways to show them: keys in a grid, rows in a list
+                    Row {
+                        id: tools
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: parent.height
+                        spacing: Tokens.s(6)
+
+                        HeadKey {
+                            id: sortKey
+
+                            objectName: "rack-sort"
+                            icon: "sort"
+                            text: RackState.sortName
+                            lit: root.sortOpen
+                            trailing: root.sortOpen ? "arrow_drop_up" : "arrow_drop_down"
+                            // as wide as the longest order, so it doesn't
+                            // jump as the order changes
+                            textWidth: Math.ceil(longest.implicitWidth)
+                            onClicked: root.sortOpen = !root.sortOpen
+
+                            Txt {
+                                id: longest
+
+                                visible: false
+                                text: RackState.sorts.reduce((a, b) => b.name.length > a.length ? b.name : a, "")
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                            }
+                        }
+                        HeadKey {
+                            objectName: "rack-view-grid"
+                            icon: "grid_view"
+                            lit: RackState.view === "grid"
+                            onClicked: {
+                                RackState.setView("grid");
+                                root.current = 0;
+                            }
+                        }
+                        HeadKey {
+                            objectName: "rack-view-list"
+                            icon: "view_list"
+                            lit: RackState.view === "list"
+                            onClicked: {
+                                RackState.setView("list");
+                                root.current = 0;
+                            }
+                        }
+                    }
+                }
+
+                // a click anywhere else puts the drop-down back up
+                MouseArea {
+                    visible: root.sortOpen
+                    z: 19
+                    x: -root.gap
+                    y: -root.gap
+                    width: parent.width + root.gap * 2
+                    height: parent.height + root.gap * 2
+                    onClicked: root.sortOpen = false
+                }
+
+                // the orders, hanging under their key
+                Item {
+                    id: menu
+
+                    visible: root.sortOpen
+                    z: 20
+                    x: tools.x + sortKey.x + sortKey.width - width
+                    y: head.height + Tokens.s(4)
+                    width: sortKey.width
+                    height: choices.implicitHeight + Tokens.s(12)
+
+                    CutBox {
+                        anchors.fill: parent
+                        br: Tokens.s(8)
+                        color: Colours.frame
+                        borderColor: Colours.edgeStrong
+                    }
+
+                    Column {
+                        id: choices
+
+                        x: Tokens.s(6)
+                        y: Tokens.s(6)
+                        spacing: Tokens.s(2)
+
+                        Repeater {
+                            model: RackState.sorts
+
+                            Item {
+                                id: choice
+
+                                required property var modelData
+                                readonly property bool on: RackState.sort === modelData.key
+
+                                objectName: "rack-sort-" + modelData.key
+                                width: menu.width - Tokens.s(12)
+                                height: Math.max(Tokens.s(28), word.implicitHeight + Tokens.s(10))
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: choice.on ? Colours.lampFill(Colours.hazard) : choiceMouse.containsMouse ? Colours.plateRaised : "transparent"
+                                }
+                                Rectangle {
+                                    visible: choice.on
+                                    width: 2
+                                    height: parent.height
+                                    color: Colours.hazard
+                                }
+                                Txt {
+                                    id: word
+
+                                    x: Tokens.s(10)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: choice.modelData.name
+                                    label: true
+                                    font.pixelSize: Tokens.font.tiny
+                                    font.weight: Font.Bold
+                                    color: choice.on || choiceMouse.containsMouse ? Colours.bright : Colours.label
+                                }
+                                Icon {
+                                    visible: choice.on
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Tokens.s(6)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "check"
+                                    size: 14
+                                    color: Colours.hazard
+                                }
+                                MouseArea {
+                                    id: choiceMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        RackState.setSort(choice.modelData.key);
+                                        root.current = 0;
+                                        root.sortOpen = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 RackKeys {
@@ -359,6 +589,7 @@ Item {
                     height: Math.max(0, parent.height - y)
                     rack: root.rack
                     columns: root.columns
+                    list: RackState.view === "list"
                     showPick: root.pinned
                     onLaunched: key => root.launch(key)
                 }

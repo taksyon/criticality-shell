@@ -345,6 +345,21 @@ QtObject {
     // plate keeps the height of all of these while a search thins them)
     readonly property var available: apps.filter(a => a.on && !omit.includes(a.key))
 
+    // those in the order the rack is set to (RackState.sort): the rack's
+    // own, by name either way, the most started first or the last started
+    // first (the rack's order among equals, and for those never started)
+    readonly property var sorted: {
+        const by = RackState.sort;
+        if (by === "rack")
+            return available;
+        const counts = RackState.counts, last = RackState.last;
+        const cmp = by === "az" ? (x, y) => x.a.name.localeCompare(y.a.name) : by === "za" ? (x, y) => y.a.name.localeCompare(x.a.name) : by === "used" ? (x, y) => (counts[y.a.key] ?? 0) - (counts[x.a.key] ?? 0) : (x, y) => (last[y.a.key] ?? 0) - (last[x.a.key] ?? 0);
+        return available.map((a, i) => ({
+                    a: a,
+                    i: i
+                })).sort((x, y) => cmp(x, y) || x.i - y.i).map(m => m.a);
+    }
+
     // How well an app answers what's typed, lower is better, -1 not at all:
     // 0 the name, 1 the name's start, 2 a word of the name's start, 3 the
     // name's initials ("sl" SHIFT LOG), 4 the key's start, 5 the start of
@@ -376,14 +391,14 @@ QtObject {
     }
 
     // the keys standing: turned on and answering what's typed, the best
-    // answers first and the rack's order among equals (nothing typed: the
-    // rack's order)
+    // answers first and the set order among equals (nothing typed: the
+    // set order)
     readonly property var shown: {
         const typed = query.toLowerCase().split(/\s+/).filter(w => w.length > 0);
         if (typed.length === 0)
-            return available;
+            return sorted;
         const q = typed.join(" ");
-        return available.map((a, i) => ({
+        return sorted.map((a, i) => ({
                     a: a,
                     i: i,
                     r: rank(a, q, typed)
@@ -393,6 +408,7 @@ QtObject {
     function launch(key: string): void {
         // what looks at the screen waits for the plate to be gone
         const delay = Tokens.anim.retract + 120;
+        RackState.used(key);
         switch (key) {
         case "dashboard":
             ShellState.dashboardRequested(0, false);

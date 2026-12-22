@@ -55,6 +55,8 @@ COMMANDS
     terminal toggle|open|close  the dashboard's terminal tray
     controls toggle|open|close  the control panel
     apps toggle|open|close      the apparatus rack: the shell's own apps
+    apps view grid|list         its keys as a grid or a list
+    apps sort rack|az|za|used|recent   the order its keys stand in
     notifs toggle|open|close    the event log
     notifs clear                dismiss every notification
     notifs silence              hold popups, or let them through again

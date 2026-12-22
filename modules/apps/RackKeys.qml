@@ -17,6 +17,18 @@ Item {
     required property AppRack rack
     readonly property var shown: rack.shown
     property int columns: 5
+    // rows instead of keys: one to a line, its icon, its name and the
+    // other names it answers to
+    property bool list: false
+    // how many stand across
+    readonly property int across: list ? 1 : columns
+    readonly property real gapY: list ? Tokens.s(4) : Tokens.s(8)
+    // a row: as tall as its legend needs
+    readonly property real rowHeight: Math.max(Tokens.s(30), Math.ceil(widest.implicitHeight) + Tokens.s(14)) + Tokens.s(3)
+    readonly property real cellWidth: list ? gridWidth : tileWidth
+    readonly property real cellHeight: list ? rowHeight : tileHeight
+    // the most rows a list stands before it scrolls
+    readonly property int listRows: 12
     readonly property bool atStart: scroller.atYBeginning
     readonly property bool atEnd: scroller.atYEnd
     // the key picked by the keyboard, in `shown`
@@ -36,11 +48,14 @@ Item {
     // the height of every key that can stand, however few a search finds:
     // the rack's plate keeps it, so the search line doesn't move under the
     // eye at each letter typed (the keys found stand at the top)
-    readonly property int fullRows: Math.ceil(rack.available.length / columns)
-    readonly property real fullHeight: fullRows > 0 ? tileHeight * fullRows + Tokens.s(8) * (fullRows - 1) : none.implicitHeight
+    // (a list stands `listRows` rows at most, and scrolls)
+    readonly property int fullRows: list ? Math.min(listRows, rack.available.length) : Math.ceil(rack.available.length / columns)
+    readonly property real fullHeight: fullRows > 0 ? cellHeight * fullRows + gapY * (fullRows - 1) : none.implicitHeight
 
     implicitWidth: gridWidth
-    implicitHeight: Math.max(fullHeight, shown.length > 0 ? grid.height : none.implicitHeight)
+    implicitHeight: Math.max(fullHeight, none.implicitHeight)
+
+    onListChanged: scroller.contentY = 0
 
     onShownChanged: current = Math.max(0, Math.min(current, shown.length - 1))
 
@@ -54,6 +69,7 @@ Item {
         if (n === 0)
             return;
         if (dy !== 0) {
+            const columns = across;
             const next = current + dy * columns;
             // up off the top row, down off the bottom: stay put
             if (next >= 0 && next < n)
@@ -101,10 +117,11 @@ Item {
         Grid {
             id: grid
 
-            columns: root.columns
-            spacing: Tokens.s(8)
+            columns: root.across
+            columnSpacing: Tokens.s(8)
+            rowSpacing: root.gapY
             // the full five across, however few are found
-            width: root.tileWidth * root.columns + spacing * (root.columns - 1)
+            width: root.gridWidth
 
             Repeater {
                 model: root.shown
@@ -127,8 +144,8 @@ Item {
                     readonly property real skirt: Tokens.s(3)
                     readonly property real cut: Tokens.s(8)
 
-                    width: root.tileWidth
-                    height: root.tileHeight
+                    width: root.cellWidth
+                    height: root.cellHeight
 
                     // the picked key keeps in view in a
                     // scrolling plate
@@ -169,17 +186,53 @@ Item {
                             borderColor: tile.picked ? tile.modelData.lamp : tile.hovered ? Colours.edgeStrong : Colours.edge
                         }
 
-                        // the lamp strip over the legend
+                        // the lamp strip over the legend (down a row's
+                        // near end in a list)
                         Rectangle {
-                            x: tile.cut + Tokens.s(4)
-                            y: Tokens.s(5)
-                            width: parent.width - tile.cut * 2 - Tokens.s(8)
-                            height: 2
+                            x: root.list ? Tokens.s(5) : tile.cut + Tokens.s(4)
+                            y: root.list ? tile.cut + Tokens.s(2) : Tokens.s(5)
+                            width: root.list ? 2 : parent.width - tile.cut * 2 - Tokens.s(8)
+                            height: root.list ? parent.height - tile.cut - Tokens.s(6) : 2
                             // lit for the pick only; dark otherwise
                             color: tile.picked ? tile.ink : Colours.alpha(Colours.edge, 0.35)
                         }
 
+                        // a row of the list: icon, name, and the other
+                        // names it answers to
+                        Row {
+                            visible: root.list
+                            x: Tokens.s(16)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Tokens.s(12)
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: tile.modelData.icon
+                                size: 18
+                                fill: tile.picked ? 1 : 0
+                                color: tile.picked ? tile.ink : tile.hovered ? Colours.bright : Colours.text
+                            }
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.ceil(widest.implicitWidth)
+                                text: tile.modelData.name
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                                color: tile.picked ? tile.ink : tile.hovered ? Colours.bright : Colours.label
+                            }
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, tile.width - x - Tokens.s(28))
+                                elide: Text.ElideRight
+                                text: tile.modelData.words
+                                font.pixelSize: Tokens.font.tiny
+                                color: tile.picked ? tile.ink : Colours.engraving
+                            }
+                        }
+
                         Column {
+                            visible: !root.list
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: Tokens.s(2)
                             spacing: Tokens.s(6)
