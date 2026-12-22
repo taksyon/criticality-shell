@@ -836,13 +836,16 @@ there while they are put away:
 - `"bay"`: no slots at all. One service bay at mid-height of the tool edge,
   marked by two seam ticks in the frame's own line, holds all five. Rest
   the pointer on that stretch of frame and a rail of keys comes out: LOG,
-  CLAUDE, LEVELS, CALC, TIMER, each with what its tool has to say (events
-  unread, Claude busy, asking, with a NEW MESSAGE or with agents AT WORK
-  after the reply, the volume, time left). A key brings its
+  CLAUDE, LEVELS, CALC, TIMER, each with what its tool has to say (work
+  orders open, Claude busy, asking, with a NEW MESSAGE or with agents AT
+  WORK after the reply, the volume, time left). A key brings its
   tool's plate out and the rail goes back in: the assistant, the
   calculator and the timer level with their keys (under a bottom bar too,
-  where their slots would otherwise move to the top frame), the event log
-  down the whole edge and the gauges at mid-height, as ever. A key whose
+  where their slots would otherwise move to the top frame) and the gauges
+  at mid-height, as ever. LOG is the shift log's key: it opens the logbook
+  and the work orders in their window, on today's page (the event log
+  still comes out of the frame from the bar's notifications lamp, its
+  shortcut and `crit-shell ipc call notifications toggle`). A key whose
   plate is out stands latched, and pressing it puts the plate away (on
   TIMER with the bell going, it stops the bell first). The wheel on LEVELS
   turns the volume without bringing the rods out.
@@ -859,8 +862,8 @@ there while they are put away:
   place: steady amber for Claude waiting for leave, steady orange for a
   reply of Claude's that finished while you weren't looking (the CLAUDE
   key reads NEW MESSAGE, in orange, until you open the plate on that tab),
-  flashing red for a timer ringing or a critical notification. A click on
-  it opens the tool, on the tab that wants you. One flag is out at a time,
+  flashing red for a timer ringing (a critical notification flashes the
+  bar's lamp, not a flag here). A click on it opens the tool, on the tab that wants you. One flag is out at a time,
   the most pressing; any other, and every one while some tool's plate is
   out, keeps to the frame as a lamp lit in it at the same place. Colour on
   the rail says condition only (teal: going on, orange: a reply to read,

@@ -13,7 +13,7 @@ import qs.components
 //
 // Resting the pointer on that stretch (border.toolsDwell) puts out the
 // rail: a plate of keys, one per tool, each with its legend and what the
-// tool has to say (events unread, time left, the volume, Claude busy). A
+// tool has to say (work orders open, time left, the volume, Claude busy). A
 // key brings its tool's plate out, at that key's height, and the rail goes
 // back in. The rail has a fixed place and a fixed order, so each key lines
 // up with its own stretch of frame: a click on the frame there, without
@@ -22,15 +22,21 @@ import qs.components
 // a finger on the edge (a tap, or a stroke either way: the window's touch
 // zone, which has the touch, so no tool opens under it).
 //
-// What merely goes on (unread events, a running timer) is read on the
+// What merely goes on (work orders open, a running timer) is read on the
 // rail and lights nothing in the frame. A tool that wants looking at puts
 // a flag out of the frame at its key's place: steady amber for Claude
 // waiting for leave, steady orange for a reply of Claude's not yet read
-// (its key reads NEW MESSAGE), flashing red for a timer ringing or a
-// critical notification. A click on the flag opens the tool. One flag is
+// (its key reads NEW MESSAGE), flashing red for a timer ringing. A click
+// on the flag opens the tool. One flag is
 // out at a time, the most pressing; any other, and every one while some
 // tool's plate is out, keeps to the frame as a lamp lit in it at the same
 // place, so a flag never lies over what is being read.
+//
+// The LOG key is the shift log's (the logbook and the work orders, in a
+// window of its own), not the event log's: it reads how many work orders
+// hang, stands latched while that window is open, and has no flag (a
+// critical notification flashes the bar's lamp). The event log still comes
+// out of the frame from the bar's lamp, its shortcut and its IPC.
 //
 // Laid out for the right frame, as the other plates there: the window
 // flips the whole item along a bar on the right (`mirrored` flips what is
@@ -136,7 +142,7 @@ Item {
     function icon(k: string): string {
         switch (k) {
         case "log":
-            return "receipt_long";
+            return "menu_book";
         case "assistant":
             return "forum";
         case "levels":
@@ -153,7 +159,7 @@ Item {
     function readout(k: string): string {
         switch (k) {
         case "log":
-            return Notifs.unread > 0 ? Notifs.unread + " NEW" : "";
+            return ShiftLog.openCount > 0 ? ShiftLog.openCount + " OPEN" : "";
         case "assistant":
             return Assistant.asking ? "ASKING" : Assistant.unseen ? "NEW MESSAGE" : Assistant.busy ? "BUSY" : Assistant.agentsRunning > 0 ? "AGENTS " + Assistant.agentsRunning : Assistant.lingering ? "AT WORK" : "";
         case "levels":
@@ -174,8 +180,6 @@ Item {
     // looking at; "alarm" now
     function condition(k: string): string {
         switch (k) {
-        case "log":
-            return Notifs.alarm ? "alarm" : "";
         case "assistant":
             return Assistant.asking ? "wait" : Assistant.unseen ? "new" : Assistant.busy || Assistant.agentsRunning > 0 || Assistant.lingering ? "run" : "";
         case "timer":
@@ -238,7 +242,11 @@ Item {
         hide();
         switch (k) {
         case "log":
-            ShellState.logRequested(true);
+            // the shift log's window, on today's page
+            if (ShiftLog.windowOpen)
+                ShiftLog.windowOpen = false;
+            else
+                ShiftLog.show(ShiftLog.todayKey());
             break;
         case "assistant":
             // onto the tab asking, or with the reply to read
@@ -423,7 +431,8 @@ Item {
         readonly property string says: root.readout(tool)
         readonly property bool hovered: mouse.containsMouse || level
         // its plate is out: the key stands down, as a latching one does
-        readonly property bool latched: !!root.opened[tool]
+        // (the LOG key's is the shift log's window)
+        readonly property bool latched: tool === "log" ? ShiftLog.windowOpen : !!root.opened[tool]
         readonly property real skirt: Tokens.s(3)
         readonly property real cut: Tokens.s(6)
 
