@@ -31,7 +31,9 @@ import qs.components
 //     MAGNIFIER    a lens over a still of the screen
 //     ARCHIVE      the screenshots and recordings saved
 //     CHECKSUM     MD5 and SHA sums of a text or a file
-// (those six: Instruments.qml and the windows beside it; no number key)
+//     SCRATCH PAD  base64, URL encoding, JSON
+//     REGEX        a regular expression tried on a text
+// (those eight: Instruments.qml and the windows beside it; no number key)
 //
 // Click a key, press its number (0 for the tenth), or pick one with the
 // arrows and Enter;
@@ -218,8 +220,22 @@ Item {
             key: "hash",
             icon: "fingerprint",
             name: "CHECKSUM",
-            detail: "MD5 · SHA · COMPARE",
+            detail: "MD5 · SHA SUMS",
             lamp: Colours.coolant
+        },
+        {
+            key: "scratch",
+            icon: "data_object",
+            name: "SCRATCH PAD",
+            detail: "B64 · URL · JSON",
+            lamp: Colours.peach
+        },
+        {
+            key: "regex",
+            icon: "regular_expression",
+            name: "REGEX",
+            detail: "TRY A PATTERN",
+            lamp: Colours.sky
         },
         {
             key: "trim",
@@ -357,6 +373,14 @@ Item {
         case "hash":
             close();
             Instruments.hashOpen = true;
+            return;
+        case "scratch":
+            close();
+            Instruments.scratchOpen = true;
+            return;
+        case "regex":
+            close();
+            Instruments.regexOpen = true;
             return;
         case "trim":
             close();

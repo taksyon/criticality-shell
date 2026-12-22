@@ -747,6 +747,59 @@ def check_launcher_mark(rig):
         _launcher_away(rig)
 
 
+def _corner_panel_keeps(rig, name):
+    """A corner's plate, out by the pointer in its corner, stays out while
+    the pointer goes along the screen's edge beside it, and goes once the
+    pointer is past its end or off it."""
+    plate = "root.panel('%s', '')" % name
+    w, h = rig.size
+    geo = rig.probe("(p => ({top: p.fromTop, right: p.atRight, t: p.thickness, hover: p.trigger.width > 0}))(%s)" % plate)
+    assert geo["hover"], "%s has no hot corner in the rig" % name
+    x0 = w - 1 if geo["right"] else 0
+    y0 = 0 if geo["top"] else h - 1
+    sx = -1 if geo["right"] else 1
+    sy = 1 if geo["top"] else -1
+    out = plate + ".isOpen"
+    try:
+        rig.move(*REST)
+        rig.wait_probe(out, False)
+        rig.move(x0 + sx * 3, y0 + sy * 3)
+        rig.wait_probe(out, True)
+        rig.settle(0.8)
+        size = rig.probe("[%s.bodyWidth, %s.bodyHeight]" % (plate, plate))
+        # along the edge it came out of, in steps, to well inside its width
+        far = int(geo["t"] + size[0] * 0.8)
+        for d in range(20, far, 40):
+            rig.move(x0 + sx * d, y0)
+            rig.settle(0.12)
+        rig.settle(0.8)
+        assert rig.probe(out) is True, "%s went with the pointer on the edge beside it" % name
+        # and down the side frame beside it
+        rig.move(x0, y0)
+        far = int(geo["t"] + size[1] * 0.8)
+        for d in range(20, far, 40):
+            rig.move(x0, y0 + sy * d)
+            rig.settle(0.12)
+        rig.settle(0.8)
+        assert rig.probe(out) is True, "%s went with the pointer on the side edge beside it" % name
+        # past its end along the edge, it goes
+        rig.move(x0 + sx * int(geo["t"] + size[0] + 200), y0)
+        rig.wait_probe(out, False)
+    finally:
+        rig.move(*REST)
+        rig.ipc(name, "close")
+
+
+def check_control_panel_edge(rig):
+    """The control panel stays out while the pointer runs along the screen's edge beside it."""
+    _corner_panel_keeps(rig, "controls")
+
+
+def check_apparatus_edge(rig):
+    """The apparatus rack stays out while the pointer runs along the screen's edge beside it."""
+    _corner_panel_keeps(rig, "apps")
+
+
 def check_keep_awake_until_off(rig):
     """keepAwake -1 (until off) stays on: it used to go off a second later."""
     try:

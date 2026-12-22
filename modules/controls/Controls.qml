@@ -185,6 +185,9 @@ Item {
         thickness: root.thickness
         fromTop: root.fromTop
         atRight: root.atRight
+        // out, the frame the plate stands on is its own as far as it goes
+        alongReach: root.isOpen ? root.thickness + root.bodyWidth + root.gusset : 0
+        sideReach: root.isOpen ? root.thickness + root.bodyHeight + root.brace : 0
         on: Config.controls.enabled && Config.controls.showOnHover && root.thickness > 0
 
         onHoveredChanged: {

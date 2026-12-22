@@ -44,6 +44,18 @@ Scope {
     }
 
     LazyLoader {
+        active: Instruments.scratchOpen
+
+        ScratchWindow {}
+    }
+
+    LazyLoader {
+        active: Instruments.regexOpen
+
+        RegexWindow {}
+    }
+
+    LazyLoader {
         active: Instruments.trimOpen
 
         TrimWindow {}

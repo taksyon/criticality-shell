@@ -17,6 +17,12 @@ Item {
     property bool fromTop: false
     property bool atRight: true
     property bool on: true
+    // how far the legs run while the plate is out, along the frame it comes
+    // out of and down the side frame (0: the corner alone): the frame
+    // beside the plate is then the plate's too, and the pointer going along
+    // the screen's edge there has not left it
+    property real alongReach: 0
+    property real sideReach: 0
 
     // in the top or bottom frame, and in the side frame
     readonly property alias along: alongLeg
@@ -33,7 +39,7 @@ Item {
         x: root.atRight ? root.width - width : 0
         y: root.fromTop ? 0 : root.height - height
         // zero-sized when off, so the input mask lets the edge through
-        width: root.on ? root.thickness + Tokens.s(56) : 0
+        width: root.on ? Math.max(root.thickness + Tokens.s(56), root.alongReach) : 0
         height: root.on ? root.depth : 0
 
         HoverHandler {
@@ -46,7 +52,7 @@ Item {
         x: root.atRight ? root.width - width : 0
         y: root.fromTop ? 0 : root.height - height
         width: root.on ? root.depth : 0
-        height: root.on ? root.thickness + Tokens.s(12) : 0
+        height: root.on ? Math.max(root.thickness + Tokens.s(12), root.sideReach) : 0
 
         HoverHandler {
             id: sideHover

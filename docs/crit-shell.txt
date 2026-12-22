@@ -255,8 +255,11 @@ COMMANDS
     editor unsaved              paths with unsaved edits, one per line
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments <name>          qrread, qrmake, ruler, magnifier, archive,
-                                hash, trim (the tool rack's later rows),
-                                or close
+                                hash, scratch, regex, trim (the tool
+                                rack's later rows), or close
+    instruments convert <op> <text>
+                                b64enc, b64dec, urlenc, urldec, pretty,
+                                minify: the scratch pad's turns, printed
     instruments hashfile <path> the checksum window, on that file
     instruments hashtext <text> the same, on a text; `instruments sums`
                                 prints the sums worked out

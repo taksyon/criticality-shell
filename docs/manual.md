@@ -1378,7 +1378,9 @@ with nothing to mark them: push the pointer into the corner and the plate
 comes out of it, joined to both frame edges there (a pointer thrown at a
 corner stops in it, so it's the easiest place on the screen to reach). The
 plate goes again when the pointer leaves the corner and the plate, unless
-it was opened by its shortcut, IPC or touch. On a touchscreen a tap in the
+it was opened by its shortcut, IPC or touch. While a plate is out, the
+frame beside it counts as the plate: the pointer can run along the
+screen's edge there without the plate going. On a touchscreen a tap in the
 corner, or a stroke from it any way (along either edge or out of it),
 brings it out to stay until a tap elsewhere.
 
@@ -3024,13 +3026,28 @@ The rest, with no number keys:
   EXPECT line and the window says which one it matches, or NO MATCH (case,
   spaces and a file name after the sum don't count). Needs `md5sum` and
   the `sha*sum` tools (coreutils).
+- **Scratch pad**: a text turned to or from base64 (the URL-safe letters
+  and a missing padding are read too) and URL encoding, or a piece of JSON
+  laid out or packed. Type or paste it above, press a key, and the result
+  is below: COPY it, or OUT TO IN sends it back up for another turn. What
+  can't be turned says why (NOT BASE64, NOT JSON and where).
+  `crit-shell ipc call instruments convert <b64enc|b64dec|urlenc|urldec|pretty|minify> <text>`
+  does a turn from the command line.
+- **Regex**: a regular expression tried on a text as you type either. Its
+  matches are lit in the text and listed with their place and their groups
+  (a named group by its name). The keys beside the pattern are the flags:
+  `g` every match and not only the first, `i` any case, `m` `^` and `$` at
+  each line, `s` the dot takes a line end. The expressions are
+  JavaScript's, the shell's own: lookbehind and named groups work, POSIX
+  classes like `[[:alpha:]]` and PCRE's extras don't. The first 200
+  matches are lit and listed.
 - **Trim**: the [trimmer](#trimmer), on its list of your videos.
 
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
 `stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`,
-`hash`, `trim`),
-`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|close>`,
+`hash`, `scratch`, `regex`, `trim`),
+`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|scratch|regex|trim|close>`,
 or as a [launcher command](#launcher). `instruments hashfile <path>` opens
 the checksum window on a file, `instruments hashtext <text>` on a text,
 and `instruments sums` prints what it worked out.

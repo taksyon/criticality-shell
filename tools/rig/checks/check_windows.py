@@ -20,6 +20,7 @@ Three kinds, a check each:
 The lock screen and the polkit plate are left out: a locked rig can only
 be unlocked with a real password, and the rig runs with polkit off."""
 
+import json
 import os
 import re
 import time
@@ -170,7 +171,7 @@ def _errors(rig, mark, bug=None):
 
 def _instruments(rig):
     """The tool rack's state (Instruments, a singleton of modules/tools)."""
-    return rig.probe("({lens: Instruments.lens, archive: Instruments.archiveOpen, trim: Instruments.trimOpen, qr: Instruments.qrMode, hash: Instruments.hashOpen})")
+    return rig.probe("({lens: Instruments.lens, archive: Instruments.archiveOpen, trim: Instruments.trimOpen, qr: Instruments.qrMode, hash: Instruments.hashOpen, scratch: Instruments.scratchOpen, regex: Instruments.regexOpen})")
 
 
 def _named(name, doc, fn, bug=None):
@@ -370,6 +371,88 @@ def check_window_hash(rig):
         rig.ipc("instruments", "close")
         if os.path.exists(path):
             os.unlink(path)
+    _errors(rig, mark, BUG_PANEL_LOOP)
+
+
+@known_bug(BUG_PANEL_LOOP[1])
+def check_window_scratch(rig):
+    """The "Scratch pad" window: a toggle; base64, URL and JSON turn and
+    turn back, and what can't be turned says so."""
+    _empty(rig)
+    turn = lambda op, text: rig.probe("Instruments.convert(%s, %s)" % (json.dumps(op), json.dumps(text)))
+    said = "h\u00e9llo w\u00f6rld & more?"
+    mark = rig.mark()
+    try:
+        assert turn("b64enc", "abc") == {"text": "YWJj", "error": ""}
+        b64 = turn("b64enc", said)["text"]
+        assert b64 == "aMOpbGxvIHfDtnJsZCAmIG1vcmU/", b64
+        assert turn("b64dec", b64)["text"] == said
+        # wrapped, URL-safe and without its padding
+        assert turn("b64dec", " aMOpbGxvIHfDtnJs\nZCAmIG1vcmU_ ")["text"] == said
+        assert turn("b64dec", "YQ")["text"] == "a"
+        assert turn("b64dec", "not base64!")["error"] == "NOT BASE64"
+        assert turn("b64dec", "/w==")["error"].startswith("BASE64, BUT NOT OF A TEXT")
+        assert turn("b64enc", "ab")["text"] == "YWI=" and turn("b64enc", "a")["text"] == "YQ=="
+        url = turn("urlenc", said)["text"]
+        assert url == "h%C3%A9llo%20w%C3%B6rld%20%26%20more%3F", url
+        assert turn("urldec", url)["text"] == said
+        assert turn("urldec", "a+b%2Bc")["text"] == "a b+c"
+        assert turn("urldec", "100%")["error"].startswith("NOT URL-ENCODED")
+        assert turn("minify", '{ "a": [1, 2],\n "b": null }')["text"] == '{"a":[1,2],"b":null}'
+        assert turn("pretty", '{"a":[1]}')["text"] == '{\n    "a": [\n        1\n    ]\n}'
+        assert turn("pretty", "{a}")["error"].startswith("NOT JSON")
+        assert rig.ipc("instruments", "convert", "b64dec", "YWJj") == "abc"
+        rig.ipc("instruments", "scratch")
+        _one_window(rig, "Scratch pad", None)
+        assert _instruments(rig)["scratch"] is True
+        rig.ipc("instruments", "scratch")
+        _no_window(rig, "Scratch pad", None)
+        rig.ipc("instruments", "scratch")
+        _one_window(rig, "Scratch pad", None)
+        rig.ipc("instruments", "close")
+        _no_window(rig, "Scratch pad", None)
+        assert _instruments(rig)["scratch"] is False
+    finally:
+        rig.ipc("instruments", "close")
+    _errors(rig, mark, BUG_PANEL_LOOP)
+
+
+@known_bug(BUG_PANEL_LOOP[1])
+def check_window_regex(rig):
+    """The "Regex" window: a toggle; the matches of a pattern with their
+    places and groups, the flags, an empty match, a pattern that is wrong."""
+    _empty(rig)
+    run = lambda pattern, flags, text: rig.probe("Instruments.regexRun(%s, %s, %s)" % (json.dumps(pattern), json.dumps(flags), json.dumps(text)))
+    mark = rig.mark()
+    try:
+        r = run("(\\d+)-(?<unit>[a-z]+)?", "g", "pump 12-kw, rod 7-, fan")
+        assert r["error"] == "" and r["more"] is False
+        assert [(m["index"], m["text"], m["groups"]) for m in r["matches"]] == [(5, "12-kw", ["12", "kw"]), (16, "7-", ["7", None])], r
+        assert r["names"] == ["", "unit"], r["names"]
+        assert run("\\((a)(?:b)[(](?<n>c)(?=d)", "g", "x")["names"] == ["", "n"]
+        # without g, the first alone; i for any case; m for each line
+        assert len(run("o", "", "rod door")["matches"]) == 1
+        assert len(run("ROD", "gi", "rod Rod")["matches"]) == 2
+        assert [m["index"] for m in run("^b", "gm", "a\nb\nb")["matches"]] == [2, 4]
+        assert run("^b", "g", "a\nb")["matches"] == []
+        # an empty match at every place, and it ends
+        assert [m["index"] for m in run("x*", "g", "ab")["matches"]] == [0, 1, 2]
+        assert run("(", "g", "a")["error"] != ""
+        assert run("", "g", "a") == {"error": "", "matches": [], "names": [], "more": False}
+        many = run("a", "g", "a" * 600)
+        assert len(many["matches"]) == 500 and many["more"] is True
+        rig.ipc("instruments", "regex")
+        _one_window(rig, "Regex", None)
+        assert _instruments(rig)["regex"] is True
+        rig.ipc("instruments", "regex")
+        _no_window(rig, "Regex", None)
+        rig.ipc("instruments", "regex")
+        _one_window(rig, "Regex", None)
+        rig.ipc("instruments", "close")
+        _no_window(rig, "Regex", None)
+        assert _instruments(rig)["regex"] is False
+    finally:
+        rig.ipc("instruments", "close")
     _errors(rig, mark, BUG_PANEL_LOOP)
 
 

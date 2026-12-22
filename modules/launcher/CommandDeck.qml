@@ -222,6 +222,18 @@ Item {
             tool: "hash"
         },
         {
+            name: "scratch",
+            icon: "data_object",
+            detail: "Scratch pad: base64, URL encoding, JSON",
+            tool: "scratch"
+        },
+        {
+            name: "regex",
+            icon: "regular_expression",
+            detail: "Regex: try a pattern on a text",
+            tool: "regex"
+        },
+        {
             name: "trim",
             icon: "content_cut",
             detail: "Trim: cut the ends off a video",

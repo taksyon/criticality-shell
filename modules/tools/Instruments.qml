@@ -16,12 +16,17 @@ import qs.services
 //   ARCHIVE     the screenshots and recordings, newest first
 //   CHECKSUM    the MD5 and SHA sums of a text or a file, and one to
 //               compare them with
+//   SCRATCH PAD a text to and from base64 and URL encoding, JSON laid
+//               out or packed
+//   REGEX       a regular expression tried on a text: its matches lit,
+//               their groups listed
 //   TRIM        a video with its two ends cut off (ffmpeg)
 // The QR code, the archive, the sums and the trimmer show in windows of
 // their own (QrWindow, ArchiveWindow, HashWindow, TrimWindow); the ruler
 // and the magnifier are Lens. Nothing here runs until one is asked for.
 //   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|close>
 //   crit-shell ipc call instruments hashfile <path>   (hashtext <text>, sums)
+//   crit-shell ipc call instruments scratch | regex | convert <op> <text>
 //   crit-shell ipc call instruments trimfile <path>
 Singleton {
     id: root
@@ -221,6 +226,165 @@ printf '%s' "$out"`
             if (hashSums[key] === want)
                 return name;
         return "";
+    }
+
+    // ---- scratch pad: base64, URL, JSON ------------------------------------
+    property bool scratchOpen: false
+    readonly property var scratchOps: [["b64enc", "BASE64 ▸"], ["b64dec", "◂ BASE64"], ["urlenc", "URL ▸"], ["urldec", "◂ URL"], ["pretty", "JSON PRETTY"], ["minify", "JSON MINIFY"]]
+
+    readonly property string b64Letters: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+    // a text's UTF-8 bytes in base64 (Qt.btoa of a string is on its way
+    // out, and says so in the log every time)
+    function toBase64(text: string): string {
+        const bytes = unescape(encodeURIComponent(text));
+        let out = "";
+        for (let i = 0; i < bytes.length; i += 3) {
+            const a = bytes.charCodeAt(i);
+            const b = i + 1 < bytes.length ? bytes.charCodeAt(i + 1) : -1;
+            const c = i + 2 < bytes.length ? bytes.charCodeAt(i + 2) : -1;
+            out += b64Letters[a >> 2] + b64Letters[((a & 3) << 4) | (b < 0 ? 0 : b >> 4)];
+            out += b < 0 ? "==" : b64Letters[((b & 15) << 2) | (c < 0 ? 0 : c >> 6)] + (c < 0 ? "=" : b64Letters[c & 63]);
+        }
+        return out;
+    }
+
+    // the text base64 letters (no padding, no spaces) stand for, or null
+    // when their bytes are not UTF-8
+    function fromBase64(b: string): var {
+        let bytes = "";
+        let acc = 0;
+        let bits = 0;
+        for (let i = 0; i < b.length; i++) {
+            acc = (acc << 6) | b64Letters.indexOf(b[i]);
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                bytes += String.fromCharCode((acc >> bits) & 255);
+            }
+        }
+        try {
+            return decodeURIComponent(escape(bytes));
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // one turn of the pad: { text, error }, one of the two empty
+    function convert(op: string, text: string): var {
+        const fail = why => ({
+                text: "",
+                error: why
+            });
+        try {
+            switch (op) {
+            case "b64enc":
+                return {
+                    text: toBase64(text),
+                    error: ""
+                };
+            case "b64dec":
+                {
+                    // the URL-safe letters too, with or without its padding,
+                    // and whatever spaces and line ends it was wrapped with
+                    let b = text.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+                    if (b === "" || !/^[A-Za-z0-9+\/]*$/.test(b) || b.length % 4 === 1)
+                        return fail("NOT BASE64");
+                    const t = fromBase64(b);
+                    return t === null ? fail("BASE64, BUT NOT OF A TEXT (NOT UTF-8)") : {
+                        text: t,
+                        error: ""
+                    };
+                }
+            case "urlenc":
+                return {
+                    text: encodeURIComponent(text),
+                    error: ""
+                };
+            case "urldec":
+                return {
+                    text: decodeURIComponent(text.replace(/\+/g, " ")),
+                    error: ""
+                };
+            case "pretty":
+                return {
+                    text: JSON.stringify(JSON.parse(text), null, 4),
+                    error: ""
+                };
+            case "minify":
+                return {
+                    text: JSON.stringify(JSON.parse(text)),
+                    error: ""
+                };
+            }
+        } catch (e) {
+            return fail(op === "urldec" ? "NOT URL-ENCODED: A % WITHOUT ITS TWO DIGITS" : op === "pretty" || op === "minify" ? "NOT JSON: " + String(e.message ?? e).toUpperCase() : "COULD NOT BE TURNED");
+        }
+        return fail("NO SUCH TURN");
+    }
+
+    // ---- regex tester ----------------------------------------------------
+    property bool regexOpen: false
+
+    // every match of `pattern` (JavaScript's regular expressions) in
+    // `text`: { error, matches: [{ index, length, text, groups: [..] }],
+    // names: [..], more } (`names`: each group's name, "" for a numbered
+    // one; `more`: there were more than `most`)
+    function regexRun(pattern: string, flags: string, text: string, most = 500): var {
+        const out = {
+            error: "",
+            matches: [],
+            names: [],
+            more: false
+        };
+        if (pattern === "")
+            return out;
+        // the groups' names, by their number (the engine matches a named
+        // group but keeps no list of the names): every "(" that isn't
+        // escaped, in a class or a "(?:", "(?=", "(?!", "(?<=", "(?<!"
+        for (let i = 0, inClass = false; i < pattern.length; i++) {
+            const ch = pattern[i];
+            if (ch === "\\")
+                i++;
+            else if (inClass)
+                inClass = ch !== "]";
+            else if (ch === "[")
+                inClass = true;
+            else if (ch === "(") {
+                const named = /^\(\?<([A-Za-z_$][\w$]*)>/.exec(pattern.slice(i));
+                if (named)
+                    out.names.push(named[1]);
+                else if (pattern[i + 1] !== "?")
+                    out.names.push("");
+            }
+        }
+        let re;
+        try {
+            re = new RegExp(pattern, flags.replace(/[^imsuy]/g, "") + "g");
+        } catch (e) {
+            out.error = String(e.message ?? e);
+            return out;
+        }
+        const all = flags.includes("g");
+        let m;
+        while ((m = re.exec(text)) !== null) {
+            if (out.matches.length >= most) {
+                out.more = true;
+                break;
+            }
+            out.matches.push({
+                index: m.index,
+                length: m[0].length,
+                text: m[0],
+                groups: m.slice(1).map(g => g === undefined ? null : g)
+            });
+            // an empty match would be found again at the same place for ever
+            if (m[0].length === 0)
+                re.lastIndex++;
+            if (!all)
+                break;
+        }
+        return out;
     }
 
     function closeHash(): void {
@@ -440,6 +604,18 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
             else
                 root.hashOpen = true;
         }
+        function scratch(): void {
+            root.scratchOpen = !root.scratchOpen;
+        }
+        // base64, URL or JSON from the command line: b64enc, b64dec,
+        // urlenc, urldec, pretty, minify
+        function convert(op: string, text: string): string {
+            const r = root.convert(op, text);
+            return r.error !== "" ? "error: " + r.error : r.text;
+        }
+        function regex(): void {
+            root.regexOpen = !root.regexOpen;
+        }
         function hashfile(path: string): void {
             root.hashOpen = true;
             root.sumFile(path);
@@ -467,6 +643,8 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function close(): void {
             root.lens = "";
             root.archiveOpen = false;
+            root.scratchOpen = false;
+            root.regexOpen = false;
             root.closeHash();
             root.closeTrim();
             root.qrMode = "";
