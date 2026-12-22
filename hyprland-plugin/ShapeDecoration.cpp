@@ -35,9 +35,23 @@
 //
 // No border at border_size 0, as Hyprland (CHyprOpenGLImpl::renderBorder
 // returns at borderSize < 1); the shadow is drawn all the same.
+//
+// The shadow's colour is Hyprland's: decoration:shadow:color and
+// color_inactive as the gradients they are, across the box Hyprland's own
+// shadow has, mixed in OkLab by the focus fade and premultiplied the way
+// its shadow shader does it (in linear light when Hyprland's shaders have
+// colour management: CritShape::transferOf).
+//
+// Hyprland redraws a decoration only where something was damaged. A focus
+// change damages every shaped window's decorations (Shape.cpp), and while
+// a decoration's picture is still changing (its focus fade runs, the
+// window's alpha moves) it damages its own extents in every frame, the
+// shadow as much as the border: so all of it is drawn again, not just the
+// part a neighbour's damage happens to cover.
 #include "ShapeDecoration.hpp"
 #include "Shape.hpp"
 #include "globals.hpp"
+#include "shape/DrawLogic.hpp"
 #include "shape/shaders.hpp"
 
 #include <algorithm>
@@ -51,6 +65,7 @@
 #include <hyprland/src/debug/log/Logger.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/helpers/cm/ColorManagement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/Framebuffer.hpp>
@@ -63,26 +78,28 @@
 #include <hyprland/src/render/pass/TexPassElement.hpp>
 
 namespace {
-    // what gets drawn, as the shader's `mode`
-    enum eMode : int8_t {
-        NONE   = -1,
-        BORDER = 0,
-        SHADOW = 1,
-        DEBUG  = 2,
-    };
+    using CritShape::eDrawMode;
 
-    constexpr int    MAX_STOPS = 10;   // border.frag's gradient[10]
-    constexpr double MAX_FB    = 8192; // device px a side; larger is skipped
-                                       // (and never more than GL allows)
+    // CritShape::transferOf takes Hyprland's transfer functions by number
+    constexpr bool sameTF(CritShape::eTransfer ours, NColorManagement::eTransferFunction theirs) {
+        return static_cast<int>(ours) == static_cast<int>(theirs);
+    }
+    static_assert(sameTF(CritShape::TF_LINEAR, NColorManagement::CM_TRANSFER_FUNCTION_LINEAR) && sameTF(CritShape::TF_BT1886, NColorManagement::CM_TRANSFER_FUNCTION_BT1886) &&
+                  sameTF(CritShape::TF_GAMMA22, NColorManagement::CM_TRANSFER_FUNCTION_GAMMA22) && sameTF(CritShape::TF_GAMMA28, NColorManagement::CM_TRANSFER_FUNCTION_GAMMA28) &&
+                  sameTF(CritShape::TF_ST240, NColorManagement::CM_TRANSFER_FUNCTION_ST240) && sameTF(CritShape::TF_EXT_LINEAR, NColorManagement::CM_TRANSFER_FUNCTION_EXT_LINEAR) &&
+                  sameTF(CritShape::TF_XVYCC, NColorManagement::CM_TRANSFER_FUNCTION_XVYCC) && sameTF(CritShape::TF_SRGB, NColorManagement::CM_TRANSFER_FUNCTION_SRGB) &&
+                  sameTF(CritShape::TF_EXT_SRGB, NColorManagement::CM_TRANSFER_FUNCTION_EXT_SRGB));
+
+    constexpr int MAX_STOPS = 10; // border.frag's gradient[10]
 
     struct SProgram {
         SP<CShader> program;
         GLuint      vao = 0, vbo = 0; // the band's quads, filled per draw
-        double      maxFB = MAX_FB;
+        double      maxFB = CritShape::MAX_PICTURE;
         struct {
             GLint segs, nseg, res, scale, origin, mode, alpha;
             GLint thick, gradBox, colInactive, nInactive, angleInactive, colActive, nActive, angleActive, fade;
-            GLint shadowCol, range, power, shadowOff;
+            GLint range, power, shadowOff, tfp;
         } loc = {};
     } g_gl;
 
@@ -121,15 +138,15 @@ namespace {
         return g;
     }
 
-    CHyprColor firstColour(const CConfigValue<Config::IComplexConfigValue>& v) {
-        const auto* G = v.good() ? static_cast<Config::CGradientValueData*>(v.ptr()) : nullptr;
-        return G && !G->m_colors.empty() ? G->m_colors.front() : CHyprColor{0.F, 0.F, 0.F, 0.F};
+    bool same(const SGradient& a, const SGradient& b) {
+        return a.n == b.n && a.angle == b.angle && std::memcmp(a.data, b.data, sizeof(float) * 4 * static_cast<size_t>(std::max(a.n, 0))) == 0;
     }
 
     // Hyprland's options the outline follows, each read as the type
     // Hyprland itself reads it (ConfigValues.cpp; CHyprDropShadowDecoration)
     struct SOptions {
         CConfigValue<Config::INTEGER>             shadows{"decoration:shadow:enabled"}, range{"decoration:shadow:range"}, power{"decoration:shadow:render_power"};
+        CConfigValue<Config::INTEGER>             cm{"render:cm_enabled"}; // as CShaderLoader::getVariantSource
         CConfigValue<Config::VEC2>                offset{"decoration:shadow:offset"};
         CConfigValue<Config::IComplexConfigValue> shadowCol{"decoration:shadow:color"}, shadowColInactive{"decoration:shadow:color_inactive"};
         CConfigValue<Config::IComplexConfigValue> active{"general:col.active_border"}, inactive{"general:col.inactive_border"};
@@ -143,28 +160,30 @@ namespace {
     // window's frame that covers: the outline's bounds and what is drawn
     // round them, logical px in the shape's frame
     struct SPlan {
-        eMode    mode  = NONE;
-        int      bs    = 0;
-        int      range = 0;
-        Vector2D off;
-        CBox     local;
+        eDrawMode mode  = CritShape::DRAW_NONE;
+        int       bs    = 0;
+        int       range = 0;
+        Vector2D  off;
+        CBox      local;
     };
     SPlan plan(CShapeDecoration::eKind kind, const PHLWINDOW& w, const CritShape::SResolved& r) {
-        SPlan      p;
-        auto&      O     = options();
-        const bool DEBUG = r.debug || (g_shapeDebug && g_shapeDebug->value() == 1);
-        const bool DRAW  = g_shapeDraw && g_shapeDraw->value() == 1 && !r.nodraw;
-        p.range          = std::max<int>(0, *O.range);
-        p.bs             = std::max(0, w->presentation().borderSize());
-        if (kind == CShapeDecoration::BORDER)
-            p.mode = DEBUG ? eMode::DEBUG : DRAW && p.bs >= 1 ? eMode::BORDER : NONE;
-        else if (DRAW && !DEBUG && g_shapeShadow && g_shapeShadow->value() == 1 && *O.shadows == 1 && p.range > 0)
-            p.mode = eMode::SHADOW;
-        if (p.mode == NONE)
+        SPlan p;
+        auto& O = options();
+        p.range = std::max<int>(0, *O.range);
+        p.bs    = std::max(0, w->presentation().borderSize());
+        p.mode  = CritShape::drawMode(kind == CShapeDecoration::BORDER,
+                                      {
+                                          .debug      = r.debug || (g_shapeDebug && g_shapeDebug->value() == 1),
+                                          .draw       = g_shapeDraw && g_shapeDraw->value() == 1 && !r.nodraw,
+                                          .shadow     = g_shapeShadow && g_shapeShadow->value() == 1 && *O.shadows == 1,
+                                          .borderSize = p.bs,
+                                          .range      = p.range,
+                                      });
+        if (p.mode == CritShape::DRAW_NONE)
             return p;
         p.off               = Vector2D{(*O.offset).x, (*O.offset).y};
         const auto&  B      = r.geom.bounds;
-        const double MARGIN = p.mode == eMode::SHADOW ? p.bs + p.range + std::max(std::abs(p.off.x), std::abs(p.off.y)) + 2.0 : p.mode == eMode::BORDER ? p.bs + 2.0 : 2.0;
+        const double MARGIN = CritShape::drawMargin(p.mode, p.bs, p.range, p.off.x, p.off.y);
         p.local             = CBox{B.x - MARGIN, B.y - MARGIN, B.w + 2 * MARGIN, B.h + 2 * MARGIN};
         return p;
     }
@@ -260,10 +279,10 @@ bool ShapeGL::ensure() {
     L.nActive        = loc("nActive");
     L.angleActive    = loc("angleActive");
     L.fade           = loc("fade");
-    L.shadowCol      = loc("shadowCol");
     L.range          = loc("range");
     L.power          = loc("power");
     L.shadowOff      = loc("shadowOff");
+    L.tfp            = loc("tfp");
 
     // a vertex buffer of our own, as Scram's (nothing depends on CShader's
     // buffers); draw() fills it
@@ -288,7 +307,7 @@ bool ShapeGL::ensure() {
 
     GLint maxTex = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
-    g_gl.maxFB   = maxTex > 0 ? std::min<double>(MAX_FB, maxTex) : MAX_FB;
+    g_gl.maxFB   = maxTex > 0 ? std::min<double>(CritShape::MAX_PICTURE, maxTex) : CritShape::MAX_PICTURE;
     g_gl.program = program;
     return true;
 }
@@ -342,7 +361,7 @@ SBoxExtents CShapeDecoration::extentsNow() {
         if (!R || R->geom.empty())
             return {};
         const auto P = plan(m_kind, W, *R);
-        if (P.mode == NONE)
+        if (P.mode == CritShape::DRAW_NONE)
             return {};
         return extentsOf(P.local, k, W->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
     } catch (...) { return {}; }
@@ -421,8 +440,9 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         auto&      O    = options();
         const auto P    = plan(m_kind, W, *R);
         const auto mode = P.mode;
-        if (mode == NONE || !ShapeGL::ensure())
+        if (mode == CritShape::DRAW_NONE || !ShapeGL::ensure())
             return;
+        const bool IS_BORDER = mode == CritShape::DRAW_BORDER, IS_SHADOW = mode == CritShape::DRAW_SHADOW;
 
         const double SCALE = mon->m_scale;
         if (!(SCALE > 0))
@@ -430,7 +450,6 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         const int    BS    = P.bs;
         const int    RANGE = P.range;
         const auto   OFF   = P.off;
-        const float  FADE  = g_shape.focusFade(W);
         const CBox&  L     = P.local;
         const double THICK = std::round(BS * SCALE); // as CHyprOpenGLImpl::renderBorder
 
@@ -450,10 +469,9 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         // differently). While the box is animated to another size, the
         // picture is stretched by `k` as the window's own is, and not drawn
         // again.
-        const double X0 = std::floor(L.x * SCALE) - 2, Y0 = std::floor(L.y * SCALE) - 2;
-        const double X1 = std::ceil((L.x + L.w) * SCALE) + 2, Y1 = std::ceil((L.y + L.h) * SCALE) + 2;
-        const double FW = X1 - X0, FH = Y1 - Y0;
-        if (FW > g_gl.maxFB || FH > g_gl.maxFB) {
+        const auto   PIC = CritShape::pictureOf(L.x, L.y, L.w, L.h, SCALE);
+        const double X0 = PIC.x0, Y0 = PIC.y0, FW = PIC.w, FH = PIC.h;
+        if (CritShape::tooLarge(PIC, g_gl.maxFB)) {
             // nothing of it is drawn at that size; said once a window
             g_shape.warnTooLarge(W, m_kind == BORDER ? "border" : "shadow", FW, FH, g_gl.maxFB);
             return;
@@ -487,25 +505,50 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
             return;
         const auto& B = D.bounds;
 
-        // the inputs, and the cache key over them
-        SGradient  act, inact;
-        CHyprColor shadowCol;
-        if (mode == eMode::BORDER) {
+        // the colours: the border's two gradients, or the shadow's (with
+        // color_inactive not set the one colour whatever the focus, as
+        // CHyprDropShadowDecoration::updateState)
+        SGradient act, inact;
+        if (IS_BORDER) {
             act   = gradient(O.active);
             inact = gradient(O.inactive);
-        } else if (mode == eMode::SHADOW) {
-            const auto AC  = firstColour(O.shadowCol);
-            const auto IC  = O.shadowColInactive.setByUser() ? firstColour(O.shadowColInactive) : AC;
-            const auto mix = [&](double i, double a) { return static_cast<float>(i + (a - i) * FADE); };
-            shadowCol      = CHyprColor{mix(IC.r, AC.r), mix(IC.g, AC.g), mix(IC.b, AC.b), mix(IC.a, AC.a)};
+        } else if (IS_SHADOW) {
+            act = gradient(O.shadowCol);
+            if (O.shadowColInactive.setByUser())
+                inact = gradient(O.shadowColInactive);
         }
-        const int POWER = std::clamp<int>(*O.power, 1, 4);
-        SHash     key;
+        // the focus fade, when there are two colours to fade between
+        CritShape::SFade::SAt fade{1.F, false};
+        if (act.n > 0 && inact.n > 0 && !same(act, inact))
+            fade = g_shape.focusFade(W, IS_SHADOW);
+        const float FADE = fade.value;
+
+        // the shadow's own: how its colour is premultiplied (by the
+        // framebuffer this frame is drawn into, as Hyprland's shadow), and
+        // the window's alpha, which then has to go into the picture
+        CritShape::STransfer tf;
+        CritShape::SAlpha    alpha{1.F, a, false};
+        const int            POWER = std::clamp<int>(*O.power, 1, 4);
+        if (IS_SHADOW) {
+            int target = CritShape::TF_SRGB;
+            if (ctx.m_data.currentFB) {
+                // a weak pointer to a uniquely owned description: read
+                // through it as Hyprland does, never lock() it (hyprutils
+                // ends the process for that)
+                if (const auto DESC = ctx.m_data.currentFB->imageDescription(); DESC)
+                    target = static_cast<int>(DESC->value().transferFunction);
+            }
+            tf    = CritShape::transferOf(*O.cm != 0, target);
+            alpha = CritShape::splitAlpha(tf.on(), a, cache.lastAlpha);
+        }
+
+        // the cache key over all that the picture is drawn from
+        SHash key;
         key.add(mode).add(D.hash).add(FW).add(FH).add(X0).add(Y0).add(SCALE).add(BS);
-        if (mode == eMode::BORDER) {
-            key.add(act).add(inact).add(static_cast<int>(std::lround(FADE * 1024.F)));
-        } else if (mode == eMode::SHADOW)
-            key.add(shadowCol.r).add(shadowCol.g).add(shadowCol.b).add(shadowCol.a).add(RANGE).add(POWER).add(OFF.x).add(OFF.y);
+        if (IS_BORDER || IS_SHADOW)
+            key.add(act).add(inact).add(FADE); // in whole steps (CritShape::SFade)
+        if (IS_SHADOW)
+            key.add(RANGE).add(POWER).add(OFF.x).add(OFF.y).add(tf.gamma).add(tf.cut).add(tf.scale).add(tf.alpha).add(alpha.inPicture);
 
         if (!cache.fb || !cache.fb->isAllocated() || cache.fb->m_size != Vector2D{FW, FH} || cache.key != key.h) {
             if (!cache.fb || !cache.fb->isAllocated() || cache.fb->m_size != Vector2D{FW, FH}) {
@@ -547,10 +590,10 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
             // quad round every segment, as far out as anything is drawn;
             // for a shadow round the moved outline, with what lies between
             // it and the window (ShapeGeom.hpp)
-            const double REACH  = mode == eMode::SHADOW ? THICK + RANGE * SCALE + 2.0 : mode == eMode::BORDER ? THICK + 2.0 : 3.0;
+            const double REACH  = IS_SHADOW ? THICK + RANGE * SCALE + 2.0 : IS_BORDER ? THICK + 2.0 : 3.0;
             const size_t NSEG   = static_cast<size_t>(std::max(m_nseg, 0));
             const auto   ORIGIN = CritShape::Vec2{-X0, -Y0};
-            const auto   COVER  = mode == eMode::SHADOW ? CritShape::shadowCover(SEGS, NSEG, ORIGIN, {OFF.x * SCALE, OFF.y * SCALE}, REACH) : CritShape::outlineCover(SEGS, NSEG, ORIGIN, REACH);
+            const auto   COVER  = IS_SHADOW ? CritShape::shadowCover(SEGS, NSEG, ORIGIN, {OFF.x * SCALE, OFF.y * SCALE}, REACH) : CritShape::outlineCover(SEGS, NSEG, ORIGIN, REACH);
             std::vector<GLfloat> verts;
             verts.reserve(COVER.size() * 2);
             for (size_t i = 0; i + 1 < COVER.size(); i += 2) {
@@ -576,10 +619,17 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 glUniform1f(U.scale, 1.F); // the segments are device px already
                 glUniform2f(U.origin, -X0, -Y0);
                 glUniform1i(U.mode, mode);
-                glUniform1f(U.alpha, 1.F); // the decoration's own alpha goes on the texture element
+                // the decoration's own alpha goes on the texture element,
+                // but for a shadow premultiplied in linear light
+                glUniform1f(U.alpha, alpha.inPicture);
                 glUniform1f(U.thick, THICK);
-                // the built-in border's newBox: the (snapped) box grown by the border
-                glUniform4f(U.gradBox, B.x - THICK, B.y - THICK, B.w + 2.0 * THICK, B.h + 2.0 * THICK);
+                // the box the colours run across: the built-in border's
+                // newBox (the snapped box grown by the border), or the
+                // built-in shadow's fullBox (that grown by the range and
+                // moved by the offset)
+                const double GROW = IS_SHADOW ? THICK + RANGE * SCALE : THICK;
+                const auto   MOVE = IS_SHADOW ? Vector2D{OFF.x * SCALE, OFF.y * SCALE} : Vector2D{};
+                glUniform4f(U.gradBox, B.x - GROW + MOVE.x, B.y - GROW + MOVE.y, B.w + 2.0 * GROW, B.h + 2.0 * GROW);
                 glUniform4fv(U.colInactive, MAX_STOPS, inact.data);
                 glUniform1i(U.nInactive, inact.n);
                 glUniform1f(U.angleInactive, inact.angle);
@@ -587,10 +637,10 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
                 glUniform1i(U.nActive, act.n);
                 glUniform1f(U.angleActive, act.angle);
                 glUniform1f(U.fade, FADE);
-                glUniform4f(U.shadowCol, shadowCol.r, shadowCol.g, shadowCol.b, shadowCol.a);
                 glUniform1f(U.range, RANGE * SCALE);
                 glUniform1f(U.power, static_cast<float>(POWER));
                 glUniform2f(U.shadowOff, OFF.x * SCALE, OFF.y * SCALE);
+                glUniform4f(U.tfp, tf.gamma, tf.cut, tf.scale, tf.alpha);
 
                 if (!verts.empty()) {
                     glBindVertexArray(g_gl.vao);
@@ -612,7 +662,7 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         CTexPassElement::SRenderData d;
         d.tex    = TEX;
         d.box    = DEV;
-        d.a      = a;
+        d.a      = alpha.onPicture;
         d.damage = CRegion{DEV};
         g_pHyprRenderer->addPassElement(ctx, makeUnique<CTexPassElement>(d));
 
@@ -623,8 +673,11 @@ void CShapeDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR mon, float c
         if (m_extents != m_reported)
             g_pDecorationPositioner->repositionDeco(this);
 
-        // the focus fade runs: another frame
-        if (mode == eMode::BORDER && FADE > 0.F && FADE < 1.F)
+        // The next frame's picture differs (the focus fade runs, from its
+        // very first frame on; the window's alpha has yet to stand still):
+        // that frame is asked for, with all of this decoration in it. The
+        // fade's last frame is whole because the one before asked.
+        if (fade.running || alpha.moving)
             damageEntire();
     } catch (const std::exception& e) { g_shape.latchDraw(std::string{"draw: "} + e.what()); } catch (...) {
         g_shape.latchDraw("draw: unknown exception");

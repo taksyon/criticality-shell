@@ -39,6 +39,13 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$flake" ] && [ -n "$host" ] || usage
 
+# the plugin and the suite are taken by builtins.fetchGit: that needs git's
+# own record of the files, not just the files
+if ! git -C "$here" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "run.sh: $here is not inside a git checkout. The suite takes the plugin and its own scripts from the checkout's tracked files (builtins.fetchGit), so it runs from a clone or a worktree of the repository, not from a tarball or a copy without .git." >&2
+    exit 2
+fi
+
 if [ -z "$out" ]; then
     out=$(mktemp -d "${TMPDIR:-/tmp}/crit-shapes-vm.XXXXXX") || exit 2
 else

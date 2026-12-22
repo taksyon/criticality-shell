@@ -34,9 +34,11 @@ Two kinds, neither part of the build:
 
 - `tests/*.cpp`: unit tests of everything that needs no Hyprland (the
   shape language, the outlines' geometry and what is drawn round them,
-  the hit-test logic), plain C++ with a small harness. From this
-  directory: `g++ -std=c++26 -fsanitize=address,undefined tests/*_test.cpp
-  shape/*.cpp tests/check_main.cpp && ./a.out`.
+  the hit-test logic, what the decorations decide: what is drawn, how
+  large, the focus fade, a shadow's colour), plain C++ with a small
+  harness. From this directory: `g++ -std=c++26
+  -fsanitize=address,undefined tests/*_test.cpp shape/*.cpp
+  tests/check_main.cpp -o /tmp/crit-shape-tests && /tmp/crit-shape-tests`.
 - `tests/vm/`: the shapes suite, the plugin live in a Hyprland inside a
   NixOS test VM (QEMU in the Nix sandbox; nothing runs in your session),
   measuring screenshots px by px against Hyprland's own border and shadow
@@ -317,11 +319,21 @@ cut to the window; a polygon or ellipse wholly outside it is an error.
 | `debug` | a 1 px magenta line on the outline instead of the border |
 
 A cut or an arc takes at most half of each edge next to its corner, so
-two corners never run into each other. At a right angle an arc of radius
-`N` takes `N` px of each edge; at a sharper corner it takes more (`N *
-tan(turn / 2)`, the turn being how far the outline changes direction
+neighbouring corners never run into each other. At a right angle an arc
+of radius `N` takes `N` px of each edge; at a sharper corner it takes more
+(`N * tan(turn / 2)`, the turn being how far the outline changes direction
 there), so a pointed tip without that much edge gets the largest radius
-that fits, and one sharper than 10 degrees is cut across instead.
+that fits, and one sharper than 10 degrees is cut across instead: a needle
+loses its point. `poly:0 40%,100% 50%,0 60% round:30` on a 400x300 window,
+a tip of under 9 degrees, ends flat about half way along; leave `round:`
+off a shape like that, or give the tip more angle.
+
+Only neighbours are kept apart. In a concave shape a cut or an arc can
+reach an edge that is not next to its corner, when a part is thinner than
+the amount asked for: `rects:0,0,10,300;0,290,300,10 round:40`, an L of
+10 px walls, gets an outer arc that passes the inner corner, and the
+outline crosses itself there. Keep the amount under the thinnest part's
+width; convex shapes are never affected.
 
 Curves (an ellipse, `round:` corners) are drawn and hit-tested as straight
 segments, as many as keep them within a quarter of a device px of the true
@@ -380,18 +392,34 @@ is no border, as in Hyprland (not a hairline along cuts and curves either);
 the shadow is still drawn. Per-window `border_color`
 rules are not followed: the helper uses them to hide Hyprland's own. The
 shadow follows `decoration:shadow:range`, `render_power`, `offset` and
-`color` / `color_inactive` (their first colour); not `scale` or `sharp`.
+`color` / `color_inactive`; not `scale` or `sharp`.
 It is filled as Hyprland's is for a rectangle: solid over everything the
 shape, moved by `offset` and grown by the border, covers, fading out over
 `range` round that, and left out where the shape itself is (Hyprland leaves
-the window's box out of its own). Next to Hyprland's shadow on a rectangle
-of the same size, a `rect` shape's is the same picture along the straight
-edges to within a device px of falloff at a fractional scale (Hyprland cuts
-the scaled range to whole px), and a little tighter at the corners, where
-this border is round.
+the window's box out of its own). Its colour is made the way Hyprland's
+shadow shader makes it: `color` (or `color_inactive` for a window without
+focus, when that is set) as the gradient it may be, across the shadow's
+whole box, and multiplied by its alpha in linear light when Hyprland's
+`render:cm_enabled` is on (the default), which is what makes a translucent
+coloured shadow glow as it does round an ordinary window, far brighter
+than the colour times its alpha. With two colours the whole shadow fades
+from one to the other on focus over the `fadeShadow` animation's time
+(linearly). Neither fade runs with that animation off or with
+`animations:enabled` off: the colour changes at once, as Hyprland's does.
+The gradients' own turning (`borderangle`, `shadowangle`) is not followed.
+
+Next to Hyprland's shadow on a rectangle of the same size, a `rect`
+shape's is the same picture, colour for colour, along the straight edges,
+to within a device px of falloff at a fractional scale (Hyprland cuts the
+scaled range to whole px), and a little tighter at the corners, where this
+border is round. A window that is not opaque (an opacity rule, a fade in)
+gets its shadow as Hyprland would draw it once its alpha has stood still
+for a frame; while the alpha moves, a coloured shadow is a little fainter
+than Hyprland's would be.
 The outline is redrawn in the next frame when the shape changes (`set()`,
-`clear()`, a rule, an `input` window committing another region) or an
-option it is drawn with does; nothing else about the window has to.
+`clear()`, a rule, an `input` window committing another region), an option
+it is drawn with does, or the focus does; nothing else about the window
+has to.
 
 On the pixel grid the outline does what Hyprland does with its own boxes:
 at a fractional scale (1.6, 1.25) Hyprland rounds a window's box to whole
@@ -434,7 +462,8 @@ Blur is behind the window's whole box too, unless the window limits it
 (Quickshell windows can, with `HyprlandWindow.visibleMask`) or has none
 (`no_blur`). Also unchanged: dim_around, and the shell's own views of
 windows (switcher, fuel map, window panel), which stay rectangles. HDR
-monitors get the outline in sRGB.
+monitors get the outline in sRGB, and a shadow's colour multiplied by its
+alpha plainly there (Hyprland uses the monitor's own curve).
 
 ### Pointer pass-through
 

@@ -8,6 +8,7 @@
 // geometry are Hyprland-free, in shape/. README.md has the rules.
 #pragma once
 
+#include "shape/DrawLogic.hpp"
 #include "shape/HitLogic.hpp"
 #include "shape/ShapeSpec.hpp"
 
@@ -72,9 +73,10 @@ class CShape {
     // log, once for a window
     void warnTooLarge(const PHLWINDOW& w, const char* what, double fw, double fh, double max);
 
-    // the focus fade, 0 inactive .. 1 active, for one window; asks for
-    // another frame while it runs
-    float focusFade(const PHLWINDOW& w);
+    // the focus fade of a window's border or of its shadow, 0 inactive ..
+    // 1 active, over the time Hyprland's own takes (the `border` and the
+    // `fadeShadow` animation); `running`: the next frame differs
+    CritShape::SFade::SAt focusFade(const PHLWINDOW& w, bool shadow);
 
     // hl.plugin.shape.*
     static int luaVersion(lua_State* L);
@@ -116,8 +118,7 @@ class CShape {
         bool                loggedOffset = false, loggedTooLarge = false;
 
         // focus fade
-        float   fadeFrom = 0.F, fadeTo = -1.F;
-        int64_t fadeStart = 0;
+        CritShape::SFade fadeBorder, fadeShadow;
     };
 
     bool                                     enabled() const;

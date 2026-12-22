@@ -1,6 +1,6 @@
 // hyprland-plugin/tests/shape_spec_test.cpp
 // Not part of the plugin build. Run from hyprland-plugin/ with
-//   g++ -std=c++26 -fsanitize=address,undefined tests/shape_spec_test.cpp shape/ShapeSpec.cpp shape/ShapeGeom.cpp tests/check_main.cpp && ./a.out
+//   g++ -std=c++26 -fsanitize=address,undefined tests/shape_spec_test.cpp shape/ShapeSpec.cpp shape/ShapeGeom.cpp tests/check_main.cpp -o /tmp/crit-shape-tests && /tmp/crit-shape-tests
 #include "check.hpp"
 
 #include "../shape/ShapeSpec.hpp"

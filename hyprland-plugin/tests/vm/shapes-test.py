@@ -458,23 +458,42 @@ def sec_outlines():
     img = shot("21-inactive")
     r = pix.check_outline(img, g["contours"], box_of(foot), scale, 3, ("I",))
     rec("2.focus.inactive-colour", r["n"] > 0 and r["bad"] == 0, f"samples={r['n']} bad={r['bad']} firsts={r['firsts']} lasts={r['lasts']}")
-    # the fade: one second (border animation speed 10, linear): a frame in the middle is neither colour.
-    # "Neither" by distance from the two colours as measured at the same px, not by colour class: when
-    # the screenshot lands late in the fade the band is already mostly the active colour.
+    # with animations off (the rig's config) there is no fade, as Hyprland's own border has none:
+    # the first frames after the focus change are the active colour already
     b = box_of(foot)
     P = pix.to_dev(b, scale, b[0] + b[2] / 2, b[1])
     inac = pix.mean_rgb(img, P[0], P[1] - 2.5, 0)
+    dsp(f'hl.dsp.focus({{ window = "address:{foot}" }})')
+    time.sleep(0.15)
+    machine.screenshot("21-jump")
+    jump = pix.mean_rgb(Image.open(OUT / "21-jump.png").convert("RGB"), P[0], P[1] - 2.5, 0)
+    rec("2.focus.no-fade-with-animations-off", pix.classify(inac) == "I" and pix.classify(jump) == "A", f"animations:enabled false: top-edge band before {inac}, right after the focus change {jump}")
+    # the fade: three seconds (animations on, border animation speed 30, linear), so that a
+    # screenshot lands well inside it on a slow machine too: a frame in the middle is neither colour.
+    # "Neither" by distance from the two colours as measured at the same px, not by colour class.
+    cfg("{ animations = { enabled = true } }")
+    lua('hl.animation({ leaf = "border", enabled = true, speed = 30, bezier = "linear" })')
+    still_i, still_a = inac, jump
+    focus(other)
+    time.sleep(3.4)
+    inac = pix.mean_rgb(shot("21-inactive-again"), P[0], P[1] - 2.5, 0)
     focus(foot)
     time.sleep(0.25)
     machine.screenshot("21-fade-mid")
     mid = Image.open(OUT / "21-fade-mid.png").convert("RGB")
-    time.sleep(1.4)
+    time.sleep(3.4)
     img = shot("21-active-again")
     midc = pix.mean_rgb(mid, P[0], P[1] - 2.5, 0)
     endc = pix.mean_rgb(img, P[0], P[1] - 2.5, 0)
     apart = lambda p, q: max(abs(p[i] - q[i]) for i in range(3))
     rec("2.focus.fade", pix.classify(inac) == "I" and pix.classify(endc) == "A" and apart(midc, inac) >= 24 and apart(midc, endc) >= 24,
-        f"top-edge band colour before {inac}, about 0.25 s into the fade {midc} ({apart(midc, inac):.0f} levels from the one, {apart(midc, endc):.0f} from the other; 24 asked), after {endc}")
+        f"top-edge band colour before {inac}, under a second into a 3 s fade {midc} ({apart(midc, inac):.0f} levels from the one, {apart(midc, endc):.0f} from the other; 24 asked), after {endc}")
+    # and a fade ends on the colour itself, both ways: the same px as without a fade (the last
+    # frame of a fade is the picture for its target, not one from a hair before it)
+    rec("2.focus.fade-ends-on-the-colour", apart(inac, still_i) <= 1 and apart(endc, still_a) <= 1,
+        f"top-edge band after a 3 s fade to inactive {inac} (without a fade {still_i}), to active {endc} (without a fade {still_a}); within 1 level asked")
+    lua('hl.animation({ leaf = "border", enabled = true, speed = 10, bezier = "linear" })')
+    cfg("{ animations = { enabled = false } }")
 
     # shadow: Hyprland's shadow on, the outline's shadow follows the shape
     cfg('{ decoration = { shadow = { enabled = true, range = 20, render_power = 3, color = "rgba(000000ff)" } } }')
@@ -1272,9 +1291,16 @@ def sec_polyround():
 BG = (128, 128, 128)
 
 
-def shadow_cfg(rng, off, enabled=True):
-    cfg(f'{{ decoration = {{ shadow = {{ enabled = {"true" if enabled else "false"}, range = {rng}, render_power = 1, color = "rgba(000000ff)", color_inactive = "rgba(000000ff)", offset = "{off[0]} {off[1]}" }} }} }}')
+def shadow_cfg(rng, off, enabled=True, power=1, color="rgba(000000ff)", inactive=None):
+    # a colour as "rgba(..)", or a gradient as its Lua table; color_inactive the same unless given
+    q = lambda c: c if c.startswith("{") else f'"{c}"'
+    cfg(f'{{ decoration = {{ shadow = {{ enabled = {"true" if enabled else "false"}, range = {rng}, render_power = {power}, color = {q(color)}, color_inactive = {q(inactive or color)}, '
+        f'offset = "{off[0]} {off[1]}" }} }} }}')
     time.sleep(0.5)
+
+
+def rgba_of(hex8):
+    return tuple(int(hex8[i:i + 2], 16) for i in (0, 2, 4)), int(hex8[6:8], 16) / 255.0
 
 
 def dev_contours(sel, box, scale):
@@ -1327,31 +1353,46 @@ def sec_shadow():
     lines = [l for l in st.splitlines() if ga in l or gb in l]
     rec("2s.glass-windows", len(lines) == 2 and all("builtin_border=hidden" in l for l in lines), " | ".join(lines)[:500])
 
-    def one(tag, scale, bw, rng, off, bf, bo, zooms=False):
+    def one(tag, scale, bw, rng, off, bf, bo, zooms=False, power=1, colour=None, glass=True):
+        # colour: the shadow's, as (rgb, alpha) or "gradient"; None: opaque black
         t = pix._rnd(bw * scale)
         park()
         img = shot(f"65-shadow-{tag}", settle=0.6)
         # a `rect` shape beside Hyprland's own border and shadow
         r_dev = rng * scale
-        tol = 2 if abs(scale - round(scale)) < 1e-6 else math.ceil(128 * 0.75 / int(r_dev)) + 2
+        tol = 2 if abs(scale - round(scale)) < 1e-6 else math.ceil(128 * 0.75 * power / int(r_dev)) + 2
         r = pix.shadow_vs_hyprland(img, bf, bo, scale, bw, rng, off, tol)
         moved = max(abs(off[0]), abs(off[1])) * scale > t + r_dev + 2
-        good = r["same_size"] and r["straight_n"] > 1000 and r["straight_bad"] == 0 and r["diag_darker"] == 0 and r["hypr_shaded"] > 200 and (r["hypr_solid"] > 200 or not moved)
-        rec(f"2s.rect.{tag}.equals-hyprland-shadow", good,
-            f"device box plugin {r['dev_shaped']} Hyprland {r['dev_plain']}, border {t} px, range {r_dev:g} px (Hyprland's {int(r_dev)}), offset {off[0] * scale:g},{off[1] * scale:g} px; "
-            f"beside the edges: {r['straight_n']} px, largest difference {r['straight_max']} levels, over {tol}: {r['straight_bad']} {r['examples'][:3]}; "
-            f"out past the corners (square there, round here): {r['diag_n']} px, largest difference {r['diag_max']}, plugin darker by over {tol}: {r['diag_darker']}; "
-            f"Hyprland's shadow: {r['hypr_shaded']} px shaded, {r['hypr_solid']} solid black beside the edges")
+        if colour is None:
+            good = r["same_size"] and r["straight_n"] > 1000 and r["straight_bad"] == 0 and r["diag_darker"] == 0 and r["hypr_shaded"] > 200 and (r["hypr_solid"] > 200 or not moved)
+            rec(f"2s.rect.{tag}.equals-hyprland-shadow", good,
+                f"device box plugin {r['dev_shaped']} Hyprland {r['dev_plain']}, border {t} px, range {r_dev:g} px (Hyprland's {int(r_dev)}), render_power {power}, offset {off[0] * scale:g},{off[1] * scale:g} px; "
+                f"beside the edges: {r['straight_n']} px, largest difference {r['straight_max']} levels, over {tol}: {r['straight_bad']} {r['examples'][:3]}; "
+                f"out past the corners (square there, round here): {r['diag_n']} px, largest difference {r['diag_max']}, plugin darker by over {tol}: {r['diag_darker']}; "
+                f"Hyprland's shadow: {r['hypr_shaded']} px shaded, {r['hypr_solid']} solid black beside the edges")
+        else:
+            # any colour: the same RGB as Hyprland's beside the edges, px for px (past the corners
+            # the two differ by design, and which is the lighter depends on the colour)
+            # and Hyprland's own solid colour is what the model of its shader says (so the
+            # model the see-through shapes are judged by is Hyprland's, and the option took)
+            model = None if colour == "gradient" else tuple(round(float(v)) for v in pix.hypr_shadow_rgb(colour[0], colour[1], BG))
+            hs = r["hypr_solid_rgb"]
+            good = r["same_size"] and r["straight_n"] > 1000 and r["straight_bad"] == 0 and r["hypr_seen"] > 200 and hs is not None and (model is None or max(abs(hs[i] - model[i]) for i in range(3)) <= 3)
+            rec(f"2s.rect.{tag}.equals-hyprland-shadow", good,
+                f"shadow colour {colour}, render_power {power}; device box plugin {r['dev_shaped']} Hyprland {r['dev_plain']}; the solid part on screen: plugin {r['plugin_solid_rgb']}, Hyprland {hs}, the model of Hyprland's shader {model}; "
+                f"beside the edges: {r['straight_n']} px by exact RGB, largest difference {r['straight_max']} levels, over {tol}: {r['straight_bad']} (plugin, Hyprland) {r['examples'][:3]}; "
+                f"Hyprland's shadow shows on {r['hypr_seen']} px; out past the corners {r['diag_n']} px, largest difference {r['diag_max']}")
         # the see-through windows: all of the shadow, and nothing under the shape
-        for gname, addr, _, _ in GLASS:
+        for gname, addr, _, _ in GLASS if glass else ():
             bg_ = box_of(addr)
             dc, g = dev_contours(f"address:{addr}", bg_, scale)
             if not dc:
                 rec(f"2s.{gname}.{tag}.shadow", False, f"no outline: {g}")
                 continue
-            q = pix.shadow_of_shape(img, dc, t, r_dev, (off[0] * scale, off[1] * scale), 1, bg=BG)
+            kw = {} if colour is None else dict(shadow=colour[0], alpha=colour[1], linear=True, near=2)
+            q = pix.shadow_of_shape(img, dc, t, r_dev, (off[0] * scale, off[1] * scale), power, bg=BG, **kw)
             rec(f"2s.{gname}.{tag}.shadow-is-filled", pix.shadow_ok(q, solid_min=200 if moved else 0),
-                f"box={bg_}; solid zone {q['solid_n']} px, not shadow-coloured (hollow) {q['hollow']} {q['hollow_examples'][:2]}; falloff {q['falloff_n']} px, off the formula {q['falloff_bad']} {q['falloff_examples'][:2]}; "
+                f"box={bg_}; solid zone {q['solid_n']} px (to be {q['solid_rgb']}), not shadow-coloured (hollow) {q['hollow']} {q['hollow_examples'][:2]}; falloff {q['falloff_n']} px, off the formula {q['falloff_bad']} {q['falloff_examples'][:2]}; "
                 f"beyond it {q['beyond_n']} px, not background {q['beyond_bad']} {q['beyond_examples'][:2]}; under the shape {q['under_n']} px, not background {q['under_bad']} {q['under_examples'][:2]}")
         if zooms:
             A, B = pix.hypr_box(bf, scale), pix.hypr_box(bo, scale)
@@ -1374,11 +1415,107 @@ def sec_shadow():
                 shadow_cfg(rng, off)
                 one(f"r{rng}-o{off[0]}_{off[1]}@{scale}", scale, 3, rng, off, bf, bo, zooms=(off != (0, 0)) and (rng == 4 or scale == 1.6))
 
+    # still at scale 1: Hyprland's default falloff (render_power 3), and the shadow's colour.
+    # Hyprland premultiplies a shadow's colour in linear light, so a translucent colour is far
+    # brighter than rgb * alpha; a `rect` shape's shadow is the same RGB as Hyprland's own, and
+    # the see-through shapes' the colour Hyprland's shader gives (pix.hypr_shadow_rgb).
+    shadow_cfg(20, (30, 30), power=3)
+    one("r20-o30_30-p3@1.0", scale, 3, 20, (30, 30), bf, bo, power=3)
+    for hex8, power in (("4080ff10", 3), ("1a1a1aee", 3), ("ff000080", 1), ("ffffff60", 3), ("4080ffff", 3)):
+        shadow_cfg(20, (30, 30), power=power, color=f"rgba({hex8})")
+        one(f"colour-{hex8}-p{power}@1.0", scale, 3, 20, (30, 30), bf, bo, power=power, colour=rgba_of(hex8), zooms=hex8 in ("4080ff10", "ff000080"))
+    # a gradient, across the shadow's whole box as Hyprland's runs
+    shadow_cfg(20, (30, 30), power=1, color='{ colors = { "rgba(ff0000c0)", "rgba(0000ffc0)" }, angle = 45 }')
+    one("colour-gradient@1.0", scale, 3, 20, (30, 30), bf, bo, colour="gradient", glass=False, zooms=True)
+    # a window that is not opaque: its alpha goes into the shadow before the colour is
+    # premultiplied (a few frames after the alpha has settled, the shadow is drawn for it)
+    shadow_cfg(20, (30, 30), power=1, color="rgba(ff000080)")
+    cfg("{ decoration = { active_opacity = 0.6, inactive_opacity = 0.6 } }")
+    time.sleep(1.0)
+    one("colour-ff000080-window-alpha-0_6@1.0", scale, 3, 20, (30, 30), bf, bo, colour=((255, 0, 0), 0.6 * 128 / 255), glass=False)
+    cfg("{ decoration = { active_opacity = 1.0, inactive_opacity = 1.0 } }")
+    time.sleep(0.6)
+
+    # two colours, color and color_inactive: the whole shadow changes with the focus, with
+    # nothing else touching the window (a bare focus change, no move, no restack)
+    RED, BLUE = (255, 0, 0), (0, 0, 255)
+    SHAPED = [("rect", foot)] + [(n, a) for n, a, _, _ in GLASS]
+
+    def bare_focus(addr):
+        dsp(f'hl.dsp.focus({{ window = "address:{addr}" }})')
+
+    def shadow_colours(img, scale, t, r_dev, offd):
+        # for each shaped window: its solid shadow px, how many are red, how many blue, the rest
+        res = {}
+        for n, a in SHAPED:
+            dc, g = dev_contours(f"address:{a}", box_of(a), scale)
+            if not dc:
+                res[n] = None
+                continue
+            red = pix.shadow_of_shape(img, dc, t, r_dev, offd, 1, bg=BG, shadow=RED, linear=True, near=3)
+            blue = pix.shadow_of_shape(img, dc, t, r_dev, offd, 1, bg=BG, shadow=BLUE, linear=True, near=3)
+            st = pix.shadow_solid_stats(img, dc, t, offd)
+            res[n] = {"n": red["solid_n"], "red": red["solid_n"] - red["hollow"], "blue": blue["solid_n"] - blue["hollow"], "median": st["median"], "spread": st["spread"],
+                      "whole": {"red": pix.shadow_ok(red, solid_min=200) if n != "rect" else None, "blue": pix.shadow_ok(blue, solid_min=200) if n != "rect" else None}}
+        return res
+
+    def judge(tag, res, focused):
+        for n, _ in SHAPED:
+            v = res[n]
+            want = "red" if n == focused else "blue"
+            # every solid px the right colour; for the see-through ones the falloff and the rest too
+            ok = v is not None and v["n"] >= 200 and v[want] == v["n"] and v["whole"][want] is not False
+            rec(f"2s.focus.{tag}.{n}-shadow-{'active' if n == focused else 'inactive'}-colour", ok, f"focus on {focused}: {n}'s solid shadow {v['n'] if v else 0} px, red (active) {v['red'] if v else '-'}, blue (inactive) {v['blue'] if v else '-'}, "
+                f"median {v['median'] if v else '-'}, farthest from it {v['spread'] if v else '-'} levels" + ("" if v is None or n == "rect" else f"; falloff and surroundings as the {want} shadow's: {v['whole'][want]}"))
+
+    for fscale in (1.0, 1.6):
+        scale = set_scale(fscale)
+        bf, bo = arrange()
+        t, r_dev, offd = pix._rnd(3 * scale), 20 * scale, (30 * scale, 30 * scale)
+        shadow_cfg(20, (30, 30), power=1, color="rgba(ff0000ff)", inactive="rgba(0000ffff)")
+        focus(other)
+        for _, a in SHAPED:
+            nudge(a)
+        park()
+        img = shot(f"68-focus-none@{scale}", settle=0.6)
+        judge(f"none@{scale}", shadow_colours(img, scale, t, r_dev, offd), None)
+        # no animation (the rig's animations:enabled false): the colour jumps, as Hyprland's own does
+        for n, a in SHAPED[1:] + SHAPED[:1]:
+            bare_focus(a)
+            img = shot(f"68-focus-{n}@{scale}", settle=1.0)
+            judge(f"{n}@{scale}", shadow_colours(img, scale, t, r_dev, offd), n)
+            if n == "cross":
+                D = pix.hypr_box(box_of(a), scale)
+                pad = int(t + r_dev + max(offd)) + 12
+                img.crop((max(0, D[0] - pad), max(0, D[1] - pad), min(img.size[0], D[2] + pad), min(img.size[1], D[3] + pad))).save(OUT / "crops" / f"{fname(f'68-focus-cross@{scale}')}-cross.png")
+        # with the fadeShadow animation (3 s, linear): a frame in the middle is one colour all over,
+        # neither the old nor the new; the end is the new one, every px
+        cfg("{ animations = { enabled = true } }")
+        lua('hl.animation({ leaf = "fadeShadow", enabled = true, speed = 30, bezier = "linear" })')
+        bare_focus(other)
+        time.sleep(3.6)
+        a = GLASS[1][1]
+        bare_focus(a)
+        time.sleep(0.6)
+        machine.screenshot(fname(f"68-fade-mid@{scale}") + ".png")
+        mid = shadow_colours(Image.open(OUT / f"{fname(f'68-fade-mid@{scale}')}.png").convert("RGB"), scale, t, r_dev, offd)["ellipse"]
+        end = shadow_colours(shot(f"68-fade-end@{scale}", settle=3.6), scale, t, r_dev, offd)
+        apart = lambda p, q: max(abs(p[i] - q[i]) for i in range(3))
+        rec(f"2s.focus.fade@{scale}.mid-frame-one-colour", mid is not None and mid["n"] >= 200 and mid["spread"] <= 3 and apart(mid["median"], RED) >= 24 and apart(mid["median"], BLUE) >= 24,
+            f"the ellipse's solid shadow under two seconds into a 3 s fade from blue to red: {mid['n'] if mid else 0} px, median {mid['median'] if mid else '-'}, farthest px from it {mid['spread'] if mid else '-'} levels (3 allowed), "
+            f"exactly red {mid['red'] if mid else '-'}, exactly blue {mid['blue'] if mid else '-'}")
+        judge(f"fade-end@{scale}", end, "ellipse")
+        lua('hl.animation({ leaf = "fadeShadow", enabled = true, speed = 8, bezier = "default" })')
+        cfg("{ animations = { enabled = false } }")
+        focus(foot)
+
     # between two device px, and at another fractional scale
     scale = set_scale(1.6)
     bf, bo = arrange((83, 71, 297, 203), (583, 71, 297, 203))
     shadow_cfg(20, (30, 30))
     one("frac-r20-o30_30@1.6", scale, 3, 20, (30, 30), bf, bo)
+    shadow_cfg(20, (30, 30), power=3)
+    one("frac-r20-o30_30-p3@1.6", scale, 3, 20, (30, 30), bf, bo, power=3)
     scale = set_scale(1.25)
     bf, bo = arrange((80, 72, 300, 200), (580, 72, 300, 200))
     shadow_cfg(8, (24, -16))

@@ -1,6 +1,6 @@
 // hyprland-plugin/tests/hit_logic_test.cpp
 // Not part of the plugin build. Run from hyprland-plugin/ with
-//   g++ -std=c++26 -fsanitize=address,undefined tests/hit_logic_test.cpp shape/ShapeSpec.cpp shape/ShapeGeom.cpp tests/check_main.cpp && ./a.out
+//   g++ -std=c++26 -fsanitize=address,undefined tests/hit_logic_test.cpp shape/ShapeSpec.cpp shape/ShapeGeom.cpp tests/check_main.cpp -o /tmp/crit-shape-tests && /tmp/crit-shape-tests
 // The windowAtInternal hook's decision against a fake window stack: fakes
 // stand in for CWindow, the original function and the lookups.
 #include "check.hpp"

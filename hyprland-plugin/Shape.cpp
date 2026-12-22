@@ -577,38 +577,25 @@ void CShape::warnTooLarge(const PHLWINDOW& w, const char* what, double fw, doubl
                                  address(w), s->text, what, fw, fh, max));
 }
 
-// Linear over the border animation's duration (Hyprland eases its own with
-// the animation's curve; the difference is a few frames of tint).
-float CShape::focusFade(const PHLWINDOW& w) {
+// Linear over the time of the animation Hyprland's own border (`border`)
+// or shadow (`fadeShadow`) fades by; Hyprland eases its own with the
+// animation's curve, the difference is a few frames of tint. No fade with
+// that animation off, or with animations off altogether (Hyprland warps
+// every animated value then: CHyprAnimationManager::tick).
+CritShape::SFade::SAt CShape::focusFade(const PHLWINDOW& w, bool shadow) {
     auto* s = find(w);
     if (!s)
-        return 0.F;
-    const float TARGET = w == Desktop::focusState()->window() ? 1.F : 0.F;
-    const auto  NOW    = nowMs();
-    if (s->fadeTo < 0.F) {
-        s->fadeFrom = s->fadeTo = TARGET;
-        s->fadeStart            = NOW;
-    }
+        return {};
+    static CConfigValue<Config::INTEGER> PANIMATIONS{"animations:enabled"};
 
     double duration = 0.0;
-    if (const auto CFG = Config::animationTree()->getAnimationPropertyConfig("border"); CFG) {
-        const auto VALUES = CFG->pValues.lock();
+    if (*PANIMATIONS != 0) {
+        const auto CFG    = Config::animationTree()->getAnimationPropertyConfig(shadow ? "fadeShadow" : "border");
+        const auto VALUES = CFG ? CFG->pValues.lock() : nullptr;
         if (VALUES && VALUES->internalEnabled)
             duration = std::max(0.0, static_cast<double>(VALUES->internalSpeed) * 100.0);
     }
-    const auto at = [&] {
-        if (duration <= 0.0)
-            return s->fadeTo;
-        const double T = std::clamp(static_cast<double>(NOW - s->fadeStart) / duration, 0.0, 1.0);
-        return static_cast<float>(s->fadeFrom + (s->fadeTo - s->fadeFrom) * T);
-    };
-
-    if (TARGET != s->fadeTo) {
-        s->fadeFrom  = at();
-        s->fadeTo    = TARGET;
-        s->fadeStart = NOW;
-    }
-    return at();
+    return (shadow ? s->fadeShadow : s->fadeBorder).at(w == Desktop::focusState()->window() ? 1.F : 0.F, nowMs(), duration);
 }
 
 std::string CShape::status() {
@@ -728,6 +715,8 @@ int CShape::luaGet(lua_State* L) {
             spec = s->text;
             if (!s->parseError.empty())
                 why = s->parseError;
+            else if (s->spec.off)
+                why = "off";
             else if (const char* NOT = g_shape.enabled() ? ineligible(W) : "disabled"; NOT)
                 why = NOT;
             else if (Vector2D k; const auto* R = g_shape.shapeFor(W, &k)) {

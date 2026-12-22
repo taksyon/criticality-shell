@@ -71,10 +71,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     }
 
     using namespace Config::Values;
-    using I = CIntValue;
-    using F = CFloatValue;
-    using C = CColorValue;
-    using S = CStringValue;
     const auto unit = [] { return SFloatValueOptions{.min = 0.F, .max = 1.F}; };
 
     // timing

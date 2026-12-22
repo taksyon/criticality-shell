@@ -384,7 +384,37 @@ def _shadow_alpha(e, rng, power):
     return np.clip((rng - np.maximum(e, 0.0)) / rng, 0.0, 1.0) ** power
 
 
-def shadow_of_shape(img, contours_dev, thick, rng, off, power, bg=(128, 128, 128), shadow=(0, 0, 0), slack=1.5, levels=4):
+def _srgb_dec(c):
+    c = np.asarray(c, float)
+    return np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0.0) + 0.055) / 1.055) ** 2.4)
+
+
+def _srgb_enc(c):
+    c = np.maximum(np.asarray(c, float), 0.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def hypr_shadow_rgb(rgb, alpha, bg=(128, 128, 128)):
+    """What Hyprland's own shadow shader puts on screen for a shadow colour
+    `rgb` (0..255) at total alpha `alpha` (the colour's own times the
+    falloff; a number or an array) over an opaque `bg`, on an sRGB target
+    with colour management on (render:cm_enabled, the default):
+      the colour through OkLab and back (gradient.glsl: back by a 2.2
+      gamma, where it came in by the sRGB curve, so 64 comes back 66);
+      taken to linear light by the sRGB curve, times alpha, back
+      (shadow.glsl with USE_CM); blended GL_ONE, ONE_MINUS_SRC_ALPHA.
+    Far brighter than rgb * alpha for a translucent colour: red at alpha
+    0.5 on the grey is (252, 64, 64), not (192, 64, 64). Black is the same
+    either way. An opaque colour's falloff comes out brighter than the
+    colour itself in places (the sum passes 255 and the screen clamps it).
+    Returns floats 0..255, shape alpha.shape + (3,)."""
+    al = np.asarray(alpha, float)[..., None]
+    c = _srgb_dec(np.array(rgb, float) / 255.0) ** (1 / 2.2)
+    pre = _srgb_enc(_srgb_dec(c) * al)
+    return np.clip(255.0 * pre + np.array(bg, float) * (1 - al), 0.0, 255.0)
+
+
+def shadow_of_shape(img, contours_dev, thick, rng, off, power, bg=(128, 128, 128), shadow=(0, 0, 0), slack=1.5, levels=4, alpha=1.0, linear=False, near=0):
     """The shadow of a shaped, see-through window, against what it should
     be: the shape (device px contours) moved by `off` and grown by the
     border `thick` is solid shadow colour; `rng` px of falloff round that
@@ -394,7 +424,11 @@ def shadow_of_shape(img, contours_dev, thick, rng, off, power, bg=(128, 128, 128
     of those zones are not judged, nor is the border's own band. In the
     falloff a px may be what the formula gives anywhere within `slack` px
     of it, give or take `levels`.
-      hollow       solid-zone px that are not exactly the shadow colour
+    `shadow` is the option's colour and `alpha` its alpha. With `linear`
+    the colour on screen is Hyprland's (hypr_shadow_rgb: premultiplied in
+    linear light), else the plain blend, which is the same for black;
+    `near`: how many levels a solid px may be off its colour (0: exact).
+      hollow       solid-zone px that are not the shadow colour
       beyond_bad   px beyond the falloff that are not exactly background
       under_bad    px inside the shape that are not exactly background
       falloff_bad  falloff px off the formula"""
@@ -409,18 +443,22 @@ def shadow_of_shape(img, contours_dev, thick, rng, off, power, bg=(128, 128, 128
     S = sdf(contours_dev, x0, y0, w, h)
     O = sdf([[(x + off[0], y + off[1]) for (x, y) in c] for c in contours_dev], x0, y0, w, h)
     e = O - thick
-    is_shadow = np.abs(a - np.array(shadow)).sum(axis=2) == 0
+    bgv = np.array(bg, float)
+    shv = np.array(shadow, float)
+
+    def colour(k):
+        if linear:
+            return hypr_shadow_rgb(shadow, alpha * k, bg)
+        al = (alpha * k)[:, :, None]
+        return bgv[None, None, :] * (1 - al) + shv[None, None, :] * al
+    solid_rgb = np.rint(colour(np.ones((1, 1)))[0, 0])
+    is_shadow = np.abs(a - solid_rgb).max(axis=2) <= near
     is_bg = np.abs(a - np.array(bg)).sum(axis=2) == 0
     clear_of_shape = S >= thick + slack
     solid = clear_of_shape & (e <= -slack)
     beyond = clear_of_shape & (e >= rng + slack)
     under = S <= -slack
     fall = clear_of_shape & (e > -slack) & (e < rng + slack)
-    bgv = np.array(bg, float)
-    shv = np.array(shadow, float)
-
-    def colour(alpha):
-        return bgv[None, None, :] * (1 - alpha[:, :, None]) + shv[None, None, :] * alpha[:, :, None]
     c_in, c_out = colour(_shadow_alpha(e - slack, rng, power)), colour(_shadow_alpha(e + slack, rng, power))
     lo, hi = np.minimum(c_in, c_out) - levels, np.maximum(c_in, c_out) + levels
     fall_bad = fall & ((a < lo) | (a > hi)).any(axis=2)
@@ -431,17 +469,42 @@ def shadow_of_shape(img, contours_dev, thick, rng, off, power, bg=(128, 128, 128
     hollow = solid & ~is_shadow
     beyond_bad = beyond & ~is_bg
     under_bad = under & ~is_bg
-    return {"block": [x0, y0, x1, y1], "solid_n": int(solid.sum()), "hollow": int(hollow.sum()), "hollow_examples": ex(hollow),
+    return {"block": [x0, y0, x1, y1], "solid_rgb": tuple(int(v) for v in solid_rgb), "solid_n": int(solid.sum()), "hollow": int(hollow.sum()), "hollow_examples": ex(hollow),
             "beyond_n": int(beyond.sum()), "beyond_bad": int(beyond_bad.sum()), "beyond_examples": ex(beyond_bad),
             "under_n": int(under.sum()), "under_bad": int(under_bad.sum()), "under_examples": ex(under_bad),
             "falloff_n": int(fall.sum()), "falloff_bad": int(fall_bad.sum()), "falloff_examples": ex(fall_bad)}
+
+
+def shadow_solid_stats(img, contours_dev, thick, off, slack=1.5):
+    """The solid part of a shaped window's shadow that the window does not
+    hide (the shape moved by `off` and grown by `thick`, clear of the shape
+    and its border; device px): how many px, their median colour, and how
+    far the farthest of them is from it (levels, any channel). One colour
+    all over: spread 0. A shadow caught between two colours by a stale
+    redraw: the whole distance between them."""
+    xs = [p[0] for c in contours_dev for p in c]
+    ys = [p[1] for c in contours_dev for p in c]
+    m = int(math.ceil(thick + max(abs(off[0]), abs(off[1])))) + 6
+    W, H = img.size
+    x0, y0 = max(0, int(math.floor(min(xs))) - m), max(0, int(math.floor(min(ys))) - m)
+    x1, y1 = min(W, int(math.ceil(max(xs))) + m), min(H, int(math.ceil(max(ys))) + m)
+    a = rgb_array(img)[y0:y1, x0:x1]
+    h, w = a.shape[:2]
+    S = sdf(contours_dev, x0, y0, w, h)
+    O = sdf([[(x + off[0], y + off[1]) for (x, y) in c] for c in contours_dev], x0, y0, w, h)
+    solid = (S >= thick + slack) & (O - thick <= -slack)
+    px_ = a[solid]
+    if len(px_) == 0:
+        return {"n": 0, "median": None, "spread": -1}
+    med = np.median(px_, axis=0)
+    return {"n": int(len(px_)), "median": tuple(int(v) for v in med), "spread": int(np.abs(px_ - med).max())}
 
 
 def shadow_ok(r, solid_min=1):
     return r["solid_n"] >= solid_min and r["hollow"] == 0 and r["beyond_n"] > 0 and r["beyond_bad"] == 0 and r["under_bad"] == 0 and r["falloff_n"] > 0 and r["falloff_bad"] == 0
 
 
-def shadow_vs_hyprland(img, box_shaped, box_plain, scale, bw, rng, off, tol, corner=None):
+def shadow_vs_hyprland(img, box_shaped, box_plain, scale, bw, rng, off, tol, corner=None, bg=(128, 128, 128)):
     """A `rect` shape's shadow (and border) round `box_shaped` against
     Hyprland's own round `box_plain`, an unshaped window of the same size
     (same border and shadow colours, both opaque), px for px over
@@ -455,7 +518,11 @@ def shadow_vs_hyprland(img, box_shaped, box_plain, scale, bw, rng, off, tol, cor
                 the border's round one: the plugin's may be lighter, never
                 darker by more than `tol`; the largest difference is told.
     The squares at the window's own corners (the border's round joins) are
-    left out, as in compare_borders."""
+    left out, as in compare_borders. For a shadow of any colour: hypr_seen
+    counts the px of Hyprland's side more than 6 levels off `bg` (its
+    shadow is there at all); hypr_solid_rgb and plugin_solid_rgb are one px
+    of the solid part on either side (beside the middle of the edge the
+    offset points past), None when the offset leaves no solid part."""
     t = _rnd(bw * scale)
     if corner is None:
         corner = t + 2
@@ -491,6 +558,19 @@ def shadow_vs_hyprland(img, box_shaped, box_plain, scale, bw, rng, off, tol, cor
     res["diag_darker"] = int((dg & ((b - a).max(axis=2) > tol)).sum())
     res["hypr_solid"] = int((straight & (b.max(axis=2) == 0)).sum())
     res["hypr_shaded"] = int((~inbox & ~joins & (b.max(axis=2) < 120)).sum())
+    res["hypr_seen"] = int((~inbox & ~joins & (np.abs(b - np.array(bg, float)).max(axis=2) > 6)).sum())
+    # one px of the solid part: beside the middle of an edge the offset
+    # points past, between the border and the moved box's own edge
+    res["hypr_solid_rgb"] = res["plugin_solid_rgb"] = None
+    for horizontal, o, across, along in ((True, ox, W, H), (False, oy, H, W)):
+        if abs(o) < t + 4:
+            continue
+        u = int(math.floor((across + (t + abs(o)) / 2.0) if o > 0 else -(t + abs(o)) / 2.0)) + pad
+        v = int(along / 2.0) + pad
+        ix, iy = (u, v) if horizontal else (v, u)
+        res["hypr_solid_rgb"] = tuple(int(c) for c in b[iy, ix])
+        res["plugin_solid_rgb"] = tuple(int(c) for c in a[iy, ix])
+        break
     ys, xs = np.nonzero(bad)
     res["examples"] = [((int(x) - pad, int(y) - pad), tuple(int(v) for v in a[y, x]), tuple(int(v) for v in b[y, x])) for y, x in list(zip(ys, xs))[:6]]
     return res

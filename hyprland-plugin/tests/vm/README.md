@@ -13,18 +13,18 @@ touched, and the plugin is never loaded outside the VM.
 
 ## What it proves
 
-About 340 checks, in sections (`--sections` takes a comma list):
+About 395 checks, in sections (`--sections` takes a comma list):
 
 | section | |
 |---|---|
 | `selftest` | the pixel checks themselves, on synthetic pictures: each passes a right picture and fails the fault it is there to find (`pix_selftest.py`) |
 | `load` | the plugin loads through `criticality.lua`'s `setup()`, `status()` reads as documented, no errors, no notifications |
-| `outlines` | every kind of shape at scales 1.6, 1 and 2: the border on the outline and `round(border_size * scale)` wide, no rectangle border left, corners and joins whole; focus colours and the fade; the shadow switch; nothing left behind after a move, resize or reshape; the debug line; the outline through open and close animations; no SCRAM for a shaped window |
+| `outlines` | every kind of shape at scales 1.6, 1 and 2: the border on the outline and `round(border_size * scale)` wide, no rectangle border left, corners and joins whole; focus colours, no fade with animations off, the fade with them on; the shadow switch; nothing left behind after a move, resize or reshape; the debug line; the outline through open and close animations; no SCRAM for a shaped window |
 | `redraw` | `set()`, `clear()`, a changed option or a changed input region show in the next frames with nothing else touching the window |
 | `frac` | boxes between device px at 1.6, 1.25 and 1.5: a `rect` shape's border against Hyprland's own border on an unshaped window of the same box, the same colour, by exact RGB; every shape's straight edges on whole px |
 | `curves` | ellipses and `round:` corners at size against the true curves; the pointer changing hands along the curve |
 | `polyround` | `round:` on a triangle, a hexagon and an arrow: inside the window, on circles of the radius asked for that touch both edges, the pointer changing hands along the arcs |
-| `shadow` | shadows with offsets (0 0, 30 30, -12 20), ranges 4 and 20, scales 1 and 1.6 (and one at 1.25): a `rect` shape's against Hyprland's own shadow beside it; a cross and an ellipse on see-through windows filled from edge to edge, nothing under the shape; `border_size` 0 draws no border; an outline too large to draw is warned about once |
+| `shadow` | shadows with offsets (0 0, 30 30, -12 20), ranges 4 and 20, `render_power` 1 and 3, scales 1 and 1.6 (and one at 1.25): a `rect` shape's against Hyprland's own shadow beside it; a cross and an ellipse on see-through windows filled from edge to edge, nothing under the shape; the shadow's colour (translucent, light, opaque, a gradient, on a window that is not opaque) the same RGB as Hyprland's own; with `color` and `color_inactive` apart, every px of the shadow changing with a bare focus change, at once and through the `fadeShadow` animation; `border_size` 0 draws no border; an outline too large to draw is warned about once |
 | `pass` | pointer pass-through: hover, click, scroll, a held button, focus leaving, a drag across a corner, the border grab area, `input` 0 and 1 |
 | `life` | the kill switches, reload, unload and load with shaped windows open, a killed client, workspaces, fullscreen, tiling, bad specs |
 | `darkroom` | a stand-in for the shell's darkroom: an `input nodraw` Quickshell window |
@@ -55,7 +55,9 @@ the checkout this directory is in, as a clean copy made by
 `builtins.fetchGit`: its tracked files as they stand in the working tree,
 uncommitted changes to them included, and nothing else (no untracked or
 ignored file, no build directory). So `git add` a new file before a run.
-`--committed` takes the files of the HEAD commit instead.
+`--committed` takes the files of the HEAD commit instead. It has to be a
+git checkout for that, a clone or a worktree: from a tarball or a copy
+without `.git`, `run.sh` stops and says so.
 
 It takes about a quarter of an hour on two cores (the VM has 2 cores and
 4 GB), after the first build of the VM's system. Run one at a time: two
@@ -80,7 +82,7 @@ Everything lands in `--out DIR` (default: a new directory from `mktemp
   and the clients' from inside the VM.
 
 `run.sh` exits 0 when no check failed, 1 when one did or Hyprland crashed
-in the VM, 2 when the suite did not run to its end.
+in the VM, 2 when the suite did not run to its end (or could not start).
 
 ## The files
 

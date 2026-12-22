@@ -6,7 +6,8 @@
 // monitor, re-rendered only when the cache key changes) and put that on
 // screen as a CTexPassElement, as Scram does, so Hyprland's texture shader
 // does the final composite and any colour management. This program writes
-// plain sRGB, premultiplied.
+// sRGB, premultiplied (a shadow the way Hyprland's own shader does it, see
+// `tfp`).
 //
 // The vertices are Scram's kind: attributes `pos` and `texcoord`, both 0..1
 // of the target and equal, v_uv.y = 0 being the top row of the stored
@@ -49,32 +50,37 @@
 //                 line on the outline itself, for `debug`).
 //   alpha         float, overall opacity 0..1: the decoration's `a`.
 //
-// Border (mode 0), drawn outside the shape as Hyprland draws its own:
-//   thick         float, device px: round(general:border_size * scale), as
-//                 CHyprOpenGLImpl::renderBorder rounds it. Coverage is a
-//                 one-device-px ramp at both edges; the inner edge sits on
-//                 the outline.
+// The colour of the border and of the shadow alike, as Hyprland's
+// gradient.glsl gives it for both:
 //   gradBox       vec4, logical px x, y, w, h: the box the gradient runs
-//                 across, the shape's bounds grown by border_size on every
-//                 side (the built-in border's newBox). Its corners map to
-//                 Hyprland's v_texcoord 0..1.
-//   colInactive   vec4[10], inactive_border colours as OkLabA, straight:
-//                 CGradientValueData::m_colorsOkLabA as it is (4 floats a
-//                 stop, at most 10 stops).
+//                 across. Its corners map to Hyprland's v_texcoord 0..1.
+//                 Border: the shape's bounds grown by border_size on every
+//                 side (the built-in border's newBox). Shadow: those bounds
+//                 grown by the border and the range and moved by the
+//                 offset (the built-in shadow's fullBox).
+//   colInactive   vec4[10], the colours of the window without focus as
+//                 OkLabA, straight: CGradientValueData::m_colorsOkLabA as
+//                 it is (4 floats a stop, at most 10 stops).
 //   nInactive     int, stops in `colInactive` (0..10).
 //   angleInactive float, radians, as Hyprland passes it:
 //                 (int(m_angle in degrees) % 360) in radians.
-//   colActive, nActive, angleActive: the same for active_border.
+//   colActive, nActive, angleActive: the same for the window with focus.
 //   fade          float 0..1: 0 inactive, 1 active. The two gradients are
 //                 mixed in OkLab at that point, as Hyprland's gradientLerp.
 //                 With nActive = 0 the inactive gradient alone is used,
 //                 and the other way round. (`active` is a reserved word
 //                 in GLSL ES, hence the col prefix.)
 //
+// Border (mode 0), drawn outside the shape as Hyprland draws its own, in
+// general:col.inactive_border / col.active_border:
+//   thick         float, device px: round(general:border_size * scale), as
+//                 CHyprOpenGLImpl::renderBorder rounds it. Coverage is a
+//                 one-device-px ramp at both edges; the inner edge sits on
+//                 the outline.
+//
 // Shadow (mode 1), outside the shape only, as decoration:shadow does it with
-// ignore_window on:
-//   shadowCol     vec4, straight sRGB colour with its alpha (decoration:
-//                 shadow:color, or color_inactive, mixed on the CPU by fade).
+// ignore_window on, in decoration:shadow:color_inactive / color (nInactive
+// 0 when color_inactive is not set: the one colour whatever the focus):
 //   range         float, device px: decoration:shadow:range * scale. <= 0
 //                 draws nothing.
 //   power         float, decoration:shadow:render_power clamped to 1..4.
@@ -83,11 +89,24 @@
 //   thick         as above: the shadow starts at the border's outer edge,
 //                 because Hyprland's shadow box is the window with its
 //                 decorations.
-// Shadow alpha at a point = shadowCol.a * ((range - e) / range)^power, e being
-// the device-px distance of (point - shadowOff) outside the outline grown by
-// thick (so 1 everywhere inside the moved shape); 0 inside the shape itself,
-// as Hyprland's shadow shader leaves the window's box out.
-// decoration:shadow:scale and :sharp are not followed.
+//   tfp           vec4 (gamma, cut, scale, alpha): how the colour is
+//                 premultiplied. Hyprland's shadow.glsl, when its shaders
+//                 have colour management, takes the colour to linear light
+//                 by the transfer function of the framebuffer it draws
+//                 into, multiplies by alpha there and takes it back, which
+//                 makes a translucent coloured shadow far brighter than
+//                 rgb * alpha does (and is what its border does not do).
+//                 These are that function's numbers as cm_helpers.glsl's
+//                 tfLinPow takes them (sRGB: 2.4, 0.0031308, 12.92, 1.055;
+//                 a pure power: gamma, 0, 1, 1). gamma 0: plain rgb *
+//                 alpha, as Hyprland without colour management
+//                 (CritShape::transferOf).
+// Shadow alpha at a point = the colour's alpha * `alpha` * ((range - e) /
+// range)^power, e being the device-px distance of (point - shadowOff) outside
+// the outline grown by thick (so 1 everywhere inside the moved shape); 0
+// inside the shape itself, as Hyprland's shadow shader leaves the window's
+// box out. `alpha` is multiplied in before the colour is premultiplied, as
+// Hyprland does. decoration:shadow:scale and :sharp are not followed.
 //
 // Cost: every fragment loops over nseg segments (twice for the shadow), one
 // texelFetch each; fine for a band that is re-rendered only on a change,
@@ -128,10 +147,10 @@ uniform int   nActive;
 uniform float angleActive;
 uniform float fade;
 
-uniform vec4  shadowCol;
 uniform float range;
 uniform float power;
 uniform vec2  shadowOff;
+uniform vec4  tfp;
 
 // signed distance to the outline in logical px, negative inside (even-odd)
 float outlineDist(vec2 p) {
@@ -199,7 +218,8 @@ vec4 okLabToSrgb(vec4 lab) {
     return vec4(pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2)), lab.w);
 }
 
-vec4 borderColour(vec2 p) {
+// the border's or the shadow's colour at a point: sRGB, straight alpha
+vec4 outlineColour(vec2 p) {
     vec2 c = (p - gradBox.xy) / max(gradBox.zw, vec2(1e-6));
     vec4 lab;
     if (nActive <= 0)
@@ -209,6 +229,17 @@ vec4 borderColour(vec2 p) {
     else
         lab = mix(gradAt(c, colInactive, nInactive, angleInactive), gradAt(c, colActive, nActive, angleActive), clamp(fade, 0.0, 1.0));
     return okLabToSrgb(lab);
+}
+
+// Hyprland's shadow.glsl: the colour times its alpha, in linear light when
+// there is a transfer function to get there by (tfInvLinPow and tfLinPow
+// of cm_helpers.glsl), plainly otherwise
+vec3 premultiplied(vec3 rgb, float a) {
+    if (tfp.x <= 0.0)
+        return rgb * a;
+    vec3 c   = max(rgb, vec3(0.0));
+    vec3 lin = mix(pow((c + tfp.w - 1.0) / tfp.w, vec3(tfp.x)), c / tfp.z, lessThanEqual(c, vec3(tfp.y * tfp.z))) * a;
+    return mix(pow(lin, vec3(1.0 / tfp.x)) * tfp.w - (tfp.w - 1.0), lin * tfp.z, lessThanEqual(lin, vec3(tfp.y)));
 }
 
 void main() {
@@ -224,14 +255,17 @@ void main() {
         // cut out where the window itself is, with the same one-px ramp as
         // the border, so the edge does not alias where no border covers it
         float own = clamp(0.5 + outlineDist(p) * scale, 0.0, 1.0);
-        if (range <= 0.0 || shadowCol.a <= 0.0 || own <= 0.0)
+        if (range <= 0.0 || own <= 0.0)
             return;
         float e = outlineDist(p - shadowOff) * scale - thick;
         if (e >= range)
             return;
-        float k = pow(clamp((range - max(e, 0.0)) / range, 0.0, 1.0), power);
-        float a = clamp(shadowCol.a * k * own * alpha, 0.0, 1.0);
-        fragColor = vec4(shadowCol.rgb * a, a);
+        vec4  col = outlineColour(p);
+        float k   = pow(clamp((range - max(e, 0.0)) / range, 0.0, 1.0), power);
+        float a   = clamp(col.a * alpha * k * own, 0.0, 1.0);
+        if (a <= 0.0)
+            return;
+        fragColor = vec4(premultiplied(col.rgb, a), a);
         return;
     }
 
@@ -245,7 +279,7 @@ void main() {
     float cov = clamp(0.5 - (px - thick), 0.0, 1.0) * clamp(0.5 + px, 0.0, 1.0);
     if (cov <= 0.0)
         return;
-    vec4  col = borderColour(p);
+    vec4  col = outlineColour(p);
     float a   = clamp(col.a * cov * alpha, 0.0, 1.0);
     fragColor = vec4(col.rgb * a, a);
 }

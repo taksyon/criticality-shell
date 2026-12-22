@@ -56,6 +56,7 @@ class CShapeDecoration : public IHyprWindowDecoration {
         PHLMONITORREF            monitor;
         SP<Render::IFramebuffer> fb;
         uint64_t                 key = 0;
+        int                      lastAlpha = 255; // the frame before's, in 255ths (CritShape::splitAlpha)
 
         // the outline on this monitor's pixel grid (CritShape::toDevice),
         // kept while the shape, the scale and the window's place between

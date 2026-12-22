@@ -3292,7 +3292,9 @@ rounded corners are smooth curves at any size, and the pointer follows the
 same curve. With `general:border_size` 0 there is no border, as for any
 window. With Hyprland's shadows on, a shaped window's shadow has its shape:
 solid where the shape, moved by the shadow's offset, would lie, fading
-round it over the shadow's range.
+round it over the shadow's range, in the shadow colour of an ordinary
+window (`color`, and `color_inactive` when the window is not the focused
+one), as bright as Hyprland draws it there.
 
 Set from `windows.shapes` ([config](config.md#windows)): shapes on or off
 altogether, the outline, the pointer passing through, the darkroom's

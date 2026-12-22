@@ -92,7 +92,13 @@ def case_borders():
     return ok and soft_class == "A", f"(case, verdict, ring px differing, seam px, band rows plugin/Hyprland): {out}; a 67% row classifies as {soft_class!r}", picture("soft")
 
 
-def _shadow_picture(dc, thick, rng, off, power, size, fault=None):
+def _shadow_picture(dc, thick, rng, off, power, size, fault=None, colour=(0, 0, 0), calpha=1.0, linear=False, stale=None):
+    """A see-through shaped window with its border and shadow on the grey.
+    The shadow in `colour` at alpha `calpha`, blended as Hyprland's shader
+    does (`linear`) or plainly; `stale`: another colour everywhere outside
+    the outline's box grown by the border and 2 px (a shadow left in the
+    old colour after a focus change, but for the strip the border's own
+    damage redrew)."""
     W, H = size
     a = np.full((H, W, 3), 128.0)
     S = pix.sdf(dc, 0, 0, W, H)
@@ -108,7 +114,21 @@ def _shadow_picture(dc, thick, rng, off, power, size, fault=None):
     own = np.clip(0.5 + S, 0, 1)
     if fault != "under":
         alpha = alpha * own
-    a = a * (1 - alpha[:, :, None])
+
+    def blend(col):
+        if linear:
+            return pix.hypr_shadow_rgb(col, calpha * alpha, (128, 128, 128))
+        al = (calpha * alpha)[:, :, None]
+        return a * (1 - al) + np.array(col, float)[None, None, :] * al
+    shaded = blend(colour)
+    if stale is not None:
+        xs = [p[0] for c in dc for p in c]
+        ys = [p[1] for c in dc for p in c]
+        yy, xx = np.mgrid[0:H, 0:W]
+        g = thick + 2
+        outside = (xx < min(xs) - g) | (xx >= max(xs) + g) | (yy < min(ys) - g) | (yy >= max(ys) + g)
+        shaded = np.where(outside[:, :, None], blend(stale), shaded)
+    a = shaded
     band = np.clip(0.5 - (S - thick), 0, 1) * np.clip(0.5 + S, 0, 1)
     a = a * (1 - band[:, :, None]) + np.array(GREEN, float)[None, None, :] * band[:, :, None]
     return Image.fromarray(np.rint(a).astype(np.uint8))
@@ -138,6 +158,39 @@ def case_shadow():
             out.append((name, fault, "caught" if caught else "MISSED", r[key]))
             if fault == "hollow" and name == "ellipse":
                 keep = img
+    return ok, f"{out}", keep
+
+
+def case_shadow_colour():
+    """shadow_of_shape with a colour: a shadow blended as Hyprland's shader
+    does it (premultiplied in linear light) passes; the same shadow blended
+    plainly (rgb * alpha, far fainter) fails, and so does one left partly
+    in another colour after a focus change."""
+    n = 96
+    ell = [[(300 + 160 * math.cos(2 * math.pi * k / n), 250 + 110 * math.sin(2 * math.pi * k / n)) for k in range(n)]]
+    cross = [[(240, 140), (360, 140), (360, 200), (460, 200), (460, 300), (360, 300), (360, 360), (240, 360), (240, 300), (140, 300), (140, 200), (240, 200)]]
+    thick, rng, off, size = 3, 20, (30, 30), (640, 520)
+    out, ok, keep = [], True, None
+    for name, dc in (("ellipse", ell), ("cross", cross)):
+        for col, al, power in (((255, 0, 0), 128 / 255, 1), ((64, 128, 255), 16 / 255, 3), ((26, 26, 26), 238 / 255, 3), ((255, 255, 255), 96 / 255, 1)):
+            kw = dict(shadow=col, alpha=al, linear=True, near=2)
+            r = pix.shadow_of_shape(_shadow_picture(dc, thick, rng, off, power, size, colour=col, calpha=al, linear=True), dc, thick, rng, off, power, **kw)
+            good = pix.shadow_ok(r, solid_min=100)
+            plain = _shadow_picture(dc, thick, rng, off, power, size, colour=col, calpha=al, linear=False)
+            q = pix.shadow_of_shape(plain, dc, thick, rng, off, power, **kw)
+            caught = q["hollow"] > 0 and not pix.shadow_ok(q)
+            ok = ok and good and caught
+            out.append((name, col, round(al, 3), r["solid_rgb"], "ok" if good else f"WRONG {r}", "plain blend caught" if caught else "plain blend MISSED", q["hollow"]))
+            if name == "ellipse" and col == (255, 0, 0):
+                keep = plain
+        # opaque red where blue was: only the strip by the outline is red
+        red, blue = (255, 0, 0), (0, 0, 255)
+        img = _shadow_picture(dc, thick, rng, off, 1, size, colour=red, linear=True, stale=blue)
+        r = pix.shadow_of_shape(img, dc, thick, rng, off, 1, shadow=red, linear=True, near=2)
+        fresh = pix.shadow_of_shape(_shadow_picture(dc, thick, rng, off, 1, size, colour=red, linear=True), dc, thick, rng, off, 1, shadow=red, linear=True, near=2)
+        caught = r["hollow"] > 100 and not pix.shadow_ok(r) and pix.shadow_ok(fresh, solid_min=100)
+        ok = ok and caught
+        out.append((name, "stale colour", "caught" if caught else "MISSED", r["hollow"], r["solid_n"]))
     return ok, f"{out}", keep
 
 
@@ -237,7 +290,7 @@ def case_sdf():
     return worst < 1e-9, f"largest difference at 7 points {worst:.2e}", None
 
 
-CASES = (("outline", case_outline), ("borders-exact", case_borders), ("shadow-of-shape", case_shadow), ("shadow-vs-hyprland", case_shadow_vs_hyprland),
+CASES = (("outline", case_outline), ("borders-exact", case_borders), ("shadow-of-shape", case_shadow), ("shadow-colour", case_shadow_colour), ("shadow-vs-hyprland", case_shadow_vs_hyprland),
          ("round-corners", case_round_corners), ("sdf", case_sdf))
 
 
