@@ -774,6 +774,22 @@ Singleton {
                 // dictation: the recording (a WAV file) is added to the end of
                 // this and what it prints is typed in; [] for none
                 property list<string> dictation: ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]
+                // The faces and sizes of what is read on it: messages
+                // (yours, Claude's, and the box you type in), the code in
+                // a reply, commands (a tool's row, and what leave is asked
+                // for) and summaries (the panel's own notes, queued
+                // messages, an agent's line). A font "" is the panel font
+                // (appearance.font); a size is px before
+                // appearance.fontScale, 0 for the shell's own (14, 12, 12
+                // and 11).
+                property string messageFont: ""
+                property int messageFontSize: 0
+                property string codeFont: ""
+                property int codeFontSize: 0
+                property string commandFont: ""
+                property int commandFontSize: 0
+                property string summaryFont: ""
+                property int summaryFontSize: 0
             }
 
             // the timer and the stopwatch: a plate out of the right frame,

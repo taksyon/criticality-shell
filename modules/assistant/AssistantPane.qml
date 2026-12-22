@@ -43,6 +43,16 @@ import "Highlight.js" as Highlight
 // the window up, both show the same two conversations; what is typed is
 // each one's own (and each tab's: `drafts`), and what is dictated or pasted goes to the one last
 // given the keyboard (Assistant.isFront).
+//
+// What is read here can be selected with the mouse and copied (Ctrl+C):
+// messages and code in themselves (a TextEdit that can't be typed in), the
+// rest (times, a tool's row, the panel's notes, what leave is asked for,
+// the status line, queued messages, an agent's line) through `Pick`. Not
+// the legends: the header, the keys, the lists you pick from. A file or a
+// picture dragged onto the pane is attached to the next message, and an
+// attachment's name is changed by a click on it. The pane opens on the tab
+// last on show (Assistant.lastTab). The faces and sizes of messages, code,
+// commands and summaries are the config's (assistant.messageFont, ...).
 Item {
     id: root
 
@@ -71,8 +81,10 @@ Item {
 
     onShownChanged: {
         Assistant.present(root, shown);
-        if (shown)
+        if (shown) {
             takeOver();
+            Assistant.onTab(tab);
+        }
     }
     onTypingChanged: if (typing && shown)
         Assistant.present(root, true)
@@ -81,6 +93,7 @@ Item {
         if (shown) {
             Assistant.present(root, true);
             takeOver();
+            Assistant.onTab(tab);
         }
     }
 
@@ -120,6 +133,8 @@ Item {
     onTabChanged: {
         sheet = "";
         turnDraft();
+        if (shown)
+            Assistant.onTab(tab);
     }
     // What is typed is each tab's own: going to the other tab puts this
     // one's words by and brings back what was left there. `draftTab` is
@@ -333,6 +348,67 @@ Item {
         return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
     }
 
+    // A press on words that can be selected gives them the keyboard (for
+    // Ctrl+C), and the plate under them never sees it. A click that
+    // selected nothing was a click on the pane: the keys go back to the
+    // box, as from a click anywhere else on it.
+    function tapped(words: TextEdit): void {
+        if (words.selectedText === "")
+            engage();
+    }
+
+    // The faces and sizes of what is read: the config's, or the shell's
+    // own where it names none ("" and 0).
+    function face(name: string): string {
+        return name !== "" ? name : Tokens.font.mono;
+    }
+    function size(px: int, own: int): int {
+        return px > 0 ? Math.max(6, Tokens.font.px(px)) : own;
+    }
+    readonly property string messageFace: face(Config.assistant.messageFont)
+    readonly property int messagePx: size(Config.assistant.messageFontSize, Tokens.font.body)
+    readonly property string codeFace: face(Config.assistant.codeFont)
+    readonly property int codePx: size(Config.assistant.codeFontSize, Tokens.font.small)
+    readonly property string commandFace: face(Config.assistant.commandFont)
+    readonly property int commandPx: size(Config.assistant.commandFontSize, Tokens.font.small)
+    readonly property string summaryFace: face(Config.assistant.summaryFont)
+    readonly property int summaryPx: size(Config.assistant.summaryFontSize, Tokens.font.tiny)
+
+    // Makes the Txt it is put in selectable: a TextEdit that can't be typed
+    // in, over it, with the same words laid out the same way and drawn in
+    // no colour, so only its selection shows, on the Txt's own words. The
+    // Txt stays what is seen: its ellipsis and its line limit are kept, and
+    // what is cut off can't be selected. Not for a Txt elided at the left
+    // or in the middle (the words would not be where the Txt has them).
+    // `glass`: on the display glass.
+    component Pick: TextEdit {
+        id: pick
+
+        property Text of: parent as Text
+        property bool glass: false
+
+        anchors.fill: parent
+        clip: true
+        textFormat: TextEdit.PlainText
+        // (capitals as the Txt shows them: the same widths, and what is
+        // copied is what is read)
+        text: !pick.of ? "" : pick.of.font.capitalization === Font.AllUppercase ? pick.of.text.toUpperCase() : pick.of.text
+        font: pick.of?.font ?? Qt.font({})
+        wrapMode: pick.of?.wrapMode ?? TextEdit.NoWrap
+        horizontalAlignment: pick.of?.horizontalAlignment ?? TextEdit.AlignLeft
+        verticalAlignment: pick.of?.verticalAlignment ?? TextEdit.AlignTop
+        renderType: TextEdit.NativeRendering
+        color: "transparent"
+        selectedTextColor: "transparent"
+        selectionColor: Colours.alpha(pick.glass ? Colours.displayCoolant : Colours.coolant, 0.35)
+        readOnly: true
+        selectByMouse: true
+
+        TapHandler {
+            onTapped: root.tapped(pick)
+        }
+    }
+
     // A list shown in the conversation's place: a title, a key to put it
     // away, and rows to pick from. items: [{head, label, detail, note,
     // since, icon, lit}] (`head`: a heading, not a choice; `note`: a
@@ -446,6 +522,27 @@ Item {
                             color: line.head ? Colours.engraving : line.modelData.lit ? Colours.bright : Colours.text
                             font.pixelSize: line.head ? Tokens.font.tiny : Tokens.font.small
                         }
+                        // (the selecting TextEdits go over the row's own
+                        // MouseArea, below: only in a list that is read,
+                        // not picked from)
+                        Loader {
+                            parent: name
+                            anchors.fill: parent
+                            z: 1
+                            active: !sheetRoot.pickable && !line.head
+                            sourceComponent: Pick {
+                                of: name
+                            }
+                        }
+                        Loader {
+                            parent: noteLine
+                            anchors.fill: parent
+                            z: 1
+                            active: !sheetRoot.pickable && noteLine.visible
+                            sourceComponent: Pick {
+                                of: noteLine
+                            }
+                        }
                         Txt {
                             id: noteLine
 
@@ -456,7 +553,8 @@ Item {
                             text: line.note
                             elide: Text.ElideRight
                             color: Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
+                            font.family: root.summaryFace
+                            font.pixelSize: root.summaryPx
                         }
                         Txt {
                             id: more
@@ -897,6 +995,8 @@ Item {
                             text: row.at > 0 ? root.saidAt(row.at) : ""
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny
+
+                            Pick {}
                         }
                         // copies the reply (or what you asked)
                         Icon {
@@ -940,14 +1040,18 @@ Item {
                             text: row.role === "you" ? row.body : ""
                             wrapMode: TextEdit.Wrap
                             color: Colours.bright
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.font.body
+                            font.family: root.messageFace
+                            font.pixelSize: root.messagePx
                             font.weight: Font.Medium
                             renderType: TextEdit.NativeRendering
                             readOnly: true
                             selectByMouse: true
                             selectionColor: Colours.alpha(Colours.coolant, 0.35)
                             selectedTextColor: Colours.bright
+
+                            TapHandler {
+                                onTapped: root.tapped(parent)
+                            }
                         }
                         // Claude's, a paragraph or a block of code at a time
                         Column {
@@ -980,8 +1084,8 @@ Item {
                                         wrapMode: TextEdit.Wrap
                                         color: Colours.text
                                         palette.link: Colours.coolant
-                                        font.family: Tokens.font.mono
-                                        font.pixelSize: Tokens.font.body
+                                        font.family: root.messageFace
+                                        font.pixelSize: root.messagePx
                                         font.weight: Font.Medium
                                         renderType: TextEdit.NativeRendering
                                         readOnly: true
@@ -993,6 +1097,9 @@ Item {
                                                 Qt.openUrlExternally(link);
                                         }
 
+                                        TapHandler {
+                                            onTapped: root.tapped(prose)
+                                        }
                                         HoverHandler {
                                             enabled: prose.hoveredLink !== ""
                                             cursorShape: Qt.PointingHandCursor
@@ -1016,13 +1123,17 @@ Item {
                                             text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.ink) : ""
                                             wrapMode: TextEdit.WrapAnywhere
                                             color: Colours.displayText
-                                            font.family: Tokens.font.mono
-                                            font.pixelSize: Tokens.font.small
+                                            font.family: root.codeFace
+                                            font.pixelSize: root.codePx
                                             renderType: TextEdit.NativeRendering
                                             readOnly: true
                                             selectByMouse: true
                                             selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
                                             selectedTextColor: Colours.displayText
+
+                                            TapHandler {
+                                                onTapped: root.tapped(parent)
+                                            }
                                         }
                                         Icon {
                                             anchors.right: parent.right
@@ -1074,7 +1185,10 @@ Item {
                                 text: row.tag + (row.outcome === "denied" ? " · REFUSED" : row.outcome === "err" ? " · FAILED" : "")
                                 label: true
                                 color: Colours.label
+                                font.family: root.commandFace
                                 font.pixelSize: Tokens.font.tiny
+
+                                Pick {}
                             }
                             Txt {
                                 width: Math.max(0, toolRow.width - x)
@@ -1084,7 +1198,10 @@ Item {
                                 wrapMode: Text.WrapAnywhere
                                 verticalAlignment: Text.AlignTop
                                 color: Colours.engraving
-                                font.pixelSize: Tokens.font.small
+                                font.family: root.commandFace
+                                font.pixelSize: root.commandPx
+
+                                Pick {}
                             }
                         }
 
@@ -1101,7 +1218,10 @@ Item {
                             maximumLineCount: 4
                             elide: Text.ElideRight
                             color: Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
+                            font.family: root.summaryFace
+                            font.pixelSize: root.summaryPx
+
+                            Pick {}
                         }
 
                         HoverHandler {
@@ -1147,6 +1267,8 @@ Item {
                 label: true
                 font.pixelSize: Tokens.font.small
                 color: Colours.engraving
+
+                Pick {}
             }
             Txt {
                 width: parent.width
@@ -1157,6 +1279,8 @@ Item {
                 font.capitalization: Font.MixedCase
                 font.pixelSize: Tokens.font.tiny
                 color: Colours.surface2
+
+                Pick {}
             }
         }
     }
@@ -1344,6 +1468,10 @@ Item {
                     elide: Text.ElideRight
                     color: Colours.displayHazard
                     font.pixelSize: Tokens.font.tiny
+
+                    Pick {
+                        glass: true
+                    }
                 }
                 Txt {
                     width: parent.width
@@ -1354,7 +1482,12 @@ Item {
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignTop
                     color: Colours.displayText
-                    font.pixelSize: Tokens.font.small
+                    font.family: root.commandFace
+                    font.pixelSize: root.commandPx
+
+                    Pick {
+                        glass: true
+                    }
                 }
                 Row {
                     id: askKeys
@@ -1421,6 +1554,8 @@ Item {
                 label: true
                 color: root.talk.busy || root.talk.lingering || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
                 font.pixelSize: Tokens.font.tiny
+
+                Pick {}
             }
             Txt {
                 id: hint
@@ -1469,7 +1604,10 @@ Item {
                         maximumLineCount: 1
                         text: "QUEUED · " + waiting.modelData.shown.replace(/\s+/g, " ")
                         color: Colours.label
-                        font.pixelSize: Tokens.font.tiny
+                        font.family: root.summaryFace
+                        font.pixelSize: root.summaryPx
+
+                        Pick {}
                     }
                 }
             }
@@ -1509,12 +1647,93 @@ Item {
                             size: 12
                             color: Colours.peach
                         }
-                        Txt {
+                        // its name; a click on it and it is typed over
+                        // (Enter, or a click elsewhere, keeps the new
+                        // one; Escape the old): what Claude is told the
+                        // file is called
+                        Item {
+                            id: chipName
+
+                            objectName: "chipName"
+                            property bool editing: false
+
+                            function begin(): void {
+                                nameEdit.text = chip.modelData.name;
+                                editing = true;
+                                nameEdit.forceActiveFocus();
+                                // (the name, not its ending)
+                                const dot = nameEdit.text.lastIndexOf(".");
+                                nameEdit.select(0, dot > 0 ? dot : nameEdit.length);
+                            }
+                            // (the attachments are made anew by a new
+                            // name, and this chip with them: last thing)
+                            function done(keep: bool, back: bool): void {
+                                if (!editing)
+                                    return;
+                                editing = false;
+                                if (back)
+                                    root.engage();
+                                if (keep)
+                                    root.talk.rename(chip.index, nameEdit.text);
+                            }
+
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, Tokens.s(200))
-                            elide: Text.ElideMiddle
-                            text: chip.modelData.name
-                            font.pixelSize: Tokens.font.tiny
+                            width: editing ? Tokens.s(200) : nameShown.width
+                            height: nameShown.implicitHeight
+
+                            Txt {
+                                id: nameShown
+
+                                visible: !chipName.editing
+                                width: Math.min(implicitWidth, Tokens.s(200))
+                                elide: Text.ElideMiddle
+                                text: chip.modelData.name
+                                color: nameArea.containsMouse ? Colours.bright : Colours.text
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            MouseArea {
+                                id: nameArea
+
+                                anchors.fill: parent
+                                anchors.margins: -Tokens.s(4)
+                                enabled: !chipName.editing
+                                hoverEnabled: true
+                                cursorShape: Qt.IBeamCursor
+                                onClicked: chipName.begin()
+                            }
+                            TextInput {
+                                id: nameEdit
+
+                                visible: chipName.editing
+                                anchors.fill: parent
+                                clip: true
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Colours.bright
+                                selectionColor: Colours.alpha(Colours.peach, 0.4)
+                                selectedTextColor: Colours.bright
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Medium
+                                renderType: TextInput.NativeRendering
+                                selectByMouse: true
+                                maximumLength: 120
+                                onAccepted: chipName.done(true, true)
+                                Keys.onEscapePressed: chipName.done(false, true)
+                                // (`focus`, not `activeFocus`: the keys
+                                // gone to something else on the pane,
+                                // not the whole surface without them
+                                // for a moment)
+                                onFocusChanged: if (!focus)
+                                    chipName.done(true, false)
+                            }
+                            Connections {
+                                target: root
+
+                                function onShownChanged(): void {
+                                    if (!root.shown)
+                                        chipName.done(true, false);
+                                }
+                            }
                         }
                         Icon {
                             anchors.verticalCenter: parent.verticalCenter
@@ -1682,8 +1901,8 @@ Item {
                         color: Colours.displayText
                         selectionColor: Colours.alpha(Colours.peach, 0.4)
                         selectedTextColor: Colours.displayText
-                        font.family: Tokens.font.mono
-                        font.pixelSize: Tokens.font.body
+                        font.family: root.messageFace
+                        font.pixelSize: root.messagePx
                         font.weight: Font.Medium
                         focus: root.shown
                         // keeps the cursor's line in the well
@@ -1798,6 +2017,73 @@ Item {
                         root.send();
                     root.engage();
                 }
+            }
+        }
+    }
+
+    // A file or a picture dragged onto the pane (from the file manager, a
+    // browser's downloads, the desktop) is attached to the next message,
+    // as one picked from the list is; words dragged in are typed.
+    DropArea {
+        id: dropZone
+
+        objectName: "dropZone"
+        anchors.fill: parent
+
+        // the files of a drop, as paths (none for what isn't on this machine)
+        function files(urls: var): var {
+            const out = [];
+            for (const u of urls ?? []) {
+                const m = /^file:\/\/(?:localhost)?(\/.*)$/.exec(String(u));
+                if (m)
+                    out.push(decodeURIComponent(m[1]));
+            }
+            return out;
+        }
+        function take(urls: var, text: string): bool {
+            const found = files(urls);
+            for (const f of found)
+                root.talk.attach(f);
+            if (found.length === 0) {
+                if (text.trim() === "")
+                    return false;
+                entry.insert(entry.cursorPosition, text);
+            }
+            root.sheet = "";
+            root.engage();
+            return true;
+        }
+
+        onDropped: drop => {
+            if (dropZone.take(drop.hasUrls ? drop.urls : [], drop.hasText ? drop.text : ""))
+                drop.accept(Qt.CopyAction);
+        }
+    }
+    Rectangle {
+        visible: dropZone.containsDrag
+        x: listBox.x
+        y: listBox.y
+        width: listBox.width
+        height: listBox.height
+        color: Colours.alpha(Colours.base, 0.85)
+        border.width: 1
+        border.color: Colours.peach
+
+        Column {
+            anchors.centerIn: parent
+            spacing: Tokens.s(8)
+
+            Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "attach_file"
+                size: 32
+                color: Colours.peach
+            }
+            Txt {
+                text: "DROP TO ATTACH"
+                label: true
+                color: Colours.peach
+                font.pixelSize: Tokens.font.small
             }
         }
     }

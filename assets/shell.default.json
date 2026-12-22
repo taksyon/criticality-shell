@@ -286,7 +286,15 @@
             "-m",
             "~/.local/share/whisper/ggml-base.en.bin",
             "-f"
-        ]
+        ],
+        "messageFont": "",
+        "messageFontSize": 0,
+        "codeFont": "",
+        "codeFontSize": 0,
+        "commandFont": "",
+        "commandFontSize": 0,
+        "summaryFont": "",
+        "summaryFontSize": 0
     },
     "timer": {
         "enabled": true,

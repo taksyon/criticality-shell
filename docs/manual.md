@@ -643,8 +643,16 @@ is the whole file at its defaults, to copy and start from (it is made from
     "codeModel": "",            // the CLAUDE CODE tab's
     "directory": "~",           // where CLAUDE CODE works
     "notify": true,             // a reply (or leave asked) out of view as a desktop notification
-    "dictation": ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]
+    "dictation": ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"],
                                 // writes out what was dictated: the recording is added to the end
+    "messageFont": "",          // what you and Claude say, and the box: "" is the panel font
+    "messageFontSize": 0,       // px before the text size; 0 is the shell's own (14)
+    "codeFont": "",             // the code in a reply
+    "codeFontSize": 0,          // (12)
+    "commandFont": "",          // a tool's row, and what leave is asked for
+    "commandFontSize": 0,       // (12)
+    "summaryFont": "",          // the panel's notes, queued messages, an agent's line
+    "summaryFontSize": 0        // (11)
   },
   "timer": {
     "enabled": true,            // the timer and stopwatch out of the right frame
@@ -2189,7 +2197,10 @@ or run `crit-shell ipc call assistant toggle` (no key is bound by default:
 one). Each of these opens it on the tab that wants you, one asking leave
 or with a reply you haven't read, if there is one (with the plate out on
 the other tab, the shortcut goes over to it rather than putting the plate
-away). It goes through the
+away). With neither, it opens on the tab it was last on, with that tab's
+conversation as you left it: the tab is kept with the conversations, so
+it is the same after the shell restarts or the machine does, and the
+plate and the window share it. It goes through the
 [Claude Code](https://claude.com/claude-code) CLI (`claude`, which must be
 installed) and whatever account that is signed in to, so there is no API
 key to set: sign in once with `claude auth login` in a terminal. What it
@@ -2200,8 +2211,23 @@ assistant also stands in [a window of its own](#in-a-window-of-its-own).
 
 Each message has the time it was said beside its name (with the day, when
 that wasn't today). What is said can be selected with the mouse, a
-paragraph or a block of code at a time, and copied with Ctrl+C; click the
-box again to go on typing.
+paragraph or a block of code at a time, and copied with Ctrl+C. So can
+the rest of what is read on the plate, a line at a time: a message's
+time, a tool's row (as much of the command as the row shows), the
+panel's own notes, what leave is asked for, the status line, a queued
+message, and an agent's lines in the agents list. Not the legends: the
+header, the keys and the lists you pick from. A click that selects
+nothing, on any of them, puts the keys back in the box; after a
+selection, click the box to go on typing.
+
+The faces and sizes of what is read are settings: `assistant.messageFont`
+and `messageFontSize` for what you and Claude say and the box you type
+in, `codeFont` and `codeFontSize` for the code in a reply, `commandFont`
+and `commandFontSize` for a tool's row and what leave is asked for, and
+`summaryFont` and `summaryFontSize` for the panel's notes, queued
+messages and an agent's line. An empty font is the panel font, a size of
+0 the shell's own; sizes go through the text size setting like every
+other.
 
 Two tabs, each a conversation of its own:
 
@@ -2253,7 +2279,13 @@ Under the conversation is a row of keys:
   attached shows as a tag over the keys until the message is sent; its ✕
   takes it off. **Ctrl+V** with a picture on the clipboard (a screenshot,
   a copied image) attaches it, and so do files copied in a file manager;
-  words are pasted as words.
+  words are pasted as words. A file or a picture **dragged onto** the
+  assistant (from a file manager, say) is attached as well; words dragged
+  in are typed. **Click a tag's name** to give it another: type it (the
+  name is selected, its ending left), Enter or a click elsewhere keeps
+  it, Escape doesn't. Claude is told the new name with the file, which
+  is how to tell two pasted screenshots apart ("before", "after"); the
+  file on the disk keeps its own.
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
   typing. The CLAUDE tab has none.

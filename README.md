@@ -201,7 +201,10 @@ one out.
 - **Assistant**: Claude on a plate out of the frame, through the Claude Code
   CLI and its sign-in (no API key). One tab only talks; the other is Claude
   Code, reading files and running commands, and asking leave on the plate
-  first. Pictures and files attach from a list or the clipboard; model,
+  first. Pictures and files attach from a list, the clipboard or a drag
+  onto it, and take another name at a click; everything read on it can be
+  selected and copied, in faces and sizes of your choosing; it opens on
+  the tab you left it on; model,
   effort, ultracode and permission mode are keys on the plate; the agents
   Claude sets going are listed live; a reply you haven't read yet lights
   the frame orange (NEW MESSAGE) and comes as a notification that opens

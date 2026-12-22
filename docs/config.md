@@ -718,6 +718,14 @@ both. See the [manual](manual.md#assistant).
 | `directory` | `"~"` | Where CLAUDE CODE works: files in it are read without asking, anything outside it is asked about. `~` is the home directory. A conversation belongs to the directory it began in; change this and the next message starts a new one. |
 | `notify` | `true` | A reply that finishes while its tab isn't in view, and leave asked on a tab that isn't, come as a desktop notification ("Claude replied", with the start of the reply). Clicking it opens the plate on that tab with the reply in view; one per tab, a newer one in the old one's place, taken back once the reply is seen. `false` for none. |
 | `dictation` | `["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"]` | The command that writes out what was dictated: the recording (a 16 kHz WAV file) is added to the end, and what it prints is typed in. `~` is the home directory. The default is whisper.cpp with its base English model, which has to be fetched to that path (`whisper-cpp-download-ggml-model base.en`). `[]` for no dictation. |
+| `messageFont` | `""` | The face of what you and Claude say, and of the box you type in. Empty is the panel font (`appearance.font`). |
+| `messageFontSize` | `0` | Its size in px, before `appearance.fontScale`. `0` is the shell's own (14). |
+| `codeFont` | `""` | The face of the code in a reply. Empty is the panel font. |
+| `codeFontSize` | `0` | Its size; `0` is the shell's own (12). |
+| `commandFont` | `""` | The face of a tool's row in the conversation and of what leave is asked for. Empty is the panel font. |
+| `commandFontSize` | `0` | Its size; `0` is the shell's own (12). |
+| `summaryFont` | `""` | The face of the panel's own notes, of messages waiting their turn and of an agent's line in the agents list. Empty is the panel font. |
+| `summaryFontSize` | `0` | Its size; `0` is the shell's own (11). |
 
 ## timer
 

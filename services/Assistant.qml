@@ -188,6 +188,20 @@ Singleton {
     // is set), and the tab it is on, which it keeps while it is shut.
     property bool windowOpen: false
     property string windowTab: "chat"
+    // The tab last on show, on a plate or in the window: where either
+    // opens when it isn't asked for one. Kept with the conversations, so
+    // it outlives the shell.
+    property string lastTab: "chat"
+
+    function onTab(tab: string): void {
+        if ((tab !== "chat" && tab !== "code") || tab === lastTab)
+            return;
+        lastTab = tab;
+        // (a shut window opens on it)
+        if (!windowOpen)
+            windowTab = tab;
+        save();
+    }
     // its title, which is how the shell finds it among Hyprland's windows
     readonly property string windowTitle: "Assistant"
     // the window as Hyprland lists it: null off Hyprland, and until it is up
@@ -1285,6 +1299,18 @@ Singleton {
             attachments = attachments.filter((_, n) => n !== i);
         }
 
+        // another name for one, given on the plate: what Claude is told
+        // it is called (a picture has no name of its own to it otherwise)
+        function rename(i: int, name: string): void {
+            const to = name.replace(/[\n\r\t]+/g, " ").trim().slice(0, 120);
+            if (!attachments[i] || to === "" || to === attachments[i].name)
+                return;
+            attachments = attachments.map((a, n) => n !== i ? a : Object.assign({}, a, {
+                    name: to,
+                    named: true
+                }));
+        }
+
         // a picture or files off the clipboard; words are left to the plate
         function pasteClip(): void {
             if (!clip.running)
@@ -1409,6 +1435,13 @@ Singleton {
             const content = [];
             const paths = [];
             for (const a of sent) {
+                // (a picture or a PDF goes as its bytes: the name you gave
+                // it goes before it, in words)
+                if (a.named && (a.kind === "image" || a.kind === "pdf"))
+                    content.push({
+                        type: "text",
+                        text: (a.kind === "pdf" ? "Attached document" : "Attached picture") + " \"" + a.name + "\":"
+                    });
                 if (a.kind === "image")
                     content.push({
                         type: "image",
@@ -1433,7 +1466,7 @@ Singleton {
                         text: "File " + a.name + ":\n```\n" + a.data + "\n```"
                     });
                 else
-                    paths.push(a.path);
+                    paths.push(a.path + (a.named ? " (called \"" + a.name + "\")" : ""));
                 if (a.temp)
                     Quickshell.execDetached(["rm", "-f", "--", a.path]);
             }
@@ -2041,6 +2074,7 @@ Singleton {
         store.setText(JSON.stringify({
             chat: all(chatChannel),
             code: all(codeChannel),
+            tab: lastTab,
             window: {
                 w: windowW,
                 h: windowH
@@ -2066,7 +2100,11 @@ Singleton {
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
-                // (a window put back after a restart has its size already)
+                if (j.tab === "chat" || j.tab === "code")
+                    root.lastTab = j.tab;
+                // (a window put back after a restart has its tab, and its size, already)
+                if (!root.windowOpen)
+                    root.windowTab = root.lastTab;
                 if (!(root.windowW > 0) && j.window?.w > 0 && j.window?.h > 0) {
                     root.windowW = Number(j.window.w);
                     root.windowH = Number(j.window.h);

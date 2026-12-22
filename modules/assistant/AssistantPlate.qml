@@ -128,6 +128,9 @@ Item {
             return;
         if (which === "chat" || which === "code")
             tab = which;
+        else if (!isOpen)
+            // (the tab last on show, here, in the window or before the shell restarted)
+            tab = Assistant.lastTab;
         Assistant.check();
         isOpen = true;
         Stacking.raise("assistant");

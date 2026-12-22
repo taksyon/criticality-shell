@@ -677,7 +677,15 @@ QtObject {
                                 tx("assistant.codeModel", "", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tab."),
                                 tx("assistant.directory", "~", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory."),
                                 ck("assistant.notify", true, "Notify", "A reply that finishes while its tab isn't in view, and leave asked, as a desktop notification. Clicking it opens the plate on the reply."),
-                                ls("assistant.dictation", ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"], "Dictation command", "One word to a row. The recording (a WAV file) is added to the end, and what the command prints is typed in. Empty: no dictation.", {})
+                                ls("assistant.dictation", ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"], "Dictation command", "One word to a row. The recording (a WAV file) is added to the end, and what the command prints is typed in. Empty: no dictation.", {}),
+                                f("font", "assistant.messageFont", "", "Messages font", "What you said, what Claude said, and the box you type in. Empty: the panel font."),
+                                sp("assistant.messageFontSize", 0, "Messages size", "Before the text size setting. 0: the shell's own (14).", 0, 40, 1, "px"),
+                                f("font", "assistant.codeFont", "", "Code font", "The blocks of code in a reply. Empty: the panel font."),
+                                sp("assistant.codeFontSize", 0, "Code size", "Before the text size setting. 0: the shell's own (12).", 0, 40, 1, "px"),
+                                f("font", "assistant.commandFont", "", "Commands font", "A tool's row in the conversation, and what leave is asked for. Empty: the panel font."),
+                                sp("assistant.commandFontSize", 0, "Commands size", "Before the text size setting. 0: the shell's own (12).", 0, 40, 1, "px"),
+                                f("font", "assistant.summaryFont", "", "Summaries font", "The panel's own notes, messages waiting their turn, and an agent's line in the agents list. Empty: the panel font."),
+                                sp("assistant.summaryFontSize", 0, "Summaries size", "Before the text size setting. 0: the shell's own (11).", 0, 40, 1, "px")
                             ]
                         },
                         {

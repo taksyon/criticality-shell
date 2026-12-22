@@ -49,6 +49,7 @@ CLEAR = """(function() {
     Assistant.handover = null;
     Assistant.windowW = 0;
     Assistant.windowH = 0;
+    Assistant.lastTab = "chat";
     Assistant.save();
 })()"""
 EMPTY_PLATE = """(function(p) {
@@ -266,6 +267,136 @@ def check_plate_send_and_reply(rig):
         rig.key("Escape")
         rig.wait_probe("Assistant.plateOut", None, 5)
         assert runtime_json(rig, PLATE_FILE) == {}
+
+
+def item(place, name):
+    """A probe expression for the item of a pane with that objectName."""
+    return "root.find(%s, \"objectName\", %s)" % (PANE % place, json.dumps(name))
+
+
+def shut_plate(rig):
+    rig.ipc("assistant", "close")
+    rig.wait_probe("Assistant.plateOut === null && Assistant.panes.length === 0", True)
+
+
+def check_opens_on_the_tab_last_on_show(rig):
+    """Asked for no tab, the plate and the window open on the tab last on show, after a restart too."""
+    with scene(rig):
+        open_plate(rig, "code")
+        rig.wait_probe("Assistant.lastTab", "code")
+        shut_plate(rig)
+        rig.ipc("assistant", "open")
+        wait_pane(rig, "plate", tab="code")
+        shut_plate(rig)
+        # the window follows the plate's last tab
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        wait_pane(rig, "window", tab="code")
+        # and the plate the window's
+        rig.ipc("assistant-window", "chat")
+        wait_pane(rig, "window", tab="chat")
+        rig.wait_probe("Assistant.lastTab", "chat")
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.ipc("assistant", "open")
+        wait_pane(rig, "plate", tab="chat")
+        # a plate that is out stays on its tab when opened again
+        rig.ipc("assistant", "code")
+        wait_pane(rig, "plate", tab="code")
+        rig.ipc("assistant", "open")
+        rig.settle(0.3)
+        assert pane(rig, "plate")["tab"] == "code"
+        shut_plate(rig)
+        rig.wait_for(lambda: rig.read_state("assistant.json").get("tab") == "code", 10, what="the tab in assistant.json")
+        rig.restart_shell("TERM")
+        rig.settle(1.5)
+        assert rig.probe("[Assistant.lastTab, Assistant.panes.length]") == ["code", 0]
+        rig.ipc("assistant", "open")
+        wait_pane(rig, "plate", tab="code")
+
+
+def check_attachment_renamed_by_a_click(rig):
+    """A click on an attachment's name, a new one typed and Enter: it goes to Claude under that name."""
+    with scene(rig):
+        asked = len(rig.claude_calls())
+        path = os.path.join(rig.run_dir, "notes.txt")
+        with open(path, "w") as f:
+            f.write("three rods out\n")
+        open_plate(rig, "chat")
+        rig.probe("Assistant.chat.attach(%s)" % json.dumps(path))
+        rig.wait_probe("Assistant.chat.attachments.map(a => a.name)", ["notes.txt"], 10)
+        click_item(rig, "plate", "objectName", "chipName")
+        rig.wait_probe(item("plate", "chipName") + ".editing", True)
+        # (the name is selected, its ending is not)
+        rig.type("plan")
+        rig.key("Return")
+        rig.wait_probe("Assistant.chat.attachments.map(a => [a.name, a.named === true])", [["plan.txt", True]], 5)
+        # Escape keeps the old one
+        click_item(rig, "plate", "objectName", "chipName")
+        rig.wait_probe(item("plate", "chipName") + ".editing", True)
+        rig.type("other")
+        rig.key("Escape")
+        rig.wait_probe("Assistant.chat.attachments.length === 1 && !" + item("plate", "chipName") + ".editing", True, 5)
+        assert rig.probe("Assistant.chat.attachments.map(a => a.name)") == ["plan.txt"]
+        assert pane(rig, "plate")["shown"], "Escape in the name put the plate away"
+        # the keys are back in the box (typed: between two keys of wtype's
+        # the rig's surface has no keyboard, so `typing` says nothing here)
+        typed(rig, "plate", "read it")
+        rig.key("Return")
+        rig.wait_for(lambda: len(rig.claude_calls()) > asked, 20, what="the message sent")
+        sent = [m for m in stdin_lines(rig) if m.get("type") == "user"][-1]["message"]["content"]
+        assert any(b.get("type") == "text" and b["text"].startswith("File plan.txt:") and "three rods out" in b["text"] for b in sent), sent
+        rig.wait_for(lambda: not rig.probe("Assistant.chat.busy"), 20, what="the reply")
+
+
+def check_dropped_file_is_attached(rig):
+    """What the pane does with a drop: a file is attached, words are typed, anything else refused."""
+    with scene(rig):
+        path = os.path.join(rig.run_dir, "dropped file.txt")
+        with open(path, "w") as f:
+            f.write("dropped\n")
+        open_plate(rig, "chat")
+        zone = item("plate", "dropZone")
+        assert rig.probe("%s.files(%s)" % (zone, json.dumps(["file://" + path.replace(" ", "%20"), "https://example.org/a.png", "file://localhost/tmp/x"]))) == [path, "/tmp/x"]
+        assert rig.probe("%s.take(%s, '')" % (zone, json.dumps(["file://" + path.replace(" ", "%20")]))) is True
+        rig.wait_probe("Assistant.chat.attachments.map(a => a.name)", ["dropped file.txt"], 10)
+        assert rig.probe("%s.take([], 'some words')" % zone) is True
+        assert pane(rig, "plate")["draft"] == "some words"
+        assert rig.probe("%s.take(['https://example.org/a.png'], '  ')" % zone) is False
+        assert rig.probe("Assistant.chat.attachments.length") == 1
+        rig.probe("Assistant.chat.detach(0)")
+
+
+def check_words_on_the_pane_can_be_selected(rig):
+    """A drag over the status line selects its words; a plain click on them leaves the keys in the box."""
+    with scene(rig):
+        open_plate(rig, "chat")
+        status = "root.find(%s, \"text\", \"READY\")" % (PANE % "plate")
+        at = rig.wait_for(lambda: rig.probe("(function(t) { if (!t) return null; const a = t.mapToItem(null, 0, t.height / 2); return [a.x, a.y, t.contentWidth]; })(%s)" % status), 10, what="the status line")
+        x, y, w = at
+        picked = "(function(t) { for (const c of t.children) if (c.selectedText !== undefined) return c.selectedText; return null; })(%s)" % status
+        assert rig.probe(picked) == ""
+        rig.drag((round(x + 1), round(y)), (round(x + w + 20), round(y)))
+        rig.wait_probe(picked, "READY", 5)
+        # a click that selects nothing: the box has the keys again
+        rig.click(round(x + w / 2), round(y))
+        rig.wait_probe("(%s).typing" % (PANE % "plate"), True, 5)
+        assert rig.probe(picked) == ""
+        typed(rig, "plate", "still typing")
+
+
+def check_fonts_follow_the_config(rig):
+    """assistant.*Font and *FontSize set the faces and sizes of the pane; "" and 0 are the shell's own."""
+    with scene(rig):
+        open_plate(rig, "chat")
+        p = PANE % "plate"
+        own = "[%s.messageFace, %s.messagePx, %s.codePx, %s.commandPx, %s.summaryPx]" % (p, p, p, p, p)
+        assert rig.probe(own) == rig.probe("[Tokens.font.mono, Tokens.font.body, Tokens.font.small, Tokens.font.small, Tokens.font.tiny]")
+        try:
+            rig.probe("(function() { Config.assistant.messageFont = 'DejaVu Serif'; Config.assistant.messageFontSize = 20; Config.assistant.codeFontSize = 9; })()")
+            rig.wait_probe("[%s.messageFace, %s.messagePx, %s.codePx]" % (p, p, p), ["DejaVu Serif", rig.probe("Tokens.font.px(20)"), rig.probe("Tokens.font.px(9)")], 5)
+        finally:
+            rig.probe("(function() { Config.assistant.messageFont = ''; Config.assistant.messageFontSize = 0; Config.assistant.codeFontSize = 0; })()")
 
 
 def check_message_queued_behind_a_slow_turn(rig):
@@ -692,8 +823,9 @@ def check_restart_restores_a_shut_assistant_shut(rig):
         rig.settle(1.5)
         assert rig.probe("[Assistant.windowOpen, Assistant.plateOut, Assistant.panes.length]") == [False, None, 0]
         assert sway_window(rig) is None
-        # the tab it was on is not kept across a restart by a shut window
-        assert rig.probe("Assistant.windowTab") == "chat"
+        # the tab last on show is kept with the conversations: a shut
+        # window opens on it after a restart too
+        assert rig.probe("[Assistant.lastTab, Assistant.windowTab]") == ["code", "code"]
 
 
 @on_rig(lua=False)
