@@ -93,7 +93,9 @@ battery and workspaces then open their panels on a click, not on hover, so
 the pointer can cross them on its way to a panel. There, audio mutes the
 output on a middle click and the mic on a right click, Bluetooth switches
 its radio on a right click, and notifications open the event log on a
-middle click and silence on a right click.
+middle click and silence on a right click. The notifications panel lists
+the latest seven events and has a CLEAR ALL key, which takes every event
+off the record, the ones not listed too.
 
 `bar.clickToOpen` does the same on any bar: no entry opens its panel on
 hover, only on a click (the core, the window legend, the lamps, the
@@ -1692,11 +1694,14 @@ ringing.
   first among those of one priority. An order hung with `wo` is routine
   unless its first or last word says otherwise: `:wo --urgent replace the
   fan` (`--low`, `--routine`, `--priority`, `--urgent`; a leading `!` is
-  priority too, `!!` urgent). `orders` lists the open ones with their ids,
+  priority too, `!!` urgent). From a terminal put the word last
+  (`shiftlog wo "replace the fan --urgent"`): the command line takes a
+  leading `--urgent` for an option of its own. `orders` lists the open ones with their ids,
   and `clear` clears the tag of the one you name, by its id, its title, or
   words that only one open title holds. A dot on the clock panel's month
   marks a day with notes; a right click there opens its page. Kept in
-  `$XDG_STATE_HOME/criticality/shiftlog.json`.
+  `$XDG_STATE_HOME/criticality/shiftlog.json`, which the log follows: change
+  the file (an editor, a script) and the window shows it within a moment.
 - **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
   close`): the shell's own file manager, two panes side by side with a
   right-click menu, the trash, and copies that ask before they replace

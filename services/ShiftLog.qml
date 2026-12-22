@@ -20,15 +20,18 @@ import qs.config
 //
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
-// Nothing here runs on a clock: the file is read once, and written when
-// something changes.
+// Nothing here runs on a clock: the file is read at the start, written when
+// something changes here, and read again when something else changes it
+// (an editor, a script): a tag cleared in the file is cleared in the window.
 //   crit-shell ipc call shiftlog toggle | open | close | today
 //   crit-shell ipc call shiftlog add <text>    a note on today's page, now
 //   crit-shell ipc call shiftlog wo <text>     a work order: routine, or
 //                                              --low | --routine | --priority |
-//                                              --urgent as its first or last
-//                                              word (a leading ! is priority,
-//                                              !! urgent)
+//                                              --urgent as its last word (as
+//                                              its first too, after a `--`:
+//                                              the command line takes a
+//                                              leading one for its own); a
+//                                              leading ! is priority, !! urgent
 //   crit-shell ipc call shiftlog orders        the open orders, a line each:
 //                                              id, priority, title
 //   crit-shell ipc call shiftlog clear <which> clear an open order's tag:
@@ -265,13 +268,32 @@ Singleton {
     // ---- the file --------------------------------------------------------
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
 
+    // What save() wrote in the last few seconds, as { text, at }. The watch
+    // on the file reports the shell's own writes as well as anyone else's,
+    // and one of them read back late (two notes in a row: the first is read
+    // back after the second was written) must not undo what was done since.
+    // Only for a few seconds: after that the same text is someone putting
+    // the file back as it was, and is taken.
+    property var written: []
+    readonly property int echoMs: 3000
+
     function save(): void {
         if (!loaded)
             return;
-        store.setText(JSON.stringify({
+        const text = JSON.stringify({
             log: log,
             orders: orders
-        }, null, 1) + "\n");
+        }, null, 1) + "\n";
+        const now = Date.now();
+        written = [...written.filter(w => now - w.at < echoMs), {
+                text: text,
+                at: now
+            }];
+        store.setText(text);
+    }
+    function ownWrite(text: string): bool {
+        const now = Date.now();
+        return written.some(w => w.text === text && now - w.at < echoMs);
     }
 
     function clean(raw: var): void {
@@ -321,10 +343,23 @@ Singleton {
 
         path: root.stateDir + "/shiftlog.json"
         printErrors: false
+        watchChanges: true
+        // (a moment for whoever is writing it to finish)
+        onFileChanged: reread.restart()
         onLoaded: {
+            const now = text();
+            if (root.loaded && root.ownWrite(now))
+                return;
             try {
-                root.clean(JSON.parse(text()));
+                root.clean(JSON.parse(now));
             } catch (err) {
+                if (root.loaded) {
+                    // someone else's write, caught half done or left
+                    // broken: what was read before stands, and the next
+                    // change to the file is read again
+                    Logger.warn("shiftlog", `${path} was changed to something that can't be read (${err}): keeping what the log holds`);
+                    return;
+                }
                 // the next note saved would write over it: keep a copy
                 Logger.warn("shiftlog", `can't read ${path}: ${err}; kept as ${path}.bad`);
                 Quickshell.execDetached(["cp", "--", path, path + ".bad"]);
@@ -332,6 +367,12 @@ Singleton {
             root.settle();
         }
         onLoadFailed: root.settle()
+    }
+    Timer {
+        id: reread
+
+        interval: 200
+        onTriggered: store.reload()
     }
     // FileView won't make the folder for its first write
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])

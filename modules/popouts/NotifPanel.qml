@@ -8,9 +8,10 @@ import qs.services
 import qs.components
 
 // EVENTS: the notification lamp's glance. How many wait unread, whether
-// popups are silenced, and the latest few, newest first. The whole record
+// popups are silenced, and the latest seven, newest first. The whole record
 // is the event log: click the lamp (or a line here) and this goes away for
-// it. A two-finger swipe to the right on a line dismisses that one, as on
+// it. CLEAR ALL takes every event off the record, the ones not shown here
+// too (as the log's own key does). A two-finger swipe to the right on a line dismisses that one, as on
 // the log's cards: the line follows the fingers and springs back if let go
 // short.
 Panel {
@@ -19,7 +20,7 @@ Panel {
     // open the event log in this panel's place
     signal openLog
 
-    readonly property var latest: Notifs.list.slice(0, 5)
+    readonly property var latest: Notifs.list.slice(0, 7)
     property real now: Date.now()
 
     title: "Events"
@@ -146,6 +147,17 @@ Panel {
                     }
                 }
             }
+        }
+
+        // every event off the record, in the log as here
+        Key {
+            visible: Notifs.list.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.s(4)
+            Layout.preferredHeight: Tokens.s(34)
+            text: Notifs.list.length > root.latest.length ? `CLEAR ALL ${Notifs.list.length}` : "CLEAR ALL"
+            fontSize: Tokens.font.tiny
+            onClicked: Notifs.clear()
         }
 
         Divider {

@@ -233,7 +233,7 @@ Each key turns one status lamp on or off.
 | `vpn` | `true` | VPN lamp: shown while NetworkManager has a VPN profile; lit while one is up, flashing red when one dropped. Hover for the network panel. |
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
-| `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest few, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
+| `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest seven and a CLEAR ALL key, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
 | `updates` | `true` | NixOS [update status](#updates): lit amber while a rebuild (or a restart for a new kernel) is pending. Hover for the flake's inputs and the REBUILD key, click to pin it, right-click to check again. Hidden off NixOS, and when `updates.enabled` is `false`. |
 | `drives` | `true` | [Removable drives](#drives): shown while one is in, lit while one of its volumes is mounted, with the count. Hover for the panel (mount, unmount, unlock, open, eject), click to pin it, right-click to read the drives again. Hidden when `drives.enabled` is `false`. |
 | `lamps` | `true` | Lamps lit by scripts (`crit-shell ipc call lamps set <key> <icon> <level> <text>`), one each, coloured by level and flashing for `error`. Hover for the list, right-click one to put it out. See [Lamps for your scripts](../README.md#lamps-for-your-scripts). |
