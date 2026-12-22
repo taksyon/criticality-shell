@@ -804,7 +804,8 @@ def source_files(endings):
 
 
 def ipc_handlers():
-    """Every IpcHandler of the tree's QML: {target: {"file", "functions"}}."""
+    """Every IpcHandler of the tree's QML, and those services/ShellApps.qml
+    makes for its apps' `ipc`: {target: {"file", "functions"}}."""
     found = {}
     for path in source_files((".qml",)):
         with open(os.path.join(REPO, path)) as f:
@@ -816,6 +817,11 @@ def ipc_handlers():
                 i += 1
             block = text[m.end() : i]
             target = re.search(r'^\s*target:\s*"([^"]+)"', block, re.M)
+            if not target and path == "services/ShellApps.qml":
+                # (the one the app registry makes for each app's `ipc`)
+                for name in re.findall(r'^\s*ipc:\s*"([^"]+)"', text, re.M):
+                    found.setdefault(name, {"file": path, "functions": []})["functions"] += ["toggle", "open", "close"]
+                continue
             assert target, "an IpcHandler with no plain target in " + path
             # its own functions: those at the block's own depth
             functions, depth = [], 0

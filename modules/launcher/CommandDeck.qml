@@ -58,6 +58,8 @@ Item {
     // done with the launcher (a package started, a password copied)
     signal finished
 
+    // the commands, the apps' last (services/ShellApps.qml `command`, in
+    // the rack's order: `tool` is the app's key)
     readonly property var commands: [
         {
             name: "wallpaper",
@@ -80,42 +82,6 @@ Item {
             detail: "Passwords: copy one from your password manager"
         },
         {
-            name: "plant",
-            icon: "factory",
-            detail: "Plant room: generations, flake inputs, the store's waste",
-            tool: "plant"
-        },
-        {
-            name: "displays",
-            icon: "desktop_windows",
-            detail: "Displays: arrangement, resolution, scale, rotation, mirroring",
-            tool: "displays"
-        },
-        {
-            name: "files",
-            icon: "folder_open",
-            detail: "Fuel handling: the shell's file manager",
-            tool: "files"
-        },
-        {
-            name: "edit",
-            icon: "code",
-            detail: "Procedures: the text editor",
-            tool: "editor"
-        },
-        {
-            name: "assistant",
-            icon: "forum",
-            detail: "Assistant: Claude in a window of its own",
-            tool: "assistant"
-        },
-        {
-            name: "mimic",
-            icon: "grid_view",
-            detail: "Mimic panel: every workspace at once",
-            tool: "mimic"
-        },
-        {
             name: "log",
             icon: "menu_book",
             detail: "Shift log: write a note on today's page"
@@ -124,152 +90,14 @@ Item {
             name: "wo",
             icon: "label",
             detail: "Work order: hang a tag-out card (--low, --priority, --urgent), or --search the open ones"
-        },
-        {
-            name: "screenshot",
-            icon: "screenshot_region",
-            detail: "Screenshot a region, window or screen",
-            tool: "shot"
-        },
-        {
-            name: "text",
-            icon: "document_scanner",
-            detail: "Text grab: read the text in a region (OCR)",
-            tool: "text"
-        },
-        {
-            name: "colour",
-            icon: "colorize",
-            detail: "Colour pick: sample a pixel",
-            tool: "colour"
-        },
-        {
-            name: "emoji",
-            icon: "add_reaction",
-            detail: "Emoji and symbols",
-            tool: "emoji"
-        },
-        {
-            name: "clipboard",
-            icon: "content_paste",
-            detail: "Clipboard history",
-            tool: "clipboard"
-        },
-        {
-            name: "cheatsheet",
-            icon: "keyboard",
-            detail: "Keybinds and gestures",
-            tool: "cheatsheet"
-        },
-        {
-            name: "calc",
-            icon: "calculate",
-            detail: "Calculator",
-            tool: "calc"
-        },
-        {
-            name: "timer",
-            icon: "hourglass_top",
-            detail: "Timer: a countdown with a bell",
-            tool: "timer"
-        },
-        {
-            name: "stopwatch",
-            icon: "timer",
-            detail: "Stopwatch: laps and splits",
-            tool: "stopwatch"
-        },
-        {
-            name: "keys",
-            icon: "keyboard_keys",
-            detail: "Key trace: identify the key you press",
-            tool: "keys"
-        },
-        {
-            name: "qrread",
-            icon: "qr_code_scanner",
-            detail: "QR read: decode a QR code in a region",
-            tool: "qrread"
-        },
-        {
-            name: "qrmake",
-            icon: "qr_code_2",
-            detail: "QR make: the clipboard as a QR code",
-            tool: "qrmake"
-        },
-        {
-            name: "ruler",
-            icon: "straighten",
-            detail: "Ruler: pixels between two points",
-            tool: "ruler"
-        },
-        {
-            name: "magnifier",
-            icon: "zoom_in",
-            detail: "Magnifier: a lens on the screen",
-            tool: "magnifier"
-        },
-        {
-            name: "archive",
-            icon: "photo_library",
-            detail: "Archive: screenshots and recordings",
-            tool: "archive"
-        },
-        {
-            name: "hash",
-            icon: "fingerprint",
-            detail: "Checksum: MD5 and SHA sums of a text or file",
-            tool: "hash"
-        },
-        {
-            name: "scratch",
-            icon: "data_object",
-            detail: "Scratch pad: base64, URL encoding, JSON",
-            tool: "scratch"
-        },
-        {
-            name: "regex",
-            icon: "regular_expression",
-            detail: "Regex: try a pattern on a text",
-            tool: "regex"
-        },
-        {
-            name: "trim",
-            icon: "content_cut",
-            detail: "Trim: cut the ends off a video",
-            tool: "trim"
-        },
-        {
-            name: "settings",
-            icon: "tune",
-            detail: "Settings: every key of shell.json",
-            tool: "settings"
-        },
-        {
-            name: "network",
-            icon: "lan",
-            detail: "Network settings: devices, addresses, saved connections",
-            tool: "network"
-        },
-        {
-            name: "bluetooth",
-            icon: "bluetooth",
-            detail: "Bluetooth settings: adapters and every known device",
-            tool: "bluetooth"
-        },
-        {
-            name: "alarms",
-            icon: "history",
-            detail: "Alarm history: the annunciator's record, the journal, the shell's log",
-            tool: "alarms"
-        },
-        {
-            name: "term",
-            icon: "terminal",
-            detail: "Terminal: the tray under the dashboard",
-            tool: "term"
         }
-    ]
+    ].concat(ShellApps.commands.map(a => ({
+                name: a.command,
+                icon: a.commandIcon,
+                detail: a.detail,
+                tool: a.key,
+                app: a
+            })))
 
     readonly property var schemeNotes: ({
             dark: "REACTOR HALL: BLACK PLATE, LIT LAMPS",
@@ -398,8 +226,8 @@ Item {
                     detail: "Hang this work order: " + (ShiftLog.priorities.find(p => p.key === order.priority)?.name ?? "ROUTINE")
                 }] : [];
         }
-        // (:edit and :assistant only while theirs is on)
-        return commands.filter(c => c.name.startsWith(word) && (c.tool !== "editor" || Config.editor.enabled) && (c.tool !== "assistant" || Config.assistant.enabled));
+        // (an app's only while its part of the shell is on)
+        return commands.filter(c => c.name.startsWith(word) && (!c.app || c.app.on));
     }
     // The flat colours :wallpaper offers ahead of the images: "pick" (the
     // way into the colour selector), "scheme" (the scheme's background,

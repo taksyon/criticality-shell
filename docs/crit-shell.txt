@@ -79,9 +79,11 @@ COMMANDS
                                 "pass" lists your passwords
     tools toggle|open|close     the tool rack
     tools clipboard             the clipboard history
-    tools run <tool>            one tool by itself: shot, text, colour,
+    tools run <key>             one tool by itself: shot, text, colour,
                                 emoji, clipboard, cheatsheet, calc,
-                                timer, stopwatch, keys
+                                timer, stopwatch, keys; or any app of
+                                the apparatus rack by its key: files,
+                                settings, grapher, units, term, ...
     emoji toggle|open|close     the emoji picker
     emoji symbols               the picker, on the Unicode symbols
     emoji nerd                  the picker, on the Nerd Fonts glyphs

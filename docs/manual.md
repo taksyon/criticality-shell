@@ -3203,7 +3203,9 @@ The rest, with no number keys:
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
 `stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`,
-`hash`, `scratch`, `regex`, `trim`),
+`hash`, `scratch`, `regex`, `trim`; and any other app of the apparatus
+rack by its key, as `services/ShellApps.qml` names it: `files`,
+`settings`, `grapher`, `units`, `term`, ...),
 `crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|scratch|regex|trim|close>`,
 or as a [launcher command](#launcher). `instruments hashfile <path>` opens
 the checksum window on a file, `instruments hashtext <text>` on a text,
@@ -4493,6 +4495,59 @@ GPU effects and the shell's own screen capture (sway draws in software
 there, so the magnifier and window previews show nothing), the lock
 screen and the polkit plate, sound, and anything on the real system bus
 or the network.
+
+### Adding an app
+
+The shell's own apps are listed once, in `services/ShellApps.qml`, in the
+order they stand on the apparatus rack. An entry puts an app on the rack
+and gives it a window, a launcher command and an IPC target, as far as
+it names them:
+
+```qml
+ShellApp {
+    key: "logbook"
+    name: "LOGBOOK"
+    icon: "book"
+    words: "notes journal diary"
+    about: "Notes, kept by the day"
+    lamp: Colours.coolant
+    window: "qs.modules.logbook.LogbookWindow"
+    ipc: "logbook"
+    command: "logbook"
+    detail: "Logbook: notes kept by the day"
+}
+```
+
+That is a key on the rack, `:logbook` in the launcher,
+`crit-shell ipc call logbook toggle` (and `open`, `close`) and `tools run
+logbook`, each of which opens `modules/logbook/LogbookWindow.qml`. The
+window is made when it opens and goes when it closes; it closes itself
+with `ShellApps.find("logbook").close()`.
+
+Besides the entry:
+
+1. The window's file, and `import qs.modules.logbook` in `shell.qml`:
+   the shell only has the modules some file imports.
+2. Docs: the manual and the README's list of apps, and
+   `docs/crit-shell.txt` for its IPC target.
+3. `tools/rig/run apps load`: `check_apps.py` opens and closes every
+   app's window and holds the list together (a key each, a file for
+   each window, its module imported).
+
+What else an entry can say is in `services/ShellApp.qml`: `on`, a
+binding to the setting that turns its part of the shell on (off, it
+leaves the rack and the launcher); `holder` and `flag`, for an app whose
+"open" is kept elsewhere (`holder: ShellState; flag: "grapherOpen"`);
+`opens`, for one that opens with more than that; `plate: true` for a
+plate of the frame rather than a window; `rack: false` for one that
+isn't on the rack. Its own settings go where every setting goes
+(`config/Config.qml`, `modules/settings/Schema.qml`,
+`assets/shell.default.json`, `docs/config.md`).
+
+A global shortcut isn't in the list: it is a `GlobalShortcut` in the QML
+and a name in `hypr/criticality.lua`'s `M.keys`, and `check_apps.py`
+holds the two to each other. Neither is an IPC target that does more
+than toggle, open and close: that stays an `IpcHandler` in its service.
 
 ## The plugin
 

@@ -20,7 +20,8 @@ LAZY_TARGETS = set()
 
 
 def source_targets():
-    """Every IpcHandler target named in the tree's QML: {target: file}."""
+    """Every IpcHandler target named in the tree's QML, and every `ipc` of
+    services/ShellApps.qml: {target: file}."""
     found = {}
     for top in ("shell.qml", "services", "modules", "components", "config"):
         path = os.path.join(REPO, top)
@@ -32,6 +33,10 @@ def source_targets():
                 m = re.search(r'target:\s*"([^"]+)"', block.group(1))
                 if m:
                     found[m.group(1)] = os.path.relpath(f, REPO)
+    # and the plain toggle/open/close targets the app registry makes
+    with open(os.path.join(REPO, "services", "ShellApps.qml")) as fh:
+        for m in re.finditer(r'^\s*ipc:\s*"([^"]+)"', fh.read(), re.M):
+            found[m.group(1)] = "services/ShellApps.qml"
     return found
 
 

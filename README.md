@@ -557,6 +557,10 @@ headless sway, the fake Hyprland, its own D-Bus and scratch directories,
 no network): see [The test rig](docs/manual.md#the-test-rig) in the
 manual and [`tools/rig/README.md`](tools/rig/README.md).
 
+A new app of the shell's own is one entry in `services/ShellApps.qml`
+(the rack, the launcher, its window and IPC target) and its window's
+file: see [Adding an app](docs/manual.md#adding-an-app).
+
 ## Configuration
 
 Every option lives in `~/.config/criticality/shell.json`, and the shell

@@ -681,21 +681,6 @@ Singleton {
         onPressed: root.chronoRequested(true, "stopwatch")
     }
 
-    // criticality-shell ipc call cheatsheet toggle | open | close
-    IpcHandler {
-        target: "cheatsheet"
-
-        function toggle(): void {
-            root.cheatsheetOpen = !root.cheatsheetOpen;
-        }
-        function open(): void {
-            root.cheatsheetOpen = true;
-        }
-        function close(): void {
-            root.cheatsheetOpen = false;
-        }
-    }
-
     // criticality-shell ipc call settings toggle | open | close | section <id>
     IpcHandler {
         target: "settings"
@@ -714,80 +699,6 @@ Singleton {
         // launcher, terminal, lock, capture, osk, logging, all
         function section(id: string): void {
             root.showSettings(id);
-        }
-    }
-
-    // criticality-shell ipc call network-window toggle | open | close
-    IpcHandler {
-        target: "network-window"
-
-        function toggle(): void {
-            root.networkWindowOpen = !root.networkWindowOpen;
-        }
-        function open(): void {
-            root.networkWindowOpen = true;
-        }
-        function close(): void {
-            root.networkWindowOpen = false;
-        }
-    }
-    // criticality-shell ipc call bluetooth-window toggle | open | close
-    IpcHandler {
-        target: "bluetooth-window"
-
-        function toggle(): void {
-            root.bluetoothWindowOpen = !root.bluetoothWindowOpen;
-        }
-        function open(): void {
-            root.bluetoothWindowOpen = true;
-        }
-        function close(): void {
-            root.bluetoothWindowOpen = false;
-        }
-    }
-
-    // criticality-shell ipc call grapher toggle | open | close
-    IpcHandler {
-        target: "grapher"
-
-        function toggle(): void {
-            root.grapherOpen = !root.grapherOpen;
-        }
-        function open(): void {
-            root.grapherOpen = true;
-        }
-        function close(): void {
-            root.grapherOpen = false;
-        }
-    }
-
-    // criticality-shell ipc call alarm-history toggle | open | close
-    IpcHandler {
-        target: "alarm-history"
-
-        function toggle(): void {
-            root.alarmHistoryOpen = !root.alarmHistoryOpen;
-        }
-        function open(): void {
-            root.alarmHistoryOpen = true;
-        }
-        function close(): void {
-            root.alarmHistoryOpen = false;
-        }
-    }
-
-    // criticality-shell ipc call plant-room toggle | open | close
-    IpcHandler {
-        target: "plant-room"
-
-        function toggle(): void {
-            root.plantRoomOpen = !root.plantRoomOpen;
-        }
-        function open(): void {
-            root.plantRoomOpen = true;
-        }
-        function close(): void {
-            root.plantRoomOpen = false;
         }
     }
 
@@ -871,8 +782,8 @@ Singleton {
             root.toolsRequested(true, "clipboard");
         }
         // one tool by itself: shot, text, colour, emoji, clipboard,
-        // cheatsheet, calc, timer, stopwatch, keys; and term, the
-        // dashboard's terminal
+        // cheatsheet, calc, timer, stopwatch, keys; term, the dashboard's
+        // terminal; and any other app by its key (ShellApps)
         function run(key: string): void {
             root.toolRunRequested(key, 0);
         }

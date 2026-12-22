@@ -11,30 +11,32 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.config
+import qs.modules.background
+// the modules of the apps' windows (services/ShellApps.qml names each by
+// its module): imported here, or the shell has no such module
 import qs.modules.annunciator
 import qs.modules.assistant
-import qs.modules.background
 import qs.modules.cheatsheet
-import qs.modules.drawers
+import qs.modules.displays
+import qs.modules.files
 import qs.modules.grapher
+import qs.modules.mimic
+import qs.modules.netmon
+import qs.modules.plantroom
+import qs.modules.processes
+import qs.modules.radios
+import qs.modules.settings
+import qs.modules.shiftlog
+import qs.modules.storage
+import qs.modules.units
+import qs.modules.drawers
 import qs.modules.idle
 import qs.modules.lock
 import qs.modules.osk
-import qs.modules.plantroom
-import qs.modules.displays
-import qs.modules.files
 import qs.modules.editor
-import qs.modules.mimic
-import qs.modules.shiftlog
 import qs.modules.tools
-import qs.modules.processes
-import qs.modules.netmon
-import qs.modules.storage
-import qs.modules.units
 import qs.modules.polkit
-import qs.modules.radios
 import qs.modules.rig
-import qs.modules.settings
 import qs.modules.shutter
 import qs.modules.switcher
 import qs.modules.fuelmap
@@ -168,12 +170,6 @@ ShellRoot {
     Shutter {}
 
     LazyLoader {
-        active: ShellState.cheatsheetOpen
-
-        Cheatsheet {}
-    }
-
-    LazyLoader {
         active: ShellState.switcherOpen
 
         Switcher {}
@@ -185,84 +181,6 @@ ShellRoot {
         FuelMapWindow {}
     }
 
-    LazyLoader {
-        active: ShellState.settingsOpen
-
-        SettingsWindow {}
-    }
-
-    LazyLoader {
-        active: ShellState.networkWindowOpen
-
-        NetworkWindow {}
-    }
-
-    LazyLoader {
-        active: ShellState.bluetoothWindowOpen
-
-        BluetoothWindow {}
-    }
-
-    LazyLoader {
-        active: ShellState.alarmHistoryOpen
-
-        AlarmHistory {}
-    }
-
-    LazyLoader {
-        active: ShellState.grapherOpen
-
-        Grapher {}
-    }
-
-    LazyLoader {
-        active: ShellState.plantRoomOpen
-
-        PlantRoom {}
-    }
-
-    LazyLoader {
-        active: ShellState.displaysWindowOpen
-
-        DisplaysWindow {}
-    }
-
-    LazyLoader {
-        active: Units.windowOpen
-
-        UnitsWindow {}
-    }
-
-    LazyLoader {
-        active: Storage.open
-
-        StorageWindow {}
-    }
-
-    LazyLoader {
-        active: Processes.windowOpen
-
-        ProcessesWindow {}
-    }
-
-    LazyLoader {
-        active: NetMon.windowOpen
-
-        NetMonWindow {}
-    }
-
-    LazyLoader {
-        active: ShiftLog.windowOpen
-
-        ShiftLogWindow {}
-    }
-
-    LazyLoader {
-        active: Files.windowOpen
-
-        FilesWindow {}
-    }
-
     // the text editor: made the first time it is wanted and kept (its
     // files and its vty with it), and its window
     LazyLoader {
@@ -271,24 +189,20 @@ ShellRoot {
         EditorDepot {}
     }
 
-    LazyLoader {
-        active: Procedures.windowOpen && Config.editor.enabled
+    // the windows of the shell's own apps (services/ShellApps.qml), each
+    // made while it is open
+    Variants {
+        model: ShellApps.windowed
 
-        EditorWindow {}
-    }
+        LazyLoader {
+            id: loader
 
-    // the assistant in a window of its own (its plate is the frame's)
-    LazyLoader {
-        active: Assistant.windowOpen && Config.assistant.enabled
+            required property ShellApp modelData
 
-        AssistantWindow {}
-    }
-
-    // every workspace at once (Super+Tab)
-    LazyLoader {
-        active: Mimic.open
-
-        MimicPanel {}
+            active: modelData.isOpen
+            // (the loader its parent: it is kept as long as the loader)
+            component: Qt.createComponent(modelData.window.replace(/\.\w+$/, ""), modelData.window.replace(/^.*\./, ""), Component.PreferSynchronous, loader)
+        }
     }
 
     // the tool rack's QR, ruler, magnifier and archive windows

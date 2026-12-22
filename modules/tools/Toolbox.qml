@@ -309,30 +309,13 @@ Item {
     // before a tool that looks at the screen starts, for whatever asked to
     // get off it first
     function run(key: string, delay: int): void {
-        // the settings window isn't on the rack (the launcher's :settings
-        // comes this way), and doesn't wait on it being enabled
-        if (key === "settings" || key === "network" || key === "bluetooth" || key === "alarms" || key === "plant" || key === "displays" || key === "files" || key === "mimic" || key === "editor" || key === "assistant") {
+        // an app that isn't one of the rack's tools and opens by itself
+        // (services/ShellApps.qml: settings, files, the network window,
+        // ...): the rack goes, and it opens
+        const app = tools.some(t => t.key === key) ? null : ShellApps.find(key);
+        if (app?.openable) {
             close();
-            if (key === "files")
-                Files.show("");
-            else if (key === "assistant")
-                Assistant.summonWindow(false, Assistant.wanted);
-            else if (key === "editor")
-                Procedures.show("");
-            else if (key === "mimic")
-                Mimic.open = true;
-            else if (key === "settings")
-                ShellState.summonSettings(false);
-            else if (key === "plant")
-                ShellState.plantRoomOpen = true;
-            else if (key === "displays")
-                ShellState.displaysWindowOpen = true;
-            else if (key === "network")
-                ShellState.networkWindowOpen = true;
-            else if (key === "alarms")
-                ShellState.alarmHistoryOpen = true;
-            else
-                ShellState.bluetoothWindowOpen = true;
+            app.open();
             return;
         }
         if (!Config.tools.enabled || !tools.some(t => t.key === key))
