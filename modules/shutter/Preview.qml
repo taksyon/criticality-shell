@@ -20,7 +20,9 @@ import qs.components
 //   Enter copy and close   Esc, or the window closed: close
 // TO ORDER (Shift+W) hands the shot as it is on show, marks and all, to the
 // shift log, which comes up with it in hand for a card or a new order to
-// take (services/ShiftLog.qml); the darkroom closes.
+// take (services/ShiftLog.qml). The darkroom stays as it is behind the log,
+// marks and all, to save or go on with; the key's lamp says the shot as
+// it stands has gone over.
 //
 // E brings out the retouching desk: a tray of tools slides out of the
 // plate's left side and one of colours and weights out of its right, the
@@ -50,6 +52,8 @@ Scope {
     property bool saveFailed: false
     // TO ORDER couldn't copy the shot to the shift log's pictures
     property bool orderFailed: false
+    // the revision that went to the shift log last (-1: none yet)
+    property int orderedRevision: -1
     property bool copied: false
     // handed to the editor, which may still be reading it
     property bool handedOff: false
@@ -129,6 +133,7 @@ Scope {
         plainPath = kept ? file : "";
         markedPath = "";
         markedRevision = -1;
+        orderedRevision = -1;
         saveFailed = orderFailed = copied = handedOff = editing = touched = false;
         root.screen = screen ?? Quickshell.screens[0] ?? null;
         showing = true;
@@ -184,7 +189,10 @@ Scope {
     }
 
     // The shot as it is on show onto a work order: a copy of it among the
-    // shift log's pictures, and the log up with it in hand.
+    // shift log's pictures, and the log up with it in hand. The darkroom
+    // stays open: what was marked on the shot may still want saving. (Sent
+    // again after more marks, the new copy takes the place of one still in
+    // hand.)
     function toOrder(): void {
         if (desk)
             desk.commit();
@@ -198,7 +206,7 @@ Scope {
         if (orderFailed)
             return;
         Sounds.play("copy");
-        close();
+        orderedRevision = revision;
         ShiftLog.offer(file.split("/").pop());
     }
 
@@ -1189,8 +1197,8 @@ Scope {
                         width: Tokens.s(124)
                         text: "TO ORDER"
                         led: true
-                        lit: root.orderFailed
-                        lamp: Colours.error
+                        lit: root.orderFailed || root.orderedRevision === root.revision
+                        lamp: root.orderFailed ? Colours.error : Colours.coolant
                         onClicked: root.toOrder()
                     }
                     Key {

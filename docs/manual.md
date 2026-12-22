@@ -1708,7 +1708,8 @@ ringing.
   copied in a file manager). The screenshot preview's **TO ORDER** key
   (Shift+W) brings the shot to the log in hand: it shows over the cards
   until a card's **ATTACH SHOT** takes it, or you type a title and hang a
-  new order with it (DISCARD drops it). `shiftlog attach <which> <file>`
+  new order with it (DISCARD drops it). The preview stays open behind the
+  log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
   attaches a picture file from a terminal and `shiftlog shots <which>`
   lists an order's pictures. On a card a click opens a picture; the mark
   in its corner, held, takes it off. The pictures are copies, kept in
@@ -3651,8 +3652,9 @@ The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
 as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
 **Shift+W** (the TO ORDER key) hands it, marks and all, to the shift log to
-go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel)),
-Enter copies and closes, Esc closes. The preview is a window like the
+go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel));
+the preview stays open, its key lit while the shot as it stands is the one
+that went. Enter copies and closes, Esc closes. The preview is a window like the
 shell's others: it floats, centred, on the workspace the shot was taken on
 and stays there when you switch away; your close-window key closes it too.
 Until you save it the
