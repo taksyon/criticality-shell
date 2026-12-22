@@ -24,6 +24,11 @@ import qs.modules.settings
 // From the launcher, `:log fixed the dongle` writes a note on today's
 // page and `:wo replace the fan` hangs a card (`:wo --urgent replace the
 // fan` an urgent one).
+//
+// A card carries pictures (screenshots): PASTE SHOT puts the clipboard's on
+// it, and the darkroom's TO ORDER key brings a shot here in hand, shown
+// over the cards until a card's ATTACH SHOT, or a new order, takes it. A
+// click on a picture opens it; its corner mark, held, takes it off.
 //   crit-shell ipc call shiftlog toggle | open | close | today | show <day>
 Item {
     id: win
@@ -345,9 +350,9 @@ Item {
                 y: woTitle.height + Tokens.t(6)
                 width: parent.width
                 scratch: true
-                hint: "Hang a work order: its title, Enter"
+                hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
                 onAccepted: {
-                    if (ShiftLog.addOrder(text, win.priority))
+                    if (ShiftLog.offered !== "" ? ShiftLog.addOrderWithOffered(text, win.priority) : ShiftLog.addOrder(text, win.priority))
                         Sounds.play("lever-on");
                     text = "";
                 }
@@ -376,6 +381,79 @@ Item {
                 }
             }
 
+            // a picture in hand (the darkroom's TO ORDER), and why the last
+            // one didn't get onto its card
+            Column {
+                id: shotBar
+
+                y: prios.y + prios.height + Tokens.t(8)
+                width: parent.width
+                spacing: Tokens.t(6)
+
+                Item {
+                    visible: ShiftLog.offered !== ""
+                    width: parent.width
+                    height: Math.max(Tokens.t(60), handSays.implicitHeight + Tokens.t(16))
+
+                    CutBox {
+                        anchors.fill: parent
+                        tl: Tokens.t(8)
+                        br: Tokens.t(8)
+                        color: Colours.base
+                        borderColor: Colours.hazard
+                    }
+                    Image {
+                        id: handPic
+
+                        x: Tokens.t(8)
+                        y: Tokens.t(8)
+                        width: Tokens.t(72)
+                        height: parent.height - Tokens.t(16)
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        cache: false
+                        sourceSize.width: 288
+                        sourceSize.height: 192
+                        source: ShiftLog.offered !== "" ? "file://" + encodeURI(ShiftLog.shotPath(ShiftLog.offered)) : ""
+                    }
+                    Txt {
+                        id: handSays
+
+                        x: handPic.x + handPic.width + Tokens.t(10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x - discard.width - Tokens.t(20)
+                        wrapMode: Text.Wrap
+                        text: "SHOT IN HAND · ATTACH IT TO A CARD, OR HANG A NEW ORDER WITH IT"
+                        label: true
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    SetButton {
+                        id: discard
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.t(8)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "DISCARD"
+                        glyph: "delete"
+                        tone: Colours.accent
+                        onClicked: {
+                            ShiftLog.dropOffered();
+                            Sounds.play("lever-off");
+                        }
+                    }
+                }
+                Txt {
+                    visible: ShiftLog.shotError !== ""
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: "NO PICTURE ATTACHED · " + ShiftLog.shotError.toUpperCase()
+                    label: true
+                    color: Colours.accent
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+
             Flickable {
                 id: rack
 
@@ -383,7 +461,7 @@ Item {
                     target: rack
                 }
 
-                y: prios.y + prios.height + Tokens.t(10)
+                y: shotBar.y + shotBar.height + (shotBar.height > 0 ? Tokens.t(8) : Tokens.t(2))
                 width: parent.width
                 height: parent.height - y
                 clip: true
@@ -432,7 +510,7 @@ Item {
         readonly property color tone: modelData.open ? win.prioColour(modelData.priority) : Colours.label
 
         width: parent?.width ?? 0
-        height: Math.max(Tokens.t(76), cardBody.implicitHeight + Tokens.t(20))
+        height: Math.max(Tokens.t(76), cardBody.implicitHeight + Tokens.t(20), actions.height + Tokens.t(20))
         opacity: modelData.open ? 1 : 0.6
 
         CutBox {
@@ -497,6 +575,79 @@ Item {
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
             }
+            // its pictures: a click opens one, the corner mark held takes
+            // it off (held, so a slip doesn't lose it)
+            Flow {
+                visible: (card.modelData.shots ?? []).length > 0
+                width: parent.width
+                topPadding: Tokens.t(2)
+                spacing: Tokens.t(6)
+
+                Repeater {
+                    model: card.modelData.shots ?? []
+
+                    Item {
+                        id: shot
+
+                        required property string modelData
+
+                        width: Tokens.t(84)
+                        height: Tokens.t(56)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Colours.crust
+                            border.width: 1
+                            border.color: opener.containsMouse ? Colours.edgeStrong : Colours.edge
+                        }
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            clip: true
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: false
+                            sourceSize.width: 336
+                            sourceSize.height: 224
+                            source: "file://" + encodeURI(ShiftLog.shotPath(shot.modelData))
+                        }
+                        MouseArea {
+                            id: opener
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Quickshell.execDetached(["xdg-open", ShiftLog.shotPath(shot.modelData)])
+                        }
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            width: Tokens.t(20)
+                            height: Tokens.t(20)
+                            color: Colours.crust
+                            border.width: 1
+                            border.color: remover.pressed ? Colours.accent : Colours.edge
+
+                            Icon {
+                                anchors.centerIn: parent
+                                text: "close"
+                                size: 13
+                                color: remover.pressed ? Colours.accent : Colours.label
+                            }
+                            MouseArea {
+                                id: remover
+
+                                anchors.fill: parent
+                                pressAndHoldInterval: 600
+                                onPressAndHold: {
+                                    ShiftLog.removeShot(card.modelData.id, shot.modelData);
+                                    Sounds.play("lever-off");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         Column {
             id: actions
@@ -507,12 +658,33 @@ Item {
             spacing: Tokens.t(6)
 
             SetButton {
+                id: tagKey
+
+                // (the two keys one width)
+                width: Math.max(implicitWidth, shotKey.visible ? shotKey.implicitWidth : 0)
                 text: card.modelData.open ? "CLEAR TAG" : "HANG TAG"
                 glyph: card.modelData.open ? "task_alt" : "label"
                 tone: card.modelData.open ? Colours.coolant : Colours.hazard
                 onClicked: {
                     ShiftLog.setOpen(card.modelData.id, !card.modelData.open);
                     Sounds.play(card.modelData.open ? "lever-off" : "lever-on");
+                }
+            }
+            // the shot in hand onto this card, or else the clipboard's
+            // picture
+            SetButton {
+                id: shotKey
+
+                visible: card.modelData.open
+                width: Math.max(implicitWidth, tagKey.implicitWidth)
+                text: ShiftLog.offered !== "" ? "ATTACH SHOT" : "PASTE SHOT"
+                glyph: ShiftLog.offered !== "" ? "add_photo_alternate" : "content_paste"
+                tone: ShiftLog.offered !== "" ? Colours.hazard : Colours.label
+                onClicked: {
+                    if (ShiftLog.offered === "")
+                        ShiftLog.pasteShot(card.modelData.id);
+                    else if (ShiftLog.takeOffered(card.modelData.id))
+                        Sounds.play("lever-on");
                 }
             }
             // scrapping one is held, so a slip doesn't lose it

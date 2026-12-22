@@ -227,6 +227,10 @@ COMMANDS
     shiftlog orders             the open work orders: id, priority, title
     shiftlog clear <which>      clear an open order's tag, named by its id,
                                 its title, or words only one title holds
+    shiftlog attach <which> <file>
+                                a picture file (png, jpg, webp, gif) onto
+                                an open order
+    shiftlog shots <which>      an order's pictures, a path to a line
     files toggle|close          the Fuel handling file manager
     files open [dir]            open it, on that directory
     editor toggle|close         PROCEDURES, the text editor, in its window

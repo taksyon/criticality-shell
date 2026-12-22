@@ -16,8 +16,11 @@ import qs.components
 // the workspace it was taken on, and stays there), not an overlay. Nothing is on disk yet (unless screenshot.autoSave is on);
 // the shot sits in the runtime directory, in memory, until it's saved here
 // or the preview closes.
-//   C copy   S save   E edit   Enter copy and close
-//   Esc, or the window closed: close
+//   C copy   S save   E edit   Shift+W to a work order
+//   Enter copy and close   Esc, or the window closed: close
+// TO ORDER (Shift+W) hands the shot as it is on show, marks and all, to the
+// shift log, which comes up with it in hand for a card or a new order to
+// take (services/ShiftLog.qml); the darkroom closes.
 //
 // E brings out the retouching desk: a tray of tools slides out of the
 // plate's left side and one of colours and weights out of its right, the
@@ -45,6 +48,8 @@ Scope {
     property string markedPath: ""
     property int markedRevision: -1
     property bool saveFailed: false
+    // TO ORDER couldn't copy the shot to the shift log's pictures
+    property bool orderFailed: false
     property bool copied: false
     // handed to the editor, which may still be reading it
     property bool handedOff: false
@@ -124,7 +129,7 @@ Scope {
         plainPath = kept ? file : "";
         markedPath = "";
         markedRevision = -1;
-        saveFailed = copied = handedOff = editing = touched = false;
+        saveFailed = orderFailed = copied = handedOff = editing = touched = false;
         root.screen = screen ?? Quickshell.screens[0] ?? null;
         showing = true;
     }
@@ -176,6 +181,25 @@ Scope {
         saveFailed = kept === "";
         if (kept !== "")
             plainPath = kept;
+    }
+
+    // The shot as it is on show onto a work order: a copy of it among the
+    // shift log's pictures, and the log up with it in hand.
+    function toOrder(): void {
+        if (desk)
+            desk.commit();
+        let file = "";
+        if (edited) {
+            const to = files.newPath(ShiftLog.shotDir);
+            file = desk.save(to) ? to : "";
+        } else
+            file = files.keep(plainPath || path, ShiftLog.shotDir);
+        orderFailed = file === "";
+        if (orderFailed)
+            return;
+        Sounds.play("copy");
+        close();
+        ShiftLog.offer(file.split("/").pop());
     }
 
     function setEditing(on: bool): void {
@@ -943,6 +967,9 @@ Scope {
                         root.copy();
                     } else if (k === Qt.Key_S) {
                         root.save();
+                    } else if (k === Qt.Key_W && shift) {
+                        // (plain W is a tool's, F the fill's)
+                        root.toOrder();
                     } else if (k === Qt.Key_E) {
                         if (shift)
                             root.handOff();
@@ -1025,9 +1052,9 @@ Scope {
                         y: title.height + Tokens.s(4)
                         width: parent.width - Tokens.s(14)
                         elide: Text.ElideMiddle
-                        text: root.saveFailed ? "COULDN'T SAVE TO " + root.tilde(files.directory(Config.screenshot.directory)) : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
+                        text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? "COULDN'T SAVE TO " + root.tilde(files.directory(Config.screenshot.directory)) : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
                         label: !root.saved || root.saveFailed
-                        color: root.saveFailed ? Colours.error : root.saved ? Colours.coolant : Colours.engraving
+                        color: root.saveFailed || root.orderFailed ? Colours.error : root.saved ? Colours.coolant : Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
@@ -1157,6 +1184,15 @@ Scope {
                         lit: root.editing
                         onClicked: root.setEditing(!root.editing)
                     }
+                    // onto a work order: the shift log takes it from here
+                    Key {
+                        width: Tokens.s(124)
+                        text: "TO ORDER"
+                        led: true
+                        lit: root.orderFailed
+                        lamp: Colours.error
+                        onClicked: root.toOrder()
+                    }
                     Key {
                         width: Tokens.s(108)
                         text: "CLOSE"
@@ -1174,7 +1210,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · ↵ EDITS TEXT · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · ↵ EDITS TEXT · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ⇧W TO ORDER · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

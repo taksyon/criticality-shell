@@ -16,7 +16,15 @@ import qs.config
 //                                "text": "fixed the dongle" } ] },
 //     "orders": [ { "id": "…", "title": "Replace the fan",
 //                   "priority": "high", "open": true,
-//                   "created": 1797600000000, "closed": 0 } ] }
+//                   "created": 1797600000000, "closed": 0,
+//                   "shots": [ "shot-20261221-183000-4242.png" ] } ] }
+//
+// An order's pictures (screenshots, mostly) are files of their own in
+// $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
+// so they stay when what they were taken from goes, and they go with the
+// order when it is scrapped. One comes from the darkroom's TO ORDER key
+// (it is then in hand, `offered`, until a card or a new order takes it),
+// from the clipboard (a card's PASTE SHOT) or from a file (IPC).
 //
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
@@ -37,6 +45,10 @@ import qs.config
 //   crit-shell ipc call shiftlog clear <which> clear an open order's tag:
 //                                              its id, its title, or words
 //                                              only one open title holds
+//   crit-shell ipc call shiftlog attach <which> <file>
+//                                              a picture file onto an open
+//                                              order (named as for clear)
+//   crit-shell ipc call shiftlog shots <which> its pictures, a path a line
 //   crit-shell ipc call shiftlog show <day>    the page for 2026-12-18
 Singleton {
     id: root
@@ -201,7 +213,8 @@ Singleton {
             priority: priorities.some(x => x.key === p) ? p : "normal",
             open: true,
             created: Date.now(),
-            closed: 0
+            closed: 0,
+            shots: []
         };
         if (!loaded) {
             pending = [...pending, { kind: "order", order: o }];
@@ -249,8 +262,145 @@ Singleton {
         });
     }
     function removeOrder(id: string): void {
+        const gone = orders.find(o => o.id === id);
         orders = orders.filter(o => o.id !== id);
         save();
+        for (const name of gone?.shots ?? [])
+            dropFile(name);
+    }
+
+    // ---- an order's pictures ---------------------------------------------
+    readonly property string shotDir: stateDir + "/shiftlog-shots"
+    readonly property string shotScript: Quickshell.shellDir + "/services/shiftlog-shots.sh"
+    // a picture in hand, by its name in shotDir: the darkroom's, waiting
+    // for the card (or the new order) it goes on
+    property string offered: ""
+    // why the last picture didn't get onto its order, for the window to say
+    property string shotError: ""
+
+    // (names are the script's own: nothing with a path in it gets by)
+    function shotName(name: var): bool {
+        return typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name);
+    }
+    function shotPath(name: string): string {
+        return shotDir + "/" + name;
+    }
+    function shotsOf(id: string): var {
+        return orders.find(o => o.id === id)?.shots ?? [];
+    }
+    function dropFile(name: string): void {
+        if (shotName(name))
+            Quickshell.execDetached(["rm", "-f", "--", shotPath(name)]);
+    }
+    // a file already in shotDir, onto an order
+    function addShot(id: string, name: string): bool {
+        const o = orders.find(x => x.id === id);
+        if (!o || !shotName(name))
+            return false;
+        if (!(o.shots ?? []).includes(name))
+            changeOrder(id, {
+                shots: [...(o.shots ?? []), name]
+            });
+        return true;
+    }
+    function removeShot(id: string, name: string): void {
+        const o = orders.find(x => x.id === id);
+        if (!o || !(o.shots ?? []).includes(name))
+            return;
+        changeOrder(id, {
+            shots: o.shots.filter(n => n !== name)
+        });
+        dropFile(name);
+    }
+    // The darkroom hands a picture over (a file it has put in shotDir):
+    // the window comes up on the orders with it in hand. One at a time: a
+    // second one takes the first one's place.
+    function offer(name: string): void {
+        if (!shotName(name))
+            return;
+        if (offered !== "" && offered !== name)
+            dropFile(offered);
+        offered = name;
+        shotError = "";
+        side = "orders";
+        show(todayKey());
+    }
+    function takeOffered(id: string): bool {
+        if (offered === "" || !addShot(id, offered))
+            return false;
+        offered = "";
+        return true;
+    }
+    function dropOffered(): void {
+        if (offered !== "")
+            dropFile(offered);
+        offered = "";
+    }
+    // a new order with the picture in hand on it
+    function addOrderWithOffered(title: string, priority: string): bool {
+        const before = orders.map(o => o.id);
+        if (!addOrder(title, priority))
+            return false;
+        const made = orders.find(o => !before.includes(o.id));
+        if (made)
+            takeOffered(made.id);
+        return true;
+    }
+    // the clipboard's picture, or a picture file, onto an order: copied by
+    // the script, one at a time (a second asked meanwhile waits its turn)
+    property var shotJobs: []
+    function pasteShot(id: string): void {
+        shotJobs = [...shotJobs, {
+                id: id,
+                command: ["sh", shotScript, "clip", shotDir]
+            }];
+        nextShot();
+    }
+    function attachFile(id: string, file: string): void {
+        shotJobs = [...shotJobs, {
+                id: id,
+                command: ["sh", shotScript, "copy", file, shotDir]
+            }];
+        nextShot();
+    }
+    function nextShot(): void {
+        if (copier.running || shotJobs.length === 0)
+            return;
+        copier.order = shotJobs[0].id;
+        copier.command = shotJobs[0].command;
+        shotJobs = shotJobs.slice(1);
+        copier.running = true;
+    }
+    Process {
+        id: copier
+
+        property string order: ""
+
+        stdout: StdioCollector {
+            id: copied
+        }
+        onExited: {
+            const said = copied.text.trim();
+            if (said.startsWith("I ") && root.addShot(order, said.slice(2))) {
+                root.shotError = "";
+                Sounds.play("lever-on");
+            } else if (said.startsWith("I ")) {
+                // the order went meanwhile
+                root.dropFile(said.slice(2));
+            } else {
+                root.shotError = (said.startsWith("E ") ? said.slice(2) : "no picture") || "no picture";
+                errorAway.restart();
+                Logger.warn("shiftlog", "no picture attached: " + root.shotError);
+            }
+            root.nextShot();
+        }
+    }
+    // (said for a while, not for good)
+    Timer {
+        id: errorAway
+
+        interval: 10000
+        onTriggered: root.shotError = ""
     }
     // open first, the most pressing first; then the closed, latest first
     function sortedOrders(): var {
@@ -317,7 +467,8 @@ Singleton {
                     priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
                     open: o.open !== false,
                     created: Number(o.created) || 0,
-                    closed: Number(o.closed) || 0
+                    closed: Number(o.closed) || 0,
+                    shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : []
                 })) : [];
     }
 
@@ -419,6 +570,26 @@ Singleton {
                 return found.error;
             root.setOpen(found.order.id, false);
             return "tag cleared: " + found.order.title;
+        }
+        function attach(which: string, file: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            if (!/\.(png|jpe?g|webp|gif)$/i.test(file ?? ""))
+                return "not a picture (png, jpg, webp, gif): " + file;
+            root.attachFile(found.order.id, file);
+            return "attaching to: " + found.order.title;
+        }
+        function shots(which: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            const names = found.order.shots ?? [];
+            return names.length === 0 ? "no pictures" : names.map(n => root.shotPath(n)).join("\n");
         }
     }
 }

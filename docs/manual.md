@@ -1699,9 +1699,21 @@ ringing.
   fan` (`--low`, `--routine`, `--priority`, `--urgent`; a leading `!` is
   priority too, `!!` urgent). From a terminal put the word last
   (`shiftlog wo "replace the fan --urgent"`): the command line takes a
-  leading `--urgent` for an option of its own. `orders` lists the open ones with their ids,
-  and `clear` clears the tag of the one you name, by its id, its title, or
-  words that only one open title holds. A dot on the clock panel's month
+  leading `--urgent` for an option of its own. `orders` lists the open
+  ones with their ids, and `clear` clears the tag of the one you name, by
+  its id, its title, or words that only one open title holds.
+
+  A work order carries pictures. **PASTE SHOT** on a card puts the
+  clipboard's picture on it (a screenshot just copied, or a picture file
+  copied in a file manager). The screenshot preview's **TO ORDER** key
+  (Shift+W) brings the shot to the log in hand: it shows over the cards
+  until a card's **ATTACH SHOT** takes it, or you type a title and hang a
+  new order with it (DISCARD drops it). `shiftlog attach <which> <file>`
+  attaches a picture file from a terminal and `shiftlog shots <which>`
+  lists an order's pictures. On a card a click opens a picture; the mark
+  in its corner, held, takes it off. The pictures are copies, kept in
+  `$XDG_STATE_HOME/criticality/shiftlog-shots` and named in the order's
+  `shots`; they go when the order is scrapped. A dot on the clock panel's month
   marks a day with notes; a right click there opens its page. Kept in
   `$XDG_STATE_HOME/criticality/shiftlog.json`, which the log follows: change
   the file (an editor, a script) and the window shows it within a moment.
@@ -3638,6 +3650,8 @@ sighted. Esc, a right click or the shortcut again puts the shutter away.
 The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
 as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
+**Shift+W** (the TO ORDER key) hands it, marks and all, to the shift log to
+go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel)),
 Enter copies and closes, Esc closes. The preview is a window like the
 shell's others: it floats, centred, on the workspace the shot was taken on
 and stays there when you switch away; your close-window key closes it too.
