@@ -383,7 +383,6 @@ def check_outside_edit_is_live(rig):
         put_back(rig, text)
 
 
-@known_bug("a save of shell.json right after another is sometimes not followed by the running shell (Config's file watch)", racy=True)
 def check_quick_saves_are_followed(rig):
     """Two saves of shell.json with no pause between them, the second
     through a rename: the shell ends up with the second."""
@@ -405,12 +404,11 @@ def check_quick_saves_are_followed(rig):
         # more than half is something else
         assert len(missed) <= 5, said
         if missed:
-            raise KnownBug(said)
+            raise AssertionError(said)
     finally:
         put_back(rig, text)
 
 
-@known_bug("a key taken out of shell.json keeps its old value in the running shell until a restart")
 def check_removed_key_goes_back_to_default(rig):
     """A key taken out of shell.json goes back to its default, live
     (docs/config.md: what is left out keeps the default; edits apply live)."""
@@ -428,7 +426,7 @@ def check_removed_key_goes_back_to_default(rig):
         rig.settle(0.5)
         now = rig.probe("Config.toasts.timeout")
         if now == 4321:
-            raise KnownBug("toasts.timeout was 4321 in shell.json, the key was taken out of the file, and the running shell kept 4321"
+            raise AssertionError("toasts.timeout was 4321 in shell.json, the key was taken out of the file, and the running shell kept 4321"
                            " and did not go back to the default %r (the file was read again: toasts.charger changed with the same save)" % (default,))
         assert now == default, "with the key taken out of the file toasts.timeout became %r: neither the default %r nor the old 4321" % (now, default)
     finally:
@@ -438,7 +436,6 @@ def check_removed_key_goes_back_to_default(rig):
 # ---- ShellJson: the shell's own writes -------------------------------------
 
 
-@known_bug(BUG_STALE, racy=True)
 def check_put_writes_and_reads_back(rig):
     """ShellJson.put and putAll write the value to the scratch shell.json,
     the shell follows it, and the rest of the file stays as it was."""
@@ -489,12 +486,11 @@ def check_put_writes_and_reads_back(rig):
         errors = rig.log_errors(since=mark)
         assert not errors, errors
         if bugs:
-            raise KnownBug("; ".join(bugs))
+            raise AssertionError("; ".join(bugs))
     finally:
         put_back(rig, text, used_put=True)
 
 
-@known_bug(BUG_STALE)
 def check_put_keeps_outside_edits(rig):
     """ShellJson.put changes its one key in the file as the file is now: a
     value another writer changed (the settings window, an editor) and keys
@@ -516,14 +512,13 @@ def check_put_keeps_outside_edits(rig):
             # the known fault and no other: the file is the one of before
             # the outside edit, with the key that was put
             assert stale_write(after, {"toasts.charger": charger}, [before]), "put lost the outside edit (%s) and the file is no earlier one either" % "; ".join(lost)
-            raise KnownBug("ShellJson.put(\"toasts.charger\") a second after shell.json was edited from outside wrote the file without that edit"
+            raise AssertionError("ShellJson.put(\"toasts.charger\") a second after shell.json was edited from outside wrote the file without that edit"
                            " (%s): it writes from the text it read at an earlier call, not from the file as it is" % "; ".join(lost))
         assert after == with_changes(with_changes(before, outside), {"toasts.charger": charger}), "more than toasts.charger changed"
     finally:
         put_back(rig, text, used_put=True)
 
 
-@known_bug(BUG_STALE + ", so a put on a broken file writes a whole old settings file over it")
 def check_put_refuses_a_broken_file(rig):
     """ShellJson.put says why and writes nothing when shell.json is not a
     JSON object (services/ShellJson.qml putAll)."""
@@ -551,7 +546,7 @@ def check_put_refuses_a_broken_file(rig):
                 "ShellJson.put on a shell.json holding %r answered %r (wanted %r...) and left the file as %r" % (broken[-30:], why, answer, now[:200]))
             bugs.append("on a shell.json holding %r it answered %r (wanted %r...) and wrote a whole settings file over it" % (broken[-30:], why, answer))
         if bugs:
-            raise KnownBug("ShellJson.put: " + "; ".join(bugs))
+            raise AssertionError("ShellJson.put: " + "; ".join(bugs))
     finally:
         put_back(rig, text, used_put=True)
 

@@ -189,6 +189,23 @@ Item {
         rev++;
     }
 
+    // a read asked for while one is under way is not begun (FileView), so
+    // a second save right after the first would be missed: the file is
+    // read a moment after its last change, and once more when it changed
+    // again during the read (as config/Config.qml does)
+    property int changes: 0
+    property int readAt: 0
+
+    Timer {
+        id: reread
+
+        interval: 30
+        onTriggered: {
+            root.readAt = root.changes;
+            file.reload();
+        }
+    }
+
     Timer {
         id: writer
 
@@ -202,9 +219,18 @@ Item {
         path: Config.path
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.read(text())
+        onFileChanged: {
+            root.changes++;
+            reread.restart();
+        }
+        onLoaded: {
+            root.read(text());
+            if (root.changes !== root.readAt)
+                reread.restart();
+        }
         onLoadFailed: err => {
+            if (root.changes !== root.readAt)
+                reread.restart();
             // no file yet: every key at its default, and the first change
             // writes one
             if (err === FileViewError.FileNotFound)

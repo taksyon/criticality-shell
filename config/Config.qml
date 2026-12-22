@@ -61,12 +61,97 @@ Singleton {
     readonly property alias files: adapter.files
     readonly property alias editor: adapter.editor
 
+    // The file as it was last read, for telling which keys have been
+    // taken out of it since: those go back to their defaults
+    // (assets/shell.default.json), as a key that was never there has them.
+    // Quickshell's adapter only sets what the file holds
+    property var lastDoc: null
+    // how many changes of the file have been seen, and how many of them
+    // the read now under way (or the last one) began after
+    property int changes: 0
+    property int readAt: 0
+
+    // (an empty file is one being written in place: not a document)
+    function parsed(text: string): var {
+        try {
+            const doc = JSON.parse(text);
+            return doc !== null && typeof doc === "object" && !Array.isArray(doc) ? doc : null;
+        } catch (err) {
+            return null;
+        }
+    }
+
+    // every key of `was` that `now` has lost, under the adapter's object
+    // `at`, set to what `defaults` says
+    function restore(at: var, was: var, now: var, defaults: var): void {
+        for (const key of Object.keys(was)) {
+            if (defaults[key] === undefined || at[key] === undefined)
+                continue;
+            const section = at[key] instanceof JsonObject;
+            const here = now[key];
+            if (here === undefined) {
+                if (section)
+                    restore(at[key], was[key] ?? {}, {}, defaults[key]);
+                else
+                    at[key] = defaults[key];
+            } else if (section && was[key] !== null && typeof was[key] === "object" && here !== null && typeof here === "object") {
+                restore(at[key], was[key], here, defaults[key]);
+            }
+        }
+    }
+
+    function fileRead(text: string): void {
+        const doc = parsed(text);
+        // a file that isn't JSON (half written, say) changes nothing, and
+        // the adapter set nothing from it either
+        if (doc === null)
+            return;
+        if (lastDoc !== null) {
+            const defaults = parsed(defaultsFile.text());
+            if (defaults !== null)
+                restore(adapter, lastDoc, doc, defaults);
+        }
+        lastDoc = doc;
+    }
+
     FileView {
+        id: defaultsFile
+
+        path: Quickshell.shellDir + "/assets/shell.default.json"
+        blockLoading: true
+        printErrors: false
+    }
+
+    // a read asked for while one is under way is not begun (FileView), so
+    // a second save right after the first would be missed: the file is
+    // read a moment after its last change, and once more when it changed
+    // again during the read
+    Timer {
+        id: reread
+
+        interval: 30
+        onTriggered: {
+            root.readAt = root.changes;
+            file.reload();
+        }
+    }
+
+    FileView {
+        id: file
+
         path: root.path
         watchChanges: true
         blockLoading: true
         printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            root.changes++;
+            reread.restart();
+        }
+        onLoaded: {
+            root.fileRead(text());
+            if (root.changes !== root.readAt)
+                reread.restart();
+        }
         // read before anything asks: a load is otherwise finished a moment
         // after the shell starts, and whatever looks at a setting as it
         // comes up (the power-on sound's own file, what is muted) would
@@ -75,6 +160,8 @@ Singleton {
         onLoadFailed: err => {
             if (err !== FileViewError.FileNotFound)
                 console.warn("Config: couldn't read", root.path, "-", FileViewError.toString(err));
+            if (root.changes !== root.readAt)
+                reread.restart();
         }
 
         JsonAdapter {

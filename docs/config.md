@@ -8,7 +8,9 @@ another file.
 - **Every key is optional.** Anything you leave out keeps the default listed
   here, so a file holding only the keys you change is enough.
 - **Edits apply live.** The shell watches the file and reloads it when it
-  changes, with no restart.
+  changes, with no restart. A key taken out of the file goes back to its
+  default the same way. A file that isn't JSON (one half written, say)
+  changes nothing until it is whole again.
 - **Sections nest.** A key written `bar.clock.showSeconds` here goes in the
   file as `{ "bar": { "clock": { "showSeconds": false } } }`.
 - **Commands are lists.** Settings that run a program take the program and

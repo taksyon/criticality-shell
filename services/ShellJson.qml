@@ -126,7 +126,11 @@ Singleton {
         id: cfg
 
         path: Config.path
-        blockLoading: true
+        // every read waits for the file: putAll reads it again each time,
+        // and blockLoading alone waits only for the first read, so the
+        // text after a reload() was the one from before it and what
+        // anyone else had written since was lost
+        blockAllReads: true
         // written before put() returns, so a second put reads the first
         blockWrites: true
         printErrors: false

@@ -432,7 +432,6 @@ def check_side_live_round(rig):
         put_back(rig, saved)
 
 
-@known_bug("services/ShellJson.qml putAll writes bar.sideSizes from the shell.json of before an outside edit, which puts bar.side back")
 def check_side_live_plain_edit(rig):
     """A plain edit of bar.side in shell.json moves the bar and stays, and
     the shell keeps the size of the edge it left (bar.sideSizes)."""
@@ -453,7 +452,7 @@ def check_side_live_plain_edit(rig):
         bar = rig.read_config()["bar"]
         now = rig.probe("Config.bar.side")
         if bar["side"] == "left" and now == "left" and bar["sideSizes"] == dict(NEVER, left=BAR_WIDTH, right=BAR_WIDTH):
-            raise KnownBug(
+            raise AssertionError(
                 "the shell put bar.side back to left. Its own write of bar.sideSizes.left (services/ShellJson.qml putAll) "
                 "started from the shell.json of before the edit, so the edit was lost, and the move back was kept as sideSizes.right"
             )
