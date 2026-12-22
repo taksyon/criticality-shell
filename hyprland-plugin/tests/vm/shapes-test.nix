@@ -21,9 +21,9 @@
 #                 the store then; the log has every CHECK line). false
 #                 (default): the build succeeds whatever the checks say and
 #                 results.json in $out has them all.
-# sections        which parts of shapes-test.py run: "all" or a comma list
-#                 (selftest, load, outlines, redraw, frac, curves, polyround,
-#                 shadow, pass, life, darkroom, show).
+# sections        which sections run: "all" or a comma list (selftest, load,
+#                 outlines, redraw, frac, curves, polyround, shadow, pass,
+#                 life, darkroom, show, fadelife, hostile).
 # nonce           any string: a different one makes Nix run the suite again
 #                 on an unchanged tree.
 {
@@ -52,8 +52,9 @@ let
 
   # As a user's config: package.path to the config dir, criticality.lua's
   # setup() loads the plugin (so the config is read once before and once
-  # after the plugin is in), then shaped_rule for foot.
-  rigConfig = pkgs.writeText "rig.lua" ''
+  # after the plugin is in), then shaped_rule for foot. In two pieces: all
+  # of it but the plugin (rigBase), and the plugin's lines (rigPlugin).
+  rigBase = ''
     package.path = "/etc/hypr-crit/?.lua;" .. package.path
     hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "1.6" })
     hl.config({
@@ -74,6 +75,8 @@ let
     hl.curve("linear", { type = "bezier", points = { {0, 0}, {1, 1} } })
     hl.animation({ leaf = "border", enabled = true, speed = 10, bezier = "linear" })
     hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+  '';
+  rigPlugin = ''
 
     local crit = require("criticality")
     crit.setup({ autostart = false, plugin = "${pluginSo}" })
@@ -84,6 +87,25 @@ let
     hl.window_rule({ match = { title = "^(Glass [AB])$" }, float = true })
     crit.shaped_rule({ title = "^(Glass [AB])$" }, "rect")
   '';
+  rigConfig = pkgs.writeText "rig.lua" (rigBase + rigPlugin);
+  # the same Hyprland without the plugin: what Hyprland does by itself
+  # (start_hypr("/etc/rig-stock.lua", plugin=False))
+  stockConfig = pkgs.writeText "rig-stock.lua" (
+    rigBase
+    + ''
+
+      hl.window_rule({ match = { class = "^(foot|wev)$" }, float = true })
+    ''
+  );
+  # render:cm_enabled off before anything is drawn (Hyprland compiles its
+  # shaders once, at start)
+  noCmConfig = pkgs.writeText "rig-nocm.lua" (
+    ''
+      hl.config({ render = { cm_enabled = false } })
+    ''
+    + rigBase
+    + rigPlugin
+  );
 
   # the Lua side of the test: results written to files (eval prints only ok/error)
   shapeTestLua = pkgs.writeText "shapetest.lua" ''
@@ -205,6 +227,15 @@ let
     }
   '';
 
+  # the test script's parts: the helpers and crit_shape's sections, then a
+  # file a later section, then the order they run in and the end
+  scriptParts = [
+    "shapes-test.py"
+    "fadelife.py"
+    "hostile.py"
+    "main.py"
+  ];
+
   # pix.py and pix_selftest.py, importable by the test script
   pixDir = pkgs.runCommand "shapes-pix" { } ''
     mkdir -p $out
@@ -267,6 +298,8 @@ pkgs.testers.runNixOSTest {
       };
 
       environment.etc."rig.lua".source = rigConfig;
+      environment.etc."rig-stock.lua".source = stockConfig;
+      environment.etc."rig-nocm.lua".source = noCmConfig;
       environment.etc."hypr-crit/criticality.lua".source = critLua;
       environment.etc."hypr-crit/shapetest.lua".source = shapeTestLua;
       environment.etc."darkroom/shell.qml".source = darkroomQml;
@@ -291,13 +324,27 @@ pkgs.testers.runNixOSTest {
       };
       system.stateVersion = "24.11";
 
+      # Room for the core of a Hyprland that a case brings down on purpose
+      # (section hostile): systemd-coredump writes it whole before it reads
+      # the stack out of it, and on the default 1 GB disk that failed.
+      systemd.coredump.settings.Coredump = {
+        ProcessSizeMax = "6G";
+        ExternalSizeMax = "6G";
+        MaxUse = "6G";
+        KeepFree = "512M";
+      };
+
       virtualisation = {
         cores = 2;
         memorySize = 4096;
+        diskSize = 8192;
         qemu.options = [ "-vga none -device virtio-gpu-pci,xres=1920,yres=1200" ];
       };
     };
 
+  # One Python script out of the parts, in this order (a section's own
+  # file goes before main.py). PART notes where each begins, so that a
+  # traceback's line can be given as the file's.
   testScript = ''
     STRICT = ${if strict then "True" else "False"}
     SECTIONS = "${sections}"
@@ -306,6 +353,9 @@ pkgs.testers.runNixOSTest {
     NONCE = "${nonce}"
     import sys
     sys.path.insert(0, "${pixDir}")
+    PARTS = []
+    def PART(name):
+        PARTS.append((sys._getframe(1).f_lineno, name))
   ''
-  + builtins.readFile "${here}/shapes-test.py";
+  + lib.concatMapStrings (f: "PART(${builtins.toJSON f})\n" + builtins.readFile "${here}/${f}") scriptParts;
 }

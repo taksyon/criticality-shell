@@ -1,10 +1,14 @@
 # hyprland-plugin/tests/vm/shapes-test.py
-# The test script of shapes-test.nix, which sets STRICT, SECTIONS, PLUGIN,
-# SOURCE and NONCE above it and puts pix.py on the path. It drives a
+# The first part of the test script of shapes-test.nix, which sets STRICT,
+# SECTIONS, PLUGIN, SOURCE and NONCE above it, puts pix.py on the path and
+# joins the parts (this one, a file a later section, main.py). It drives a
 # Hyprland inside the test VM; `machine` is the NixOS test driver's.
+# Here: the helpers every section uses (down to "boot"), then crit_shape's
+# own sections. README.md has how a section is added.
 import base64
 import datetime as dt
 import json
+import re
 import shlex
 import time
 import traceback
@@ -17,7 +21,10 @@ import pix_selftest
 
 OUT = Path(machine.out_dir)
 RESULTS = []
-CRASHES = []
+CRASHES = []  # Hyprland died where nothing was meant to kill it
+PROVOKED = []  # it died of something a case did to it on purpose, and the case accounted for it
+INSTANCES = []  # every Hyprland started, by instance signature
+DEAD = set()  # the ones of them death() has reported
 SIG = None
 WANT = set(s.strip() for s in SECTIONS.split(","))
 _n = [0]
@@ -36,6 +43,16 @@ def rec(cid, ok, detail=""):
 
 def T(sec):
     return dt.timedelta(seconds=sec)
+
+
+def tb():
+    # the traceback of the exception being handled, each line of the joined
+    # script given as its file's too
+    def where(m):
+        n = int(m.group(1))
+        at = [(l, f) for l, f in PARTS if l < n]
+        return m.group(0) + (f" ({at[-1][1]}:{n - at[-1][0]})" if at else "")
+    return re.sub(r'File "<string>", line (\d+)', where, traceback.format_exc())
 
 
 def alice(cmd, check=True, timeout=60):
@@ -164,11 +181,69 @@ def hlog_since(n, pattern):
     return [l for l in out.splitlines() if l.strip()]
 
 
-def start_hypr():
+def plugin_errs(since=0):
+    # the plugin's own ERR and CRIT lines in this instance's log, from line `since` on
+    return [l[-260:] for l in hlog_since(since, r"ERR|CRIT") if "criticality-scram" in l or "crit_" in l]
+
+
+def plugin_errs_all():
+    # the same in the log of every Hyprland this run started
+    out = machine.execute("cat /tmp/hypr/*/hyprland.log 2>/dev/null | grep -a -E 'ERR|CRIT' | grep -a -E 'criticality-scram|crit_' || true")[1]
+    return [l for l in out.splitlines() if l.strip()]
+
+
+def hypr_pid():
+    return int(machine.succeed(f"head -n1 /tmp/hypr/{SIG}/hyprland.lock").strip())
+
+
+def frames():
+    # frames Hyprland has put on the screen since it started: one log line
+    # each (AQ_TRACE=1 in the VM)
+    out = machine.execute(f"grep -a -c 'drm: Committed a buffer' {hlog_path()}")[1].strip()
+    return int(out.splitlines()[-1]) if out else 0
+
+
+def cpu_ticks():
+    # Hyprland's CPU time so far, user and system, 100 a second
+    f = machine.succeed(f"cat /proc/{hypr_pid()}/stat").rsplit(")", 1)[1].split()
+    return int(f[11]) + int(f[12])
+
+
+def frames_in(sec):
+    # (frames, CPU ticks) of the next `sec` seconds
+    f0, c0 = frames(), cpu_ticks()
+    time.sleep(sec)
+    return frames() - f0, cpu_ticks() - c0
+
+
+def wait_idle(idle=2, limit=14.0):
+    # 1 s windows until one has no more than `idle` frames: the time the
+    # first such window began (None: never within `limit`), and every
+    # window's (frames, CPU ticks)
+    t0, hist = time.time(), []
+    while time.time() - t0 < limit:
+        ts = time.time() - t0
+        f, c = frames_in(1.0)
+        hist.append((f, c))
+        if f <= idle:
+            return ts, hist
+    return None, hist
+
+
+def coredumps():
+    # Hyprland's coredumps in the VM's journal so far
+    out = machine.execute("coredumpctl list --no-pager 2>/dev/null | grep -c Hyprland || true")[1].strip()
+    return int(out.splitlines()[-1]) if out else 0
+
+
+def start_hypr(config="/etc/rig.lua", plugin=True):
+    # config: /etc/rig.lua, or another of shapes-test.nix's (rig-stock.lua
+    # is the same without the plugin: plugin=False then, its API is not
+    # waited for)
     global SIG
     before = set(machine.succeed("ls /tmp/hypr 2>/dev/null || true").split())
     SIG = None
-    machine.execute("su - alice -c 'Hyprland --config /etc/rig.lua >>/tmp/hyprland.out 2>&1 &' >/dev/null 2>&1")
+    machine.execute(f"su - alice -c 'Hyprland --config {config} >>/tmp/hyprland.out 2>&1 &' >/dev/null 2>&1")
     end = time.time() + 60
     while time.time() < end:
         new = [d for d in machine.succeed("ls -t /tmp/hypr 2>/dev/null || true").split() if d not in before]
@@ -178,30 +253,125 @@ def start_hypr():
         time.sleep(0.5)
     if not SIG:
         raise Exception("Hyprland did not start")
+    INSTANCES.append(SIG)
     machine.wait_until_succeeds(f"su - alice -c 'HYPRLAND_INSTANCE_SIGNATURE={SIG} hyprctl -j monitors' | jq -e 'length > 0'", timeout=30)
-    # the plugin is loaded by the config; wait for its API
-    for _ in range(40):
-        if lua("assert(hl.plugin.shape.version() == 1)") == "ok":
-            break
-        time.sleep(0.25)
+    if plugin:
+        # the plugin is loaded by the config; wait for its API
+        for _ in range(40):
+            if lua("assert(hl.plugin.shape.version() == 1)") == "ok":
+                break
+            time.sleep(0.25)
     time.sleep(1.5)
-    log(f"Hyprland up, instance {SIG}")
+    log(f"Hyprland up with {config}, instance {SIG}")
+
+
+def stop_hypr():
+    # Hyprland told to exit, as a session ends: True when it went (its
+    # clients go with it)
+    pid = hypr_pid()
+    lua("hl.dispatch(hl.dsp.exit())")
+    for _ in range(60):
+        if machine.execute(f"kill -0 {pid} 2>/dev/null")[0] != 0:
+            time.sleep(1.0)
+            return True
+        time.sleep(0.5)
+    # it would not go: killed (no core from SIGKILL), and the caller told
+    machine.execute(f"kill -9 {pid}; sleep 2")
+    return False
+
+
+def death(where):
+    # None while Hyprland lives. Once it is dead, what the VM has on it:
+    # the frames of the stack systemd-coredump logged (the crashing thread's)
+    # and of Hyprland's own crash report, the signal, and whether any of
+    # those frames is in the plugin (None: no stack to be had). A death is
+    # given once. Nothing is recorded here: crash_check() counts it as a
+    # crash, provoked() as one a case meant to cause.
+    if not SIG or SIG in DEAD or alive():
+        return None
+    DEAD.add(SIG)
+    log(f"HYPRLAND DIED at {where}")
+    pid = hypr_pid()
+    for _ in range(120):  # the core is written before the process is gone
+        if machine.execute(f"kill -0 {pid} 2>/dev/null")[0] != 0:
+            break
+        time.sleep(0.5)
+    info = ""
+    for _ in range(90):  # and systemd-coredump reads the stack out of it after that
+        st, info = machine.execute(f"coredumpctl info --no-pager {pid} 2>&1 | grep -a -v 'without build-id' | head -n 600")
+        if "Signal:" in info:
+            break
+        time.sleep(1.0)
+    report = machine.execute(f"cat /tmp/hyprland/hyprlandCrashReport{pid}.txt 2>/dev/null")[1]
+    machine.execute(f"mkdir -p /tmp/crash; cp -r /tmp/hypr/{SIG} /tmp/crash/ 2>/dev/null; cp /tmp/hyprland/*rash* /tmp/crash/ 2>/dev/null; true")
+    print(machine.execute("coredumpctl list --no-pager 2>&1")[1])
+    print(info)
+    print(report[:12000])
+    core, on = [], False
+    for l in info.splitlines():  # the crashing thread's stack is the first one
+        if "Stack trace of thread" in l:
+            if on:
+                break
+            on = True
+        elif on and re.search(r"#\d+ ", l):
+            core.append(" ".join(l.split()))
+    rep, tail = [], []
+    if "Backtrace:" in report:
+        body = report.split("Backtrace:", 1)[1].split("Log tail:", 1)
+        rep = [" ".join(l.split()) for l in body[0].splitlines() if re.match(r"\s*#\d+ \|", l)]
+        if len(body) > 1:
+            tail = [l for l in body[1].splitlines() if l.strip() and "TRACE" not in l][-6:]
+    sig = re.search(r"Signal: *(\d+ *\(\w+\))", info) or re.search(r"received signal (\d+ *\(\w+\))", report)
+    stack = core + rep
+    return {
+        "where": where,
+        "pid": pid,
+        "signal": sig.group(1) if sig else None,
+        "core": core,
+        "report": rep,
+        "log_tail": tail,
+        "in_plugin": any("criticality-scram" in l for l in stack) if stack else None,
+        "info": "\n".join(info.splitlines()[:120]),
+    }
+
+
+def stack_text(ev, n=14):
+    # the evidence of death() as one line for a check's detail: the signal,
+    # then the stack's first frames with the addresses left out
+    if not ev:
+        return "alive"
+    short = lambda l: re.sub(r"0x[0-9a-f]+ ?", "", re.sub(r"/nix/store/[a-z0-9]{32}-", "", l))
+    fr = ev["core"] or ev["report"]
+    src = "systemd-coredump's stack" if ev["core"] else "Hyprland's crash report" if ev["report"] else "no stack to be had"
+    return (f"signal {ev['signal'] or '?'}; a frame of the plugin's on the crashing stack: {ev['in_plugin']}; {src}: " + " <- ".join(short(l) for l in fr[:n])
+            + (f" ... ({len(fr)} frames)" if len(fr) > n else "") + f"; the end of Hyprland's log: {[l[-160:] for l in ev['log_tail'][-3:]]}")
+
+
+def provoked(ev, why):
+    # a death a case brought about on purpose and has judged (ev from
+    # death()): counted apart from the crashes, and the end's coredump
+    # check expects its coredump
+    PROVOKED.append({"where": ev["where"], "why": why, "signal": ev["signal"], "stack": ev["core"] or ev["report"]})
+    log(f"provoked on purpose at {ev['where']}: {why}")
+
+
+def crashed(ev):
+    # a death that is a crash (ev from death()): in the summary's count
+    CRASHES.append({"where": ev["where"], "coredump": ev["info"], "report": ev["report"]})
+    rec(f"crash:{ev['where']}", False, "Hyprland died: " + stack_text(ev))
 
 
 def crash_check(where):
-    if alive():
+    ev = death(where)
+    if not ev:
         return False
-    log(f"HYPRLAND CRASHED at {where}")
-    info = machine.execute("coredumpctl list --no-pager; coredumpctl info --no-pager Hyprland 2>&1 | head -300")[1]
-    machine.execute(f"mkdir -p /tmp/crash; cp -r /tmp/hypr/{SIG} /tmp/crash/ 2>/dev/null; cp /tmp/hyprland/*rash* /tmp/crash/ 2>/dev/null; true")
-    print(info)
-    CRASHES.append({"where": where, "coredump": info[-6000:]})
-    rec(f"crash:{where}", False, "Hyprland died")
+    crashed(ev)
     return True
 
 
 def ensure_up(where):
-    if crash_check(where):
+    crash_check(where)
+    if not alive():
         start_hypr()
 
 
@@ -224,6 +394,23 @@ def spawn(cmd, cls, title=None):
 
 
 FOOT = "foot -e sh -c 'printf \"\\033[?25l\"; exec sleep 100000'"
+
+
+def close_all():
+    # every window closed, and a client that does not go killed: for a
+    # section that wants the screen to itself (the windows other sections
+    # keep in S are gone after it)
+    for c in clients():
+        dsp(f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
+    for _ in range(20):
+        if not clients():
+            break
+        time.sleep(0.25)
+    for c in clients():
+        machine.execute(f"kill -9 {c['pid']}")
+    machine.execute("pkill -f 'quickshell -p' || true")
+    time.sleep(1.0)
+    return len(clients())
 
 
 def wev(name):
@@ -2044,63 +2231,3 @@ def sec_show():
     time.sleep(1.0)
     dsp('hl.dsp.focus({ workspace = "1" })')
     time.sleep(0.5)
-
-
-def run(name, fn):
-    if "all" not in WANT and name not in WANT:
-        return
-    try:
-        fn()
-    except Exception as e:
-        tb = traceback.format_exc()
-        print(tb)
-        rec(f"{name}.exception", False, f"{e!r}")
-    ensure_up(f"after-{name}")
-
-
-log(f"the plugin and the suite are from the {SOURCE}; sections {SECTIONS!r}; strict {STRICT}; nonce {NONCE!r}")
-run("selftest", sec_selftest)
-run("load", sec_load)
-run("outlines", sec_outlines)
-run("redraw", sec_redraw)
-run("frac", sec_frac)
-run("curves", sec_curves)
-run("polyround", sec_polyround)
-run("shadow", sec_shadow)
-run("pass", sec_pass)
-run("life", sec_life)
-run("darkroom", sec_darkroom)
-run("show", sec_show)
-
-# ---------------------------------------------------------------- the end
-alive_end = alive()
-rec("end.hyprland-alive", alive_end, "")
-if alive_end:
-    rec("end.no-notifications-left", True, f"{notes()}")
-if alive_end:
-    # every ERR line of the plugin's in the whole log is one a bad spec was
-    # meant to give (section 4); nothing else of its is an error
-    mine = [l for l in hlog_since(0, r"ERR|CRIT") if "criticality-scram" in l or "crit_" in l]
-    meant = [l for l in mine if "the shape is empty" in l or "outside the window" in l]
-    rec("end.plugin-ERR-lines-only-the-bad-specs", len(mine) == len(meant), f"{len(mine)} plugin ERR/CRIT lines in the session's log, {len(meant)} from section 4's bad specs; others: {[l for l in mine if l not in meant][:4]}")
-print(machine.execute("coredumpctl list --no-pager 2>&1 | tail -5")[1])
-cores = machine.execute("coredumpctl list --no-pager 2>/dev/null | grep -c Hyprland || true")[1].strip()
-rec("end.no-coredumps", cores in ("", "0"), f"Hyprland coredumps: {cores}")
-machine.execute("mkdir -p /tmp/logs; cp -r /tmp/hypr /tmp/logs/ 2>/dev/null; cp /tmp/hyprland.out /tmp/*.log /tmp/logs/ 2>/dev/null; cp -r /tmp/crash /tmp/logs/ 2>/dev/null; cp -r /tmp/hyprland /tmp/logs/hyprland-cache 2>/dev/null; true")
-machine.execute("cd /tmp && tar czf /tmp/logs.tgz logs")
-machine.copy_from_machine("/tmp/logs.tgz")
-(OUT / "results.json").write_text(json.dumps({"source": SOURCE, "sections": SECTIONS, "results": RESULTS, "crashes": CRASHES}, indent=1))
-fails = [r for r in RESULTS if r["status"] == "FAIL"]
-counts = {}
-for r in RESULTS:
-    counts[r["status"]] = counts.get(r["status"], 0) + 1
-# what run.sh reads: the counts on the first line, then every check
-head = (f"criticality-shapes: {len(RESULTS)} checks: {counts.get('PASS', 0)} PASS, {counts.get('FAIL', 0)} FAIL, {counts.get('NOTE', 0)} NOTE, "
-        f"{counts.get('NOT TESTED', 0)} NOT TESTED; Hyprland crashes {len(CRASHES)}; sections {SECTIONS}; {SOURCE}")
-(OUT / "results-summary.txt").write_text(head + "\n" + "".join(f"{r['status']} {r['id']} {' '.join(str(r['detail']).split())}\n" for r in RESULTS))
-print(f"SUMMARY: {head}")
-for r in fails:
-    print(f"  FAIL {r['id']}: {r['detail'][:300]}")
-machine.shutdown()
-if STRICT and fails:
-    raise Exception(f"{len(fails)} checks failed: {[r['id'] for r in fails]}")
