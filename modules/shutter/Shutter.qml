@@ -50,9 +50,10 @@ Scope {
     function arm(purpose: string, auto: string): void {
         if (armed)
             return;
-        // a new shot replaces the one being previewed (and the preview
-        // mustn't be in the frozen copy)
-        preview.close();
+        // A preview on show stays, and is in the frozen copy like any
+        // window, so it can be photographed itself. A shot that opens the
+        // preview takes its place then (Preview.open closes the old one);
+        // one for the clipboard or for text leaves it as it is.
         root.purpose = purpose;
         root.auto = auto;
         grabbed = flashed = false;

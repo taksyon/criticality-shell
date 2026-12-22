@@ -3764,6 +3764,9 @@ the preview stays open, its key lit while the shot as it stands is the one
 that went. Enter copies and closes, Esc closes. The preview is a window like the
 shell's others: it floats, centred, on the workspace the shot was taken on
 and stays there when you switch away; your close-window key closes it too.
+It stays up while another shot is taken, and can be in that shot: a shot for
+the clipboard or for text leaves it as it is, one that opens the preview
+takes its place.
 With the shell's Hyprland plugin the window is the shape of its plate and
 trays ([Window shapes](#window-shapes)): with "pointer passes through" on,
 the clear room round them is clear for the pointer too.
