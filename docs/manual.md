@@ -1451,6 +1451,20 @@ into its corner, tap or stroke from there on a touchscreen, or use
 give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
 
+What you type puts the best answers first, and Enter starts the first:
+a key whose name is what you typed, then names that start with it, then
+names with a word that starts with it, then initials (`sl` finds SHIFT
+LOG), and last the other names a key goes by (`net` puts NETWORK before
+EFFLUENT, which also answers to "network"). The keys found stand at the
+top of the plate, which keeps its height while you type, so the line
+you type in stays where it is.
+
+The picked key is lit: its face takes its lamp's colour and stands out
+from every other key by its lightness, not its hue alone, with a dark or
+light legend, whichever reads. The
+pointer over a key only lifts its face a little and leaves its lamp
+dark, so the lit key is always the one Enter starts.
+
 The same keys are the launcher's APPARATUS tab too.
 
 

@@ -420,6 +420,35 @@ Singleton {
         return Qt.rgba(c.r, c.g, c.b, 0.16);
     }
 
+    // a key lit by its lamp: the plate taken half way to `c`, so the pick
+    // stands out from the other keys by its lightness and not by its hue
+    // alone (a dim tint of grey or blue is all but invisible), with the
+    // ink that reads on it. A face that stands less than 2:1 from the
+    // plate, or that no ink reads on 4.5:1, is taken toward the scheme's
+    // text or away from it, whichever gets there sooner, keeping as much
+    // of the lamp's hue as it can.
+    function lampLit(c: color): color {
+        const face = mix(surfaceContainer, c, 0.5);
+        const away = inkOn(text);
+        const ok = f => contrast(f, surfaceContainer) >= 2 && contrast(f, inkOn(f)) >= 4.5;
+        for (let t = 0; t < 1; t += 0.1) {
+            const toward = mix(face, text, t);
+            if (ok(toward))
+                return toward;
+            const off = mix(face, away, t);
+            if (ok(off))
+                return off;
+        }
+        return text;
+    }
+    function lampInk(c: color): color {
+        return inkOn(lampLit(c));
+    }
+    // the scheme's darkest or lightest colour, whichever reads on `face`
+    function inkOn(face: color): color {
+        return [crust, base, bright, text].reduce((a, b) => contrast(face, b) > contrast(face, a) ? b : a);
+    }
+
     function parse(text: string): var {
         const out = {};
         const hex = v => {

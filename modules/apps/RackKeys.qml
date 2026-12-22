@@ -33,8 +33,14 @@ Item {
 
     signal launched(string key)
 
+    // the height of every key that can stand, however few a search finds:
+    // the rack's plate keeps it, so the search line doesn't move under the
+    // eye at each letter typed (the keys found stand at the top)
+    readonly property int fullRows: Math.ceil(rack.available.length / columns)
+    readonly property real fullHeight: fullRows > 0 ? tileHeight * fullRows + Tokens.s(8) * (fullRows - 1) : none.implicitHeight
+
     implicitWidth: gridWidth
-    implicitHeight: shown.length > 0 ? grid.height : none.implicitHeight
+    implicitHeight: Math.max(fullHeight, shown.length > 0 ? grid.height : none.implicitHeight)
 
     onShownChanged: current = Math.max(0, Math.min(current, shown.length - 1))
 
@@ -109,6 +115,15 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool picked: root.showPick && index === root.current
+                    // the pointer over it: a neutral lift (the lamp is the
+                    // pick's alone, the one Enter starts)
+                    readonly property bool hovered: mouse.containsMouse && !picked
+                    // the picked key's face, and the ink that reads on it
+                    // (worked out for the pick alone; pressed, it darkens a
+                    // little and its ink follows)
+                    readonly property color lit: picked ? Colours.lampLit(modelData.lamp) : Colours.plateRaised
+                    readonly property color face: picked && mouse.pressed ? Colours.mix(lit, Colours.crust, 0.2) : lit
+                    readonly property color ink: picked ? Colours.inkOn(face) : Colours.text
                     readonly property real skirt: Tokens.s(3)
                     readonly property real cut: Tokens.s(8)
 
@@ -147,8 +162,11 @@ Item {
                             anchors.fill: parent
                             tl: tile.cut
                             br: tile.cut
-                            color: mouse.pressed ? Colours.surface0 : tile.picked ? Colours.lampFill(tile.modelData.lamp) : Colours.plateRaised
-                            borderColor: tile.picked ? tile.modelData.lamp : mouse.containsMouse ? Colours.edgeStrong : Colours.edge
+                            // the pick lit by its lamp, standing out from
+                            // every other key; the pointer only lifts a key
+                            // a little (as see-through as the rest)
+                            color: tile.picked ? tile.face : mouse.pressed ? Colours.surface0 : tile.hovered ? Colours.alpha(Colours.mix(Colours.surfaceContainer, Colours.text, 0.08), Colours.plateRaised.a) : Colours.plateRaised
+                            borderColor: tile.picked ? tile.modelData.lamp : tile.hovered ? Colours.edgeStrong : Colours.edge
                         }
 
                         // the lamp strip over the legend
@@ -157,7 +175,8 @@ Item {
                             y: Tokens.s(5)
                             width: parent.width - tile.cut * 2 - Tokens.s(8)
                             height: 2
-                            color: tile.picked || mouse.containsMouse ? tile.modelData.lamp : Colours.surface1
+                            // lit for the pick only; dark otherwise
+                            color: tile.picked ? tile.ink : Colours.alpha(Colours.edge, 0.35)
                         }
 
                         Column {
@@ -170,7 +189,7 @@ Item {
                                 text: tile.modelData.icon
                                 size: 24
                                 fill: tile.picked ? 1 : 0
-                                color: tile.picked ? Qt.lighter(tile.modelData.lamp, 1.15) : mouse.containsMouse ? Colours.bright : Colours.text
+                                color: tile.picked ? tile.ink : tile.hovered ? Colours.bright : Colours.text
                             }
                             Txt {
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -181,7 +200,7 @@ Item {
                                 label: true
                                 font.pixelSize: Tokens.font.tiny
                                 font.weight: Font.Bold
-                                color: tile.picked ? Qt.lighter(tile.modelData.lamp, 1.2) : mouse.containsMouse ? Colours.bright : Colours.label
+                                color: tile.picked ? tile.ink : tile.hovered ? Colours.bright : Colours.label
                             }
                         }
                     }

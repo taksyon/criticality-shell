@@ -1231,7 +1231,7 @@ Item {
                         anchors.right: lockKey.left
                         anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.commanding ? deck.tally : root.racking ? root.rack.apps.filter(a => a.on && !root.rack.omit.includes(a.key)).length + " UNITS" : Apps.entries.length + " PROGRAMS"
+                        text: root.commanding ? deck.tally : root.racking ? root.rack.available.length + " UNITS" : Apps.entries.length + " PROGRAMS"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny

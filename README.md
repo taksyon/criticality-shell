@@ -187,7 +187,7 @@ one out.
   of an unmarked hot corner away from the bar.
   ([manual](docs/manual.md#control-panel))
 - **Apparatus rack** (Super+A): a key for every app in the shell, with
-  search and arrow-key navigation, out of the other hot corner; also the
+  ranked search and arrow-key navigation, out of the other hot corner; also the
   launcher's APPARATUS tab.
   ([manual](docs/manual.md#apparatus-rack))
 - **Launch control (launcher)**: apps ranked by use, sums, unit and currency
