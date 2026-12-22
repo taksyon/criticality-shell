@@ -129,8 +129,13 @@ class Bench:
                 p.kill()
             p.wait(10)
             for pipe in (p.stdin, p.stdout, p.stderr):
-                if pipe:
-                    pipe.close()
+                # (a pipe with something unwritten to a relay that is gone
+                # must not keep the rest of this from running)
+                try:
+                    if pipe:
+                        pipe.close()
+                except OSError:
+                    pass
         # (only what carries this scratch XDG_RUNTIME_DIR)
         for sig in (signal.SIGTERM, signal.SIGKILL):
             for pid in self.left():
@@ -827,7 +832,10 @@ def check_jobs_listed_and_stopped_over_ipc(rig):
         finally:
             p.kill()
             p.wait(10)
-            p.stdin.close()
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
         stray = meta(rig, "chat")
         listed = rig.wait_for(lambda: len(rig.ipc("assistant", "jobs").strip().splitlines()) == 2 and rig.ipc("assistant", "jobs").strip().splitlines(), 5, what="both jobs listed")
         mine = [l for l in listed if l.startswith("code-" + own["id"])]
