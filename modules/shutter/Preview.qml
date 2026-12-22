@@ -1172,7 +1172,14 @@ Scope {
                         onPickEnded: root.tool = root.lastTool
 
                         Component.onCompleted: root.desk = retouch
-                        Component.onDestruction: root.desk = null
+                        // (only if it is still this one: when a new shot
+                        // takes an open preview's place, the old window
+                        // goes after the new one has come, and would leave
+                        // the new desk unknown: no typing, no undo)
+                        Component.onDestruction: {
+                            if (root.desk === retouch)
+                                root.desk = null;
+                        }
                     }
                     Rectangle {
                         anchors.fill: parent
