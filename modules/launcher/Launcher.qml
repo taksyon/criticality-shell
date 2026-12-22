@@ -204,6 +204,7 @@ Item {
         coast.stop();
         vimReset();
         keys.current = 0;
+        keyed = false;
         search.text = "";
         refresh();
         pointerAt = null;
@@ -219,6 +220,12 @@ Item {
     // lit by the pointer only while the pointer is there. -1: the lit row
     // is the keys' own.
     property int keyRow: -1
+    // The picked row is marked only while it is somebody's: the pointer is
+    // on the plate, or something was typed, or the keys moved it. A plate
+    // just opened with the pointer elsewhere marks nothing (Enter still
+    // takes the first row).
+    property bool keyed: false
+    readonly property bool marked: plateHover.hovered || keyed || search.text.length > 0
 
     function pointerLeft(): void {
         if (keyRow < 0)
@@ -451,6 +458,7 @@ Item {
     }
 
     function move(by: int): void {
+        keyed = true;
         if (commanding) {
             deck.move(0, by);
             return;
@@ -492,6 +500,7 @@ Item {
         return commanding ? deck.count : racking ? rack.shown.length : results.length;
     }
     function setRow(i: int): void {
+        keyed = true;
         const r = Math.max(0, Math.min(rows() - 1, i));
         if (racking)
             keys.current = r;
@@ -1323,8 +1332,10 @@ Item {
                                 root.close();
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 root.launch(list.currentIndex, root.how(event.modifiers));
-                            else if (root.commanding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
+                            else if (root.commanding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
+                                root.keyed = true;
                                 deck.move(event.key === Qt.Key_Tab ? 1 : -1, 0);
+                            }
                             // across the keys: Tab, and the arrows off the
                             // ends of the line
                             else if (root.racking && (event.key === Qt.Key_Tab || (event.key === Qt.Key_Right && search.cursorPosition === search.text.length) || (ctrl && event.key === Qt.Key_L)))
@@ -1399,6 +1410,7 @@ Item {
                         visible: root.commanding
                         query: root.commanding ? search.text : ""
                         active: root.isOpen
+                        marked: root.marked
                         rowHeight: root.rowHeight
                         onComplete: t => {
                             search.text = t;
@@ -1455,7 +1467,7 @@ Item {
                         height: parent.height
                         rack: root.rack
                         columns: fit(parent.width)
-                        showPick: !root.vimNormal || root.vimInList
+                        showPick: root.marked && (!root.vimNormal || root.vimInList)
                         onLaunched: key => root.launchRack(key)
                     }
 
@@ -1507,7 +1519,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         readonly property int at: root.commanding ? (deck.count > 0 ? deck.currentIndex : -1) : root.racking ? (root.rack.shown.length > 0 ? keys.current : -1) : list.currentIndex
                         text: (root.commanding ? "SLOT " : root.racking ? "UNIT " : "ROUTE ") + (at + 1).toString().padStart(2, "0")
-                        visible: at >= 0
+                        visible: at >= 0 && root.marked
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -1522,7 +1534,7 @@ Item {
 
         required property var modelData
         required property int index
-        readonly property bool current: ListView.isCurrentItem
+        readonly property bool current: ListView.isCurrentItem && root.marked
         readonly property string kind: modelData?.kind ?? ""
         readonly property DesktopEntry entry: kind === "app" ? modelData.entry : null
         // a theme icon: the app's, or the window's app's

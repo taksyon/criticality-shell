@@ -184,8 +184,13 @@ Singleton {
             const p = PowerProfiles.profile;
             if (p === PowerProfile.PowerSaver)
                 Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1);
-            else if (p === PowerProfile.Performance)
+            else if (p === PowerProfile.Performance) {
+                // peaking has a sound of its own, the ram, in place of the
+                // warning toast's note (unless the charger's is sounding)
+                if (Config.toasts.enabled && Date.now() >= Sounds.toastQuietUntil)
+                    Sounds.over("ram");
                 Toasts.show("Power mode", "Peaking · boost", "bolt", "warn", -1);
+            }
             else
                 Toasts.show("Power mode", "Load follow · balanced", "balance", "info", -1);
         }

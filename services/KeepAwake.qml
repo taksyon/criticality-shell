@@ -23,7 +23,12 @@ Singleton {
     function set(m: int): void {
         minutes = m;
         until = m > 0 ? Date.now() + m * 60000 : 0;
-        expiry.restart();
+        // only a number of minutes runs out: restarted for -1 (until off)
+        // the timer ran once and put it off again a second later
+        if (m > 0)
+            expiry.restart();
+        else
+            expiry.stop();
     }
 
     function label(m: int): string {
@@ -43,12 +48,13 @@ Singleton {
     Timer {
         id: expiry
 
-        running: root.minutes > 0
         interval: Math.max(1000, root.until - Date.now())
-        onTriggered: if (Date.now() >= root.until - 500)
-            root.set(0)
+        onTriggered: if (root.minutes <= 0)
+            return;
+        else if (Date.now() >= root.until - 500)
+            root.set(0);
         else
-            restart()
+            restart();
     }
 
     IpcHandler {

@@ -712,6 +712,68 @@ def check_alarm_window(rig):
     assert rig.probe("Alarms.tiles.filter(t => t.latched).map(t => t.key)") == []
 
 
+def check_launcher_mark(rig):
+    """A launcher opened with the pointer elsewhere marks no row until
+    something is typed or the keys move it; the pointer on the plate marks."""
+    mark = "root.panel('launcher', '').marked"
+    try:
+        rig.move(*REST)
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        assert rig.probe(mark) is False
+        # the pointer on the plate: the row is marked, and not once it has left
+        rig.move(*LAUNCHER_LINE)
+        rig.wait_probe(mark, True)
+        rig.move(*REST)
+        rig.wait_probe(mark, False)
+        # an arrow key marks it, and it stays marked
+        rig.click(*LAUNCHER_LINE)
+        rig.key("Down")
+        rig.move(*REST)
+        rig.settle(0.3)
+        assert rig.probe(mark) is True
+        # opened again, nothing is marked; typing marks
+        _launcher_away(rig)
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        assert rig.probe(mark) is False
+        rig.click(*LAUNCHER_LINE)
+        rig.type("a")
+        rig.move(*REST)
+        rig.wait_probe(mark, True)
+    finally:
+        _launcher_away(rig)
+
+
+def check_keep_awake_until_off(rig):
+    """keepAwake -1 (until off) stays on: it used to go off a second later."""
+    try:
+        rig.ipc("keepAwake", "set", "-1")
+        rig.wait_probe("KeepAwake.minutes", -1)
+        rig.settle(2.5)
+        assert rig.probe("KeepAwake.minutes") == -1
+        rig.ipc("keepAwake", "set", "1")
+        rig.settle(1.5)
+        assert rig.probe("KeepAwake.minutes") == 1
+    finally:
+        rig.ipc("keepAwake", "off")
+    rig.wait_probe("KeepAwake.minutes", 0)
+
+
+def check_editor_zoom(rig):
+    """The editor's zoom steps the code's size, stops at its ends and goes back."""
+    base = rig.probe("Config.editor.fontSize")
+    try:
+        assert rig.probe("(Procedures.zoomBy(1), Procedures.zoomBy(1), Procedures.zoom)") == 2
+        assert rig.probe("(Procedures.zoomBy(-1), Procedures.zoom)") == 1
+        assert rig.probe("(Procedures.zoomBy(-100), Procedures.zoom)") == 6 - base
+        assert rig.probe("(Procedures.zoomBy(100), Procedures.zoom)") == 48 - base
+    finally:
+        assert rig.probe("(Procedures.zoomBy(0), Procedures.zoom)") == 0
+
+
 def check_quiet_log(rig):
     """After all of the above the shell's output has no error lines."""
     assert os.path.isfile(os.path.join(REPO, "tools", "fake-hyprland.py"))

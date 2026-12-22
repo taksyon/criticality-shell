@@ -62,8 +62,9 @@ Item {
             buffer.write();
         }
     }
-    // the code's size: editor.fontSize at the text size
-    readonly property int codePx: Math.max(6, Math.round(Config.editor.fontSize * Tokens.font.scale))
+    // the code's size: editor.fontSize, zoomed (Procedures.zoom), at the
+    // text size
+    readonly property int codePx: Math.max(6, Math.round((Config.editor.fontSize + Procedures.zoom) * Tokens.font.scale))
     readonly property real charWidth: fm.advanceWidth(" ")
     // (:set wrap and :set number, with the vim keys, hold for the session)
     readonly property bool wrap: pane.options.wrap ?? Config.editor.wrap

@@ -48,6 +48,13 @@ Singleton {
     property Item windowSeat: null
     // the editor itself, once it is made (EditorDepot)
     property Item pane: null
+    // the code zoomed in or out, in px on editor.fontSize (Ctrl+= and
+    // Ctrl+-, Ctrl+0 back): every pane's, until the shell restarts
+    property int zoom: 0
+    function zoomBy(step: int): void {
+        const base = Config.editor.fontSize;
+        zoom = step === 0 ? 0 : Math.max(6, Math.min(48, base + zoom + step)) - base;
+    }
     // the project folder: the tree's root and where the vty starts
     property string root: ""
     // the root was picked (a folder opened, the tree's UP), not found from

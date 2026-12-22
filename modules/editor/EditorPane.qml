@@ -1234,6 +1234,12 @@ FocusScope {
                 format(buffer);
             else if (k === Qt.Key_M && shift)
                 faultsShown = !faultsShown;
+            else if (k === Qt.Key_Equal || k === Qt.Key_Plus)
+                Procedures.zoomBy(1);
+            else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
+                Procedures.zoomBy(-1);
+            else if (k === Qt.Key_0 && !shift)
+                Procedures.zoomBy(0);
             else
                 return false;
         } else if (k === Qt.Key_F3 && !ctrl && !alt)

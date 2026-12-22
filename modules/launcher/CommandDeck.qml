@@ -403,6 +403,8 @@ Item {
     }
     readonly property int count: results.length
     property int currentIndex: 0
+    // false: the picked row is not marked (the launcher's `marked`)
+    property bool marked: true
 
     readonly property string title: picking ? "COLOUR SELECTOR" : view === "wallpaper" ? "WALLPAPER BANK" : view === "scheme" ? "COLOUR SCHEMES" : view === "nix" ? "PACKAGE CATALOGUE" : view === "pass" ? "KEY CABINET" + (Vault.managerName ? " · " + Vault.managerName : "") : view === "log" ? "SHIFT LOG" : view === "wo" ? "WORK ORDERS" : "COMMAND LINE"
     readonly property string tally: picking ? (chooser?.hex.toUpperCase() ?? "") : view === "wallpaper" ? (Wallpapers.scanning && count === 0 ? "SCANNING…" : count + (count === 1 ? " PLATE" : " PLATES")) : view === "scheme" ? count + (count === 1 ? " SCHEME" : " SCHEMES") : view === "nix" ? (NixStore.searching ? "SEARCHING…" : count + (count === 1 ? " PACKAGE" : " PACKAGES")) : view === "pass" ? (Vault.loading ? "READING…" : count + (count === 1 ? " KEY" : " KEYS")) : view === "wo" && woSearch !== null ? (results.length > 0 && results[0].order ? count + (count === 1 ? " ORDER" : " ORDERS") : "0 ORDERS") : count + (count === 1 ? " COMMAND" : " COMMANDS")
@@ -529,7 +531,7 @@ Item {
 
             required property var modelData
             required property int index
-            readonly property bool current: index === root.currentIndex
+            readonly property bool current: root.marked && index === root.currentIndex
             readonly property bool isScheme: root.view === "scheme"
             readonly property bool isPackage: root.view === "nix"
             readonly property bool isKey: root.view === "pass"
@@ -657,7 +659,7 @@ Item {
 
             required property string modelData
             required property int index
-            readonly property bool current: index === root.currentIndex
+            readonly property bool current: root.marked && index === root.currentIndex
             readonly property bool flat: root.isFlat(modelData)
             // the way into the colour selector
             readonly property bool pick: modelData === "pick"

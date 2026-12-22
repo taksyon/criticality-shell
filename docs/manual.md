@@ -1100,7 +1100,8 @@ passes such a change on to the daemon (`battery.followPlatformProfile`), so
 the key and the panel set the same thing, and a toast names the mode
 whenever it changes (`toasts.powerProfile`). When it changes because the
 charger went in or out (TLP switches it), that toast sounds the charger's
-sound instead of its own. The panel lights the mode as
+sound instead of its own. Peaking otherwise sounds a ram driven home
+(`ram`), not the warning toast's note. The panel lights the mode as
 soon as it is asked for. The daemon gets three tries to take it: after
 that the panel goes back to the mode the daemon has, a toast says so, and
 if it was the key's change the annunciator lights LOAD DISPATCH MISMATCH
@@ -2642,6 +2643,7 @@ few below that work from anywhere.
 | Ctrl+W | Close the tab (asks first when it has unsaved edits: SAVE, CANCEL, or hold DISCARD) |
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDn / Ctrl+PgUp | The next / previous tab |
 | Ctrl+B | The tree out or away |
+| Ctrl+= / Ctrl+- / Ctrl+0 | The code a size larger / smaller / back to `editor.fontSize`. Every tab and pane follows, until the shell restarts; the setting itself is not changed |
 | Ctrl+F / Ctrl+H | Find / replace (a selection fills it in); Aa, `.*` and `\b` for case, regular expressions and whole words |
 | F3 / Shift+F3, Enter / Shift+Enter in the find field | The next / previous match |
 | Ctrl+G | Go to a line |
@@ -3572,6 +3574,12 @@ first, and the apps you launch most come first among equals. With nothing
 typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
+
+A row is marked only while it is yours: the pointer is on the plate (the
+row under a moving pointer is the picked one, and the keys' row is picked
+again when the pointer leaves), or you have typed something or moved with
+the keys. Opened with the pointer elsewhere and nothing typed, no row is
+marked; Enter still launches the first one.
 
 The tabs in its header, PROGRAMS and APPARATUS, change what the line
 searches (Ctrl+Tab, or a click on one). APPARATUS shows the
