@@ -1780,6 +1780,10 @@ ringing.
   all. Enter on one brings the log up with that card in view and lit for
   a few seconds. Nothing is ever hung from a search, whatever Enter is
   pressed on. `shiftlog search <words>` prints the same list with ids.
+  On the log itself, the magnifying glass beside the order entry opens a
+  search line: the rack then holds only the cards, hanging or cleared,
+  that have every word typed, and says how many it found. The key again,
+  or Escape in the line, puts the search away.
 
   A work order carries pictures. **PASTE SHOT** on a card puts the
   clipboard's picture on it (a screenshot just copied, or a picture file
@@ -3014,14 +3018,22 @@ The rest, with no number keys:
 - **Archive**: your screenshots and recordings, newest first: open, copy
   the path, delete to the trash (pressed twice); TRIM takes a recording to
   the trimmer.
+- **Checksum**: the MD5, SHA-1, SHA-256 and SHA-512 sums of a text you
+  type or paste, or of a file (FILE, then its path, or drop the file on
+  the window), each with a COPY key. Paste the sum it should have on the
+  EXPECT line and the window says which one it matches, or NO MATCH (case,
+  spaces and a file name after the sum don't count). Needs `md5sum` and
+  the `sha*sum` tools (coreutils).
 - **Trim**: the [trimmer](#trimmer), on its list of your videos.
 
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
 `stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`,
-`trim`),
-`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|trim|close>`,
-or as a [launcher command](#launcher).
+`hash`, `trim`),
+`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|close>`,
+or as a [launcher command](#launcher). `instruments hashfile <path>` opens
+the checksum window on a file, `instruments hashtext <text>` on a text,
+and `instruments sums` prints what it worked out.
 
 The clipboard history (`criticality:clipboard`, Super+V, or `ipc call tools
 clipboard`) lists what `cliphist` has kept, newest first, with the one under
@@ -3601,6 +3613,11 @@ edits work (`h l w b e 0 $`, `x D C dd cw`, `u`, counts). `i`, `a`, `I` or
 fresh search and `:` a command. Enter launches in either mode. Down in a
 command's results, `h` and `l` step left and right through the wallpapers,
 and in the lists of commands and schemes `l` chooses the row, as Enter does.
+
+With the shell's own Hyprland Lua (`criticality.lua`), a tap of Super opens
+it, and only a tap: Super held longer than 400 ms (`tap_ms` on the module,
+set before `setup()`), as for a touchpad gesture bound with Super, is let
+go without the launcher.
 
 Open it with the global shortcut `criticality:launcher`,
 `crit-shell ipc call launcher toggle`, or from the lit slot in the

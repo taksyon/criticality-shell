@@ -967,6 +967,16 @@ Item {
                         width: rows.width
                         height: role === "tool" ? toolRow.height : role === "note" ? noteRow.height : role === "claude" ? reply.y + reply.height : said.y + said.height
 
+                        // what you said stands out a little from the replies:
+                        // a faint wash of its own colour behind it
+                        Rectangle {
+                            objectName: "youTint"
+                            visible: row.role === "you"
+                            anchors.fill: parent
+                            anchors.topMargin: -Tokens.s(3)
+                            anchors.bottomMargin: -Tokens.s(3)
+                            color: Colours.alpha(Colours.coolant, 0.08)
+                        }
                         // ---- you, and Claude ----
                         Rectangle {
                             visible: row.role === "you" || row.role === "claude"

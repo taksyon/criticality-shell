@@ -255,7 +255,11 @@ COMMANDS
     editor unsaved              paths with unsaved edits, one per line
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments <name>          qrread, qrmake, ruler, magnifier, archive,
-                                trim (the tool rack's later rows), or close
+                                hash, trim (the tool rack's later rows),
+                                or close
+    instruments hashfile <path> the checksum window, on that file
+    instruments hashtext <text> the same, on a text; `instruments sums`
+                                prints the sums worked out
     instruments trimfile <path> the trimmer, on that video
     alarm add <HH:MM> <days> <label>
                                 a wake alarm (days: mon-fri, sat,sun,

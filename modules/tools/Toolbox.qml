@@ -30,7 +30,8 @@ import qs.components
 //     RULER        pixels between two points, logical and physical
 //     MAGNIFIER    a lens over a still of the screen
 //     ARCHIVE      the screenshots and recordings saved
-// (those five: Instruments.qml and the windows beside it; no number key)
+//     CHECKSUM     MD5 and SHA sums of a text or a file
+// (those six: Instruments.qml and the windows beside it; no number key)
 //
 // Click a key, press its number (0 for the tenth), or pick one with the
 // arrows and Enter;
@@ -214,6 +215,13 @@ Item {
             lamp: Colours.accent
         },
         {
+            key: "hash",
+            icon: "fingerprint",
+            name: "CHECKSUM",
+            detail: "MD5 · SHA · COMPARE",
+            lamp: Colours.coolant
+        },
+        {
             key: "trim",
             icon: "content_cut",
             name: "TRIM",
@@ -345,6 +353,10 @@ Item {
         case "archive":
             close();
             Instruments.archiveOpen = true;
+            return;
+        case "hash":
+            close();
+            Instruments.hashOpen = true;
             return;
         case "trim":
             close();

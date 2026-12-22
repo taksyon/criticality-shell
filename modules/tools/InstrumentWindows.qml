@@ -38,6 +38,12 @@ Scope {
     }
 
     LazyLoader {
+        active: Instruments.hashOpen
+
+        HashWindow {}
+    }
+
+    LazyLoader {
         active: Instruments.trimOpen
 
         TrimWindow {}

@@ -51,7 +51,26 @@ Item {
     readonly property var notes: ShiftLog.entries(ShiftLog.page)
     readonly property var cards: {
         ShiftLog.orders;
-        return ShiftLog.sortedOrders();
+        const all = ShiftLog.sortedOrders();
+        const want = searching ? words.toLowerCase().split(/\s+/).filter(w => w !== "") : [];
+        return want.length === 0 ? all : all.filter(o => {
+            const hay = (o.title + "\n" + (o.description ?? "")).toLowerCase();
+            return want.every(w => hay.includes(w));
+        });
+    }
+    // the orders' search (the magnifying glass beside the entry): the rack
+    // holds only the cards, hanging or cleared, whose title or description
+    // has every word typed
+    property bool searching: false
+    property string words: ""
+    function search(on: bool): void {
+        searching = on;
+        words = "";
+        finder.text = "";
+        if (on)
+            finder.forceActiveFocus();
+        else
+            order.forceActiveFocus();
     }
     // the note being changed, by id
     property string editing: ""
@@ -556,12 +575,36 @@ Item {
                 font.pixelSize: Tokens.font.tiny
                 font.letterSpacing: Tokens.font.tracking
             }
+            Txt {
+                anchors.right: parent.right
+                visible: win.searching && win.words.trim() !== ""
+                text: win.cards.length + " FOUND"
+                label: true
+                color: Colours.coolant
+                font.pixelSize: Tokens.font.tiny
+                font.letterSpacing: Tokens.font.tracking
+            }
+            SetButton {
+                id: searchKey
+
+                objectName: "orderSearch"
+                anchors.right: parent.right
+                y: order.y
+                width: Tokens.t(34)
+                glyph: win.searching ? "search_off" : "search"
+                tone: Colours.coolant
+                tip: win.searching ? "Put the search away" : "Search the work orders"
+                onClicked: {
+                    win.search(!win.searching);
+                    Sounds.play("tick");
+                }
+            }
             SetField {
                 id: order
 
                 objectName: "orderEntry"
                 y: woTitle.height + Tokens.t(6)
-                width: parent.width
+                width: parent.width - searchKey.width - Tokens.t(6)
                 scratch: true
                 hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
                 onAccepted: {
@@ -602,6 +645,23 @@ Item {
                 y: prios.y + prios.height + Tokens.t(8)
                 width: parent.width
                 spacing: Tokens.t(6)
+
+                SetField {
+                    id: finder
+
+                    objectName: "orderFind"
+                    visible: win.searching
+                    width: parent.width
+                    scratch: true
+                    hint: "Search the orders: words of a title or description"
+                    onTextChanged: win.words = text
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Escape) {
+                            win.search(false);
+                            event.accepted = true;
+                        }
+                    }
+                }
 
                 Item {
                     visible: ShiftLog.offered !== ""
@@ -707,7 +767,7 @@ Item {
                 x: (rack.width - width) / 2
                 y: rack.y + Tokens.t(24)
                 visible: win.cards.length === 0
-                text: "NO WORK ORDERS"
+                text: win.searching && win.words.trim() !== "" ? "NONE FOUND" : "NO WORK ORDERS"
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.small

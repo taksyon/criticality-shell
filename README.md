@@ -312,8 +312,9 @@ one out.
 
 - **Tool rack** (Super+G): screenshot, text grab (OCR), colour pick, emoji,
   clipboard history, cheatsheet, calculator, timer, stopwatch, key trace,
-  QR read and make, ruler, magnifier, the archive and a video trimmer
-  that cuts the ends off a recording.
+  QR read and make, ruler, magnifier, the archive, checksums (MD5 and
+  SHA of a text or a file, compared with the one it should have) and a
+  video trimmer that cuts the ends off a recording.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**: every screen freezes, then drag a region,
   click a window or press Enter. A darkroom preview copies or saves, and a

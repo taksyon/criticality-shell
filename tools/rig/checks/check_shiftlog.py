@@ -248,6 +248,39 @@ def check_launcher_search(rig):
         _shut(rig)
 
 
+def check_order_search_key(rig):
+    """The magnifying glass on the log narrows the rack as words are typed,
+    cleared cards too, and Escape brings every card back."""
+    _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door", "description": "the fan room's"}, {"title": "Paint the door", "open": False}])
+    shown = PANE + ".cards.map(o => o.title).sort()"
+    win = _open(rig)
+    try:
+        assert len(rig.probe(shown)) == 3
+        assert rig.probe(PANE + ".searching") is False
+        rig.click(*_at(rig, win, "orderSearch"))
+        rig.wait_probe(PANE + ".searching", True)
+        rig.settle(0.3)
+        rig.click(*_at(rig, win, "orderFind"))
+        rig.type("fan")
+        rig.wait_probe(shown, ["Oil the door", "Replace the fan"])
+        rig.type(" room")
+        rig.wait_probe(shown, ["Oil the door"])
+        rig.key("ctrl+a")
+        rig.type("DOOR")
+        rig.wait_probe(shown, ["Oil the door", "Paint the door"])
+        rig.key("ctrl+a")
+        rig.type("reactor")
+        rig.wait_probe(shown, [])
+        # nothing was hung or changed by it
+        assert len(_orders(rig)) == 3
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".searching", False)
+        assert len(rig.probe(shown)) == 3
+        assert rig.probe("ShiftLog.windowOpen") is True
+    finally:
+        _shut(rig)
+
+
 def check_calendar_shows_the_days_notes(rig):
     """The shift calendar lists the picked day's log notes under its entries."""
     today = rig.probe("ShiftLog.todayKey()")

@@ -157,6 +157,10 @@ function M.shaped_rule(match, spec)
 end
 
 -- A dispatcher for one of the shell's global shortcuts
+-- How long Super may be held and still be a tap that opens the launcher
+-- (ms); set it before setup().
+M.tap_ms = 400
+
 function M.shortcut(name)
     return hl.dsp.global("criticality:" .. name)
 end
@@ -266,7 +270,30 @@ function M.setup(opts)
         if name == "launcher" then
             for _, k in ipairs(list(key)) do
                 local tap = k:gsub("%s+", ""):lower() == "super+super_l"
-                bind(k, action, tap and { release = true } or nil)
+                if tap then
+                    -- and a tap is short: Super held for a touchpad gesture
+                    -- (which is no key, so Hyprland still counts the release
+                    -- as a tap) is let go without the launcher. A bind on
+                    -- Super going down, which eats nothing, starts the
+                    -- clock; M.tap_ms after it the release no longer counts.
+                    -- If that bind never fires, every release counts, as
+                    -- before.
+                    local long, presses = false, 0
+                    hl.bind("SUPER_L", function()
+                        presses = presses + 1
+                        local mine = presses
+                        long = false
+                        hl.timer(function()
+                            if presses == mine then long = true end
+                        end, { timeout = M.tap_ms, type = "oneshot" })
+                    end, { non_consuming = true, transparent = true })
+                    local open = action
+                    bind(k, function()
+                        if not long then hl.dispatch(open) end
+                    end, { release = true })
+                else
+                    bind(k, action)
+                end
             end
         else
             bind(key, action, flags)

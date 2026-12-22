@@ -14,11 +14,14 @@ import qs.services
 //               points, in logical and in physical pixels
 //   MAGNIFIER   a lens over a still copy of the focused screen
 //   ARCHIVE     the screenshots and recordings, newest first
+//   CHECKSUM    the MD5 and SHA sums of a text or a file, and one to
+//               compare them with
 //   TRIM        a video with its two ends cut off (ffmpeg)
-// The QR code, the archive and the trimmer show in windows of their own
-// (QrWindow, ArchiveWindow, TrimWindow); the ruler and the magnifier are
-// Lens. Nothing here runs until one is asked for.
-//   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|trim|close>
+// The QR code, the archive, the sums and the trimmer show in windows of
+// their own (QrWindow, ArchiveWindow, HashWindow, TrimWindow); the ruler
+// and the magnifier are Lens. Nothing here runs until one is asked for.
+//   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|close>
+//   crit-shell ipc call instruments hashfile <path>   (hashtext <text>, sums)
 //   crit-shell ipc call instruments trimfile <path>
 Singleton {
     id: root
@@ -26,6 +29,20 @@ Singleton {
     // "", "ruler" or "magnifier": the overlay that is up
     property string lens: ""
     property bool archiveOpen: false
+
+    // the checksum window (HashWindow): the sums of a text or of a file,
+    // by md5sum, sha1sum, sha256sum and sha512sum
+    property bool hashOpen: false
+    // "text" or "file": which of the two the sums are of
+    property string hashMode: "text"
+    property string hashText: ""
+    property string hashPath: ""
+    // {md5, sha1, sha256, sha512}, empty until they are worked out
+    property var hashSums: ({})
+    // why there are none ("" while there is nothing to say)
+    property string hashNote: ""
+    readonly property bool hashBusy: hasher.running
+    readonly property var hashKinds: [["md5", "MD5"], ["sha1", "SHA-1"], ["sha256", "SHA-256"], ["sha512", "SHA-512"]]
 
     // the trimmer: open on trimFile, or on its list of videos while that
     // is empty
@@ -147,6 +164,134 @@ printf '%s' "$out"`
 
     function closeQr(): void {
         qrMode = "";
+    }
+
+    // ---- checksums ---------------------------------------------------------
+    function sumText(text: string): void {
+        hashMode = "text";
+        hashText = text;
+        sum();
+    }
+
+    // a path, a path under ~, or a file:// URL (a dropped file)
+    function sumFile(path: string): void {
+        let p = path.trim();
+        const m = /^file:\/\/(?:localhost)?(\/.*)$/.exec(p);
+        if (m)
+            p = decodeURIComponent(m[1]);
+        if (p === "~" || p.startsWith("~/"))
+            p = Quickshell.env("HOME") + p.slice(1);
+        hashMode = "file";
+        hashPath = p;
+        sum();
+    }
+
+    // work the sums out again, of what the mode names; a run under way is
+    // dropped for the new one
+    function sum(): void {
+        hashSums = ({});
+        hashNote = "";
+        if (hasher.running) {
+            hasher.again = true;
+            hasher.running = false;
+            return;
+        }
+        hasher.again = false;
+        if (hashMode === "file" && hashPath === "")
+            return;
+        if (hashMode === "text" && hashText === "") {
+            hashNote = "NOTHING TO SUM";
+            return;
+        }
+        hasher.quiet = false;
+        hasher.mode = hashMode;
+        hasher.path = hashPath;
+        hasher.text = hashText;
+        hasher.stdinEnabled = hashMode === "text";
+        hasher.running = true;
+    }
+
+    // which sum `given` is ("" for none): spaces, case and a file name
+    // after it don't count
+    function sumMatch(given: string): string {
+        const want = (given.trim().split(/\s+/)[0] ?? "").toLowerCase();
+        if (want === "")
+            return "";
+        for (const [key, name] of hashKinds)
+            if (hashSums[key] === want)
+                return name;
+        return "";
+    }
+
+    function closeHash(): void {
+        hashOpen = false;
+        hasher.again = false;
+        hasher.quiet = hasher.running;
+        hasher.running = false;
+        hashSums = ({});
+        hashText = hashPath = hashNote = "";
+        hashMode = "text";
+    }
+
+    Process {
+        id: hasher
+
+        property bool again: false
+        // stopped because the window went: its end says nothing
+        property bool quiet: false
+        property string mode: "text"
+        property string path: ""
+        property string text: ""
+
+        // a text comes in on stdin and is kept in a file of our own in the
+        // runtime directory for as long as it is being summed
+        command: ["sh", "-c", `
+src=$2
+if [ "$1" = text ]; then
+    umask 077
+    mkdir -p "$3" || exit 2
+    src="$3/hash-in.$$"
+    trap 'rm -f "$src"' EXIT
+    cat > "$src" || exit 2
+fi
+[ -d "$src" ] && exit 5
+[ -f "$src" ] && [ -r "$src" ] || exit 3
+for a in md5 sha1 sha256 sha512; do
+    command -v "\${a}sum" >/dev/null || exit 127
+    s=$("\${a}sum" < "$src") || exit 4
+    printf '%s %s\n' "$a" "\${s%% *}"
+done`, "hash", mode, path, root.runtimeDir]
+        stdout: StdioCollector {
+            id: hashOut
+        }
+        onStarted: {
+            if (mode === "text") {
+                write(text);
+                stdinEnabled = false;
+            }
+        }
+        onExited: code => {
+            if (quiet) {
+                quiet = false;
+                return;
+            }
+            if (again) {
+                again = false;
+                root.sum();
+                return;
+            }
+            if (code !== 0) {
+                root.hashNote = code === 3 ? "NO SUCH FILE, OR IT CAN'T BE READ" : code === 5 ? "THAT IS A FOLDER" : code === 127 ? "THE SUM TOOLS AREN'T INSTALLED" : "COULD NOT BE SUMMED";
+                return;
+            }
+            const sums = {};
+            for (const line of hashOut.text.split("\n")) {
+                const [key, value] = line.split(" ");
+                if (key && value)
+                    sums[key] = value;
+            }
+            root.hashSums = sums;
+        }
     }
 
     function copy(text: string): void {
@@ -289,6 +434,27 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function archive(): void {
             root.archiveOpen = !root.archiveOpen;
         }
+        function hash(): void {
+            if (root.hashOpen)
+                root.closeHash();
+            else
+                root.hashOpen = true;
+        }
+        function hashfile(path: string): void {
+            root.hashOpen = true;
+            root.sumFile(path);
+        }
+        function hashtext(text: string): void {
+            root.hashOpen = true;
+            root.sumText(text);
+        }
+        // the sums worked out, a line each ("sha256 <sum>"), or why not
+        function sums(): string {
+            if (root.hashBusy)
+                return "busy";
+            const lines = root.hashKinds.filter(k => root.hashSums[k[0]]).map(k => k[0] + " " + root.hashSums[k[0]]);
+            return lines.length > 0 ? lines.join("\n") : root.hashNote || "none";
+        }
         function trim(): void {
             if (root.trimOpen)
                 root.closeTrim();
@@ -301,6 +467,7 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function close(): void {
             root.lens = "";
             root.archiveOpen = false;
+            root.closeHash();
             root.closeTrim();
             root.qrMode = "";
         }

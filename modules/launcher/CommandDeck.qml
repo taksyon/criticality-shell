@@ -216,6 +216,12 @@ Item {
             tool: "archive"
         },
         {
+            name: "hash",
+            icon: "fingerprint",
+            detail: "Checksum: MD5 and SHA sums of a text or file",
+            tool: "hash"
+        },
+        {
             name: "trim",
             icon: "content_cut",
             detail: "Trim: cut the ends off a video",
