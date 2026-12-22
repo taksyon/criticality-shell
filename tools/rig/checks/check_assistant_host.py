@@ -69,16 +69,34 @@ def parse(data):
 class Bench:
     """A scratch place for jobs: the script, a copy of the fake claude, and
     an environment with no user manager in reach (a scratch
-    XDG_RUNTIME_DIR), so a host is always started by the double fork."""
+    XDG_RUNTIME_DIR), so a host is always started by the double fork.
+
+    It is kept as a rig is (rig.py): a scratch dir named crit-rig-*, with
+    its runtime dir in `run`, the runner in owner.json and a watchdog on a
+    pipe. A runner killed outright then leaves no host and no claude: the
+    watchdog stops them, or the next run does, or `rig.py reap`."""
 
     def __init__(self):
-        self.dir = tempfile.mkdtemp(prefix="crit-host-", dir=rigmod.tmp_base())
+        self.dir = tempfile.mkdtemp(prefix="crit-rig-host-", dir=rigmod.tmp_base())
+        with open(os.path.join(self.dir, "owner.json"), "w") as f:
+            json.dump({"pid": os.getpid(), "start": rigmod.start_time(os.getpid())}, f)
+        self.watchdog = subprocess.Popen(
+            [sys.executable, "-I", os.path.join(rigmod.HERE, "rig.py"), "_watch", self.dir], stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd="/",
+            env={"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"})
         self.run_dir = os.path.join(self.dir, "run")
         self.jobs_dir = os.path.join(self.run_dir, "criticality", "assistant")
         os.makedirs(self.run_dir, mode=0o700)
         self.fake = os.path.join(self.dir, "fake_claude.py")
         shutil.copy2(FAKE, self.fake)
-        self.env = {"PATH": os.environ.get("PATH", ""), "HOME": self.dir, "XDG_RUNTIME_DIR": self.run_dir, "PYTHONDONTWRITEBYTECODE": "1"}
+        # (a `claude` that only fails comes first on PATH: nothing here can
+        # reach the real one by its name)
+        os.makedirs(os.path.join(self.dir, "bin"))
+        with open(os.path.join(self.dir, "bin", "claude"), "w") as f:
+            f.write("#!/bin/sh\necho 'the bench has no claude by name' >&2\nexit 97\n")
+        os.chmod(os.path.join(self.dir, "bin", "claude"), 0o755)
+        self.env = {"PATH": os.path.join(self.dir, "bin") + os.pathsep + os.environ.get("PATH", ""), "HOME": self.dir,
+                    "XDG_RUNTIME_DIR": self.run_dir, "PYTHONDONTWRITEBYTECODE": "1"}
         self.procs = []
 
     def script(self, *args, **kw):
@@ -89,12 +107,32 @@ class Bench:
         self.procs.append(p)
         return p
 
-    def run(self, jid, text, key="chat", start=0, first=1):
+    def run(self, jid, text, key="chat", start=0, first=1, **kw):
         """A new job with that prompt, and the relay on it."""
-        p = self.script("run", "--key", key, "--id", jid, "--from", str(start), "--first", str(first), "--", sys.executable, "-I", self.fake)
-        p.stdin.write(("I " + message(text) + "\n").encode())
-        p.stdin.flush()
+        p = self.script("run", "--key", key, "--id", jid, "--from", str(start), "--first", str(first), "--", sys.executable, "-I", self.fake, **kw)
+        try:
+            p.stdin.write(("I " + message(text) + "\n").encode())
+            p.stdin.flush()
+        except OSError:
+            # (a relay that has left already: the check looks at why)
+            pass
         return p
+
+    def files(self):
+        """The files of jobs there are (not the list of them, nor word
+        left by a `stop` for a job that never came)."""
+        try:
+            return sorted(n for n in os.listdir(self.jobs_dir) if n != "jobs" and not n.endswith((".tmp", ".stop")))
+        except OSError:
+            return []
+
+    def asked(self):
+        """The prompts the fake claude was started on."""
+        try:
+            with open(os.path.join(self.dir, "claude.log")) as f:
+                return [json.loads(line)["text"] for line in f if line.strip()]
+        except OSError:
+            return []
 
     def attach(self, jid, key="chat", start=0, **kw):
         return self.script("attach", "--key", key, "--id", jid, "--from", str(start), **kw)
@@ -147,6 +185,13 @@ class Bench:
             while time.monotonic() < end and self.left():
                 time.sleep(0.05)
         shutil.rmtree(self.dir, ignore_errors=True)
+        # the watchdog last: until here it would still clear up after a kill
+        try:
+            self.watchdog.stdin.write(b"k")
+            self.watchdog.stdin.close()
+            self.watchdog.wait(10)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
 
 
 @contextlib.contextmanager
@@ -293,21 +338,36 @@ def check_host_takes_no_hint_from_a_closed_pipe():
         assert b.journal("h1").of("X") == ["-15"], b.journal("h1")
 
 
+def children(b):
+    """The two the fake claude starts at `spawn`: one in another process
+    group of its session, one in a session of its own (as the real CLI
+    starts a tool's shell). Their pids."""
+    def pid(name):
+        path = os.path.join(b.dir, name)
+        return os.path.exists(path) and open(path).read()
+
+    wait_for(lambda: pid("claude-child.pid") and pid("claude-child-own.pid"), 10, "claude's children")
+    return int(pid("claude-child.pid")), int(pid("claude-child-own.pid"))
+
+
 @static
 def check_host_stop_ends_claude_and_what_it_started():
     """`stop` ends claude, a child claude put in another process group
-    that does not go when asked, and the host; the relay leaves with 128 +
-    the signal."""
+    and one it gave a session of its own, neither of which goes when
+    asked, and the host; the relay leaves with 128 + the signal."""
     with bench() as b:
         p = b.run("s1", "spawn a child")
-        child = int(wait_for(lambda: os.path.exists(os.path.join(b.dir, "claude-child.pid")) and open(os.path.join(b.dir, "claude-child.pid")).read(), 10, "the child"))
+        child, own = children(b)
         meta = b.meta("s1")
-        assert rigmod.start_time(child) is not None
+        assert rigmod.start_time(child) is not None and rigmod.start_time(own) is not None
+        with open("/proc/%d/stat" % own) as f:
+            assert int(f.read().rsplit(")", 1)[1].split()[3]) == own, "the child has no session of its own"
         assert "stopped chat-s1" in b.call("stop", "--key", "chat")
         records, code = finish(p)
         assert code == 143 and records.of("X") == ["-15"], (code, records)
         assert records.of("N") == ["stop asked"]
         wait_for(lambda: rigmod.start_time(child) is None, 5, "the child to be gone")
+        assert rigmod.start_time(own) is None, "the child in a session of its own outlived the stop"
         assert rigmod.start_time(meta["claude"]) is None and rigmod.start_time(meta["pid"]) is None
         assert b.jobs()[0]["state"] == "finished" and b.jobs()[0]["exit"] == -15
 
@@ -345,6 +405,35 @@ def check_host_killed_is_told():
         wait_for(lambda: rigmod.start_time(meta["claude"]) is None, 5, "claude to be gone")
         b.call("forget", "--key", "chat", "--id", "d1")
         assert b.jobs() == []
+
+
+@static
+def check_host_killed_takes_claude_along():
+    """The host killed outright: a claude that does not look at its pipes
+    is asked to go all the same, with nobody there to stop the job. What
+    it left in its session is ended by the next `stop`."""
+    with bench() as b:
+        p = b.run("p1", "idle and wait")
+        wait_for(lambda: b.journal("p1").of("O"), 10, "the first line")
+        meta = b.meta("p1")
+        os.kill(meta["pid"], signal.SIGKILL)
+        wait_for(lambda: rigmod.start_time(meta["claude"]) is None, 5, "claude to go after its host")
+        assert finish(p)[1] == 1
+        b.call("stop", "--all", "--forget")
+
+        p = b.run("p2", "spawn a child")
+        child, own = children(b)
+        meta = b.meta("p2")
+        os.kill(meta["pid"], signal.SIGKILL)
+        wait_for(lambda: rigmod.start_time(meta["claude"]) is None, 5, "claude to go after its host")
+        assert finish(p)[1] == 1
+        assert rigmod.start_time(child) is not None
+        b.call("stop", "--all", "--forget")
+        assert rigmod.start_time(child) is None, "what was left of claude's session outlived the stop"
+        assert b.files() == [], b.files()
+        # (the one in a session of its own is nobody's by now: the known
+        # limit. It is this check's to end.)
+        os.kill(own, signal.SIGKILL)
 
 
 @static
@@ -441,6 +530,261 @@ def check_host_one_job_a_conversation():
         assert finish(other)[1] == 143
 
 
+@static
+def check_host_claude_has_the_callers_umask_and_directory():
+    """claude is started with the umask and in the directory of whoever
+    ran `run`, as when it was the shell's child; the job's own files are
+    the user's alone whatever that umask is."""
+    with bench() as b:
+        p = b.run("u1", "where am I", umask=0o027)
+        shut(p)
+        records, code = finish(p)
+        assert code == 0 and records.said() == ["umask 0027 in " + os.path.realpath(b.dir)], records.said()
+        p = b.run("u2", "ask something", key="code", umask=0)
+        wait_for(lambda: any('"control_request"' in o for o in b.journal("u2", "code").of("O")), 10, "leave asked")
+        assert os.stat(b.jobs_dir).st_mode & 0o777 == 0o700
+        names = os.listdir(b.jobs_dir)
+        assert sorted(n for n in names if n.startswith("code-")) == ["code-u2.json", "code-u2.log", "code-u2.sock"] and "jobs" in names, names
+        for name in names:
+            assert os.stat(os.path.join(b.jobs_dir, name)).st_mode & 0o077 == 0, (name, oct(os.stat(os.path.join(b.jobs_dir, name)).st_mode))
+        b.call("stop", "--all")
+        assert finish(p)[1] == 143
+
+
+@static
+def check_host_stop_before_the_job_is_on_record():
+    """A `stop` that comes while the job is being started (the shell ends
+    its relay and runs `stop --forget` in the same moment) still ends it:
+    no claude runs on with nobody to own it."""
+    with bench() as b:
+        # stopped before `run` was even there: claude is never started
+        early = b.script("stop", "--forget", "--key", "chat", "--id", "e0", stdin=subprocess.DEVNULL)
+        wait_for(lambda: os.path.exists(os.path.join(b.jobs_dir, "chat-e0.stop")), 5, "the word left for the job")
+        p = b.run("e0", "idle and wait")
+        out, err = p.communicate(timeout=10)
+        assert p.returncode == 125 and out == b"" and b"stopped before it began" in err, (p.returncode, out, err)
+        assert early.wait(10) == 0 and b.asked() == [] and b.files() == [], (b.asked(), b.files())
+        # at every moment of a start (a key each: a new job of the same
+        # conversation would stop the one before it by itself)
+        stops = []
+        for i, delay in enumerate((0, 0.03, 0.06, 0.09, 0.11, 0.13, 0.15, 0.17, 0.2, 0.24, 0.3, 0.4)):
+            key = "k" + "abcdefghijkl"[i]
+            p = b.run("j1", "idle and wait", key=key)
+            time.sleep(delay)
+            p.terminate()
+            stops.append(b.script("stop", "--forget", "--key", key, "--id", "j1", stdin=subprocess.DEVNULL))
+        for s in stops:
+            assert s.wait(20) == 0
+        wait_for(lambda: not b.left(), 10, "no host and no claude left: %s" % b.left())
+        assert b.files() == [], b.files()
+
+        # The word left in the very moment between the host's journal
+        # (made first) and the job on record: the host finds it there, and
+        # clears the job's files itself if the stop was to forget them.
+        def caught(key, word):
+            for n in range(10):
+                jid = "r%d" % n
+                stem = os.path.join(b.jobs_dir, "%s-%s" % (key, jid))
+                p = b.run(jid, "idle and wait", key=key)
+                end = time.monotonic() + 10
+                while not os.path.exists(stem + ".log") and time.monotonic() < end:
+                    pass
+                with open(stem + ".stop", "w") as f:
+                    f.write(word)
+                try:
+                    records, code = finish(p, 4)
+                except subprocess.TimeoutExpired:
+                    # (too late: the job was on record already. Once more.)
+                    b.call("stop", "--forget", "--key", key, "--id", jid)
+                    finish(p)
+                    continue
+                if records.of("N") == ["stop asked before the job was on record"]:
+                    assert code == 143 and records.of("X") == ["-15"], (code, records)
+                    return jid
+            raise AssertionError("word left for a job as it started was never found by its host")
+
+        jid = caught("ma", "\n")
+        assert b.meta(jid, "ma")["exit"] == -15 and not os.path.exists(os.path.join(b.jobs_dir, "ma-%s.stop" % jid))
+        jid = caught("mb", "forget\n")
+        wait_for(lambda: not [n for n in b.files() if n.startswith("mb-")], 5, "the job's files cleared by its host: %s" % b.files())
+        b.call("stop", "--all", "--forget")
+
+
+@static
+def check_host_jobs_list_has_a_new_job():
+    """The list of jobs the shell reads is right as soon as a job is
+    there, with no call of the script in between."""
+    def listed():
+        try:
+            with open(os.path.join(b.jobs_dir, "jobs")) as f:
+                return [(j["key"], j["id"], j["state"]) for j in json.load(f)]
+        except (OSError, ValueError):
+            return []
+
+    with bench() as b:
+        relays = []
+        for i in range(6):
+            key = "l" + "abcdef"[i]
+            p = b.run("n1", "idle and wait", key=key)
+            assert p.stdout.readline().split(b" ", 2)[2].startswith(b"hello "), "no hello"
+            wait_for(lambda: (key, "n1", "running") in listed(), 2, "the job on the list: %s" % listed())
+            relays.append(p)
+        assert len(listed()) == 6
+        b.call("stop", "--all", "--forget")
+        assert listed() == []
+        for p in relays:
+            assert finish(p)[1] == 143
+
+
+@static
+def check_host_new_job_waits_for_the_old_one_to_go():
+    """A new job of a conversation is started only when the claude of the
+    one before it is gone, also when that one does not go when asked."""
+    with bench() as b:
+        old = b.run("w1", "deaf and wait")
+        wait_for(lambda: b.journal("w1").of("O"), 10, "the old claude")
+        claude = b.meta("w1")["claude"]
+        new = b.run("w2", "hello")
+        wait_for(lambda: b.journal("w2").of("O"), 15, "the new claude")
+        assert rigmod.start_time(claude) is None, "two claudes of one conversation at once"
+        shut(new)
+        assert finish(new)[1] == 0 and finish(old)[1] == 137, "the old relay did not leave with the kill"
+
+
+@static
+def check_host_started_twice_is_one_job():
+    """The same job started twice at once is one host and one claude; the
+    second `run` is a relay of the first one's job."""
+    with bench() as b:
+        one = b.run("same", "ask something")
+        two = b.run("same", "ask something")
+        wait_for(lambda: any('"control_request"' in o for o in b.journal("same").of("O")), 10, "leave asked")
+        time.sleep(0.5)
+        hosts = [pid for pid in b.left() if b" host " in open("/proc/%d/cmdline" % pid, "rb").read().replace(b"\0", b" ")]
+        assert len(hosts) == 1 and b.asked() == ["ask something"], (hosts, b.asked())
+        one.stdin.write(b'I {"type": "control_response", "response": {"request_id": "r1"}}\n')
+        one.stdin.flush()
+        wait_for(lambda: b.journal("same").said() == ["Ran it: hi"], 10, "the reply")
+        shut(two)
+        a, code1 = finish(one)
+        z, code2 = finish(two)
+        assert code1 == 0 and code2 == 0 and a.of("X") == ["0"] and z.of("X") == ["0"], (code1, code2)
+        assert b.journal("same").of("X") == ["0"] and len([i for i in b.journal("same").of("I") if '"user"' in i]) == 1, b.journal("same")
+        b.call("forget", "--key", "chat", "--id", "same")
+        assert b.files() == [], b.files()
+
+
+@static
+def check_host_journal_that_cannot_be_written():
+    """A journal that cannot be written any more (here: a file may be no
+    longer than 200 kB) is tried again for a while with claude waiting,
+    then the job is given up: claude is stopped, and the relay and the
+    job's own file say why."""
+    import resource
+
+    def limit():
+        resource.setrlimit(resource.RLIMIT_FSIZE, (200000, 200000))
+
+    with bench() as b:
+        p = b.run("q1", "big one", preexec_fn=limit)
+        records, code = finish(p, 40)
+        assert code == 1 and records.of("X") == [], (code, records.of("X"))
+        assert records.of("H")[-1].startswith("gone the journal could not be written: "), records.of("H")
+        meta = b.meta("q1")
+        assert meta["error"].startswith("the journal could not be written: ") and meta["exit"] is not None, meta
+        assert os.path.getsize(os.path.join(b.jobs_dir, "chat-q1.log")) == 200000
+        assert rigmod.start_time(meta["claude"]) is None
+        # a relay that comes for it later is told the same
+        records, code = finish(b.attach("q1", stdin=subprocess.DEVNULL))
+        assert code == 1 and records.of("H")[-1].startswith("gone the journal could not be written: "), records.of("H")
+        b.call("forget", "--key", "chat", "--id", "q1")
+        assert b.files() == [], b.files()
+
+        # Nothing can be written at all, the job's own file neither (a
+        # full disk): the relay that is there is still told, by the host
+        def none():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (100, 100))
+
+        p = b.run("q2", "hello", first=0, preexec_fn=none)
+        records, code = finish(p, 40)
+        assert code == 1 and records.of("H")[-1].startswith("gone the host failed: "), (code, records)
+        assert not os.path.exists(os.path.join(b.jobs_dir, "chat-q2.json"))
+        b.call("forget", "--key", "chat", "--id", "q2")
+        assert b.files() == [] and not [n for n in os.listdir(b.jobs_dir) if n.endswith(".tmp")], os.listdir(b.jobs_dir)
+
+
+@static
+def check_host_deep_directory_and_a_socket_that_cannot_be():
+    """A jobs directory with a path longer than a Unix socket's may be
+    still works. And a host that cannot make its socket says why at once:
+    the relay does not wait for it."""
+    with bench() as b:
+        deep = os.path.join(b.dir, *["a-long-name-of-a-directory"] * 6, "jobs")
+        assert len(deep) > 150
+        os.makedirs(deep, mode=0o700)
+        b.env["CRITICALITY_ASSISTANT_DIR"] = deep
+        p = b.run("deep1", "hello")
+        shut(p)
+        records, code = finish(p)
+        assert code == 0 and records.said()[0].startswith("Reply to **hello**"), (code, records)
+        again, code = finish(b.attach("deep1", stdin=subprocess.DEVNULL))
+        assert code == 0 and again.of("X") == ["0"]
+        b.call("forget", "--key", "chat", "--id", "deep1")
+        # (a directory where the socket would be)
+        os.mkdir(os.path.join(deep, "chat-deep2.sock"))
+        began = time.monotonic()
+        p = b.run("deep2", "hello")
+        out, err = p.communicate(timeout=30)
+        assert p.returncode == 125 and out == b"" and b"no socket: " in err, (p.returncode, out, err)
+        assert time.monotonic() - began < 5, "the relay waited %.1fs for a host that had failed" % (time.monotonic() - began)
+        assert b.asked() == ["hello"], b.asked()
+
+
+@static
+def check_host_scope_arguments_and_the_fallback_said():
+    """With a user manager in reach the host is asked for in a scope, its
+    command not to be rewritten by systemd-run ($VAR); a systemd-run that
+    fails leaves the double fork, and the job's journal says it has no
+    unit of its own."""
+    with bench() as b:
+        os.makedirs(os.path.join(b.run_dir, "systemd"))
+        with open(os.path.join(b.run_dir, "systemd", "private"), "w"):
+            pass
+        calls = os.path.join(b.dir, "systemd-run.log")
+        with open(os.path.join(b.dir, "bin", "systemd-run"), "w") as f:
+            f.write("#!/bin/sh\nfor a in \"$@\"; do printf '%%s\\037' \"$a\"; done >> '%s'\necho >> '%s'\necho 'Failed to start transient scope unit: the bench has none' >&2\nexit 1\n" % (calls, calls))
+        os.chmod(os.path.join(b.dir, "bin", "systemd-run"), 0o755)
+        p = b.run("y1", "hello")
+        shut(p)
+        records, code = finish(p)
+        assert code == 0 and records.said()[0].startswith("Reply to **hello**"), (code, records)
+        assert records.of("N") == ["no unit of its own (Failed to start transient scope unit: the bench has none)"], records.of("N")
+        assert b.meta("y1")["unit"] == ""
+        with open(calls) as f:
+            tries = [line.split("\037")[:-1] for line in f.read().splitlines()]
+        assert len(tries) == 2, tries
+        for args in tries:
+            assert args[:6] == ["--user", "--scope", "--collect", "--quiet", "--unit", "criticality-assistant-chat-y1"], args
+            cmd = args[args.index("--") + 1:]
+            assert cmd[1:3] == [SCRIPT, "host"] and "criticality-assistant-chat-y1.scope" in cmd and cmd[-2:] == ["-I", b.fake], cmd
+        assert "--expand-environment=no" in tries[0][:tries[0].index("--")] and "OOMPolicy=continue" in tries[0][:tries[0].index("--")], tries[0]
+        assert "--expand-environment=no" not in tries[1], tries[1]
+        b.call("forget", "--key", "chat", "--id", "y1")
+
+
+@static
+def check_rig_keeps_the_jobs_directory_its_own():
+    """A check cannot point a rig's shell at another directory of jobs
+    (the real session's): there its first turn would stop the job of the
+    same conversation."""
+    try:
+        rigmod.Rig(env={"CRITICALITY_ASSISTANT_DIR": "/run/user/1000/criticality/assistant"})
+    except rigmod.RigError as e:
+        assert "CRITICALITY_ASSISTANT_DIR" in str(e), e
+    else:
+        raise AssertionError("Rig(env={'CRITICALITY_ASSISTANT_DIR': ...}) was taken")
+
+
 # ---- the shell and its jobs ---------------------------------------------
 
 TEE = os.path.join(REPO, "tools", "rig", "checks", "assistant", "claude-tee")
@@ -482,11 +826,18 @@ def jobs_dir(rig):
 
 
 def job_files(rig):
-    """The files of jobs in the rig's runtime dir (not the list of them)."""
+    """The files of jobs in the rig's runtime dir (not the list of them,
+    nor word left by a `stop` for a job that never came)."""
     try:
-        return sorted(n for n in os.listdir(jobs_dir(rig)) if n != "jobs" and not n.endswith(".tmp"))
+        return sorted(n for n in os.listdir(jobs_dir(rig)) if n != "jobs" and not n.endswith((".tmp", ".stop")))
     except OSError:
         return []
+
+
+def carried(rig, key):
+    """What the shell keeps of that tab for one that comes back, beside
+    the conversation (assistant-live.json): {job, unseen}."""
+    return (rig.read_state("assistant-live.json") or {}).get(key) or {}
 
 
 def meta(rig, key):
@@ -542,6 +893,11 @@ def replies(rig):
     return rig.probe("Notifs.list.filter(e => /replied$/.test(e.summary)).length")
 
 
+def asks(rig):
+    """How many notifications of leave asked it has."""
+    return rig.probe("Notifs.list.filter(e => /asks leave$/.test(e.summary)).length")
+
+
 @contextlib.contextmanager
 def scene(rig):
     """A check's frame: nothing said and no job before, and after it no
@@ -583,11 +939,12 @@ def killed_mid_turn(rig, sig):
         send(rig, "chat", text)
         rig.wait_for(lambda: len(rows(rig, "chat")) >= 6, 10, what="the turn under way")
         job = meta(rig, "chat")
+        assert job, "no job on record for the turn: %s" % rig.log()[-600:]
         assert job["unit"] == "", "the rig's shell started a systemd unit: %s" % job
         # the host and claude are the rig's to find, whoever their parent is
         assert job["pid"] in rigmod.pids_of(rig.run_dir) and job["claude"] in rigmod.pids_of(rig.run_dir)
         rig.restart_shell(sig, sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.chat.replaying", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying", True, 20)
         s = state(rig, "chat")
         # still at it, and the same claude: it never noticed
         assert s["busy"] and s["job"] == job["id"] and s["running"] and not s["unseen"], s
@@ -606,7 +963,7 @@ def killed_mid_turn(rig, sig):
         assert s["unseen"] and s["job"] is None and replies(rig) == 1, (s, replies(rig))
         # kept: a shell that starts now has it all, and no job to look for
         rig.wait_for(lambda: len(rig.read_state("assistant.json")["chat"]["log"]) == len(before) + 42, 5, what="the conversation kept")
-        assert "job" not in rig.read_state("assistant.json")["chat"]
+        rig.wait_for(lambda: carried(rig, "chat") == {"job": None, "unseen": True}, 5, what="no job kept, and the reply unread: %s" % carried(rig, "chat"))
 
 
 def check_turn_outlives_a_terminated_shell(rig):
@@ -618,6 +975,28 @@ def check_turn_outlives_a_terminated_shell(rig):
 def check_turn_outlives_a_killed_shell(rig):
     """The same with SIGKILL, which the shell cannot have prepared for."""
     killed_mid_turn(rig, "KILL")
+
+
+def check_first_turn_ever_outlives_the_shell(rig):
+    """The first message of all, with no conversation ever kept (no state
+    file yet): the job is found again all the same."""
+    with scene(rig):
+        rig.stop_shell("TERM")
+        for name in ("assistant.json", "assistant-live.json"):
+            if os.path.exists(rig.state_path(name)):
+                os.unlink(rig.state_path(name))
+        rig.start_shell(sync=False)
+        rig.wait_probe("Assistant.loaded", True, 20)
+        text = "steps 16 at first"
+        send(rig, "chat", text)
+        rig.wait_for(lambda: len(rows(rig, "chat")) >= 4, 10, what="the turn under way")
+        assert not os.path.exists(rig.state_path("assistant.json")), "the state file is there: the check is not of a first turn"
+        job = meta(rig, "chat")
+        rig.restart_shell("KILL", sync=False)
+        rig.wait_probe("Assistant.loaded && Assistant.chat.busy && !Assistant.chat.replaying", True, 20)
+        assert state(rig, "chat")["job"] == job["id"], state(rig, "chat")
+        rig.wait_for(lambda: not state(rig, "chat")["busy"], 30, what="the turn's end")
+        assert rows(rig, "chat") == steps(16, text), rows(rig, "chat")
 
 
 def check_relay_killed_is_taken_up_again(rig):
@@ -638,9 +1017,9 @@ def check_relay_killed_is_taken_up_again(rig):
 
 
 def check_leave_asked_outlives_the_shell(rig):
-    """Leave asked before the shell was killed is asked on its return, once,
-    with no second notification, and can be given; leave already given is
-    not asked again."""
+    """Leave asked before the shell was killed is asked on its return,
+    with a notification of its own (the first went with the old shell),
+    and can be given; leave already given is not asked again."""
     with scene(rig):
         given = len([m for m in stdin_lines(rig) if m.get("type") == "control_response"])
         answers = lambda: [m["response"]["response"]["behavior"] for m in stdin_lines(rig) if m.get("type") == "control_response"][given:]
@@ -648,19 +1027,20 @@ def check_leave_asked_outlives_the_shell(rig):
         rig.wait_probe("Assistant.code.ask?.id ?? ''", "r1", 15)
         rig.wait_for(lambda: state(rig, "code")["notice"] == "ask", 5, what="the notification of leave asked")
         rig.restart_shell("KILL", sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.code.replaying && Assistant.code.busy", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying && Assistant.code.busy", True, 20)
         s = state(rig, "code")
         assert s["ask"] == "r1" and s["status"] == "WAITING FOR LEAVE" and s["input"], s
         assert rig.probe("[Assistant.asking, Assistant.wanted, Assistant.code.ask.tool, Assistant.code.ask.summary]") == [True, "code", "Bash", "echo hi"]
         assert rows(rig, "code") == [["you", "ask slow for leave"]], rows(rig, "code")
-        # shown before the shell went: the notification is not posted again
-        time.sleep(1)
-        assert state(rig, "code")["notice"] == "" and answers() == [], (state(rig, "code"), answers())
+        # the notification the shell before this one posted went with it:
+        # one of this shell's own
+        rig.wait_for(lambda: state(rig, "code")["notice"] == "ask", 5, what="the notification of leave still asked")
+        assert asks(rig) == 1 and answers() == [], (asks(rig), answers())
         rig.probe("Assistant.code.respond(true)")
         rig.wait_for(lambda: answers() == ["allow"], 10, what="the leave at claude")
         # given: a shell that comes back now does not ask
         rig.restart_shell("KILL", sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.code.replaying && Assistant.code.busy", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying && Assistant.code.busy", True, 20)
         s = state(rig, "code")
         assert s["ask"] is None and s["status"] == "WORKING" and rig.probe("Assistant.asking") is False, s
         rig.wait_for(lambda: not state(rig, "code")["busy"], 20, what="the turn's end")
@@ -679,7 +1059,7 @@ def check_queued_message_outlives_the_shell(rig):
         send(rig, "chat", "second in line")
         rig.wait_probe("Assistant.chat.queue.length", 1, 5)
         rig.restart_shell("KILL", sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.chat.replaying && Assistant.chat.busy", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && Assistant.chat.busy", True, 20)
         s = state(rig, "chat")
         assert s["queue"] == ["second in line"] and s["later"] == 0, s
         assert rows(rig, "chat") == [["you", "chain 9 first"]], rows(rig, "chat")
@@ -699,7 +1079,7 @@ def check_queued_message_outlives_the_shell(rig):
         send(rig, "chat", "fourth in line")
         rig.wait_probe("Assistant.chat.queue.length", 1, 5)
         rig.restart_shell("TERM", sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.chat.replaying", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying", True, 20)
         rig.wait_for(lambda: len(rows(rig, "chat")) == 8 and not state(rig, "chat")["busy"], 40, what="the third and fourth replies")
         said = rows(rig, "chat")[4:]
         assert said[:3] == [["you", "slow third"], ["claude", "Slow reply to: slow third"], ["you", "fourth in line"]] and said[3][1].startswith("Reply to **fourth in line**"), said
@@ -722,7 +1102,7 @@ def check_reply_finished_while_the_shell_was_down(rig):
         time.sleep(0.5)
         assert rigmod.start_time(job["claude"]) == job["claudeStart"] and journal(rig, "chat").of("X") == []
         rig.start_shell(sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.chat.replaying && !Assistant.chat.proc.running", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && !Assistant.chat.proc.running", True, 20)
         assert rows(rig, "chat") == steps(2, "steps 2 while away"), rows(rig, "chat")
         s = state(rig, "chat")
         assert s["unseen"] and not s["busy"] and s["job"] is None, s
@@ -744,7 +1124,7 @@ def check_reply_finished_while_the_shell_was_down(rig):
             assert not strays(rig), strays(rig)
             assert journal(rig, "chat").of("X") == ["0"]
             rig.start_shell(sync=False)
-            rig.wait_probe("Assistant.loaded && !Assistant.chat.replaying && !Assistant.chat.proc.running", True, 20)
+            rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && !Assistant.chat.proc.running", True, 20)
             assert rows(rig, "chat") == steps(3, "steps 3 and gone"), rows(rig, "chat")
             s = state(rig, "chat")
             assert s["unseen"] and not s["busy"] and s["job"] is None, s
@@ -765,9 +1145,9 @@ def check_agents_in_the_background_outlive_the_shell(rig):
         # looked at, as the plate does
         rig.probe("Assistant.code.unseen = false")
         rig.wait_for(lambda: state(rig, "code")["notice"] == "", 5, what="the notification taken back")
-        rig.wait_for(lambda: rig.read_state("assistant.json")["code"].get("job", {}).get("seen") == 1, 5, what="that kept")
+        rig.wait_for(lambda: (carried(rig, "code").get("job") or {}).get("seen") == 1, 5, what="that kept")
         rig.restart_shell("KILL", sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.code.replaying && Assistant.code.lingering", True, 20)
+        rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying && Assistant.code.lingering", True, 20)
         time.sleep(0.6)
         s = state(rig, "code")
         assert s["agents"] == ["run"] and s["held"] and s["input"] and s["background"] == 1 and not s["busy"], s
@@ -797,7 +1177,7 @@ def check_stop_ends_the_job(rig):
             job = meta(rig, "chat")
             if restart:
                 rig.restart_shell("KILL", sync=False)
-                rig.wait_probe("Assistant.loaded && !Assistant.chat.replaying && Assistant.chat.busy", True, 20)
+                rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && Assistant.chat.busy", True, 20)
             assert rigmod.start_time(child) is not None and rigmod.start_time(job["claude"]) == job["claudeStart"]
             rig.probe("Assistant.chat.stop()")
             rig.wait_for(lambda: not state(rig, "chat")["busy"], 15, what="the turn stopped")
@@ -821,6 +1201,8 @@ def check_jobs_listed_and_stopped_over_ipc(rig):
         send(rig, "code", "ask and wait")
         rig.wait_probe("Assistant.code.ask?.id ?? ''", "r1", 15)
         own = meta(rig, "code")
+        # on the list at once, with no second call
+        assert rig.ipc("assistant", "jobs").strip().startswith("code-%s  running" % own["id"]), rig.ipc("assistant", "jobs")
         # a job no shell knows of: started by hand, its relay gone
         script = os.path.join(rig.shell_dir, "services", "assistant-host.py")
         p = subprocess.Popen([sys.executable, "-I", script, "run", "--key", "chat", "--id", "stray1", "--", "claude"], env=rig.env(),
@@ -852,6 +1234,205 @@ def check_jobs_listed_and_stopped_over_ipc(rig):
         rig.wait_for(lambda: not state(rig, "code")["busy"] and not strays(rig) and not job_files(rig), 10, what="every job gone")
         assert rows(rig, "code")[-1] == ["note", "stopped"] and state(rig, "code")["ask"] is None, rows(rig, "code")
         rig.wait_for(lambda: rig.ipc("assistant", "jobs").strip() == "no jobs", 5, what="no job listed")
+
+
+def check_claude_has_the_shells_umask_and_directory(rig):
+    """claude under the host is started as the shell's own child was: the
+    shell's umask (what it writes is not the user's alone by that), and
+    the conversation's directory."""
+    with scene(rig):
+        mask = os.umask(0)
+        os.umask(mask)
+        send(rig, "chat", "where am I")
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not state(rig, "chat")["busy"], 20, what="the reply")
+        assert rows(rig, "chat")[1][1] == "umask %04o in %s" % (mask, os.path.realpath(rig.state_path("assistant"))), rows(rig, "chat")
+        assert rig.probe("Assistant.chat.proc.framed") is True
+
+
+def check_always_outlives_the_shell(rig):
+    """ALWAYS given for a tool holds for a shell that comes back to the
+    job: the next request for that tool is answered without a prompt."""
+    with scene(rig):
+        given = len([m for m in stdin_lines(rig) if m.get("type") == "control_response"])
+        answers = lambda: [m["response"]["response"]["behavior"] for m in stdin_lines(rig) if m.get("type") == "control_response"][given:]
+        send(rig, "code", "asks 5 for leave twice")
+        rig.wait_probe("Assistant.code.ask?.id ?? ''", "r1", 15)
+        rig.probe("Assistant.code.respond(true, true)")
+        rig.wait_for(lambda: ["claude", "Ran 1"] in rows(rig, "code"), 10, what="the first tool run")
+        rig.wait_for(lambda: (carried(rig, "code").get("job") or {}).get("always") == ["Bash"], 5, what="ALWAYS kept with the job: %s" % carried(rig, "code"))
+        rig.restart_shell("KILL", sync=False)
+        rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying", True, 20)
+        assert rig.probe("Assistant.code.always") == ["Bash"]
+        rig.wait_for(lambda: not state(rig, "code")["busy"], 20, what="the turn's end, the second request answered by itself: %s" % state(rig, "code"))
+        assert rows(rig, "code") == [["you", "asks 5 for leave twice"], ["tool", "echo 1"], ["claude", "Ran 1"], ["tool", "echo 2"], ["claude", "Ran 2"]], rows(rig, "code")
+        assert answers() == ["allow", "allow"] and asks(rig) == 0, (answers(), asks(rig))
+
+
+def check_what_is_pending_is_notified_again(rig):
+    """A shell that comes back says again what is still to be read or
+    answered: its notifications went with the shell before it. The same
+    when only the relay was lost, and this shell took its own back."""
+    with scene(rig):
+        send(rig, "code", "agents 12 go")
+        rig.wait_for(lambda: state(rig, "code")["lingering"], 10, what="the reply, and the agent still at work")
+        rig.wait_for(lambda: state(rig, "code")["notice"] == "reply", 5, what="the notification")
+        rig.restart_shell("KILL", sync=False)
+        rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying && Assistant.code.lingering", True, 20)
+        assert state(rig, "code")["unseen"], state(rig, "code")
+        rig.wait_for(lambda: state(rig, "code")["notice"] == "reply", 5, what="the unread reply notified by the new shell")
+        assert replies(rig) == 1, replies(rig)
+        rig.probe("Assistant.code.stop()")
+        rig.wait_for(lambda: not strays(rig) and not job_files(rig), 10, what="the job stopped")
+
+        send(rig, "code", "ask slow for leave")
+        rig.wait_probe("Assistant.code.ask?.id ?? ''", "r1", 15)
+        rig.wait_for(lambda: state(rig, "code")["notice"] == "ask", 5, what="the notification of leave asked")
+        relay = [pid for pid, cmd in strays(rig) if "assistant-host.py run " in cmd and "setpriv" not in cmd]
+        assert len(relay) == 1, strays(rig)
+        os.kill(relay[0], signal.SIGKILL)
+        rig.wait_for(lambda: [pid for pid, cmd in strays(rig) if "assistant-host.py attach " in cmd], 10, what="another relay")
+        rig.wait_probe("!Assistant.code.replaying && Assistant.code.ask?.id === 'r1'", True, 10)
+        rig.wait_for(lambda: state(rig, "code")["notice"] == "ask", 5, what="leave still asked notified again")
+        assert asks(rig) == 1, asks(rig)
+        rig.probe("Assistant.code.respond(true)")
+        rig.wait_for(lambda: not state(rig, "code")["busy"], 20, what="the turn's end")
+        assert rows(rig, "code")[-2:] == [["you", "ask slow for leave"], ["claude", "Ran it: hi"]], rows(rig, "code")
+
+
+def check_unread_reply_is_unread_after_a_restart(rig):
+    """A reply nobody had read when the shell went is still new to the one
+    that comes back, job or no job, and is notified once; one that was
+    read stays read."""
+    with scene(rig):
+        send(rig, "chat", "hello there")
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not state(rig, "chat")["running"], 20, what="the reply, and claude gone")
+        rig.wait_for(lambda: state(rig, "chat")["notice"] == "reply", 5, what="the notification")
+        rig.wait_for(lambda: carried(rig, "chat") == {"job": None, "unseen": True} and not job_files(rig), 10, what="that kept: %s" % carried(rig, "chat"))
+        rig.restart_shell("KILL", sync=False)
+        rig.wait_probe("Assistant.loaded", True, 20)
+        assert state(rig, "chat")["unseen"] and rig.probe("[Assistant.unseen, Assistant.wanted]") == [True, "chat"], state(rig, "chat")
+        rig.wait_for(lambda: state(rig, "chat")["notice"] == "reply", 5, what="the unread reply notified by the new shell")
+        assert replies(rig) == 1, replies(rig)
+        # looked at, as the plate does
+        rig.probe("Assistant.chat.unseen = false")
+        rig.wait_for(lambda: carried(rig, "chat").get("unseen") is False, 5, what="that kept")
+        rig.restart_shell("TERM", sync=False)
+        rig.wait_probe("Assistant.loaded", True, 20)
+        time.sleep(0.8)
+        s = state(rig, "chat")
+        assert not s["unseen"] and s["notice"] == "" and replies(rig) == 0, (s, replies(rig))
+
+
+def check_new_conversation_gets_no_row_of_the_old_job(rig):
+    """NEW in the middle of a turn that prints fast: nothing the ended
+    claude still had on its way lands on the new conversation."""
+    with scene(rig):
+        send(rig, "chat", "flood 900 rows")
+        rig.wait_for(lambda: state(rig, "chat")["rows"] >= 70, 10, what="the flood under way")
+        rig.probe("Assistant.chat.reset()")
+        time.sleep(1.5)
+        s = state(rig, "chat")
+        assert rows(rig, "chat") == [] and not s["busy"] and s["status"] == "", (rows(rig, "chat")[:3], s)
+        assert rig.read_state("assistant.json")["chat"]["log"] == []
+
+
+def check_session_keeps_the_directory_of_its_job(rig):
+    """The code tab's directory changed while the shell was away from a
+    running job: the session stays known by the directory claude ran in,
+    so the next turn starts a new session there instead of resuming the
+    old one in the wrong place."""
+    with scene(rig):
+        was = rig.read_config()["assistant"]["directory"]
+        one = os.path.join(rig.work_dir, "proj1")
+        two = os.path.join(rig.work_dir, "proj2")
+        rig.write_config({"assistant": {"directory": one}})
+        try:
+            rig.wait_probe("Config.assistant.directory", one)
+            send(rig, "code", "steps 4 in one")
+            rig.wait_for(lambda: len(rows(rig, "code")) >= 3, 10, what="the turn under way")
+            rig.stop_shell("KILL")
+            rig.write_config({"assistant": {"directory": two}})
+            rig.start_shell(sync=False)
+            rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying", True, 20)
+            rig.wait_for(lambda: not state(rig, "code")["running"], 20, what="the turn's end")
+            assert rig.probe("[Config.assistant.directory, Assistant.code.session, Assistant.code.sessionDir]") == [two, "s-1", one]
+            asked = len(rig.claude_calls())
+            send(rig, "code", "hello in two")
+            rig.wait_for(lambda: len(rig.claude_calls()) == asked + 1, 10, what="the next prompt at claude")
+            assert "--resume" not in rig.claude_calls()[-1]["args"], rig.claude_calls()[-1]["args"]
+            rig.wait_for(lambda: not state(rig, "code")["running"], 20, what="the reply")
+            assert rig.probe("Assistant.code.sessionDir") == two
+        finally:
+            rig.write_config({"assistant": {"directory": was}})
+            rig.wait_probe("Config.assistant.directory", was)
+
+
+def check_long_job_is_caught_up_with_quickly(rig):
+    """A job of thousands of rows that finished while no shell was there
+    is caught up with in seconds, and the conversation then holds its
+    last 300 rows, as after any restart; the next turn goes on from it."""
+    with scene(rig):
+        rig.stop_shell("TERM")
+        d = jobs_dir(rig)
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        at = int(time.time() * 1000) - 3600000
+        lines = []
+
+        def rec(kind, what):
+            lines.append("%s %d %s" % (kind, at + 20 * len(lines), what if isinstance(what, str) else json.dumps(what)))
+
+        rec("I", json.loads(message("a long job", "u-0")))
+        rec("O", {"type": "system", "subtype": "init", "session_id": "s-long"})
+        for i in range(1500):
+            words = ["piece %d of step %d. " % (k, i) for k in range(20)]
+            rec("O", {"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
+            for w in words:
+                rec("O", {"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": w}}})
+            rec("O", {"type": "stream_event", "event": {"type": "content_block_stop"}})
+            rec("O", {"type": "assistant", "message": {"content": [{"type": "text", "text": "".join(words)}]}})
+            rec("O", {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "tu-%d" % i, "name": "Bash", "input": {"command": "make step-%d" % i}}]}})
+            rec("O", {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu-%d" % i, "content": "x" * 2000}]}})
+        rec("O", {"type": "result", "subtype": "success", "is_error": False, "result": "ok"})
+        rec("C", "")
+        rec("X", "0")
+        with open(os.path.join(d, "chat-long1.log"), "w") as f:
+            f.write("\n".join(lines) + "\n")
+        with open(os.path.join(d, "chat-long1.json"), "w") as f:
+            json.dump({"proto": 1, "key": "chat", "id": "long1", "pid": 0, "start": None, "claude": 0, "claudeStart": None, "unit": "", "since": at, "exit": 0}, f)
+        before = [{"role": "you", "body": "said before", "tag": "", "outcome": "", "at": at - 5000}, {"role": "claude", "body": "Answered before.", "tag": "", "outcome": "", "at": at - 4000}]
+        state_was = rig.read_state("assistant.json")
+        rig.write_state("assistant.json", dict(state_was, chat=dict(state_was["chat"], log=before, first=0)))
+        rig.write_state("assistant-live.json", {"chat": {"job": {"id": "long1", "base": 2, "first": "a long job", "at": at, "sent": [], "results": 0, "seen": 0, "later": [], "always": []}, "unseen": False}})
+        began = time.monotonic()
+        rig.start_shell(sync=False)
+        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && !Assistant.chat.proc.running && Assistant.chat.job === null", True, 60)
+        took = time.monotonic() - began
+        s = state(rig, "chat")
+        assert s["rows"] == 300 and s["unseen"] and not s["busy"], s
+        assert rows(rig, "chat")[-2:] == [["claude", "".join("piece %d of step 1499. " % k for k in range(20))], ["tool", "make step-1499"]], rows(rig, "chat")[-2:]
+        assert rows(rig, "chat")[0] == ["claude", "".join("piece %d of step 1350. " % k for k in range(20))], rows(rig, "chat")[0]
+        assert took < 25, "catching up with 3000 rows took %.1fs" % took
+        # kept as it stands, the first row's number with it
+        rig.wait_for(lambda: len(rig.read_state("assistant.json")["chat"]["log"]) == 300 and rig.read_state("assistant.json")["chat"]["first"] == 2703, 5,
+                     what="the conversation kept: first %s" % rig.read_state("assistant.json")["chat"].get("first"))
+        rig.wait_for(lambda: not job_files(rig), 10, what="the job's files cleared")
+        send(rig, "chat", "and on")
+        rig.wait_for(lambda: state(rig, "chat")["rows"] == 302 and not state(rig, "chat")["running"], 20, what="the next turn")
+        assert rows(rig, "chat")[-2][1] == "and on" and rows(rig, "chat")[-1][1].startswith("Reply to **and on**")
+        # A shell that comes back to the next job, twice, finds its place
+        # in the rows kept each time (they are numbered on from the ones
+        # let go): no row of the turn is there twice
+        reply = rows(rig, "chat")[-1]
+        text = "steps 26 more"
+        send(rig, "chat", text)
+        for seen in (2, 13):
+            rig.wait_for(lambda: ["claude", "Step %d done." % seen] in rows(rig, "chat")[-12:], 15, what="step %d" % seen)
+            rig.restart_shell("KILL", sync=False)
+            rig.wait_probe("Assistant.loaded && Assistant.chat.busy && !Assistant.chat.replaying", True, 20)
+        rig.wait_for(lambda: not state(rig, "chat")["busy"], 30, what="the turn's end")
+        tail = [["tool", "make step-1499"], ["you", "and on"], reply] + steps(26, text)
+        assert rows(rig, "chat")[-len(tail):] == tail, rows(rig, "chat")[-len(tail) - 2:]
+        assert state(rig, "chat")["rows"] <= 300 + len(tail)
 
 
 def check_not_detached_is_as_before(rig):
@@ -909,6 +1490,30 @@ def check_no_host_falls_back_to_a_child(rig):
         assert rig.probe("Assistant.hostFailed") is False
 
 
+def check_double_fork_with_a_user_manager_there_is_said(rig):
+    """A user manager in reach and no scope to be had from it (the rig's
+    systemd-run only fails): the job runs on the host's double fork all
+    the same, and the shell's log says that it has no unit of its own."""
+    with scene(rig):
+        private = os.path.join(rig.run_dir, "systemd", "private")
+        os.makedirs(os.path.dirname(private), exist_ok=True)
+        with open(private, "w"):
+            pass
+        try:
+            mark = rig.mark()
+            calls = len(rig.stub_calls("systemd-run"))
+            send(rig, "chat", "hello with no unit")
+            rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not state(rig, "chat")["busy"], 20, what="the reply")
+            assert rig.probe("[Assistant.hostFailed, Assistant.chat.proc.framed]") == [False, True]
+            said = [line for line in rig.log(since=mark).splitlines() if "no unit of its own" in line]
+            assert len(said) == 1 and " W [assistant] chat: " in said[0], rig.log(since=mark)[-800:]
+            tried = rig.stub_calls("systemd-run")[calls:]
+            assert len(tried) == 2 and "--expand-environment=no" in tried[0]["args"] and "--scope" in tried[1]["args"], tried
+        finally:
+            os.unlink(private)
+            os.rmdir(os.path.dirname(private))
+
+
 def check_lost_job_is_said(rig):
     """The host killed while the shell was away: the shell says the turn
     did not outlive it, keeps the conversation as it was last kept, and is
@@ -930,6 +1535,28 @@ def check_lost_job_is_said(rig):
         assert not s["busy"] and s["ask"] is None, s
         send(rig, "chat", "and again")
         rig.wait_for(lambda: len(rows(rig, "chat")) == 4 and not state(rig, "chat")["busy"], 20, what="the next reply")
+        rig.wait_for(lambda: not state(rig, "chat")["running"], 20, what="claude to leave")
+
+        # A message claude had taken up before the job was lost was sent:
+        # only the one still waiting is said to be not sent
+        rig.probe(CLEAR)
+        send(rig, "chat", "chain 2 first")
+        rig.wait_for(lambda: meta(rig, "chat"), 10, what="the job")
+        send(rig, "chat", "second msg")
+        rig.wait_for(lambda: rows(rig, "chat")[2:] == [["you", "second msg"]], 15, what="the second message taken up")
+        send(rig, "chat", "third msg")
+        rig.wait_for(lambda: [e.get("taken", False) for e in (carried(rig, "chat").get("job") or {}).get("sent", [])] == [True, False], 5,
+                     what="what was taken up kept: %s" % carried(rig, "chat"))
+        job = meta(rig, "chat")
+        rig.stop_shell("KILL")
+        assert job["pid"] in rigmod.pids_of(rig.run_dir)
+        os.kill(job["pid"], signal.SIGKILL)
+        rig.wait_for(lambda: not strays(rig), 15, what="claude to go after its host: %s" % strays(rig))
+        shutil.rmtree(jobs_dir(rig))
+        rig.start_shell(sync=False)
+        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.running && Assistant.chat.job === null", True, 20)
+        assert rows(rig, "chat") == [["you", "chain 2 first"], ["claude", "Chain reply to: chain 2 first"], ["you", "second msg"],
+                                     ["note", "the turn under way when the shell went did not outlive it"], ["note", "not sent: third msg"]], rows(rig, "chat")
 
 
 @on_rig(group="assistant-host-teardown")

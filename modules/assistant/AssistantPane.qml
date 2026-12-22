@@ -951,7 +951,10 @@ Item {
                 Repeater {
                     id: talkRows
 
-                    model: root.talk.log
+                    // (a journal being caught up with brings its rows all
+                    // at once: they are made once it is, not laid out
+                    // again at each)
+                    model: root.talk.replaying ? null : root.talk.log
 
                     Item {
                         id: row

@@ -85,6 +85,9 @@ ENV_PROTECTED = (
     "PATH", "HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
     "WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS",
     "HYPRLAND_INSTANCE_SIGNATURE", "CRITICALITY_RIG", "RIG_DIR", "FAKE_HYPRLAND_LUA", "FAKE_HYPRLAND_LOG",
+    # (where services/assistant-host.py keeps its jobs, before XDG_RUNTIME_DIR:
+    # the real session's directory there would let a rig stop its jobs)
+    "CRITICALITY_ASSISTANT_DIR",
 )
 # sway commands a check's `sway_config` may not hold: they start programs,
 # read other files, or undo the rig's own lines

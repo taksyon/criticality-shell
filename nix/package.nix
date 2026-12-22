@@ -58,6 +58,7 @@
   udisks,
   libarchive,
   ddcutil,
+  systemd,
   libinput,
   runtimeShell,
 }:
@@ -169,6 +170,9 @@ stdenv.mkDerivation (finalAttrs: {
           # the assistant's dictation (whisper-cli; the model is the
           # user's to fetch: assistant.dictation names it)
           whisper-cpp
+          # the assistant's claude in a scope of its own (systemd-run:
+          # services/assistant-host.py; the session's own comes first)
+          systemd
         ]
       } \
       --set-default CRITICALITY_PYTHON "${python3.withPackages (ps: [ ps.pillow ])}/bin/python3" \

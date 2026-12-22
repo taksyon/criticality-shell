@@ -8,6 +8,8 @@ What it answers depends on how the prompt starts:
     slow ...   the reply comes after four seconds
     ask ...    it asks leave to run a tool first (Bash: echo hi); "ask
                slow ..." then takes four seconds over it
+    asks ...   it asks leave for Bash twice (r1: echo 1, r2: echo 2), three
+               seconds apart ("asks 6 ..." six), with a tool row for each
     fail ...   the turn ends in an error
     steps ...  a turn of six steps, half a second each: a tool, its
                result, a line of the reply; "steps 12 ..." makes twelve
@@ -22,8 +24,16 @@ What it answers depends on how the prompt starts:
                after it
     spawn ...  it starts a child of its own, in another process group and
                deaf to SIGTERM
-               (its pid in claude-child.pid beside the copy), then is slow
+               (its pid in claude-child.pid beside the copy), and one in a
+               session of its own, as the real CLI starts a tool's shell,
+               deaf too (claude-child-own.pid), then is slow
                ("spawn 30 ..." thirty seconds)
+    flood ...  600 tool rows five milliseconds apart ("flood 900 ..." 900),
+               then a reply
+    where ...  the reply says its umask and its directory
+    idle ...   it says nothing for a minute ("idle 5 ..." five seconds) and
+               does not look at its stdin, then replies
+    deaf ...   the same, and it does not go when asked to (SIGTERM)
     exit N ... it leaves with status N, and no result
     anything else: a short Markdown reply at once
 `claude auth status` says a subscription is logged in.
@@ -31,6 +41,7 @@ What it answers depends on how the prompt starts:
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -99,6 +110,8 @@ def main():
         out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"), "response": {"applied": {"ultracodeAvailable": True}}}})
         return 0
     text = words_of(message)
+    if text.startswith("deaf"):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     with open(os.path.join(HERE, "claude.log"), "a") as log:
         log.write(json.dumps({"args": args, "text": text}) + "\n")
     out({"type": "system", "subtype": "init", "session_id": "s-1", "slash_commands": ["compact", "review"]})
@@ -106,6 +119,18 @@ def main():
     if text.startswith("slow"):
         time.sleep(4)
         say("Slow reply to: " + text)
+        result()
+    elif text.startswith("asks"):
+        for i in (1, 2):
+            had = len(lines)
+            out({"type": "control_request", "request_id": "r%d" % i, "request": {"subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "echo %d" % i}, "tool_use_id": "tu%d" % i}})
+            while len(lines) == had and not eof.is_set():
+                time.sleep(0.05)
+            tool("tu%d" % i, "echo %d" % i)
+            tool_done("tu%d" % i)
+            say("Ran %d" % i)
+            if i == 1:
+                time.sleep(number(text, 3))
         result()
     elif text.startswith("ask"):
         out({"type": "control_request", "request_id": "r1", "request": {"subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "echo hi"}, "tool_use_id": "tu1"}})
@@ -180,8 +205,27 @@ def main():
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, process_group=0)
         with open(os.path.join(HERE, "claude-child.pid"), "w") as f:
             f.write(str(child.pid))
+        own = subprocess.Popen([sys.executable, "-I", "-c", "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(300)", "claude-child-own"],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        with open(os.path.join(HERE, "claude-child-own.pid"), "w") as f:
+            f.write(str(own.pid))
         time.sleep(number(text, 4))
         say("Slow reply to: " + text)
+        result()
+    elif text.startswith("flood"):
+        for i in range(1, number(text, 600) + 1):
+            tool("flood-%d" % i, "flood %d" % i)
+            time.sleep(0.005)
+        say("Flood done: " + text)
+        result()
+    elif text.startswith("where"):
+        mask = os.umask(0)
+        os.umask(mask)
+        say("umask %04o in %s" % (mask, os.getcwd()))
+        result()
+    elif text.startswith("idle") or text.startswith("deaf"):
+        time.sleep(number(text, 60))
+        say("Idle reply to: " + text)
         result()
     elif text.startswith("exit"):
         sys.stderr.write("leaving as told\n")

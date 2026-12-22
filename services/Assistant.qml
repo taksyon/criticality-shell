@@ -38,7 +38,7 @@ import qs.config
 //
 // A reply that finishes while nobody is looking at its tab is `unseen`
 // until the plate is opened on it (the plate clears it): the frame and the
-// bay's key light orange for it. Not kept past the shell.
+// bay's key light orange for it. Kept past the shell (saveLive).
 //
 // Such a reply is also a desktop notification (assistant.notify), and so
 // is leave asked on a tab that isn't in view: one a tab, a newer one
@@ -76,7 +76,11 @@ import qs.config
 // far, the tools, the agents, leave still to be given, messages waiting on
 // claude's stdin are all as they were. What a record did the first time
 // and must not do twice (a notification, an answer to claude) is left out
-// while the journal is caught up with (`replaying`).
+// while the journal is caught up with (`replaying`); what is still open
+// at its end (leave asked, a reply not read) is then notified anew, for
+// the notifications of the shell before this one went with it. The job
+// and what is unread are kept in a small file of their own (saveLive),
+// written at each send; the conversations in the state file as before.
 //
 // The stream is one JSON object a line (--output-format stream-json):
 //   system/init         the session id
@@ -117,6 +121,9 @@ Singleton {
     // The jobs there are, a line each, for `ipc call assistant jobs`: the
     // ones of this shell's conversations, and any other left running.
     function jobs(): string {
+        // (no runtime directory: the script keeps no jobs then)
+        if (!Quickshell.env("XDG_RUNTIME_DIR"))
+            return "no jobs";
         // (a reader for each call: one that has read the file before
         // answers with what it read then)
         let all = [];
@@ -153,7 +160,7 @@ Singleton {
         id: jobsReader
 
         FileView {
-            path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/assistant/jobs"
+            path: Quickshell.env("XDG_RUNTIME_DIR") + "/criticality/assistant/jobs"
             blockLoading: true
             printErrors: false
         }
@@ -941,18 +948,24 @@ Singleton {
         // sent while the CLI was leaving (stdin shut): for the next one
         property var later: []
         // The claude of this conversation, run apart from the shell
-        // (assistant.detached), or null: {id, base, first, at, sent, later,
-        //   always, results, seen, asked}, kept with the conversation
+        // (assistant.detached), or null: {id, base, first, at, dir, sent,
+        //   later, always, results, seen}, kept for a shell that comes
+        //   back (root.saveLive)
         //   id       the job's name, with the tab's key
         //   base     how many rows the log had when it was started
         //   first, at  the message it was started on, and when
+        //   dir      the directory claude was started in
         //   sent     what was written to its stdin after that:
-        //            [{id, shown, said}]
+        //            [{id, shown, said, taken}] (taken: claude took it up)
         //   later, always  as the properties of those names
         //   results  how many of its replies were delivered
         //   seen     how many of them had been looked at
-        //   asked    the leave requests shown so far, by id
         property var job: null
+        // The number, in the conversation as a whole, of the log's first
+        // row: the state file keeps the last 300 rows, and says which row
+        // its first one is, so that a job's `base` kept apart from it
+        // (the small file) still names the same row.
+        property int origin: 0
         // claude's stdin is open
         property bool input: false
         // the journal of a job found again is being caught up with: what
@@ -1024,11 +1037,10 @@ Singleton {
         onUnseenChanged: {
             if (!unseen && noticeOf === "reply")
                 withdraw();
-            // (for a shell that comes back to this job: not new to it)
-            if (!unseen && job && !replaying && job.seen !== proc.results) {
+            // (for a shell that comes back: not new to it)
+            if (!unseen && job && !replaying)
                 job.seen = proc.results;
-                root.save();
-            }
+            root.saveLive();
         }
         onAskChanged: {
             if (ask !== null) {
@@ -1625,17 +1637,22 @@ Singleton {
                 base: base,
                 first: entries[0].shown,
                 at: Date.now(),
+                dir: directory,
                 sent: entries.slice(1).map(e => ({
                             id: e.id,
                             shown: e.shown,
                             said: e.said
                         })),
                 results: 0,
-                seen: 0,
-                asked: []
+                seen: 0
             };
             run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length), "--"], proc.direct) : proc.direct);
-            root.save();
+            // (a job has the message itself, in the small file; with none
+            // it is the log that keeps it)
+            if (job)
+                root.saveLive();
+            else
+                root.save();
         }
 
         // start the process: claude itself, or the relay of a job
@@ -1697,6 +1714,19 @@ Singleton {
         function caughtUp(): void {
             if (!replaying)
                 return;
+            // No more rows than a restart ever brought back (dump): the
+            // oldest go, before the plate makes a row of each. (A long
+            // job's thousands of rows took it tens of seconds.)
+            const over = log.count - 300;
+            if (over > 0) {
+                log.remove(0, over);
+                origin += over;
+                turnStart = Math.max(0, turnStart - over);
+                if (live >= 0)
+                    live = Math.max(-1, live - over);
+                if (job)
+                    job.base = Math.max(0, job.base - over);
+            }
             replaying = false;
             proc.attaching = false;
             proc.retries = 0;
@@ -1705,14 +1735,17 @@ Singleton {
                 proc.write("C\n");
             if (stopped && busy)
                 kill.restart();
+            // What is still to be answered or read is said again: the
+            // notifications of the shell before this one went with it
+            // (it is its own notification server), and rewind took back
+            // the ones of this shell.
             const q = ask;
-            if (q !== null && always.includes(q.tool)) {
+            if (q !== null && always.includes(q.tool))
                 respond(true);
-            } else if (q !== null && job && !job.asked.includes(q.id)) {
-                // (asked while no shell was there to show it)
-                job.asked = job.asked.concat([q.id]);
+            else if (q !== null)
                 noticeSoon(false);
-            }
+            else if (unseen)
+                noticeSoon(true);
             root.save();
         }
 
@@ -1723,11 +1756,22 @@ Singleton {
             const j = job;
             job = null;
             proc.attaching = false;
+            // (the message it was started on, if the log was not kept since)
+            if (j && log.count <= j.base) {
+                stamp = Number(j.at) || 0;
+                add("you", String(j.first ?? ""));
+                stamp = 0;
+            }
             add("note", "the turn under way when the shell went did not outlive it");
+            // (what claude had taken up was sent, and is on the log)
             for (const e of Array.isArray(j?.sent) ? j.sent : [])
-                add("note", "not sent: " + String(e.shown ?? ""));
+                if (!e.taken)
+                    add("note", "not sent: " + String(e.shown ?? ""));
             later = (Array.isArray(j?.later) ? j.later : []).concat(later);
             unsent();
+            // (a reply nobody had read, as on a start with no job)
+            if (unseen)
+                noticeSoon(true);
             root.save();
         }
 
@@ -1745,9 +1789,10 @@ Singleton {
                         rewind();
                 } else if (text === "caught-up") {
                     caughtUp();
-                } else if (text === "gone") {
+                } else if (text === "gone" || text.startsWith("gone ")) {
+                    // (with why, if the host could still tell)
                     proc.over = true;
-                    errors = (errors + "\nthe assistant's host is gone, and claude with it").slice(-600);
+                    errors = (errors + "\nthe assistant's host is gone, and claude with it" + (text.length > 5 ? ": " + text.slice(5) : "")).slice(-600);
                 }
                 return;
             }
@@ -1772,6 +1817,11 @@ Singleton {
                     if (!busy)
                         ask = null;
                 }
+                break;
+            case "N":
+                // (the host's own word: one is for the log)
+                if (!replaying && text.startsWith("no unit of its own"))
+                    Logger.warn("assistant", `${key}: claude's host has ${text}: the job goes with whatever stops the shell's unit`);
                 break;
             case "X":
                 proc.over = true;
@@ -1885,7 +1935,7 @@ Singleton {
             } else if (!input) {
                 // (leaving after its reply: the next one has it)
                 later = later.concat([e]);
-                root.save();
+                root.saveLive();
             } else {
                 queue = queue.concat([e]);
                 if (job)
@@ -1898,7 +1948,7 @@ Singleton {
                 // after the turn, it begins one
                 if (!busy)
                     begin("STARTING", true);
-                root.save();
+                root.saveLive();
             }
             return true;
         }
@@ -1911,6 +1961,13 @@ Singleton {
             queue = queue.filter(q => q !== e);
             endLive();
             add("you", e.shown);
+            // (for a shell that comes back and finds the job lost: it was
+            // sent, and is on the log)
+            const kept = (job?.sent ?? []).find(k => k.id === id);
+            if (kept && !kept.taken) {
+                kept.taken = true;
+                root.save();
+            }
         }
 
         // queued, and now never to be read (stopped, or the CLI gone):
@@ -1974,7 +2031,8 @@ Singleton {
                     if (!busy && proc.running)
                         begin("THINKING", true);
                     session = String(m.session_id ?? session);
-                    sessionDir = directory;
+                    // (a job's own: the setting may have changed since)
+                    sessionDir = String(job?.dir ?? directory);
                     if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0)
                         commands = m.slash_commands.map(c => String(c)).sort();
                     if (ask === null)
@@ -2145,10 +2203,6 @@ Singleton {
             ask = q;
             if (busy)
                 status = "WAITING FOR LEAVE";
-            if (job && !replaying && !job.asked.includes(q.id)) {
-                job.asked = job.asked.concat([q.id]);
-                root.save();
-            }
         }
 
         function answer(q: var, allow: bool): void {
@@ -2176,8 +2230,11 @@ Singleton {
             if (!q)
                 return;
             ask = null;
-            if (allow && always && !ch.always.includes(q.tool))
+            if (allow && always && !ch.always.includes(q.tool)) {
                 ch.always = ch.always.concat([q.tool]);
+                // (kept with the job, for a shell that comes back to it)
+                root.saveLive();
+            }
             if (busy)
                 status = "WORKING";
             answer(q, allow);
@@ -2285,6 +2342,7 @@ Singleton {
             input = false;
             replaying = false;
             log.clear();
+            origin = 0;
             session = "";
             sessionDir = "";
             always = [];
@@ -2318,20 +2376,38 @@ Singleton {
                     at: r.at
                 });
             }
-            const kept = {
+            return {
                 session: session,
                 dir: sessionDir,
+                first: origin + log.count - rows.length,
                 log: rows
             };
-            // the job, for a shell that comes back while it runs (`base`
-            // counted in the rows kept here)
-            if (job)
-                kept.job = Object.assign({}, job, {
-                    base: Math.max(0, job.base - (log.count - rows.length)),
+        }
+
+        // What a shell that comes back needs besides the conversation, in
+        // a small file of its own (root.saveLive): the job, with `base`
+        // as a row's number in the conversation as a whole, and whether
+        // the last reply is still to be read.
+        function carried(): var {
+            return {
+                job: job ? Object.assign({}, job, {
+                    base: origin + job.base,
                     later: later,
                     always: always
-                });
-            return kept;
+                }) : null,
+                unseen: unseen
+            };
+        }
+
+        function rejoin(was: var): void {
+            const j = was?.job;
+            job = j && typeof j === "object" && /^[a-z0-9]+$/.test(String(j.id ?? "")) ? Object.assign({}, j, {
+                base: Math.max(0, Math.min(log.count, (Number(j.base) || 0) - origin)),
+                results: Number(j.results) || 0,
+                seen: Number(j.seen) || 0,
+                sent: Array.isArray(j.sent) ? j.sent : []
+            }) : null;
+            unseen = was?.unseen === true && log.count > 0;
         }
 
         function prefs(): var {
@@ -2348,16 +2424,9 @@ Singleton {
                 return;
             session = String(j.session ?? "");
             sessionDir = String(j.dir ?? "");
+            origin = Math.max(0, Number(j.first) || 0);
             for (const r of Array.isArray(j.log) ? j.log : [])
                 add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0);
-            const was = j.job;
-            job = was && typeof was === "object" && /^[a-z0-9]+$/.test(String(was.id ?? "")) ? Object.assign({}, was, {
-                base: Math.max(0, Math.min(log.count, Number(was.base) || 0)),
-                results: Number(was.results) || 0,
-                seen: Number(was.seen) || 0,
-                sent: Array.isArray(was.sent) ? was.sent : [],
-                asked: Array.isArray(was.asked) ? was.asked.map(String) : []
-            }) : null;
         }
 
         // the reply is put on the panel ten times a second, not at every
@@ -2412,7 +2481,12 @@ Singleton {
 
             stdinEnabled: true
             stdout: SplitParser {
-                onRead: line => proc.framed ? ch.record(line) : ch.take(line)
+                // (what a process still prints once the shell has ended
+                // it is not for the conversation, which may be a new one)
+                onRead: line => {
+                    if (!proc.ended)
+                        proc.framed ? ch.record(line) : ch.take(line);
+                }
             }
             stderr: SplitParser {
                 onRead: line => ch.errors = (ch.errors + "\n" + line).slice(-600)
@@ -2431,7 +2505,7 @@ Singleton {
                         ch.job = null;
                         ch.errors = "";
                         Qt.callLater(ch.run, proc.direct);
-                        root.save();
+                        root.saveLive();
                     }
                     return;
                 }
@@ -2474,7 +2548,7 @@ Singleton {
                     if (next.length > 0)
                         Qt.callLater(ch.launch, next);
                     else
-                        root.save();
+                        root.saveLive();
                     return;
                 }
                 // gone without a result
@@ -2528,6 +2602,47 @@ Singleton {
                 h: windowH
             }
         }));
+        saveLive();
+    }
+
+    // The jobs and what is unread, in a small file beside the state file
+    // (assistant-live.json): written at every send, where the state file
+    // with its conversations put away would be megabytes each time.
+    function saveLive(): void {
+        if (!loaded || chatChannel.replaying || codeChannel.replaying)
+            return;
+        liveStore.setText(JSON.stringify({
+            chat: chatChannel.carried(),
+            code: codeChannel.carried()
+        }));
+    }
+
+    // The jobs and what was unread, from the small file, once the
+    // conversations are back. It is there also when the state file is not:
+    // the first message ever is a job before any conversation was kept.
+    function comeBack(): void {
+        let live = {};
+        try {
+            live = JSON.parse(liveStore.text());
+        } catch (err) {}
+        for (const c of [chatChannel, codeChannel]) {
+            c.rejoin(live?.[c.key]);
+            // its claude may still be at work, or have finished while no
+            // shell was there
+            c.reattach();
+            // (a reply nobody had read: the notification of it went with
+            // the shell before this one)
+            if (c.unseen && !c.job)
+                c.noticeSoon(true);
+        }
+    }
+
+    FileView {
+        id: liveStore
+
+        path: root.stateDir + "/assistant-live.json"
+        blockLoading: true
+        printErrors: false
     }
 
     FileView {
@@ -2547,9 +2662,6 @@ Singleton {
                         c.mode = was.prefs.mode;
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
-                    // its claude may still be at work, or have finished
-                    // while no shell was there
-                    c.reattach();
                 }
                 if (j.tab === "chat" || j.tab === "code")
                     root.lastTab = j.tab;
@@ -2561,8 +2673,12 @@ Singleton {
                     root.windowH = Number(j.window.h);
                 }
             } catch (err) {}
+            root.comeBack();
             root.loaded = true;
         }
-        onLoadFailed: root.loaded = true
+        onLoadFailed: {
+            root.comeBack();
+            root.loaded = true;
+        }
     }
 }

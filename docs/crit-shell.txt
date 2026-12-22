@@ -97,7 +97,9 @@ COMMANDS
                                 assistant's window when that is open)
     assistant jobs              the claudes kept running apart from the
                                 shell (assistant.detached), a line each:
-                                name, state, since when, whose
+                                name, state, since when, whose (a
+                                systemd scope can stay listed after its
+                                job: this says whether a job runs)
     assistant stopJob <which>   end one for good: chat or code (that
                                 tab's), a name from the list, or all
     assistant-window toggle|open|close

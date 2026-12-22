@@ -2323,8 +2323,9 @@ frame lights orange and stays lit (in `"dark"` too), the bay's CLAUDE key
 turns orange and reads NEW MESSAGE, and on the plate the other tab's lamp
 is orange. Opening the plate on that tab, which the slot, the key, the
 shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
-on that tab clears it too. It isn't kept across a restart of the shell,
-but for the reply of [a turn that outlived it](#a-turn-outlives-the-shell).
+on that tab clears it too. It is kept across a restart of the shell: a
+reply you had not read is still a new message afterwards, and is notified
+once more (the first notification went with the shell that posted it).
 
 Such a reply also comes as a desktop notification (`assistant.notify`,
 on by default), from Criticality: "Claude replied" or "Claude Code
@@ -2443,7 +2444,8 @@ click elsewhere then only takes the keyboard away. A plate that is out when
 the shell restarts (an update, a crash) is out again at once on the same
 screen, on its tab, locked or not as it was. Conversations are kept
 across restarts
-(`~/.local/state/criticality/assistant.json`, and Claude Code's own
+(`~/.local/state/criticality/assistant.json`, with what is under way and
+what is unread in `assistant-live.json` beside it, and Claude Code's own
 sessions), and a turn runs as one `claude -p` process that is gone when its
 reply is in (or, with agents in the background, when they are done and
 Claude has read their reports), so nothing idles in between.
@@ -2454,11 +2456,11 @@ That `claude` is not the shell's child (`assistant.detached`, on by
 default). A small host of the shell's own (`services/assistant-host.py`)
 starts it apart from the shell: in a systemd scope of its own under your
 user manager, `criticality-assistant-chat-<id>.scope` or
-`criticality-assistant-code-<id>.scope`, with the shell's environment and
-directory as they are; where no user manager can be asked, as a daemon in
-a session of its own. The host writes every line Claude prints to a journal
-in `$XDG_RUNTIME_DIR/criticality/assistant` (yours alone to read), and the
-shell reads the journal.
+`criticality-assistant-code-<id>.scope`, with the shell's environment,
+directory and umask as they are; where no user manager can be asked, as a
+daemon in a session of its own. The host writes every line Claude prints
+to a journal in `$XDG_RUNTIME_DIR/criticality/assistant` (yours alone to
+read), and the shell reads the journal.
 
 So the shell can be restarted, can crash, or can be rebuilt and switched
 to (a `nixos-rebuild switch` or a Home Manager switch included) while
@@ -2476,9 +2478,18 @@ journal from its first line, so it ends up as if it had never gone:
 - messages that were waiting their turn (QUEUED), and one sent in the
   moment Claude was leaving;
 - a reply that finished while no shell was there: it is on the
-  conversation, as a new message with its notification. A reply you had
-  read stays read and is not notified again; nor is leave that was shown
-  before.
+  conversation, as a new message with its notification;
+- what was unread: a reply you had not looked at is still a new message,
+  job or no job, and one you had read stays read.
+
+The notifications of the shell that went are gone with it (the shell
+keeps them itself). So the shell that comes back posts one of its own for
+what is still open: leave being asked, or a reply not read yet. A
+conversation comes back with its last 300 rows, as after any restart: of
+a job that wrote more than that while the shell was away, the last 300.
+Catching up takes a moment for a long job: about a second for 800 rows,
+two and a half for 4 000, six for 16 000 (a journal of 54 MB), as
+measured in the test rig.
 
 A shell of a newer build takes up a job an older build's host is keeping:
 the two speak a small versioned protocol, and the old build's files stay
@@ -2490,38 +2501,54 @@ What does not come back:
 - **A logout or a reboot.** The user manager stops the scope and Claude
   with it, and the journal is in `$XDG_RUNTIME_DIR`, which goes too. So
   does a host that is killed outright (`kill -9`, the out-of-memory
-  killer): Claude goes with it. The shell then says "the turn under way
-  when the shell went did not outlive it" and keeps the conversation as it
-  was last written down: up to the last reply that finished, with your
-  last message.
+  killer): Claude is told to go with it. The shell then says "the turn
+  under way when the shell went did not outlive it" and keeps the
+  conversation as it was last written down: up to the last reply that
+  finished, with your last message. A message Claude had not taken up yet
+  is noted as not sent.
+- **A journal that cannot be written** (the runtime directory is full).
+  The host tries again for ten seconds while Claude waits, then stops
+  Claude and gives the job up; the conversation says why.
 - **What was only on the plate**: words typed and not sent, files attached
   and not sent, a dictation under way.
 - **The agents list of earlier turns**, as before.
-- Where the host is a daemon and not a scope (no user manager) and the
-  shell runs in a systemd unit, a restart of that unit stops the host with
-  everything else in it.
+- Where the host is a daemon and not a scope (no user manager, or
+  `systemd-run` fails or is not to be found) and the shell runs in a
+  systemd unit, a restart of that unit stops the host with everything
+  else in it. With a user manager there the shell's log says so when it
+  happens: "claude's host has no unit of its own".
 - **A turn begun as the shell's child**: by a shell from before this, or
   with `assistant.detached` off. So the restart that first brings this
   in still ends the turn under way.
-- Leave that was being asked is not notified a second time, and the
-  click on its old notification does nothing more: the frame and the bay
-  still show that Claude is asking.
 
 The journal is in memory (`$XDG_RUNTIME_DIR` is a tmpfs): a very long job
 with a great deal of output takes that much of it until the shell has
 read the job to its end.
 
 STOP on the plate, and a new conversation, end the job for good: Claude,
-what it started in its own session, and the host. Claude leaving by
-itself ends nothing it started, as before.
+every program it started that is still its descendant (the shells of its
+tools too, each of which the CLI puts in a session of its own), what is
+left of its session, and the host. They are asked to go and given two
+seconds. A program that made itself a daemon is no descendant of Claude's
+any more and is left alone: a shell that Claude restarted from the code
+tab is one. Claude leaving by itself ends nothing it started, as before.
 
 To see what is running, and to stop a job that no shell is looking after:
 
 ```sh
 crit-shell ipc call assistant jobs            # code-mb2x9k3f1a  running  since 2026-12-22 10:52  this shell's  criticality-assistant-code-mb2x9k3f1a.scope
 crit-shell ipc call assistant stopJob code    # that tab's job; or the name from the list, or all
-systemctl --user list-units 'criticality-assistant-*'   # the same, as systemd sees them
+systemctl --user list-units 'criticality-assistant-*'   # the scopes, as systemd sees them
 ```
+
+`assistant jobs` is what says whether a job runs. A scope stays listed
+for as long as anything Claude started still runs in it, long after its
+job is over: a build daemon, a tmux server, and the shell itself after
+Claude restarted it from the code tab (`crit-shell-restart` starts the new
+shell where it was called, so in the job's scope, with Claude's
+environment). `systemctl --user stop` of such a scope stops those programs
+too, the shell among them. Look at what is in one before you stop it:
+`systemd-cgls --user-unit criticality-assistant-code-<id>.scope`.
 
 A job listed as `stray` belongs to no conversation of this shell (its
 state file was lost, say). A new turn on a tab stops any other job of that

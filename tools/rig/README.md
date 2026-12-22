@@ -224,8 +224,8 @@ The fake Hyprland and the stand-ins:
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`
   gets a slow reply, a tool request or an error; `steps`, `agents`,
-  `chain`, `big`, `spawn` and `exit` are longer turns, listed at the top
-  of that file).
+  `chain`, `big`, `spawn`, `asks`, `flood`, `where`, `idle`, `deaf` and
+  `exit` are other turns, listed at the top of that file).
 - `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
 - `rig.notify(summary, body, urgency=None)`: a desktop notification on
   the rig's own bus; returns its id.
@@ -332,8 +332,9 @@ user, and must not reach it.
   out of reach (`system_bus=True` opens it; do not, without a reason: it
   was never run, and nmcli, bluetoothctl and udisksctl have no stand-in).
 - A check cannot undo that: `Rig()` refuses an `env` that sets one of
-  those variables (`ENV_PROTECTED`), and `sway_config` lines with `exec`,
-  `include`, `output` or `xwayland`.
+  those variables (`ENV_PROTECTED`; `CRITICALITY_ASSISTANT_DIR`, which
+  says where the assistant's jobs are kept, is one of them), and
+  `sway_config` lines with `exec`, `include`, `output` or `xwayland`.
 - No network. The shell (and what it starts) runs in a network namespace
   of its own with no interface (`unshare --net`, as the same user, no
   root needed), so what it fetches by itself, the weather and its
@@ -359,7 +360,11 @@ user, and must not reach it.
   where it finds the user manager's socket in `XDG_RUNTIME_DIR`. A rig's
   runtime dir is its own and has none, and `systemd-run` is a stand-in
   that fails, so the host is always started by its own double fork. It
-  keeps the rig's environment, which is how teardown finds it.
+  keeps the rig's environment, which is how teardown finds it. The
+  script's own checks (`check_assistant_host.check_host_*`, static) run it
+  in a scratch dir kept as a rig's is (`crit-rig-host-XXXX`, with
+  `owner.json` and a watchdog), with a `claude` that only fails first on
+  PATH: the real one cannot be named by mistake.
 - The pointer and the screenshots are given the rig's own Wayland socket
   by path; they never read the environment.
 - Teardown stops the processes the rig started, then whatever still
@@ -370,6 +375,7 @@ user, and must not reach it.
 - When the runner is killed outright (SIGKILL, the out-of-memory killer,
   a closed terminal that takes it along), the rig's watchdog does the
   same teardown: a small process that waits on a pipe from the runner.
+  The scratch dirs of the assistant host's static checks have one too.
   Should that be gone too, the next `tools/rig/run` (or `rig.py reap`)
   stops every rig whose runner no longer lives. `rig.py down DIR` does it
   for one rig. A scratch dir kept with `--keep` is left alone.

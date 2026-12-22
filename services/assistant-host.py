@@ -27,7 +27,11 @@ assistant (0700; the files 0600):
   <key>-<id>.in     the first lines for claude's stdin, from `run` to the
                     host it starts (gone once the host has them)
   <key>-<id>.json   what the job is: {proto, key, id, pid, start, claude,
-                    claudeStart, unit, since, exit}
+                    claudeStart, unit, since, exit}; `error` when the host
+                    had to give the job up, with why
+  <key>-<id>.stop   a `stop` that came before the job was on record: the
+                    host looks for it as it starts, and ends the job (and
+                    clears its files, if the word in it is `forget`)
   jobs              every job there, as `list` last wrote it (the shell
                     reads this one for `ipc call assistant jobs`)
 
@@ -45,7 +49,8 @@ The relay prints these records as they are, and two of its own:
   H <ms> hello {"proto": 1, "key": ..., "id": ..., "from": n}
                first: the job is found; records follow from number n
   H <ms> caught-up   everything written before now has been printed
-  H <ms> gone        the host went without an X record (it was killed)
+  H <ms> gone [why]  the host went without an X record (it was killed,
+                     or could not write the journal any more: then why)
 
 What the shell writes to the relay, a line each: `I <text>` (a line for
 claude's stdin) and `C` (shut claude's stdin). The relay's own stdin
@@ -54,8 +59,9 @@ looks like. A job is stopped by `stop` alone.
 
 The socket (relay to host), a line each: `I <text>`, `C`, `S` (stop the
 job). The host says `criticality-assistant-host <proto>` once, then a
-newline whenever the journal has grown. It never sends the journal itself:
-clients read the file, so a slow or dead one cannot hold claude up.
+newline whenever the journal has grown, and `E <why>` when it has to give
+the job up with a journal it cannot write. It never sends the journal
+itself: clients read the file, so a slow or dead one cannot hold claude up.
 
 PROTO is raised only by a change an older relay or host could not live
 with. A shell rebuilt while a job runs talks to the old package's host:
@@ -80,6 +86,12 @@ to the relay.
 `run` leaves with 125 when no host could be started and `attach` with 124
 when the job is not there, both before the hello. After it, the exit status
 is claude's (128 + the signal when a signal ended it), or 1 after `gone`.
+
+claude is started as the shell would start it: the directory, the
+environment and the umask of whoever ran `run`. A `stop` ends claude, every
+process that is still its descendant (a tool's shell in a session of its
+own too) and what is left of its session; a program that made itself a
+daemon is no descendant any more, and stays.
 
 Python's standard library only.
 """
@@ -107,8 +119,17 @@ GRACE = 2.0
 STALE = 7 * 24 * 3600
 # how long a new host has to come up, seconds
 START = 10.0
+# how long a journal that cannot be written (a full disk) is tried again
+# before the job is given up, seconds; claude waits on its pipe meanwhile
+JOURNAL = 10.0
+# a `stop` left for a job that never came is cleared after this long, seconds
+MARK = 60.0
 NO_HOST = 125
 NO_JOB = 124
+# the host's own, to the relay that started it: the job is there already,
+# and it was stopped before it began
+EXISTS = 3
+STOPPED = 4
 
 KEY = re.compile(r"[a-z]{1,16}")
 ID = re.compile(r"[a-z0-9]{1,32}")
@@ -178,12 +199,56 @@ def session_pids(sid):
     return out
 
 
-def kill_session(sid, sig):
-    for pid in session_pids(sid):
+def family(roots):
+    """Those processes, every descendant of theirs, and every process of a
+    session one of them leads: {pid: start time}. The real CLI gives each
+    tool's shell a session of its own, so a session alone is not all of
+    it. A process that made itself a daemon (a shell restarted from the
+    code tab) has another parent by then, and is not in it."""
+    procs = {}
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
         try:
-            os.kill(pid, sig)
-        except OSError:
+            with open("/proc/%s/stat" % name, "rb") as f:
+                fields = f.read().rsplit(b")", 1)[1].split()
+            if fields[0] != b"Z":
+                procs[int(name)] = (int(fields[1]), int(fields[3]), int(fields[19]))
+        except (OSError, ValueError, IndexError):
             pass
+    found = set(pid for pid in roots if pid in procs)
+    grew = True
+    while grew:
+        grew = False
+        for pid, (parent, sid, _start) in procs.items():
+            if pid not in found and (parent in found or (sid in found and sid in procs and procs[sid][1] == sid)):
+                found.add(pid)
+                grew = True
+    return {pid: procs[pid][2] for pid in found}
+
+
+def signal_all(procs, sig):
+    """To each of {pid: start time} that is still that process."""
+    for pid, start in procs.items():
+        if start_time(pid) == start:
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+
+
+def still(procs):
+    return {pid: start for pid, start in procs.items() if start_time(pid) == start}
+
+
+def end_family(procs):
+    """Asked to go, given GRACE, then made to: what is left of them, and
+    what they have started since."""
+    signal_all(procs, signal.SIGTERM)
+    end = time.monotonic() + GRACE
+    while time.monotonic() < end and still(procs):
+        time.sleep(0.05)
+    signal_all(family(list(still(procs))), signal.SIGKILL)
 
 
 def read_meta(path):
@@ -197,14 +262,21 @@ def read_meta(path):
 
 def write_file(path, data):
     tmp = "%s.%d.tmp" % (path, os.getpid())
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(data if isinstance(data, bytes) else data.encode())
-    os.replace(tmp, path)
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def remove(d, key, jid):
-    for ext in (".sock", ".json", ".log", ".in"):
+    for ext in (".sock", ".json", ".log", ".in", ".stop"):
         try:
             os.unlink(stem(d, key, jid) + ext)
         except OSError:
@@ -252,6 +324,10 @@ def index(d):
         fcntl.flock(lock, fcntl.LOCK_EX)
         found = jobs(d)
         write_file(os.path.join(d, "jobs"), json.dumps(found) + "\n")
+        # (a `stop` left for a job that never came)
+        for name in os.listdir(d):
+            if name.endswith(".stop") and time.time() - os.stat(os.path.join(d, name)).st_mtime > MARK:
+                os.unlink(os.path.join(d, name))
     except OSError:
         found = jobs(d)
     finally:
@@ -259,14 +335,43 @@ def index(d):
     return found
 
 
+def take_mark(d, key, jid):
+    """The word a `stop` left for this job ("forget" or ""), taken away;
+    None when there is none."""
+    path = stem(d, key, jid) + ".stop"
+    try:
+        with open(path) as f:
+            word = f.read().strip()
+        os.unlink(path)
+        return word
+    except OSError:
+        return None
+
+
+def socket_at(d, key, jid, do):
+    """do(the socket's path), by a short name: a Unix socket's path may be
+    107 bytes long, and a runtime directory can be deeper than that."""
+    fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        return do("/proc/self/fd/%d/%s-%s.sock" % (fd, key, jid))
+    finally:
+        os.close(fd)
+
+
 def connect(d, key, jid):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
-        s.connect(stem(d, key, jid) + ".sock")
+        socket_at(d, key, jid, s.connect)
         return s
     except OSError:
         s.close()
         return None
+
+
+def over(d, job):
+    """That job has ended, or is not there any more."""
+    m = read_meta(stem(d, job["key"], job["id"]) + ".json")
+    return m is None or m.get("exit") is not None or not alive(m.get("pid"), m.get("start"))
 
 
 def end_job(d, job):
@@ -288,14 +393,20 @@ def end_job(d, job):
         finally:
             s.close()
     pid = job.get("claude")
-    if job["state"] != "finished" and alive(pid, job.get("claudeStart")):
-        kill_session(pid, signal.SIGTERM)
-        end = time.monotonic() + GRACE
-        while time.monotonic() < end and session_pids(pid):
-            time.sleep(0.05)
-        kill_session(pid, signal.SIGKILL)
-        return True
-    return False
+    if job["state"] == "finished" or not pid:
+        return False
+    if alive(pid, job.get("claudeStart")):
+        left = family([pid])
+    elif start_time(pid) is None:
+        # claude is gone: while one of its session is left, the number is
+        # nobody else's
+        left = {p: start_time(p) for p in session_pids(pid)}
+    else:
+        left = {}
+    if not left:
+        return False
+    end_family(left)
+    return True
 
 
 def sweep(d, key, jid):
@@ -306,7 +417,12 @@ def sweep(d, key, jid):
         mine = job["key"] == key and job["id"] != jid
         if job["state"] == "running":
             if mine:
+                # (until it is gone: two claudes of one conversation would
+                # both write its session)
                 end_job(d, job)
+                end = time.monotonic() + GRACE + 3.0
+                while time.monotonic() < end and not over(d, job):
+                    time.sleep(0.05)
             continue
         try:
             old = time.time() - os.stat(stem(d, job["key"], job["id"]) + ".log").st_mtime > STALE
@@ -316,6 +432,15 @@ def sweep(d, key, jid):
             if job["state"] == "dead":
                 end_job(d, job)
             remove(d, job["key"], job["id"])
+    # (and what a host left that went before it had put its job on record)
+    try:
+        for name in os.listdir(d):
+            path = os.path.join(d, name)
+            if name.endswith((".log", ".sock", ".in")) and not os.path.exists(os.path.splitext(path)[0] + ".json") \
+                    and time.time() - os.lstat(path).st_mtime > STALE:
+                os.unlink(path)
+    except OSError:
+        pass
 
 
 # ---- the host -----------------------------------------------------------
@@ -353,8 +478,24 @@ class Lines:
         return data
 
 
+class JournalError(Exception):
+    pass
+
+
+def with_parent():
+    """For claude as it starts: asked to go (SIGTERM) should the host die
+    without having stopped it. None where that cannot be had."""
+    try:
+        import ctypes
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+    except Exception:
+        return None
+    # (PR_SET_PDEATHSIG)
+    return lambda: prctl(1, int(signal.SIGTERM), 0, 0, 0) and None
+
+
 class Host:
-    def __init__(self, d, key, jid, unit, argv):
+    def __init__(self, d, key, jid, unit, argv, journal, listener, cwd, note):
         self.d = d
         self.key = key
         self.jid = jid
@@ -363,7 +504,16 @@ class Host:
         self.stem = stem(d, key, jid)
         self.sel = selectors.DefaultSelector()
         self.clients = {}
-        self.journal = -1
+        self.journal = journal
+        self.listener = listener
+        # where claude is started: the directory of whoever ran `run`
+        self.cwd = cwd
+        self.note = note
+        # what a stop asked to go: {pid: start time}
+        self.family = {}
+        # stopped by a `stop --forget` that could not wait for the job
+        self.forget = False
+        self.gave_up = False
         self.proc = None
         self.out = {}
         # what is yet to be written to claude's stdin, and whether to shut
@@ -376,13 +526,23 @@ class Host:
         self.exited_at = 0.0
         self.since = now_ms()
 
-    # the journal: all of a record, or an error that ends the job (a journal
-    # that cannot be written is a job nobody can read)
+    # The journal: all of a record. One that cannot be written (a full
+    # disk) is tried again for JOURNAL seconds, with claude waiting on its
+    # pipe; after that the job is given up (a journal that cannot be
+    # written is a job nobody can read).
     def record(self, kind, text=b""):
         data = b"%s %d %s\n" % (kind, now_ms(), text)
         view = memoryview(data)
+        end = 0.0
         while view:
-            view = view[os.write(self.journal, view):]
+            try:
+                view = view[os.write(self.journal, view):]
+                end = 0.0
+            except OSError as e:
+                end = end or time.monotonic() + (0 if self.gave_up else JOURNAL)
+                if time.monotonic() >= end:
+                    raise JournalError("the journal could not be written: %s" % e.strerror)
+                time.sleep(0.5)
 
     def nudge(self):
         # one byte, and never a wait: a client that reads nothing has its
@@ -403,22 +563,16 @@ class Host:
             pass
         sock.close()
 
-    def meta(self, code=None):
-        write_file(self.stem + ".json", json.dumps({
-            "proto": PROTO, "key": self.key, "id": self.jid, "pid": os.getpid(), "start": start_time(os.getpid()),
-            "claude": self.proc.pid if self.proc else 0, "claudeStart": start_time(self.proc.pid) if self.proc and code is None else None,
-            "unit": self.unit, "since": self.since, "exit": code}) + "\n")
+    def meta(self, code=None, error=""):
+        m = {"proto": PROTO, "key": self.key, "id": self.jid, "pid": os.getpid(), "start": start_time(os.getpid()),
+             "claude": self.proc.pid if self.proc else 0, "claudeStart": start_time(self.proc.pid) if self.proc and code is None else None,
+             "unit": self.unit, "since": self.since, "exit": code}
+        if error:
+            m["error"] = error
+        write_file(self.stem + ".json", json.dumps(m) + "\n")
 
     def run(self):
-        os.umask(0o077)
-        self.journal = os.open(self.stem + ".log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            os.unlink(self.stem + ".sock")
-        except OSError:
-            pass
-        listener.bind(self.stem + ".sock")
-        listener.listen(8)
+        listener = self.listener
         listener.setblocking(False)
 
         # signals only wake the loop, which then looks at what happened
@@ -431,16 +585,23 @@ class Host:
             signal.signal(sig, lambda n, _f: asked.append(n))
         signal.signal(signal.SIGCHLD, lambda _n, _f: None)
 
+        if self.note:
+            self.record(b"N", self.note.encode())
         try:
             # a session of its own: stopping the job reaches claude and
             # what it started, and nothing of the host's
             self.proc = subprocess.Popen(self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                         start_new_session=True, pass_fds=())
+                                         start_new_session=True, pass_fds=(), cwd=self.cwd, preexec_fn=with_parent())
         except OSError as e:
             self.record(b"E", str(e).encode())
             self.record(b"X", b"126")
             self.proc = None
             self.meta(126)
+            try:
+                os.unlink(self.stem + ".sock")
+            except OSError:
+                pass
+            index(self.d)
             return 0
         self.stdin = self.proc.stdin.fileno()
         os.set_blocking(self.stdin, False)
@@ -461,6 +622,14 @@ class Host:
         except OSError:
             pass
         self.meta()
+        # on the list from here on, for `ipc call assistant jobs`
+        index(self.d)
+        # (a stop that came while the job was not on record yet; one that
+        # comes from here on finds it)
+        word = take_mark(self.d, self.key, self.jid)
+        if word is not None:
+            self.forget = word == "forget"
+            self.stop(b"stop asked before the job was on record")
 
         code = None
         while code is None:
@@ -490,7 +659,7 @@ class Host:
             if self.kill_at and time.monotonic() >= self.kill_at:
                 # it had its time
                 self.kill_at = 0.0
-                kill_session(self.proc.pid, signal.SIGKILL)
+                self.kill()
             if self.proc.poll() is not None:
                 if not self.exited_at:
                     self.exited_at = time.monotonic()
@@ -502,15 +671,11 @@ class Host:
         for fd in list(self.out):
             self.read_claude(fd, last=True)
         if self.stopping:
-            # stopped: nothing it started in its session is left behind.
-            # (claude is gone; while one of its session is left its number
-            # is nobody else's, and a process of that number would be
-            # another's, come since the last one went)
+            # stopped: nothing it started is left behind
             end = self.kill_at or time.monotonic()
-            while time.monotonic() < end and session_pids(self.proc.pid) and start_time(self.proc.pid) is None:
+            while time.monotonic() < end and (still(self.family) or self.orphans()):
                 time.sleep(0.05)
-            if start_time(self.proc.pid) is None:
-                kill_session(self.proc.pid, signal.SIGKILL)
+            self.kill()
         self.record(b"X", str(code).encode())
         self.meta(code)
         # the socket goes first: a relay that sees it shut reads the
@@ -522,6 +687,8 @@ class Host:
         listener.close()
         for sock in list(self.clients):
             self.drop(sock)
+        if self.forget:
+            remove(self.d, self.key, self.jid)
         index(self.d)
         return 0
 
@@ -592,10 +759,63 @@ class Host:
         self.stopping = True
         self.record(b"N", why)
         self.nudge()
-        # asked first, claude and what it started in its session, then
-        # made to
-        kill_session(self.proc.pid, signal.SIGTERM)
+        # asked first, claude and all it started, then made to. Who they
+        # are is looked up now: once claude is gone its children are
+        # nobody's
+        self.family = family([self.proc.pid])
+        signal_all(self.family, signal.SIGTERM)
         self.kill_at = time.monotonic() + GRACE
+
+    def orphans(self):
+        """What is left of claude's session once claude is gone. (While one
+        of them is left its number is nobody else's, and a process of that
+        number would be another's, come since the last one went.)"""
+        return session_pids(self.proc.pid) if start_time(self.proc.pid) is None else []
+
+    def kill(self):
+        # those asked to go that are still there, what they started since,
+        # and what is left of claude's session
+        signal_all(family(list(still(self.family))), signal.SIGKILL)
+        for pid in self.orphans():
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+
+    def give_up(self, why):
+        """The job cannot go on (the journal cannot be written, or the host
+        itself failed): claude is stopped as by a stop, and why is said
+        where it still can be, to the relays there are and in the job's
+        own file."""
+        self.gave_up = True
+        # (the relays that have come and were not let in yet, too)
+        try:
+            self.listener.setblocking(False)
+            while True:
+                self.clients[self.listener.accept()[0]] = Lines()
+        except OSError:
+            pass
+        for sock in list(self.clients):
+            try:
+                sock.send(b"E " + why.encode() + b"\n")
+            except OSError:
+                pass
+        code = None
+        if self.proc is not None:
+            end_family(family([self.proc.pid]))
+            for pid in self.orphans():
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+            try:
+                code = self.proc.wait(3)
+            except subprocess.TimeoutExpired:
+                pass
+        try:
+            self.meta(code if code is not None else -int(signal.SIGKILL), why)
+        except OSError:
+            pass
 
     def accept(self, listener):
         try:
@@ -638,12 +858,47 @@ class Host:
 
 
 def host(args):
-    """Become the host: apart from whoever started this (a session of its
-    own, no terminal, nothing held open), then run the job."""
+    """Become the host. First, still in front of whoever started this, the
+    job is made (its journal, its socket), so that what stands in the way
+    is told to them at once, on stderr and by the exit status. Then apart
+    from them (a session of its own, no terminal, nothing held open), and
+    the job is run."""
     d = job_dir(make=True)
     if d is None:
+        sys.stderr.write("no directory for the jobs ($XDG_RUNTIME_DIR)\n")
         return NO_HOST
-    os.umask(0o077)
+    name = stem(d, args.key, args.id)
+    if take_mark(d, args.key, args.id) is not None:
+        sys.stderr.write("stopped before it began\n")
+        return STOPPED
+    try:
+        # (the journal is this job's alone: a second host for it leaves)
+        journal = os.open(name + ".log", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600)
+    except FileExistsError:
+        sys.stderr.write("the job is there already\n")
+        return EXISTS
+    except OSError as e:
+        sys.stderr.write("no journal: %s\n" % e)
+        return 1
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    # (the socket is the user's alone; the umask is put back at once, for
+    # claude is to have the one the shell has)
+    old = os.umask(0o077)
+    try:
+        socket_at(d, args.key, args.id, listener.bind)
+        listener.listen(8)
+    except OSError as e:
+        sys.stderr.write("no socket: %s\n" % e)
+        # (the journal made a moment ago; the rest is the relay's to clear)
+        os.close(journal)
+        os.unlink(name + ".log")
+        return 1
+    finally:
+        os.umask(old)
+    try:
+        cwd = os.getcwd()
+    except OSError:
+        cwd = "/"
     if os.fork():
         os._exit(0)
     os.setsid()
@@ -652,29 +907,48 @@ def host(args):
     null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2):
         os.dup2(null, fd)
-    os.closerange(3, 1024)
+    for fd in range(3, 1024):
+        if fd not in (journal, listener.fileno()):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
     os.chdir("/")
     # (the relay that started this had the shell as its parent, and may
     # have been told to die with it: not the host)
-    h = Host(d, args.key, args.id, args.unit, args.command)
+    h = Host(d, args.key, args.id, args.unit, args.command, journal, listener, cwd, args.note)
     try:
         h.run()
-    except BaseException:
-        # nothing to tell it to: the journal, if it still can be written
+    except BaseException as e:
+        why = str(e) if isinstance(e, JournalError) else "the host failed: " + traceback.format_exc().strip().replace("\n", " | ")
         try:
-            if h.proc is not None:
-                kill_session(h.proc.pid, signal.SIGKILL)
-            h.record(b"N", ("the host failed: " + traceback.format_exc().strip().replace("\n", " | ")).encode())
+            h.give_up(why)
+        except Exception:
+            pass
+        try:
+            # (not to be had if it is the journal that failed)
+            if not isinstance(e, JournalError):
+                h.record(b"N", why.encode())
         except Exception:
             pass
         try:
             os.unlink(h.stem + ".sock")
         except OSError:
             pass
+        index(d)
     os._exit(0)
 
 
 # ---- the relay ----------------------------------------------------------
+
+
+class NoHost(Exception):
+    """No host for a new job. `keep`: the job's files are another's (a
+    host that was there already), not to be cleared."""
+
+    def __init__(self, why, keep=False):
+        Exception.__init__(self, why)
+        self.keep = keep
 
 
 def start_host(d, key, jid, command):
@@ -687,20 +961,45 @@ def start_host(d, key, jid, command):
     me = [sys.executable, os.path.abspath(__file__), "host", "--key", key, "--id", jid]
     tries = []
     run = os.environ.get("XDG_RUNTIME_DIR", "")
-    if run and shutil.which("systemd-run") and os.path.exists(os.path.join(run, "systemd", "private")):
-        tries.append(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--unit", unit,
-                      "--description", "criticality-shell assistant: claude (%s)" % key, "--"] + me + ["--unit", unit + ".scope"])
-    tries.append(me)
     said = ""
-    for argv in tries:
+    if run and os.path.exists(os.path.join(run, "systemd", "private")):
+        if shutil.which("systemd-run"):
+            scope = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--unit", unit,
+                     "--description", "criticality-shell assistant: claude (%s)" % key]
+            # The command as it is: systemd-run would put its own values in
+            # for $VAR and ${VAR} in it. And one process of the job killed
+            # for want of memory is not the whole job stopped. (Then
+            # without the two, for a systemd-run that does not know them.)
+            for more in (["--expand-environment=no", "--property", "OOMPolicy=continue"], []):
+                tries.append((scope + more + ["--"] + me + ["--unit", unit + ".scope"], ""))
+        else:
+            said = "systemd-run is not to be found"
+    # (said in the journal when the double fork is taken with a user
+    # manager there: the job then goes with whatever stops the shell's unit)
+    tries.append((me, "no unit of its own"))
+    for argv, note in tries:
+        if note and said:
+            argv = argv + ["--note", "%s (%s)" % (note, said.splitlines()[-1][:200])]
         try:
             r = subprocess.run(argv + ["--"] + command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=START)
         except (OSError, subprocess.TimeoutExpired) as e:
             said = str(e)
             continue
+        if r.returncode == STOPPED:
+            raise NoHost("stopped before it began")
+        if r.returncode == EXISTS:
+            # another host has this job (started twice): its relay, then
+            end = time.monotonic() + 2.0
+            while time.monotonic() < end:
+                s = connect(d, key, jid)
+                if s is not None:
+                    return s
+                time.sleep(0.02)
+            raise NoHost("the job is there already, and its host does not answer", keep=True)
         if r.returncode != 0:
             said = r.stderr.decode(errors="replace").strip() or "exit status %d" % r.returncode
             continue
+        # (it listened before it let go of us)
         end = time.monotonic() + START
         while time.monotonic() < end:
             s = connect(d, key, jid)
@@ -713,7 +1012,7 @@ def start_host(d, key, jid, command):
             time.sleep(0.02)
         said = "the host did not come up"
         break
-    raise RuntimeError(said)
+    raise NoHost(said)
 
 
 def emit(out, data):
@@ -744,6 +1043,8 @@ def follow(d, key, jid, start, sock):
     if sock is not None:
         threading.Thread(target=pump, args=(sock,), daemon=True).start()
     lines = Lines()
+    said = Lines()
+    why = b""
     skip = start
     caught = False
     gone = sock is None
@@ -773,16 +1074,23 @@ def follow(d, key, jid, start, sock):
             caught = True
             emit(out, b"H %d caught-up\n" % now_ms())
         if gone:
-            # the host is not there, and the journal has no more to say
-            emit(out, b"H %d gone\n" % now_ms())
+            # the host is not there, and the journal has no more to say;
+            # why, if it could still tell (to us, or in the job's file)
+            if not why:
+                why = str((read_meta(stem(d, key, jid) + ".json") or {}).get("error", "")).encode()
+            emit(out, b"H %d gone%s\n" % (now_ms(), b" " + why.replace(b"\n", b" ") if why else b""))
             return 1
         # a nudge from the host, or a look at the journal every second anyway
         try:
             if select.select([sock], [], [], 1.0)[0]:
                 while True:
-                    if sock.recv(4096, socket.MSG_DONTWAIT) == b"":
+                    data = sock.recv(4096, socket.MSG_DONTWAIT)
+                    if data == b"":
                         gone = True
                         break
+                    for line in said.feed(data):
+                        if line.startswith(b"E "):
+                            why = line[2:]
         except (BlockingIOError, InterruptedError):
             pass
         except OSError:
@@ -800,7 +1108,6 @@ def relay(args):
     # (a dying shell's SIGTERM, or its pipe shut: leave, and ask for nothing)
     signal.signal(signal.SIGTERM, lambda _n, _f: os._exit(143))
     if args.cmd == "run":
-        os.umask(0o077)
         try:
             first = []
             while len(first) < args.first:
@@ -811,14 +1118,20 @@ def relay(args):
                 if line.startswith(b"I "):
                     first.append(line[2:].rstrip(b"\n") + b"\n")
             sweep(d, args.key, args.id)
-            if first:
-                write_file(stem(d, args.key, args.id) + ".in", b"".join(first))
-            sock = start_host(d, args.key, args.id, args.command)
+            if os.path.exists(stem(d, args.key, args.id) + ".log"):
+                # (started twice: the job is there, and this is its relay)
+                sock = connect(d, args.key, args.id)
+                if sock is None and read_meta(stem(d, args.key, args.id) + ".json") is None:
+                    raise NoHost("the job is there already, and its host does not answer", keep=True)
+            else:
+                if first:
+                    write_file(stem(d, args.key, args.id) + ".in", b"".join(first))
+                sock = start_host(d, args.key, args.id, args.command)
         except Exception as e:
             sys.stderr.write("assistant-host: no host: %s\n" % e)
-            remove(d, args.key, args.id)
+            if not getattr(e, "keep", False):
+                remove(d, args.key, args.id)
             return NO_HOST
-        index(d)
     else:
         m = read_meta(stem(d, args.key, args.id) + ".json")
         if m is None:
@@ -849,20 +1162,32 @@ def relay(args):
 
 
 def stop(args):
-    d = job_dir()
+    # One job, by name: it may not be on record yet (its host is a moment
+    # from there, and the directory may be yet to be made). Word is left
+    # for it first, then it is looked for: the host looks for the word
+    # once it is on record, so one of the two finds the other.
+    named = bool(args.key and args.id and not args.all)
+    d = job_dir(make=named)
     if d is None:
         return 0
     def match(job):
         return args.all or (args.key and job["key"] == args.key and (not args.id or job["id"] == args.id))
 
-    hit = [job for job in jobs(d) if match(job) and end_job(d, job)]
+    mark = stem(d, args.key, args.id) + ".stop"
+    if named:
+        try:
+            write_file(mark, "forget\n" if args.forget else "\n")
+        except OSError:
+            named = False
+    found = [job for job in jobs(d) if match(job)]
+    # (on record: stopped from here. If not, the word stays for its host,
+    # and is cleared a minute on should none ever come)
+    if named and found:
+        take_mark(d, args.key, args.id)
+    hit = [job for job in found if end_job(d, job)]
     # until they are gone (the host waits GRACE for claude, then kills)
-    def over(job):
-        m = read_meta(stem(d, job["key"], job["id"]) + ".json")
-        return m is None or m.get("exit") is not None or not alive(m.get("pid"), m.get("start"))
-
     end = time.monotonic() + GRACE + 3.0
-    while time.monotonic() < end and not all(over(j) for j in hit):
+    while time.monotonic() < end and not all(over(d, j) for j in hit):
         time.sleep(0.05)
     for job in hit:
         print("stopped %s-%s" % (job["key"], job["id"]))
@@ -890,6 +1215,13 @@ def forget(args):
         if job[0]["state"] == "dead":
             end_job(d, job[0])
         remove(d, args.key, args.id)
+    elif not job:
+        # (a journal whose host went before it had put the job on record)
+        s = connect(d, args.key, args.id)
+        if s is None:
+            remove(d, args.key, args.id)
+        else:
+            s.close()
     index(d)
     return 0
 
@@ -908,6 +1240,7 @@ def main():
             s.add_argument("--first", type=int, default=0)
         if name == "host":
             s.add_argument("--unit", default="")
+            s.add_argument("--note", default="")
         if name in ("run", "host"):
             s.add_argument("command", nargs="+")
         if name == "stop":
