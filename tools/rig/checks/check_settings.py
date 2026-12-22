@@ -59,6 +59,7 @@ COMMENT_BY_NAME = {"CMakeLists.txt": "# %s", "Makefile": "# %s", "PKGBUILD": "# 
 COMMENT_BY_END = {
     ".qml": "// %s", ".js": "// %s", ".cpp": "// %s", ".h": "// %s", ".hpp": "// %s", ".c": "// %s",
     ".py": "# %s", ".sh": "# %s", ".nix": "# %s", ".install": "# %s", ".lua": "-- %s",
+    ".mk": "# %s", ".frag": "// %s", ".vert": "// %s",
     ".md": "<!-- %s -->", ".xml": "<!-- %s -->",
 }
 # Files that cannot carry a comment: pictures and sounds, JSON, and data
@@ -966,8 +967,8 @@ def path_comment_violations():
         with open(os.path.join(REPO, path), errors="replace") as f:
             first = f.readline().rstrip("\n")
             # a line the file's format wants first: a shebang, PAM's
-            # version, XML's declaration
-            if first.startswith(("#!", "#%PAM", "<?xml")):
+            # version, XML's declaration, GLSL's #version
+            if first.startswith(("#!", "#%PAM", "<?xml", "#version")):
                 first = f.readline().rstrip("\n")
         if first != style % path:
             bad.append((path, "starts %r, wanted %r" % (first[:80], style % path)))
