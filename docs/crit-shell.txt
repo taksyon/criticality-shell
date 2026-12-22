@@ -95,6 +95,11 @@ COMMANDS
                                 it typed in
                                 (ask, attach and dictate go to the
                                 assistant's window when that is open)
+    assistant jobs              the claudes kept running apart from the
+                                shell (assistant.detached), a line each:
+                                name, state, since when, whose
+    assistant stopJob <which>   end one for good: chat or code (that
+                                tab's), a name from the list, or all
     assistant-window toggle|open|close
                                 the assistant in a window of its own
                                 (open on another workspace: brought to

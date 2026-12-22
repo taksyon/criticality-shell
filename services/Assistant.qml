@@ -67,6 +67,17 @@ import qs.config
 // (--resume), handed the message on stdin, and gone once its result is in.
 // So nothing idles between turns, and a conversation outlasts the shell.
 //
+// With assistant.detached that process is not the shell's child: a host of
+// its own keeps it (services/assistant-host.py, `job`), and what the shell
+// runs is a relay that prints the host's journal of the job. A shell that
+// comes back (a restart, a crash, a rebuild) finds the job, takes the
+// conversation back to where it stood when the job began and reads the
+// journal from its first record (reattach, rewind, record): the reply so
+// far, the tools, the agents, leave still to be given, messages waiting on
+// claude's stdin are all as they were. What a record did the first time
+// and must not do twice (a notification, an answer to claude) is left out
+// while the journal is caught up with (`replaying`).
+//
 // The stream is one JSON object a line (--output-format stream-json):
 //   system/init         the session id
 //   stream_event        the reply as it is written (text deltas)
@@ -95,6 +106,53 @@ Singleton {
     property real used7d: -1
 
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || home + "/.cache") + "/criticality/assistant"
+
+    // services/assistant-host.py: `host` to run or stop a job, `relay` the
+    // same as a child that goes when the shell does (the job does not)
+    readonly property var host: [Quickshell.env("CRITICALITY_PYTHON") || "python3", Quickshell.shellDir + "/services/assistant-host.py"]
+    readonly property var relay: ["setpriv", "--pdeathsig", "TERM"].concat(host)
+    // no host could be started: claude is the shell's own child from here on
+    property bool hostFailed: false
+
+    // The jobs there are, a line each, for `ipc call assistant jobs`: the
+    // ones of this shell's conversations, and any other left running.
+    function jobs(): string {
+        let all = [];
+        try {
+            jobsFile.reload();
+            all = JSON.parse(jobsFile.text());
+        } catch (err) {}
+        // (the list is the script's, as it last wrote it: asked for anew)
+        Quickshell.execDetached(host.concat(["list"]));
+        const lines = [];
+        for (const j of Array.isArray(all) ? all : []) {
+            const mine = channel(j.key).job?.id === j.id && channel(j.key).key === j.key;
+            lines.push(j.key + "-" + j.id + "  " + j.state + (j.exit !== null && j.exit !== undefined ? " (" + j.exit + ")" : "") + "  since " + Qt.formatDateTime(new Date(Number(j.since)), "yyyy-MM-dd hh:mm") + (mine ? "  this shell's" : "  stray") + (j.unit ? "  " + j.unit : ""));
+        }
+        return lines.length > 0 ? lines.join("\n") : "no jobs";
+    }
+
+    // Stop a job for good (claude, what it started, its host) and clear
+    // its files: "chat-<id>" as `jobs` names it, "chat" or "code" for
+    // that conversation's, "all" for every one.
+    function stopJob(which: string): string {
+        const m = /^([a-z]+)(?:-([a-z0-9]+))?$/.exec(which);
+        if (!m)
+            return "no such job";
+        for (const c of [chatChannel, codeChannel])
+            if (c.job && (which === "all" || (m[1] === c.key && (m[2] === undefined || m[2] === c.job.id))))
+                c.halt();
+        Quickshell.execDetached(host.concat(["stop", "--forget"], which === "all" ? ["--all"] : ["--key", m[1]], m[2] !== undefined ? ["--id", m[2]] : []));
+        return "stopping";
+    }
+
+    FileView {
+        id: jobsFile
+
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/assistant/jobs"
+        blockLoading: true
+        printErrors: false
+    }
 
     // the clipboard held words, not a picture or files: paste them as usual
     signal pasteText
@@ -877,6 +935,26 @@ Singleton {
         property var queue: []
         // sent while the CLI was leaving (stdin shut): for the next one
         property var later: []
+        // The claude of this conversation, run apart from the shell
+        // (assistant.detached), or null: {id, base, first, at, sent, later,
+        //   always, results, seen, asked}, kept with the conversation
+        //   id       the job's name, with the tab's key
+        //   base     how many rows the log had when it was started
+        //   first, at  the message it was started on, and when
+        //   sent     what was written to its stdin after that:
+        //            [{id, shown, said}]
+        //   later, always  as the properties of those names
+        //   results  how many of its replies were delivered
+        //   seen     how many of them had been looked at
+        //   asked    the leave requests shown so far, by id
+        property var job: null
+        // claude's stdin is open
+        property bool input: false
+        // the journal of a job found again is being caught up with: what
+        // it holds happened before, and is taken without being acted on
+        property bool replaying: false
+        // when the record being taken was written, epoch ms (0: now)
+        property real stamp: 0
         // the turn is over but the CLI is still up for work in the
         // background, whose reports it brings back in a turn of its own
         // (not the moment it takes to leave after an ordinary reply)
@@ -938,13 +1016,22 @@ Singleton {
 
         // ---- the desktop notification ----
 
-        onUnseenChanged: if (!unseen && noticeOf === "reply")
-            withdraw()
-        onAskChanged: {
-            if (ask !== null)
-                noticeSoon(false);
-            else if (noticeOf === "ask")
+        onUnseenChanged: {
+            if (!unseen && noticeOf === "reply")
                 withdraw();
+            // (for a shell that comes back to this job: not new to it)
+            if (!unseen && job && !replaying && job.seen !== proc.results) {
+                job.seen = proc.results;
+                root.save();
+            }
+        }
+        onAskChanged: {
+            if (ask !== null) {
+                if (!replaying)
+                    noticeSoon(false);
+            } else if (noticeOf === "ask") {
+                withdraw();
+            }
         }
         onInViewChanged: if (inView && noticeOf === "ask")
             withdraw()
@@ -1114,6 +1201,11 @@ Singleton {
 
         // ---- agents ----
 
+        // now, or when the record being taken was written
+        function now(): real {
+            return stamp > 0 ? stamp : Date.now();
+        }
+
         // an agent's row, found by task id or tool use id; made if `make`
         function track(id: string, ref: string, patch: var, make: bool): void {
             // by task id; by the tool use only a row with no task id yet
@@ -1139,7 +1231,7 @@ Singleton {
                     background: false,
                     depth: 1,
                     status: "run",
-                    started: Date.now(),
+                    started: now(),
                     ended: 0,
                     took: -1,
                     tokens: -1,
@@ -1235,7 +1327,7 @@ Singleton {
                         p.summary = String(m.summary);
                     const a = agents.find(x => x.id === id);
                     if (a && !a.ended)
-                        p.ended = Date.now();
+                        p.ended = now();
                     track(id, "", p, false);
                 }
                 break;
@@ -1269,7 +1361,7 @@ Singleton {
                 return;
             agents = agents.map(a => a.status !== "run" ? a : Object.assign({}, a, {
                     status: stopped ? "stopped" : "ended",
-                    ended: Date.now()
+                    ended: now()
                 }));
         }
 
@@ -1424,7 +1516,7 @@ Singleton {
                 tag: tag,
                 outcome: outcome,
                 ref: ref,
-                at: at >= 0 ? at : Date.now()
+                at: at >= 0 ? at : now()
             });
             return log.count - 1;
         }
@@ -1494,6 +1586,7 @@ Singleton {
 
         // a CLI started on the first of these; the rest wait on its stdin
         function launch(entries: var): void {
+            const base = log.count;
             add("you", entries[0].shown);
             begin("STARTING");
             if (session !== "" && sessionDir !== directory)
@@ -1516,12 +1609,261 @@ Singleton {
                 args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
             queue = entries.slice(1);
             proc.message = entries.map(e => e.line).join("\n");
-            proc.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
+            proc.direct = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
             // (a new process: nothing in its background yet)
             background = [];
             held = false;
+            proc.agentsBase = agents.length;
+            // apart from the shell, as a job of its own; or as its child
+            job = !Config.assistant.detached || root.hostFailed ? null : {
+                id: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36),
+                base: base,
+                first: entries[0].shown,
+                at: Date.now(),
+                sent: entries.slice(1).map(e => ({
+                            id: e.id,
+                            shown: e.shown,
+                            said: e.said
+                        })),
+                results: 0,
+                seen: 0,
+                asked: []
+            };
+            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--"], proc.direct) : proc.direct);
+            root.save();
+        }
+
+        // start the process: claude itself, or the relay of a job
+        function run(command: var): void {
+            proc.framed = job !== null;
+            proc.hello = false;
+            proc.over = false;
+            proc.ended = false;
+            proc.first = false;
+            proc.results = 0;
+            proc.command = command;
+            replaying = false;
+            input = proc.message !== "";
             proc.stdinEnabled = true;
             proc.running = true;
+        }
+
+        // The shell is back and the job is still there, running or over:
+        // its relay, from the journal's first record. The hello it begins
+        // with rewinds the conversation; no hello, and the job is gone.
+        function reattach(): void {
+            if (!job || proc.running) {
+                proc.attaching = false;
+                return;
+            }
+            proc.message = "";
+            // (a shell that has just come back has no agents listed)
+            if (!proc.attaching)
+                proc.agentsBase = 0;
+            proc.attaching = true;
+            run(root.relay.concat(["attach", "--key", key, "--id", job.id]));
+        }
+
+        // The conversation as it stood when the job was started: what the
+        // journal says is then taken from its first record, as it was the
+        // first time.
+        function rewind(): void {
+            const j = job;
+            replaying = true;
+            if (log.count > j.base)
+                log.remove(j.base, log.count - j.base);
+            stamp = Number(j.at) || 0;
+            add("you", String(j.first ?? ""));
+            stamp = 0;
+            begin("STARTING");
+            always = Array.isArray(j.always) ? j.always : [];
+            queue = [];
+            // (typed since the shell came back, after what waited already)
+            later = (Array.isArray(j.later) ? j.later : []).concat(later);
+            agents = agents.slice(0, proc.agentsBase);
+            background = [];
+            held = false;
+            input = true;
+        }
+
+        // The journal is caught up with: from here on records are news.
+        // What the shell before this one had decided and may not have got
+        // to say is said now.
+        function caughtUp(): void {
+            if (!replaying)
+                return;
+            replaying = false;
+            proc.attaching = false;
+            proc.retries = 0;
+            flush();
+            if (!input && proc.running)
+                proc.write("C\n");
+            if (stopped && busy)
+                kill.restart();
+            const q = ask;
+            if (q !== null && always.includes(q.tool)) {
+                respond(true);
+            } else if (q !== null && job && !job.asked.includes(q.id)) {
+                // (asked while no shell was there to show it)
+                job.asked = job.asked.concat([q.id]);
+                noticeSoon(false);
+            }
+            root.save();
+        }
+
+        // The job a shell came back for is not there (its host was killed,
+        // or a logout or a reboot came between): the conversation stays as
+        // it was last kept, and what never got an answer is said.
+        function lost(): void {
+            const j = job;
+            job = null;
+            proc.attaching = false;
+            add("note", "the turn under way when the shell went did not outlive it");
+            for (const e of Array.isArray(j?.sent) ? j.sent : [])
+                add("note", "not sent: " + String(e.shown ?? ""));
+            later = (Array.isArray(j?.later) ? j.later : []).concat(later);
+            unsent();
+            root.save();
+        }
+
+        // one record of a job's journal, as the relay prints it:
+        // `<kind> <epoch ms> <text>` (services/assistant-host.py)
+        function record(line: string): void {
+            const b = line.indexOf(" ", 2);
+            if (line[1] !== " " || b < 0)
+                return;
+            const text = line.slice(b + 1);
+            if (line[0] === "H") {
+                if (text.startsWith("hello ")) {
+                    proc.hello = true;
+                    if (proc.attaching)
+                        rewind();
+                } else if (text === "caught-up") {
+                    caughtUp();
+                } else if (text === "gone") {
+                    proc.over = true;
+                    errors = (errors + "\nthe assistant's host is gone, and claude with it").slice(-600);
+                }
+                return;
+            }
+            stamp = Number(line.slice(2, b)) || 0;
+            switch (line[0]) {
+            case "O":
+                take(text);
+                break;
+            case "E":
+                errors = (errors + "\n" + text).slice(-600);
+                break;
+            case "I":
+                // (written by this shell, unless it is the journal's past)
+                if (replaying)
+                    wrote(text);
+                break;
+            case "C":
+                if (replaying) {
+                    settle.stop();
+                    held = false;
+                    input = false;
+                    if (!busy)
+                        ask = null;
+                }
+                break;
+            case "X":
+                proc.over = true;
+                break;
+            }
+            stamp = 0;
+        }
+
+        // A line the shell before this one wrote to claude's stdin, from
+        // the journal: what it did here then is done again.
+        function wrote(text: string): void {
+            let m;
+            try {
+                m = JSON.parse(text);
+            } catch (err) {
+                return;
+            }
+            if (m.type === "user") {
+                // (the first is the message the job was started on)
+                const first = !proc.first;
+                proc.first = true;
+                const id = String(m.uuid ?? "");
+                if (first || queue.some(q => q.id === id))
+                    return;
+                const kept = (Array.isArray(job?.sent) ? job.sent : []).find(e => e.id === id);
+                const words = (Array.isArray(m.message?.content) ? m.message.content : []).filter(c => c.type === "text").map(c => String(c.text ?? "")).join("\n");
+                queue = queue.concat([{
+                        id: id,
+                        shown: String(kept?.shown ?? words),
+                        said: String(kept?.said ?? words),
+                        line: text
+                    }]);
+                if (!busy)
+                    begin("STARTING", true);
+            } else if (m.type === "control_response") {
+                // leave given or refused then: not asked again
+                const q = ask;
+                if (q === null || q.id !== String(m.response?.request_id ?? ""))
+                    return;
+                ask = null;
+                if (busy)
+                    status = "WORKING";
+                if (m.response?.response?.behavior === "deny")
+                    mark(q.ref, "denied");
+            } else if (m.type === "control_request" && m.request?.subtype === "interrupt") {
+                if (busy) {
+                    stopped = true;
+                    ask = null;
+                    status = "STOPPING";
+                }
+            }
+        }
+
+        // lines for claude's stdin
+        function put(lines: string): void {
+            proc.write(proc.framed ? lines.split("\n").map(l => "I " + l).join("\n") + "\n" : lines + "\n");
+        }
+
+        // shut claude's stdin: the CLI takes that as the end and leaves
+        function shutInput(): void {
+            input = false;
+            if (!proc.framed)
+                proc.stdinEnabled = false;
+            else if (proc.running && !replaying)
+                proc.write("C\n");
+        }
+
+        // End the process now. A job is stopped by its host (claude, and
+        // what it started), and its files cleared: the relay going says
+        // nothing to it.
+        function end(): void {
+            if (job) {
+                Quickshell.execDetached(root.host.concat(["stop", "--forget", "--key", key, "--id", job.id]));
+                job = null;
+            }
+            proc.ended = true;
+            proc.attaching = false;
+            if (proc.running)
+                proc.running = false;
+        }
+
+        // a job's files, once it is over and its end is on the log
+        function forgetJob(id: string): void {
+            Quickshell.execDetached(root.host.concat(["forget", "--key", key, "--id", id]));
+        }
+
+        // stopped from outside the plate (ipc: assistant stopJob)
+        function halt(): void {
+            if (lingering) {
+                stop();
+                return;
+            }
+            if (busy) {
+                stopped = true;
+                ask = null;
+            }
+            end();
         }
 
         // With the CLI up (a turn under way, or agents at work after it)
@@ -1533,17 +1875,25 @@ Singleton {
                 return false;
             const e = make(said, sent);
             attachments = [];
-            if (!proc.running) {
+            if (!proc.running && !proc.attaching) {
                 launch([e]);
-            } else if (!proc.stdinEnabled) {
+            } else if (!input) {
                 // (leaving after its reply: the next one has it)
                 later = later.concat([e]);
+                root.save();
             } else {
                 queue = queue.concat([e]);
-                proc.write(e.line + "\n");
+                if (job)
+                    job.sent = job.sent.concat([{
+                            id: e.id,
+                            shown: e.shown,
+                            said: e.said
+                        }]);
+                put(e.line);
                 // after the turn, it begins one
                 if (!busy)
                     begin("STARTING", true);
+                root.save();
             }
             return true;
         }
@@ -1753,7 +2103,7 @@ Singleton {
             if (a && a.id === "" && a.status === "run")
                 track("", ref, {
                     status: outcome === "ok" ? "done" : outcome === "denied" ? "stopped" : "failed",
-                    ended: Date.now()
+                    ended: now()
                 }, false);
         }
 
@@ -1771,7 +2121,7 @@ Singleton {
                 return;
             }
             // (stdin already shut: the answer could never get there)
-            if (!proc.stdinEnabled) {
+            if (!input) {
                 add("note", "leave asked for " + String(req.tool_name ?? "a tool") + " after the reply: it can't be given now");
                 return;
             }
@@ -1782,13 +2132,18 @@ Singleton {
                 ref: String(req.tool_use_id ?? ""),
                 summary: root.summary(req.tool_name, req.input)
             };
-            if (always.includes(q.tool)) {
+            // (from a journal's past: the answer given then comes after it)
+            if (always.includes(q.tool) && !replaying) {
                 answer(q, true);
                 return;
             }
             ask = q;
             if (busy)
                 status = "WAITING FOR LEAVE";
+            if (job && !replaying && !job.asked.includes(q.id)) {
+                job.asked = job.asked.concat([q.id]);
+                root.save();
+            }
         }
 
         function answer(q: var, allow: bool): void {
@@ -1833,7 +2188,7 @@ Singleton {
                 held = false;
                 ask = null;
                 add("note", agentsRunning > 0 ? "agents stopped" : "background work stopped");
-                proc.running = false;
+                end();
                 return;
             }
             if (!busy)
@@ -1864,12 +2219,19 @@ Singleton {
                     log.setProperty(i, "outcome", stopped ? "denied" : "err");
             // done, or failed, it is a reply to read (the plate, if it is
             // open on this tab, clears it at once)
+            const nth = ++proc.results;
             if (stopped) {
                 add("note", "stopped");
+            } else if (replaying && job && nth <= job.results) {
+                // a reply the shell before this one delivered: new only
+                // if nobody had looked at it
+                unseen = nth > job.seen;
             } else {
                 unseen = true;
                 // (a notification, unless it is seen straight away)
                 noticeSoon(true);
+                if (job)
+                    job.results = nth;
             }
             busy = false;
             status = "";
@@ -1882,12 +2244,12 @@ Singleton {
             if (stopped && queue.length + later.length > 0) {
                 unsent();
                 if (proc.running)
-                    proc.running = false;
+                    end();
             }
             held = !stopped && proc.running && (background.length > 0 || queue.length > 0);
             if (!held) {
                 ask = null;
-                proc.stdinEnabled = false;
+                shutInput();
             } else if (background.length === 0) {
                 settle.restart();
             }
@@ -1900,7 +2262,7 @@ Singleton {
             held = false;
             if (!busy) {
                 ask = null;
-                proc.stdinEnabled = false;
+                shutInput();
             }
         }
 
@@ -1914,8 +2276,9 @@ Singleton {
         function clear(): void {
             stopped = true;
             kill.stop();
-            if (proc.running)
-                proc.running = false;
+            end();
+            input = false;
+            replaying = false;
             log.clear();
             session = "";
             sessionDir = "";
@@ -1950,11 +2313,20 @@ Singleton {
                     at: r.at
                 });
             }
-            return {
+            const kept = {
                 session: session,
                 dir: sessionDir,
                 log: rows
             };
+            // the job, for a shell that comes back while it runs (`base`
+            // counted in the rows kept here)
+            if (job)
+                kept.job = Object.assign({}, job, {
+                    base: Math.max(0, job.base - (log.count - rows.length)),
+                    later: later,
+                    always: always
+                });
+            return kept;
         }
 
         function prefs(): var {
@@ -1973,6 +2345,14 @@ Singleton {
             sessionDir = String(j.dir ?? "");
             for (const r of Array.isArray(j.log) ? j.log : [])
                 add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0);
+            const was = j.job;
+            job = was && typeof was === "object" && /^[a-z0-9]+$/.test(String(was.id ?? "")) ? Object.assign({}, was, {
+                base: Math.max(0, Math.min(log.count, Number(was.base) || 0)),
+                results: Number(was.results) || 0,
+                seen: Number(was.seen) || 0,
+                sent: Array.isArray(was.sent) ? was.sent : [],
+                asked: Array.isArray(was.asked) ? was.asked.map(String) : []
+            }) : null;
         }
 
         // the reply is put on the panel ten times a second, not at every
@@ -1993,28 +2373,86 @@ Singleton {
         readonly property Timer kill: Timer {
             interval: 2500
             onTriggered: if (proc.running)
-                proc.running = false
+                ch.end()
         }
 
         readonly property Process proc: Process {
             id: proc
 
             property string message
+            // claude's own command: what a job's host runs, or the shell
+            property var direct: []
+            // this one is a job's relay: it prints records (ch.record)
+            property bool framed: false
+            // the relay found its job; claude is gone (the journal says
+            // so); the shell ended this one itself
+            property bool hello: false
+            property bool over: false
+            property bool ended: false
+            // a relay for a job the shell came back to is wanted, or up
+            // and not caught up yet; how often one went before its time
+            property bool attaching: false
+            property int retries: 0
+            // the journal's first message to claude has gone by (replay)
+            property bool first: false
+            // the replies this process has finished
+            property int results: 0
+            // how many agents were listed before this process's own
+            property int agentsBase: 0
 
             function say(o: var): void {
-                if (running && stdinEnabled)
-                    write(JSON.stringify(o) + "\n");
+                if (running && ch.input && !ch.replaying)
+                    ch.put(JSON.stringify(o));
             }
 
             stdinEnabled: true
             stdout: SplitParser {
-                onRead: line => ch.take(line)
+                onRead: line => proc.framed ? ch.record(line) : ch.take(line)
             }
             stderr: SplitParser {
                 onRead: line => ch.errors = (ch.errors + "\n" + line).slice(-600)
             }
-            onStarted: write(message + "\n")
+            onStarted: if (message !== "")
+                ch.put(message)
             onExited: code => {
+                if (proc.framed && !proc.hello && !proc.ended) {
+                    if (proc.attaching) {
+                        ch.lost();
+                    } else if (!proc.ended) {
+                        // no host could be started: claude as the shell's
+                        // own child, this time and from here on
+                        Logger.warn("assistant", `${ch.key}: no host for claude (${ch.errors.trim().split("\n").pop()}): it runs as the shell's child`);
+                        root.hostFailed = true;
+                        ch.job = null;
+                        ch.errors = "";
+                        Qt.callLater(ch.run, proc.direct);
+                        root.save();
+                    }
+                    return;
+                }
+                if (proc.framed && !proc.over && !proc.ended) {
+                    // The relay went, not claude: the job carries on. A
+                    // shell that is leaving says no more about it; one
+                    // that stays takes the job up again.
+                    if (root.leaving)
+                        return;
+                    if (ch.job && proc.retries < 3) {
+                        proc.retries++;
+                        ch.input = false;
+                        proc.attaching = true;
+                        Qt.callLater(ch.reattach);
+                        return;
+                    }
+                    ch.errors = (ch.errors + "\nthe job's relay keeps going away").slice(-600);
+                }
+                // (a job that had ended before the shell came back)
+                if (ch.replaying)
+                    ch.caughtUp();
+                // (a job that is over: its files go once this is kept)
+                if (proc.framed && ch.job) {
+                    Qt.callLater(ch.forgetJob, ch.job.id);
+                    ch.job = null;
+                }
                 ch.orphan();
                 ch.settle.stop();
                 ch.held = false;
@@ -2028,6 +2466,8 @@ Singleton {
                     ch.later = [];
                     if (next.length > 0)
                         Qt.callLater(ch.launch, next);
+                    else
+                        root.save();
                     return;
                 }
                 // gone without a result
@@ -2065,7 +2505,8 @@ Singleton {
     property bool loaded: false
 
     function save(): void {
-        if (!loaded)
+        // (not from the middle of a journal: see Channel.rewind)
+        if (!loaded || chatChannel.replaying || codeChannel.replaying)
             return;
         const all = c => Object.assign(c.dump(), {
                 prefs: c.prefs(),
@@ -2099,6 +2540,9 @@ Singleton {
                         c.mode = was.prefs.mode;
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
+                    // its claude may still be at work, or have finished
+                    // while no shell was there
+                    c.reattach();
                 }
                 if (j.tab === "chat" || j.tab === "code")
                     root.lastTab = j.tab;

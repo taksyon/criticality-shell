@@ -279,6 +279,7 @@
         "codeModel": "",
         "directory": "~",
         "notify": true,
+        "detached": true,
         "dictation": [
             "whisper-cli",
             "-nt",

@@ -6,19 +6,22 @@ copy, a JSON line each ({"args": [...], "text": "..."}).
 
 What it answers depends on how the prompt starts:
     slow ...   the reply comes after four seconds
-    ask ...    it asks leave to run a tool first (Bash: echo hi)
+    ask ...    it asks leave to run a tool first (Bash: echo hi); "ask
+               slow ..." then takes four seconds over it
     fail ...   the turn ends in an error
     steps ...  a turn of six steps, half a second each: a tool, its
                result, a line of the reply; "steps 12 ..." makes twelve
     agents ... an agent is sent to the background and the turn ends; three
-               seconds on the agent is done and its report is a turn of
-               the CLI's own (its stdin has to be open till then)
-    chain ...  a two-second reply; then every message that was written to
+               seconds on ("agents 8 ..." eight) the agent is done and its
+               report is a turn of the CLI's own (its stdin has to be open
+               till then)
+    chain ...  a two-second reply ("chain 8 ..." eight); then every message that was written to
                its stdin meanwhile is taken up as the real CLI does (said
                back with isReplay, then answered), until stdin is shut
     big ...    a reply of two megabytes, in one line
     spawn ...  it starts a `sleep` of its own, in another process group
                (its pid in claude-child.pid beside the copy), then is slow
+               ("spawn 30 ..." thirty seconds)
     exit N ... it leaves with status N, and no result
     anything else: a short Markdown reply at once
 `claude auth status` says a subscription is logged in.
@@ -60,6 +63,13 @@ def words_of(message):
     return "".join(c.get("text", "") for c in content if c.get("type") == "text")
 
 
+def number(text, default):
+    """The number that follows a prompt's first word ("steps 12 ..."), or
+    the default."""
+    words = text.split()
+    return int(words[1]) if len(words) > 1 and words[1].isdigit() else default
+
+
 def result(error=False):
     out({"type": "result", "subtype": "error_during_execution" if error else "success", "is_error": error, "result": "failed" if error else "ok"})
 
@@ -99,14 +109,15 @@ def main():
         out({"type": "control_request", "request_id": "r1", "request": {"subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "echo hi"}, "tool_use_id": "tu1"}})
         while not lines and not eof.is_set():
             time.sleep(0.05)
+        if text.startswith("ask slow"):
+            time.sleep(4)
         say("Ran it: hi")
         result()
     elif text.startswith("fail"):
         say("This turn fails.")
         result(error=True)
     elif text.startswith("steps"):
-        count = int(text.split()[1]) if len(text.split()) > 1 and text.split()[1].isdigit() else 6
-        for i in range(1, count + 1):
+        for i in range(1, number(text, 6) + 1):
             tool("step-%d" % i, "step %d" % i)
             time.sleep(0.5)
             tool_done("step-%d" % i)
@@ -121,7 +132,7 @@ def main():
         tool_done("agent-1")
         say("An agent is on it.")
         result()
-        time.sleep(3)
+        time.sleep(number(text, 3))
         if eof.is_set():
             # stdin shut under the agent: the real CLI would leave too
             return 3
@@ -131,7 +142,7 @@ def main():
         say("The agent reports: all is well.")
         result()
     elif text.startswith("chain"):
-        time.sleep(2)
+        time.sleep(number(text, 2))
         say("Chain reply to: " + text)
         result()
         done = 0
@@ -162,7 +173,7 @@ def main():
         child = subprocess.Popen(["sleep", "300"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, process_group=0)
         with open(os.path.join(HERE, "claude-child.pid"), "w") as f:
             f.write(str(child.pid))
-        time.sleep(4)
+        time.sleep(number(text, 4))
         say("Slow reply to: " + text)
         result()
     elif text.startswith("exit"):

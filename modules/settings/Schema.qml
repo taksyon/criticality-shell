@@ -677,6 +677,7 @@ QtObject {
                                 tx("assistant.codeModel", "", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tab."),
                                 tx("assistant.directory", "~", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory."),
                                 ck("assistant.notify", true, "Notify", "A reply that finishes while its tab isn't in view, and leave asked, as a desktop notification. Clicking it opens the plate on the reply."),
+                                ck("assistant.detached", true, "Outlive the shell", "Claude runs apart from the shell: a turn under way, and agents at work, carry on through a restart, a crash or a rebuild of the shell, which takes them up again. Not through a logout or a reboot. Off: Claude is the shell's own child and stops with it."),
                                 ls("assistant.dictation", ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"], "Dictation command", "One word to a row. The recording (a WAV file) is added to the end, and what the command prints is typed in. Empty: no dictation.", {}),
                                 f("font", "assistant.messageFont", "", "Messages font", "What you said, what Claude said, and the box you type in. Empty: the panel font."),
                                 sp("assistant.messageFontSize", 0, "Messages size", "Before the text size setting. 0: the shell's own (14).", 0, 40, 1, "px"),

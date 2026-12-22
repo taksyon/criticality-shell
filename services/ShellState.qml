@@ -514,6 +514,7 @@ Singleton {
     // criticality-shell ipc call assistant toggle | open | close | chat | code
     //                                       | ask <text> | askCode <text>
     //                                       | attach <file> | attachCode <file> | dictate
+    //                                       | jobs | stopJob <chat | code | name | all>
     // crit-shell ipc call bay toggle | open | close
     IpcHandler {
         target: "bay"
@@ -573,6 +574,15 @@ Singleton {
         function dictate(): void {
             root.assistantWanted("");
             Assistant.dictate();
+        }
+        // the claudes kept running apart from the shell (assistant.detached),
+        // a line each; and one of them stopped for good: "chat-<id>" as
+        // listed, "chat" or "code" for that tab's, "all"
+        function jobs(): string {
+            return Assistant.jobs();
+        }
+        function stopJob(which: string): string {
+            return Assistant.stopJob(which);
         }
     }
 

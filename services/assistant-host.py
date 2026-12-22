@@ -62,8 +62,10 @@ error, so more can be added without raising it.
 
   assistant-host.py run --key K --id J -- command...   start a job, relay it
   assistant-host.py attach --key K --id J [--from N]   relay one that is there
-  assistant-host.py stop [--key K] [--id J] [--all]    end jobs: claude, what
-                                                       it started, the host
+  assistant-host.py stop [--key K] [--id J] [--all] [--forget]
+                                                       end jobs: claude, what
+                                                       it started, the host;
+                                                       and clear their files
   assistant-host.py forget --key K --id J              a finished job's files
   assistant-host.py list                               the jobs, as JSON
 
@@ -118,9 +120,9 @@ def job_dir(make=False):
         if not run:
             return None
         d = os.path.join(run, "criticality", "assistant")
-    if make:
-        os.makedirs(d, mode=0o700, exist_ok=True)
     try:
+        if make:
+            os.makedirs(d, mode=0o700, exist_ok=True)
         st = os.lstat(d)
     except OSError:
         return None
@@ -558,11 +560,9 @@ class Host:
         self.stopping = True
         self.record(b"N", why)
         self.nudge()
-        # asked first (claude ends its own tools as it goes), then made to
-        try:
-            os.killpg(self.proc.pid, signal.SIGTERM)
-        except OSError:
-            pass
+        # asked first, claude and what it started in its session, then
+        # made to
+        kill_session(self.proc.pid, signal.SIGTERM)
         self.kill_at = time.monotonic() + GRACE
 
     def accept(self, listener):
@@ -656,7 +656,8 @@ def start_host(d, key, jid, command):
     tries = []
     run = os.environ.get("XDG_RUNTIME_DIR", "")
     if run and shutil.which("systemd-run") and os.path.exists(os.path.join(run, "systemd", "private")):
-        tries.append(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--unit", unit, "--"] + me + ["--unit", unit + ".scope"])
+        tries.append(["systemd-run", "--user", "--scope", "--collect", "--quiet", "--unit", unit,
+                      "--description", "criticality-shell assistant: claude (%s)" % key, "--"] + me + ["--unit", unit + ".scope"])
     tries.append(me)
     said = ""
     for argv in tries:
@@ -808,12 +809,10 @@ def stop(args):
     d = job_dir()
     if d is None:
         return 0
-    hit = []
-    for job in jobs(d):
-        if not args.all and not (args.key and job["key"] == args.key and (not args.id or job["id"] == args.id)):
-            continue
-        if end_job(d, job):
-            hit.append(job)
+    def match(job):
+        return args.all or (args.key and job["key"] == args.key and (not args.id or job["id"] == args.id))
+
+    hit = [job for job in jobs(d) if match(job) and end_job(d, job)]
     # until they are gone (the host waits GRACE for claude, then kills)
     def over(job):
         m = read_meta(stem(d, job["key"], job["id"]) + ".json")
@@ -822,9 +821,13 @@ def stop(args):
     end = time.monotonic() + GRACE + 3.0
     while time.monotonic() < end and not all(over(j) for j in hit):
         time.sleep(0.05)
-    index(d)
     for job in hit:
         print("stopped %s-%s" % (job["key"], job["id"]))
+    if args.forget:
+        for job in jobs(d):
+            if match(job) and job["state"] != "running":
+                remove(d, job["key"], job["id"])
+    index(d)
     return 0
 
 
@@ -859,6 +862,7 @@ def main():
             s.add_argument("--key", default="")
             s.add_argument("--id", default="")
             s.add_argument("--all", action="store_true")
+            s.add_argument("--forget", action="store_true")
     args = p.parse_args()
     if getattr(args, "key", "") and not KEY.fullmatch(args.key):
         p.error("--key: lower-case letters")

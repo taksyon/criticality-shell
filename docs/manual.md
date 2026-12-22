@@ -643,6 +643,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "codeModel": "",            // the CLAUDE CODE tab's
     "directory": "~",           // where CLAUDE CODE works
     "notify": true,             // a reply (or leave asked) out of view as a desktop notification
+    "detached": true,           // Claude runs apart from the shell: a turn outlives a restart of it
     "dictation": ["whisper-cli", "-nt", "-np", "-m", "~/.local/share/whisper/ggml-base.en.bin", "-f"],
                                 // writes out what was dictated: the recording is added to the end
     "messageFont": "",          // what you and Claude say, and the box: "" is the panel font
@@ -2322,7 +2323,8 @@ frame lights orange and stays lit (in `"dark"` too), the bay's CLAUDE key
 turns orange and reads NEW MESSAGE, and on the plate the other tab's lamp
 is orange. Opening the plate on that tab, which the slot, the key, the
 shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
-on that tab clears it too. It isn't kept across a restart of the shell.
+on that tab clears it too. It isn't kept across a restart of the shell,
+but for the reply of [a turn that outlived it](#a-turn-outlives-the-shell).
 
 Such a reply also comes as a desktop notification (`assistant.notify`,
 on by default), from Criticality: "Claude replied" or "Claude Code
@@ -2445,6 +2447,80 @@ across restarts
 sessions), and a turn runs as one `claude -p` process that is gone when its
 reply is in (or, with agents in the background, when they are done and
 Claude has read their reports), so nothing idles in between.
+
+### A turn outlives the shell
+
+That `claude` is not the shell's child (`assistant.detached`, on by
+default). A small host of the shell's own (`services/assistant-host.py`)
+starts it apart from the shell: in a systemd scope of its own under your
+user manager, `criticality-assistant-chat-<id>.scope` or
+`criticality-assistant-code-<id>.scope`, with the shell's environment and
+directory as they are; where no user manager can be asked, as a daemon in
+a session of its own. The host writes every line Claude prints to a journal
+in `$XDG_RUNTIME_DIR/criticality/assistant` (yours alone to read), and the
+shell reads the journal.
+
+So the shell can be restarted, can crash, or can be rebuilt and switched
+to (a `nixos-rebuild switch` or a Home Manager switch included) while
+Claude works, also when the restart is one Claude was asked for from the
+plate. Claude never notices. The shell that comes up finds the job, takes
+the conversation back to where it stood when the job began, and reads the
+journal from its first line, so it ends up as if it had never gone:
+
+- the reply so far, the tools used and how each came out, and the rest of
+  the reply as it arrives;
+- the agents, also the ones at work in the background after the reply,
+  and their report when they are done;
+- leave that was being asked: it is asked again and can be given. Leave
+  already given or refused is not asked twice, and ALWAYS still holds;
+- messages that were waiting their turn (QUEUED), and one sent in the
+  moment Claude was leaving;
+- a reply that finished while no shell was there: it is on the
+  conversation, as a new message with its notification. A reply you had
+  read stays read and is not notified again; nor is leave that was shown
+  before.
+
+A shell of a newer build takes up a job an older build's host is keeping:
+the two speak a small versioned protocol, and the old build's files stay
+in the Nix store while the host runs (a running program holds them from
+the garbage collector).
+
+What does not come back:
+
+- **A logout or a reboot.** The user manager stops the scope and Claude
+  with it, and the journal is in `$XDG_RUNTIME_DIR`, which goes too. So
+  does a host that is killed outright (`kill -9`, the out-of-memory
+  killer): Claude goes with it. The shell then says "the turn under way
+  when the shell went did not outlive it" and keeps the conversation as it
+  was last written down: up to the last reply that finished, with your
+  last message.
+- **What was only on the plate**: words typed and not sent, files attached
+  and not sent, a dictation under way.
+- **The agents list of earlier turns**, as before.
+- Where the host is a daemon and not a scope (no user manager) and the
+  shell runs in a systemd unit, a restart of that unit stops the host with
+  everything else in it.
+
+STOP on the plate, and a new conversation, end the job for good: Claude,
+what it started in its own session, and the host. Claude leaving by
+itself ends nothing it started, as before.
+
+To see what is running, and to stop a job that no shell is looking after:
+
+```sh
+crit-shell ipc call assistant jobs            # code-mb2x9k3f1a  running  since 2026-12-22 10:52  this shell's  criticality-assistant-code-mb2x9k3f1a.scope
+crit-shell ipc call assistant stopJob code    # that tab's job; or the name from the list, or all
+systemctl --user list-units 'criticality-assistant-*'   # the same, as systemd sees them
+```
+
+A job listed as `stray` belongs to no conversation of this shell (its
+state file was lost, say). A new turn on a tab stops any other job of that
+tab, and what is left of a finished job nobody came back for is cleared
+by the first job started a week or more after it.
+
+`assistant.detached: false` runs Claude as the shell's own child, as it
+was: it stops when the shell does and the turn is lost. The shell also
+falls back to that, with a line in its log, when no host can be started.
 
 A question can be put from a script or a keybind:
 
@@ -4071,6 +4147,7 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
+crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob chat|code|NAME|all ends one
 crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status

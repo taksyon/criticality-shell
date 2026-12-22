@@ -210,7 +210,9 @@ one out.
   the frame orange (NEW MESSAGE) and comes as a notification that opens
   the plate on it; a message sent while Claude is at work waits its turn
   (QUEUED) and is read between two steps; the plate comes back as it was
-  when the shell restarts; dictation by whisper.cpp; code in
+  when the shell restarts, and a turn under way carries on through a
+  restart, a crash or a rebuild of the shell (Claude runs apart from it,
+  and the shell takes the job up again); dictation by whisper.cpp; code in
   replies in syntax colours; past conversations kept. Its EDITOR key
   slides the text editor out beside it, across the rest of the screen.
   The same assistant also stands in a window of its own, which follows
