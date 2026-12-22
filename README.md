@@ -531,6 +531,12 @@ QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
 Quickshell reloads QML when you save; only changes to `plugin/` need a
 rebuild.
 
+`tools/rig/run` runs scripted checks against the shell from the working
+tree, on a private headless desktop that cannot touch your session (a
+headless sway, the fake Hyprland, its own D-Bus and scratch directories,
+no network): see [The test rig](docs/manual.md#the-test-rig) in the
+manual and [`tools/rig/README.md`](tools/rig/README.md).
+
 ## Configuration
 
 Every option lives in `~/.config/criticality/shell.json`, and the shell

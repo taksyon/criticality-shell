@@ -1,0 +1,704 @@
+# tools/rig/checks/check_assistant.py
+"""The assistant: the plate and the window, with the fake claude.
+
+What is asserted is the shell's own state (the conversation of
+services/Assistant.qml, the panes of modules/assistant, the two files in
+$XDG_RUNTIME_DIR), what the fake claude was sent, the fake Hyprland's
+dispatch log and sway's windows.
+
+Two things stand in for what the rig does not have:
+- The fake Hyprland does not see sway's windows, so a check adds the
+  assistant's window to it by hand (`hypr_window`), with the shell's pid,
+  as Hyprland would list it. It has no way to close one either, so a
+  window that is done with is given another title (`forget`).
+- `claude` is checks/assistant/claude-tee: the rig's fake claude, with
+  every line the shell writes to it kept in claude-stdin.log.
+"""
+
+import contextlib
+import json
+import os
+
+from rig import REPO, on_rig
+
+TEE = os.path.join(REPO, "tools", "rig", "checks", "assistant", "claude-tee")
+CONFIG = {"assistant": {"command": TEE}}
+# sway tiles a new window; the assistant's is a floating one on Hyprland,
+# and floating it keeps the size it asks for
+SWAY = ['for_window [title="^Assistant$"] floating enable, border none']
+
+# (the config and the window rule give this file a rig of its own; the
+# classic-syntax check asks for a second one with @on_rig)
+RIG = {"config": CONFIG, "sway_config": SWAY, "timeout": 240}
+
+WINDOW_FILE = "criticality-assistant-window"
+PLATE_FILE = "criticality-assistant-plate"
+
+PANE = '(Assistant.panes.find(p => p.place === "%s") ?? null)'
+# a pane as a check reads it
+PANE_STATE = "(function(p) { return p ? {tab: p.tab, shown: p.shown, draft: p.draft(), inView: p.inView} : null; })(" + PANE + ")"
+ROWS = """(function(c) {
+    const rows = [];
+    for (let i = 0; i < c.log.count; i++)
+        rows.push([c.log.get(i).role, c.log.get(i).body]);
+    return rows;
+})(Assistant.%s)"""
+CLEAR = """(function() {
+    Assistant.chat.clear();
+    Assistant.code.clear();
+    Assistant.handover = null;
+    Assistant.windowW = 0;
+    Assistant.windowH = 0;
+    Assistant.save();
+})()"""
+EMPTY_PLATE = """(function(p) {
+    p.takeDraft();
+    p.drafts = ({});
+    p.sheet = "";
+    p.locked = false;
+})(""" + (PANE % "plate") + ")"
+
+
+# ---- helpers ---------------------------------------------------------
+
+
+def pane(rig, place):
+    """{tab, shown, draft, inView} of the pane on show there, or None."""
+    return rig.probe(PANE_STATE % place)
+
+
+def wait_pane(rig, place, timeout=10, **want):
+    """Wait until the pane there is on show with these values."""
+    def ok():
+        p = pane(rig, place)
+        assert p and p["shown"] and all(p[k] == v for k, v in want.items()), p
+        return p
+    return rig.wait_for(ok, timeout, what="the %s pane with %s" % (place, want))
+
+
+def rows(rig, key):
+    """The conversation of a tab: [[role, body], ...]."""
+    return rig.probe(ROWS % key)
+
+
+def sway_window(rig):
+    """The assistant's window as sway has it, or None."""
+    found = [w for w in rig.windows() if w["title"] == "Assistant"]
+    return found[0] if found else None
+
+
+def spot(rig, place, key, value):
+    """Where on the screen the middle of an item of a pane is, or None."""
+    at = rig.spot(key, value, top=PANE % place)
+    if at is None:
+        return None
+    if place == "window":
+        x, y = sway_window(rig)["rect"][:2]
+        return (x + at[0], y + at[1])
+    return (at[0], at[1])
+
+
+def click_item(rig, place, key, value):
+    at = rig.wait_for(lambda: spot(rig, place, key, value), 10, what="%s %r on the %s" % (key, value, place))
+    rig.click(round(at[0]), round(at[1]))
+
+
+def keyboard_to(rig, place):
+    """Click a quiet spot of the pane: under sway that hands it the keys."""
+    state = rig.probe("(function(p) { const a = p.mapToItem(null, p.width / 2, p.height / 2); return [a.x, a.y]; })(" + (PANE % place) + ")")
+    x, y = state
+    if place == "window":
+        wx, wy = sway_window(rig)["rect"][:2]
+        x, y = x + wx, y + wy
+    rig.click(round(x), round(y))
+    rig.settle(0.2)
+
+
+def other_tab(rig, tab):
+    """Ctrl+Tab on the plate, until it is on that tab."""
+    rig.key_until("ctrl+Tab", lambda: (pane(rig, "plate") or {}).get("tab") == tab, what="the plate on the %s tab after Ctrl+Tab" % tab)
+
+
+def typed(rig, place, text):
+    """Type into a pane and wait until its box has the words."""
+    before = pane(rig, place)["draft"]
+    rig.type(text)
+    rig.wait_for(lambda: pane(rig, place)["draft"] == before + text, 10, what="%r typed on the %s" % (text, place))
+
+
+def stdin_lines(rig):
+    """What the shell has written to claude, as parsed JSON lines."""
+    out = []
+    try:
+        with open(os.path.join(rig.run_dir, "claude-stdin.log")) as f:
+            for line in f:
+                if line.strip():
+                    out.append(json.loads(line))
+    except OSError:
+        pass
+    return out
+
+
+def answers(rig, since=0):
+    """The answers given to tool requests: ["allow", "deny", ...]."""
+    found = [m["response"]["response"]["behavior"] for m in stdin_lines(rig) if m.get("type") == "control_response"]
+    return found[since:]
+
+
+def runtime_json(rig, name):
+    try:
+        with open(os.path.join(rig.run_dir, name)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def hypr_window(rig, workspace):
+    """List the assistant's window in the fake Hyprland, on that workspace,
+    and wait until the shell has found it. Returns its address."""
+    address = rig.ctl("client", workspace, "org.quickshell", "Assistant", rig.shell_pid())
+    assert address.startswith("0x"), address
+    rig._assistant_windows = getattr(rig, "_assistant_windows", []) + [address]
+    rig.wait_probe("Assistant.windowToplevel?.address ?? ''", address[2:], 10)
+    return address
+
+
+def forget(rig):
+    """The fake Hyprland can't close a window: give the ones added another
+    title, which is how the shell stops taking them for its own."""
+    for address in getattr(rig, "_assistant_windows", []):
+        rig.ctl("focus", address)
+        rig.ctl("title", "gone")
+    rig._assistant_windows = []
+
+
+def hypr_client(rig, address):
+    return [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["address"] == address][0]
+
+
+def tidy(rig):
+    """Nothing of the assistant open, nothing said, nothing typed."""
+    rig.ipc("assistant-window", "close")
+    rig.wait_probe("Assistant.windowOpen", False)
+    rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+    forget(rig)
+    rig.probe(CLEAR)
+    # (a pane is only reachable while it is on show)
+    rig.ipc("assistant", "chat")
+    wait_pane(rig, "plate", tab="chat")
+    rig.probe(EMPTY_PLATE)
+    rig.ipc("assistant", "close")
+    rig.wait_probe("Assistant.plateOut === null && Assistant.panes.length === 0", True)
+    rig.ctl("workspace", 2)
+    rig.wait_probe("Hyprland.focusedWorkspace?.id", 2)
+
+
+@contextlib.contextmanager
+def scene(rig):
+    """A check's frame: a clean assistant before and after, and no error
+    lines from the shell in between."""
+    tidy(rig)
+    mark = rig.mark()
+    try:
+        yield
+        errors = rig.log_errors(since=mark)
+        assert not errors, errors
+    finally:
+        if rig.shell_pid():
+            tidy(rig)
+
+
+def open_plate(rig, tab):
+    rig.ipc("assistant", tab)
+    wait_pane(rig, "plate", tab=tab)
+    assert rig.probe("Assistant.plateOut") == {"screen": "HEADLESS-1", "tab": tab, "locked": False, "engaged": True}
+    # (the plate drives out)
+    rig.settle(0.6)
+    keyboard_to(rig, "plate")
+
+
+def open_window(rig, tab, workspace=2):
+    """The window up on that tab, listed by the fake Hyprland on that
+    workspace and holding the keyboard there. Returns its address."""
+    rig.ipc("assistant-window", tab)
+    rig.wait_probe("Assistant.windowOpen", True)
+    rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window")
+    wait_pane(rig, "window", tab=tab)
+    address = hypr_window(rig, workspace)
+    rig.wait_probe("Assistant.windowPlace?.ws ?? ''", str(workspace), 10)
+    return address
+
+
+# ---- the plate ---------------------------------------------------------
+
+
+def check_plate_send_and_reply(rig):
+    """Typed on the plate and sent with Enter, the reply lands on the conversation."""
+    with scene(rig):
+        asked = len(rig.claude_calls())
+        rig.ipc("assistant", "open")
+        wait_pane(rig, "plate", tab="chat")
+        assert rig.probe("Assistant.plateOut.tab") == "chat"
+        rig.settle(0.6)
+        keyboard_to(rig, "plate")
+        typed(rig, "plate", "hello plate")
+        assert rows(rig, "chat") == [], "nothing is sent before Enter"
+        rig.key("Return")
+        said = rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not rig.probe("Assistant.chat.busy") and rows(rig, "chat"), 20, what="the reply")
+        assert said[0] == ["you", "hello plate"], said
+        assert said[1][0] == "claude" and said[1][1].startswith("Reply to **hello plate**"), said
+        assert "print('hello from the rig')" in said[1][1], said
+        calls = rig.claude_calls()[asked:]
+        assert [c["text"] for c in calls] == ["hello plate"], calls
+        # the CLAUDE tab only talks: no tools, none of the machine's set-up
+        args = calls[0]["args"]
+        assert args[args.index("--tools") + 1] == "" and "--strict-mcp-config" in args and "--permission-prompt-tool" not in args, args
+        assert pane(rig, "plate")["draft"] == "", "the box is emptied by sending"
+        # read as it came, the plate being out on its tab
+        rig.wait_probe("Assistant.chat.unseen", False, 5)
+        assert rig.probe("Assistant.unseen") is False
+        # kept with the state
+        kept = rig.wait_for(lambda: rig.read_state("assistant.json")["chat"]["log"], 10, what="the conversation in assistant.json")
+        assert [r["body"] for r in kept][0] == "hello plate", kept
+        # Escape on an empty box puts the plate away
+        rig.key("Escape")
+        rig.wait_probe("Assistant.plateOut", None, 5)
+        assert runtime_json(rig, PLATE_FILE) == {}
+
+
+def check_message_queued_behind_a_slow_turn(rig):
+    """A message sent while a turn runs waits for it, then gets its own reply."""
+    with scene(rig):
+        asked = len(rig.claude_calls())
+        written = len(stdin_lines(rig))
+        open_plate(rig, "chat")
+        typed(rig, "plate", "slow first")
+        rig.key("Return")
+        rig.wait_probe("Assistant.chat.busy", True, 10)
+        rig.wait_for(lambda: len(rig.claude_calls()) == asked + 1, 10, what="the first prompt at claude")
+        typed(rig, "plate", "second in line")
+        rig.key("Return")
+        rig.wait_probe("Assistant.chat.queue.length", 1, 5)
+        # it waits: handed to the CLI that is still on the first, not on
+        # the conversation yet, and no second claude started for it
+        assert rig.probe("Assistant.chat.busy") is True
+        assert rows(rig, "chat") == [["you", "slow first"]], rows(rig, "chat")
+        assert pane(rig, "plate")["draft"] == ""
+        sent = rig.wait_for(lambda: len(stdin_lines(rig)) == written + 2 and stdin_lines(rig)[written:], 5, what="both messages on claude's stdin")
+        assert [m["message"]["content"][-1]["text"] for m in sent] == ["slow first", "second in line"], sent
+        assert len(rig.claude_calls()) == asked + 1, rig.claude_calls()[asked:]
+        # delivered after: the slow reply first, then the queued message and its reply
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 4 and not rig.probe("Assistant.chat.busy"), 40, what="both replies")
+        said = rows(rig, "chat")
+        assert [r[0] for r in said] == ["you", "claude", "you", "claude"], said
+        assert said[1][1] == "Slow reply to: slow first", said
+        assert said[2][1] == "second in line", said
+        assert said[3][1].startswith("Reply to **second in line**"), said
+        assert [c["text"] for c in rig.claude_calls()[asked:]] == ["slow first", "second in line"]
+        assert rig.probe("Assistant.chat.queue.length + Assistant.chat.later.length") == 0
+
+
+def check_tool_permission_prompt(rig):
+    """LEAVE TO USE shows for a tool request; Enter allows, Escape refuses, ALWAYS stops the asking."""
+    with scene(rig):
+        asked = len(rig.claude_calls())
+        given = len(answers(rig))
+        open_plate(rig, "code")
+
+        def ask(words):
+            typed(rig, "plate", words)
+            rig.key("Return")
+
+        def prompt():
+            rig.wait_probe("Assistant.code.ask?.id ?? ''", "r1", 15)
+            q = rig.probe("Assistant.code.ask")
+            assert q["tool"] == "Bash" and q["summary"] == "echo hi" and q["input"] == {"command": "echo hi"}, q
+            assert rig.probe("[Assistant.asking, Assistant.wanted, Assistant.code.status, Assistant.code.busy]") == [True, "code", "WAITING FOR LEAVE", True]
+            # on the plate: the question, what it is for, and the three keys
+            for key, value in (("text", "LEAVE TO USE Bash"), ("text", "echo hi"), ("text", "ALLOW ↵"), ("text", "ALWAYS"), ("text", "REFUSE ESC")):
+                assert rig.wait_for(lambda: spot(rig, "plate", key, value), 5, what="%r on the plate" % value)
+
+        def done(n):
+            rig.wait_for(lambda: len(rows(rig, "code")) == n and not rig.probe("Assistant.code.busy"), 20, what="the turn to end")
+            assert rig.probe("Assistant.code.ask") is None and rig.probe("Assistant.asking") is False
+            assert spot(rig, "plate", "text", "LEAVE TO USE Bash") is None, "the question is still on the plate"
+            assert rows(rig, "code")[-1] == ["claude", "Ran it: hi"], rows(rig, "code")
+
+        # Enter on an empty box: ALLOW
+        ask("ask to run something")
+        prompt()
+        # the CLAUDE CODE tab is given the permission prompt over stdio
+        args = rig.claude_calls()[asked]["args"]
+        assert args[args.index("--permission-prompt-tool") + 1] == "stdio" and "--tools" not in args, args
+        rig.key("Return")
+        rig.wait_for(lambda: answers(rig, given) == ["allow"], 10, what="the allow at claude")
+        done(2)
+
+        # Escape: REFUSE, and the plate stays out
+        ask("ask once more")
+        prompt()
+        rig.key("Escape")
+        rig.wait_for(lambda: answers(rig, given) == ["allow", "deny"], 10, what="the deny at claude")
+        done(4)
+        assert rig.probe("Assistant.plateOut?.tab") == "code", "Escape on a question put the plate away"
+
+        # ALWAYS, by its key: that one goes, and the next is not asked about
+        ask("ask a third time")
+        prompt()
+        assert rig.probe("Assistant.code.always") == []
+        click_item(rig, "plate", "text", "ALWAYS")
+        rig.wait_for(lambda: answers(rig, given) == ["allow", "deny", "allow"], 10, what="the allow at claude")
+        done(6)
+        assert rig.probe("Assistant.code.always") == ["Bash"]
+        keyboard_to(rig, "plate")
+        ask("ask a fourth time")
+        rig.wait_for(lambda: answers(rig, given) == ["allow", "deny", "allow", "allow"], 15, what="the allow given without asking")
+        done(8)
+        assert [c["text"] for c in rig.claude_calls()[asked:]] == ["ask to run something", "ask once more", "ask a third time", "ask a fourth time"]
+
+
+def check_tabs_keep_their_own_drafts(rig):
+    """What is typed on CLAUDE and on CLAUDE CODE stays with its tab."""
+    with scene(rig):
+        asked = len(rig.claude_calls())
+        open_plate(rig, "chat")
+        typed(rig, "plate", "words for chat")
+        # Ctrl+Tab goes to the other tab (key_until: a key sent with
+        # wtype was once seen not to arrive, on a busy machine)
+        other_tab(rig, "code")
+        assert wait_pane(rig, "plate", tab="code")["draft"] == ""
+        rig.wait_probe("Assistant.plateOut.tab", "code", 5)
+        typed(rig, "plate", "words for code")
+        other_tab(rig, "chat")
+        assert wait_pane(rig, "plate", tab="chat")["draft"] == "words for chat"
+        # by the tab's own key
+        click_item(rig, "plate", "text", "CLAUDE CODE")
+        assert wait_pane(rig, "plate", tab="code")["draft"] == "words for code"
+        # and from outside
+        rig.ipc("assistant", "chat")
+        assert wait_pane(rig, "plate", tab="chat")["draft"] == "words for chat"
+        # sending one leaves the other
+        keyboard_to(rig, "plate")
+        rig.key("Return")
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not rig.probe("Assistant.chat.busy"), 20, what="the reply")
+        assert [c["text"] for c in rig.claude_calls()[asked:]] == ["words for chat"]
+        assert rows(rig, "code") == []
+        assert pane(rig, "plate")["draft"] == ""
+        other_tab(rig, "code")
+        assert wait_pane(rig, "plate", tab="code")["draft"] == "words for code"
+        # Escape clears what is typed first, and only then puts the plate away
+        rig.key("Escape")
+        rig.wait_for(lambda: pane(rig, "plate")["draft"] == "", 5, what="the box cleared")
+        assert rig.probe("Assistant.plateOut?.tab") == "code"
+
+
+# ---- the window ----------------------------------------------------------
+
+
+def check_pop_out_and_dock(rig):
+    """The header key sends the plate's tab and draft to the window, and the window's sends them back."""
+    with scene(rig):
+        open_plate(rig, "code")
+        typed(rig, "plate", "carried words")
+        click_item(rig, "plate", "objectName", "popKey")
+        rig.wait_probe("Assistant.windowOpen", True, 10)
+        win = rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window")
+        assert win["pid"] == rig.shell_pid() and win["app_id"] == "org.quickshell", win
+        there = wait_pane(rig, "window", tab="code", draft="carried words")
+        assert there["draft"] == "carried words", there
+        # the plate went away, and its box is empty
+        rig.wait_probe("Assistant.plateOut", None, 5)
+        assert pane(rig, "plate") is None
+        assert rig.probe("[Assistant.windowTab, Assistant.handover]") == ["code", None]
+        hypr_window(rig, 2)
+        assert runtime_json(rig, WINDOW_FILE)["open"] is True and runtime_json(rig, WINDOW_FILE)["tab"] == "code"
+        # more typed in the window, then docked
+        keyboard_to(rig, "window")
+        typed(rig, "window", " and more")
+        click_item(rig, "window", "objectName", "popKey")
+        back = wait_pane(rig, "plate", tab="code", draft="carried words and more")
+        assert back["draft"] == "carried words and more", back
+        rig.wait_probe("Assistant.windowOpen", False, 5)
+        rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+        assert rig.probe("[Assistant.plateOut.tab, Assistant.handover]") == ["code", None]
+        assert pane(rig, "window") is None
+        assert runtime_json(rig, WINDOW_FILE) == {}
+        # nothing was sent on the way
+        assert rows(rig, "code") == [] and rows(rig, "chat") == []
+
+
+def check_window_ipc(rig):
+    """`assistant-window` open, chat, code, toggle and close."""
+    with scene(rig):
+        fns = [f.replace("function ", "").split("(")[0].strip() for f in rig.ipc_show()["assistant-window"]]
+        assert sorted(fns) == ["chat", "close", "code", "open", "toggle"], fns
+
+        def state():
+            return rig.probe("[Assistant.windowOpen, Assistant.windowTab]")
+
+        assert state()[0] is False and sway_window(rig) is None
+        # open: on the tab it had
+        tab = state()[1]
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        win = rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window")
+        assert win["rect"][2] >= 360 and win["rect"][3] >= 340, win
+        wait_pane(rig, "window", tab=tab)
+        hypr_window(rig, 2)
+        rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE).get("open") is True, 5, what="the window kept in its file")
+        # the plate is not brought out by it
+        assert rig.probe("Assistant.plateOut") is None
+        # code and chat turn it
+        rig.ipc("assistant-window", "code")
+        wait_pane(rig, "window", tab="code")
+        assert state() == [True, "code"]
+        rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE)["tab"] == "code", 5, what="the tab kept in its file")
+        rig.ipc("assistant-window", "chat")
+        wait_pane(rig, "window", tab="chat")
+        assert state() == [True, "chat"]
+        # open on one that is open leaves it up
+        rig.ipc("assistant-window", "open")
+        rig.settle(0.5)
+        assert state() == [True, "chat"] and sway_window(rig)
+        # toggle shuts it (it is on this workspace), and opens it again
+        rig.ipc("assistant-window", "toggle")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+        assert runtime_json(rig, WINDOW_FILE) == {}
+        forget(rig)
+        rig.ipc("assistant-window", "toggle")
+        rig.wait_probe("Assistant.windowOpen", True)
+        rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window again")
+        assert state() == [True, "chat"], "the tab is kept while it is shut"
+        # chat on a shut window opens it; close shuts it
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+        rig.ipc("assistant-window", "code")
+        rig.wait_probe("Assistant.windowOpen", True)
+        wait_pane(rig, "window", tab="code")
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+        assert runtime_json(rig, WINDOW_FILE) == {}
+
+
+def bring(rig, address, workspace):
+    """The dispatches that bring the window to a workspace and focus it."""
+    if rig.lua:
+        w = '"address:%s"' % address
+        return ['function() hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "%s", follow = false })); hl.dispatch(hl.dsp.focus({ window = %s })) end' % (w, workspace, w)]
+    return ["movetoworkspacesilent %s,address:%s" % (workspace, address), "focuswindow address:%s" % address]
+
+
+def check_window_follows_to_the_workspace(rig):
+    """Asked for from another workspace, the window comes to it; asked for where it is, it gets the keyboard."""
+    with scene(rig):
+        address = open_window(rig, "chat", 2)
+        # on its own workspace: the keyboard, nothing moved
+        n = len(rig.dispatches())
+        rig.ipc("assistant-window", "open")
+        sent = rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
+        assert sent == ['hl.dsp.focus({ window = "address:%s" })' % address], sent
+        # from workspace 3: brought there, not you sent to it
+        rig.ctl("workspace", 3)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+        n = len(rig.dispatches())
+        rig.ipc("assistant-window", "open")
+        sent = rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
+        rig.settle(0.5)
+        assert rig.dispatches(n) == bring(rig, address, 3), rig.dispatches(n)
+        assert rig.ctl("where", address) == "3"
+        rig.wait_probe("Assistant.windowToplevel?.workspace?.name", "3", 5)
+        assert rig.probe("Hyprland.focusedWorkspace?.id") == 3
+        rig.wait_probe("Assistant.windowPlace?.ws", "3", 5)
+        # a toggle from yet another workspace brings it too, rather than shutting it
+        rig.ctl("workspace", 5)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id", 5)
+        n = len(rig.dispatches())
+        rig.ipc("assistant-window", "toggle")
+        rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
+        rig.settle(0.5)
+        assert rig.dispatches(n) == bring(rig, address, 5), rig.dispatches(n)
+        assert rig.probe("Assistant.windowOpen") is True and rig.ctl("where", address) == "5"
+        # turning the tab from elsewhere brings it as well
+        rig.ctl("workspace", 1)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id", 1)
+        n = len(rig.dispatches())
+        rig.ipc("assistant-window", "code")
+        rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
+        rig.settle(0.5)
+        assert rig.dispatches(n) == bring(rig, address, 1), rig.dispatches(n)
+        wait_pane(rig, "window", tab="code")
+        # and the toggle where it is shuts it, with no dispatch
+        rig.wait_probe("Assistant.windowToplevel?.workspace?.name", "1", 5)
+        n = len(rig.dispatches())
+        rig.ipc("assistant-window", "toggle")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.settle(0.5)
+        assert rig.dispatches(n) == [], rig.dispatches(n)
+
+
+def check_unseen_reply_on_another_workspace(rig):
+    """A reply that lands in a window on another workspace is a new message until you are back."""
+    with scene(rig):
+        address = open_window(rig, "chat", 2)
+        rig.ctl("focus", address)
+        rig.wait_probe("Assistant.windowInView", True, 5)
+        keyboard_to(rig, "window")
+        # looked at as it comes: not new
+        typed(rig, "window", "first question")
+        rig.key("Return")
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not rig.probe("Assistant.chat.busy"), 20, what="the reply")
+        rig.wait_probe("Assistant.chat.unseen", False, 5)
+        # gone to workspace 3 while the next one is written
+        typed(rig, "window", "slow question")
+        rig.key("Return")
+        rig.wait_probe("Assistant.chat.busy", True, 10)
+        rig.ctl("workspace", 3)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+        rig.wait_probe("Assistant.windowInView", False, 5)
+        assert rig.probe("Assistant.unseen") is False, "new before it has come"
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 4 and not rig.probe("Assistant.chat.busy"), 20, what="the slow reply")
+        assert rows(rig, "chat")[-1] == ["claude", "Slow reply to: slow question"]
+        rig.wait_probe("Assistant.chat.unseen", True, 5)
+        assert rig.probe("[Assistant.unseen, Assistant.wanted, Assistant.code.unseen]") == [True, "chat", False]
+        # it stays new while you are away
+        rig.settle(1.0)
+        assert rig.probe("Assistant.chat.unseen") is True
+        assert rig.probe("Assistant.windowOpen") is True and pane(rig, "window")["inView"] is False
+        # back on its workspace: read
+        rig.ctl("workspace", 2)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id", 2)
+        rig.wait_probe("Assistant.windowInView", True, 5)
+        rig.wait_probe("Assistant.chat.unseen", False, 5)
+        assert rig.probe("[Assistant.unseen, Assistant.wanted]") == [False, ""]
+
+
+# ---- a restart -------------------------------------------------------------
+
+
+def restart_and_restore(rig, how):
+    """Leave the plate out on CLAUDE CODE and the window up in a place, stop
+    the shell with SIGTERM, start it, and see both come back. `how`:
+    "pinned" (floating at a place, pinned, left on workspace 2) or "tiled"
+    (among the tiles of workspace 5). The new shell comes up on workspace 3."""
+    home = 2 if how == "pinned" else 5
+    old = open_window(rig, "chat", home)
+    if how == "pinned":
+        rig.ctl("place", old, 300, 200, 700, 600)
+        rig.ctl("pin", old, "on")
+        want = {"x": 300, "y": 200, "w": 700, "h": 600, "ws": "2", "wsId": 2, "floating": True, "pinned": True, "fw": 700, "fh": 600}
+    else:
+        rig.ctl("place", old, 140, 90, 640, 520)
+        # (a place is only asked for now and then: have the shell know
+        # the size it floats at before it is tiled)
+        rig.ctl("pin", old, "on")
+        rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE).get("fw") == 640 and runtime_json(rig, WINDOW_FILE).get("pinned") is True, 10, what="its floating size kept")
+        rig.ctl("float", old, "off")
+        want = {"x": 140, "y": 90, "w": 640, "h": 520, "ws": "5", "wsId": 5, "floating": False, "pinned": False, "fw": 640, "fh": 520}
+    want.update({"open": True, "tab": "chat"})
+    rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE) == want, 10, what="the window's place in its file, last %s" % runtime_json(rig, WINDOW_FILE))
+    # the plate out as well, on the other tab
+    rig.ipc("assistant", "code")
+    wait_pane(rig, "plate", tab="code")
+    plate = {"screen": "HEADLESS-1", "tab": "code", "locked": False, "engaged": True}
+    rig.wait_for(lambda: runtime_json(rig, PLATE_FILE) == plate, 5, what="the plate in its file")
+    rig.ctl("workspace", 3)
+    rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+
+    old_pid = rig.shell_pid()
+    n = len(rig.dispatches())
+    rig.stop_shell("TERM")
+    # what it left is still there for the next one
+    assert runtime_json(rig, WINDOW_FILE) == want, runtime_json(rig, WINDOW_FILE)
+    assert runtime_json(rig, PLATE_FILE) == plate, runtime_json(rig, PLATE_FILE)
+    pid = rig.start_shell()
+    assert pid != old_pid
+    mark = rig.mark()
+
+    # the plate: out again, on its tab
+    wait_pane(rig, "plate", tab="code")
+    assert rig.probe("Assistant.plateOut") == plate
+    # the window: up again on its own tab, at the size it floats at
+    rig.wait_probe("Assistant.windowOpen", True)
+    assert rig.probe("Assistant.windowTab") == "chat"
+    win = rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window after the restart")
+    assert win["pid"] == pid, win
+    assert (win["rect"][2], win["rect"][3]) == (want["fw"], want["fh"]), win
+    wait_pane(rig, "window", tab="chat")
+    assert rig.probe("Assistant.windowToplevel") is None, "the old shell's window is taken for this one's"
+    # Hyprland lists it where a new window comes up (here, floating), and
+    # the shell sends it back to its place
+    new = hypr_window(rig, 3)
+    w = '"address:%s"' % new
+    a = "address:%s" % new
+    if how == "pinned":
+        # pinned shows on every workspace: it is not moved to one
+        lua = ["hl.dispatch(hl.dsp.window.move({ window = %s, x = 300, y = 200 }))" % w, 'hl.dispatch(hl.dsp.window.pin({ window = %s, action = "enable" }))' % w]
+        classic = ["movewindowpixel exact 300 200,%s" % a, "pin %s" % a]
+    else:
+        lua = ['hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "5", follow = false }))' % w, 'hl.dispatch(hl.dsp.window.float({ window = %s, action = "disable" }))' % w]
+        classic = ["movetoworkspacesilent 5,%s" % a, "settiled %s" % a]
+    expected = ["function() %s end" % "; ".join(lua)] if rig.lua else classic
+    rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
+    rig.settle(1.0)
+    sent = [d for d in rig.dispatches(n) if new in d]
+    assert sent == expected, sent
+    # and that is where the fake Hyprland now has it
+    client = hypr_client(rig, new)
+    if how == "pinned":
+        assert (client["at"], client["floating"], client["pinned"], client["workspace"]["id"]) == ([300, 200], True, True, 3), client
+        place = {"x": 300, "y": 200, "ws": "3", "floating": True, "pinned": True}
+    else:
+        assert (client["floating"], client["pinned"], client["workspace"]["id"]) == (False, False, 5), client
+        # (among the tiles it still knows the size it floats at)
+        place = {"ws": "5", "floating": False, "pinned": False, "fw": 640, "fh": 520}
+    # the shell knows, and keeps it for the next restart
+    rig.wait_for(lambda: all(runtime_json(rig, WINDOW_FILE).get(k) == v for k, v in place.items()), 10, what="the place it was put back to, in its file")
+    assert rig.probe("Assistant.windowWas") is None
+    kept = runtime_json(rig, WINDOW_FILE)
+    assert kept["open"] is True and kept["tab"] == "chat", kept
+    assert rig.probe("Assistant.windowInView") is (how == "pinned")
+    errors = rig.log_errors(since=mark)
+    assert not errors, errors
+
+
+def check_restart_restores_a_pinned_window(rig):
+    """After SIGTERM and a start, the plate is out on its tab and the pinned window is back at its place (Lua)."""
+    assert rig.lua
+    with scene(rig):
+        restart_and_restore(rig, "pinned")
+
+
+def check_restart_restores_a_tiled_window_elsewhere(rig):
+    """After SIGTERM and a start, a window tiled on another workspace goes back there (Lua)."""
+    assert rig.lua
+    with scene(rig):
+        restart_and_restore(rig, "tiled")
+
+
+def check_restart_restores_a_shut_assistant_shut(rig):
+    """With the plate away and the window shut, a restart brings neither out."""
+    with scene(rig):
+        open_window(rig, "code", 2)
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE) == {}, 5, what="an empty window file")
+        assert runtime_json(rig, PLATE_FILE) in ({}, None)
+        rig.restart_shell("TERM")
+        rig.settle(1.5)
+        assert rig.probe("[Assistant.windowOpen, Assistant.plateOut, Assistant.panes.length]") == [False, None, 0]
+        assert sway_window(rig) is None
+        # the tab it was on is not kept across a restart by a shut window
+        assert rig.probe("Assistant.windowTab") == "chat"
+
+
+@on_rig(lua=False)
+def check_restart_restores_with_the_classic_syntax(classic):
+    """The same two restarts on a Hyprland with the classic config syntax: one hyprctl --batch."""
+    assert classic.lua is False and classic.probe("Hyprland.usingLua") is False
+    with scene(classic):
+        restart_and_restore(classic, "pinned")
+    with scene(classic):
+        restart_and_restore(classic, "tiled")

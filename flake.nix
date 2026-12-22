@@ -35,6 +35,11 @@
             pkgs.qt6.qtdeclarative # qmlls, qmllint, qmlformat
           ];
         };
+        # the test rig's programs (headless sway, grim, wtype, a private
+        # dbus-daemon, qmllint): `nix develop .#rig`
+        rig = pkgs.mkShell {
+          packages = [ (pkgs.callPackage ./nix/rig.nix { }) ];
+        };
       });
 
       formatter = forAll (pkgs: pkgs.nixfmt);

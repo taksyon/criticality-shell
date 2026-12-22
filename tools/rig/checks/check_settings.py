@@ -1,0 +1,987 @@
+# tools/rig/checks/check_settings.py
+"""Settings and config: shell.json written, read, edited, locked and broken;
+the settings schema against Config; where state goes; and the docs against
+the source."""
+
+import copy
+import json
+import os
+import re
+import subprocess
+
+from rig import REPO, SAFETY, KnownBug, RigError, Skip, known_bug, static
+
+# A rig of its own (`group`): these checks rewrite shell.json whole, make
+# it read-only and break it, and no other suite should meet that on a
+# shell it shares. The checks of the docs at the end need no rig (@static).
+RIG = {"group": "settings"}
+
+# services/ShellJson.qml putAll: cfg.reload() followed by cfg.text() gives
+# the text of an earlier read, so a write starts from an older shell.json
+BUG_STALE = "services/ShellJson.qml putAll works from a text of shell.json it read earlier, not from the file as it is"
+
+# top-level keys these checks add to shell.json and take out again
+JUNK = ("zzRig", "zzOutside")
+
+# The settings window, tiled by sway on the default 1800x1125 screen: where
+# two of its controls are, from the window's top left corner. The window
+# is not reachable through the probe (it is not a singleton), so the
+# pointer is the only way to its own Store.
+WINDOW_TITLE = "Shell settings"
+UNDO_BUTTON = (24, 44)
+# the bar section's first page: the switch of "Click to open panels"
+CLICK_TO_OPEN_SWITCH = (463, 265)
+
+# ---- known gaps (each is reported as a shell defect; take a line out
+# ---- when it is mended, and the check says so when it is stale) --------
+
+# IPC targets and functions of the QML that docs/crit-shell.txt does not
+# list. None for the functions means the whole target.
+IPC_UNDOCUMENTED = {
+    # the rig's own probe (modules/rig/RigProbe.qml): not in a normal
+    # session, so not on the page. This one stays.
+    "rig": None,
+    # in docs/manual.md only
+    "perimeter": None,
+    "panels": None,
+    "calendar": None,
+    "bay": None,
+    "scroll": ["refresh"],
+}
+IPC_PERMANENT = ("rig",)
+
+# Files whose first line (after a shebang) is not the comment with their
+# path. None on HEAD.
+PATH_COMMENT_KNOWN = ()
+
+# How the first-line comment is written, by the file's name or ending.
+COMMENT_BY_NAME = {"CMakeLists.txt": "# %s", "Makefile": "# %s", "PKGBUILD": "# %s", ".gitignore": "# %s"}
+COMMENT_BY_END = {
+    ".qml": "// %s", ".js": "// %s", ".cpp": "// %s", ".h": "// %s", ".hpp": "// %s", ".c": "// %s",
+    ".py": "# %s", ".sh": "# %s", ".nix": "# %s", ".install": "# %s", ".lua": "-- %s",
+    ".md": "<!-- %s -->", ".xml": "<!-- %s -->",
+}
+# Files that cannot carry a comment: pictures and sounds, JSON, and data
+# read a line at a time by the shell or by other programs (the scheme
+# and word lists, the emoji tables, the man page, the licence, makepkg's
+# .SRCINFO). Regular expressions on the repo-relative path.
+NO_COMMENT = (
+    r"\.(png|wav|json|lock|tsv)$",
+    r"(^|/)\.SRCINFO$",
+    r"^LICENSE$",
+    r"^assets/scheme/[\w-]+\.txt$",
+    r"^assets/words/[\w-]+\.txt$",
+    r"^docs/crit-shell\.txt$",
+)
+
+# ---- helpers ---------------------------------------------------------------
+
+# walks a dotted key down Config: [found, is an object of its own, value]
+WALK = ("(k => { let o = Config; for (const p of k.split('.')) {"
+        " if (o === undefined || o === null || typeof o !== 'object' || !(p in o)) return [false, false, null];"
+        " o = o[p]; }"
+        " const q = o instanceof QtObject; return [true, q, q ? null : o]; })")
+
+# the settings window's Schema.qml, made for a moment: every field with
+# what its key is in Config
+SCHEMA_EXPR = ("(() => { const walk = " + WALK + ";"
+               " const s = Qt.createComponent('qs.modules.settings', 'Schema').createObject(null);"
+               " const out = s.fields.map(f => [f.k, f.kind, f.d].concat(walk(f.k)));"
+               " s.destroy(); return out; })()")
+
+
+def stale_write(now, changes, earlier):
+    """The signature of BUG_STALE: the file `now` is one of the `earlier`
+    states of shell.json with `changes` laid on it, so a write started
+    from an old text and what was written since is lost."""
+    return any(now == with_changes(old, changes) for old in earlier)
+
+
+def schema(rig):
+    """Every field of modules/settings/Schema.qml as the running shell has
+    it: [{k, kind, d, found, object, value}], value being Config's."""
+    rows = rig.probe(SCHEMA_EXPR)
+    return [dict(zip(("k", "kind", "d", "found", "object", "value"), row)) for row in rows]
+
+
+def at(doc, key, default=None):
+    """The value at a dotted key of a parsed shell.json, or default."""
+    node = doc
+    for part in key.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return default
+        node = node[part]
+    return node
+
+
+def has(doc, key):
+    missing = object()
+    return at(doc, key, missing) is not missing
+
+
+def nest(changes):
+    """{"a.b": 1} as {"a": {"b": 1}}."""
+    out = {}
+    for key, value in changes.items():
+        node = out
+        parts = key.split(".")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = value
+    return out
+
+
+def with_changes(doc, changes):
+    """A copy of doc with the dotted keys set, as ShellJson.putAll does it."""
+    out = copy.deepcopy(doc)
+    for key, value in changes.items():
+        node = out
+        parts = key.split(".")
+        for part in parts[:-1]:
+            if not isinstance(node.get(part), dict):
+                node[part] = {}
+            node = node[part]
+        node[parts[-1]] = value
+    return out
+
+
+def file_text(rig):
+    with open(rig.config_path) as f:
+        return f.read()
+
+
+def write_text(rig, text, in_place=False):
+    """shell.json with exactly this text: put in its place whole (as an
+    editor that saves through a rename), or written over the old file."""
+    if in_place:
+        with open(rig.config_path, "w") as f:
+            f.write(text)
+        return
+    tmp = rig.config_path + ".rig"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, rig.config_path)
+
+
+def write_doc(rig, doc, in_place=False):
+    """A whole settings file of our own making. It must hold the rig's
+    safety keys as they are: nothing here may turn idle, polkit, the
+    battery's action or the backlight on."""
+    for section, keys in SAFETY.items():
+        for key, value in keys.items():
+            assert doc.get(section, {}).get(key) == value, "refusing to write %s.%s = %r" % (section, key, doc.get(section, {}).get(key))
+    write_text(rig, json.dumps(doc, indent=4, ensure_ascii=False) + "\n", in_place)
+
+
+def differences(rig):
+    """The schema's keys whose value in the running shell is not the one in
+    shell.json: [(key, the file's, the shell's)]. A key the file does not
+    hold is passed over."""
+    doc = rig.read_config()
+    return [(f["k"], at(doc, f["k"]), f["value"]) for f in schema(rig) if has(doc, f["k"]) and at(doc, f["k"]) != f["value"]]
+
+
+def wait_live(rig, timeout=20):
+    """Until the shell has every value of shell.json."""
+    def same():
+        diff = differences(rig)
+        assert not diff, "the shell has not followed shell.json: %s" % diff[:5]
+        return True
+    rig.wait_for(same, timeout, interval=0.3, what="the shell to follow shell.json")
+
+
+def put(rig, key, value):
+    """ShellJson.put through the probe; what it answered ("" is done)."""
+    return rig.probe("ShellJson.put(%s, %s)" % (json.dumps(key), json.dumps(value)))
+
+
+def put_all(rig, changes):
+    return rig.probe("ShellJson.putAll(%s)" % json.dumps(changes))
+
+
+def put_back(rig, text, used_put=False):
+    """Leave shell.json as it was found, writable, with the shell following
+    it and no toast of ours up.
+
+    used_put: ShellJson was written through. It works from the text it
+    read at its last call, not from the file as it is now (see
+    check_put_keeps_outside_edits), so it is given the old values too, or
+    its next put anywhere would bring this check's values back."""
+    folder = os.path.dirname(rig.config_path)
+    os.chmod(folder, 0o755)
+    if os.path.exists(rig.config_path):
+        os.chmod(rig.config_path, 0o644)
+    write_text(rig, text)
+    if used_put:
+        doc = json.loads(text)
+        expr = "ShellJson.putAll(Object.assign(%s, {%s}))" % (json.dumps(doc), ", ".join("%s: undefined" % name for name in JUNK))
+        for _ in range(5):
+            why = rig.probe(expr)
+            if why == "" and rig.read_config() == doc:
+                break
+            write_text(rig, text)
+            rig.settle(0.3)
+        else:
+            raise RigError("ShellJson could not be given the old settings back: %r" % why)
+        if file_text(rig) != text:
+            write_text(rig, text)
+    # A save that comes right after another can be missed by the shell
+    # (check_quick_saves_are_followed), so the file is saved again until
+    # the shell has it.
+    for attempt in range(4):
+        try:
+            wait_live(rig, 6)
+            break
+        except RigError:
+            if attempt == 3:
+                raise
+            write_text(rig, text, in_place=True)
+    rig.probe("Toasts.dismissTitled('Setting not saved')")
+
+
+def not_saved(rig):
+    """The "Setting not saved" toasts that are up: [[title, message, level]].
+    (Other toasts may be up: the annunciator reads the machine's journal.)"""
+    return [t for t in rig.probe("Toasts.toasts.map(t => [t.title, t.message, t.level])") if t[0] == "Setting not saved"]
+
+
+def shell_alive(rig, pid):
+    """The same shell process still answers."""
+    return rig.probe("Quickshell.processId") == pid and os.path.isdir("/proc/%d" % pid)
+
+
+def settings_window(rig):
+    """The settings window's rect, once sway has it."""
+    win = rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == WINDOW_TITLE], 15, what="the settings window")[0]
+    return win["rect"]
+
+
+def wait_drawn(rig, timeout=20):
+    """Until the settings window has drawn the row of the switch and it
+    stands still (the first opening on a new shell takes a while); the
+    window's rect then. Only that row is looked at: a toast over the
+    window's foot keeps moving."""
+    last = [None]
+
+    def still():
+        rect = settings_window(rig)
+        img = rig.image((rect[0] + CLICK_TO_OPEN_SWITCH[0] - 200, rect[1] + CLICK_TO_OPEN_SWITCH[1] - 20, 300, 40))
+        was, last[0] = last[0], img
+        assert len(img.colours(40)) >= 8, "the row is blank"
+        assert was is not None and img.diff(was) == 0, "the row is still changing"
+        return rect
+    return rig.wait_for(still, timeout, interval=0.5, what="the settings window to be drawn")
+
+
+def close_settings(rig):
+    rig.ipc("settings", "close")
+    rig.wait_probe("ShellState.settingsOpen", False)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == WINDOW_TITLE], 15, what="the settings window to go")
+
+
+# ---- the schema and Config -------------------------------------------------
+
+
+def check_schema_keys_are_config_properties(rig):
+    """Every key of the settings window's Schema.qml is a value of Config."""
+    fields = schema(rig)
+    keys = [f["k"] for f in fields]
+    assert len(keys) > 300, "the schema has only %d fields" % len(keys)
+    twice = sorted(set(k for k in keys if keys.count(k) > 1))
+    assert not twice, "keys with two fields: %s" % twice
+    unresolved = [f["k"] for f in fields if not f["found"]]
+    assert not unresolved, "schema keys that are no property of Config: %s" % unresolved
+    whole = [f["k"] for f in fields if f["object"]]
+    assert not whole, "schema keys that name a group of settings, not one: %s" % whole
+    # the walk does tell a key that is not there
+    for bad in ("bar.noSuchSetting", "noSuchSection.enabled", "bar.side.deeper"):
+        assert rig.probe(WALK + "(%s)" % json.dumps(bad))[0] is False, bad + " resolved"
+    assert rig.probe(WALK + "('bar.side')") == [True, False, rig.read_config()["bar"]["side"]]
+    assert rig.probe(WALK + "('bar.clock')")[:2] == [True, True]
+    # and the same keys as the defaults file, no more and no fewer
+    with open(os.path.join(REPO, "assets", "shell.default.json")) as f:
+        default = json.load(f)
+    known = set(keys)
+    not_in_defaults = [k for k in keys if not has(default, k)]
+    assert not not_in_defaults, "schema keys that assets/shell.default.json lacks: %s" % not_in_defaults
+
+    def leaves(node, path):
+        for name, value in node.items():
+            key = ".".join(path + [name])
+            if isinstance(value, dict) and key not in known:
+                yield from leaves(value, path + [name])
+            else:
+                yield key
+    no_field = [k for k in leaves(default, []) if k not in known]
+    assert not no_field, "keys of assets/shell.default.json with no field in the schema: %s" % no_field
+
+
+def check_shell_has_the_files_values(rig):
+    """What the shell runs with is what the scratch shell.json says, key by
+    key, and the schema's default where the file has no key."""
+    doc = rig.read_config()
+    fields = schema(rig)
+    in_file = [f for f in fields if has(doc, f["k"])]
+    assert len(in_file) > 300, "only %d of the schema's keys are in the scratch shell.json" % len(in_file)
+    wrong = [(f["k"], at(doc, f["k"]), f["value"]) for f in in_file if at(doc, f["k"]) != f["value"]]
+    assert not wrong, "%d keys differ (key, file, shell): %s" % (len(wrong), wrong[:10])
+    absent = [(f["k"], f["d"], f["value"]) for f in fields if not has(doc, f["k"]) and f["d"] != f["value"]]
+    assert not absent, "keys not in the file that are off their default (key, default, shell): %s" % absent[:10]
+    # the rig's own settings, read from the same file
+    assert rig.probe("Config.path") == rig.config_path
+    assert doc["assistant"]["directory"] == rig.work_dir
+    assert rig.probe("Config.assistant.directory") == rig.work_dir
+
+
+# ---- shell.json edited from outside ----------------------------------------
+
+# one of each kind of value, and one three levels down
+OUTSIDE_FIRST = {
+    "toasts.timeout": 4321,
+    "bar.clock.showSeconds": False,
+    "closeEffect.caption": "RIG ONE",
+    "closeEffect.intensity": 1.5,
+    "bar.tray.hidden": ["rig-nothing", "rig-nothing-else"],
+}
+OUTSIDE_SECOND = {
+    "toasts.timeout": 4322,
+    "bar.clock.showSeconds": True,
+    "closeEffect.caption": "RIG TWO",
+    "closeEffect.intensity": 0.5,
+    "bar.tray.hidden": [],
+}
+
+
+def check_outside_edit_is_live(rig):
+    """shell.json edited by something else is followed at once: saved
+    through a rename, and written over in place."""
+    text = file_text(rig)
+    before = rig.read_config()
+    mark = rig.mark()
+    pid = rig.probe("Quickshell.processId")
+    try:
+        for key, value in OUTSIDE_FIRST.items():
+            assert has(before, key), key + " is not in the scratch shell.json"
+            assert at(before, key) != value, key + " is already " + repr(value)
+        # a rename over the file (write_config does that)
+        rig.write_config(nest(OUTSIDE_FIRST))
+        for key, value in OUTSIDE_FIRST.items():
+            rig.wait_probe("Config." + key, value, 10)
+        # written over in place, as `echo > file` and some editors do
+        doc = with_changes(rig.read_config(), OUTSIDE_SECOND)
+        write_doc(rig, doc, in_place=True)
+        for key, value in OUTSIDE_SECOND.items():
+            rig.wait_probe("Config." + key, value, 10)
+        # nothing else moved
+        diff = differences(rig)
+        assert not diff, "after the edits the shell and the file differ: %s" % diff[:5]
+        assert shell_alive(rig, pid), "the shell is another process, or gone"
+        errors = rig.log_errors(since=mark)
+        assert not errors, errors
+    finally:
+        put_back(rig, text)
+
+
+@known_bug("a save of shell.json right after another is sometimes not followed by the running shell (Config's file watch)", racy=True)
+def check_quick_saves_are_followed(rig):
+    """Two saves of shell.json with no pause between them, the second
+    through a rename: the shell ends up with the second."""
+    text = file_text(rig)
+    try:
+        doc = rig.read_config()
+        missed = []
+        for i in range(10):
+            write_doc(rig, with_changes(doc, {"toasts.timeout": 4400 + 2 * i}), in_place=True)
+            write_doc(rig, with_changes(doc, {"toasts.timeout": 4401 + 2 * i}))
+            try:
+                rig.wait_probe("Config.toasts.timeout", 4401 + 2 * i, 4)
+            except RigError:
+                missed.append((i + 1, rig.probe("Config.toasts.timeout")))
+            rig.settle(0.2)
+        said = ("of 10 pairs of saves with no pause (written in place, then replaced through a rename) the shell did not follow"
+                " the second save in %d, and stood on older settings 4 s later (round, toasts.timeout it kept): %s" % (len(missed), missed))
+        # the known fault is a miss now and then (1 to 3 in 10 were seen);
+        # more than half is something else
+        assert len(missed) <= 5, said
+        if missed:
+            raise KnownBug(said)
+    finally:
+        put_back(rig, text)
+
+
+@known_bug("a key taken out of shell.json keeps its old value in the running shell until a restart")
+def check_removed_key_goes_back_to_default(rig):
+    """A key taken out of shell.json goes back to its default, live
+    (docs/config.md: what is left out keeps the default; edits apply live)."""
+    text = file_text(rig)
+    default = [f["d"] for f in schema(rig) if f["k"] == "toasts.timeout"][0]
+    try:
+        rig.write_config({"toasts": {"timeout": 4321}})
+        rig.wait_probe("Config.toasts.timeout", 4321, 10)
+        doc = rig.read_config()
+        del doc["toasts"]["timeout"]
+        # a second change in the same save says when the file was read again
+        doc["toasts"]["charger"] = not doc["toasts"]["charger"]
+        write_doc(rig, doc)
+        rig.wait_probe("Config.toasts.charger", doc["toasts"]["charger"], 10)
+        rig.settle(0.5)
+        now = rig.probe("Config.toasts.timeout")
+        if now == 4321:
+            raise KnownBug("toasts.timeout was 4321 in shell.json, the key was taken out of the file, and the running shell kept 4321"
+                           " and did not go back to the default %r (the file was read again: toasts.charger changed with the same save)" % (default,))
+        assert now == default, "with the key taken out of the file toasts.timeout became %r: neither the default %r nor the old 4321" % (now, default)
+    finally:
+        put_back(rig, text)
+
+
+# ---- ShellJson: the shell's own writes -------------------------------------
+
+
+@known_bug(BUG_STALE, racy=True)
+def check_put_writes_and_reads_back(rig):
+    """ShellJson.put and putAll write the value to the scratch shell.json,
+    the shell follows it, and the rest of the file stays as it was."""
+    text = file_text(rig)
+    mark = rig.mark()
+    bugs = []
+    try:
+        first = rig.read_config()
+        assert first["toasts"]["timeout"] != 4100
+        assert put(rig, "toasts.timeout", 4100) == "", "put did not answer \"\""
+        # written before put() returns (blockWrites)
+        assert rig.read_config()["toasts"]["timeout"] == 4100, "the file does not hold the value put"
+        rig.wait_probe("Config.toasts.timeout", 4100, 10)
+        written = file_text(rig)
+        assert written.startswith('{\n    "') and written.endswith("}\n"), "not written as four-space JSON: %r ... %r" % (written[:20], written[-10:])
+
+        # several at once, one of them under a key the shell does not know
+        before = rig.read_config()
+        changes = {"bar.clock.showSeconds": not before["bar"]["clock"]["showSeconds"], "toasts.charger": not before["toasts"]["charger"],
+                   "zzRig.deep.er": [1, {"a": None}, "three"]}
+        assert put_all(rig, changes) == "", "putAll did not answer \"\""
+        after = rig.read_config()
+        for key, value in changes.items():
+            assert at(after, key) == value, "%s is %r in the file, not %r" % (key, at(after, key), value)
+        rig.wait_probe("Config.bar.clock.showSeconds", changes["bar.clock.showSeconds"], 10)
+        rig.wait_probe("Config.toasts.charger", changes["toasts.charger"], 10)
+        expected = with_changes(before, changes)
+        # (compared as text, so the order of the keys counts too)
+        if json.dumps(after) != json.dumps(expected):
+            # the known fault and no other: the write started from the
+            # file of before the put
+            assert stale_write(after, changes, [first]), "putAll wrote something else than its keys over the file: %s" % (
+                [k for k in set(after) | set(expected) if after.get(k) != expected.get(k)],)
+            bugs.append("putAll right after a put wrote from the file of before that put: toasts.timeout is %r in the file (4100 was put)"
+                        % at(after, "toasts.timeout"))
+
+        # a later write keeps the key the shell does not know
+        assert put(rig, "toasts.timeout", 4200) == ""
+        last = rig.read_config()
+        assert last["toasts"]["timeout"] == 4200
+        wanted = with_changes(expected, {"toasts.timeout": 4200})
+        if json.dumps(last) != json.dumps(wanted):
+            assert stale_write(last, {"toasts.timeout": 4200}, [first, before, after]), "put wrote something else than its key over the file: %s" % (
+                [k for k in set(last) | set(wanted) if last.get(k) != wanted.get(k)],)
+            bugs.append("a put right after a putAll wrote from an older file and dropped what that wrote: zzRig is %r in the file" % (last.get("zzRig"),))
+        rig.wait_probe("Config.toasts.timeout", 4200, 10)
+        assert not_saved(rig) == [], not_saved(rig)
+        errors = rig.log_errors(since=mark)
+        assert not errors, errors
+        if bugs:
+            raise KnownBug("; ".join(bugs))
+    finally:
+        put_back(rig, text, used_put=True)
+
+
+@known_bug(BUG_STALE)
+def check_put_keeps_outside_edits(rig):
+    """ShellJson.put changes its one key in the file as the file is now: a
+    value another writer changed (the settings window, an editor) and keys
+    the shell does not know stay."""
+    text = file_text(rig)
+    try:
+        before = rig.read_config()
+        outside = {"toasts.timeout": 4321, "bar.zzExtra": "keep", "zzOutside": {"a": [1, None]}}
+        rig.write_config(nest(outside))
+        rig.wait_probe("Config.toasts.timeout", 4321, 10)
+        # long after the file changed, so no race with the file's watcher
+        rig.settle(1.0)
+        charger = not before["toasts"]["charger"]
+        assert put(rig, "toasts.charger", charger) == ""
+        after = rig.read_config()
+        assert after["toasts"]["charger"] is charger, "the file does not hold the value put"
+        lost = ["%s is %r, not %r" % (key, at(after, key), value) for key, value in outside.items() if at(after, key) != value]
+        if lost:
+            # the known fault and no other: the file is the one of before
+            # the outside edit, with the key that was put
+            assert stale_write(after, {"toasts.charger": charger}, [before]), "put lost the outside edit (%s) and the file is no earlier one either" % "; ".join(lost)
+            raise KnownBug("ShellJson.put(\"toasts.charger\") a second after shell.json was edited from outside wrote the file without that edit"
+                           " (%s): it writes from the text it read at an earlier call, not from the file as it is" % "; ".join(lost))
+        assert after == with_changes(with_changes(before, outside), {"toasts.charger": charger}), "more than toasts.charger changed"
+    finally:
+        put_back(rig, text, used_put=True)
+
+
+@known_bug(BUG_STALE + ", so a put on a broken file writes a whole old settings file over it")
+def check_put_refuses_a_broken_file(rig):
+    """ShellJson.put says why and writes nothing when shell.json is not a
+    JSON object (services/ShellJson.qml putAll)."""
+    text = file_text(rig)
+    good = json.loads(text)
+    bugs = []
+    try:
+        # (another value each time: a put of the value ShellJson already
+        # holds writes nothing)
+        for value, broken, answer in ((4100, text[: len(text) // 2], "shell.json isn't JSON"), (4101, "[1, 2]\n", "shell.json isn't a JSON object")):
+            write_text(rig, broken)
+            rig.settle(1.0)
+            why = put(rig, "toasts.timeout", value)
+            now = file_text(rig)
+            if why.startswith(answer) and now == broken:
+                continue
+            # the known fault and no other: it answered "" and wrote the
+            # good settings it held, with the key that was put, over the
+            # broken file. Any other answer or file fails the check.
+            try:
+                held = json.loads(now)
+            except ValueError:
+                held = None
+            assert why == "" and isinstance(held, dict) and stale_write(held, {"toasts.timeout": value}, [good]), (
+                "ShellJson.put on a shell.json holding %r answered %r (wanted %r...) and left the file as %r" % (broken[-30:], why, answer, now[:200]))
+            bugs.append("on a shell.json holding %r it answered %r (wanted %r...) and wrote a whole settings file over it" % (broken[-30:], why, answer))
+        if bugs:
+            raise KnownBug("ShellJson.put: " + "; ".join(bugs))
+    finally:
+        put_back(rig, text, used_put=True)
+
+
+def check_read_only_file_raises_a_toast(rig):
+    """A shell.json that cannot be written: the "Setting not saved" toast,
+    a line in the log, the file as it was, and the shell still up."""
+    if os.geteuid() == 0:
+        raise Skip("root writes read-only files")
+    text = file_text(rig)
+    pid = rig.probe("Quickshell.processId")
+    mark = rig.mark()
+    try:
+        assert rig.probe("Config.toasts.enabled") is True
+        assert not_saved(rig) == [], not_saved(rig)
+        os.chmod(rig.config_path, 0o444)
+        os.chmod(os.path.dirname(rig.config_path), 0o555)
+        put(rig, "toasts.timeout", 4100)
+        up = rig.wait_for(lambda: not_saved(rig), 10, what="the Setting not saved toast")
+        assert up[0][1].startswith("shell.json can't be written: "), up
+        assert up[0][2] == "error", up
+        assert file_text(rig) == text, "the read-only file changed"
+        assert rig.probe("Config.toasts.timeout") == json.loads(text)["toasts"]["timeout"]
+        rig.wait_for(lambda: "couldn't write " + rig.config_path in rig.log(mark), 10, what="the warning in the log")
+        assert shell_alive(rig, pid), "the shell is another process, or gone"
+        errors = rig.log_errors(since=mark)
+        assert not errors, errors
+        # writable again, a put goes through
+        os.chmod(os.path.dirname(rig.config_path), 0o755)
+        os.chmod(rig.config_path, 0o644)
+        rig.probe("Toasts.dismissTitled('Setting not saved')")
+        assert put(rig, "toasts.timeout", 4200) == ""
+        assert rig.read_config()["toasts"]["timeout"] == 4200
+        rig.wait_probe("Config.toasts.timeout", 4200, 10)
+        rig.settle(0.5)
+        assert not_saved(rig) == [], not_saved(rig)
+    finally:
+        put_back(rig, text, used_put=True)
+
+
+# ---- the settings window's own path ----------------------------------------
+
+
+def check_window_change_is_written(rig):
+    """A switch clicked in the settings window is written to shell.json with
+    nothing else changed (keys the shell does not know stay), the shell
+    follows, and Undo puts it back."""
+    if tuple(rig.size) != (1800, 1125) or rig.scale != 1:
+        raise Skip("the control positions are for the 1800x1125 screen at scale 1")
+    text = file_text(rig)
+    mark = rig.mark()
+    try:
+        # keys the shell does not know, written while it runs
+        rig.write_config({"bar": {"zzExtra": "keep"}, "zzOutside": {"a": [1, None], "b": {"c": "d"}}})
+        before = rig.read_config()
+        assert before["bar"]["clickToOpen"] is False and rig.probe("Config.bar.clickToOpen") is False
+        rig.ipc("settings", "section", "bar")
+        rig.wait_probe("ShellState.settingsOpen", True)
+        x, y, _w, _h = wait_drawn(rig)
+        rig.click(x + CLICK_TO_OPEN_SWITCH[0], y + CLICK_TO_OPEN_SWITCH[1])
+        rig.wait_for(lambda: rig.read_config()["bar"]["clickToOpen"] is True, 10, what="bar.clickToOpen true in shell.json after the click on its switch")
+        rig.wait_probe("Config.bar.clickToOpen", True, 10)
+        after = rig.read_config()
+        expected = with_changes(before, {"bar.clickToOpen": True})
+        assert after == expected, "more than bar.clickToOpen changed: %s" % [k for k in set(after) | set(expected) if after.get(k) != expected.get(k)]
+        assert after["zzOutside"] == before["zzOutside"] and after["bar"]["zzExtra"] == "keep"
+        assert json.dumps(after) == json.dumps(expected), "the keys were put in another order"
+        written = file_text(rig)
+        assert written.startswith('{\n    "') and written.endswith("}\n"), "not written as four-space JSON"
+        # Undo, the toolbar's first button
+        rig.click(x + UNDO_BUTTON[0], y + UNDO_BUTTON[1])
+        rig.wait_for(lambda: rig.read_config()["bar"]["clickToOpen"] is False, 10, what="bar.clickToOpen false again after Undo")
+        rig.wait_probe("Config.bar.clickToOpen", False, 10)
+        assert json.dumps(rig.read_config()) == json.dumps(before), "Undo did not leave the file as it was"
+        errors = rig.log_errors(since=mark)
+        assert not errors, errors
+    finally:
+        if rig.probe("ShellState.settingsOpen"):
+            close_settings(rig)
+        put_back(rig, text)
+
+
+# ---- a broken file -----------------------------------------------------------
+
+
+def check_broken_file_is_survived(rig):
+    """A half-written, an empty and a not-an-object shell.json: the shell
+    stays up with the settings it had, and follows the file when mended."""
+    text = file_text(rig)
+    pid = rig.probe("Quickshell.processId")
+    mark = rig.mark()
+    held = "[Config.toasts.timeout, Config.bar.side, Config.idle.enabled, Config.polkit.enabled, Config.battery.criticalAction, Config.osd.brightness]"
+    try:
+        # off its default first, so "kept" is not "went back to the default"
+        rig.write_config({"toasts": {"timeout": 4321}})
+        rig.wait_probe("Config.toasts.timeout", 4321, 10)
+        good = rig.read_config()
+        want = [4321, good["bar"]["side"], False, False, "", False]
+        assert rig.probe(held) == want
+        half = json.dumps(with_changes(good, {"toasts.timeout": 1234}), indent=4)
+        for name, broken, in_place in (("half written", half[: len(half) // 2], True), ("cut in a string", '{"bar": {"side": "to', False),
+                                       ("empty", "", True), ("a list", "[1, 2]\n", False), ("a word", "null\n", False)):
+            write_text(rig, broken, in_place)
+            rig.settle(1.0)
+            assert shell_alive(rig, pid), "the shell did not survive a shell.json that is " + name
+            assert rig.probe(held) == want, "with a shell.json that is %s the settings became %s" % (name, rig.probe(held))
+        errors = rig.log_errors(since=mark)
+        assert not errors, errors
+        # mended, with a change: followed again
+        write_doc(rig, with_changes(good, {"toasts.timeout": 2222}))
+        rig.wait_probe("Config.toasts.timeout", 2222, 10)
+        assert shell_alive(rig, pid)
+    finally:
+        put_back(rig, text)
+
+
+# ---- state files -------------------------------------------------------------
+
+
+def check_state_lands_in_the_scratch_dir(rig):
+    """The shell keeps its state under the rig's XDG_STATE_HOME and nowhere
+    else: where its services point, where a write lands, what it holds open."""
+    assert rig.state_dir == os.path.join(rig.env()["XDG_STATE_HOME"], "criticality")
+    assert rig.state_dir.startswith(rig.dir + os.sep)
+    assert rig.probe("Quickshell.env('XDG_STATE_HOME')") == os.path.dirname(rig.state_dir)
+    # every service that names its state directory names this one
+    names = ["Apps", "Colours", "Emoji", "Wallpapers", "ShiftLog", "Assistant", "Procedures"]
+    dirs = rig.probe("[%s]" % ", ".join(n + ".stateDir" for n in names))
+    wrong = [(n, d) for n, d in zip(names, dirs) if d != rig.state_dir]
+    assert not wrong, "state directories outside the rig's: %s" % wrong
+    # a state write lands there
+    try:
+        assert rig.ipc("lamps", "set", "rigsettings", "vpn_lock", "ok", "state check") == "lit rigsettings"
+        lamps = rig.wait_for(lambda: [l for l in rig.read_state("lamps.json") if l["key"] == "rigsettings"], 10, what="the lamp in lamps.json")
+        assert lamps[0]["text"] == "state check", lamps
+    finally:
+        rig.ipc("lamps", "clear", "rigsettings")
+    rig.wait_for(lambda: not [l for l in rig.read_state("lamps.json") if l["key"] == "rigsettings"], 10, what="the lamp out of lamps.json")
+    # the files a shell that has started keeps
+    there = set(os.listdir(rig.state_dir))
+    for name in ("shell.log", "safety.json", "lamps.json"):
+        assert name in there, "%s is not in %s: %s" % (name, rig.state_dir, sorted(there))
+    # nothing went to the places it would use without XDG_STATE_HOME and
+    # XDG_CONFIG_HOME: the rig's HOME holds no file at all
+    strays = [os.path.join(d, f) for d, _, fs in os.walk(rig.home) for f in fs]
+    assert not strays, "files in the rig's HOME: %s" % strays[:10]
+    # and no file it has open for writing is outside the scratch dir
+    pid = rig.probe("Quickshell.processId")
+    outside, seen = [], 0
+    for fd in os.listdir("/proc/%d/fd" % pid):
+        try:
+            target = os.readlink("/proc/%d/fd/%s" % (pid, fd))
+            with open("/proc/%d/fdinfo/%s" % (pid, fd)) as f:
+                flags = int(re.search(r"^flags:\s*([0-7]+)", f.read(), re.M).group(1), 8)
+        except (OSError, AttributeError):
+            continue
+        # a path on disk (not a socket, a pipe, a memfd or a deleted file)
+        if not target.startswith("/") or target.startswith(("/dev/", "/memfd:", "/dmabuf:")) or target.endswith(" (deleted)"):
+            continue
+        seen += 1
+        if flags & os.O_ACCMODE != os.O_RDONLY and not target.startswith(rig.dir + os.sep):
+            outside.append(target)
+    assert seen > 0, "no open file of the shell was looked at"
+    assert not outside, "files open for writing outside the scratch dir: %s" % sorted(set(outside))
+
+
+@static
+def check_state_paths_follow_xdg():
+    """In the source, every path under ~/.local/state is only the fallback
+    for an unset XDG_STATE_HOME."""
+    bad, seen = [], 0
+    for path in source_files((".qml", ".js", ".cpp", ".h", ".hpp", ".sh")):
+        with open(os.path.join(REPO, path), errors="replace") as f:
+            for n, line in enumerate(f, 1):
+                if ".local/state" not in line:
+                    continue
+                code = line.split("//", 1)[0] if path.endswith((".qml", ".js", ".cpp", ".h", ".hpp")) else line.split("#", 1)[0]
+                if ".local/state" not in code:
+                    continue
+                seen += 1
+                if "XDG_STATE_HOME" not in code and "state.isEmpty()" not in "".join(context(path, n, 3)):
+                    bad.append("%s:%d: %s" % (path, n, line.strip()[:120]))
+    assert seen >= 10, "only %d uses of .local/state found: is the search right?" % seen
+    assert not bad, "state paths that do not ask XDG_STATE_HOME first:\n" + "\n".join(bad)
+
+
+def context(path, line, before):
+    with open(os.path.join(REPO, path), errors="replace") as f:
+        lines = f.readlines()
+    return lines[max(0, line - 1 - before) : line]
+
+
+# ---- the docs against the source (@static: no rig is started for them) ------
+
+
+def tracked_files():
+    """Every file git has, staged ones too, as repo-relative paths."""
+    try:
+        r = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Skip("git did not list the files: %s" % e)
+    if r.returncode != 0:
+        raise Skip("git did not list the files: " + r.stderr.strip()[:200])
+    return sorted(p for p in r.stdout.split("\0") if p and os.path.isfile(os.path.join(REPO, p)))
+
+
+def source_files(endings):
+    return [p for p in tracked_files() if p.endswith(endings) and not p.startswith("tools/rig/")]
+
+
+def ipc_handlers():
+    """Every IpcHandler of the tree's QML: {target: {"file", "functions"}}."""
+    found = {}
+    for path in source_files((".qml",)):
+        with open(os.path.join(REPO, path)) as f:
+            text = f.read()
+        for m in re.finditer(r"\bIpcHandler\s*\{", text):
+            depth, i = 1, m.end()
+            while depth and i < len(text):
+                depth += {"{": 1, "}": -1}.get(text[i], 0)
+                i += 1
+            block = text[m.end() : i]
+            target = re.search(r'^\s*target:\s*"([^"]+)"', block, re.M)
+            assert target, "an IpcHandler with no plain target in " + path
+            # its own functions: those at the block's own depth
+            functions, depth = [], 0
+            for line in block.splitlines():
+                fn = re.match(r"\s*function (\w+)\(", line)
+                if fn and depth == 0:
+                    functions.append(fn.group(1))
+                depth += line.count("{") - line.count("}")
+            entry = found.setdefault(target.group(1), {"file": path, "functions": []})
+            entry["functions"] += functions
+    return found
+
+
+def documented_commands():
+    """docs/crit-shell.txt, COMMANDS: {target: (the functions its lines
+    start with, every word of its lines)}. A command is a line indented by
+    four spaces, "target function|function <argument>   what it does"; the
+    lines under it, indented further, go on with the same target."""
+    with open(os.path.join(REPO, "docs", "crit-shell.txt")) as f:
+        text = f.read()
+    body = text.split("\nCOMMANDS\n", 1)[1]
+    body = re.split(r"\n[A-Z][A-Z ]+\n", body, maxsplit=1)[0]
+    found, target = {}, None
+    for line in body.splitlines():
+        m = re.match(r"^    ([a-z][\w-]*) (.*)$", line)
+        if m:
+            target = m.group(1)
+            named, words = found.setdefault(target, (set(), set()))
+            named |= set(re.match(r"[\w|]*", m.group(2)).group(0).split("|"))
+            words |= set(re.findall(r"[A-Za-z]\w*", m.group(2)))
+        elif line.startswith("     ") and target:
+            found[target][1].update(re.findall(r"[A-Za-z]\w*", line))
+        elif line.strip():
+            target = None
+    return found
+
+
+def ipc_gaps():
+    """What the QML has and the page does not: (targets, [(target,
+    function)]), the known gaps included."""
+    handlers = ipc_handlers()
+    assert len(handlers) > 40, "only %d IpcHandler targets found" % len(handlers)
+    assert sum(len(h["functions"]) for h in handlers.values()) > 200, "too few IPC functions found"
+    docs = documented_commands()
+    assert len(docs) > 40, "only %d targets read from docs/crit-shell.txt" % len(docs)
+    targets = sorted(t for t in handlers if t not in docs)
+    # a function counts when a command line of its target starts with it
+    # ("timer pause|resume|reset"), or when its name is a word of that
+    # target's lines ("instruments <name>   qrread, qrmake, ...")
+    functions = sorted((t, fn) for t, h in handlers.items() if t in docs for fn in h["functions"]
+                       if fn not in docs[t][0] and fn not in docs[t][1])
+    return handlers, docs, targets, functions
+
+
+@static
+def check_ipc_is_documented():
+    """Every IpcHandler target and function of the QML is in
+    docs/crit-shell.txt, but for the known gaps (IPC_UNDOCUMENTED), and
+    the page names no target the QML lacks."""
+    handlers, docs, targets, functions = ipc_gaps()
+    new_targets = ["%s (%s)" % (t, handlers[t]["file"]) for t in targets if not (t in IPC_UNDOCUMENTED and IPC_UNDOCUMENTED[t] is None)]
+    assert not new_targets, "IPC targets missing from docs/crit-shell.txt: " + ", ".join(new_targets)
+    new_functions = ["%s %s (%s)" % (t, fn, handlers[t]["file"]) for t, fn in functions if fn not in (IPC_UNDOCUMENTED.get(t) or [])]
+    assert not new_functions, "IPC functions missing from docs/crit-shell.txt: " + ", ".join(new_functions)
+    gone = sorted(t for t in docs if t not in handlers)
+    assert not gone, "docs/crit-shell.txt lists targets the QML does not have: " + ", ".join(gone)
+    # the allow-list holds nothing that is documented by now, or gone
+    stale = []
+    for target, fns in IPC_UNDOCUMENTED.items():
+        if target not in handlers:
+            stale.append(target + " (no such target)")
+        elif fns is None:
+            if target not in targets:
+                stale.append(target)
+        else:
+            stale += ["%s %s" % (target, fn) for fn in fns if (target, fn) not in functions]
+    assert not stale, "IPC_UNDOCUMENTED is out of date, take out: " + ", ".join(stale)
+
+
+@static
+@known_bug("docs/crit-shell.txt does not list every IPC target and function of the QML (IPC_UNDOCUMENTED)")
+def check_ipc_docs_have_no_known_gap():
+    """docs/crit-shell.txt lacks nothing at all: an expected failure, with
+    the list, while the known gaps are there."""
+    _handlers, _docs, targets, functions = ipc_gaps()
+    gaps = [t + " (all of it)" for t in targets if t not in IPC_PERMANENT] + ["%s %s" % pair for pair in functions]
+    if gaps:
+        raise KnownBug("docs/crit-shell.txt does not list " + ", ".join(gaps))
+
+
+def config_doc_rows():
+    """docs/config.md: {"section.key": the Default cell} for every row of a
+    "| Key | Default |" table, the section being the heading over it
+    ("## bar", "### bar.clock"); and the set of those headings."""
+    with open(os.path.join(REPO, "docs", "config.md")) as f:
+        lines = f.read().splitlines()
+    rows, sections, section, in_table = {}, set(), None, False
+    for line in lines:
+        m = re.match(r"^#{2,4} ([A-Za-z][\w.]*)\s*$", line)
+        if m:
+            section, in_table = m.group(1), False
+            sections.add(section)
+            continue
+        if line.startswith("#"):
+            section, in_table = None, False
+            continue
+        if not line.startswith("|"):
+            in_table = False
+            continue
+        if re.match(r"^\|\s*Key\s*\|\s*Default\s*\|", line):
+            in_table = True
+            continue
+        m = re.match(r"^\| `([\w.]+)` \| (.*?) \| ", line)
+        if m and section and in_table:
+            rows.setdefault(section + "." + m.group(1), m.group(2).strip())
+    return rows, sections
+
+
+@static
+def check_config_keys_are_documented():
+    """Every key of assets/shell.default.json has a row in docs/config.md
+    with the same default, and the tables name no key that is not there."""
+    with open(os.path.join(REPO, "assets", "shell.default.json")) as f:
+        default = json.load(f)
+    rows, sections = config_doc_rows()
+    assert len(rows) > 300, "only %d rows read from docs/config.md" % len(rows)
+
+    # a key is a leaf of the defaults, or a group that has a row of its
+    # own (bar.sideSizes, whose default is an object)
+    def leaves(node, path):
+        for name, value in node.items():
+            key = ".".join(path + [name])
+            if isinstance(value, dict) and value and key not in rows:
+                yield from leaves(value, path + [name])
+            else:
+                yield key, value
+    keys = dict(leaves(default, []))
+    assert len(keys) > 300, "only %d keys read from assets/shell.default.json" % len(keys)
+    missing = sorted(k for k in keys if k not in rows)
+    assert not missing, "%d keys of assets/shell.default.json with no row in docs/config.md: %s" % (len(missing), ", ".join(missing))
+    no_section = sorted(s for s in default if s not in sections)
+    assert not no_section, "sections with no heading in docs/config.md: " + ", ".join(no_section)
+    differ = []
+    for key, value in sorted(keys.items()):
+        cell = re.match(r"^`(.*)`$", rows[key])
+        try:
+            said = json.loads(cell.group(1)) if cell else None
+        except ValueError:
+            said = None
+        if not cell or said != value or type(said) is not type(value) and not (isinstance(said, (int, float)) and isinstance(value, (int, float))):
+            differ.append("%s: the file has %s, the page says %s" % (key, json.dumps(value), rows[key]))
+    assert not differ, "%d defaults differ:\n%s" % (len(differ), "\n".join(differ))
+    unknown = sorted(k for k in rows if not has(default, k))
+    assert not unknown, "docs/config.md has rows for keys that are not in assets/shell.default.json: " + ", ".join(unknown)
+
+
+def comment_style(path):
+    """How this file's first-line comment is written ("# %s"), None for a
+    file that carries none, and "?" for a kind of file with no rule yet."""
+    if any(re.search(pattern, path) for pattern in NO_COMMENT):
+        return None
+    name = os.path.basename(path)
+    if name in COMMENT_BY_NAME:
+        return COMMENT_BY_NAME[name]
+    if path.startswith("assets/pam.d/"):
+        return "# %s"
+    end = os.path.splitext(name)[1]
+    if end in COMMENT_BY_END:
+        return COMMENT_BY_END[end]
+    with open(os.path.join(REPO, path), "rb") as f:
+        if f.read(2) == b"#!":
+            return "# %s"
+    return "?"
+
+
+def path_comment_violations():
+    """[(path, why)] for every tracked file whose first line is not the
+    comment with its path."""
+    bad = []
+    files = tracked_files()
+    assert len(files) > 400, "git lists only %d files" % len(files)
+    for path in files:
+        style = comment_style(path)
+        if style is None:
+            continue
+        if style == "?":
+            bad.append((path, "no rule for this kind of file: give it one in COMMENT_BY_END or NO_COMMENT"))
+            continue
+        with open(os.path.join(REPO, path), errors="replace") as f:
+            first = f.readline().rstrip("\n")
+            # a line the file's format wants first: a shebang, PAM's
+            # version, XML's declaration
+            if first.startswith(("#!", "#%PAM", "<?xml")):
+                first = f.readline().rstrip("\n")
+        if first != style % path:
+            bad.append((path, "starts %r, wanted %r" % (first[:80], style % path)))
+    return bad
+
+
+@static
+def check_first_line_path_comments():
+    """Every file's first line (after a shebang) is a comment with its
+    repo-relative path, but for the kinds that carry no comment
+    (NO_COMMENT) and the known ones (PATH_COMMENT_KNOWN)."""
+    bad = path_comment_violations()
+    found = set(path for path, _ in bad)
+    new = ["%s: %s" % pair for pair in bad if pair[0] not in PATH_COMMENT_KNOWN]
+    assert not new, "%d files without their path comment:\n%s" % (len(new), "\n".join(new))
+    stale = [p for p in PATH_COMMENT_KNOWN if p not in found]
+    assert not stale, "PATH_COMMENT_KNOWN is out of date, take out: " + ", ".join(stale)

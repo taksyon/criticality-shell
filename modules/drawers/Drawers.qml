@@ -14,6 +14,8 @@ Variants {
 
         required property ShellScreen modelData
         readonly property bool excluded: Config.bar.excludedScreens.includes(modelData.name)
+        // the frame window, for the test rig's probe (modules/rig)
+        readonly property alias frame: win
 
         Exclusions {
             screen: scope.modelData

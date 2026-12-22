@@ -33,6 +33,7 @@ import qs.modules.storage
 import qs.modules.units
 import qs.modules.polkit
 import qs.modules.radios
+import qs.modules.rig
 import qs.modules.settings
 import qs.modules.shutter
 import qs.modules.switcher
@@ -143,13 +144,26 @@ ShellRoot {
             console.warn("Couldn't load emoji font from CRITICALITY_EMOJI_FONT:", path)
     }
 
+    // the test rig's state probe (tools/rig): made only under
+    // CRITICALITY_RIG=1 on a fake Hyprland in a rig's scratch runtime
+    // directory, which no real session is, so never in a normal session
+    LazyLoader {
+        active: Quickshell.env("CRITICALITY_RIG") === "1" && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") === "fake" && String(Quickshell.env("XDG_RUNTIME_DIR")).includes("/crit-rig-")
+
+        RigProbe {
+            frames: drawers
+        }
+    }
+
     LazyLoader {
         active: Config.wallpaper.enabled
 
         Wallpaper {}
     }
 
-    Drawers {}
+    Drawers {
+        id: drawers
+    }
 
     Shutter {}
 

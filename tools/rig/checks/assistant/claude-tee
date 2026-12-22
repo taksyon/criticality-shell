@@ -1,0 +1,11 @@
+#!/bin/sh
+# tools/rig/checks/assistant/claude-tee
+# The `claude` of the rig (tools/rig/fake_claude.py) with a record of what
+# the shell writes to it: every line of its stdin is also appended to
+# $XDG_RUNTIME_DIR/claude-stdin.log. checks/check_assistant.py sets it as
+# assistant.command, to read the answers the plate gives a tool request
+# (allow or deny) and the messages sent on to a turn under way.
+case "$1" in
+auth) exec claude "$@" ;;
+esac
+tee -a "${XDG_RUNTIME_DIR:-/tmp}/claude-stdin.log" | claude "$@"

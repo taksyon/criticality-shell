@@ -1,0 +1,450 @@
+#!/usr/bin/env python3
+# tools/rig/run
+"""Run the rig's checks: tools/rig/checks/check_*.py.
+
+    tools/rig/run                    every check
+    tools/rig/run load               the checks of check_load.py
+    tools/rig/run 'load.probe*'      by name, with globs (module.function,
+                                     "check_" left out or not)
+    tools/rig/run --list             name them and do nothing
+    tools/rig/run --keep ...         leave a failed check's scratch dir
+    tools/rig/run -j 3 ...           three rigs side by side
+
+One line a check, its name and how long it took:
+
+    PASS   it passed
+    FAIL   it failed
+    SKIP   it could not run here (a program is missing)
+    XFAIL  it met a known bug of the shell, exactly as written down
+    XPASS  it is marked as meeting a known bug and passed: the bug is
+           gone, take the mark out
+
+A failed check leaves a screenshot and the end of the shell's log in the
+results directory (printed at the end). Exit status: 0 when none failed
+(XFAIL and XPASS do not fail a run), 1 when a check failed, 2 when no
+check matched or the rig's tools could not be had, 130 when interrupted.
+tools/rig/README.md says how to write a check.
+"""
+
+import argparse
+import fnmatch
+import glob
+import importlib.util
+import inspect
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+import traceback
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import rig as rigmod  # noqa: E402
+
+# keys of a check file's RIG that are for the runner, not for Rig()
+RUNNER_KEYS = ("fresh", "timeout", "group")
+DEFAULT_TIMEOUT = 120
+STATUSES = ("PASS", "FAIL", "SKIP", "XFAIL", "XPASS")
+
+
+class CheckTimeout(BaseException):
+    """A check ran past its time. Not an Exception: a check's own `except
+    Exception` must not swallow it."""
+
+
+class Check:
+    def __init__(self, module, fn, options):
+        self.module = module
+        self.fn = fn
+        self.name = "%s.%s" % (module.__name__, fn.__name__)
+        # a check's own options (@on_rig, @static) are laid over the file's
+        own = getattr(fn, "rig_options", {})
+        if own is None:
+            options = None
+        elif own:
+            options = rigmod.deep_merge(options or {}, own)
+        self.static = options is None
+        opts = dict(options or {})
+        self.fresh = bool(opts.pop("fresh", False))
+        self.timeout = opts.pop("timeout", DEFAULT_TIMEOUT)
+        # "group": a name that gives the file a rig of its own, where the
+        # options alone would share one with other files
+        self.label = opts.pop("group", "")
+        self.options = opts
+        self.known_bug = getattr(fn, "known_bug", None)
+        # checks with the same options share one rig; a fresh one gets its own
+        if self.static:
+            self.group = "static"
+        else:
+            self.group = json.dumps(opts, sort_keys=True, default=str) + "@" + self.label + ("#" + self.name if self.fresh else "")
+
+    def matches(self, patterns):
+        if not patterns:
+            return True
+        mod, fn = self.module.__name__, self.fn.__name__
+        short_mod, short_fn = mod[len("check_"):], fn[len("check_"):]
+        names = {mod, short_mod, fn, short_fn, self.name, short_mod + "." + short_fn, mod + "." + short_fn, short_mod + "." + fn}
+        for p in patterns:
+            p = p[:-3] if p.endswith(".py") else p
+            p = os.path.basename(p)
+            if any(fnmatch.fnmatchcase(n, p) for n in names):
+                return True
+        return False
+
+
+def discover():
+    checks = []
+    for path in sorted(glob.glob(os.path.join(HERE, "checks", "check_*.py"))):
+        name = os.path.basename(path)[:-3]
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        options = getattr(module, "RIG", {})
+        fns = [f for n, f in vars(module).items() if n.startswith("check_") and inspect.isfunction(f) and f.__module__ == name]
+        for fn in sorted(fns, key=lambda f: f.__code__.co_firstlineno):
+            checks.append(Check(module, fn, options))
+    return checks
+
+
+def describe(check):
+    said = ", ".join("%s=%s" % (k, json.dumps(v, default=str)) for k, v in sorted(check.options.items())) or "the default rig"
+    return said + (" (group %s)" % check.label if check.label else "")
+
+
+class Runner:
+    def __init__(self, results, keep):
+        self.results = results
+        self.keep = keep
+        self.counts = {s: 0 for s in STATUSES}
+        self.kept = []
+        self.timed_out = False
+        # the check under way and its rig, for the picture of a failure
+        self.now = None
+        self.watch_raises()
+
+    def say(self, text):
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+
+    def line(self, status, check, seconds, detail=""):
+        self.counts[status] += 1
+        self.say("%-5s %-44s %6.1fs%s" % (status, check.name, seconds, "  " + detail if detail else ""))
+
+    def watch_raises(self):
+        """A failed `assert` in a check file takes a screenshot as it is
+        raised, before the check's `finally` blocks put the desktop back
+        (Python 3.12 and later; a wait that times out does the same by
+        itself, see Rig.note_failure)."""
+        mon = getattr(sys, "monitoring", None)
+        if mon is None:
+            return
+
+        def raised(code, _offset, exc):
+            now = self.now
+            if now is None or type(exc) is not AssertionError or code.co_filename != now[0].module.__file__:
+                return
+            rig = now[1]
+            # inside a wait an assert is only a "not yet"
+            if rig is not None and rig._waits == 0:
+                rig.note_failure()
+
+        try:
+            mon.use_tool_id(mon.PROFILER_ID, "rig")
+            mon.register_callback(mon.PROFILER_ID, mon.events.RAISE, raised)
+            mon.set_events(mon.PROFILER_ID, mon.events.RAISE)
+        except (ValueError, AttributeError):
+            pass
+
+    def _alarm(self, _signum, _frame):
+        self.timed_out = True
+        # again in a while: a check that swallowed the first one is not
+        # left to run on for ever
+        signal.alarm(10)
+        raise CheckTimeout()
+
+    def call(self, check, rig):
+        """Run one check. Returns (status, seconds, error text)."""
+        t = time.monotonic()
+        self.timed_out = False
+        old = signal.signal(signal.SIGALRM, self._alarm)
+        self.now = (check, rig)
+        shot = os.path.join(self.results, check.name + ".png")
+        if rig is not None:
+            if os.path.exists(shot):
+                os.remove(shot)
+            rig.failure_shot, rig._failure_shots = shot, 0
+        signal.alarm(int(check.timeout))
+        try:
+            try:
+                status, error = self._call(check, rig)
+            finally:
+                signal.alarm(0)
+        except CheckTimeout:
+            # (it fired between the check's end and the line above)
+            status, error = "FAIL", "timed out after %ss" % check.timeout
+        finally:
+            signal.signal(signal.SIGALRM, old)
+            self.now = None
+            if rig is not None:
+                rig.failure_shot = None
+        if self.timed_out:
+            status, error = "FAIL", "timed out after %ss" % check.timeout
+        if status != "FAIL" and os.path.exists(shot):
+            os.remove(shot)
+        return status, time.monotonic() - t, error
+
+    def _call(self, check, rig):
+        try:
+            if len(inspect.signature(check.fn).parameters) == 0:
+                check.fn()
+            else:
+                check.fn(rig)
+        except rigmod.Skip as e:
+            return "SKIP", str(e)
+        except rigmod.KnownBug as e:
+            return "XFAIL", "known shell bug: %s" % e
+        except CheckTimeout:
+            return "FAIL", "timed out after %ss" % check.timeout
+        except KeyboardInterrupt:
+            raise
+        except BaseException as e:
+            # (a SystemExit from inside a check is a failure too, not the
+            # end of the run)
+            where = ""
+            for frame in reversed(traceback.extract_tb(e.__traceback__)):
+                # the last frame inside the check file says where
+                if frame.filename == check.module.__file__:
+                    where = "%s:%d: " % (os.path.basename(frame.filename), frame.lineno)
+                    break
+            text = "%s%s: %s" % (where, type(e).__name__, e) if str(e) else "%s%s" % (where, type(e).__name__)
+            return "FAIL", text + "\n" + "".join(traceback.format_exception(type(e), e, e.__traceback__))
+        if check.known_bug and not check.known_bug[1]:
+            return "XPASS", "it passed, so this known bug is gone, take the mark out: %s" % check.known_bug[0]
+        return "PASS", ""
+
+    def report_failure(self, check, rig, seconds, error, mark):
+        message, _, rest = error.partition("\nTraceback (most recent call last)")
+        rest = "Traceback (most recent call last)" + rest if rest else ""
+        shown = message.strip().splitlines() or ["failed"]
+        if len(shown) > 12:
+            shown = shown[:12] + ["... (%d more lines in the log)" % (len(shown) - 12)]
+        first = "\n      ".join(shown)
+        lines = []
+        base = os.path.join(self.results, check.name)
+        with open(base + ".log", "w") as f:
+            f.write("%s\n\n%s\n" % (message.strip(), rest))
+            if rig is not None:
+                f.write("--- log errors since the check began ---\n%s\n" % "\n".join(rig.log_errors(since=mark)))
+                f.write("--- the end of the shell's output ---\n%s\n" % "\n".join(rig.log().splitlines()[-80:]))
+                f.write("--- dispatches ---\n%s\n" % "\n".join(rig.dispatches()[-40:]))
+        lines.append("      log: " + base + ".log")
+        if os.path.exists(base + ".png"):
+            lines.append("      screenshot, as it failed: " + base + ".png")
+        elif rig is not None and rig.shell_pid():
+            old = rig.shots_dir
+            try:
+                rig.shots_dir = self.results
+                lines.append("      screenshot, after the check: " + rig.shot(check.name))
+            except Exception as e:
+                lines.append("      no screenshot: %s" % e)
+            rig.shots_dir = old
+        self.counts["FAIL"] += 1
+        self.say("FAIL  %-44s %6.1fs\n      %s\n%s" % (check.name, seconds, first, "\n".join(lines)))
+
+    def run_static(self, checks):
+        for check in checks:
+            status, seconds, error = self.call(check, None)
+            if status == "FAIL":
+                self.report_failure(check, None, seconds, error, 0)
+            else:
+                self.line(status, check, seconds, error)
+
+    def run_group(self, checks):
+        todo = list(checks)
+        while todo:
+            options = todo[0].options
+            t = time.monotonic()
+            try:
+                rig = rigmod.Rig(keep=False, shots_dir=os.path.join(self.results, "shots"), **options)
+                rig.start()
+            except KeyboardInterrupt:
+                raise
+            except Exception as e:
+                for check in todo:
+                    self.report_failure(check, None, 0.0, "the rig did not start: %s" % (e if str(e) else type(e).__name__), 0)
+                return
+            self.say("      rig up in %.1fs (%s)" % (time.monotonic() - t, describe(todo[0])))
+            try:
+                while todo:
+                    check = todo.pop(0)
+                    mark = rig.mark()
+                    status, seconds, error = self.call(check, rig)
+                    if status != "FAIL":
+                        self.line(status, check, seconds, error)
+                        if rig.shell_pid():
+                            continue
+                        self.say("      the shell is gone after %s: a new rig for the rest" % check.name)
+                        break
+                    self.report_failure(check, rig, seconds, error, mark)
+                    if self.keep:
+                        rig.keep = True
+                        self.kept.append(rig.dir)
+                        self.say("      scratch dir kept: " + rig.dir)
+                    # what a failed check left behind is not for the next one
+                    break
+            finally:
+                rig.stop()
+
+
+def run_workers(groups, args, results, counts):
+    """-j N: a child runner for each group, N at a time; their lines are
+    passed on as they come."""
+    lock = threading.Lock()
+    pending = list(groups.items())
+    children = []
+    failed = [False]
+
+    def work():
+        while True:
+            with lock:
+                if not pending:
+                    return
+                _key, checks = pending.pop(0)
+                cmd = [sys.executable, os.path.abspath(__file__), "--results", results, "--worker"] + (["--keep"] if args.keep else [])
+                cmd += [c.name for c in checks]
+                # a session of its own: a Ctrl-C at the terminal reaches
+                # this runner alone, which then tells each child once
+                p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                     start_new_session=True)
+                children.append(p)
+            for line in p.stdout:
+                with lock:
+                    sys.stdout.write(line)
+                    sys.stdout.flush()
+                    word = line.split(" ", 1)[0]
+                    if word in counts:
+                        counts[word] += 1
+            if p.wait() not in (0, 1):
+                failed[0] = True
+
+    threads = [threading.Thread(target=work, daemon=True) for _ in range(max(1, args.jobs))]
+    try:
+        for t in threads:
+            t.start()
+        for t in threads:
+            while t.is_alive():
+                t.join(0.2)
+    except KeyboardInterrupt:
+        # each child tears its own rig down; nothing breaks into the wait
+        with rigmod._Unbroken():
+            with lock:
+                pending.clear()
+                for p in children:
+                    if p.poll() is None:
+                        p.send_signal(signal.SIGTERM)
+            for p in children:
+                try:
+                    p.wait(90)
+                except subprocess.TimeoutExpired:
+                    pass
+        raise
+    return failed[0]
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="tools/rig/run", description="Run the rig's checks.", epilog="See tools/rig/README.md.")
+    ap.add_argument("names", nargs="*", help="checks to run: a file (load), a function, module.function; globs work")
+    ap.add_argument("--list", action="store_true", help="name the checks and do nothing")
+    ap.add_argument("--keep", action="store_true", help="leave a failed check's scratch dir and print where it is")
+    ap.add_argument("-j", "--jobs", type=int, default=1, help="how many rigs to run side by side (default 1)")
+    ap.add_argument("--results", help="where failures leave their screenshot and log (default: a new dir under $TMPDIR)")
+    ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    args = ap.parse_args()
+
+    checks = [c for c in discover() if c.matches(args.names)]
+    if args.worker:
+        # the parent names its checks in full
+        checks = [c for c in checks if c.name in args.names]
+    groups = {}
+    for c in checks:
+        groups.setdefault(c.group, []).append(c)
+    if args.list:
+        for key, members in groups.items():
+            print("# " + ("no rig" if key == "static" else describe(members[0]) + (" (a rig of its own)" if members[0].fresh else "")))
+            for c in members:
+                doc = (c.fn.__doc__ or "").strip().splitlines()
+                print("%-46s %s%s" % (c.name, doc[0] if doc else "", "  [known bug]" if c.known_bug else ""))
+        return 0
+    if not checks:
+        print("no check matches: " + " ".join(args.names), file=sys.stderr)
+        return 2
+
+    # only what the chosen checks need: a static run starts no sway (and
+    # a missing qmllint is the static check's own Skip)
+    with_rig = any(k != "static" for k in groups)
+    try:
+        if with_rig:
+            rigmod.reexec_with_tools([os.path.abspath(__file__)] + sys.argv[1:], rigmod.TOOLS)
+    except rigmod.RigError as e:
+        print("rig: %s" % e, file=sys.stderr)
+        return 2
+    rigmod.install_signal_handlers()
+    if not args.worker:
+        # rigs whose runner was killed before it could stop them
+        rigmod.reap(lambda text: print(text, file=sys.stderr))
+    results = args.results or os.path.join(rigmod.tmp_base(), "crit-rig-results", time.strftime("%Y%m%d-%H%M%S") + "-%d" % os.getpid())
+    os.makedirs(os.path.join(results, "shots"), exist_ok=True)
+
+    t = time.monotonic()
+    interrupted = False
+    broken = False
+    runner = Runner(results, args.keep)
+    counts = runner.counts
+    try:
+        if with_rig:
+            # the package is built once, before any rig or child starts,
+            # and a failed build is said plainly
+            rigmod.package()
+        if args.jobs > 1 and len(groups) > 1 and not args.worker:
+            broken = run_workers(groups, args, results, counts)
+        else:
+            for key, members in groups.items():
+                if key == "static":
+                    runner.run_static(members)
+                else:
+                    runner.run_group(members)
+    except KeyboardInterrupt:
+        interrupted = True
+    except rigmod.RigError as e:
+        print("rig: %s" % e, file=sys.stderr)
+        return 2
+    if args.worker:
+        return 1 if counts["FAIL"] or interrupted else 0
+    total = sum(counts.values())
+    print("\n%d checks: %d passed, %d failed, %d skipped, %d known bugs (XFAIL), %d known bugs gone (XPASS), in %.1fs%s" % (
+        total, counts["PASS"], counts["FAIL"], counts["SKIP"], counts["XFAIL"], counts["XPASS"], time.monotonic() - t,
+        " (interrupted)" if interrupted else ""))
+    if counts["FAIL"] or runner.kept:
+        print("results: " + results)
+    else:
+        # nothing failed: only the shots a check took are worth keeping
+        try:
+            if not os.listdir(os.path.join(results, "shots")):
+                os.rmdir(os.path.join(results, "shots"))
+            else:
+                print("shots: " + os.path.join(results, "shots"))
+            os.rmdir(results)
+        except OSError:
+            pass
+    if interrupted:
+        return 130
+    return 1 if counts["FAIL"] or broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

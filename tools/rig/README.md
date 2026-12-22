@@ -1,0 +1,392 @@
+<!-- tools/rig/README.md -->
+# The test rig
+
+The shell from this working tree, on a private desktop, driven by scripts.
+A rig is a scratch directory with a headless sway, a private D-Bus, the
+fake Hyprland (`tools/fake-hyprland.py`) and the shell. Checks open
+panels over IPC, type and click, and assert on the shell's real state
+through a probe, on the fake Hyprland's dispatch log, on sway's windows
+and on screenshots.
+
+## Running
+
+```bash
+tools/rig/run                 # every check
+tools/rig/run load            # the checks of checks/check_load.py
+tools/rig/run 'rig.key*'      # by name, with globs
+tools/rig/run --list          # name them and do nothing
+tools/rig/run --keep load     # leave a failed check's scratch dir
+tools/rig/run -j 3            # three rigs side by side
+```
+
+One line a check, with its name and its time:
+
+| | |
+| --- | --- |
+| `PASS` | it passed |
+| `FAIL` | it failed |
+| `SKIP` | it could not run here (a program is missing) |
+| `XFAIL` | it met a known bug of the shell, exactly as written down in the check |
+| `XPASS` | it is marked as meeting a known bug, and passed: the bug is gone, take the mark out |
+
+A failed check leaves a screenshot and a log (the error, the shell's error
+lines since the check began, the end of its output, the last dispatches)
+in a results directory that is printed at the end. The screenshot is taken
+as the check fails (when a wait times out or an `assert` in the check
+file fails), before the check's own cleanup puts the desktop back; when
+there is no such moment it is taken after the check. The exit status is 0
+when no check failed (`XFAIL` and `XPASS` do not fail a run), 1 when one
+did, 2 when no check matched or the tools could not be had, and 130 when
+the run was interrupted.
+
+Environment variables: `RIG_PKG`, `RIG_NIXPKGS` and `RIG_CACHE` (below)
+choose the package; `RIG_KEEP_SHOTS=1` keeps the pictures the layout
+checks take of every variant (about 30, in `shots/` of the results
+directory); `RIG_NETWORK=1` runs the shell with the network open (see the
+safety model).
+
+With `-j N` the runner starts a child runner for each rig (each group of
+checks that share one) and runs N of them at a time. The lines of
+different groups then come mixed.
+
+What it needs:
+
+- `nix`, for the shell's package: the wrapper and the C++ plugin come from
+  `nix/local.nix` of this tree, built once and kept in
+  `~/.cache/criticality-rig` (`$RIG_CACHE`) until something under
+  `plugin/`, `helper/`, `nix/` or `CMakeLists.txt` changes. The QML is
+  always the working tree's, so a QML edit needs no build.
+  `RIG_PKG=/nix/store/...-criticality-shell-...` uses a package you built.
+- sway, grim, wtype, dbus-daemon, dbus-send and unshare, and for some
+  checks qmllint and wl-copy. When one of the first six is not on PATH
+  the runner builds `nix/rig.nix` and starts itself again with those in
+  front. A run of static checks alone (`tools/rig/run static`) asks for
+  none of them.
+- The runner's two builds (the package and `nix/rig.nix`) take their
+  packages from the `nixpkgs` of the flake registry, which NixOS pins to
+  the system's own, so nothing big is downloaded. That means the rig
+  tests against your system's nixpkgs, not the one `flake.lock` pins, and
+  the Quickshell and Qt it runs can differ from machine to machine. On a
+  machine whose registry does not pin `nixpkgs` (not NixOS) the default
+  follows the global registry: it is not pinned and is fetched. Set
+  `RIG_NIXPKGS` there, or to test against the pinned set. It is a Nix
+  expression:
+  `RIG_NIXPKGS='(builtins.getFlake "path:/abs/path/to/checkout").inputs.nixpkgs.legacyPackages.${builtins.currentSystem}'`.
+- `nix develop .#rig` gives a shell that has the tools, from the nixpkgs
+  in `flake.lock`. Where that is not the system's, add
+  `--override-input nixpkgs flake:nixpkgs --no-write-lock-file` to save
+  the download.
+
+By hand, without the runner: `tools/rig/rig.py up` starts a rig and
+prints its scratch dir; `rig.py ipc DIR bar open clock`, `rig.py probe DIR
+Config.bar.side`, `rig.py shot DIR name`, `rig.py ctl DIR workspace 3`,
+`rig.py errors DIR` and `rig.py restart DIR` drive it; Ctrl-C stops it.
+`rig.py down DIR` stops a rig and removes its scratch dir, and `rig.py
+reap` does that for every rig whose runner is gone.
+
+## Writing a check
+
+A check file is `checks/check_<name>.py`. Every function in it named
+`check_*` is a check; it takes the rig and fails by raising (an `assert`
+is the usual way). They run in the order they are written.
+
+```python
+# tools/rig/checks/check_settings_window.py
+"""The settings window opens on a section and closes."""
+
+from rig import Skip
+
+# options for Rig(); checks with the same options share one rig
+RIG = {"size": (1600, 900), "config": {"bar": {"side": "top"}}}
+
+
+def check_opens_on_a_section(rig):
+    """`settings section bar` opens the window on that tab."""
+    mark = rig.mark()
+    rig.ipc("settings", "section", "bar")
+    rig.wait_probe("ShellState.settingsOpen", True)
+    win = rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Shell settings"], 10, what="the window")[0]
+    assert win["rect"][2] > 400, win
+    rig.ipc("settings", "close")
+    rig.wait_probe("ShellState.settingsOpen", False)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+```
+
+`RIG` at the top of the file:
+
+| key | default | meaning |
+| --- | --- | --- |
+| `size` | `(1800, 1125)` | the screen in logical pixels |
+| `scale` | `1` | the output's scale; 2 is a HiDPI screen of the same logical size |
+| `lua` | `True` | the fake Hyprland is a Lua-config one; `False` is the classic syntax |
+| `config` | `{}` | `shell.json` overrides, laid over `assets/shell.default.json` |
+| `probe` | `True` | `False` runs the shell without `CRITICALITY_RIG=1` |
+| `renderer` | `"pixman"` | `"gles2"` when the shell's own screen capture must work |
+| `alarms` | `False` | `True` leaves the annunciator's board reading the real machine (see below) |
+| `files` | `{}` | files written under the scratch dir before the shell first starts: `{"data/applications/x.desktop": "..."}` |
+| `env`, `sway_config` | | more environment for the shell, more lines for sway (see the safety model for what is refused) |
+| `group` | `""` | a name: the file gets a rig of its own, where its options alone would share one with other files |
+| `fresh` | `False` | every check of the file gets a rig of its own |
+| `timeout` | `120` | seconds a check may take |
+
+`RIG = None` is a file of static checks: no rig is started and its
+functions take no argument (`checks/check_static.py`). No `RIG` at all is
+the default rig. `raise Skip("why")` skips a check.
+
+Checks with the same options (and the same `group`) share a rig and run
+one after another on the same shell, so leave it as you found it: close
+what you opened, put settings back. After a failed check the rest of the
+group gets a new rig.
+
+One check can differ from its file:
+
+```python
+from rig import on_rig, static, known_bug, KnownBug
+
+@on_rig(lua=False)          # these options laid over the file's RIG:
+def check_classic(rig):     # the runner starts a second rig for it
+    ...
+
+@static                     # no rig, in a file that has one
+def check_the_docs():
+    ...
+```
+
+### Known bugs of the shell
+
+A check that runs into a bug of the shell stays in the suite as an
+expected failure. Mark it, and raise `KnownBug` only where the bug shows
+exactly as you know it, so that any other wrong outcome still fails:
+
+```python
+@known_bug("services/ShellJson.qml writes from a stale text")
+def check_put_keeps_outside_edits(rig):
+    ...
+    if after == what_the_bug_writes:
+        raise KnownBug("put wrote the file without the outside edit")
+    assert after == expected
+```
+
+The runner says `XFAIL` with the reason. Once the bug is mended the check
+passes and the runner says `XPASS`: take the mark out. For a bug that
+shows only on some runs give `racy=True`; a pass is then a plain `PASS`.
+Put the asserts that do not depend on the bug before the `raise`.
+
+### What a check has
+
+State and IPC:
+
+- `rig.ipc(target, fn, *args)`: `crit-shell ipc call`; returns what it
+  printed. Raises `RigError` for a missing target or function or wrong
+  arguments. `rig.ipc_show()` is the shell's own listing, `{target:
+  ["function open(name: string): void", ...]}`; `rig.ipc_functions()`
+  gives the names alone.
+- `rig.probe(expr)`: a JavaScript expression evaluated inside the shell,
+  with `qs.services`, `qs.config`, `qs.modules.tools` (for `Instruments`),
+  `Quickshell` and `Quickshell.Hyprland` imported; the value comes back
+  through JSON. `rig.probe("Assistant.windowOpen")`,
+  `rig.probe("[Config.bar.side, Config.bar.width]")`. It can also set a
+  property or call a function. `ProbeError` when it throws.
+- `rig.plates()`: which plates of the frame window are out, and which of
+  the bar's panels: `{"dashboard": False, "launcher": True, ...,
+  "popouts": True, "current": "clock"}`. `rig.wait_plate("clock")`,
+  `rig.wait_plate("dashboard", False)` wait for one. In a probe
+  expression `root.frame()` is the frame window itself and
+  `root.panel("launcher")` one of its plates.
+- `rig.spot(key, value)`: where on the screen the first item on show
+  whose property `key` is `value` has its middle,
+  `rig.spot("text", "CLAUDE CODE")`, to click it. `top=` is a probe
+  expression for the item to look under (default: the frame window).
+- `rig.wait_probe(expr, want=True, timeout=10)`: until the value equals
+  `want` (or `want(value)` is true). `rig.wait_for(predicate, timeout=10,
+  what="...")`: until `predicate()` is true; returns its value.
+- `rig.log()`, `rig.mark()`, `rig.log_errors(since=0, allow=())`: the
+  shell's output, a position in it, and its error lines (QML load errors,
+  "is not a type", "Property value set multiple times", TypeError,
+  ReferenceError and the like; `ERROR_PATTERNS` and `ERROR_ALLOW` in
+  rig.py). `rig.log_file()` is the shell's own log file.
+- `rig.read_config()`, `rig.write_config(overrides, replace=False)`: the
+  scratch `shell.json`. `rig.read_state(name)`, `rig.write_state(name,
+  data)`, `rig.state_path(name)`: the shell's state files.
+- `rig.restart_shell(sig="TERM")`, `rig.stop_shell(sig)`,
+  `rig.start_shell()`, `rig.shell_pid()`. They work on a rig that was
+  attached to as well (`Rig(attach=DIR)`, what `rig.py ipc DIR` does).
+
+The fake Hyprland and the stand-ins:
+
+- `rig.ctl("workspace", 3)`: `fake-hyprland.py ctl ...`; `rig.hyprctl(...)`.
+  The fake Hyprland does not see sway's windows: a check that needs the
+  shell's window in Hyprland's list adds it with `rig.ctl("client", ws,
+  class, title, pid)`. It has no ctl to close one.
+- `rig.dispatches(since=0)`: every dispatch the shell sent, a line each.
+- `rig.claude_calls()`: what the fake `claude` was asked
+  (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`
+  gets a slow reply, a tool request or an error).
+- `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
+- `rig.notify(summary, body, urgency=None)`: a desktop notification on
+  the rig's own bus; returns its id.
+
+Input and pictures:
+
+- `rig.type(text, enter=False)`, `rig.key("Escape")`,
+  `rig.key("ctrl+a", "Return")`: the keyboard, through wtype.
+  `rig.key_until("ctrl+Tab", predicate)` presses, waits for the effect
+  and presses again when there was none: once in some hundred runs on a
+  busy machine a key did not arrive.
+- `rig.move(x, y)`, `rig.click(x, y, button="left")`, `rig.drag(start,
+  end)`, `rig.wheel(notches)`, and `rig.pointer` for the rest (`press`,
+  `release`, `glide`, `scroll`): the mouse, in logical pixels.
+- `rig.shot(name)`: a PNG, its path returned. `rig.image(region=None)`:
+  the screen as an `Image` with `pixel(x, y)`, `count(colour)`,
+  `has(colour)`, `colours()`, `mean()`, `diff(other)`, `bbox(colour)`,
+  `count_if(test)`, `crop(...)`. `rig.pixel(x, y)`: one pixel.
+- `rig.wait_still(region)`: wait until the picture has stopped changing,
+  and return it. `rig.view()`: the screen without the bar's strip, as a
+  region (the bar's clock and gauges change every second, so compare
+  pictures of the view, not of the whole screen).
+- `rig.windows()`: sway's toplevel windows (title, app_id, pid, rect,
+  focused, floating, visible). `rig.usable_area()`: what the shell's bar
+  and frame leave to windows. `rig.spawn(argv)`: a client of your own.
+
+### Things to know
+
+- Prefer the probe to pixels. Act through IPC, keys or the pointer, then
+  read the state back with `probe`.
+- A change takes a moment (a file watch, an animation, a process): wait
+  with `wait_probe` or `wait_for`, not a sleep.
+- Some properties only mirror a window (`ShellState.launcherOpen` is set
+  by the drawers): setting one through the probe changes nothing. Open
+  and close through IPC.
+- Keys go to what has the keyboard. sway gives a panel the keyboard only
+  after a click on it (Hyprland does that by itself), so click a quiet
+  spot of the panel before `type` or `key`.
+- The bar, the drawers and popups are layer surfaces: `windows()` does not
+  list them, and sway has no listing of them. Use `rig.plates()` for the
+  frame's plates, the state a panel's loader is bound to for the others,
+  and pictures.
+- An item's place inside a window of sway's (the settings window, the
+  assistant's) is relative to that window: add its `rect` from
+  `windows()`. sway tiles a new window over the whole screen; a
+  `sway_config` line such as `for_window [title="^Assistant$"] floating
+  enable, border none` keeps the size the window asks for.
+- The annunciator would read the real machine (its load, disks, failed
+  units and journal), and its alarms and toasts would come and go under
+  a check. So a rig starts with those windows off (`alarms.disabled`,
+  the list `ALARM_BOARD` in rig.py). A window a script raises still
+  works. `"alarms": True` in `RIG` leaves the board as the defaults
+  have it.
+- `ipc call` exits with 0 whatever happened; the rig tells a failed call
+  by its words.
+- `rig.stop_shell("TERM")` returns -15: the shell dies of the signal and
+  does not run its own exit code.
+- An IPC argument written like a list, `"[a, b]"`, is split in two by
+  Quickshell's command line. The probe is not affected.
+- With scale 2, `rig.image()` has twice the pixels; `rig.pixel`,
+  `rig.image(region)`, the pointer and `windows()` take logical pixels.
+
+## The probe
+
+`modules/rig/RigProbe.qml` is the one piece of the shell that exists for
+the rig: an IPC target `rig` with `probe(expr)` and `probeEncoded(expr)`
+(the same, percent-encoded). It evaluates any expression with the shell's
+rights, and it is in the installed package, so `shell.qml` loads it only
+when all three of these hold:
+
+- `CRITICALITY_RIG` is exactly `1`,
+- `HYPRLAND_INSTANCE_SIGNATURE` is `fake` (a real Hyprland's never is),
+- `XDG_RUNTIME_DIR` has `/crit-rig-` in it (a rig's scratch dir).
+
+In a normal session the target is not there, and the variable alone does
+not bring it (`checks/check_variants.py` checks both). The shell writes
+one WARN line to its log when the probe is made. Still, never set the
+variable in a real session.
+
+Besides `shell.qml`, one line of the shell is there for the probe:
+`modules/drawers/Drawers.qml` names its frame window (`frame`), which is
+how `root.frame()` and `rig.plates()` reach the plates.
+
+## The safety model
+
+The rig runs beside a real session, on the same machine and as the same
+user, and must not reach it.
+
+- Every rig has a fresh scratch directory (`crit-rig-XXXX` under
+  `$TMPDIR`) that holds what it writes: the copy of the tree the shell
+  runs from, `XDG_RUNTIME_DIR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
+  `XDG_CACHE_HOME`, `XDG_DATA_HOME` and `HOME`.
+- Its processes start from a clean environment (`ENV_KEEP` in rig.py):
+  no `WAYLAND_DISPLAY`, `DISPLAY`, `SWAYSOCK` or Hyprland variables of the
+  real session. They get the rig's own sway, `HYPRLAND_INSTANCE_SIGNATURE=fake`
+  and a private `dbus-daemon` for the session bus. The system bus is that
+  private bus too, so UPower, NetworkManager, BlueZ, logind and polkit are
+  out of reach (`system_bus=True` opens it; do not, without a reason: it
+  was never run, and nmcli, bluetoothctl and udisksctl have no stand-in).
+- A check cannot undo that: `Rig()` refuses an `env` that sets one of
+  those variables (`ENV_PROTECTED`), and `sway_config` lines with `exec`,
+  `include`, `output` or `xwayland`.
+- No network. The shell (and what it starts) runs in a network namespace
+  of its own with no interface (`unshare --net`, as the same user, no
+  root needed), so what it fetches by itself, the weather and its
+  place by IP address and the launcher's exchange rates (QML's
+  XMLHttpRequest, which no stand-in command could catch), has nowhere to
+  go. `curl` and `wget` are stand-ins as well. Where the kernel does not
+  allow the namespace the rig does not start; `Rig(network=True)` or
+  `RIG_NETWORK=1` runs it with the network open.
+- No X11: the rig's sway runs with `xwayland disable`, so it puts no
+  socket in the machine's `/tmp/.X11-unix`.
+- No sound: there is no PipeWire in the scratch runtime dir.
+- `shell.json` always has `idle.enabled` false with no `idle.hosts`,
+  `battery.criticalAction` empty, `polkit.enabled` false and
+  `osd.brightness` false, whatever a check writes.
+- Commands that would sleep, lock or switch off the machine, change the
+  backlight or the radios or open a browser are stand-ins on the rig's
+  PATH (the names in `RULES` of `stub.py`). A call that only reads is
+  passed on to the real command; the rest are logged and end there.
+  `claude` is `fake_claude.py`. Anything else on PATH is the real
+  program.
+- The pointer and the screenshots are given the rig's own Wayland socket
+  by path; they never read the environment.
+- Teardown stops the processes the rig started, then whatever still
+  carries its scratch `XDG_RUNTIME_DIR` in its environment (TERM, then
+  KILL), and removes the scratch dir. Nothing is ever stopped by name.
+  It runs on an exception, on Ctrl-C, on SIGTERM and on SIGHUP, and a
+  second signal waits until it is done.
+- When the runner is killed outright (SIGKILL, the out-of-memory killer,
+  a closed terminal that takes it along), the rig's watchdog does the
+  same teardown: a small process that waits on a pipe from the runner.
+  Should that be gone too, the next `tools/rig/run` (or `rig.py reap`)
+  stops every rig whose runner no longer lives. `rig.py down DIR` does it
+  for one rig. A scratch dir kept with `--keep` is left alone.
+
+What rigs share with each other: `HYPRLAND_INSTANCE_SIGNATURE` is `fake`
+in every rig (each has its own socket, in its own runtime dir), and the
+night light finds the hyprsunset to stop by that signature, so one rig's
+shell could stop another rig's hyprsunset. Never the real session's.
+
+What still reaches the machine:
+
+- The shell reads `/proc`, `/sys`, the journal and input devices as it
+  always does (it follows the real lid and tablet-mode switch through
+  `libinput debug-events`, and `udevadm monitor`). Read only.
+- `nix build` runs when the package or the tools are not in the cache,
+  and the cache (`~/.cache/criticality-rig`, with its GC roots) is in
+  your real home.
+- Results of failed runs stay under `$TMPDIR/crit-rig-results` until you
+  remove them.
+
+## What it cannot test
+
+- A real Hyprland. The fake one answers the IPC the shell uses and
+  carries out the dispatches that move, float, pin and focus a window;
+  it has no layout, no animations, no real windows (it does not see
+  sway's), no `closewindow`, and it follows `submap` only in the Lua
+  form. Global shortcuts and Hyprland's own protocols are not there.
+- Touchpad and touchscreen gestures: the rig has a mouse and a keyboard.
+- GPU effects and the shell's own screen capture: sway draws in software
+  (pixman), so the magnifier, `screenshot freeze`, window previews and
+  shaders show nothing or are skipped.
+- The lock screen (a locked rig would need a real password), the polkit
+  plate (polkit is off), `instruments qrread` (it needs a selection made
+  with slurp).
+- Sound, the real system bus (battery, network, Bluetooth, drives) and
+  anything that needs the network.

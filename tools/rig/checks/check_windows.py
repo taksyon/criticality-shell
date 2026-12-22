@@ -1,0 +1,793 @@
+# tools/rig/checks/check_windows.py
+"""Every window, panel and plate the shell has: asked for over IPC it
+really comes up, once, with no error in the log, and goes away again.
+
+Three kinds, a check each:
+
+- window_*: a window of its own (FloatingWindow). Seen in sway's tree by
+  its title.
+- panel_*, bar_*: a plate of the frame window (the launcher, the
+  dashboard, the bar's panels and the rest). They are all one layer
+  surface, so they are seen four ways: the plate's own `isOpen` (and for
+  the bar's panels which one is out), read through the probe's
+  root.plates(); the state the shell mirrors in a singleton where it
+  does; `panels dismiss` (which says "closed" only when a plate was
+  out); and the screen changing and coming back.
+- layer_*: a layer surface of its own (the cheatsheet, the switcher, the
+  fuel map and so on). Seen by the state its LazyLoader in shell.qml is
+  bound to, and the screen.
+
+The lock screen and the polkit plate are left out: a locked rig can only
+be unlocked with a real password, and the rig runs with polkit off."""
+
+import os
+import re
+import time
+
+from rig import KnownBug, RigError, Skip, known_bug, tool
+
+# the default rig, but one of this file's own (`group`): with -j it runs
+# beside the other files. A check here takes a few seconds, the slow ones
+# about 20
+RIG = {"group": "windows"}
+
+# Known faults of the shell these checks run into. A check that meets one
+# (and nothing else) is an expected failure (XFAIL) with the reason, and
+# says XPASS once the fault is mended.
+BUG_PANEL_LOOP = (
+    r'QML Panel at @modules/tools/\w+\.qml\[\d+:\d+\]: Binding loop detected for property "implicitWidth"',
+    "components/Panel.qml's implicitWidth loops in the tool rack's windows",
+)
+BUG_SEAT_LOOP = (
+    r'QML EditorSeat at @modules/editor/EditorBench\.qml\[\d+:\d+\]: Binding loop detected for property "wanted"',
+    "the editor bench's seat has a binding loop on `wanted`",
+)
+
+# how many pixels of the screen (the bar left out) a plate changes at
+# least, and how few differ once it is away again
+OUT = 2500
+BACK = 900
+
+
+# ---- helpers -----------------------------------------------------------
+
+
+def _titled(rig, title):
+    return [w for w in rig.windows() if w["title"] == title]
+
+
+def _dismiss_all(rig):
+    """Put every plate away. Says how many calls closed something."""
+    closed = 0
+    while rig.ipc("panels", "dismiss") == "closed":
+        closed += 1
+        assert closed < 6, "panels dismiss keeps saying closed"
+    return closed
+
+
+def _empty(rig):
+    """Start from an empty desktop: no plate out, no window."""
+    _dismiss_all(rig)
+    rig.wait_for(lambda: rig.windows() == [], 10, what="no window to be left")
+
+
+# The annunciator reads the real machine (its load, its disks), so one of
+# its toasts can come up at any moment and change the screen under a check
+# that compares pictures. Those checks run with toasts off: _rest turns
+# them off and _errors, the last step of every check, turns them on again.
+_toasts_were = {}
+
+
+def _toasts_off(rig):
+    if rig.probe("Config.toasts.enabled"):
+        _toasts_were[rig.dir] = True
+        rig.write_config({"toasts": {"enabled": False}})
+        rig.wait_probe("Config.toasts.enabled", False, 10)
+    rig.ipc("toast", "clear")
+
+
+def _toasts_back(rig):
+    if _toasts_were.pop(rig.dir, False):
+        rig.write_config({"toasts": {"enabled": True}})
+        rig.wait_probe("Config.toasts.enabled", True, 10)
+
+
+def _rest(rig):
+    """Start from an empty desktop with no toast on it. Returns the
+    picture of it, once the screen has stopped moving."""
+    _toasts_off(rig)
+    _empty(rig)
+    return rig.wait_still(rig.view(), 15, tolerance=24, slack=60)
+
+
+def _changed(rig, base):
+    return rig.image(rig.view()).diff(base, 24)
+
+
+def _out(rig, base, least=OUT, what="the plate"):
+    """Wait until the screen shows something that was not there, and for
+    it to stop moving. Returns the picture."""
+    view = rig.view()
+    rig.wait_for(lambda: rig.image(view).diff(base, 24) >= least, 10, interval=0.2, what="%s to show on the screen (%d px)" % (what, least))
+    last = [rig.image(view)]
+    end = time.monotonic() + 4
+    while time.monotonic() < end:
+        time.sleep(0.3)
+        now = rig.image(view)
+        moved = now.diff(last[0], 24)
+        last[0] = now
+        if moved <= 60:
+            break
+    assert last[0].diff(base, 24) >= least, "%s showed and went" % what
+    return last[0]
+
+
+def _back(rig, base, most=BACK, what="the plate"):
+    """Wait until the screen is as it was."""
+    view = rig.view()
+    seen = []
+
+    def gone():
+        seen[:] = [rig.image(view).diff(base, 24)]
+        return seen[0] <= most
+
+    try:
+        rig.wait_for(gone, 12, interval=0.25, what="%s to leave the screen" % what)
+    except RigError as e:
+        raise AssertionError("%s: %d px still differ" % (e, seen[0] if seen else -1))
+
+
+def _same_as(rig, shown, base, what):
+    """The screen is still what `shown` was: asked for again, nothing more
+    came out and nothing went away."""
+    time.sleep(0.6)
+    view = rig.view()
+    out = shown.diff(base, 24)
+    seen = []
+
+    def same():
+        seen[:] = [rig.image(view).diff(shown, 24)]
+        return seen[0] <= max(600, out // 5)
+
+    try:
+        rig.wait_for(same, 6, interval=0.3, what="%s to be as it was" % what)
+    except RigError:
+        raise AssertionError("%s asked for twice: %d px changed (it changes %d px coming out)" % (what, seen[0], out))
+
+
+def _errors(rig, mark, bug=None):
+    """No error in the shell's output since `mark`. A known fault (a
+    BUG_* above) is an expected failure; any other line fails the check."""
+    _toasts_back(rig)
+    time.sleep(0.4)
+    lines = rig.log_errors(since=mark)
+    known = [line for line in lines if bug and re.search(bug[0], line)]
+    other = [line for line in lines if line not in known]
+    assert not other, "%d error lines:\n%s" % (len(other), "\n".join(other[:12]))
+    if known:
+        raise KnownBug("%s: %s" % (bug[1], known[0].strip()))
+
+
+def _instruments(rig):
+    """The tool rack's state (Instruments, a singleton of modules/tools)."""
+    return rig.probe("({lens: Instruments.lens, archive: Instruments.archiveOpen, trim: Instruments.trimOpen, qr: Instruments.qrMode})")
+
+
+def _named(name, doc, fn, bug=None):
+    fn.__name__ = fn.__qualname__ = name
+    fn.__doc__ = doc
+    if bug:
+        fn.known_bug = (bug[1], False)
+    globals()[name] = fn
+
+
+# ---- windows of their own ----------------------------------------------
+
+
+def _one_window(rig, title, state):
+    """Exactly one window of the shell's with that title, and the state
+    that makes it set."""
+    wins = rig.wait_for(lambda: _titled(rig, title), 20, what='a window titled "%s"' % title)
+    assert len(wins) == 1, wins
+    win = wins[0]
+    assert win["pid"] == rig.shell_pid(), "not the shell's window: %r" % (win,)
+    assert win["visible"], win
+    assert win["rect"][2] >= 200 and win["rect"][3] >= 150, "too small to be a window: %r" % (win,)
+    if state:
+        rig.wait_probe(state, True, 5)
+    return win
+
+
+def _no_window(rig, title, state):
+    rig.wait_for(lambda: not _titled(rig, title), 15, what='the window "%s" to go' % title)
+    if state:
+        rig.wait_probe(state, False, 5)
+
+
+def _still_one(rig, title, state):
+    """Over a second, never a second window."""
+    for _ in range(5):
+        time.sleep(0.2)
+        wins = rig.windows()
+        assert len(_titled(rig, title)) == 1 and len(wins) == 1, "asked for twice, the windows are %r" % ([w["title"] for w in wins],)
+    if state:
+        assert rig.probe(state) is True, state
+
+
+def _window(name, title, state, open_, close, toggle=None, bug=None, before=None, after=None):
+    """A check of one window. `open_`, `close` and `toggle` are IPC calls
+    (tuples); `open_` may be a function of the rig that returns one."""
+
+    def check(rig):
+        _empty(rig)
+        if state:
+            assert rig.probe(state) is False, state + " before it is asked for"
+        if before:
+            before(rig)
+        call = open_(rig) if callable(open_) else open_
+        mark = rig.mark()
+        try:
+            rig.ipc(*call)
+            _one_window(rig, title, state)
+            # asked for again: still the one
+            rig.ipc(*call)
+            _still_one(rig, title, state)
+            if toggle:
+                rig.ipc(*toggle)
+                _no_window(rig, title, state)
+                rig.ipc(*toggle)
+                _one_window(rig, title, state)
+            rig.ipc(*close)
+            _no_window(rig, title, state)
+            # put away twice: nothing comes back
+            rig.ipc(*close)
+            time.sleep(0.5)
+            assert rig.windows() == [], rig.windows()
+        finally:
+            try:
+                if _titled(rig, title):
+                    rig.ipc(*close)
+            except RigError:
+                pass
+            if after:
+                after(rig)
+        _errors(rig, mark, bug)
+
+    _named("check_window_" + name, 'The "%s" window comes up once and goes (`%s`).' % (title, _call_text(open_, close)), check, bug)
+
+
+def _call_text(open_, close):
+    """The IPC call that opens it, for the check's line in --list."""
+    return close[0] + " open" if callable(open_) else " ".join(open_[:2])
+
+
+# (name, title, the state shell.qml's LazyLoader is bound to, open, close, toggle)
+_window("settings", "Shell settings", "ShellState.settingsOpen", ("settings", "open"), ("settings", "close"), ("settings", "toggle"))
+_window("network", "Network settings", "ShellState.networkWindowOpen", ("network-window", "open"), ("network-window", "close"), ("network-window", "toggle"))
+_window("bluetooth", "Bluetooth settings", "ShellState.bluetoothWindowOpen", ("bluetooth-window", "open"), ("bluetooth-window", "close"), ("bluetooth-window", "toggle"))
+_window("alarm_history", "Alarm history", "ShellState.alarmHistoryOpen", ("alarm-history", "open"), ("alarm-history", "close"), ("alarm-history", "toggle"))
+_window("grapher", "Graphing calculator", "ShellState.grapherOpen", ("grapher", "open"), ("grapher", "close"), ("grapher", "toggle"))
+_window("plant_room", "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "close"), ("plant-room", "toggle"))
+_window("displays", "Displays", "ShellState.displaysWindowOpen", ("displays", "open"), ("displays", "close"), ("displays", "toggle"))
+_window("units", "Units", "Units.windowOpen", ("units", "open"), ("units", "close"), ("units", "toggle"))
+_window("storage", "Spent fuel pool", "Storage.open", ("storage", "open", ""), ("storage", "close"), ("storage", "toggle"))
+_window("processes", "Processes", "Processes.windowOpen", ("processes", "open"), ("processes", "close"), ("processes", "toggle"))
+_window("netmon", "Effluent monitor", "NetMon.windowOpen", ("netmon", "open"), ("netmon", "close"), ("netmon", "toggle"))
+_window("shiftlog", "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("shiftlog", "close"), ("shiftlog", "toggle"))
+_window("files", "Fuel handling", "Files.windowOpen", ("files", "open", ""), ("files", "close"), ("files", "toggle"))
+_window("editor", "Procedures", "Procedures.windowOpen", ("editor", "open", ""), ("editor", "close"), ("editor", "toggle"))
+_window("assistant", "Assistant", "Assistant.windowOpen", ("assistant-window", "open"), ("assistant-window", "close"), ("assistant-window", "toggle"))
+
+
+def _a_picture(rig):
+    """A PNG for the preview to hold up: the rig's own screen."""
+    path = rig.shot("windows-preview")
+    return ("screenshot", "open", path)
+
+
+def _drop_picture(rig):
+    for path in (os.path.join(os.path.dirname(rig.shot("windows-preview")), "windows-preview.png"),):
+        if os.path.exists(path):
+            os.remove(path)
+
+
+# the screenshot preview: its state is inside modules/shutter, so the
+# window alone says it is up
+_window("preview", "Exposure", None, _a_picture, ("screenshot", "close"), after=_drop_picture)
+
+# the tool rack's windows. `instruments trimfile` opens the trimmer (the
+# file need not be there: the window says so); `instruments trim` toggles.
+_window("trim", "Trim video", None, ("instruments", "trimfile", "/nonexistent/rig.mp4"), ("instruments", "close"), ("instruments", "trim"), bug=BUG_PANEL_LOOP)
+
+
+@known_bug(BUG_PANEL_LOOP[1])
+def check_window_archive(rig):
+    """The "Capture archive" window: `instruments archive` is a toggle."""
+    _empty(rig)
+    assert _instruments(rig)["archive"] is False
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "archive")
+        _one_window(rig, "Capture archive", None)
+        assert _instruments(rig)["archive"] is True
+        rig.ipc("instruments", "archive")
+        _no_window(rig, "Capture archive", None)
+        assert _instruments(rig)["archive"] is False
+        rig.ipc("instruments", "archive")
+        _one_window(rig, "Capture archive", None)
+        rig.ipc("instruments", "close")
+        _no_window(rig, "Capture archive", None)
+        assert _instruments(rig)["archive"] is False
+    finally:
+        rig.ipc("instruments", "close")
+    _errors(rig, mark, BUG_PANEL_LOOP)
+
+
+@known_bug(BUG_PANEL_LOOP[1])
+def check_window_qr(rig):
+    """The "QR code" window: `instruments qrmake` makes a code of the
+    clipboard's text and shows it, once."""
+    _empty(rig)
+    assert _instruments(rig)["qr"] == ""
+    text = "criticality rig %d" % os.getpid()
+    try:
+        rig.spawn([tool("wl-copy"), "--", text])
+    except RigError as e:
+        raise Skip(str(e))
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "qrmake")
+        try:
+            _one_window(rig, "QR code", None)
+        except RigError:
+            said = rig.probe("Toasts.toasts.map(t => t.title + ': ' + t.message)")
+            if any("isn't installed" in s for s in said):
+                raise Skip("qrencode is not on the rig's PATH")
+            raise AssertionError("no QR window; the toasts say %r" % (said,))
+        assert _instruments(rig)["qr"] == "make"
+        rig.ipc("instruments", "qrmake")
+        _still_one(rig, "QR code", None)
+        rig.ipc("instruments", "close")
+        _no_window(rig, "QR code", None)
+        assert _instruments(rig)["qr"] == ""
+    finally:
+        rig.ipc("instruments", "close")
+        rig.ipc("toast", "clear")
+    _errors(rig, mark, BUG_PANEL_LOOP)
+
+
+# ---- the frame's plates ------------------------------------------------
+
+
+def _plate(name, stack, open_, close, toggle=None, mirror=None, least=OUT, again=True):
+    """A check of one plate of the frame window. `stack` is its name in
+    services/Stacking.qml, `mirror` a singleton's property that follows
+    it, where the shell has one. `again` False: the call that opens it is
+    itself the toggle, so asking twice is not tried."""
+    # a panel of the bar is known by its own name: which one is out counts
+    mine = name if open_[0] == "bar" else stack
+
+    def is_out(rig):
+        """This plate is out, and no other: asked for the audio panel, the
+        clock's would not do."""
+        rig.wait_plate(mine, True, 5)
+        p = rig.plates()
+        others = sorted(k for k, v in p.items() if v is True and k != stack)
+        assert not others, "%s came out with %s" % (name, others)
+        if open_[0] == "bar":
+            assert p["current"] == name and p["popouts"] is True, p
+
+    def is_away(rig):
+        rig.wait_plate(mine, False, 5)
+        p = rig.plates()
+        assert p[stack] is False and p["current"] == "", p
+
+    def check(rig):
+        base = _rest(rig)
+        if mirror:
+            assert rig.probe(mirror) in (False, None), mirror + " before it is asked for"
+        p = rig.plates()
+        assert not any(v is True for v in p.values()) and p["current"] == "", "a plate is out before any is asked for: %s" % p
+        mark = rig.mark()
+        try:
+            rig.ipc(*open_)
+            is_out(rig)
+            shown = _out(rig, base, least, name)
+            if mirror:
+                rig.wait_probe("!!(%s)" % mirror, True, 5)
+            # it was actuated, so it is the top of the pile
+            assert rig.probe("Stacking.order").count(stack) == 1
+            assert rig.probe("Stacking.order")[-1] == stack, rig.probe("Stacking.order")
+            if again:
+                # asked for again: the same plate, not another
+                rig.ipc(*open_)
+                _same_as(rig, shown, base, name)
+                is_out(rig)
+                if mirror:
+                    assert rig.probe("!!(%s)" % mirror) is True
+            if toggle:
+                rig.ipc(*toggle)
+                is_away(rig)
+                _back(rig, base, what=name)
+                if mirror:
+                    rig.wait_probe("!!(%s)" % mirror, False, 5)
+                # nothing was left out for the shell to put away
+                assert rig.ipc("panels", "dismiss") == "none"
+                rig.ipc(*toggle)
+                is_out(rig)
+                _out(rig, base, least, name)
+            # one plate out, so one dismiss closes it and a second finds nothing
+            assert rig.ipc("panels", "dismiss") == "closed"
+            is_away(rig)
+            _back(rig, base, what=name)
+            assert rig.ipc("panels", "dismiss") == "none"
+            rig.ipc(*open_)
+            is_out(rig)
+            _out(rig, base, least, name)
+            rig.ipc(*close)
+            is_away(rig)
+            _back(rig, base, what=name)
+            if mirror:
+                rig.wait_probe("!!(%s)" % mirror, False, 5)
+            assert rig.ipc("panels", "dismiss") == "none"
+        finally:
+            rig.ipc(*close)
+            _dismiss_all(rig)
+        _errors(rig, mark)
+
+    if open_[0] == "bar":
+        _named("check_bar_" + name, "`%s` hangs that panel (and no other) out of the bar, the same again puts it back." % " ".join(open_), check)
+    else:
+        _named("check_panel_" + name, "`%s` puts the plate out once, and it goes away again." % " ".join(open_), check)
+
+
+_plate("launcher", "launcher", ("launcher", "open"), ("launcher", "close"), ("launcher", "toggle"), mirror="ShellState.launcherOpen")
+_plate("launcher_command", "launcher", ("launcher", "command", "term"), ("launcher", "close"), mirror="ShellState.launcherOpen")
+_plate("dashboard", "dashboard", ("dashboard", "open", "dashboard"), ("dashboard", "close"), ("dashboard", "toggle"), mirror="ShellState.dashboardOpen")
+_plate("controls", "controls", ("controls", "open"), ("controls", "close"), ("controls", "toggle"))
+_plate("apps", "apps", ("apps", "open"), ("apps", "close"), ("apps", "toggle"))
+_plate("emoji", "emoji", ("emoji", "open"), ("emoji", "close"), ("emoji", "toggle"))
+_plate("event_log", "log", ("notifs", "open"), ("notifs", "close"), ("notifs", "toggle"), mirror="Notifs.logOpen")
+_plate("calculator", "calc", ("calc", "open"), ("calc", "close"), ("calc", "toggle"))
+_plate("assistant", "assistant", ("assistant", "open"), ("assistant", "close"), ("assistant", "toggle"), mirror="Assistant.plateOut")
+_plate("timer", "chrono", ("timer", "open"), ("timer", "close"), ("timer", "toggle"))
+_plate("stopwatch", "chrono", ("stopwatch", "open"), ("timer", "close"), ("stopwatch", "toggle"))
+_plate("tools", "tools", ("tools", "open"), ("tools", "close"), ("tools", "toggle"))
+_plate("calendar", "planner", ("calendar", "open"), ("calendar", "close"), ("calendar", "toggle"))
+
+# The bar's panels (docs/crit-shell.txt, "bar open <panel>"). Asked for
+# while it is out, a panel goes back (Popouts.openPinned, as a second
+# click on its bar item does), so `bar open` is the toggle here.
+for _panel in ("core", "channels", "alarms", "audio", "network", "bluetooth", "battery", "notifs", "clock", "session", "window", "kblayout", "updates", "drives"):
+    _plate(_panel, "popouts", ("bar", "open", _panel), ("bar", "close"), ("bar", "open", _panel), again=False)
+
+
+def check_panel_clipboard(rig):
+    """`tools clipboard` is a toggle of the tool rack on its clipboard page."""
+    base = _rest(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("tools", "clipboard")
+        rig.wait_plate("tools", True, 5)
+        _out(rig, base, what="the clipboard history")
+        assert rig.probe("Stacking.order")[-1] == "tools"
+        rig.ipc("tools", "clipboard")
+        rig.wait_plate("tools", False, 5)
+        _back(rig, base, what="the clipboard history")
+        assert rig.ipc("panels", "dismiss") == "none"
+    finally:
+        rig.ipc("tools", "close")
+    _errors(rig, mark)
+
+
+def check_panel_terminal(rig):
+    """`terminal open` brings the dashboard down with its terminal tray
+    out; `terminal close` puts the tray back and leaves the dashboard."""
+    base = _rest(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        _out(rig, base, what="the dashboard")
+        alone = _changed(rig, base)
+        rig.ipc("dashboard", "close")
+        _back(rig, base, what="the dashboard")
+
+        rig.ipc("terminal", "open")
+        rig.wait_probe("ShellState.dashboardOpen", True, 5)
+        shown = _out(rig, base, alone + 4000, "the dashboard with its terminal tray")
+        rig.ipc("terminal", "open")
+        _same_as(rig, shown, base, "the terminal tray")
+        rig.ipc("terminal", "close")
+        # the tray alone goes: less of the screen is covered, the dashboard stays
+        rig.wait_for(lambda: OUT <= _changed(rig, base) <= shown.diff(base, 24) - 4000, 10, interval=0.3, what="the tray to go back in")
+        assert rig.probe("ShellState.dashboardOpen") is True
+        rig.ipc("dashboard", "close")
+        _back(rig, base, what="the dashboard")
+        rig.wait_probe("ShellState.dashboardOpen", False, 5)
+    finally:
+        rig.ipc("terminal", "close")
+        rig.ipc("dashboard", "close")
+    _errors(rig, mark)
+
+
+def check_panel_levels(rig):
+    """`osd open` shows the level gauges, which go back by themselves
+    (osd.hideDelay)."""
+    base = _rest(rig)
+    assert rig.probe("Config.osd.enabled") is True
+    delay = rig.probe("Config.osd.hideDelay")
+    mark = rig.mark()
+    view = rig.view()
+    rig.ipc("osd", "open")
+    rig.wait_plate("levels", True, 5)
+    rig.wait_for(lambda: rig.image(view).diff(base, 24) >= 1000, 5, interval=0.1, what="the level gauges to show")
+    assert rig.probe("Stacking.order")[-1] == "levels"
+    # not a plate that takes the keyboard: dismiss has nothing to close
+    assert rig.ipc("panels", "dismiss") == "none"
+    _back(rig, base, what="the level gauges (after %s ms)" % delay)
+    assert rig.plates()["levels"] is False
+    _errors(rig, mark)
+
+
+def check_panel_service_bay(rig):
+    """With border.tools "bay" the frame's tools are one service bay:
+    `bay open` puts its rail out, toggle and close put it back."""
+    was = rig.read_config().get("border", {}).get("tools", "slots")
+    mark = rig.mark()
+    try:
+        rig.write_config({"border": {"tools": "bay"}})
+        rig.wait_probe("FrameTools.bay", True, 10)
+        base = _rest(rig)
+        rig.ipc("bay", "open")
+        shown = _out(rig, base, what="the bay's rail")
+        rig.ipc("bay", "open")
+        _same_as(rig, shown, base, "the bay's rail")
+        rig.ipc("bay", "toggle")
+        _back(rig, base, what="the bay's rail")
+        rig.ipc("bay", "toggle")
+        _out(rig, base, what="the bay's rail")
+        rig.ipc("bay", "close")
+        _back(rig, base, what="the bay's rail")
+    finally:
+        rig.ipc("bay", "close")
+        rig.write_config({"border": {"tools": was}})
+        rig.wait_probe("FrameTools.mode", was, 10)
+    _errors(rig, mark)
+
+
+@known_bug(BUG_SEAT_LOOP[1])
+def check_panel_editor_bench(rig):
+    """`editor bench ""` brings the assistant plate out with the editor on
+    the bench beside it; asked again the bench goes back in and the plate
+    stays."""
+    base = _rest(rig)
+    assert rig.probe("[Config.editor.enabled, Config.assistant.enabled]") == [True, True]
+    assert rig.probe("Procedures.seat === null") is True
+    mark = rig.mark()
+    try:
+        rig.ipc("assistant", "open")
+        _out(rig, base, what="the assistant plate")
+        plate = _changed(rig, base)
+        rig.ipc("assistant", "close")
+        _back(rig, base, what="the assistant plate")
+
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe("Procedures.seat !== null", True, 15)
+        rig.wait_probe("!!Assistant.plateOut", True, 5)
+        both = _out(rig, base, plate + 4000, "the plate with the bench")
+        rig.ipc("editor", "bench", "")
+        rig.wait_for(lambda: _changed(rig, base) <= both.diff(base, 24) - 4000, 10, interval=0.3, what="the bench to go back in")
+        assert rig.probe("!!Assistant.plateOut") is True, "the plate went with the bench"
+        assert rig.ipc("panels", "dismiss") == "closed"
+        _back(rig, base, what="the assistant plate")
+        rig.wait_probe("Procedures.seat === null", True, 10)
+        assert rig.windows() == [], rig.windows()
+    finally:
+        rig.ipc("assistant", "close")
+    _errors(rig, mark, BUG_SEAT_LOOP)
+
+
+def check_panel_toast(rig):
+    """`toast post` raises one toast (the same title again replaces it),
+    and `toast clear` puts it away."""
+    _empty(rig)
+    assert rig.probe("Config.toasts.enabled") is True
+    mine = "Toasts.toasts.filter(t => t.title === 'Rig toast').map(t => t.message)"
+    rig.ipc("toast", "clear")
+    rig.wait_probe("Toasts.toasts.length", 0, 5)
+    view = rig.view()
+    base = rig.image(view)
+    mark = rig.mark()
+    try:
+        rig.ipc("toast", "post", "Rig toast", "from check_windows", "science", "info")
+        rig.wait_probe(mine, ["from check_windows"], 5)
+        rig.wait_for(lambda: rig.image(view).diff(base, 24) >= 800, 10, interval=0.2, what="the toast to show on the screen")
+        rig.ipc("toast", "post", "Rig toast", "said again", "science", "info")
+        rig.wait_probe(mine, ["said again"], 5)
+        rig.ipc("toast", "clear")
+        rig.wait_probe("Toasts.toasts.length", 0, 5)
+        # (a toast of the annunciator's may have come meanwhile, so the
+        # picture is only compared while none is up)
+        rig.wait_for(lambda: rig.probe("Toasts.toasts.length") == 0 and rig.image(view).diff(base, 24) <= BACK, 15, interval=0.3, what="the toast to leave the screen")
+    finally:
+        rig.ipc("toast", "clear")
+    _errors(rig, mark)
+
+
+# ---- layer surfaces of their own ---------------------------------------
+
+
+def _layer(name, state, open_, close, toggle, least=OUT, dismissed=False, doc=None):
+    """A check of a panel that is its own layer surface, made by a
+    LazyLoader of shell.qml bound to `state`. `dismissed`: `panels
+    dismiss` closes it too."""
+
+    def check(rig):
+        base = _rest(rig)
+        assert rig.probe(state) is False, state + " before it is asked for"
+        mark = rig.mark()
+        try:
+            rig.ipc(*open_)
+            rig.wait_probe(state, True, 5)
+            shown = _out(rig, base, least, name)
+            rig.ipc(*open_)
+            _same_as(rig, shown, base, name)
+            assert rig.probe(state) is True
+            rig.ipc(*toggle)
+            rig.wait_probe(state, False, 10)
+            _back(rig, base, what=name)
+            rig.ipc(*toggle)
+            rig.wait_probe(state, True, 5)
+            _out(rig, base, least, name)
+            if dismissed:
+                assert rig.ipc("panels", "dismiss") == "closed"
+                rig.wait_probe(state, False, 5)
+                _back(rig, base, what=name)
+                assert rig.ipc("panels", "dismiss") == "none"
+                rig.ipc(*open_)
+                rig.wait_probe(state, True, 5)
+                _out(rig, base, least, name)
+            rig.ipc(*close)
+            rig.wait_probe(state, False, 10)
+            _back(rig, base, what=name)
+            assert rig.windows() == [], rig.windows()
+        finally:
+            rig.ipc(*close)
+        _errors(rig, mark)
+
+    _named("check_layer_" + name, doc or "`%s` puts the panel up once, and it goes away again." % " ".join(open_), check)
+
+
+_layer("cheatsheet", "ShellState.cheatsheetOpen && ShellState.cheatsheetWindow !== null", ("cheatsheet", "open"), ("cheatsheet", "close"), ("cheatsheet", "toggle"), dismissed=True)
+_layer("switcher", "ShellState.switcherOpen", ("switcher", "open"), ("switcher", "close"), ("switcher", "toggle"), dismissed=True)
+_layer("fuelmap", "FuelMap.open", ("fuelmap", "open"), ("fuelmap", "close"), ("fuelmap", "toggle"))
+_layer("mimic", "Mimic.open", ("mimic", "open"), ("mimic", "close"), ("mimic", "toggle"))
+
+
+def check_layer_keyboard(rig):
+    """With osk.enabled the on-screen keyboard has a window, and `osk
+    open`, `toggle` and `close` show and hide it."""
+    was = bool(rig.read_config().get("osk", {}).get("enabled", False))
+    mark = rig.mark()
+    try:
+        rig.write_config({"osk": {"enabled": True}})
+        rig.wait_probe("Osk.enabled && Osk.window !== null", True, 10)
+        base = _rest(rig)
+        up = "Osk.shown && Osk.window.visible"
+        assert rig.probe(up) is False
+        rig.ipc("osk", "open")
+        rig.wait_probe(up, True, 5)
+        shown = _out(rig, base, what="the keyboard")
+        assert '"shown":true' in rig.ipc("osk", "state")
+        rig.ipc("osk", "open")
+        _same_as(rig, shown, base, "the keyboard")
+        rig.ipc("osk", "toggle")
+        rig.wait_probe(up, False, 5)
+        _back(rig, base, what="the keyboard")
+        rig.ipc("osk", "toggle")
+        rig.wait_probe(up, True, 5)
+        _out(rig, base, what="the keyboard")
+        rig.ipc("osk", "close")
+        rig.wait_probe(up, False, 5)
+        _back(rig, base, what="the keyboard")
+        assert '"shown":false' in rig.ipc("osk", "state")
+    finally:
+        rig.ipc("osk", "close")
+        rig.write_config({"osk": {"enabled": was}})
+        rig.wait_probe("Osk.enabled", was, 10)
+    if not was:
+        rig.wait_probe("Osk.window === null", True, 10)
+    _errors(rig, mark)
+
+
+def check_layer_vigilance(rig):
+    """`idle test` brings the VIGILANCE count down (with no lock at its
+    end), once, and `idle cancel` puts it away."""
+    base = _rest(rig)
+    assert rig.probe("Idle.counting") is False
+    mark = rig.mark()
+    try:
+        rig.ipc("idle", "test")
+        rig.wait_probe("Idle.counting && Idle.trial", True, 5)
+        _out(rig, base, what="the vigilance plate")
+        assert rig.probe("Idle.left") >= 5, "the count: %r" % rig.probe("Idle.left")
+        rig.ipc("idle", "test")
+        assert rig.probe("Idle.counting") is True
+        rig.ipc("idle", "cancel")
+        rig.wait_probe("Idle.counting", False, 5)
+        _back(rig, base, what="the vigilance plate")
+        assert rig.probe("ShellState.sessionLocked") is False
+    finally:
+        rig.ipc("idle", "cancel")
+    _errors(rig, mark)
+
+
+def check_layer_ruler(rig):
+    """`instruments ruler` lays the ruler's overlay over the screen, and
+    again (or `instruments close`) takes it off."""
+    base = _rest(rig)
+    assert _instruments(rig)["lens"] == ""
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "ruler")
+        assert _instruments(rig)["lens"] == "ruler"
+        _out(rig, base, what="the ruler")
+        rig.ipc("instruments", "ruler")
+        assert _instruments(rig)["lens"] == ""
+        _back(rig, base, what="the ruler")
+        rig.ipc("instruments", "ruler")
+        _out(rig, base, what="the ruler")
+        rig.ipc("instruments", "close")
+        assert _instruments(rig)["lens"] == ""
+        _back(rig, base, what="the ruler")
+    finally:
+        rig.ipc("instruments", "close")
+    _errors(rig, mark)
+
+
+def check_lens_magnifier_state(rig):
+    """`instruments magnifier` takes the ruler's place as the lens in use
+    and goes the same ways. Only the tool rack's state (Instruments.lens)
+    is checked, not the lens on the screen: it draws a copy of the screen,
+    which the rig's pixman sway cannot give, so nothing shows there, and
+    its LazyLoader in modules/tools/InstrumentWindows.qml is out of the
+    probe's reach. check_layer_ruler does look at the screen."""
+    _empty(rig)
+    assert _instruments(rig)["lens"] == ""
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "ruler")
+        assert _instruments(rig)["lens"] == "ruler"
+        rig.ipc("instruments", "magnifier")
+        assert _instruments(rig)["lens"] == "magnifier"
+        rig.ipc("instruments", "magnifier")
+        assert _instruments(rig)["lens"] == ""
+        rig.ipc("instruments", "magnifier")
+        assert _instruments(rig)["lens"] == "magnifier"
+        rig.ipc("instruments", "close")
+        assert _instruments(rig)["lens"] == ""
+        assert rig.windows() == [], rig.windows()
+    finally:
+        rig.ipc("instruments", "close")
+    _errors(rig, mark)
+
+
+def check_layer_session_doors(rig):
+    """`session scramTest` shuts the doors over the screen and opens them
+    again, and powers nothing off."""
+    base = _rest(rig)
+    assert rig.probe("Session.curtain") is False
+    calls = len(rig.stub_calls())
+    mark = rig.mark()
+    rig.ipc("session", "scramTest")
+    rig.wait_probe("Session.curtain && Session.closing", True, 5)
+    _out(rig, base, 20000, "the doors")
+    # a second test while the doors are shutting is not a second pair
+    rig.ipc("session", "scramTest")
+    rig.wait_for(lambda: "Session: scram test, would run:" in rig.log(mark), 15, what="the dry run to say what it would run")
+    rig.wait_probe("Session.curtain", False, 20)
+    _back(rig, base, what="the doors")
+    assert rig.log(mark).count("Session: scram test, would run:") == 1, "the test ran twice"
+    acted = [c for c in rig.stub_calls()[calls:] if c["cmd"] in ("systemctl", "loginctl", "shutdown", "poweroff", "reboot") and not c["passed"]]
+    assert not acted, acted
+    _errors(rig, mark)

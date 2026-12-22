@@ -1,0 +1,719 @@
+# tools/rig/checks/check_desktop.py
+"""The desktop side, against the fake Hyprland: what Hyprland announces
+shows up in the shell's state, the bar's workspace cells send the right
+dispatch (Lua and classic), a window that follows you is brought, focused
+and closed, the launcher runs what is typed, a notification pops up and
+is logged, and a script's alarm window goes through its stages."""
+
+import json
+import os
+
+from rig import REPO, on_rig
+
+# A rig of this file's own (`group`). As on every rig, the windows of the
+# annunciator's board that read the real machine (the journal, the load,
+# the disks) are switched off (ALARM_BOARD in rig.py): only a script's
+# window can trip, so "first out" and the counts are the same on every
+# run. check_classic_syntax asks for a second, classic-syntax rig.
+RIG = {"group": "desktop", "timeout": 240}
+
+# The bar on the left edge of the default rig: the hexagon of workspace n
+CELL_X = 26
+# the launcher's command line (a click there gives it the keyboard and
+# starts nothing, whatever the list under it holds)
+LAUNCHER_LINE = (900, 728)
+# where a notification pops up, top right
+POPUP_BOX = (1400, 20, 380, 85)
+# away from the bar and every panel
+REST = (900, 400)
+
+SETTINGS = "Shell settings"
+ACTIVE = "Hyprland.focusedWorkspace?.id ?? null"
+SPECIAL = "Hypr.specialWorkspaceFor(Hyprland.focusedMonitor)?.name ?? null"
+# the fake desktop's second window, the first of workspace 2
+NVIM = "5a5a00000002"
+
+
+def _cell(n):
+    return (CELL_X, 95 + 35 * (n - 1))
+
+
+def _focus(rig, ws):
+    """The dispatch that goes to a workspace, in the rig's syntax."""
+    return 'hl.dsp.focus({ workspace = "%s" })' % ws if rig.lua else "workspace %s" % ws
+
+
+def _special(rig, name):
+    return 'hl.dsp.workspace.toggle_special("%s")' % name if rig.lua else "togglespecialworkspace %s" % name
+
+
+def _focus_window(rig, address):
+    return 'hl.dsp.focus({ window = "address:%s" })' % address if rig.lua else "focuswindow address:%s" % address
+
+
+def _go(rig, ws):
+    """Workspace `ws` in front, and no special workspace over it."""
+    rig.ctl("special", "off")
+    rig.ctl("workspace", ws)
+    rig.wait_probe(ACTIVE, ws)
+    rig.wait_probe(SPECIAL, None)
+
+
+def _sent(rig, since, count=1):
+    """The dispatches after `since`, once there are `count` of them and
+    no more are coming."""
+    rig.wait_for(lambda: len(rig.dispatches(since)) >= count, 8, what="%d dispatch(es)" % count)
+    rig.settle(0.4)
+    return rig.dispatches(since)
+
+
+def _none_sent(rig, since):
+    rig.settle(0.7)
+    assert rig.dispatches(since) == [], rig.dispatches(since)
+
+
+# ---- what Hyprland announces ---------------------------------------
+
+
+def check_workspace_change(rig):
+    """A workspace switch moves the focused workspace and the active window."""
+    _go(rig, 1)
+    try:
+        rig.ctl("workspace", 2)
+        rig.wait_probe(ACTIVE, 2)
+        rig.wait_probe("Hyprland.focusedMonitor.activeWorkspace.id", 2)
+        rig.wait_probe("Hypr.activeToplevel?.address ?? null", NVIM)
+        assert rig.probe("Hypr.activeClass()") == "foot"
+        assert rig.probe("Hypr.activeToplevel.workspace.id") == 2
+        # an empty workspace has no active window (Hyprland would still
+        # name the last one)
+        rig.ctl("workspace", 4)
+        rig.wait_probe(ACTIVE, 4)
+        rig.wait_probe("Hypr.activeToplevel === null", True)
+        assert rig.probe("Hypr.activeClass()") == ""
+        assert rig.probe("Hypr.workspaceById(4)?.toplevels.values.length") == 0
+    finally:
+        _go(rig, 1)
+
+
+def check_special_workspace(rig):
+    """A special workspace opened and closed is the one in front of you."""
+    _go(rig, 2)
+    try:
+        assert rig.probe("Hypr.hereWorkspace()?.name") == "2"
+        rig.ctl("special", "scratch")
+        rig.wait_probe(SPECIAL, "special:scratch")
+        assert rig.probe("Hypr.isSpecial(Hypr.specialWorkspaceFor(Hyprland.focusedMonitor))") is True
+        assert rig.probe("Hypr.hereWorkspace()?.name") == "special:scratch"
+        # the workspace under it is still the monitor's own
+        assert rig.probe(ACTIVE) == 2
+        # the bar's special cells: bar.workspaces.specialOrder first, other
+        # names by name, then a spare with the first free s<n>
+        cells = rig.probe("Hypr.specialsFor('scratch', Hypr.specialWorkspaceFor(Hyprland.focusedMonitor)).map(e => [e.name, e.spare])")
+        assert cells == [["special", False], ["scratch", False], ["sysmon", False], ["s1", True]], cells
+        rig.ctl("special", "off")
+        rig.wait_probe(SPECIAL, None)
+        assert rig.probe("Hypr.hereWorkspace()?.name") == "2"
+    finally:
+        _go(rig, 1)
+
+
+def check_urgent(rig):
+    """An urgent window marks its workspace until you go there."""
+    urgent = "Hyprland.workspaces.values.filter(w => w.urgent).map(w => w.id)"
+    _go(rig, 1)
+    try:
+        assert rig.probe(urgent) == [], rig.probe(urgent)
+        rig.ctl("urgent", 5)
+        rig.wait_probe(urgent, [5])
+        # going somewhere else does not answer it
+        rig.ctl("workspace", 2)
+        rig.wait_probe(ACTIVE, 2)
+        rig.settle(0.4)
+        assert rig.probe(urgent) == [5], rig.probe(urgent)
+        rig.ctl("workspace", 5)
+        rig.wait_probe(urgent, [])
+    finally:
+        _go(rig, 1)
+
+
+def check_fullscreen(rig):
+    """Fullscreen shows on the workspace and on the windows that have it."""
+    full = "Hyprland.toplevels.values.filter(t => t.lastIpcObject.fullscreen > 0).map(t => t.address).sort()"
+    _go(rig, 2)
+    try:
+        assert rig.probe("Hypr.workspaceById(2).hasFullscreen") is False
+        rig.ctl("fullscreen", 1)
+        rig.wait_probe("Hypr.workspaceById(2).hasFullscreen", True)
+        # (the fake Hyprland has two windows on workspace 2)
+        rig.wait_probe(full, ["5a5a00000002", "5a5a00000003"])
+        assert rig.probe("Hypr.workspaceById(1).hasFullscreen") is False
+        # one window alone
+        rig.ctl("fullscreen", 1, "0x5a5a00000003")
+        rig.wait_probe(full, ["5a5a00000003"])
+        rig.ctl("fullscreen", 0)
+        rig.wait_probe("Hypr.workspaceById(2).hasFullscreen", False)
+        rig.wait_probe(full, [])
+    finally:
+        rig.ctl("fullscreen", 0)
+        _go(rig, 1)
+
+
+def check_submap(rig):
+    """A submap is named while it is on, and leaveSubmap() dispatches a reset."""
+    try:
+        assert rig.probe("Hypr.submap") == ""
+        rig.ctl("submap", "resize")
+        rig.wait_probe("Hypr.submap", "resize")
+        n = len(rig.dispatches())
+        rig.probe("Hypr.leaveSubmap()")
+        assert _sent(rig, n) == ['hl.dsp.submap("reset")' if rig.lua else "submap reset"]
+        # (the fake Hyprland follows the Lua form of it only)
+        if rig.lua:
+            rig.wait_probe("Hypr.submap", "")
+        # Hyprland says "default" for none
+        rig.ctl("submap", "default")
+        rig.wait_probe("Hypr.submap", "")
+    finally:
+        rig.ctl("submap", "reset")
+
+
+def check_title(rig):
+    """A window's new title reaches the active window."""
+    title = "Hypr.activeToplevel?.title ?? null"
+    _go(rig, 1)
+    rig.ctl("workspace", 2)
+    rig.wait_probe("Hypr.activeToplevel?.address ?? null", NVIM)
+    old = rig.wait_probe(title, lambda t: bool(t))
+    try:
+        rig.ctl("title", "rig desk: a new title")
+        rig.wait_probe(title, "rig desk: a new title")
+        # the same window, and still on its workspace
+        assert rig.probe("Hypr.activeToplevel.address") == NVIM
+        assert rig.probe(ACTIVE) == 2
+    finally:
+        rig.ctl("title", old)
+        rig.wait_probe(title, old)
+        _go(rig, 1)
+
+
+# ---- the bar's workspace cells -----------------------------------------
+
+
+def _cells_clicked(rig):
+    _go(rig, 1)
+    try:
+        n = len(rig.dispatches())
+        rig.click(*_cell(5))
+        assert _sent(rig, n) == [_focus(rig, 5)], rig.dispatches(n)
+        # the fake Hyprland goes there, and the shell follows
+        rig.wait_probe(ACTIVE, 5)
+        # the cell of the workspace in front does nothing
+        n = len(rig.dispatches())
+        rig.click(*_cell(5))
+        _none_sent(rig, n)
+        # with a special workspace open, an ordinary cell puts it away
+        # first, then goes
+        rig.ctl("special", "scratch")
+        rig.wait_probe(SPECIAL, "special:scratch")
+        n = len(rig.dispatches())
+        rig.click(*_cell(3))
+        assert _sent(rig, n, 2) == [_special(rig, "scratch"), _focus(rig, 3)], rig.dispatches(n)
+        rig.wait_probe(SPECIAL, None)
+        rig.wait_probe(ACTIVE, 3)
+        # and the cell of the workspace under the special one closes it.
+        # (The shell also asks for workspace 3 again, as that cell does
+        # not count as the active one while a special is open; whether
+        # it should is left open here, so both are let through.)
+        rig.ctl("special", "sysmon")
+        rig.wait_probe(SPECIAL, "special:sysmon")
+        n = len(rig.dispatches())
+        rig.click(*_cell(3))
+        sent = _sent(rig, n)
+        assert sent in ([_special(rig, "sysmon")], [_special(rig, "sysmon"), _focus(rig, 3)]), sent
+        rig.wait_probe(SPECIAL, None)
+        assert rig.probe(ACTIVE) == 3
+    finally:
+        rig.move(*REST)
+        _go(rig, 1)
+
+
+def _cells_scrolled(rig):
+    _go(rig, 2)
+    try:
+        rig.move(*_cell(4))
+        # a wheel notch is one workspace: down is the next
+        n = len(rig.dispatches())
+        rig.wheel(1)
+        assert _sent(rig, n) == [_focus(rig, "r+1")], rig.dispatches(n)
+        rig.wait_probe(ACTIVE, 3)
+        n = len(rig.dispatches())
+        rig.wheel(-1)
+        assert _sent(rig, n) == [_focus(rig, "r-1")], rig.dispatches(n)
+        rig.wait_probe(ACTIVE, 2)
+        # a touchpad swipe is one workspace too, however long it runs
+        n = len(rig.dispatches())
+        rig.pointer.scroll(90)
+        assert _sent(rig, n) == [_focus(rig, "r+1")], rig.dispatches(n)
+        rig.wait_probe(ACTIVE, 3)
+        # with a special workspace open the wheel walks the special ones
+        # (special, scratch, sysmon): down is the next in the list
+        rig.ctl("special", "scratch")
+        rig.wait_probe(SPECIAL, "special:scratch")
+        rig.settle(0.5)
+        n = len(rig.dispatches())
+        rig.wheel(1)
+        assert _sent(rig, n) == [_special(rig, "sysmon")], rig.dispatches(n)
+        rig.wait_probe(SPECIAL, "special:sysmon")
+        n = len(rig.dispatches())
+        rig.wheel(-2)
+        assert _sent(rig, n, 2) == [_special(rig, "scratch"), _special(rig, "special")], rig.dispatches(n)
+        rig.wait_probe(SPECIAL, "special:special")
+        assert rig.probe(ACTIVE) == 3
+    finally:
+        rig.move(*REST)
+        _go(rig, 1)
+
+
+def check_cell_click(rig):
+    """A click on a workspace cell dispatches a focus, and closes a special one."""
+    _cells_clicked(rig)
+
+
+def check_cell_scroll(rig):
+    """The wheel and a swipe over the cells step one workspace, or one special."""
+    _cells_scrolled(rig)
+
+
+def check_scroll_settings(rig):
+    """bar.scroll.workspaces off stops the wheel; showEmpty off steps by open ones."""
+    _go(rig, 2)
+    try:
+        rig.move(*_cell(1))
+        rig.write_config({"bar": {"scroll": {"workspaces": False}}})
+        rig.wait_probe("Config.bar.scroll.workspaces", False)
+        n = len(rig.dispatches())
+        rig.wheel(1)
+        _none_sent(rig, n)
+        # only the workspaces with windows have cells: the wheel goes to
+        # the next of those ("e+1"), not the next number
+        rig.write_config({"bar": {"scroll": {"workspaces": True}, "workspaces": {"showEmpty": False}}})
+        rig.wait_probe("Config.bar.scroll.workspaces && !Config.bar.workspaces.showEmpty", True)
+        rig.settle(0.6)
+        rig.move(*_cell(1))
+        n = len(rig.dispatches())
+        rig.wheel(1)
+        assert _sent(rig, n) == [_focus(rig, "e+1")], rig.dispatches(n)
+    finally:
+        rig.write_config({"bar": {"scroll": {"workspaces": True}, "workspaces": {"showEmpty": True}}})
+        rig.wait_probe("Config.bar.scroll.workspaces && Config.bar.workspaces.showEmpty", True)
+        rig.move(*REST)
+        _go(rig, 1)
+
+
+# ---- a window that follows you ---------------------------------------
+
+
+def check_summon_plan(rig):
+    """Hypr.summonPlan and bringRequest answer as their comments say."""
+    plan = "Hypr.summonPlan(%s, %s, %s, %s)"
+    one, three, special = "{ name: '1' }", "{ name: '3' }", "{ name: 'special:scratch' }"
+    table = [
+        # open, toggle, at, here: the plan
+        ("false", "false", "null", one, "open"),
+        ("false", "true", three, one, "open"),
+        ("true", "false", three, one, "bring"),
+        ("true", "true", three, one, "bring"),
+        ("true", "true", one, special, "bring"),
+        ("true", "false", one, one, "focus"),
+        ("true", "true", one, one, "close"),
+        # where Hyprland can't say, a toggle closes and a plain ask focuses
+        ("true", "true", "null", one, "close"),
+        ("true", "false", "null", one, "focus"),
+        ("true", "true", three, "null", "close"),
+    ]
+    for is_open, toggle, at, here, want in table:
+        got = rig.probe(plan % (is_open, toggle, at, here))
+        assert got == want, (is_open, toggle, at, here, got, want)
+    # Lua: one function, a silent move and then a focus; a recentre
+    # between them when the monitor changes
+    lua = rig.probe("Hypr.bringRequest('abc', { name: '3', id: 3 }, false, true)")
+    assert lua == ('function() hl.dispatch(hl.dsp.window.move({ window = "address:0xabc", workspace = "3", follow = false })); '
+                   'hl.dispatch(hl.dsp.focus({ window = "address:0xabc" })) end'), lua
+    lua = rig.probe("Hypr.bringRequest('0xabc', { name: 'special:x', id: -5 }, true, true)")
+    assert lua == ('function() hl.dispatch(hl.dsp.window.move({ window = "address:0xabc", workspace = "special:x", follow = false })); '
+                   'hl.dispatch(hl.dsp.window.center({ window = "address:0xabc" })); '
+                   'hl.dispatch(hl.dsp.focus({ window = "address:0xabc" })) end'), lua
+    # classic: the same steps as one batch line, the recentre last
+    old = rig.probe("Hypr.bringRequest('0xabc', { name: '3', id: 3 }, true, false)")
+    assert old == "dispatch movetoworkspacesilent 3,address:0xabc; dispatch focuswindow address:0xabc; dispatch centerwindow", old
+    # a named workspace (no positive id) goes by its name
+    old = rig.probe("Hypr.bringRequest('0xabc', { name: 'mail', id: -1337 }, false, false)")
+    assert old == "dispatch movetoworkspacesilent name:mail,address:0xabc; dispatch focuswindow address:0xabc", old
+
+
+def _settings_client(rig, ws):
+    """The settings window as the fake Hyprland lists it, on workspace
+    `ws`: its address. The fake has no way to take a window away, so one
+    left by an earlier run is used again."""
+    pid = rig.probe("Quickshell.processId")
+    rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == SETTINGS], 15, what="the settings window")
+    mine = [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["title"] == SETTINGS and c["pid"] == pid]
+    address = mine[0]["address"] if mine else rig.ctl("client", ws, "org.quickshell", SETTINGS, pid)
+    _park(rig, address, ws)
+    rig.wait_probe("Hypr.shellToplevel(ShellState.settingsTitle)?.workspace?.name ?? null", str(ws))
+    assert rig.probe("Hypr.shellToplevel(ShellState.settingsTitle).address") == address[2:]
+    return address
+
+
+def _park(rig, address, ws):
+    """Put a window of the fake Hyprland on a workspace, behind the shell's back."""
+    if rig.lua:
+        rig.hyprctl("dispatch", 'hl.dsp.window.move({ window = "address:%s", workspace = "%s" })' % (address, ws))
+    else:
+        rig.hyprctl("dispatch", "movetoworkspacesilent %s,address:%s" % (ws, address))
+    assert rig.ctl("where", address) == str(ws)
+
+
+def _follow_me(rig):
+    here = "Hypr.shellToplevel(ShellState.settingsTitle)?.workspace?.name ?? null"
+    address = None
+    _go(rig, 3)
+    rig.ipc("settings", "close")
+    rig.wait_probe("ShellState.settingsOpen", False)
+    try:
+        # not open: asking opens it, and nothing is dispatched
+        n = len(rig.dispatches())
+        rig.ipc("settings", "toggle")
+        rig.wait_probe("ShellState.settingsOpen", True)
+        address = _settings_client(rig, 3)
+        n = len(rig.dispatches())
+        # open on the workspace in front: `open` gives it the keyboard
+        rig.ipc("settings", "open")
+        assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
+        assert rig.probe("ShellState.settingsOpen") is True
+        # open on another workspace: its key (toggle) brings it here, and
+        # does not close it
+        _go(rig, 1)
+        n = len(rig.dispatches())
+        rig.ipc("settings", "toggle")
+        if rig.lua:
+            want = [('function() hl.dispatch(hl.dsp.window.move({ window = "address:%s", workspace = "1", follow = false })); '
+                     'hl.dispatch(hl.dsp.focus({ window = "address:%s" })) end') % (address, address)]
+        else:
+            want = ["movetoworkspacesilent 1,address:%s" % address, "focuswindow address:%s" % address]
+        assert _sent(rig, n, len(want)) == want, rig.dispatches(n)
+        assert rig.ctl("where", address) == "1"
+        rig.wait_probe(here, "1")
+        rig.wait_probe("Hypr.activeToplevel?.address ?? null", address[2:])
+        assert rig.probe("ShellState.settingsOpen") is True
+        assert rig.probe(ACTIVE) == 1
+        # with a special workspace open, that is where it comes
+        rig.ctl("special", "scratch")
+        rig.wait_probe(SPECIAL, "special:scratch")
+        n = len(rig.dispatches())
+        rig.ipc("settings", "open")
+        sent = _sent(rig, n, 1 if rig.lua else 2)
+        assert 'workspace = "special:scratch", follow = false' in sent[0] if rig.lua else sent[0] == "movetoworkspacesilent special:scratch,address:%s" % address, sent
+        assert rig.ctl("where", address) == "special:scratch"
+        rig.wait_probe(here, "special:scratch")
+        # here already: a second press of its key closes it, with no dispatch
+        n = len(rig.dispatches())
+        rig.ipc("settings", "toggle")
+        rig.wait_probe("ShellState.settingsOpen", False)
+        rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == SETTINGS], 10, what="the settings window to go")
+        _none_sent(rig, n)
+    finally:
+        rig.ipc("settings", "close")
+        rig.wait_probe("ShellState.settingsOpen", False)
+        if address:
+            # out of the way, on a workspace that has a window already
+            _park(rig, address, 5)
+        _go(rig, 1)
+
+
+def check_follow_me(rig):
+    """The settings window is brought from another workspace, focused here, then closed."""
+    _follow_me(rig)
+
+
+def check_focus_window(rig):
+    """Hypr.focusWindow goes to a window wherever it is, with or without 0x."""
+    _go(rig, 1)
+    try:
+        n = len(rig.dispatches())
+        rig.probe("Hypr.focusWindow('5a5a00000004')")
+        assert _sent(rig, n) == [_focus_window(rig, "0x5a5a00000004")], rig.dispatches(n)
+        # its workspace comes to the front, and it is the active window
+        rig.wait_probe(ACTIVE, 3)
+        rig.wait_probe("Hypr.activeToplevel?.address ?? null", "5a5a00000004")
+        n = len(rig.dispatches())
+        rig.probe("Hypr.focusWindow('0x5a5a00000001')")
+        assert _sent(rig, n) == [_focus_window(rig, "0x5a5a00000001")], rig.dispatches(n)
+        rig.wait_probe(ACTIVE, 1)
+    finally:
+        _go(rig, 1)
+
+
+@on_rig(lua=False)
+def check_classic_syntax(old):
+    """On a Hyprland without the Lua config, the same clicks send classic dispatches."""
+    assert old.lua is False and old.probe("Hyprland.usingLua") is False
+    mark = old.mark()
+    _cells_clicked(old)
+    _cells_scrolled(old)
+    _follow_me(old)
+    check_focus_window(old)
+    check_submap(old)
+    # nothing in the Lua form got out
+    assert not [d for d in old.dispatches() if "hl." in d], old.dispatches()
+    assert not old.log_errors(since=mark), old.log_errors(since=mark)
+
+
+# ---- the launcher ----------------------------------------------------
+
+
+def _launcher(rig, text):
+    """Open the launcher, give it the keyboard and type."""
+    rig.ipc("launcher", "open")
+    rig.wait_probe("ShellState.launcherOpen", True)
+    # (it slides out of the frame)
+    rig.settle(0.8)
+    rig.click(*LAUNCHER_LINE)
+    rig.type(text)
+    rig.settle(0.3)
+
+
+def _launcher_away(rig):
+    rig.ipc("launcher", "close")
+    rig.wait_probe("ShellState.launcherOpen", False)
+    rig.move(*REST)
+
+
+def check_launcher_command(rig):
+    """A typed `:settings` and Enter runs that command; a sum is copied on Enter."""
+    rig.ipc("settings", "close")
+    rig.ipc("toast", "clear")
+    try:
+        _launcher(rig, ":settings")
+        assert rig.probe("ShellState.settingsOpen") is False
+        rig.key("Return")
+        rig.wait_probe("ShellState.settingsOpen", True)
+        rig.wait_probe("ShellState.launcherOpen", False)
+        rig.ipc("settings", "close")
+        rig.wait_probe("ShellState.settingsOpen", False)
+        # a sum: Enter copies the answer and says so
+        _launcher(rig, "6*7")
+        assert rig.probe("Toasts.toasts.length") == 0
+        rig.key("Return")
+        rig.wait_probe("Toasts.toasts.map(t => [t.title, t.message])", [["Copied", "42"]])
+        rig.wait_probe("ShellState.launcherOpen", False)
+        # Escape puts it away and runs nothing
+        _launcher(rig, ":settings")
+        rig.key("Escape")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        rig.settle(0.5)
+        assert rig.probe("ShellState.settingsOpen") is False
+    finally:
+        rig.ipc("settings", "close")
+        rig.ipc("toast", "clear")
+        _launcher_away(rig)
+
+
+def check_launcher_app(rig):
+    """A typed query picks one of two programs, and Enter runs its command."""
+    apps = os.path.join(rig.dir, "data", "applications")
+    ran = {n: os.path.join(rig.work_dir, "rigdesk-" + n) for n in ("alpha", "beta")}
+    ids = "Apps.entries.map(e => e.id).filter(i => i.startsWith('rigdesk-')).sort()"
+    # (the rig makes the folder before the shell starts: Quickshell only
+    # watches the folders that were there then)
+    assert os.path.isdir(apps), apps
+    try:
+        for name, path in ran.items():
+            if os.path.exists(path):
+                os.unlink(path)
+            # (touch, and a file in the rig's own scratch dir: nothing leaves it)
+            with open(os.path.join(apps, "rigdesk-%s.desktop" % name), "w") as f:
+                f.write("[Desktop Entry]\nType=Application\nName=Rigdesk %s\nExec=touch %s\n" % (name.title(), path))
+        rig.wait_probe(ids, ["rigdesk-alpha", "rigdesk-beta"], 20)
+        # every word has to match: both for "rigdesk", one for "rigdesk beta"
+        assert sorted(rig.probe("Apps.query('rigdesk').map(e => e.name)")) == ["Rigdesk Alpha", "Rigdesk Beta"]
+        assert rig.probe("Apps.query('rigdesk beta').map(e => e.name)") == ["Rigdesk Beta"]
+        assert rig.probe("Apps.query('rigdesk gamma').length") == 0
+        before = rig.probe("[Apps.counts['rigdesk-alpha'] ?? 0, Apps.counts['rigdesk-beta'] ?? 0]")
+        _launcher(rig, "rigdesk beta")
+        rig.key("Return")
+        rig.wait_for(lambda: os.path.exists(ran["beta"]), 15, what="the program's command to run")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        rig.settle(0.5)
+        assert not os.path.exists(ran["alpha"]), "the other program ran too"
+        # and the launch is counted, here and in launcher.json
+        assert rig.probe("[Apps.counts['rigdesk-alpha'] ?? 0, Apps.counts['rigdesk-beta'] ?? 0]") == [before[0], before[1] + 1]
+        rig.wait_for(lambda: rig.read_state("launcher.json", {}).get("rigdesk-beta") == before[1] + 1, 10, what="launcher.json")
+    finally:
+        for name, path in ran.items():
+            for p in (path, os.path.join(apps, "rigdesk-%s.desktop" % name)):
+                if os.path.exists(p):
+                    os.unlink(p)
+        _launcher_away(rig)
+    rig.wait_probe(ids, [], 20)
+
+
+# ---- notifications -----------------------------------------------------
+
+
+def _notify(rig, summary, body, urgency=None, timeout=20000):
+    """Send a notification on the rig's own bus (and no other): its id."""
+    return rig.notify(summary, body, urgency=urgency, timeout=timeout, app="rigdesk")
+
+
+def check_notification(rig):
+    """A notification on the rig's bus pops up, and stays in the event log."""
+    rows = "Notifs.list.map(e => [e.summary, e.body, e.appName, e.popup, e.read, e.critical])"
+    rig.ipc("notifs", "close")
+    rig.ipc("notifs", "clear")
+    rig.wait_probe("Notifs.list.length", 0)
+    rig.move(*REST)
+    assert rig.probe("Notifs.serving && !Notifs.silenced && !Notifs.logOpen") is True
+    try:
+        empty = rig.image(POPUP_BOX)
+        assert _notify(rig, "Rig summary", "Rig body") > 0
+        rig.wait_probe(rows, [["Rig summary", "Rig body", "rigdesk", True, False, False]])
+        assert rig.probe("[Notifs.unread, Notifs.alarm, Notifs.popups.length]") == [1, False, 1]
+        # the time it asked for, not notifications.timeout
+        assert rig.probe("Notifs.list[0].timeout") == 20000
+        # and it is drawn, top right
+        rig.wait_for(lambda: rig.image(POPUP_BOX).diff(empty, 24) > 1500, 8, what="the popup on screen")
+        # a critical one: the bar's lamp flashes for it
+        _notify(rig, "Rig critical", "", urgency=2)
+        rig.wait_probe("Notifs.list.length", 2)
+        assert rig.probe(rows)[0] == ["Rig critical", "", "rigdesk", True, False, True]
+        assert rig.probe("[Notifs.unread, Notifs.alarm, Notifs.popups.length]") == [2, True, 2]
+        # the log opened: nothing pops up any more, all of it is read, and
+        # both are still in it, newest first
+        rig.ipc("notifs", "open")
+        rig.wait_probe("Notifs.logOpen", True)
+        rig.wait_probe("[Notifs.unread, Notifs.alarm, Notifs.popups.length]", [0, False, 0])
+        assert [r[0] for r in rig.probe(rows)] == ["Rig critical", "Rig summary"]
+        # one that arrives while the log is open goes straight in, read
+        _notify(rig, "Rig third", "")
+        rig.wait_probe("Notifs.list.length", 3)
+        assert rig.probe(rows)[0] == ["Rig third", "", "rigdesk", False, True, False]
+        rig.ipc("notifs", "close")
+        rig.wait_probe("Notifs.logOpen", False)
+        rig.ipc("notifs", "clear")
+        rig.wait_probe("Notifs.list.length", 0)
+    finally:
+        rig.ipc("notifs", "close")
+        rig.ipc("notifs", "clear")
+
+
+def check_notifications_silenced(rig):
+    """Silenced, a notification is only logged; a critical one still pops up."""
+    rows = "Notifs.list.map(e => [e.summary, e.popup, e.critical])"
+    rig.ipc("notifs", "close")
+    rig.ipc("notifs", "clear")
+    rig.ipc("toast", "clear")
+    assert rig.probe("Notifs.silenced") is False
+    # (the shell says nothing about its own state for its first seconds)
+    rig.wait_probe("Toasts.armed", True, 15)
+    try:
+        rig.ipc("notifs", "silence")
+        rig.wait_probe("Notifs.silenced", True)
+        # a toast says so, and it is kept for the next start
+        rig.wait_probe("Toasts.toasts.map(t => [t.title, t.level])", [["Silenced", "info"]])
+        rig.wait_for(lambda: rig.read_state("notifications.json", {}).get("silenced") is True, 10, what="notifications.json")
+        _notify(rig, "Rig quiet", "")
+        rig.wait_probe(rows, [["Rig quiet", False, False]])
+        assert rig.probe("[Notifs.unread, Notifs.popups.length]") == [1, 0]
+        _notify(rig, "Rig loud", "", urgency=2)
+        rig.wait_probe(rows, [["Rig loud", True, True], ["Rig quiet", False, False]])
+        assert rig.probe("Notifs.popups.map(e => e.summary)") == ["Rig loud"]
+    finally:
+        if rig.probe("Notifs.silenced"):
+            rig.ipc("notifs", "silence")
+        rig.wait_probe("Notifs.silenced", False)
+        rig.ipc("notifs", "clear")
+        rig.ipc("toast", "clear")
+    rig.wait_for(lambda: rig.read_state("notifications.json", {}).get("silenced") is False, 10, what="notifications.json")
+
+
+# ---- the annunciator -----------------------------------------------------
+
+
+def check_alarm_window(rig):
+    """A script's alarm trips, is acknowledged, clears and is reset, and all of it is on record."""
+    stage = "Alarms.aux.filter(t => t.key === 'rigdesk').map(t => t.stage)"
+    counts = "[Alarms.unacked, Alarms.standing, Alarms.cleared, Alarms.severe]"
+    # a quiet board to start from: nothing of the machine's own can trip
+    rig.ipc("alarms", "clear", "rigdesk")
+    rig.ipc("alarms", "ack")
+    rig.ipc("alarms", "reset")
+    rig.ipc("toast", "clear")
+    assert rig.probe("Alarms.tiles.filter(t => t.latched).map(t => t.key)") == []
+    assert rig.probe(counts) == [0, 0, 0, False]
+    first = len(rig.probe("Alarms.history"))
+    try:
+        # a board window is not a script's to trip, and a key is one word
+        assert rig.ipc("alarms", "trip", "outlet", "X", "y") == "outlet is one of the board's own windows"
+        assert rig.ipc("alarms", "trip", "two words", "X", "y").startswith("a key is a word")
+        assert rig.ipc("alarms", "clear", "rigdesk") == "no script window rigdesk"
+        assert rig.probe(stage) == []
+
+        assert rig.ipc("alarms", "trip", "rigdesk", "RIG|DESK", "raised by a check") == "tripped rigdesk"
+        # flashing fast: the first out on a quiet board
+        rig.wait_probe(stage, [1])
+        assert rig.probe(counts) == [1, 1, 0, True]
+        assert rig.probe("Alarms.aux[0].legend") == "RIG\nDESK"
+        # a toast says what
+        rig.wait_probe("Toasts.toasts.map(t => [t.title, t.message, t.level])",
+                       [["RIG DESK", "Tripped by a script (rigdesk) · raised by a check", "error"]])
+        line = [l for l in rig.ipc("alarms", "list").splitlines() if l.startswith("rigdesk")]
+        assert len(line) == 1 and line[0].split()[1:4] == ["ALARM", "(first", "out)"] and line[0].endswith("raised by a check"), line
+        # kept for a restart of the shell
+        rig.wait_for(lambda: rig.read_state("scripts.json", {}).get("rigdesk", {}).get("text") == "raised by a check", 10, what="scripts.json")
+
+        # ACK: steady while the cause stands
+        assert rig.ipc("alarms", "ack") == "1 acknowledged"
+        rig.wait_probe(stage, [3])
+        assert rig.probe(counts) == [0, 1, 0, False]
+        # RESET does nothing for a standing alarm
+        assert rig.ipc("alarms", "reset") == "0 reset"
+        assert rig.probe(stage) == [3]
+        # the cause clears: dimmed, waiting
+        assert rig.ipc("alarms", "clear", "rigdesk") == "cleared rigdesk"
+        rig.wait_probe(stage, [4])
+        assert rig.probe(counts) == [0, 0, 1, False]
+        # RESET puts it out and frees the window
+        assert rig.ipc("alarms", "reset") == "1 reset"
+        rig.wait_probe(stage, [])
+        assert rig.probe(counts) == [0, 0, 0, False]
+        assert rig.probe("Alarms.aux.map(t => t.key)") == [""] * 6
+        rig.wait_for(lambda: "rigdesk" not in rig.read_state("scripts.json", {}), 10, what="scripts.json")
+
+        # every turn was written down, in order
+        turns = rig.probe("Alarms.history.slice(%d).filter(e => e.key === 'rigdesk').map(e => [e.ev, e.first, e.detail])" % first)
+        assert turns == [["trip", True, "raised by a check"], ["ack", False, "raised by a check"],
+                         ["clear", False, "raised by a check"], ["reset", False, "raised by a check"]], turns
+        text = rig.ipc("alarms", "history", "4").splitlines()
+        assert [l.split()[2] for l in text] == ["FIRST", "ACK", "CLEAR", "RESET"], text
+
+        # `warn` is the amber kind: a warning toast, and not a full alarm
+        rig.ipc("toast", "clear")
+        assert rig.ipc("alarms", "warn", "rigdesk", "RIG|WARN", "only a look") == "tripped rigdesk (warning)"
+        rig.wait_probe(stage, [1])
+        assert rig.probe(counts) == [1, 1, 0, False]
+        rig.wait_probe("Toasts.toasts.map(t => [t.title, t.level])", [["RIG WARN", "warn"]])
+    finally:
+        rig.ipc("alarms", "clear", "rigdesk")
+        rig.ipc("alarms", "ack")
+        rig.ipc("alarms", "reset")
+        rig.ipc("toast", "clear")
+    assert rig.probe("Alarms.tiles.filter(t => t.latched).map(t => t.key)") == []
+
+
+def check_quiet_log(rig):
+    """After all of the above the shell's output has no error lines."""
+    assert os.path.isfile(os.path.join(REPO, "tools", "fake-hyprland.py"))
+    errors = rig.log_errors()
+    assert not errors, errors

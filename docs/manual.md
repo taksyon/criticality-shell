@@ -3991,6 +3991,92 @@ It won't serve where a Hyprland already answers on the socket (run from inside
 a real session, it would cut that session's IPC off until Hyprland restarts),
 and any first argument but `serve` or `ctl` only prints its usage.
 
+### The test rig
+
+`tools/rig/run` puts all of this together and checks the shell by script.
+A rig is a headless sway, a D-Bus of its own, the fake Hyprland and the
+shell from the working tree, in a scratch directory with its own `XDG_*`
+directories, so it can run beside a real session without touching it.
+
+```bash
+tools/rig/run                 # every check
+tools/rig/run load            # the checks of tools/rig/checks/check_load.py
+tools/rig/run 'windows.bar_*' # by name, with globs
+tools/rig/run --list          # name them and do nothing
+tools/rig/run -j 3            # three rigs side by side
+```
+
+Each check prints one line: `PASS`, `FAIL`, `SKIP`, or `XFAIL` for a check
+that met a known bug of the shell exactly as it is written down (`XPASS`
+once that bug is gone). A failed check leaves a screenshot, taken as it
+failed, and a log; the run then exits with 1.
+
+It needs `nix`: the wrapper and the plugin are built from `nix/local.nix`
+and kept in `~/.cache/criticality-rig`, and QML edits need no build. It
+also needs sway, grim, wtype, dbus-daemon and unshare, which it builds
+from `nix/rig.nix` when they are not on `PATH` (`nix develop .#rig` is a
+shell that has them). Both builds use the registry's `nixpkgs`, so the
+system's, not the one in `flake.lock`; `RIG_NIXPKGS` names another.
+
+A check is a function named `check_*` in `tools/rig/checks/check_<name>.py`.
+It gets the rig and fails by raising:
+
+```python
+# tools/rig/checks/check_clock.py
+"""The clock's panel."""
+
+
+def check_clock_panel(rig):
+    """`bar open clock` hangs the clock's panel out of the bar."""
+    mark = rig.mark()
+    rig.ipc("bar", "open", "clock")
+    rig.wait_plate("clock")
+    assert rig.probe("Config.bar.clock.showSeconds") is True
+    rig.ipc("bar", "close")
+    rig.wait_plate("clock", False)
+    assert not rig.log_errors(since=mark)
+```
+
+A check drives the shell over IPC, with keys (`rig.key`, `rig.type`), the
+pointer (`rig.click`) and the fake Hyprland (`rig.ctl`), and reads the
+result back from the shell's state (`rig.probe`), the dispatches the fake
+Hyprland was sent, sway's windows, screenshots and the shell's log.
+[`tools/rig/README.md`](../tools/rig/README.md) lists all of it.
+
+`rig.probe` works through a hook in the shell, `modules/rig/RigProbe.qml`:
+an IPC target, `rig probe <expression>`, that evaluates any JavaScript
+with the shell's rights. `shell.qml` makes it only when the shell runs
+with `CRITICALITY_RIG=1` and on a fake Hyprland
+(`HYPRLAND_INSTANCE_SIGNATURE=fake`) and in a rig's scratch runtime
+directory. A normal session has no such target, and the variable alone
+does not bring it. Never set it in a real session all the same.
+
+What keeps a rig apart from your session:
+
+- It starts from a clean environment: its own Wayland display, D-Bus
+  (the system bus too), runtime, config, state, cache and data
+  directories, and no X11.
+- The shell runs in a network namespace with no interface, so nothing it
+  asks for (the weather, exchange rates) leaves the machine.
+- `shell.json` on a rig always has idle, the battery's critical action,
+  polkit and the brightness keys off.
+- Commands that would suspend, lock, power off, change the backlight or
+  the radios, or open a browser are stand-ins that only write down the
+  call. `claude` is a fake that answers canned turns.
+- A rig stops only what it started, by process id or by its scratch
+  runtime directory, never by name. It is torn down on Ctrl-C and on
+  SIGTERM, and by a watchdog when the runner is killed.
+
+It still reads the real `/proc`, `/sys`, journal and input devices, as
+the shell always does.
+
+What the rig cannot test: a real Hyprland (the fake one has no layout,
+no animations and no real windows), touchpad and touchscreen gestures,
+GPU effects and the shell's own screen capture (sway draws in software
+there, so the magnifier and window previews show nothing), the lock
+screen and the polkit plate, sound, and anything on the real system bus
+or the network.
+
 ## The plugin
 
 `plugin/` is a Qt Quick module, `Criticality`, holding the pieces QML is slow or

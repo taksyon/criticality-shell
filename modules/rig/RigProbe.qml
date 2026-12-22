@@ -1,0 +1,129 @@
+// modules/rig/RigProbe.qml
+// A test hook for the rig (tools/rig), not a feature. shell.qml loads it
+// only when the shell runs with CRITICALITY_RIG=1 on a fake Hyprland in a
+// rig's scratch runtime directory, so a normal session has no "rig" IPC
+// target at all.
+//
+//     crit-shell ipc call rig probe "ShellState.settingsOpen"
+//
+// evaluates a JavaScript expression against the shell's singletons
+// (qs.services, qs.config, and Instruments of qs.modules.tools) and
+// answers one line of JSON: {"ok":true,"value":...} or
+// {"ok":false,"error":"..."}. The expression runs with the shell's own
+// rights, so it can also set a property or call a function. Never set the
+// variable in a real session.
+//
+// "rig probeEncoded" takes the expression percent-encoded (what the rig
+// itself calls).
+//
+// An expression also has `root`, this object, for what no singleton
+// holds: root.frame() is the frame window of a screen (ContentWindow),
+// root.panel("popouts") one of its plates (isOpen, and `current` for the
+// bar's panels), root.find() and root.spot() look an item up and say
+// where it is.
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: root
+
+    // modules/drawers/Drawers.qml as shell.qml made it: a frame window
+    // for each screen
+    property var frames: null
+
+    // the frame window (ContentWindow) of the screen with that name, or
+    // of the first screen
+    function frame(screen: string): var {
+        const scopes = root.frames?.instances ?? [];
+        for (let i = 0; i < scopes.length; i++) {
+            const win = scopes[i].frame;
+            if (win && (!screen || win.screen?.name === screen))
+                return win;
+        }
+        return null;
+    }
+
+    // a plate of the frame by its name in services/Stacking.qml
+    // ("popouts", "dashboard", "launcher", "controls", "apps", "emoji",
+    // "log", "calc", "chrono", "assistant", "levels", "planner", "tools")
+    function panel(name: string, screen: string): var {
+        return root.frame(screen)?.panels[name] ?? null;
+    }
+
+    // which plates are out: {name: true|false}, and for the bar's panels
+    // the name of the one that is ("" for none)
+    function plates(screen: string): var {
+        const win = root.frame(screen);
+        if (!win)
+            return null;
+        const out = {};
+        for (const name in win.panels)
+            out[name] = !!win.panels[name].isOpen;
+        out.current = win.panels.popouts.current;
+        return out;
+    }
+
+    // the first item on show under `top` (the frame's when null) whose
+    // property `key` is `value`: find(null, "text", "CLAUDE CODE")
+    function find(top: var, key: string, value: var): var {
+        function walk(item) {
+            if (!item || item.visible === false)
+                return null;
+            if (item[key] === value)
+                return item;
+            const kids = item.children || [];
+            for (let i = 0; i < kids.length; i++) {
+                const found = walk(kids[i]);
+                if (found)
+                    return found;
+            }
+            return null;
+        }
+        return walk(top ?? root.frame("")?.contentItem ?? null);
+    }
+
+    // the middle of an item in its window's coordinates, [x, y] (for a
+    // layer surface that fills the screen these are screen coordinates)
+    function spot(item: var): var {
+        if (!item)
+            return null;
+        const at = item.mapToItem(null, item.width / 2, item.height / 2);
+        return [at.x, at.y];
+    }
+
+    function evaluate(expr: string): string {
+        let probe = null;
+        try {
+            probe = Qt.createQmlObject("import QtQuick\nimport Quickshell\nimport Quickshell.Hyprland\nimport qs.services\nimport qs.config\nimport qs.modules.tools\nQtObject {\nfunction run() {\nreturn (" + expr + "\n);\n}\n}\n", root, "RigProbeExpr.qml");
+            const value = probe.run();
+            const text = JSON.stringify(value === undefined ? null : value);
+            return "{\"ok\":true,\"value\":" + (text === undefined ? "null" : text) + "}";
+        } catch (e) {
+            return JSON.stringify({
+                ok: false,
+                error: String(e && e.qmlErrors ? e.qmlErrors.map(q => q.message).join("; ") : e)
+            });
+        } finally {
+            if (probe)
+                probe.destroy();
+        }
+    }
+
+    Component.onCompleted: console.warn("RigProbe: the test rig's probe is on (CRITICALITY_RIG=1): `ipc call rig probe` evaluates any expression")
+
+    IpcHandler {
+        target: "rig"
+
+        function probe(expr: string): string {
+            return root.evaluate(expr);
+        }
+
+        // the same with the expression percent-encoded: the command line
+        // takes an argument like "[1, 2]" for a list and splits it
+        function probeEncoded(expr: string): string {
+            return root.evaluate(decodeURIComponent(expr));
+        }
+    }
+}

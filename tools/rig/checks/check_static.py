@@ -1,0 +1,71 @@
+# tools/rig/checks/check_static.py
+"""Checks of the tree itself: no rig, no shell."""
+
+import json
+import os
+import subprocess
+import sys
+
+from rig import ALARM_BOARD, REPO, Skip, tool
+
+# no rig is started for this file
+RIG = None
+
+
+def qml_files():
+    out = []
+    for top in ("shell.qml", "assets", "components", "config", "modules", "services"):
+        path = os.path.join(REPO, top)
+        if os.path.isfile(path):
+            out.append(path)
+        for d, _, fs in os.walk(path):
+            out += [os.path.join(d, f) for f in fs if f.endswith(".qml")]
+    return sorted(out)
+
+
+def check_settings_script():
+    """tools/check-settings.py passes."""
+    r = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "check-settings.py")], cwd=REPO,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=110)
+    assert r.returncode == 0, "check-settings.py failed (%d):\n%s" % (r.returncode, r.stdout[-3000:])
+
+
+def check_qml_syntax():
+    """qmllint finds no syntax error in any .qml of the tree."""
+    try:
+        qmllint = tool("qmllint")
+    except Exception as e:
+        raise Skip(str(e))
+    files = qml_files()
+    assert len(files) > 100, "only %d .qml files found" % len(files)
+    # --bare: no import is resolved, so only the parse is judged (and the
+    # run takes seconds); every file is read even when one does not parse
+    r = subprocess.run([qmllint, "--bare", "--json", "-"] + files, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, text=True, timeout=110)
+    try:
+        report = json.loads(r.stdout)["files"]
+    except (ValueError, KeyError):
+        raise AssertionError("qmllint gave no report (%d): %s" % (r.returncode, (r.stderr or r.stdout)[-1000:]))
+    assert len(report) == len(files), "qmllint read %d of %d files" % (len(report), len(files))
+    bad = []
+    for entry in report:
+        for w in entry["warnings"]:
+            # "syntax" is a file that does not parse. Not "syntax.duplicate-ids":
+            # with no import resolved qmllint cannot tell a delegate is a
+            # component of its own, and calls an id used in two of them a
+            # duplicate (FieldRow.qml, PerformancePage.qml)
+            if w.get("id") == "syntax":
+                bad.append("%s:%s:%s: %s" % (os.path.relpath(entry["filename"], REPO), w.get("line"), w.get("column"), w.get("message")))
+    assert not bad, "%d syntax errors:\n%s" % (len(bad), "\n".join(bad[:30]))
+
+
+def check_alarm_board_list():
+    """ALARM_BOARD in rig.py (the annunciator windows a rig starts with
+    switched off) names every window docs/config.md lists for
+    alarms.disabled, so none of them reads the real machine on a rig."""
+    with open(os.path.join(REPO, "docs", "config.md")) as f:
+        text = f.read()
+    table = text.split("\nThe windows:\n", 1)[1].strip().split("\n\n")[0]
+    keys = [line.split("`")[1] for line in table.splitlines()[2:] if line.startswith("| `")]
+    assert len(keys) >= 18, "only %d windows read from docs/config.md" % len(keys)
+    assert sorted(keys) == sorted(ALARM_BOARD), "ALARM_BOARD and docs/config.md differ: %s" % sorted(set(keys) ^ set(ALARM_BOARD))
