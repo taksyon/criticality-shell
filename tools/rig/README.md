@@ -223,7 +223,9 @@ The fake Hyprland and the stand-ins:
 - `rig.dispatches(since=0)`: every dispatch the shell sent, a line each.
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`
-  gets a slow reply, a tool request or an error).
+  gets a slow reply, a tool request or an error; `steps`, `agents`,
+  `chain`, `big`, `spawn` and `exit` are longer turns, listed at the top
+  of that file).
 - `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
 - `rig.notify(summary, body, urgency=None)`: a desktop notification on
   the rig's own bus; returns its id.
@@ -352,6 +354,12 @@ user, and must not reach it.
   passed on to the real command; the rest are logged and end there.
   `claude` is `fake_claude.py`. Anything else on PATH is the real
   program.
+- No unit of your user manager. The assistant keeps its `claude` running
+  apart from the shell (`services/assistant-host.py`), in a systemd scope
+  where it finds the user manager's socket in `XDG_RUNTIME_DIR`. A rig's
+  runtime dir is its own and has none, and `systemd-run` is a stand-in
+  that fails, so the host is always started by its own double fork. It
+  keeps the rig's environment, which is how teardown finds it.
 - The pointer and the screenshots are given the rig's own Wayland socket
   by path; they never read the environment.
 - Teardown stops the processes the rig started, then whatever still
@@ -398,3 +406,7 @@ What still reaches the machine:
   with slurp).
 - Sound, the real system bus (battery, network, Bluetooth, drives) and
   anything that needs the network.
+- The assistant's host in a systemd scope: a rig has no user manager, so
+  the checks run the double fork. The script's own checks
+  (`check_assistant_host.check_host_*`) are static and take the same
+  path.

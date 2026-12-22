@@ -64,6 +64,9 @@ RULES = {
     "xdg-open": 0,
     # `uwsm check is-active` must say no
     "uwsm": 1,
+    # no unit of the real user manager, ever: the assistant's host
+    # (services/assistant-host.py) then starts by its own double fork
+    "systemd-run": 1,
     # curl's "could not connect"
     "curl": 7,
     "wget": 4,

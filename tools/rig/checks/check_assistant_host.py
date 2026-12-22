@@ -266,8 +266,9 @@ def check_host_takes_no_hint_from_a_closed_pipe():
 
 @static
 def check_host_stop_ends_claude_and_what_it_started():
-    """`stop` ends claude, a child claude put in another process group, and
-    the host; the relay leaves with 128 + the signal."""
+    """`stop` ends claude, a child claude put in another process group
+    that does not go when asked, and the host; the relay leaves with 128 +
+    the signal."""
     with bench() as b:
         p = b.run("s1", "spawn a child")
         child = int(wait_for(lambda: os.path.exists(os.path.join(b.dir, "claude-child.pid")) and open(os.path.join(b.dir, "claude-child.pid")).read(), 10, "the child"))
@@ -335,18 +336,26 @@ def check_host_exit_status_and_stderr():
 @static
 def check_host_megabyte_line_and_a_client_that_reads_nothing():
     """A line of two megabytes comes through whole, to a relay that reads
-    and past one that never does: claude is not held up by it."""
+    and past clients that never do: claude is not held up by them."""
+    import socket
     with bench() as b:
         deaf = b.run("m1", "big one")
-        # (its stdout is a pipe nobody reads: it fills, and the relay stops)
+        # (its stdout is a pipe nobody reads: it fills, and the relay stops;
+        # and a client that reads nothing at all, whose socket fills with
+        # the host's nudges, one for each of the 600 small lines)
+        wait_for(lambda: os.path.exists(os.path.join(b.jobs_dir, "chat-m1.sock")), 10, "the socket")
+        mute = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        mute.connect(os.path.join(b.jobs_dir, "chat-m1.sock"))
         wait_for(lambda: b.journal("m1").of("O") and json.loads(b.journal("m1").of("O")[-1]).get("type") == "result", 20, "the turn's end")
         reader = b.attach("m1")
         shut(reader)
         records, code = finish(reader)
         assert code == 0
         assert [len(s) for s in records.said()] == [4 + 2 * 1024 * 1024], [len(s) for s in records.said()]
+        assert len([o for o in records.of("O") if '"noise"' in o]) == 600
         assert deaf.poll() is None
         deaf.kill()
+        mute.close()
 
 
 @static
@@ -482,7 +491,7 @@ def strays(rig):
                 cmd = f.read().replace(b"\0", b" ").decode(errors="replace").strip()
         except OSError:
             continue
-        if any(w in cmd for w in ("assistant-host.py", "fake_claude.py", "claude-tee", "sleep 300", "claude-stdin.log")):
+        if any(w in cmd for w in ("assistant-host.py", "fake_claude.py", "claude-tee", "claude-child", "claude-stdin.log")):
             out.append((pid, cmd))
     return out
 
@@ -580,6 +589,23 @@ def check_turn_outlives_a_terminated_shell(rig):
 def check_turn_outlives_a_killed_shell(rig):
     """The same with SIGKILL, which the shell cannot have prepared for."""
     killed_mid_turn(rig, "KILL")
+
+
+def check_relay_killed_is_taken_up_again(rig):
+    """The relay alone killed, the shell still up: the shell starts
+    another on the same job, and the conversation has every row once."""
+    with scene(rig):
+        text = "steps 10 go"
+        send(rig, "chat", text)
+        rig.wait_for(lambda: len(rows(rig, "chat")) >= 5, 10, what="the turn under way")
+        job = meta(rig, "chat")
+        relay = [pid for pid, cmd in strays(rig) if "assistant-host.py run " in cmd and "setpriv" not in cmd]
+        assert len(relay) == 1, strays(rig)
+        os.kill(relay[0], signal.SIGKILL)
+        rig.wait_for(lambda: [pid for pid, cmd in strays(rig) if "assistant-host.py attach " in cmd], 10, what="another relay")
+        rig.wait_for(lambda: not state(rig, "chat")["busy"], 30, what="the turn's end")
+        assert rows(rig, "chat") == steps(10, text), rows(rig, "chat")
+        assert len(rig.claude_calls()) and rigmod.start_time(job["pid"]) is None
 
 
 def check_leave_asked_outlives_the_shell(rig):

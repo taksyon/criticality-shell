@@ -18,8 +18,10 @@ What it answers depends on how the prompt starts:
     chain ...  a two-second reply ("chain 8 ..." eight); then every message that was written to
                its stdin meanwhile is taken up as the real CLI does (said
                back with isReplay, then answered), until stdin is shut
-    big ...    a reply of two megabytes, in one line
-    spawn ...  it starts a `sleep` of its own, in another process group
+    big ...    a reply of two megabytes, in one line, and 600 small lines
+               after it
+    spawn ...  it starts a child of its own, in another process group and
+               deaf to SIGTERM
                (its pid in claude-child.pid beside the copy), then is slow
                ("spawn 30 ..." thirty seconds)
     exit N ... it leaves with status N, and no result
@@ -168,9 +170,14 @@ def main():
         return 0
     elif text.startswith("big"):
         say("big " + "x" * (2 * 1024 * 1024))
+        # (and many small ones after it, each a write of its own)
+        for i in range(600):
+            out({"type": "system", "subtype": "noise", "n": i})
+            time.sleep(0.002)
         result()
     elif text.startswith("spawn"):
-        child = subprocess.Popen(["sleep", "300"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, process_group=0)
+        child = subprocess.Popen([sys.executable, "-I", "-c", "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(300)", "claude-child"],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, process_group=0)
         with open(os.path.join(HERE, "claude-child.pid"), "w") as f:
             f.write(str(child.pid))
         time.sleep(number(text, 4))

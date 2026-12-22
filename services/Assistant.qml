@@ -2443,13 +2443,15 @@ Singleton {
                         Qt.callLater(ch.reattach);
                         return;
                     }
+                    // (not to be had now; the job stays on record, for
+                    // the next shell, or for the next message to end)
                     ch.errors = (ch.errors + "\nthe job's relay keeps going away").slice(-600);
                 }
                 // (a job that had ended before the shell came back)
                 if (ch.replaying)
                     ch.caughtUp();
                 // (a job that is over: its files go once this is kept)
-                if (proc.framed && ch.job) {
+                if (proc.framed && ch.job && (proc.over || proc.ended)) {
                     Qt.callLater(ch.forgetJob, ch.job.id);
                     ch.job = null;
                 }

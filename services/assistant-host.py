@@ -835,11 +835,18 @@ def forget(args):
     d = job_dir()
     if d is None:
         return 0
-    for job in jobs(d):
-        if job["key"] == args.key and job["id"] == args.id and job["state"] != "running":
-            if job["state"] == "dead":
-                end_job(d, job)
-            remove(d, job["key"], job["id"])
+    # (asked for as the relay saw the X: the host may be a moment from
+    # having written the exit status down)
+    end = time.monotonic() + 3.0
+    while True:
+        job = [j for j in jobs(d) if j["key"] == args.key and j["id"] == args.id]
+        if not job or job[0]["state"] != "running" or time.monotonic() > end:
+            break
+        time.sleep(0.05)
+    if job and job[0]["state"] != "running":
+        if job[0]["state"] == "dead":
+            end_job(d, job[0])
+        remove(d, args.key, args.id)
     index(d)
     return 0
 
