@@ -24,6 +24,8 @@ assistant (0700; the files 0600):
 
   <key>-<id>.log    the journal
   <key>-<id>.sock   the host's socket, there while claude runs
+  <key>-<id>.in     the first lines for claude's stdin, from `run` to the
+                    host it starts (gone once the host has them)
   <key>-<id>.json   what the job is: {proto, key, id, pid, start, claude,
                     claudeStart, unit, since, exit}
   jobs              every job there, as `list` last wrote it (the shell
@@ -60,7 +62,8 @@ with. A shell rebuilt while a job runs talks to the old package's host:
 records and socket lines of a kind it does not know are skipped, never an
 error, so more can be added without raising it.
 
-  assistant-host.py run --key K --id J -- command...   start a job, relay it
+  assistant-host.py run --key K --id J [--first N] -- command...
+                                                       start a job, relay it
   assistant-host.py attach --key K --id J [--from N]   relay one that is there
   assistant-host.py stop [--key K] [--id J] [--all] [--forget]
                                                        end jobs: claude, what
@@ -68,6 +71,11 @@ error, so more can be added without raising it.
                                                        and clear their files
   assistant-host.py forget --key K --id J              a finished job's files
   assistant-host.py list                               the jobs, as JSON
+
+With --first N, `run` reads N `I` lines from its stdin before anything
+else and hands them to the host as it starts it: the message a job is
+started on is then with the host from its first moment, whatever happens
+to the relay.
 
 `run` leaves with 125 when no host could be started and `attach` with 124
 when the job is not there, both before the hello. After it, the exit status
@@ -77,6 +85,7 @@ Python's standard library only.
 """
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -186,16 +195,16 @@ def read_meta(path):
         return None
 
 
-def write_file(path, text):
+def write_file(path, data):
     tmp = "%s.%d.tmp" % (path, os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(text)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data if isinstance(data, bytes) else data.encode())
     os.replace(tmp, path)
 
 
 def remove(d, key, jid):
-    for ext in (".sock", ".json", ".log"):
+    for ext in (".sock", ".json", ".log", ".in"):
         try:
             os.unlink(stem(d, key, jid) + ext)
         except OSError:
@@ -232,12 +241,21 @@ def jobs(d):
 
 
 def index(d):
-    """Write the list of jobs where the shell can read it at once."""
-    found = jobs(d)
+    """Write the list of jobs where the shell can read it at once. One
+    writer at a time (a lock on the directory), so that the list written
+    last is also the one looked up last."""
     try:
+        lock = os.open(d, os.O_RDONLY)
+    except OSError:
+        return jobs(d)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        found = jobs(d)
         write_file(os.path.join(d, "jobs"), json.dumps(found) + "\n")
     except OSError:
-        pass
+        found = jobs(d)
+    finally:
+        os.close(lock)
     return found
 
 
@@ -432,6 +450,16 @@ class Host:
             self.sel.register(pipe.fileno(), selectors.EVENT_READ, "out")
         self.sel.register(listener, selectors.EVENT_READ, "listen")
         self.sel.register(wake_r, selectors.EVENT_READ, "wake")
+        # what `run` was given to start claude on
+        try:
+            with open(self.stem + ".in", "rb") as f:
+                first = f.read()
+            os.unlink(self.stem + ".in")
+            for line in first.split(b"\n"):
+                if line:
+                    self.to_claude(line)
+        except OSError:
+            pass
         self.meta()
 
         code = None
@@ -770,10 +798,21 @@ def relay(args):
     if args.cmd == "run":
         os.umask(0o077)
         try:
+            first = []
+            while len(first) < args.first:
+                line = sys.stdin.buffer.readline()
+                if not line:
+                    # (the shell went before it had said what to start on)
+                    return NO_HOST
+                if line.startswith(b"I "):
+                    first.append(line[2:].rstrip(b"\n") + b"\n")
             sweep(d, args.key, args.id)
+            if first:
+                write_file(stem(d, args.key, args.id) + ".in", b"".join(first))
             sock = start_host(d, args.key, args.id, args.command)
         except Exception as e:
             sys.stderr.write("assistant-host: no host: %s\n" % e)
+            remove(d, args.key, args.id)
             return NO_HOST
         index(d)
     else:
@@ -861,6 +900,8 @@ def main():
             s.add_argument("--id", required=True)
         if name in ("run", "attach"):
             s.add_argument("--from", dest="start", type=int, default=0)
+        if name == "run":
+            s.add_argument("--first", type=int, default=0)
         if name == "host":
             s.add_argument("--unit", default="")
         if name in ("run", "host"):

@@ -2500,6 +2500,16 @@ What does not come back:
 - Where the host is a daemon and not a scope (no user manager) and the
   shell runs in a systemd unit, a restart of that unit stops the host with
   everything else in it.
+- **A turn begun as the shell's child**: by a shell from before this, or
+  with `assistant.detached` off. So the restart that first brings this
+  in still ends the turn under way.
+- Leave that was being asked is not notified a second time, and the
+  click on its old notification does nothing more: the frame and the bay
+  still show that Claude is asking.
+
+The journal is in memory (`$XDG_RUNTIME_DIR` is a tmpfs): a very long job
+with a great deal of output takes that much of it until the shell has
+read the job to its end.
 
 STOP on the plate, and a new conversation, end the job for good: Claude,
 what it started in its own session, and the host. Claude leaving by

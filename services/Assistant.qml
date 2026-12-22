@@ -117,11 +117,14 @@ Singleton {
     // The jobs there are, a line each, for `ipc call assistant jobs`: the
     // ones of this shell's conversations, and any other left running.
     function jobs(): string {
+        // (a reader for each call: one that has read the file before
+        // answers with what it read then)
         let all = [];
+        const file = jobsReader.createObject(root);
         try {
-            jobsFile.reload();
-            all = JSON.parse(jobsFile.text());
+            all = JSON.parse(file.text());
         } catch (err) {}
+        file.destroy();
         // (the list is the script's, as it last wrote it: asked for anew)
         Quickshell.execDetached(host.concat(["list"]));
         const lines = [];
@@ -146,12 +149,14 @@ Singleton {
         return "stopping";
     }
 
-    FileView {
-        id: jobsFile
+    Component {
+        id: jobsReader
 
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/assistant/jobs"
-        blockLoading: true
-        printErrors: false
+        FileView {
+            path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/assistant/jobs"
+            blockLoading: true
+            printErrors: false
+        }
     }
 
     // the clipboard held words, not a picture or files: paste them as usual
@@ -1629,7 +1634,7 @@ Singleton {
                 seen: 0,
                 asked: []
             };
-            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--"], proc.direct) : proc.direct);
+            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length), "--"], proc.direct) : proc.direct);
             root.save();
         }
 

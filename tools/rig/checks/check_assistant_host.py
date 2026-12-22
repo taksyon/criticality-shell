@@ -89,9 +89,9 @@ class Bench:
         self.procs.append(p)
         return p
 
-    def run(self, jid, text, key="chat", start=0):
+    def run(self, jid, text, key="chat", start=0, first=1):
         """A new job with that prompt, and the relay on it."""
-        p = self.script("run", "--key", key, "--id", jid, "--from", str(start), "--", sys.executable, "-I", self.fake)
+        p = self.script("run", "--key", key, "--id", jid, "--from", str(start), "--first", str(first), "--", sys.executable, "-I", self.fake)
         p.stdin.write(("I " + message(text) + "\n").encode())
         p.stdin.flush()
         return p
@@ -192,6 +192,30 @@ def check_host_streams_a_turn():
         assert not os.path.exists(os.path.join(b.jobs_dir, "chat-a1.sock"))
         b.call("forget", "--key", "chat", "--id", "a1")
         assert b.jobs() == [] and os.listdir(b.jobs_dir) == ["jobs"], os.listdir(b.jobs_dir)
+
+
+@static
+def check_host_has_the_first_message_from_its_start():
+    """With --first the message is the host's before the relay does
+    anything else: the relay killed the moment the job is there, claude
+    still has its prompt. A relay whose stdin ends before the message
+    starts no job."""
+    with bench() as b:
+        p = b.run("f1", "steps 2 go")
+        wait_for(lambda: os.path.exists(os.path.join(b.jobs_dir, "chat-f1.json")), 10, "the job")
+        p.kill()
+        assert [json.loads(i)["uuid"] for i in b.journal("f1").of("I")] == ["u-1"], b.journal("f1")
+        assert not os.path.exists(os.path.join(b.jobs_dir, "chat-f1.in"))
+        wait_for(lambda: b.journal("f1").said()[-1:] == ["All steps done: steps 2 go"], 10, "the reply")
+        b.call("stop", "--all", "--forget")
+        none = b.script("run", "--key", "chat", "--id", "f2", "--first", "1", "--", sys.executable, "-I", b.fake, stdin=subprocess.DEVNULL)
+        out, _ = none.communicate(timeout=10)
+        assert none.returncode == 125 and out == b"" and b.jobs() == [], (none.returncode, out, b.jobs())
+        # (as the shell does it without --first: the message after the start)
+        late = b.run("f3", "hello", first=0)
+        shut(late)
+        records, code = finish(late)
+        assert code == 0 and records.said()[0].startswith("Reply to **hello**")
 
 
 @static
@@ -686,6 +710,8 @@ def check_reply_finished_while_the_shell_was_down(rig):
         rig.wait_for(lambda: meta(rig, "chat"), 10, what="the job")
         job = meta(rig, "chat")
         rig.stop_shell("KILL")
+        # (killed the moment the job was there: the message was the host's already)
+        assert len(journal(rig, "chat").of("I")) == 1, journal(rig, "chat")
         rig.wait_for(lambda: [o for o in journal(rig, "chat").of("O") if '"result"' in o], 20, what="the turn's end in the journal")
         # claude waits on, its stdin held open by the host
         time.sleep(0.5)
@@ -786,7 +812,7 @@ def check_jobs_listed_and_stopped_over_ipc(rig):
     """`assistant jobs` names this shell's job and a stray one; `assistant
     stopJob` ends the one named, or all."""
     with scene(rig):
-        assert rig.ipc("assistant", "jobs").strip() == "no jobs"
+        assert rig.ipc("assistant", "jobs").strip() == "no jobs", rig.ipc("assistant", "jobs")
         send(rig, "code", "ask and wait")
         rig.wait_probe("Assistant.code.ask?.id ?? ''", "r1", 15)
         own = meta(rig, "code")
@@ -857,6 +883,7 @@ def check_no_host_falls_back_to_a_child(rig):
     with scene(rig):
         d = jobs_dir(rig)
         shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(os.path.dirname(d), exist_ok=True)
         with open(d, "w") as f:
             f.write("in the way\n")
         try:
