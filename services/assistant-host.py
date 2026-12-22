@@ -502,11 +502,15 @@ class Host:
         for fd in list(self.out):
             self.read_claude(fd, last=True)
         if self.stopping:
-            # stopped: nothing it started in its session is left behind
+            # stopped: nothing it started in its session is left behind.
+            # (claude is gone; while one of its session is left its number
+            # is nobody else's, and a process of that number would be
+            # another's, come since the last one went)
             end = self.kill_at or time.monotonic()
-            while time.monotonic() < end and session_pids(self.proc.pid):
+            while time.monotonic() < end and session_pids(self.proc.pid) and start_time(self.proc.pid) is None:
                 time.sleep(0.05)
-            kill_session(self.proc.pid, signal.SIGKILL)
+            if start_time(self.proc.pid) is None:
+                kill_session(self.proc.pid, signal.SIGKILL)
         self.record(b"X", str(code).encode())
         self.meta(code)
         # the socket goes first: a relay that sees it shut reads the
