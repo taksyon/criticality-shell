@@ -16,7 +16,8 @@ import qs.config
 //                                "text": "fixed the dongle" } ] },
 //     "orders": [ { "id": "…", "title": "Replace the fan",
 //                   "description": "the bearing is gone",
-//                   "priority": "high", "open": true,
+//                   "priority": "high", "estimate": "2 h",
+//                   "open": true,
 //                   "created": 1797600000000, "closed": 0,
 //                   "shots": [ "shot-20261221-183000-4242.png" ] } ] }
 //
@@ -29,8 +30,10 @@ import qs.config
 //
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
-// An order has a title and, if it needs one, a description under it; both
-// and its priority can be changed while it hangs (the card's EDIT key).
+// An order has a title and, if it needs one, a description under it, and
+// may say how long it should take to do (its estimate, free text such as
+// "2 h" or "half a day"); all of them and its priority can be changed while
+// it hangs (the card's EDIT key).
 //
 // Beside the dated log there is a page of free-form notes, kept as plain
 // text in $XDG_STATE_HOME/criticality/shiftlog-notes.txt (any editor can
@@ -68,6 +71,9 @@ import qs.config
 //   crit-shell ipc call shiftlog retitle <which> <title>
 //   crit-shell ipc call shiftlog describe <which> <text>
 //                                              its description ("" for none)
+//   crit-shell ipc call shiftlog estimate <which> <time>
+//                                              how long it should take
+//                                              ("2 h"; "" for none)
 //   crit-shell ipc call shiftlog scrap <which> an open order gone for good
 //                                              (one hung by mistake)
 //   crit-shell ipc call shiftlog notes         the window, on the notes page
@@ -92,7 +98,8 @@ Singleton {
 
     // { "2026-12-18": [ { id, at, text } ] }
     property var log: ({})
-    // [ { id, title, description, priority, open, created, closed, shots } ]
+    // [ { id, title, description, priority, estimate, open, created, closed,
+    //     shots } ]
     property var orders: []
     property bool loaded: false
     // notes and orders made before the file was read, put in after it is
@@ -259,6 +266,7 @@ Singleton {
             title: t,
             description: String(description ?? "").trim(),
             priority: priorities.some(x => x.key === p) ? p : "normal",
+            estimate: "",
             open: true,
             created: Date.now(),
             closed: 0,
@@ -276,9 +284,12 @@ Singleton {
         orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes));
         save();
     }
+    // the longest estimate kept ("2 h", "half a day")
+    readonly property int estimateLength: 24
+
     // What an order's card can have changed: its title (an empty one is
-    // not taken), its description, its priority. `changes` holds those of
-    // the three that change. False when there is no such order or nothing
+    // not taken), its description, its priority, its estimate. `changes`
+    // holds those of the four that change. False when there is no such order or nothing
     // in it was different.
     function amend(id: string, changes: var): bool {
         const o = orders.find(x => x.id === id);
@@ -291,6 +302,11 @@ Singleton {
             next.description = changes.description.trim();
         if (priorities.some(x => x.key === changes?.priority) && changes.priority !== o.priority)
             next.priority = changes.priority;
+        if (typeof changes?.estimate === "string") {
+            const e = changes.estimate.replace(/\s+/g, " ").trim().slice(0, estimateLength);
+            if (e !== (o.estimate ?? ""))
+                next.estimate = e;
+        }
         if (Object.keys(next).length === 0)
             return false;
         changeOrder(id, next);
@@ -568,6 +584,7 @@ Singleton {
                     title: o.title,
                     description: typeof o.description === "string" ? o.description : "",
                     priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
+                    estimate: typeof o.estimate === "string" ? o.estimate.slice(0, estimateLength) : "",
                     open: o.open !== false,
                     created: Number(o.created) || 0,
                     closed: Number(o.closed) || 0,
@@ -796,6 +813,18 @@ Singleton {
                 description: text ?? ""
             });
             return ((text ?? "").trim() === "" ? "description taken off: " : "described: ") + found.order.title;
+        }
+        function estimate(which: string, time: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.amend(found.order.id, {
+                estimate: time ?? ""
+            });
+            const t = (time ?? "").trim();
+            return (t === "" ? "estimate taken off: " : "estimate " + t.slice(0, root.estimateLength) + ": ") + found.order.title;
         }
         function scrap(which: string): string {
             if (!root.loaded)

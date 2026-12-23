@@ -103,11 +103,13 @@ Item {
     property string draftTitle: ""
     property string draftText: ""
     property string draftPriority: "normal"
+    property string draftEstimate: ""
 
     function beginOrder(o: var): void {
         draftTitle = o.title;
         draftText = o.description ?? "";
         draftPriority = o.priority;
+        draftEstimate = o.estimate ?? "";
         changing = o.id;
         Sounds.play("tick");
     }
@@ -117,7 +119,8 @@ Item {
         if (save && id !== "" && ShiftLog.amend(id, {
             title: draftTitle,
             description: draftText,
-            priority: draftPriority
+            priority: draftPriority,
+            estimate: draftEstimate
         }))
             Sounds.play("key-up");
         order.forceActiveFocus();
@@ -1084,6 +1087,33 @@ Item {
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                 }
+                // how long it should take, if it says (a click opens the
+                // card to change it)
+                Row {
+                    objectName: "cardEstimate"
+                    visible: (card.modelData.estimate ?? "") !== ""
+                    spacing: Tokens.t(4)
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "timer"
+                        size: Tokens.ti(12)
+                        color: card.tone
+                    }
+                    Txt {
+                        text: "TO COMPLETE " + (card.modelData.estimate ?? "").toUpperCase()
+                        label: true
+                        color: card.tone
+                        font.pixelSize: Tokens.font.tiny
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: card.modelData.open
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: win.beginOrder(card.modelData)
+                        }
+                    }
+                }
                 Item {
                     objectName: "cardId"
                     width: idTag.implicitWidth
@@ -1240,7 +1270,7 @@ Item {
                     onTextChanged: if (card.changing)
                         win.draftText = text
                     Keys.onEscapePressed: win.endOrder(false)
-                    Keys.onTabPressed: titleIn.forceActiveFocus()
+                    Keys.onTabPressed: estimateIn.forceActiveFocus()
                     Keys.onPressed: event => {
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
                             win.endOrder(true);
@@ -1259,6 +1289,21 @@ Item {
                     font.pixelSize: Tokens.font.small
                     font.italic: true
                 }
+            }
+            // how long it should take: free text, kept short
+            SetField {
+                id: estimateIn
+
+                objectName: "cardEstimateField"
+                width: parent.width
+                scratch: true
+                hint: "Time to complete (2 h, 30 min, half a day)"
+                maximumLength: ShiftLog.estimateLength
+                Component.onCompleted: text = card.changing ? win.draftEstimate : ""
+                onTextEdited: win.draftEstimate = text
+                onAccepted: win.endOrder(true)
+                Keys.onEscapePressed: win.endOrder(false)
+                Keys.onTabPressed: titleIn.forceActiveFocus()
             }
             Flow {
                 width: parent.width

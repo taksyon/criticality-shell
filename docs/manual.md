@@ -1545,13 +1545,17 @@ ringing.
   them, Enter there starts a new line and Ctrl+Enter hangs the order.
   With no title nothing is hung, and what was written waits. The pencil key on a hanging card (or a click on its title) opens the
   card: change the title, write the description (several lines if you
-  like), pick another priority, then **SAVE** (Enter in the title,
+  like), say how long it should take in the **time to complete** line
+  (free text such as `2 h`, `30 min` or `half a day`; empty for none),
+  pick another priority, then **SAVE** (Enter in the title or the time,
   Ctrl+Enter in the description); **CANCEL** or Escape leaves the card as
-  it was. Tab goes between the two fields. A hanging card also has a small
+  it was. Tab goes round the three fields. A card with a time shows it
+  beside when it was hung (TO COMPLETE 2 H), in its priority's colour. A hanging card also has a small
   **SCRAP** key, held like the one on a cleared card, for an order hung
   by mistake: it is gone for good, pictures and all. From a terminal:
   `shiftlog retitle <which> <title>`, `shiftlog describe <which> <text>`
-  (`""` takes the description off), `shiftlog priority <which> low |
+  (`""` takes the description off), `shiftlog estimate <which> <time>`
+  (`""` takes the time off), `shiftlog priority <which> low |
   routine | priority | urgent` and `shiftlog scrap <which>`, the order
   named as for `clear`.
 

@@ -253,6 +253,10 @@ COMMANDS
     shiftlog describe <which> <text>
                                 an open order's title, and its description
                                 ("" takes it off)
+    shiftlog estimate <which> <time>
+                                how long an open order should take, as
+                                free text ("2 h", "half a day"; "" takes
+                                it off), shown on its card
     shiftlog priority <which> <level>
                                 low, routine, priority or urgent
     shiftlog scrap <which>      an open order gone for good

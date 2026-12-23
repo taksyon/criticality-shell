@@ -173,6 +173,45 @@ def check_order_edit(rig):
         _shut(rig)
 
 
+def check_order_estimate(rig):
+    """A card's time to complete: typed in the opened card (Tab after the
+    description), saved with Enter, shown on the card, kept in the file,
+    set and taken off over IPC, and cut to its longest."""
+    _fresh(rig, [{"title": "Replace the fan"}])
+    mark = rig.mark()
+    try:
+        win = _open(rig)
+        rig.click(*_at(rig, win, "cardEdit"))
+        rig.wait_probe(PANE + ".changing", "o0")
+        rig.settle(0.3)
+        rig.key("Tab")
+        rig.settle(0.3)
+        rig.key("Tab")
+        rig.settle(0.3)
+        rig.type("2 h")
+        rig.wait_probe(PANE + ".draftEstimate", "2 h")
+        rig.key("Return")
+        rig.wait_probe(PANE + ".changing", "")
+        rig.wait_probe("ShiftLog.orders[0].estimate", "2 h")
+        assert rig.spot("text", "TO COMPLETE 2 H", top=PANE) is not None
+        on_disk = rig.wait_for(lambda: [o.get("estimate") for o in (rig.read_state("shiftlog.json") or {}).get("orders", [])] == ["2 h"], 5, what="the estimate in the file")
+        assert on_disk
+        # the title and description were left as they were
+        assert _orders(rig)[0]["title"] == "Replace the fan", _orders(rig)
+        # over IPC: set, cut to its longest, taken off
+        assert rig.ipc("shiftlog", "estimate", "o0", "half a day") == "estimate half a day: Replace the fan"
+        rig.wait_probe("ShiftLog.orders[0].estimate", "half a day")
+        rig.ipc("shiftlog", "estimate", "o0", "x" * 40)
+        rig.wait_probe("ShiftLog.orders[0].estimate.length", rig.probe("ShiftLog.estimateLength"))
+        assert rig.ipc("shiftlog", "estimate", "o0", "") == "estimate taken off: Replace the fan"
+        rig.wait_probe("ShiftLog.orders[0].estimate", "")
+        rig.settle(0.3)
+        assert rig.spot("objectName", "cardEstimate", top=PANE) is None
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 def check_order_keys_take_their_whole_face(rig):
     """An open card's SAVE and CANCEL take a click anywhere on them, not
     only in the middle: the card's other keys, put out of sight while it is
