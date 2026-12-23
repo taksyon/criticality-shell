@@ -3,7 +3,7 @@
 # a picture that is right and fails one with the fault it is there to find
 # (a soft border row, a hollow shadow, a shadow under the window, a corner
 # rounded the wrong way; for the SCRAM close a 0.92 dark box, opaque
-# corners, a border ring left). No VM, no compositor:
+# corners, a border ring left, a magenta backdrop, a glow off centre). No VM, no compositor:
 #   python3 pix_selftest.py [DIR]     (Pillow and numpy; DIR: keep the pictures)
 # Exit status 1 if a check misjudges. shapes-test.py runs the same cases
 # first thing inside the VM run.
@@ -498,8 +498,10 @@ def case_scram_phases():
 def case_scram_backdrop():
     """backdrop_px: the band with red and teal fringes and the warm glow has
     no magenta and no dark px; a 0.92 magenta backdrop and a 0.92 dark box
-    round the band are found; the window's own picture over a green border
-    is magenta against B0 alone but not against B0 and W0."""
+    round the band are found, and a 0.4 magenta one over the window behind;
+    the window's own dark picture over a green border behind, its blue
+    shadow burning violet in the fold and its green border moved are not
+    magenta (against B0 alone, and against B0 and W0)."""
     sc = _scram_scene()
     B0 = _img(sc["b0"])
     a = _sc_collapse(sc)
@@ -513,18 +515,126 @@ def case_scram_backdrop():
         q = pix.backdrop_px(_img(_sc_fault(sc, a, fault, keep_band=6)), B0, reg, ref2=_img(sc["w0"]))
         ok = ok and q[key] > 1000
         out.append((fault, "caught" if q[key] > 1000 else "MISSED", q["magenta"], q["dark"]))
-    # the window's own dark picture over a green border behind is magenta
-    # to B0 alone (red and blue up, green down), not to B0 and W0
+    light = sc["b0"].copy()
+    light[100:600, 450:800] = light[100:600, 450:800] * 0.6 + 0.4 * np.array((255, 0, 255), float)
+    q = pix.backdrop_px(_img(light), B0, reg, ref2=_img(sc["w0"]))
+    ok = ok and q["magenta"] > 1000
+    out.append(("0.4 magenta over the window behind", "caught" if q["magenta"] > 1000 else "MISSED", q["magenta"]))
+    # the window's own px where B0 and W0 both differ: its dark picture over
+    # a green border behind (red and blue up, green down, to B0 alone), its
+    # blue shadow burnt violet over the window behind, its border moved
     b1 = sc["b0"].copy()
     b1[100:600, 445:450] = GREEN
     w1 = sc["w0"].copy()
     w1[195:461, 445:450] = sc["w0"][195:461, 445:450]
-    alone = pix.backdrop_px(_img(w1), _img(b1), reg)
-    both = pix.backdrop_px(_img(w1), _img(b1), reg, ref2=_img(w1))
-    good = alone["magenta"] > 0 and both["magenta"] == 0
-    ok = ok and good
-    out.append(("W0 over a green border", "B0 alone", alone["magenta"], "B0 and W0", both["magenta"], "ok" if good else "WRONG"))
+    s1 = w1.copy()
+    s1[470:480, 460:600] = (84, 69, 232)
+    s1[300:310, 300:310] = (17, 227, 17)
+    for name, img in (("W0 over a green border", w1), ("its shadow burnt violet, a border moved", s1)):
+        alone = pix.backdrop_px(_img(img), _img(b1), reg)
+        both = pix.backdrop_px(_img(img), _img(b1), reg, ref2=_img(sc["w0"]))
+        good = alone["magenta"] == 0 and both["magenta"] == 0
+        ok = ok and good
+        out.append((name, "B0 alone", alone["magenta"], "B0 and W0", both["magenta"], "ok" if good else "WRONG"))
     return ok, f"{out}", None
+
+
+def case_scram_mix():
+    """darker_px: W0, B0, W0's shadow drawn lighter and its blue clamped
+    (one channel off) are no fault; a 0.92 dark box and opaque corners are.
+    frame_only: a frame round nothing (W0's border and shadow, the content
+    B0) matches it, W0 and a dark box do not."""
+    sc = _scram_scene()
+    B0, W0 = _img(sc["b0"]), _img(sc["w0"])
+    reg = pix.drawn_box(B0, W0)
+    reg = (reg[0] - 8, reg[1] - 8, reg[2] + 8, reg[3] + 8)
+    shadow = (sc["corners"] | (sc["Y"] > 461))[..., None]
+    lighter = sc["b0"] + 0.4 * (sc["w0"] - sc["b0"])
+    clamped = sc["w0"].copy()
+    clamped[..., 2] = sc["b0"][..., 2] + 0.3 * (sc["w0"][..., 2] - sc["b0"][..., 2])
+    out, ok = [], True
+    for name, a, want in (("W0", sc["w0"], 0), ("B0", sc["b0"], 0), ("the shadow lighter", np.where(shadow, lighter, sc["w0"]), 0),
+                          ("the shadow's blue clamped", np.where(shadow, clamped, sc["w0"]), 0),
+                          ("dark-box", _sc_fault(sc, sc["w0"], "dark-box"), 1), ("opaque-corners", _sc_fault(sc, sc["w0"], "opaque-corners"), 1)):
+        r = pix.darker_px(_img(a), B0, W0, reg)
+        good = (r["n"] == 0) if not want else (r["n"] > 50)
+        ok = ok and good
+        out.append((name, r["n"], "ok" if good else "WRONG"))
+    # (a ring left is W0's own ring, a mix there: .collapse finds it)
+    frame = np.where((np.abs(sc["w0"] - np.array(SC_WIN, float)).max(axis=2) <= 3)[..., None], sc["b0"], sc["w0"])
+    F, keep, cm = pix.frame_only(B0, W0, reg, SC_WIN)
+    for name, a, want in (("frame round nothing", frame, True), ("W0", sc["w0"], False), ("dark-box", _sc_fault(sc, frame, "dark-box"), False)):
+        r = pix.same_as(_img(a), F, reg, mask=keep)
+        good = (r["n"] <= 40) == want
+        ok = ok and good
+        out.append(("frame_only", name, r["n"], "ok" if good else "WRONG"))
+    return ok, f"{out}", _img(frame)
+
+
+def case_scram_trace():
+    """band_of bridges the trace laid over the middle of the band (one band,
+    not two halves); judge_collapse takes a frame round nothing folded to a
+    third as hollow and fails the ring left full height; no band at all
+    (the picture all under the trace) passes with nothing outside; and the
+    glow's centre is where the dot is over a background half grey, half the
+    window behind (warm_centre by the glow's strength, not red's rise);
+    judge_dot before the end passes a trace still wide, after it fails it."""
+    sc = _scram_scene()
+    B0, W0 = _img(sc["b0"]), _img(sc["w0"])
+    reg = pix.drawn_box(B0, W0)
+    reg = (reg[0] - 8, reg[1] - 8, reg[2] + 8, reg[3] + 8)
+    ww = sc["wb"][2] - sc["wb"][0]
+    cx, cy = sc["centre"]
+    out, ok = [], True
+    # a band 40 px tall parted by a 6 px trace
+    a = sc["b0"].copy()
+    inx = (sc["X"] > sc["wb"][0]) & (sc["X"] < sc["wb"][2])
+    a[inx & (np.abs(sc["Y"] - cy) <= 20)] = (163, 135, 93)
+    a = _glow(a, np.where(inx & (np.abs(sc["Y"] - cy) <= 3), 1.0, 0.0))
+    fr = pix.scram_frame(_img(a), B0, reg)
+    good, d = pix.judge_collapse(fr, ww, (cy, cy), (34, 46))
+    ok = ok and good
+    out.append(("band parted by the trace", "ok" if good else "WRONG", d))
+    # a frame folded to a third about the centre, and the ring left
+    Y3 = cy + (sc["Y"] - cy) * 3
+    ring3 = np.zeros_like(sc["ring"])
+    yi = np.clip(np.rint(Y3 - 0.5).astype(int), 0, sc["ring"].shape[0] - 1)
+    ring3 = sc["ring"][yi, np.arange(sc["ring"].shape[1])[None, :].repeat(sc["ring"].shape[0], 0)] & (np.abs(Y3 - cy) < 200)
+    f3 = sc["b0"].copy()
+    f3[ring3] = GREEN
+    fr = pix.scram_frame(_img(f3), B0, reg)
+    h3 = (sc["wb"][3] - sc["wb"][1]) / 3
+    good, d = pix.judge_collapse(fr, ww, (cy, cy), (h3 - 6, h3 + 6), hollow=True)
+    ok = ok and good
+    out.append(("a frame folded to a third, hollow", "ok" if good else "WRONG", d))
+    fr = pix.scram_frame(_img(_sc_fault(sc, sc["b0"], "ring-left")), B0, reg)
+    bad, d = pix.judge_collapse(fr, ww, (cy, cy), (h3 - 6, h3 + 6), hollow=True)
+    ok = ok and not bad
+    out.append(("the ring left full height, hollow", "caught" if not bad else "MISSED", d["why"]))
+    # no band: the trace alone
+    a = _glow(sc["b0"].copy(), np.where(inx, np.exp(-np.abs(sc["Y"] - cy) / 3), 0.0))
+    fr = pix.scram_frame(_img(a), B0, reg)
+    good, d = pix.judge_collapse(fr, ww, (cy, cy), (0, 12))
+    ok = ok and good
+    out.append(("the trace alone", "ok" if good else "WRONG", d))
+    # the dot on the edge of the window behind (x 450)
+    at = (450.0, cy)
+    sc2 = dict(sc, centre=at)
+    c = pix.warm_centre(pix.scram_frame(_img(_sc_dot(sc2)), B0, reg))
+    good = c is not None and abs(c[0] - at[0]) <= 1.0 and abs(c[1] - at[1]) <= 1.0
+    ok = ok and good
+    out.append(("warm_centre half over the window behind", c, "ok" if good else "WRONG"))
+    # a trace 200 px wide, 2 tall, with its glow
+    r = np.hypot(np.maximum(np.abs(sc["X"] - cx) - 100, 0), sc["Y"] - cy)
+    a = _glow(sc["b0"].copy(), np.clip(np.exp(-r / 8), 0, 1))
+    a[(np.abs(sc["X"] - cx) < 100) & (np.abs(sc["Y"] - cy) < 1)] = (196, 152, 89)
+    fr = pix.scram_frame(_img(a), B0, reg)
+    g1, d1 = pix.judge_dot(fr, sc["centre"], late=False)
+    g2, d2 = pix.judge_dot(fr, sc["centre"], late=True)
+    good = g1 and not g2
+    ok = ok and good
+    out.append(("judge_dot: a trace 200 px wide, before / after the end", d1["why"], d2["why"], "ok" if good else "WRONG"))
+    return ok, f"{out}", _img(f3)
 
 
 def case_scram_plate():
@@ -558,7 +668,8 @@ def case_scram_plate():
 
 CASES = (("outline", case_outline), ("borders-exact", case_borders), ("shadow-of-shape", case_shadow), ("shadow-colour", case_shadow_colour), ("shadow-vs-hyprland", case_shadow_vs_hyprland),
          ("round-corners", case_round_corners), ("sdf", case_sdf), ("scram-warm", case_scram_warm), ("scram-burst", case_scram_burst),
-         ("scram-collapse", case_scram_collapse), ("scram-phases", case_scram_phases), ("scram-backdrop", case_scram_backdrop), ("scram-plate", case_scram_plate))
+         ("scram-collapse", case_scram_collapse), ("scram-phases", case_scram_phases), ("scram-backdrop", case_scram_backdrop), ("scram-plate", case_scram_plate),
+         ("scram-mix", case_scram_mix), ("scram-trace", case_scram_trace))
 
 
 def run(save_dir=None):

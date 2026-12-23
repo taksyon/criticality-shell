@@ -49,6 +49,7 @@ SC_SHELL = "-e sh -c 'printf \"\\033[?25l\"; exec sleep 100000'"
 SC_CLOSING = (260, 180, 500, 320)
 SC_BEHIND_BOX = (520, 120, 460, 480)
 SC_STRAY = 40  # px of a shot allowed off W0 (rounding at an edge), of some 500000
+SC_MAGENTA_STRAY = 16  # px of a shot that may look magenta (see sc_analyse)
 SC_KNOBS = ("enabled", "duration", "fade", "hold", "close_at", "intensity", "static", "split", "shear", "collapse", "collapse_at", "caption", "caption_at",
             "caption_blink", "plate_alpha", "col.backdrop")
 
@@ -189,7 +190,11 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
     plugin of after the fact, where the window's picture may already be
     empty (a client that takes its buffer away before it goes, as foot
     does): the burst may then be B0, nothing, instead of W0."""
-    pic_seen = {"W0": 0, "B0": 0, "neither": 0}
+    pic_seen = {"W0": 0, "B0": 0, "frame": 0, "neither": 0}
+    hollow_seen = [0, 0]  # burst shots with the content gone, of all
+    hollow_last = False  # the last of them so
+    calm_ref = None  # the last calm shot before the caption lights
+    fo, fo_keep, fo_content = pix.frame_only(b0, w0, g["reg"], (0x30, 0x30, 0x30)) if empty_ok else (None, None, None)
     ca = float(SC["def"]["collapse_at"])
     cap_at = float(SC["def"]["caption_at"])
     reg, win, centre = g["reg"], g["win"], g["centre"]
@@ -210,34 +215,47 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
         ph = pix.scram_phase(fr, dh, ww)
         seq.append((nm, ph, None if lo is None else round(lo / D, 3), None if hi is None else round(hi / D, 3)))
         res["outside"].append((nm, fr["outside"] == 0, f"{fr['outside']} px outside the window as drawn differ from B0"))
-        # col.backdrop is magenta in every case
+        # col.backdrop is magenta in every case; a few px at an edge may
+        # look it (the picture's own blue shadow burnt, a split fringe over
+        # it), a backdrop is the whole box
         m = pix.backdrop_px(img, b0, reg, ref2=w0)
-        res["magenta"].append((nm, m["magenta"] == 0, f"{m['magenta']} px toward col.backdrop (magenta) {m['examples'][:3]}"))
+        res["magenta"].append((nm, m["magenta"] <= SC_MAGENTA_STRAY, f"{m['magenta']} px toward col.backdrop (magenta) {m['examples'][:3]}"))
         if hi is not None and hi / D < ca - 0.01 and exact:
             if plate and lo / D > cap_at + 0.01:
-                p = pix.plate_of(img, w0, reg, win)
-                res["plate"].append((nm, pix.plate_ok(p), f"plate {p}"))
+                # against the last calm shot before it, so that only the
+                # plate differs (a picture that is not W0 is .burst's)
+                p = pix.plate_of(img, calm_ref or w0, reg, win)
+                res["plate"].append((nm, pix.plate_ok(p), f"plate {p}" + ("" if calm_ref else " (against W0)")))
             elif plate and hi / D >= cap_at - 0.01:
                 pass  # it may be lighting up
             else:
+                calm_ref = img
                 r = pix.same_as(img, w0, reg)
                 ok = r["n"] <= SC_STRAY
-                if not ok and empty_ok:
-                    rb = pix.same_as(img, b0, reg)
-                    ok = rb["n"] <= SC_STRAY
-                    pic_seen["B0" if ok else "neither"] += 1
-                else:
-                    pic_seen["W0" if ok else "neither"] += 1
-                res["burst"].append((nm, ok, f"{r['n']} px differ from W0, in {r['box']}: {r['examples'][:4]}" + ("" if not empty_ok or ok else f"; and {rb['n']} from B0")))
+                if empty_ok:
+                    # the picture as it was (W0), none (B0), or the frame
+                    # round nothing: the border and shadow, the content gone
+                    kind = "W0" if ok else None
+                    if not ok:
+                        rb = pix.same_as(img, b0, reg)
+                        rf = pix.same_as(img, fo, reg, mask=fo_keep)
+                        kind = "B0" if rb["n"] <= SC_STRAY else "frame" if rf["n"] <= SC_STRAY else None
+                    ok = kind is not None
+                    pic_seen[kind or "neither"] += 1
+                    rh = pix.same_as(img, b0, reg, mask=fo_content)
+                    hollow_last = rh["n"] <= max(SC_STRAY, 0.002 * rh["of"])
+                    hollow_seen[0] += hollow_last
+                    hollow_seen[1] += 1
+                res["burst"].append((nm, ok, f"{r['n']} px differ from W0, in {r['box']}: {r['examples'][:4]}" + ("" if not empty_ok or ok else f"; {rb['n']} from B0; {rf['n']} from the frame round nothing")))
                 cs = 18
                 cm = np.zeros((reg[3] - reg[1], reg[2] - reg[0]), bool)
                 for (x, y) in ((win[0], win[1]), (win[2] - cs, win[1]), (win[0], win[3] - cs), (win[2] - cs, win[3] - cs)):
                     cm[y - reg[1]:y - reg[1] + cs, x - reg[0]:x - reg[0] + cs] = True
-                rc = pix.same_as(img, w0, reg, mask=cm)
-                if rc["n"] and empty_ok:
-                    rcb = pix.same_as(img, b0, reg, mask=cm)
-                    rc = rcb if rcb["n"] == 0 else rc
-                res["corners"].append((nm, rc["n"] == 0, f"{rc['n']} of the corners' {rc['of']} px differ from W0: {rc['examples'][:3]}"))
+                # something dark where there was the window or what is
+                # behind (the shadow drawn otherwise is .burst's): opaque
+                # corners, a box
+                rc = pix.darker_px(img, b0, w0, reg, mask=cm)
+                res["corners"].append((nm, rc["n"] == 0, f"{rc['n']} of the corners' {rc['of']} px darker than both W0 and B0: {rc['examples'][:3]}"))
         if plate and lo is not None and lo / D > ca + 0.02:
             a = pix.rgb_array(img.crop(reg))
             red = int(((a[..., 0] >= 150) & (a[..., 1] <= 100) & (a[..., 2] <= 100)).sum())
@@ -251,10 +269,12 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
             mid = (top + bot) / 2
             crange = (centre[1] + s_lo * (mid - centre[1]), centre[1] + s_hi * (mid - centre[1]))
             hr = (s_lo * (bot - top) - 6, s_hi * (bot - top) + 6)
-            ok, d = pix.judge_collapse(fr, ww, (min(crange), max(crange)), hr)
+            # the frame round nothing folds as a frame: its band is from its
+            # top to its bottom
+            ok, d = pix.judge_collapse(fr, ww, (min(crange), max(crange)), hr, hollow=empty_ok and hollow_last)
             res["collapse"].append((nm, ok, f"t {lo / D:.2f}..{hi / D:.2f}: {d}"))
         if exact and ph in ("dot", "afterglow"):
-            ok, d = pix.judge_dot(fr, centre)
+            ok, d = pix.judge_dot(fr, centre, late=lo is not None and lo / D >= 1.02)
             res["dot"].append((nm, ok, f"{ph}: {d}"))
         if until is None and lo is not None and lo >= D + fade + 0.3:
             r = pix.same_as(img, b0, (0, 0, img.size[0], img.size[1]))
@@ -269,7 +289,7 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
         rec(f"10.{tag}.phases", "NOTE", f"phases shot by shot (name, phase, t from, t to): {seq}"[:3000])
         return seq
     if empty_ok:
-        rec(f"10.{tag}.picture", "NOTE", f"shots of the burst that were W0 (the window's picture), B0 (no picture: the window was empty when Hyprland said it closed), neither: {pic_seen}")
+        rec(f"10.{tag}.picture", "NOTE", f"shots of the burst that were W0 (the window's picture), B0 (no picture: the window was empty when Hyprland said it closed), the frame round nothing (its border and shadow, the content gone), neither: {pic_seen}; with the content gone (B0 there): {hollow_seen[0]} of {hollow_seen[1]}")
     # an effect with no picture starts as B0: leading gone shots don't count
     lead = 0
     while lead < len(phases) and phases[lead] == "gone":

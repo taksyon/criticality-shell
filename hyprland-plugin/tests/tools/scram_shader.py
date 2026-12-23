@@ -12,7 +12,8 @@
 # default, so any backdrop at all shows up as magenta.
 #
 # The checks (each failure is named, with the scene, knobs and t):
-#   premultiplied   rgb <= a everywhere (Hyprland's CM shaders un-premultiply)
+#   premultiplied   rgb <= a everywhere the snapshot has it so (Hyprland's
+#                   CM shaders un-premultiply)
 #   snapshot        K0 before the collapse: the output is the snapshot (the
 #                   corners stay see-through, the strip and the shadow keep
 #                   their alpha, nothing round the window)
@@ -26,6 +27,11 @@
 #   no-backdrop     no px tinted toward col.backdrop (magenta)
 #   centred         scene B, K0, the dot: it sits on the window's centre,
 #                   not the drawing box's
+#   snapshot-cm     scene D, K0 before the collapse: the output is the
+#                   snapshot where it has rgb > a too (Hyprland's own shadow
+#                   with colour management: shadow.glsl premultiplies in
+#                   linear light and encodes back, so a 0.1 alpha carries
+#                   0.35 blue); a shader clamping rgb to a pales the shadow
 # Scene C is a big window, so the dot itself covers px and what it cools to
 # (transparent, not col.backdrop) shows in `gone` and `no-backdrop`.
 # ASSUMED (the design): the fold keeps today's timing (sx, sy as functions
@@ -105,8 +111,8 @@ class Scene:
     """tex: premultiplied float RGBA, the monitor-sized snapshot (smaller here);
     box: the drawing box in it (x, y, w, h, px); win: the window (surface plus
     border) inside the box, in box px"""
-    def __init__(self, name, texW, texH, box, win, shadow):
-        self.name, self.box, self.win = name, box, win
+    def __init__(self, name, texW, texH, box, win, shadow, cm=False):
+        self.name, self.box, self.win, self.cm = name, box, win, cm
         bx, by, bw, bh = box; wx, wy, ww, wh = win
         tex = np.zeros((texH, texW, 4))
         X, Y = np.meshgrid(np.arange(texW) + 0.5, np.arange(texH) + 0.5)
@@ -117,6 +123,12 @@ class Scene:
             d = rrect_cov(texW, texH, ox + sx - 6, oy + sy - 6, ww + 12, wh + 12, R + 6)
             soft = np.clip(d, 0, 1) * 0.35
             tex[..., 3] = soft
+            if cm:
+                # blue, as Hyprland's shadow.frag draws it with colour
+                # management on: premultiplied in linear light and encoded
+                # back, so rgb > a (a 0.1 alpha gives 0.35 blue)
+                lin = soft
+                tex[..., 2] = np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
         cov = rrect_cov(texW, texH, ox, oy, ww, wh, R)
         inner = rrect_cov(texW, texH, ox + 3, oy + 3, ww - 6, wh - 6, R - 3)
         u, v = (X - ox) / ww, (Y - oy) / wh
@@ -166,6 +178,9 @@ SCENES = [
     # C: big enough that the dot (0.002 x 0.004 of the box) covers px centres,
     # so what it cools to can be seen
     Scene('C', 1016, 616, (8, 8, 1000, 600), (0, 0, 1000, 600), None),
+    # D: B with its shadow blue and drawn as Hyprland draws one with colour
+    # management (rgb > a in it): only `snapshot-cm` is judged on it
+    Scene('D', 260, 210, (30, 25, 200, 150), (12, 8, 150, 100), (8, 10), cm=True),
 ]
 
 # --- the fold the design keeps (the shader's own formulas) -----------------
@@ -238,6 +253,19 @@ def check(name, tag, ok, detail=''):
 TIMES = [0.0, 0.25, 0.5, 0.62, 0.7, 0.8, 0.9, 0.97, 1.0, 1.1, 1.25, 1.45, 1.7, 2.0, 3.0]
 TIMES_C = [0.5, 0.9, 1.0, 1.1, 1.3, 1.5, 1.7, 2.0]
 for sc in SCENES:
+    if sc.cm:
+        # the picture as Hyprland drew it goes through unchanged, rgb > a
+        # and all: a shader that clamps rgb to a (taking the snapshot for
+        # premultiplied in the plain sense) pales the shadow
+        for t in (0.0, 0.25, 0.5):
+            tag, o = render(sc, 'K0', t)
+            d = np.abs(o - sc.ref).max(axis=2)
+            hot = (sc.ref[..., :3] - sc.ref[..., 3:4]).max(axis=2) > 2 / 255
+            check('snapshot-cm', tag, d.max() <= 2 / 255,
+                  f'{(d > 2 / 255).sum()} px differ from the snapshot (worst {d.max():.3f}); of its {hot.sum()} px with rgb > a, '
+                  f'{(hot & (d > 2 / 255)).sum()} differ (e.g. rgba {o[hot & (d > 2 / 255)][0].round(3) if (hot & (d > 2 / 255)).any() else ""} '
+                  f'for {sc.ref[hot & (d > 2 / 255)][0].round(3) if (hot & (d > 2 / 255)).any() else ""})')
+        continue
     for kname, kn in KNOBS.items():
         for t in (TIMES_C if sc.name == 'C' else TIMES):
             tag, o = render(sc, kname, t)

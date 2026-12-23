@@ -135,8 +135,10 @@ from that script.
 premultiplied snapshot it makes (see-through rounded corners, a translucent
 strip, an offset shadow) and fails on anything drawn but the window's own
 picture and the glow: a backdrop, opaque corners, rgb above alpha, a glow
-cut off at the box's edge, anything left after the dot. Its header lists
-the checks. 35 s.
+cut off at the box's edge, anything left after the dot; and a snapshot
+whose shadow has rgb above alpha, as Hyprland's own `shadow.glsl` draws it
+with colour management, must come through unchanged. Its header lists the
+checks. 40 s.
 
 What the renderer assumes: attributes `pos` and `texcoord`, both 0..1, a
 triangle strip over the whole target; `res` (target px), `scale` and `tex`

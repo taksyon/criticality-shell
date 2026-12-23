@@ -813,6 +813,48 @@ def same_as(img, ref, region, tol=3, mask=None):
     return {"n": int(off.sum()), "of": int(off.size if mask is None else mask.sum()), "box": box, "examples": ex}
 
 
+def darker_px(img, B0, W0, region, by=8, mask=None):
+    """px of region (or of `mask` over it) darker than both B0 and W0 in
+    every channel by more than `by`: something dark drawn where there was
+    only the window or what is behind (opaque corners, a box behind), and
+    not the window's own shadow or edge at another strength (lighter, or
+    one channel off); the count, how many were looked at, a few."""
+    x0, y0, x1, y1 = _clip_region(img, region)
+    a = rgb_array(img.crop((x0, y0, x1, y1)))
+    b = rgb_array(B0.crop((x0, y0, x1, y1)))
+    w = rgb_array(W0.crop((x0, y0, x1, y1)))
+    off = ((a < b - by) & (a < w - by)).all(axis=2)
+    if mask is not None:
+        off &= mask
+    ys, xs = np.nonzero(off)
+    ex = [((int(x) + x0, int(y) + y0), tuple(int(c) for c in a[y, x]), tuple(int(c) for c in w[y, x])) for y, x in list(zip(ys, xs))[:: max(1, len(xs) // 3)][:3]]
+    return {"n": int(off.sum()), "of": int(off.size if mask is None else mask.sum()), "examples": ex}
+
+
+def frame_only(B0, W0, region, content, tol=3, edge=2):
+    """W0 with its content taken out: what a window whose surface was gone
+    (but not its border and shadow) looks like over B0. content: the
+    content's colour; px of it inside region become B0's, and the px within
+    `edge` of them are left out of a comparison (their mix unknown).
+    Returns the picture, a mask of the px to compare and the content's
+    mask, both the region's size."""
+    from PIL import Image
+
+    x0, y0, x1, y1 = _clip_region(W0, region)
+    w = rgb_array(W0).copy()
+    b = rgb_array(B0)
+    sub = w[y0:y1, x0:x1]
+    m = (np.abs(sub - np.array(content, int)).max(axis=2) <= tol)
+    sub[m] = b[y0:y1, x0:x1][m]
+    w[y0:y1, x0:x1] = sub
+    grow = m.copy()
+    for dy in range(-edge, edge + 1):
+        for dx in range(-edge, edge + 1):
+            grow |= np.roll(np.roll(m, dy, axis=0), dx, axis=1)
+    keep = ~(grow & ~m)
+    return Image.fromarray(np.clip(w, 0, 255).astype(np.uint8)), keep, m
+
+
 def drawn_box(B0, W0, tol=3):
     """The window as drawn (surface, border, shadow): the bounding box of
     the px where W0 differs from B0."""
@@ -864,22 +906,29 @@ def scram_phase(fr, drawn_h, win_w):
 PHASE_RANK = {"burst": 0, "collapse": 1, "dot": 2, "afterglow": 2, "gone": 3}
 
 
-def band_of(fr, min_px):
+def band_of(fr, min_px, bridge=12, hollow=False):
     """The picture's band in a shot of the collapse: the rows (device px)
     where the picture has at least min_px px (a band is as wide as the
-    window, the sides of a border ring left are not), as runs; the longest
-    run, its centre and height."""
+    window, the sides of a border ring left are not), as runs; runs
+    `bridge` rows apart or less are one (the trace laid over the middle of
+    the band is glow, not picture, and parts it); the longest run, its
+    centre and height. hollow: the picture is a frame round nothing (a
+    window whose content was gone when it closed): the band is then from
+    the first run to the last."""
     x0, y0, x1, y1 = fr["region"]
     per_row = fr["pic"].sum(axis=1)
     rows = np.nonzero(per_row >= max(2, min_px))[0]
     runs = []
     for y in rows:
-        if runs and y <= runs[-1][1] + 1:  # a gap of one row still one run
+        if runs and y <= runs[-1][1] + bridge:
             runs[-1][1] = y + 1
         else:
             runs.append([y, y + 1])
     runs = [(int(a) + y0, int(b) + y0) for a, b in runs]
-    main = max(runs, key=lambda r: r[1] - r[0]) if runs else None
+    if hollow and runs:
+        main = (runs[0][0], runs[-1][1])
+    else:
+        main = max(runs, key=lambda r: r[1] - r[0]) if runs else None
     return {"runs": runs, "main": main, "centre": (main[0] + main[1]) / 2 if main else None, "h": main[1] - main[0] if main else 0}
 
 
@@ -913,15 +962,21 @@ def outside_band(fr, band, slack=3):
 def backdrop_px(img, ref, region, tol=3, ref2=None):
     """px of region pushed toward a backdrop compared with ref (and, when
     given, with ref2 too: B0 and W0, so that the window's own picture over
-    what is behind does not count): `magenta` (red and blue up, green down:
-    col.backdrop set to magenta) and `dark` (all three channels down alike:
-    a dark box), with a few."""
+    what is behind does not count): `magenta` (red and blue up, green down,
+    and the px magenta-hued: col.backdrop set to magenta) and `dark` (all
+    three channels down alike: a dark box), with a few."""
     x0, y0, x1, y1 = _clip_region(img, region)
     a = rgb_array(img.crop((x0, y0, x1, y1)))
 
+    # magenta itself, as a backdrop of it over anything is: red and blue
+    # alike, green well under both (the window's blue shadow burning in the
+    # fold goes violet, red far under blue, or pink with green high; a green
+    # border moved is green)
+    hue = (np.abs(a[..., 0] - a[..., 2]) <= 48) & (a[..., 1] < np.minimum(a[..., 0], a[..., 2]) - 30) & (a[..., 1] <= 0.5 * np.minimum(a[..., 0], a[..., 2]))
+
     def shifted(r):
         d = a - rgb_array(r.crop((x0, y0, x1, y1)))
-        mag = (d[..., 0] > 15) & (d[..., 2] > 15) & (d[..., 1] < np.minimum(d[..., 0], d[..., 2]) - 30)
+        mag = hue & (d[..., 0] > 15) & (d[..., 2] > 15) & (d[..., 1] < np.minimum(d[..., 0], d[..., 2]) - 30)
         dark = (d < -8).all(axis=2) & (d.max(axis=2) - d.min(axis=2) <= 14)
         return mag, dark
 
@@ -934,15 +989,22 @@ def backdrop_px(img, ref, region, tol=3, ref2=None):
             "examples": [((int(x) + x0, int(y) + y0), tuple(int(v) for v in a[y, x])) for y, x in list(zip(ys, xs))[:4]]}
 
 
-def warm_centre(fr, min_rise=24):
-    """The centre of the strong glow (red up by min_rise or more over B0):
-    where the dot is, device px; None when there is none."""
+def warm_centre(fr, min_g=0.15, red=255):
+    """The centre of the glow, weighted by its strength g (the red
+    channel's rise over B0 against the room red has left: what the glow
+    composited over B0 gives whatever is behind; a fixed rise would favour
+    a dark background, which has more room), over the px with g >= min_g:
+    the dot and what is left of the trace, device px; None when there is
+    none."""
     x0, y0 = fr["region"][:2]
-    m = fr["diff"] & ((fr["a"][..., 0] - fr["r"][..., 0]) >= min_rise)
-    ys, xs = np.nonzero(m)
-    if not len(xs):
+    a, r = fr["a"].astype(np.float64), fr["r"].astype(np.float64)
+    g = (a[..., 0] - r[..., 0]) / np.maximum(red - r[..., 0], 1.0)
+    w = np.where(fr["diff"] & (g >= min_g), np.minimum(g, 1.0), 0.0)
+    if w.sum() <= 0:
         return None
-    return (float(xs.mean()) + x0 + 0.5, float(ys.mean()) + y0 + 0.5, int(m.sum()))
+    ys, xs = np.nonzero(w)
+    ws = w[ys, xs]
+    return (float((xs * ws).sum() / ws.sum()) + x0 + 0.5, float((ys * ws).sum() / ws.sum()) + y0 + 0.5, int(len(xs)))
 
 
 def plate_of(img, W0, region, win, tol=3):
@@ -966,21 +1028,21 @@ def plate_ok(p, max_off=3.0, min_fill=0.85):
     return p["box"] is not None and p["inside"] and abs(p["off"][0]) <= max_off and abs(p["off"][1]) <= max_off and p["fill"] >= min_fill
 
 
-def judge_collapse(fr, win_w, centre_range, h_range, slack=3, stray=0.001):
+def judge_collapse(fr, win_w, centre_range, h_range, slack=3, stray=0.001, hollow=False):
     """A shot of the collapse: one band of picture, its centre within
     centre_range (+-3 px; the fold is about the window's centre, so a
     shadow offset moves the band's own centre by sy times half of it) and
     its height within h_range (the fold's sy over the time the shot may
     have been taken, times the picture's height), and nothing but warm glow
     outside its rows (+-slack): no dark box, no border ring, no corners.
-    stray: the share of the region's px allowed astray (edges)."""
-    band = band_of(fr, 0.3 * win_w)
+    stray: the share of the region's px allowed astray (edges). No band
+    (the picture all under the trace) is right if nothing is outside it.
+    hollow: see band_of."""
+    band = band_of(fr, 0.3 * win_w, hollow=hollow)
     ob = outside_band(fr, band, slack)
     x0, y0, x1, y1 = fr["region"]
     why = []
-    if not band["main"]:
-        why.append("no band")
-    else:
+    if band["main"]:
         if not centre_range[0] - 3 <= band["centre"] <= centre_range[1] + 3:
             why.append(f"band centre {band['centre']:.1f}, {centre_range[0]:.1f}..{centre_range[1]:.1f} expected (the window's centre{' with the fold' if centre_range[0] != centre_range[1] else ''})")
         if not h_range[0] <= band["h"] <= h_range[1]:
@@ -990,18 +1052,25 @@ def judge_collapse(fr, win_w, centre_range, h_range, slack=3, stray=0.001):
     return not why, {"band": band["main"], "h": band["h"], "outside": ob["n"], "kinds": ob["kinds"], "why": why}
 
 
-def judge_dot(fr, centre, size=48, off=3.0):
-    """A shot of the dot or its afterglow: the picture left (if any) within
-    a size x size box on the window's centre, and the glow centred there
-    (+-off px)."""
+def judge_dot(fr, centre, size=48, off=3.0, late=True):
+    """A shot of the trace shrinking to the dot, the dot or its afterglow:
+    the glow (with what is left of the trace in it) centred on the window's
+    centre (+-off px); late (the collapse over by the clock): the picture
+    left, if any, within a size x size box there, all of it (a
+    border ring left, opaque corners: px far from the dot)."""
     why = []
-    if fr["n_pic"]:
+    if fr["n_pic"] and late:
         (cx0, cx1), (cy0, cy1) = fr["cols"], fr["rows"]
         if cx1 - cx0 > size or cy1 - cy0 > size:
             why.append(f"picture left {cx1 - cx0}x{cy1 - cy0} px")
         mx, my = (cx0 + cx1) / 2, (cy0 + cy1) / 2
         if abs(mx - centre[0]) > off + 1 or abs(my - centre[1]) > off + 1:
             why.append(f"picture centred at ({mx:.1f}, {my:.1f}), the window at ({centre[0]:.1f}, {centre[1]:.1f})")
+    elif fr["n_pic"]:
+        # still a line: as wide as the trace may be, no taller than a dot
+        (cx0, cx1), (cy0, cy1) = fr["cols"], fr["rows"]
+        if cy1 - cy0 > size:
+            why.append(f"picture left {cx1 - cx0}x{cy1 - cy0} px (taller than a trace)")
     wc = warm_centre(fr)
     if wc and (abs(wc[0] - centre[0]) > off or abs(wc[1] - centre[1]) > off):
         why.append(f"glow centred at ({wc[0]:.1f}, {wc[1]:.1f}), the window at ({centre[0]:.1f}, {centre[1]:.1f})")
