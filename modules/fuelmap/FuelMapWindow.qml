@@ -108,6 +108,9 @@ PanelWindow {
 
     // the line at that card: 0 the screen itself, 1 zoomed out to the line
     property real zoom: 0
+    // the screen's picture is on the card you were on: the wallpaper can
+    // go behind the cards without a flash of it over the real windows
+    property bool homeSeen: false
     // the fingers' height, which the zoom follows a frame behind
     property real fingerZoom: 0
     // on the way out: the line glides to `target` (`pos`) as it zooms in
@@ -561,6 +564,46 @@ PanelWindow {
         opacity: 0.9 * root.zoom * root.fade
     }
 
+    // The work area behind the cards: the wallpaper alone, solid from the
+    // moment the screen's picture is on the card you were on (it hides
+    // the real windows from then on) to the last frame, so the cards are
+    // laid out on a bare desktop and no window shows round the card it
+    // zooms into. Lightly dimmed as it zooms out. Gone with the map, at
+    // once; faded only with the map itself (a workspace on another screen).
+    Item {
+        x: root.res[0]
+        y: root.res[1]
+        width: root.workW
+        height: root.workH
+        clip: true
+        visible: root.homeSeen || root.zoom >= 0.5
+        opacity: root.fade
+
+        Rectangle {
+            x: -root.res[0]
+            y: -root.res[1]
+            width: root.width
+            height: root.height
+            color: Wallpapers.solid && Wallpapers.colour !== "scheme" ? Wallpapers.colour : Colours.background
+
+            Image {
+                anchors.fill: parent
+                visible: !Config.wallpaper.live && !Wallpapers.solid && Wallpapers.current !== ""
+                source: visible ? "file://" + Wallpapers.current : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+                sourceSize.width: root.width
+                sourceSize.height: root.height
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: Colours.background
+            opacity: 0.35 * root.zoom
+        }
+    }
+
     // a click off the cards goes back; the wheel (or two fingers on the
     // touchpad, either way) steps along the line a notch at a time
     MouseArea {
@@ -726,6 +769,8 @@ PanelWindow {
                         id: face
 
                         readonly property bool still: homeShot.item?.hasContent ?? false
+                        onStillChanged: if (still && slot.current)
+                            root.homeSeen = true
 
                         anchors.fill: parent
                         // out of the screen and back into it (the card you
