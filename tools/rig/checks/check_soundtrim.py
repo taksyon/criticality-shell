@@ -368,8 +368,10 @@ def check_play_and_escape_leave_it_open(rig):
         rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing")
         at = rig.wait_for(lambda: _deck(rig, "d.at"), 5, what="a position")
         assert 900 <= at <= 1800, "it plays from %d, not the start handle" % at
-        rig.wait_for(lambda: _deck(rig, "d.playing") is False, 10, what="it to stop at the end handle")
-        assert _deck(rig, "d.at") >= 1700, "it stopped at %d" % _deck(rig, "d.at")
+        # (0.8 s kept, and 4 s more of the file after the end handle)
+        rig.wait_for(lambda: _deck(rig, "d.playing") is False, 3, what="it to stop at the end handle")
+        stopped = _deck(rig, "d.at")
+        assert 1700 <= stopped <= 2300, "it stopped at %d, not at the end handle (1800)" % stopped
         rig.probe("%s.setOut(5000)" % DECK)
         rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing again")
         rig.key_until("Escape", lambda: _deck(rig, "d.playing") is False, what="Escape to stop it")
