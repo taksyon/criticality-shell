@@ -28,6 +28,10 @@ Drive it from another shell:
     ./fake-hyprland.py ctl float ADDRESS on | off | toggle
     ./fake-hyprland.py ctl pin ADDRESS on | off | toggle
     ./fake-hyprland.py ctl focus ADDRESS   (the window clicked)
+    ./fake-hyprland.py ctl rule            (the shell's coming-back rule and
+                                           every eval that named it, as JSON)
+    ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
+                                           done that much later; 0 to stop)
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
 and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes
@@ -43,6 +47,19 @@ floats (`window.move` with `x` and `y`, `window.resize`, or
 (`hl.dsp.focus({ window = ... })`, or `focuswindow`: its workspace comes to
 the front). A window added over ctl floats; `clients` gives each its place,
 size, floating and pin.
+
+`hyprctl eval` is refused ("unknown request") but for the one rule the
+shell makes over it to put a window back as it maps, after a restart
+(Hypr.comeBackRule, kept in the Lua global `criticalityComeBack`), and
+only with FAKE_HYPRLAND_LUA: an `hl.window_rule({ match = { class, title },
+workspace, tile, float, pin, move })` is the rule, and `set_enabled(false)`
+turns it off. A window added over ctl that the rule matches (class and
+title in full, while it is on) comes up as the rule says: on its
+workspace (as Hyprland does, not where it names the one in front of
+you, which is the special one where one is open), tiled or floating, at
+its place (on the one 2000x1250 monitor at 0,0), pinned. `ctl evaldelay`
+makes the eval that makes the rule slow: it is made, and answered, only
+that many seconds later, while the fake answers all else meanwhile.
 
 It also answers `hyprctl`-style requests: symlink this file as `hyprctl` and
 `hyprctl devices -j` prints the fake keyboard; `hyprctl --batch "dispatch a;
@@ -104,6 +121,14 @@ class Desktop:
         self.pids = {}
         # where each window is, by the same: see place()
         self.places = {}
+        # the shell's coming-back rule ({key, enabled, class, title,
+        # workspace, floating, at, pinned}), or None; and every eval that
+        # named it, in order
+        self.rule = None
+        self.evals = []
+        # seconds the eval that makes that rule waits before it is done
+        # (ctl evaldelay)
+        self.eval_delay = 0.0
 
     def place(self, i):
         """Window i's {at, size, floating, pinned}; one added over ctl floats."""
@@ -404,6 +429,93 @@ def dispatch(arg):
         toggle_special(rest)
 
 
+def lua_string(body, key):
+    """The Lua string `key = "..."` in body, unescaped, or None."""
+    import re
+    m = re.search(r'\b' + key + r'\s*=\s*"((?:[^"\\]|\\.)*)"', body)
+    return None if not m else re.sub(r'\\(.)', r'\1', m.group(1))
+
+
+def come_back_eval(text):
+    """The shell's coming-back rule: made anew, or turned off."""
+    import re
+    D.evals.append(text)
+    m = re.search(r'\["(\w+)"\]\s*=\s*hl\.window_rule\(\{(.*)\}\)', text)
+    if not m:
+        if "set_enabled(false)" in text and D.rule:
+            D.rule["enabled"] = False
+        return "ok"
+    body = m.group(2)
+    match = re.search(r'match\s*=\s*\{(.*?)\}', body)
+    rule = {"key": m.group(1), "enabled": True,
+            "class": lua_string(match.group(1), "class") if match else None,
+            "title": lua_string(match.group(1), "title") if match else None,
+            "workspace": lua_string(body, "workspace"), "floating": None, "at": None,
+            "pinned": bool(re.search(r'\bpin\s*=\s*true', body))}
+    if re.search(r'\btile\s*=\s*true', body):
+        rule["floating"] = False
+    elif re.search(r'\bfloat\s*=\s*true', body):
+        rule["floating"] = True
+    # move = here, where here is the place less the monitor's corner, if
+    # the middle of the window is on the monitor (the fake's one)
+    mid = re.search(r'get_monitor_at\((-?[\d.]+),\s*(-?[\d.]+)\)', text)
+    at = re.search(r'here\s*=\s*\{\s*(-?\d+)\s*-\s*m\.x,\s*(-?\d+)\s*-\s*m\.y\s*\}', text)
+    if re.search(r'\bmove\s*=\s*here\b', body) and mid and at:
+        cx, cy = float(mid.group(1)), float(mid.group(2))
+        if 0 <= cx < 2000 and 0 <= cy < 1250:
+            rule["at"] = [int(at.group(1)), int(at.group(2))]
+    D.rule = rule
+    return "ok"
+
+
+def come_back(i, cls, title):
+    """A window just added: as the coming-back rule says, if it matches."""
+    import re
+    r = D.rule
+    if not r or not r["enabled"]:
+        return
+    try:
+        if not (r["class"] and re.fullmatch(r["class"], cls) and r["title"] and re.fullmatch(r["title"], title)):
+            return
+    except re.error:
+        return
+    at = D.place(i)
+    ws = (r["workspace"] or "").replace(" silent", "").strip()
+    if ws:
+        wid = D.special_id(ws) if ws.startswith("special:") else int(ws) if ws.lstrip("-").isdigit() else None
+        # (as Hyprland does, a rule's workspace is let be where it names
+        # the one the window maps on: the special one open, or else the
+        # active one)
+        front = D.special_id(D.special) if D.special else D.active
+        if wid is not None and wid != front:
+            D.clients[i - 1] = (wid,) + D.clients[i - 1][1:]
+    if r["floating"] is not None:
+        at["floating"] = r["floating"]
+    if r["at"] and at["floating"]:
+        at["at"] = list(r["at"])
+    if r["pinned"] and at["floating"]:
+        at["pinned"] = True
+
+
+def is_come_back_rule(req):
+    """An eval that makes the shell's coming-back rule (not one that turns
+    it off)."""
+    return LUA and req.startswith("eval ") and "criticalityComeBack" in req and "hl.window_rule(" in req
+
+
+def answer_late(c, req, delay):
+    """The rule's eval answered `delay` seconds late, as a slow hyprctl
+    would be: the rule is only made then."""
+    import time
+    try:
+        time.sleep(delay)
+        c.sendall(answer(req).encode())
+    except OSError:
+        pass
+    finally:
+        c.close()
+
+
 def answer(req):
     req = req.strip()
     # `hyprctl --batch "dispatch a; dispatch b"`: each in order
@@ -422,6 +534,11 @@ def answer(req):
         }
         if cmd == "submap":
             return (getattr(D, "submap", "") or "default") + "\n"
+        if req.startswith("eval ") and LUA and "criticalityComeBack" in req:
+            try:
+                return come_back_eval(req[len("eval "):])
+            except (ValueError, AttributeError) as e:
+                return "error: %s" % e
         if cmd == "status" and LUA:
             return json.dumps({"configProvider": "lua"})
         if cmd in table:
@@ -435,14 +552,21 @@ def serve_requests():
     s.listen(16)
     while True:
         c, _ = s.accept()
+        late = False
         try:
             c.settimeout(2)
             req = c.recv(65536).decode(errors="replace")
-            c.sendall(answer(req).encode())
+            delay = D.eval_delay
+            if delay > 0 and is_come_back_rule(req.strip()):
+                late = True
+                threading.Thread(target=answer_late, args=(c, req, delay), daemon=True).start()
+            else:
+                c.sendall(answer(req).encode())
         except OSError:
             pass
         finally:
-            c.close()
+            if not late:
+                c.close()
 
 
 def serve_events():
@@ -505,7 +629,8 @@ def serve_control():
                 i = len(D.clients)
                 if len(args) > 4:
                     D.pids[i] = int(args[4])
-                emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(int(args[1]))},{args[2]},{args[3]}")
+                come_back(i, args[2], args[3])
+                emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(D.clients[i - 1][0])},{args[2]},{args[3]}")
                 c.sendall(addr(i).encode())
                 c.close()
                 continue
@@ -526,6 +651,12 @@ def serve_control():
                 pin_window(args[1], args[2])
             elif what == "focus":
                 focus_window(args[1])
+            elif what == "evaldelay":
+                D.eval_delay = float(args[1])
+            elif what == "rule":
+                c.sendall(json.dumps({"rule": D.rule, "evals": D.evals}).encode())
+                c.close()
+                continue
         c.sendall(b"ok")
         c.close()
 
@@ -552,7 +683,13 @@ def main():
         c = socket.socket(socket.AF_UNIX)
         c.connect(CTL)
         c.sendall("\0".join(sys.argv[2:]).encode())
-        print(c.recv(256).decode())
+        out = b""
+        while True:
+            part = c.recv(1 << 16)
+            if not part:
+                break
+            out += part
+        print(out.decode())
         return
 
     if mode != "serve":

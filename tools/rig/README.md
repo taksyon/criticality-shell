@@ -219,7 +219,11 @@ The fake Hyprland and the stand-ins:
 - `rig.ctl("workspace", 3)`: `fake-hyprland.py ctl ...`; `rig.hyprctl(...)`.
   The fake Hyprland does not see sway's windows: a check that needs the
   shell's window in Hyprland's list adds it with `rig.ctl("client", ws,
-  class, title, pid)`. It has no ctl to close one.
+  class, title, pid)`. It has no ctl to close one. With a Lua config it
+  takes the one window rule the shell makes over `hyprctl eval` (to put
+  its window back as it maps after a restart) and applies it to a window
+  added so; `rig.ctl("rule")` prints that rule as JSON, and
+  `rig.ctl("evaldelay", 0.5)` makes the eval that makes it that slow.
 - `rig.dispatches(since=0)`: every dispatch the shell sent, a line each.
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`

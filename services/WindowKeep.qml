@@ -179,6 +179,7 @@ Scope {
         given = false;
         place = null;
         was = null;
+        ruleOff();
         came = null;
         settling.stop();
         summoned = null;
@@ -259,7 +260,9 @@ Scope {
         file.setText(text);
     }
     // once, as the shell starts (Windows.begin): the window left open is
-    // open again
+    // open again. On Hyprland a rule is made first (Hypr.comeBackRule),
+    // so that it maps where it was; it is put up once Hyprland has the
+    // rule, or a moment later at most.
     function resume(): void {
         let j = null;
         if (app.comesBack) {
@@ -268,23 +271,77 @@ Scope {
                 j = o && o.open === true ? o : null;
             } catch (err) {}
         }
-        if (j && app.on) {
+        if (!(j && app.on)) {
+            // (a rule left on by a shell that went before its window
+            // was listed)
+            if (app.comesBack && Hypr.available)
+                Quickshell.execDetached(["hyprctl", "eval", Hypr.comeBackOff(app.key)]);
+            ready = true;
+            keep();
+            return;
+        }
+        place = j;
+        was = j;
+        // (one left among the tiles opens at the size it floats at,
+        // where that is known, and is tiled from there)
+        const size = hub.floatSize(j) ?? (j.w > 0 && j.h > 0 ? [Number(j.w), Number(j.h)] : null);
+        if (size && app.keepsSize) {
+            given = Math.abs(openW - size[0]) > 1 || Math.abs(openH - size[1]) > 1;
+            openW = size[0];
+            openH = size[1];
+        }
+        // (not gated on a Lua config, which Quickshell learns only a
+        // moment from now: with the classic one the eval fails at once)
+        if (Hypr.available) {
+            ruleSent = true;
+            ruling.exec(["hyprctl", "eval", Hypr.comeBackRule(app.key, app.title, j)]);
+            ruleLate.restart();
+        } else
+            comeUp();
+    }
+    // The window left open put up again, once. What its app carries with
+    // it is given back only now: until the window is up, a plate put back
+    // meanwhile would take the tab for the shut window's.
+    function comeUp(): void {
+        ruleLate.stop();
+        if (ready)
+            return;
+        if (was && !up) {
             if (app.resumes)
-                app.resumes(j);
-            place = j;
-            was = j;
-            // (one left among the tiles opens at the size it floats at,
-            // where that is known, and is tiled from there)
-            const size = hub.floatSize(j) ?? (j.w > 0 && j.h > 0 ? [Number(j.w), Number(j.h)] : null);
-            if (size && app.keepsSize) {
-                given = Math.abs(openW - size[0]) > 1 || Math.abs(openH - size[1]) > 1;
-                openW = size[0];
-                openH = size[1];
-            }
+                app.resumes(was);
             app.raise();
         }
         ready = true;
         keep();
+    }
+    // the rule of Hypr.comeBackRule has been made (or may have been) and
+    // is not yet turned off
+    property bool ruleSent: false
+
+    function ruleOff(): void {
+        if (!ruleSent)
+            return;
+        ruleSent = false;
+        // (its eval still on its way: the rule is turned off once that is
+        // done, as an off sent now could get there first and find none)
+        if (!ruling.running)
+            Quickshell.execDetached(["hyprctl", "eval", Hypr.comeBackOff(app.key)]);
+    }
+    Process {
+        id: ruling
+
+        onExited: {
+            // (turned off while it was on its way)
+            if (!root.ruleSent)
+                Quickshell.execDetached(["hyprctl", "eval", Hypr.comeBackOff(root.app.key)]);
+            root.comeUp();
+        }
+    }
+    Timer {
+        id: ruleLate
+
+        interval: 1000
+        onTriggered: root.comeUp()
     }
     // Back where the shell before this one left it. Only once Hyprland
     // has said whose the window is (a new one is known by its title alone
@@ -300,13 +357,16 @@ Scope {
             return;
         }
         was = null;
+        ruleOff();
         // (a place no longer on a screen is not gone back to: the window
         // stays where it came up, on the workspace it was on)
         const there = Hypr.onScreen(w) ? w : Object.assign({}, w, {
             x: NaN,
             y: NaN
         });
-        const req = Hypr.restoreRequest(t.address, there, String(t.workspace?.name ?? ""), Hyprland.usingLua);
+        // (mapped where it was, by the rule, nothing is sent: only what
+        // the rule did not do, where it did not take)
+        const req = Hypr.restoreRequest(t.address, there, String(t.workspace?.name ?? ""), Hyprland.usingLua, t.lastIpcObject);
         // (nothing to do: it is where it is, and Hyprland has just said so)
         if (req === "")
             placeNow();

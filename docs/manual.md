@@ -1632,7 +1632,9 @@ plant room. They share one frame, so they behave alike:
   fuel map, an overview with nothing to type in.
 - **Only the assistant's comes back.** Left open when the shell restarts,
   the [assistant's window](#in-a-window-of-its-own) is put up again
-  where it was. The others start shut.
+  where it was. With a Lua config (Hyprland 0.57+) it comes up straight
+  into its place, with no moment floating in front of you first. The
+  others start shut.
 
 The six windows of the [tool rack](#tool-rack) (the archive, the trimmer,
 the checksum, QR, regex and scratch pad windows) stand on the same frame
@@ -2838,11 +2840,21 @@ never resized keeps to its own column, and so fits a changed screen. Open
 when the shell restarts
 (an update, a crash), it is open again at once on its tab, and on Hyprland
 it goes back where it was: its workspace, its place if it floated or back
-among the tiles if it didn't, pinned if it was. Hyprland says nothing of a
-window dragged about, so where it is gets asked when it is floated, tiled,
-pinned, sent to a workspace or let go of, and every few seconds while it
-has the keyboard: one moved a moment before the shell went may come back
-where it was just before. A place that is on no screen any more is not
+among the tiles if it didn't, pinned if it was. With a Lua config it maps
+there: just before it puts the window up, the shell makes a window rule
+over `hyprctl eval` for the shell's own window of that title, and turns it
+off once Hyprland lists the window. So it does not show floating in the
+middle of the screen in front of you for a moment first (which
+`hypr/criticality.lua`'s rule for the shell's windows does to every new
+one), and one left on another workspace never shows on yours. A window of
+another program with that title is not touched. If Hyprland takes more
+than a second to make the rule, the window is put up without it, and sent
+back once it is listed. With a hyprland.conf the
+window still comes up floating in front of you, and is sent back a moment
+later. Hyprland says nothing of a window dragged about, so where it is
+gets asked when it is floated, tiled, pinned, sent to a workspace or let
+go of, and every few seconds while it has the keyboard: one moved a moment
+before the shell went may come back where it was just before. A place that is on no screen any more is not
 gone back to.
 
 ## Procedures (text editor)
@@ -4564,13 +4576,18 @@ alone), `layout <name>`, `client <workspace> <class>
 <title> [pid]` (one window more; prints its address), `where <address>`,
 and for a window by its address `place <address> <x> <y> [<w> <h>]` (a
 floating one dragged there), `float` and `pin <address> on|off|toggle`,
-and `focus <address>` (the window clicked).
+and `focus <address>` (the window clicked); `rule` prints the window
+rule the shell made to put its window back after a restart, and every
+eval that named it, as JSON; `evaldelay <seconds>` makes the eval that
+makes that rule answer that much later (0 for at once).
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
 `FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
 dispatch that moves a window by its address (to a workspace, to a place,
 to a size), floats, tiles or pins it, or gives it the keyboard is carried
 out, in either syntax, and `hyprctl clients -j` says where each window is.
-Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
+`hyprctl eval` is refused, but with a Lua config it takes that one rule
+(`Hypr.comeBackRule`): a window added over `ctl client` that it matches
+comes up as it says. Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
 including `hyprctl --batch "dispatch a; dispatch b"`.
 It won't serve where a Hyprland already answers on the socket (run from inside
 a real session, it would cut that session's IPC off until Hyprland restarts),
@@ -4808,8 +4825,9 @@ window: `follows: false` for one that stays on its workspace when asked
 for; `grabs: true` for one that must take the keyboard through Hyprland
 as it comes up (the grapher, opened from a plate); `keepsSize: false`
 for one that always opens at its own size; `comesBack: true` for one
-that is put up again where it was after a restart of the shell (the
-assistant alone, since a window that came back empty of what it showed
+that is put up again where it was after a restart of the shell (with
+a Lua config Hyprland maps it there, by a rule from `Hypr.comeBackRule`;
+the assistant alone, since a window that came back empty of what it showed
 would be a surprise), with `keptAs` for the name of its file, `carries`
 for what is kept with its place and `resumes` for that given back
 before the window is put up. Its own settings

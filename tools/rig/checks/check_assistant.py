@@ -712,17 +712,49 @@ def check_unseen_reply_on_another_workspace(rig):
 # ---- a restart -------------------------------------------------------------
 
 
-def restart_and_restore(rig, how):
+def come_back_rule(rig, since=0):
+    """The rule the shell made in the fake Hyprland to put its window back
+    as it maps, or None; only one made by an eval after the first `since`
+    (a check before may have left one)."""
+    made = json.loads(rig.ctl("rule"))
+    return made["rule"] if any("hl.window_rule(" in e for e in made["evals"][since:]) else None
+
+
+def come_back_evals(rig):
+    return len(json.loads(rig.ctl("rule"))["evals"])
+
+
+def restart_and_restore(rig, how, late=False):
     """Leave the plate out on CLAUDE CODE and the window up in a place, stop
     the shell with SIGTERM, start it, and see both come back. `how`:
-    "pinned" (floating at a place, pinned, left on workspace 2) or "tiled"
-    (among the tiles of workspace 5). The new shell comes up on workspace 3."""
-    home = 2 if how == "pinned" else 5
+    "pinned" (floating at a place, pinned, left on workspace 2), "floating"
+    (at a place on workspace 2), "here" (at a place on workspace 3) or
+    "tiled" (among the tiles of workspace 5). The new shell comes up on
+    workspace 3.
+    With a Lua config the window maps where it was (a window rule the shell
+    makes just before it puts the window up): Hyprland lists it there, and
+    nothing is sent after. The eval that makes the rule is slowed down, so
+    a window put up before Hyprland has the rule would show first. With the
+    classic syntax it maps floating where a new window does, and is sent
+    back.
+    `late` (Lua): the eval is so slow that the window is put up without the
+    rule, listed and sent back while the eval is still on its way: the rule
+    it makes after must be turned off still."""
+    home = {"tiled": 5, "here": 3}.get(how, 2)
     old = open_window(rig, "chat", home)
     if how == "pinned":
         rig.ctl("place", old, 300, 200, 700, 600)
         rig.ctl("pin", old, "on")
         want = {"x": 300, "y": 200, "w": 700, "h": 600, "ws": "2", "wsId": 2, "floating": True, "pinned": True, "fw": 700, "fh": 600}
+    elif how in ("floating", "here"):
+        rig.ctl("place", old, 140, 90, 640, 520)
+        # (a place is only asked for now and then: the keyboard taken and
+        # given to another window asks for it)
+        rig.ctl("focus", old)
+        rig.ctl("workspace", 2 if how == "here" else 3)
+        rig.ctl("workspace", 3)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+        want = {"x": 140, "y": 90, "w": 640, "h": 520, "ws": str(home), "wsId": home, "floating": True, "pinned": False, "fw": 640, "fh": 520}
     else:
         rig.ctl("place", old, 140, 90, 640, 520)
         # (a place is only asked for now and then: have the shell know
@@ -747,9 +779,34 @@ def restart_and_restore(rig, how):
     # what it left is still there for the next one
     assert runtime_json(rig, WINDOW_FILE) == want, runtime_json(rig, WINDOW_FILE)
     assert runtime_json(rig, PLATE_FILE) == plate, runtime_json(rig, PLATE_FILE)
-    pid = rig.start_shell()
-    assert pid != old_pid
+    # (the shell waits a second at most for the rule; slower than that, it
+    # puts the window up without it)
+    rig.ctl("evaldelay", 2.5 if late else 0.5)
+    try:
+        restarted(rig, how, late, old_pid, n, want, plate)
+    finally:
+        rig.ctl("evaldelay", 0)
+
+
+def restarted(rig, how, late, old_pid, n, want, plate):
+    """restart_and_restore from the start of the new shell on."""
+    home = {"tiled": 5, "here": 3}.get(how, 2)
     mark = rig.mark()
+    since = come_back_evals(rig)
+    pid = rig.start_shell(wait=False)
+    assert pid != old_pid
+    # the window, and the rule as it was the moment it showed: watched from
+    # the start, as the shell puts it up before it answers IPC
+    seen = {}
+
+    def shown():
+        w = sway_window(rig)
+        if w and "rule" not in seen:
+            seen["rule"] = come_back_rule(rig, since)
+        return w
+
+    win = rig.wait_for(shown, 15, what="the assistant's window after the restart")
+    rig.wait_ready()
 
     # the plate: out again, on its tab
     wait_pane(rig, "plate", tab="code")
@@ -757,25 +814,77 @@ def restart_and_restore(rig, how):
     # the window: up again on its own tab, at the size it floats at
     rig.wait_probe("Assistant.windowOpen", True)
     assert rig.probe("Assistant.windowTab") == "chat"
-    win = rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window after the restart")
     assert win["pid"] == pid, win
     assert (win["rect"][2], win["rect"][3]) == (want["fw"], want["fh"]), win
     wait_pane(rig, "window", tab="chat")
     assert rig.probe("Assistant.windowToplevel") is None, "the old shell's window is taken for this one's"
-    # Hyprland lists it where a new window comes up (here, floating), and
-    # the shell sends it back to its place
+    rule = seen["rule"]
+    if late:
+        # put up without it: the eval is not done yet
+        assert rule is None, rule
+    elif rig.lua:
+        # the rule is on before the window maps, for the shell's own window
+        # of that title alone
+        assert rule and rule["enabled"] and rule["class"] == "^(org\\.quickshell)$" and rule["title"] == "^(Assistant)$", rule
+        made = {k: rule[k] for k in ("workspace", "floating", "at", "pinned")}
+        if how == "pinned":
+            # pinned shows on every workspace: it is put on none
+            assert made == {"workspace": None, "floating": True, "at": [300, 200], "pinned": True}, rule
+        elif how == "floating":
+            assert made == {"workspace": "2 silent", "floating": True, "at": [140, 90], "pinned": False}, rule
+        elif how == "here":
+            # (Hyprland lets be a rule's workspace that is the one in front
+            # of you, so it is not silent there, and takes the keyboard as
+            # it maps, as a new window does)
+            assert made == {"workspace": "3 silent", "floating": True, "at": [140, 90], "pinned": False}, rule
+        else:
+            assert made == {"workspace": "5 silent", "floating": False, "at": None, "pinned": False}, rule
+        # another program's window of that title, mapped meanwhile, comes
+        # up as it would have
+        other = rig.ctl("client", 3, "foot", "Assistant", 4242)
+        rig._assistant_windows = getattr(rig, "_assistant_windows", []) + [other]
+        foreign = hypr_client(rig, other)
+        assert (foreign["workspace"]["id"], foreign["floating"], foreign["pinned"], foreign["at"]) == (3, True, False, [60, 20]), foreign
+    else:
+        assert rule is None, rule
+    # Hyprland lists it: with the rule where it was; with the classic
+    # syntax where a new window comes up (here, floating), and the shell
+    # sends it back to its place
     new = hypr_window(rig, 3)
     w = '"address:%s"' % new
     a = "address:%s" % new
-    if how == "pinned":
-        # pinned shows on every workspace: it is not moved to one
-        lua = ["hl.dispatch(hl.dsp.window.move({ window = %s, x = 300, y = 200 }))" % w, 'hl.dispatch(hl.dsp.window.pin({ window = %s, action = "enable" }))' % w]
-        classic = ["movewindowpixel exact 300 200,%s" % a, "pin %s" % a]
-    else:
+    if late:
+        # listed where a new window comes up, and sent back, all while the
+        # eval is on its way
+        rig.wait_probe(KEEPER + ".was", None, 10)
+        assert come_back_rule(rig, since) is None, "the eval done too soon for the check"
         lua = ['hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "5", follow = false }))' % w, 'hl.dispatch(hl.dsp.window.float({ window = %s, action = "disable" }))' % w]
-        classic = ["movetoworkspacesilent 5,%s" % a, "settiled %s" % a]
-    expected = ["function() %s end" % "; ".join(lua)] if rig.lua else classic
-    rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
+        expected = ["function() %s end" % "; ".join(lua)]
+        rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
+        # the rule the eval makes at last is turned off at once
+        rig.wait_for(lambda: come_back_rule(rig, since), 5, what="the late rule")
+        rig.wait_for(lambda: not come_back_rule(rig, since)["enabled"], 5, what="the late rule off")
+    elif rig.lua:
+        client = hypr_client(rig, new)
+        if how == "tiled":
+            assert (client["floating"], client["pinned"], client["workspace"]["id"]) == (False, False, 5), client
+        else:
+            at = [300, 200] if how == "pinned" else [140, 90]
+            assert (client["at"], client["floating"], client["pinned"], client["workspace"]["id"]) == (at, True, how == "pinned", 2 if how == "floating" else 3), client
+        expected = []
+        rig.wait_probe(KEEPER + ".was", None, 10)
+        rig.wait_for(lambda: not come_back_rule(rig, since)["enabled"], 5, what="the rule off once the window is listed")
+    else:
+        if how == "pinned":
+            # pinned shows on every workspace: it is not moved to one
+            expected = ["movewindowpixel exact 300 200,%s" % a, "pin %s" % a]
+        elif how == "floating":
+            expected = ["movetoworkspacesilent 2,%s" % a, "movewindowpixel exact 140 90,%s" % a]
+        elif how == "here":
+            expected = ["movewindowpixel exact 140 90,%s" % a]
+        else:
+            expected = ["movetoworkspacesilent 5,%s" % a, "settiled %s" % a]
+        rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
     rig.settle(1.0)
     sent = [d for d in rig.dispatches(n) if new in d]
     assert sent == expected, sent
@@ -784,6 +893,9 @@ def restart_and_restore(rig, how):
     if how == "pinned":
         assert (client["at"], client["floating"], client["pinned"], client["workspace"]["id"]) == ([300, 200], True, True, 3), client
         place = {"x": 300, "y": 200, "ws": "3", "floating": True, "pinned": True}
+    elif how in ("floating", "here"):
+        assert (client["at"], client["floating"], client["pinned"], client["workspace"]["id"]) == ([140, 90], True, False, home), client
+        place = {"x": 140, "y": 90, "ws": str(home), "floating": True, "pinned": False}
     else:
         assert (client["floating"], client["pinned"], client["workspace"]["id"]) == (False, False, 5), client
         # (among the tiles it still knows the size it floats at)
@@ -793,7 +905,7 @@ def restart_and_restore(rig, how):
     assert rig.probe(KEEPER + ".was") is None
     kept = runtime_json(rig, WINDOW_FILE)
     assert kept["open"] is True and kept["tab"] == "chat", kept
-    assert rig.probe("Assistant.windowInView") is (how == "pinned")
+    assert rig.probe("Assistant.windowInView") is (how in ("pinned", "here"))
     errors = rig.log_errors(since=mark)
     assert not errors, errors
 
@@ -810,6 +922,27 @@ def check_restart_restores_a_tiled_window_elsewhere(rig):
     assert rig.lua
     with scene(rig):
         restart_and_restore(rig, "tiled")
+
+
+def check_restart_restores_a_floating_window_elsewhere(rig):
+    """After SIGTERM and a start, a window floating on another workspace goes back to its place there (Lua)."""
+    assert rig.lua
+    with scene(rig):
+        restart_and_restore(rig, "floating")
+
+
+def check_restart_restores_a_floating_window_here(rig):
+    """After SIGTERM and a start, a window floating on the workspace in front of you goes back to its place, on no workspace of the rule's, so it takes the keyboard as a new window does (Lua)."""
+    assert rig.lua
+    with scene(rig):
+        restart_and_restore(rig, "here")
+
+
+def check_restart_restores_a_window_when_the_rule_is_late(rig):
+    """After SIGTERM and a start, with an eval slower than the shell waits for: the window is put up without the rule and sent back, and the rule the eval makes after is turned off, so it can't send a window opened later away (Lua)."""
+    assert rig.lua
+    with scene(rig):
+        restart_and_restore(rig, "tiled", late=True)
 
 
 def check_restart_restores_a_shut_assistant_shut(rig):
@@ -919,9 +1052,13 @@ def check_window_size_is_its_keepers(rig):
 
 @on_rig(lua=False)
 def check_restart_restores_with_the_classic_syntax(classic):
-    """The same two restarts on a Hyprland with the classic config syntax: one hyprctl --batch."""
+    """The same restarts on a Hyprland with the classic config syntax: no rule, the window sent back by one hyprctl --batch."""
     assert classic.lua is False and classic.probe("Hyprland.usingLua") is False
     with scene(classic):
         restart_and_restore(classic, "pinned")
+    with scene(classic):
+        restart_and_restore(classic, "floating")
+    with scene(classic):
+        restart_and_restore(classic, "here")
     with scene(classic):
         restart_and_restore(classic, "tiled")

@@ -379,43 +379,109 @@ Singleton {
             Quickshell.execDetached(["hyprctl", "--batch", req]);
     }
 
+    // The workspace `was` (a place the keeper kept) was on, as a dispatch
+    // or a rule names it: as Hypr.bringRequest asks for one, a workspace
+    // with a name of its own by that name. "" for none.
+    function workspaceSelector(was: var): string {
+        const ws = String(was.ws ?? "");
+        return ws === "" ? "" : ws.startsWith("special:") ? ws : was.wsId > 0 ? String(was.wsId) : "name:" + ws;
+    }
+
     // The dispatch that puts the window `address` back where `was` says:
     // on its workspace (unless pinned, or `here` already), then at its
     // place if it floated, or back into the tiles if it didn't, then
     // pinned if it was. One Lua function with a Lua config, so the steps
     // keep their order; without `luaSyntax`, the same as one `hyprctl
-    // --batch` line. "" for nothing to do.
-    function restoreRequest(address: string, was: var, here: string, luaSyntax: bool): string {
+    // --batch` line. "" for nothing to do. `now`: the window as Hyprland
+    // lists it (its lastIpcObject), so a step it has already had (mapped
+    // where it was, by Hypr.comeBackRule) is not sent again.
+    function restoreRequest(address: string, was: var, here: string, luaSyntax: bool, now: var): string {
         const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
         const steps = [];
         const ws = String(was.ws ?? "");
-        // (as Hypr.bringRequest asks for one: a workspace with a name of
-        // its own by that name)
-        const sel = ws === "" ? "" : ws.startsWith("special:") ? ws : was.wsId > 0 ? String(was.wsId) : "name:" + ws;
+        const sel = workspaceSelector(was);
         const moved = sel !== "" && ws !== here && was.pinned !== true;
-        const placed = was.floating !== false && Number.isFinite(was.x) && Number.isFinite(was.y);
+        const tile = was.floating === false && now?.floating !== false;
+        const placed = was.floating !== false && Number.isFinite(was.x) && Number.isFinite(was.y)
+            && !(Number(now?.at?.[0]) === Math.round(was.x) && Number(now?.at?.[1]) === Math.round(was.y));
+        const pin = was.pinned === true && now?.pinned !== true;
         if (luaSyntax) {
             const w = lua(a);
             if (moved)
                 steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${lua(sel)}, follow = false }))`);
-            if (was.floating === false)
+            if (tile)
                 steps.push(`hl.dispatch(hl.dsp.window.float({ window = ${w}, action = "disable" }))`);
             else if (placed)
                 steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, x = ${Math.round(was.x)}, y = ${Math.round(was.y)} }))`);
-            if (was.pinned === true)
+            if (pin)
                 steps.push(`hl.dispatch(hl.dsp.window.pin({ window = ${w}, action = "enable" }))`);
             return steps.length > 0 ? `function() ${steps.join("; ")} end` : "";
         }
         if (moved)
             steps.push(`dispatch movetoworkspacesilent ${sel},${a}`);
-        if (was.floating === false)
+        if (tile)
             steps.push(`dispatch settiled ${a}`);
         else if (placed)
             steps.push(`dispatch movewindowpixel exact ${Math.round(was.x)} ${Math.round(was.y)},${a}`);
-        // (a toggle there: the window is new, so not pinned yet)
-        if (was.pinned === true)
+        // (a toggle there: only sent while it is not pinned)
+        if (pin)
             steps.push(`dispatch pin ${a}`);
         return steps.join("; ");
+    }
+
+    // A window put back after a restart maps where it was, with a Lua
+    // config: a window rule, made over `hyprctl eval` just before the
+    // shell puts the window up, gives it its workspace (silent: you stay
+    // where you are; Hyprland drops a rule's workspace where it is the
+    // one the window maps on anyway, so on the one in front of you it
+    // takes the keyboard as a new window does), its tile or its place,
+    // and its pin as it maps.
+    // Without it the config's rule floats it in the middle of the screen
+    // in front of you first, and it is sent back only once Hyprland has
+    // listed it. It matches the shell's own windows of that title
+    // (`title`), and Hypr.comeBackOff turns it off once the window is
+    // listed. One rule for each app (`key`), kept in the Lua global
+    // criticalityComeBack: the one before is turned off as a new one is
+    // made. Made anew each time, with no name: a rule made again by name
+    // adds to what it did. `move` is from the corner of the window's
+    // monitor, and only if the middle of the window is on a screen still
+    // (as Hypr.onScreen, in Lua: Hyprland's monitors may not be known
+    // here yet as the shell starts). A config reload drops it.
+    function comeBackRule(key: string, title: string, was: var): string {
+        const sel = workspaceSelector(was);
+        const pinned = was.pinned === true;
+        const effects = [];
+        // (pinned shows on every workspace: it is put on none)
+        if (sel !== "" && !pinned)
+            effects.push(`workspace = ${lua(sel + " silent")}`);
+        let here = "";
+        if (was.floating === false)
+            effects.push("tile = true");
+        else {
+            effects.push("float = true");
+            if (Number.isFinite(Number(was.x)) && Number.isFinite(Number(was.y))) {
+                const x = Math.round(Number(was.x));
+                const y = Math.round(Number(was.y));
+                const cx = x + Math.max(0, Number(was.w) || 0) / 2;
+                const cy = y + Math.max(0, Number(was.h) || 0) / 2;
+                here = `local m = hl.get_monitor_at(${cx}, ${cy}); local here = nil; `
+                    + `if m then local s = m.scale > 0 and m.scale or 1; local turned = m.transform % 2 == 1; `
+                    + `local w = (turned and m.height or m.width) / s; local h = (turned and m.width or m.height) / s; `
+                    + `if ${cx} >= m.x and ${cx} < m.x + w and ${cy} >= m.y and ${cy} < m.y + h then here = { ${x} - m.x, ${y} - m.y } end end; `;
+                effects.push("move = here");
+            }
+            if (pinned)
+                effects.push("pin = true");
+        }
+        const t = "^(" + String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")$";
+        return `${comeBackOff(key)}; ${here}`
+            + `_G.criticalityComeBack[${lua(key)}] = hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = ${lua(t)} }, ${effects.join(", ")} })`;
+    }
+
+    // that rule turned off (nothing, where there is none)
+    function comeBackOff(key: string): string {
+        const k = `_G.criticalityComeBack[${lua(key)}]`;
+        return `_G.criticalityComeBack = _G.criticalityComeBack or {}; if ${k} then ${k}:set_enabled(false) end`;
     }
 
     // A place is on a screen still: the middle of a window there would be
