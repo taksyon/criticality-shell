@@ -422,6 +422,9 @@ Singleton {
 
     // time gone before an estimate is made at all (with an agent done)
     readonly property int workflowSettle: 5000
+    // and the share done by then: a whole phase's, or this much of it all
+    // when there are fewer phases than that would make sense of
+    readonly property real workflowFirst: 0.25
 
     // an agent of the list is through (done, failed, skipped: any state
     // but start and progress, or a time it took)
@@ -431,12 +434,22 @@ Singleton {
     }
 
     // what a list says: {phases, phase, title, units, done, running,
-    // share}. phases  declared (or reached); phase  the latest one an agent
-    // is in (0 none yet), title its name; units  agents called so far,
-    // done  through, running  started and not through (the rest wait
-    // their turn); share  0..1 done: the phases before `phase` whole, that
-    // one by its agents through of those called; -1 not to be told (no
-    // phases declared, or agents in none)
+    // share, seen, open, alone, missing}. phases  declared (or reached);
+    // phase  the latest one an agent is in (0 none yet), title its name;
+    // units  agents called so far, done  through, running  started and
+    // not through (the rest wait their turn); share  0..1 done, -1 not to
+    // be told (no phases declared, or agents in none); seen, open  the
+    // agents of `phase` called, and not through; alone  no earlier phase
+    // has one not through; missing  agents left out of the list (its
+    // numbers skip them).
+    //
+    // The share goes phase by phase, each by its agents through of those
+    // called. A script may have agents of several phases at work at once
+    // (each agent call names its phase: an item found, then fixed, while
+    // the next is being found), so a phase before the latest counts whole
+    // only once all of its agents are through; and while the phase before
+    // it still has agents at work, as many again may come to this one, so
+    // it is counted out of at least that many.
     function workflowProgress(list: var): var {
         const items = Array.isArray(list) ? list : [];
         // (phases by their index: 1, 2, ...)
@@ -448,28 +461,54 @@ Singleton {
                 declared = Math.max(declared, Number(it.index));
             }
         const agents = items.filter(it => it?.type === "workflow_agent");
+        const by = {};
         let done = 0;
         let running = 0;
         let phase = 0;
         let title = "";
+        let last = 0;
         for (const a of agents) {
-            if (workflowAgentOver(a))
+            const over = workflowAgentOver(a);
+            if (over)
                 done++;
             else if (a.startedAt || a.tokens)
                 running++;
+            last = Math.max(last, Number(a.index) || 0);
             const p = Number(a.phaseIndex) || 0;
-            if (p >= phase && p > 0) {
+            if (p <= 0)
+                continue;
+            by[p] = by[p] ?? {
+                seen: 0,
+                done: 0
+            };
+            by[p].seen++;
+            if (over)
+                by[p].done++;
+            if (p >= phase) {
                 phase = p;
                 title = String(a.phaseTitle ?? "");
             }
         }
-        const here = agents.filter(a => (Number(a.phaseIndex) || 0) === phase);
         const phases = Math.max(declared, phase);
+        const open = p => by[p] ? by[p].seen - by[p].done : 0;
         let share = -1;
-        if (declared > 0 && phase > 0)
-            share = Math.min(1, (phase - 1 + here.filter(a => workflowAgentOver(a)).length / here.length) / phases);
-        else if (declared > 0 && agents.length === 0)
+        if (declared > 0 && phase > 0) {
+            let sum = 0;
+            for (let p = 1; p <= phase; p++) {
+                if (!by[p]) {
+                    // (a phase gone by with no agent in the list)
+                    sum += p < phase ? 1 : 0;
+                    continue;
+                }
+                const more = open(p - 1) > 0 ? by[p - 1].seen : 0;
+                sum += by[p].done / Math.max(by[p].seen, more);
+            }
+            share = Math.min(1, sum / phases);
+        } else if (declared > 0 && agents.length === 0)
             share = 0;
+        let alone = true;
+        for (let p = 1; p < phase; p++)
+            alone = alone && open(p) === 0;
         return {
             phases: phases,
             phase: phase,
@@ -477,14 +516,18 @@ Singleton {
             units: agents.length,
             done: done,
             running: running,
-            share: share
+            share: share,
+            seen: by[phase]?.seen ?? 0,
+            open: open(phase),
+            alone: alone,
+            missing: Math.max(0, last - agents.length)
         };
     }
 
     // ms left of a workflow at `t`, by its estimate (counting down from
     // when that was made), or -1 when there is none. Never below 0: an
-    // estimate run out with the workflow still at work stays at 0 until
-    // the next step done says more
+    // estimate run out with the workflow still at work stays at 0 (past
+    // its estimate) until the next step done says more
     function workflowLeft(a: var, t: real): real {
         if (!a || !(a.left >= 0))
             return -1;
@@ -493,28 +536,32 @@ Singleton {
 
     // The estimate after a step: {left, leftAt}. From the time gone and the
     // share done, as if what is left goes at the pace so far; not made
-    // until an agent is through and `workflowSettle` has gone by. Between
-    // steps it counts down as it stands (a message comes only when an
-    // agent starts or ends, and one can work for minutes in silence): it
-    // is made again only when the share has grown, or when it has run
-    // out, and then half way from the old one to the new, so one quick or
-    // slow agent does not throw it about.
-    function workflowEta(a: var, share: real, done: int, t: real): var {
+    // until an agent is through, `workflowSettle` has gone by and a whole
+    // phase's share is done (or `workflowFirst` of it all, if less), nor
+    // while the phase at work calls its agents one at a time (`serial`:
+    // how many more will come is anyone's guess). Between steps it counts
+    // down as it stands (a message comes only when an agent starts or
+    // ends, and one can work for minutes in silence): it is made again
+    // only when the share has grown, and then half way from the old one
+    // to the new, so one quick or slow agent does not throw it about; or
+    // when it has run out, and then as it comes.
+    function workflowEta(a: var, share: real, g: var, t: real): var {
         const none = {
             left: -1,
             leftAt: 0
         };
         const elapsed = t - Number(a?.started ?? t);
         const was = workflowLeft(a, t);
-        if (share < 0 || (was < 0 && (share <= 0 || done < 1 || elapsed < workflowSettle)))
+        const first = Math.min(workflowFirst, 1 / Math.max(1, Number(g?.phases) || 0));
+        if (share < 0 || g?.serial || (was < 0 && (share < first || !(g?.done >= 1) || elapsed < workflowSettle)))
             return none;
         const raw = share >= 1 ? 0 : elapsed * (1 - share) / Math.max(share, 0.001);
-        if (was < 0)
+        if (was <= 0)
             return {
                 left: raw,
                 leftAt: t
             };
-        if (share <= Number(a.share) && was > 0)
+        if (share <= Number(a.share))
             return {
                 left: a.left,
                 leftAt: a.leftAt
@@ -526,14 +573,21 @@ Singleton {
     }
 
     // what a workflow's row takes from a list the CLI sent at `t`; with
-    // some of the list left out (`omitted`, a long run's) its counts are
-    // short, and how far it has got is not told. The share never goes
-    // back (an agent called in the phase at work lowers done of called).
+    // some of the list left out (`omitted`, or numbers the list skips: a
+    // long run's) its counts are short, and how far it has got is not
+    // told. The share never goes back (an agent called in the phase at
+    // work lowers done of called). `crowd`, the most agents of the phase
+    // at work not through at once, tells a phase that calls them one at a
+    // time (`serial`: two or more called, never two at work together, no
+    // earlier phase still at work).
     function workflowStep(a: var, list: var, omitted: int, t: real): var {
         const g = workflowProgress(list);
-        let share = omitted > 0 ? -1 : g.share;
+        const cut = Math.max(0, omitted, g.missing);
+        let share = cut > 0 ? -1 : g.share;
         if (share >= 0 && Number(a?.share) >= 0)
             share = Math.max(Number(a.share), share);
+        const crowd = g.phase === Number(a?.phase) ? Math.max(Number(a?.crowd) || 0, g.open) : g.open;
+        const serial = g.phase > 0 && g.seen >= 2 && crowd <= 1 && g.alone;
         return Object.assign({
             phases: g.phases,
             phase: g.phase,
@@ -541,9 +595,15 @@ Singleton {
             units: g.units,
             unitsDone: g.done,
             unitsRunning: g.running,
-            omitted: Math.max(0, omitted),
+            omitted: cut,
+            crowd: crowd,
+            serial: serial,
             share: share
-        }, workflowEta(a, share, g.done, t));
+        }, workflowEta(a, share, {
+            done: g.done,
+            phases: g.phases,
+            serial: serial
+        }, t));
     }
 
     function check(): void {
@@ -782,12 +842,16 @@ Singleton {
         //   phase, phaseTitle  the latest one an agent is at work in
         //   units, unitsDone, unitsRunning  agents called so far, through,
         //           at work (-1 not said); more come with later phases
-        //   omitted  agents the CLI left out of the list (a long run's)
+        //   omitted  agents the CLI left out of the list (a long run's: as
+        //           it says, or as the list's numbers skip)
+        //   crowd   the most agents of `phase` at work at once so far
+        //   serial  `phase` calls its agents one at a time: no estimate
         //   share   0..1 done (by phases), never going back; 1 once done;
         //           -1 not to be told (no phases, a list cut short)
         //   left, leftAt  ms it has left, estimated at leftAt (epoch ms),
         //           counting down from then (root.workflowLeft); -1 while
-        //           there is no estimate yet, and once it has ended
+        //           there is no estimate (yet, or while serial), and once
+        //           it has ended
         property var agents: []
         readonly property int agentsRunning: agents.filter(a => a.status === "run").length
         // the workflows of those, in the order they began
