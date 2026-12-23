@@ -1977,6 +1977,10 @@ ringing.
   routine | priority | urgent` and `shiftlog scrap <which>`, the order
   named as for `clear`.
 
+  Each card shows its **ID** after when it was hung: a click copies it,
+  to paste wherever the order is to be named (`shiftlog clear <id>` and
+  the commands above, or a message to Claude).
+
   **Searching the orders:** `:wo --search fan door` (or `:wo -s …`) in the
   launcher lists the open orders whose title or description holds every
   word typed, the most pressing first; `:wo --search` alone lists them

@@ -4,9 +4,10 @@ orders with a description that can be changed and scrapped while they
 hang, the launcher's search of them, and the day's notes in the calendar."""
 
 import json
+import subprocess
 import time
 
-from rig import RigError
+from rig import RigError, Skip, tool
 
 RIG = {"group": "shiftlog", "timeout": 180}
 
@@ -451,3 +452,30 @@ def check_calendar_shows_the_days_notes(rig):
     finally:
         rig.ipc("calendar", "close")
         rig.move(*REST)
+
+
+def check_order_id_copied(rig):
+    """A card shows its order's id, and a click on it puts the id on the
+    clipboard, to paste where the order is to be named."""
+    _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door"}])
+    try:
+        paste = tool("wl-paste")
+    except RigError as e:
+        raise Skip(str(e))
+    mark = rig.mark()
+    win = _open(rig)
+    try:
+        card = "root.find(%s, 'objectName', 'card-o1')" % PANE
+        rig.wait_probe("root.find(%s, 'text', 'ID o1') !== null" % card, True)
+        x, y = _at(rig, win, "cardId", top=card)
+        rig.click(x, y)
+
+        def pasted():
+            r = subprocess.run([paste, "--no-newline"], env=rig.env(), stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5)
+            return r.stdout if r.returncode == 0 and r.stdout == "o1" else None
+
+        rig.wait_for(pasted, 4, what="the id on the clipboard")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)

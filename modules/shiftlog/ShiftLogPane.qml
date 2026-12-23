@@ -88,6 +88,11 @@ Item {
     }
     // the note being changed, by id
     property string editing: ""
+    // a work order's id to the clipboard (the ID on its card)
+    function copyId(id: string): void {
+        Quickshell.execDetached(["wl-copy", "--", id]);
+        Toasts.show("Shift log", "Work order ID " + id + " copied", "content_copy", "ok", 2500);
+    }
     // the priority a new work order gets
     property string priority: "normal"
     readonly property bool notesUp: ShiftLog.leaf === "notes"
@@ -1066,11 +1071,52 @@ Item {
                 color: Colours.text
                 font.pixelSize: Tokens.font.small
             }
-            Txt {
-                text: "HUNG " + win.when(card.modelData.created) + (card.modelData.open ? "" : "   CLEARED " + win.when(card.modelData.closed))
-                label: true
-                color: Colours.engraving
-                font.pixelSize: Tokens.font.tiny
+            // when it was hung (and cleared), and its id: a click copies
+            // that, to paste where the order is to be named (crit-shell
+            // ipc call shiftlog clear <id>, a message to Claude)
+            Flow {
+                width: parent.width
+                spacing: Tokens.t(12)
+
+                Txt {
+                    text: "HUNG " + win.when(card.modelData.created) + (card.modelData.open ? "" : "   CLEARED " + win.when(card.modelData.closed))
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Item {
+                    objectName: "cardId"
+                    width: idTag.implicitWidth
+                    height: idTag.implicitHeight
+
+                    Row {
+                        id: idTag
+
+                        spacing: Tokens.t(4)
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "content_copy"
+                            size: Tokens.ti(12)
+                            color: idMouse.containsMouse ? Colours.coolant : Colours.engraving
+                        }
+                        Txt {
+                            text: "ID " + card.modelData.id
+                            font.family: Tokens.font.mono
+                            color: idMouse.containsMouse ? Colours.coolant : Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                    }
+                    MouseArea {
+                        id: idMouse
+
+                        anchors.fill: parent
+                        anchors.margins: -Tokens.t(4)
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.copyId(card.modelData.id)
+                    }
+                }
             }
             // its pictures: a click opens one, the corner mark held takes
             // it off (held, so a slip doesn't lose it)
