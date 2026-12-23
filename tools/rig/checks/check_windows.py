@@ -280,6 +280,45 @@ _window("editor", "Procedures", "Procedures.windowOpen", ("editor", "open", ""),
 _window("assistant", "Assistant", "Assistant.windowOpen", ("assistant-window", "open"), ("assistant-window", "close"), ("assistant-window", "toggle"))
 
 
+def check_editor_window_seat(rig):
+    """The editor's window holds the editor's seat while it is open
+    (Procedures.windowSeat), and gives it up as it closes."""
+    _empty(rig)
+    assert rig.probe("Procedures.windowSeat === null")
+    mark = rig.mark()
+    try:
+        rig.ipc("editor", "open", "")
+        _one_window(rig, "Procedures", "Procedures.windowOpen")
+        rig.wait_probe("Procedures.windowSeat !== null && Procedures.seat === Procedures.windowSeat", True, 5)
+        rig.ipc("editor", "close")
+        _no_window(rig, "Procedures", "Procedures.windowOpen")
+        rig.wait_probe("Procedures.windowSeat === null", True, 5)
+    finally:
+        rig.ipc("editor", "close")
+    _errors(rig, mark)
+
+
+def check_files_window_shuts_from_inside(rig):
+    """Ctrl+W in the file manager shuts its window as closing it does: the
+    window goes, Files.windowOpen is false, and `files open` puts one up
+    again."""
+    _empty(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("files", "open", "")
+        win = _one_window(rig, "Fuel handling", "Files.windowOpen")
+        x, y, w, h = win["rect"]
+        rig.click(x + w // 2, y + h // 2)
+        rig.key_until("ctrl+w", lambda: not _titled(rig, "Fuel handling"), what="the window to go")
+        rig.wait_probe("Files.windowOpen", False, 5)
+        rig.ipc("files", "open", "")
+        _one_window(rig, "Fuel handling", "Files.windowOpen")
+    finally:
+        rig.ipc("files", "close")
+    _no_window(rig, "Fuel handling", "Files.windowOpen")
+    _errors(rig, mark)
+
+
 def _a_picture(rig):
     """A PNG for the preview to hold up: the rig's own screen."""
     path = rig.shot("windows-preview")
