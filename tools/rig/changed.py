@@ -14,7 +14,8 @@ this choice:
     own     a check file: all of its checks, and the checks that share a
             rig with them (what one leaves behind meets the next)
     named   no rig check runs it (docs, packaging, the Hyprland plugin, a
-            generator): the checks whose text names the file, if any
+            generator, a sound, a check's helper): the checks whose text
+            names the file, if any
     area    a file of the shell (modules/, services/, assets/, hypr/):
             the checks that name it or what it is part of, as below
 
@@ -36,8 +37,9 @@ itself says:
    window of an app in services/ShellApps.qml that entry's key, IPC
    target, command and title (and "ShellApps", for the checks that go
    through every entry). The changed file itself gives more: its titles
-   and objectNames, the properties, functions and signals it declares,
-   and the singletons of its own it reads (one used by few parts).
+   and objectNames, the properties, functions and signals it declares
+   (names of two parts or more: "panelFaceFixed", not "shown"), and the
+   singletons of its own it reads (one used by few parts).
 3. A check is picked when its text has one of those words: the check's
    own source, the helpers and constants of its file it uses (as far as
    they go), the values a generated check was made with, and its rig's
@@ -53,7 +55,9 @@ coming up fails check_load.py, whatever else it breaks.
 Leaving out a check that could break is the one thing this must not do,
 so where it cannot tell it runs more. What it does not see: two checks on
 one rig, where a change makes the first leave something behind for the
-second that it would not before. Run the whole suite before a merge.
+second that it would not before; and an error line from a timer of the
+changed part, which lands on whatever check runs then. Run the whole
+suite before a merge.
 
     tools/rig/changed.py [--repo DIR] [--base BASE] [--json] [PATH...]
 
@@ -479,7 +483,6 @@ class Text:
     def __init__(self, words, raw):
         self.words = words
         self.raw = raw
-
         self.lower = raw.lower()
 
     def has(self, word, exact=False):
