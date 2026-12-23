@@ -298,10 +298,11 @@ Singleton {
         return ws.active;
     }
 
-    // Open the window, or follow you with it, as the settings window does
-    // (ShellState.summonSettings): open on another workspace it comes to
-    // the one in front of you and takes the keyboard; open on this one it
-    // takes the keyboard, or with `toggle` (its key, ipc toggle) shuts.
+    // Open the window, or follow you with it, as every window of an app
+    // does (its keeper, services/WindowKeep.qml): open on another
+    // workspace it comes to the one in front of you and takes the
+    // keyboard; open on this one it takes the keyboard, or with `toggle`
+    // (its key, ipc toggle) shuts.
     // `tab`: "chat" or "code" to turn it to that one, "" as it is. Turned
     // to another tab by a toggle, it stays, as the plate does: its key
     // with a reply waiting on the other tab goes over to that one.
@@ -311,37 +312,9 @@ Singleton {
         const turned = (tab === "chat" || tab === "code") && tab !== windowTab;
         if (turned)
             windowTab = tab;
-        const t = windowOpen ? Hypr.shellToplevel(windowTitle) : null;
-        const plan = Hypr.summonPlan(windowOpen, toggle && !turned, t?.workspace ?? null, Hypr.hereWorkspace());
-        if (plan === "open") {
+        if (!windowOpen)
             check();
-            windowOpen = true;
-        } else if (plan === "close") {
-            windowOpen = false;
-        } else if (t) {
-            summoned = t;
-            summonBring = plan === "bring";
-            summonLater.restart();
-        }
-    }
-    property HyprlandToplevel summoned: null
-    property bool summonBring: false
-    // (a moment later, as the settings window's: a panel it was asked
-    // from may still hold the keyboard)
-    Timer {
-        id: summonLater
-
-        interval: 60
-        onTriggered: {
-            const t = root.summoned;
-            root.summoned = null;
-            if (!t || !root.windowOpen)
-                return;
-            if (root.summonBring)
-                Hypr.bringWindow(t, Hypr.hereWorkspace());
-            else
-                Hypr.focusWindow(t.address);
-        }
+        Windows.summon("assistant", toggle && !turned);
     }
 
     // Out of the window, back onto the plate (the window's own key): the

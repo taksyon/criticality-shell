@@ -79,44 +79,11 @@ Singleton {
         summonSettings(false);
     }
 
-    // Open the settings window, or follow you with it: open on another
-    // workspace (another monitor's too) it moves to the one in front of
-    // you (Hypr.hereWorkspace) and takes the keyboard; open on this one it
-    // takes the keyboard, or with `toggle` (its key, ipc toggle) closes.
-    // So its key brings it from elsewhere and only a second press puts it
-    // away. Off Hyprland it opens and closes as ever.
+    // Open the settings window, or follow you with it, as every window
+    // of an app does (its keeper, services/WindowKeep.qml): with `toggle`
+    // (its key, ipc toggle) it closes once it is in front of you.
     function summonSettings(toggle: bool): void {
-        const t = settingsOpen ? Hypr.shellToplevel(settingsTitle) : null;
-        const plan = Hypr.summonPlan(settingsOpen, toggle, t?.workspace ?? null, Hypr.hereWorkspace());
-        if (plan === "open")
-            settingsOpen = true;
-        else if (plan === "close")
-            settingsOpen = false;
-        else if (t) {
-            settingsSummoned = t;
-            settingsBring = plan === "bring";
-            settingsSummon.restart();
-        }
-    }
-    property HyprlandToplevel settingsSummoned: null
-    property bool settingsBring: false
-    // A moment later, as the switcher's: a panel it was asked from (the
-    // launcher, the control panel) may still hold the keyboard, and would
-    // hand it back to the window it came from as it closes.
-    Timer {
-        id: settingsSummon
-
-        interval: 60
-        onTriggered: {
-            const t = root.settingsSummoned;
-            root.settingsSummoned = null;
-            if (!t || !root.settingsOpen)
-                return;
-            if (root.settingsBring)
-                Hypr.bringWindow(t, Hypr.hereWorkspace());
-            else
-                Hypr.focusWindow(t.address);
-        }
+        ShellApps.find("settings").summon(toggle);
     }
 
     // the window switcher (modules/switcher), on the focused monitor.

@@ -86,6 +86,8 @@ ShellRoot {
         WakeAlarms.alarms;
         // the bar's size is kept for each edge it is moved to, from here
         ShellJson.armed;
+        // the keepers of the apps' windows (services/Windows.qml)
+        Windows.begin();
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters

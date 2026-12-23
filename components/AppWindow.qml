@@ -18,6 +18,8 @@ FloatingWindow {
     // the app this is the window of ("": none)
     property string app: ""
     readonly property ShellApp entry: app ? ShellApps.find(app) : null
+    // what the shell keeps of it while it comes and goes
+    readonly property WindowKeep keeper: app ? Windows.keeper(app) : null
     // the share of each side of the screen it opens at: settings.size is
     // a share of the screen's area, kept in the screen's shape
     readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))

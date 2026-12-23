@@ -102,7 +102,6 @@ Singleton {
             lamp: Colours.overlay0
             holder: ShellState
             flag: "settingsOpen"
-            opens: () => ShellState.summonSettings(false)
             window: "qs.modules.settings.SettingsWindow"
             title: ShellState.settingsTitle
             command: "settings"

@@ -45,6 +45,8 @@ QtObject {
     property string title: ""
     // how it closes when that is more than its flag set false (a function)
     property var closes: null
+    // asked for while open on another workspace, it comes to you
+    property bool follows: true
     // an IPC target of its own: toggle, open and close
     property string ipc: ""
     // its launcher command (":" and it), and what the launcher says of it
@@ -55,11 +57,21 @@ QtObject {
     // it opens by itself, not as one of the tool rack's tools
     readonly property bool openable: opens !== null || holder !== root || window !== ""
 
+    // the flag alone
+    function raise(): void {
+        if (holder && flag)
+            holder[flag] = true;
+    }
+
     function open(): void {
+        const was = isOpen;
         if (opens)
             opens();
-        else if (holder && flag)
-            holder[flag] = true;
+        else
+            raise();
+        // open already: it takes the keyboard, or comes to you
+        if (was)
+            summon(false);
     }
 
     function close(): void {
@@ -69,9 +81,22 @@ QtObject {
             holder[flag] = false;
     }
 
+    // Open it, bring it here or give it the keyboard; with `toggle`,
+    // shut it once it is here (its keeper, services/WindowKeep.qml). An
+    // app with no title opens and shuts.
+    function summon(toggle: bool): void {
+        const k = title ? Windows.keeper(key) : null;
+        if (k)
+            k.summon(toggle);
+        else if (!isOpen)
+            raise();
+        else if (toggle)
+            close();
+    }
+
     function toggle(): void {
         if (isOpen)
-            close();
+            summon(true);
         else
             open();
     }

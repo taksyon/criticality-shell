@@ -437,6 +437,93 @@ def check_follow_me(rig):
     _follow_me(rig)
 
 
+def _stand_in(rig, title, ws):
+    """One of the shell's windows as the fake Hyprland would list it, on
+    workspace `ws` (sway's windows are not the fake's): its address."""
+    pid = rig.probe("Quickshell.processId")
+    address = rig.ctl("client", ws, "org.quickshell", title, pid)
+    rig.wait_probe("Hypr.shellToplevel(%s)?.workspace?.name ?? null" % json.dumps(title), str(ws))
+    return address
+
+
+def _retire(rig, address, title):
+    """The fake cannot take a window away: a stand-in is given another
+    title, so the shell no longer takes it for its own."""
+    rig.ctl("focus", address)
+    rig.ctl("title", "was " + title)
+    rig.wait_probe("Hypr.shellToplevel(%s) === null" % json.dumps(title), True)
+
+
+def _bring(rig, address, ws):
+    if rig.lua:
+        return [('function() hl.dispatch(hl.dsp.window.move({ window = "address:%s", workspace = "%s", follow = false })); '
+                 'hl.dispatch(hl.dsp.focus({ window = "address:%s" })) end') % (address, ws, address)]
+    return ["movetoworkspacesilent %s,address:%s" % (ws, address), "focuswindow address:%s" % address]
+
+
+def _follows(rig, title, state, open_, toggle, close):
+    """A window of an app follows you: `open_` and `toggle` are IPC calls
+    that ask for it and toggle it."""
+    address = None
+    _go(rig, 3)
+    rig.ipc(*close)
+    rig.wait_probe(state, False)
+    try:
+        # not open: asking opens it, and nothing is dispatched
+        n = len(rig.dispatches())
+        rig.ipc(*open_)
+        rig.wait_probe(state, True)
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == title], 15, what="the window")
+        _none_sent(rig, n)
+        address = _stand_in(rig, title, 3)
+        # open on the workspace in front: asked for, it gets the keyboard
+        n = len(rig.dispatches())
+        rig.ipc(*open_)
+        assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
+        assert rig.probe(state) is True
+        # open on another workspace: asked for, it comes here
+        _go(rig, 1)
+        n = len(rig.dispatches())
+        rig.ipc(*open_)
+        want = _bring(rig, address, 1)
+        assert _sent(rig, n, len(want)) == want, rig.dispatches(n)
+        assert rig.ctl("where", address) == "1"
+        assert rig.probe(state) is True
+        # and so does its toggle, which does not close it from elsewhere
+        _park(rig, address, 3)
+        rig.wait_probe("Hypr.shellToplevel(%s)?.workspace?.name ?? null" % json.dumps(title), "3")
+        n = len(rig.dispatches())
+        rig.ipc(*toggle)
+        assert _sent(rig, n, len(want)) == want, rig.dispatches(n)
+        assert rig.ctl("where", address) == "1"
+        rig.wait_probe("Hypr.shellToplevel(%s)?.workspace?.name ?? null" % json.dumps(title), "1")
+        assert rig.probe(state) is True
+        assert rig.probe(ACTIVE) == 1
+        # here already: the toggle closes it, with no dispatch
+        n = len(rig.dispatches())
+        rig.ipc(*toggle)
+        rig.wait_probe(state, False)
+        rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == title], 10, what="the window to go")
+        _none_sent(rig, n)
+    finally:
+        rig.ipc(*close)
+        rig.wait_probe(state, False)
+        if address:
+            _retire(rig, address, title)
+        _go(rig, 1)
+
+
+def check_any_window_follows(rig):
+    """Every window of an app follows you as the settings window does:
+    asked for from another workspace it is brought there, here it gets
+    the keyboard, and its toggle closes it only once it is here. By an
+    app's plain IPC target and by the tool rack's `run`."""
+    mark = rig.mark()
+    _follows(rig, "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "toggle"), ("plant-room", "close"))
+    _follows(rig, "Alarm history", "ShellState.alarmHistoryOpen", ("tools", "run", "alarms"), ("alarm-history", "toggle"), ("alarm-history", "close"))
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
 def check_focus_window(rig):
     """Hypr.focusWindow goes to a window wherever it is, with or without 0x."""
     _go(rig, 1)
