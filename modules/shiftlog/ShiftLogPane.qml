@@ -38,7 +38,7 @@ import qs.modules.settings
 // the words; Enter on one brings this window up with its card in view, lit.
 //
 // A card carries pictures (screenshots): PASTE SHOT puts the clipboard's on
-// it, and the darkroom's TO ORDER key brings a shot here in hand, shown
+// it, and the darkroom's WORK ORDER key brings a shot here in hand, shown
 // over the cards until a card's ATTACH SHOT, or a new order, takes it. A
 // click on a picture opens it; its corner mark, held, takes it off.
 //   crit-shell ipc call shiftlog toggle | open | close | today | show <day>
@@ -693,7 +693,7 @@ Item {
                 }
             }
 
-            // a picture in hand (the darkroom's TO ORDER), and why the last
+            // a picture in hand (the darkroom's WORK ORDER), and why the last
             // one didn't get onto its card
             Column {
                 id: shotBar

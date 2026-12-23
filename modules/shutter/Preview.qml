@@ -19,7 +19,7 @@ import qs.components
 // or the preview closes.
 //   C copy   S save   E edit   Shift+W to a work order
 //   Enter copy and close   Esc, or the window closed: close
-// TO ORDER (Shift+W) hands the shot as it is on show, marks and all, to the
+// WORK ORDER (Shift+W) hands the shot as it is on show, marks and all, to the
 // shift log, which comes up with it in hand for a card or a new order to
 // take (services/ShiftLog.qml). The darkroom stays as it is behind the log,
 // marks and all, to save or go on with; the key's lamp says the shot as
@@ -51,7 +51,7 @@ Scope {
     property string markedPath: ""
     property int markedRevision: -1
     property bool saveFailed: false
-    // TO ORDER couldn't copy the shot to the shift log's pictures
+    // WORK ORDER couldn't copy the shot to the shift log's pictures
     property bool orderFailed: false
     // the revision that went to the shift log last (-1: none yet)
     property int orderedRevision: -1
@@ -1255,8 +1255,8 @@ Scope {
                     }
                     // onto a work order: the shift log takes it from here
                     Key {
-                        width: Tokens.s(124)
-                        text: "TO ORDER"
+                        width: Math.max(Tokens.s(124), implicitWidth)
+                        text: "WORK ORDER"
                         led: true
                         lit: root.orderFailed || root.orderedRevision === root.revision
                         lamp: root.orderFailed ? Colours.error : Colours.coolant
@@ -1279,7 +1279,7 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
-                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · ↵ EDITS TEXT · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ⇧W TO ORDER · ↵ COPY AND CLOSE · ESC CLOSE"
+                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · ↵ EDITS TEXT · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ⇧W WORK ORDER · ↵ COPY AND CLOSE · ESC CLOSE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

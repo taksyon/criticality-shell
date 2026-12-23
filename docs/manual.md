@@ -1914,7 +1914,7 @@ ringing.
 
   A work order carries pictures. **PASTE SHOT** on a card puts the
   clipboard's picture on it (a screenshot just copied, or a picture file
-  copied in a file manager). The screenshot preview's **TO ORDER** key
+  copied in a file manager). The screenshot preview's **WORK ORDER** key
   (Shift+W) brings the shot to the log in hand: it shows over the cards
   until a card's **ATTACH SHOT** takes it, or you type a title and hang a
   new order with it (DISCARD drops it). The preview stays open behind the
@@ -4153,7 +4153,7 @@ sighted. Esc, a right click or the shortcut again puts the shutter away.
 The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
 as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
-**Shift+W** (the TO ORDER key) hands it, marks and all, to the shift log to
+**Shift+W** (the WORK ORDER key) hands it, marks and all, to the shift log to
 go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel));
 the preview stays open, its key lit while the shot as it stands is the one
 that went. Enter copies and closes, Esc closes. The preview is a window like the

@@ -23,7 +23,7 @@ import qs.config
 // An order's pictures (screenshots, mostly) are files of their own in
 // $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
 // so they stay when what they were taken from goes, and they go with the
-// order when it is scrapped. One comes from the darkroom's TO ORDER key
+// order when it is scrapped. One comes from the darkroom's WORK ORDER key
 // (it is then in hand, `offered`, until a card or a new order takes it),
 // from the clipboard (a card's PASTE SHOT) or from a file (IPC).
 //
