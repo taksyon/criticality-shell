@@ -25,7 +25,7 @@ const char* lua_tolstring(lua_State* L, int idx, size_t* len);
 }
 static constexpr int LUA_TNUMBER = 3, LUA_TSTRING = 4;
 
-static CHyprSignalListener g_onClose, g_onRender, g_onReload;
+static CHyprSignalListener g_onOpen, g_onDestroy, g_onRender, g_onReload;
 
 static PHLWINDOW windowFor(const std::string& selector) {
     if (selector.empty())
@@ -146,7 +146,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     });
     HyprlandAPI::addLuaFunction(PHANDLE, "scram", "close", luaClose);
 
-    g_onClose  = Event::bus()->m_events.window.close.listen([](const PHLWINDOW& w) { g_scram.onWindowClose(w); });
+    // a close is seen on each window's own unmap (Scram.hpp: why not
+    // window.close): watched from the moment it maps, and those already
+    // there now
+    g_onOpen    = Event::bus()->m_events.window.open.listen([](const PHLWINDOW& w) { g_scram.watch(w); });
+    g_onDestroy = Event::bus()->m_events.window.destroy.listen([](const PHLWINDOWREF&) { g_scram.unwatch(); });
+    g_scram.watchAll();
     g_onRender = Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { g_scram.onRenderStage(ev); });
     g_onReload = Event::bus()->m_events.config.reloaded.listen([] { g_scram.onConfigReloaded(); });
     g_focusLeave.init();
@@ -162,7 +167,8 @@ APICALL EXPORT void PLUGIN_EXIT() {
     for (auto* v : {&g_shapeEnabled, &g_shapeDraw, &g_shapeInput, &g_shapeShadow, &g_shapeOnTiled, &g_shapeOnMaximized, &g_shapeDebug})
         v->reset();
 
-    g_onClose.reset();
+    g_onOpen.reset();
+    g_onDestroy.reset();
     g_onRender.reset();
     g_onReload.reset();
     g_scram.reset();

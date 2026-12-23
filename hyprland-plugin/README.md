@@ -68,10 +68,14 @@ fades in again over the effect's fade once the hold runs out (fullscreen
 again if it was). The plugin also registers a classic dispatcher,
 `scram:close`, with the selector as its argument. Any other close gets the
 effect too, played over where the window was while the neighbours move in.
-When there is no frame to capture (a window not being drawn: on another
-workspace, an inactive group tab, behind a fullscreen window; a call from
-inside a frame), or the window lies across two monitors, there is no
-effect: the window closes with Hyprland's own animation.
+The plugin sees such a close on the window's own unmap signal, before
+Hyprland's `window.close` event: by then Hyprland has forgotten the
+window's decorations, and a plugin loaded again after startup would
+capture the window without its shadow. When there is no frame to capture
+(a window not being drawn: on another workspace, an inactive group tab,
+behind a fullscreen window; a call from inside a frame), or the window
+lies across two monitors, there is no effect: the window closes with
+Hyprland's own animation.
 
 ## Options
 

@@ -432,7 +432,7 @@ bool CScram::begin(const PHLWINDOW& w, bool ours) {
     if (g_ignoreChildren->value() && (w->backend().parent() || w->backend().traits().modal))
         return false;
 
-    // the cached metadata first: at window.close the backend's may be gone
+    // the cached metadata first: at the unmap the backend's may be gone
     const auto CLASS = w->metadata().appID().empty() ? w->backend().metadata().appID : w->metadata().appID();
     const auto TITLE = w->metadata().title().empty() ? w->backend().metadata().title : w->metadata().title();
     if (matches(m_classRe, m_classSource, g_ignoreClass->value(), CLASS) || matches(m_titleRe, m_titleSource, g_ignoreTitle->value(), TITLE))
@@ -571,13 +571,37 @@ void CScram::close(PHLWINDOW w) {
             *sent = true;
             if (const auto W = ref.lock())
                 W->sendClose();
-            // the pending entry stays until the window.close it brings, or
+            // the pending entry stays until the unmap it brings, or
             // its effect ends
             g_pEventLoopManager->removeTimer(self);
         },
         nullptr);
     g_pEventLoopManager->addTimer(timer);
     m_pending.emplace_back(SPending{.window = w, .timer = timer, .sent = sent});
+}
+
+void CScram::watch(const PHLWINDOW& w) {
+    if (!w)
+        return;
+    auto& entry = m_watched[w.get()];
+    if (entry.window.lock() == w && entry.unmap)
+        return; // mapped again: watched already
+    entry.window = w;
+    entry.unmap  = w->m_events.unmap.listen([this, ref = PHLWINDOWREF{w}] {
+        if (const auto W = ref.lock())
+            onWindowClose(W);
+    });
+}
+
+void CScram::watchAll() {
+    for (const auto& w : Desktop::windowState()->windows()) {
+        if (Desktop::View::validMapped(w))
+            watch(w);
+    }
+}
+
+void CScram::unwatch() {
+    std::erase_if(m_watched, [](const auto& e) { return e.second.window.expired(); });
 }
 
 void CScram::onWindowClose(const PHLWINDOW& w) {
@@ -718,6 +742,8 @@ void CScram::onConfigReloaded() {
 }
 
 void CScram::reset() {
+    m_watched.clear();
+
     // an unload sends the closes it still owes
     for (const auto& P : m_pending) {
         g_pEventLoopManager->removeTimer(P.timer);

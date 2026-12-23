@@ -5,12 +5,14 @@
 #include <optional>
 #include <regex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <GLES3/gl32.h>
 
 #include <hyprland/src/desktop/DesktopTypes.hpp>
 #include <hyprland/src/helpers/memory/Memory.hpp>
+#include <hyprland/src/helpers/signal/Signal.hpp>
 #include <hyprland/src/SharedDefs.hpp>
 #include <hyprutils/math/Box.hpp>
 
@@ -52,13 +54,25 @@ namespace Event {
 //   close(window)   the effect plays where the window is (its tile kept,
 //                   the window itself hidden, out of fullscreen if it was),
 //                   and the real close follows
-//   window.close    any other close (an app quitting, the plain dispatcher):
+//   an unmap        any other close (an app quitting, the plain dispatcher):
 //                   played after the fact over where the window was, the
 //                   neighbours moving in under it
+//
+// A close is seen on the window's own unmap signal, not the event bus's
+// window.close: that comes after it, and a listener there runs after every
+// one added before it. Hyprland's decoration positioner forgets the window's
+// decorations on window.close, so a plugin loaded again (its listener now
+// after the positioner's) would capture the window without its shadow and
+// be left with a box too small to hold or damage it.
 class CScram {
   public:
     // the focused window when `w` is null
     void close(PHLWINDOW w);
+    // every window's unmap, from the moment it maps (watch()) or the plugin
+    // loads (watchAll()); unwatch() forgets the windows that are gone
+    void watch(const PHLWINDOW& w);
+    void watchAll();
+    void unwatch();
     void onWindowClose(const PHLWINDOW& w);
     void onRenderStage(const Event::SRenderStageEvent& ev);
     void onConfigReloaded();
@@ -118,7 +132,7 @@ class CScram {
     };
 
     // a close the plugin sent itself: the effect is already playing, so the
-    // window.close it brings must not start a second one
+    // unmap it brings must not start a second one
     struct SPending {
         PHLWINDOWREF        window;
         SP<CEventLoopTimer> timer;
@@ -173,6 +187,12 @@ class CScram {
         int          internal = 0, client = 0;
     };
     std::vector<SRefullscreen> m_refullscreen;
+
+    struct SWatched {
+        PHLWINDOWREF        window;
+        CHyprSignalListener unmap;
+    };
+    std::unordered_map<const void*, SWatched> m_watched;
 
     std::optional<std::regex> m_classRe, m_titleRe;
     std::string               m_classSource, m_titleSource;
