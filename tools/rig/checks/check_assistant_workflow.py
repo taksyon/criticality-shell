@@ -127,14 +127,18 @@ def check_workflow_progress_is_worked_out(rig):
     """The share done goes by phases, never back; an estimate waits for an
     agent through and five seconds gone, counts down between steps, and
     goes half way to a new one; the words say it in minutes."""
-    def got(items):
-        return rig.probe("Assistant.workflowProgress(%s)" % json.dumps(items))
+    KEYS = ("phases", "phase", "title", "units", "done", "running", "share")
+
+    def got(items, keys=None):
+        g = rig.probe("Assistant.workflowProgress(%s)" % json.dumps(items))
+        return g if keys is None else {k: g[k] for k in keys}
 
     p2 = [phase(1, "ask"), phase(2, "check")]
     assert got([])["share"] == -1
-    assert got(p2) == {"phases": 2, "phase": 0, "title": "", "units": 0, "done": 0, "running": 0, "share": 0}
+    assert got(p2, KEYS) == {"phases": 2, "phase": 0, "title": "", "units": 0, "done": 0, "running": 0, "share": 0}
     first = got(p2 + [agent(1, 1, "ask"), agent(2, 1, "ask", started=False)])
-    assert first == {"phases": 2, "phase": 1, "title": "ask", "units": 2, "done": 0, "running": 1, "share": 0}, first
+    assert {k: first[k] for k in KEYS} == {"phases": 2, "phase": 1, "title": "ask", "units": 2, "done": 0, "running": 1, "share": 0}, first
+    assert (first["seen"], first["open"], first["alone"], first["missing"]) == (2, 2, True, 0), first
     assert got(p2 + [agent(1, 1, "ask", "done", took=700), agent(2, 1, "ask")])["share"] == 0.25
     both = p2 + [agent(1, 1, "ask", "done", took=700), agent(2, 1, "ask", "done", took=800)]
     assert got(both)["share"] == 0.5
@@ -144,9 +148,21 @@ def check_workflow_progress_is_worked_out(rig):
     # any state but start and progress is through (a failed agent, say)
     assert got(p2 + [agent(1, 1, "ask", "error"), agent(2, 1, "ask")])["share"] == 0.25
     # no phases: not to be told, though the agents are counted
-    bare = got([agent(1, 0, "x", "done", took=5), agent(2, 0, "x"), agent(3, 0, "x", started=False)])
+    bare = got([agent(1, 0, "x", "done", took=5), agent(2, 0, "x"), agent(3, 0, "x", started=False)], KEYS)
     assert bare == {"phases": 0, "phase": 0, "title": "", "units": 3, "done": 1, "running": 1, "share": -1}, bare
     assert got(p2 + [agent(1, 0, "x")])["share"] == -1
+    # agents of several phases at work at once (each item found, then
+    # fixed, then checked): a phase before the latest is whole only once
+    # all its agents are through, and one whose phase before is still at
+    # work is counted out of at least as many as that has
+    p3 = [phase(1, "find"), phase(2, "fix"), phase(3, "verify")]
+    finds = [agent(i, 1, "find", "done", took=1) for i in range(1, 6)]
+    pipe = got(p3 + [agent(1, 1, "find", "done", took=1)] + [agent(i, 1, "find") for i in range(2, 6)] + [agent(6, 2, "fix")])
+    assert abs(pipe["share"] - 0.2 / 3) < 1e-9 and pipe["phase"] == 2 and not pipe["alone"], pipe
+    mixed = got(p3 + finds + [agent(6, 2, "fix", "done", took=1)] + [agent(i, 2, "fix") for i in range(7, 11)] + [agent(11, 3, "verify", "done", took=1)])
+    assert abs(mixed["share"] - (1 + 0.2 + 0.2) / 3) < 1e-9, mixed
+    # numbers the list skips: agents left out of it
+    assert got(p2 + [agent(4, 1, "ask"), agent(5, 1, "ask")])["missing"] == 3
 
     t0 = now_ms() - 600000
     step = "Assistant.workflowStep(%s, %s, %d, %d)"
@@ -154,15 +170,32 @@ def check_workflow_progress_is_worked_out(rig):
     # never back: an agent called in the phase at work lowers done of called
     s = rig.probe(step % (json.dumps(row), json.dumps(p2 + [agent(1, 1, "ask", "done", took=1), agent(2, 1, "ask")]), 0, t0 + 60000))
     assert s["share"] == 0.5 and s["unitsDone"] == 1 and s["units"] == 2, s
-    # a list cut short tells nothing
+    # a list cut short tells nothing: as the CLI says, or as its numbers skip
     assert rig.probe(step % (json.dumps(row), json.dumps(both), 3, t0 + 60000))["share"] == -1
+    cut = rig.probe(step % (json.dumps(row), json.dumps(p2 + [agent(3, 1, "ask", "done", took=1), agent(4, 1, "ask")]), 0, t0 + 60000))
+    assert cut["share"] == -1 and cut["omitted"] == 2, cut
+    # a phase calling its agents one at a time: no estimate (how many more
+    # will come is anyone's guess); one that has had two at work is not
+    one = dict(row, share=-1, phase=1, crowd=1)
+    serial = rig.probe(step % (json.dumps(one), json.dumps(p2 + [agent(1, 1, "ask", "done", took=1), agent(2, 1, "ask")]), 0, t0 + 60000))
+    assert serial["serial"] is True and serial["left"] == -1 and serial["share"] == 0.25, serial
+    wide = rig.probe(step % (json.dumps(dict(one, crowd=2)), json.dumps(p2 + [agent(1, 1, "ask", "done", took=1), agent(2, 1, "ask")]), 0,
+                             t0 + 60000))
+    assert wide["serial"] is False and wide["left"] > 0, wide
 
-    def eta(a, share, done, t):
-        return rig.probe("Assistant.workflowEta(%s, %s, %d, %d)" % (json.dumps(a), share, done, t))
+    def eta(a, share, done, t, phases=2, serial=False):
+        g = json.dumps({"done": done, "phases": phases, "serial": serial})
+        return rig.probe("Assistant.workflowEta(%s, %s, %s, %d)" % (json.dumps(a), share, g, t))
     a = {"started": t0, "share": 0, "left": -1, "leftAt": 0}
     assert eta(a, 0.5, 1, t0 + 3000) == {"left": -1, "leftAt": 0}, "an estimate before five seconds"
     assert eta(a, 0.5, 0, t0 + 60000) == {"left": -1, "leftAt": 0}, "an estimate with no agent through"
     assert eta(a, -1, 1, t0 + 60000) == {"left": -1, "leftAt": 0}
+    assert eta(a, 0.5, 1, t0 + 60000, serial=True) == {"left": -1, "leftAt": 0}, "an estimate one agent at a time"
+    # not before a whole phase's share is done (or a quarter, with fewer
+    # than four phases)
+    assert eta(a, 0.1, 1, t0 + 60000, phases=5) == {"left": -1, "leftAt": 0}, "an estimate a tenth of the way"
+    assert eta(a, 0.2, 1, t0 + 60000, phases=5)["left"] == 240000
+    assert eta(a, 0.2, 1, t0 + 60000, phases=1) == {"left": -1, "leftAt": 0}
     first = eta(a, 0.5, 1, t0 + 60000)
     assert first == {"left": 60000, "leftAt": t0 + 60000}, first
     a = dict(a, share=0.5, **first)
@@ -173,8 +206,12 @@ def check_workflow_progress_is_worked_out(rig):
     # new one (80 s gone, a quarter to go: 26.7 s)
     again = eta(a, 0.75, 2, t0 + 80000)
     assert abs(again["left"] - 33333.3) < 1 and again["leftAt"] == t0 + 80000, again
-    # run out, it stays at 0, never below
+    # run out, it stays at 0, never below; the next step makes it again
+    # as it comes (half way from 0 would be short twice over)
     assert rig.probe("Assistant.workflowLeft(%s, %d)" % (json.dumps(a), t0 + 600000)) == 0
+    redo = eta(a, 0.75, 2, t0 + 600000)
+    assert abs(redo["left"] - 200000) < 1 and redo["leftAt"] == t0 + 600000, redo
+    assert eta(a, 0.5, 2, t0 + 600000) == {"left": 600000, "leftAt": t0 + 600000}
 
     try:
         plate_on_code(rig)
@@ -186,7 +223,9 @@ def check_workflow_progress_is_worked_out(rig):
             return rig.probe("%s.workflowWords(%s, %d)" % (PANE, json.dumps(row), t))
         assert words() == "ESTIMATING"
         assert words(left=30000) == "UNDER A MINUTE LEFT"
-        assert words(left=0) == "UNDER A MINUTE LEFT"
+        assert words(left=1000) == "UNDER A MINUTE LEFT"
+        assert words(left=0) == "PAST ITS ESTIMATE"
+        assert words(left=-1, serial=True, units=3) == "1/3 AGENTS DONE"
         assert words(left=240000) == "ABOUT 4 MIN LEFT"
         assert words(left=3900000) == "ABOUT 1 H 05 MIN LEFT"
         assert words(share=-1, units=3) == "1/3 AGENTS DONE"
@@ -229,7 +268,9 @@ def check_bar_follows_a_workflow(rig):
         assert all(b["name"].startswith("look-build-check") for b, _ in seen), seen[-1]
         assert "ESTIMATING" in words and "UNDER A MINUTE LEFT" in words, words
         assert words.index("ESTIMATING") < words.index("UNDER A MINUTE LEFT"), words
-        assert words[-1] == "UNDER A MINUTE LEFT", words
+        # (its last estimate, of a few seconds, may run out a moment before
+        # the end comes)
+        assert words[-1] in ("UNDER A MINUTE LEFT", "PAST ITS ESTIMATE"), words
         shares = [f["share"] for _, f in seen]
         assert shares == sorted(shares) and shares[-1] >= 2 / 3, shares
         assert max(f["phases"] for _, f in seen) == 3 and max(f["units"] for _, f in seen) == 5, seen[-1]
@@ -334,6 +375,63 @@ def check_bar_says_minutes_and_counts_down(rig):
         flows = {f["id"]: f for f in bar(rig)["flows"]}
         assert {k: f["status"] for k, f in flows.items()} == {"w-a": "done", "w-b": "failed", "w-c": "done", "w-d": "stopped"}, flows
         assert all(f["left"] == -1 for f in flows.values()) and flows["w-a"]["share"] == 1, flows
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        tidy(rig)
+
+
+def check_line_counts_down_between_messages(rig):
+    """With no word from the CLI, the line's time still comes down (the
+    pane's own second's tick): ABOUT 1 MIN LEFT to UNDER A MINUTE LEFT, and
+    that to PAST ITS ESTIMATE once it has run out; the next step makes it
+    again. A list whose numbers skip gets the sweep. The tick stops with
+    no workflow's line up."""
+    mark = rig.mark()
+    try:
+        plate_on_code(rig)
+        p = [phase(1, "a"), phase(2, "b"), agent(1, 1, "a", "done", took=60000)]
+        # half done 63 s in: 63 s left
+        t = now_ms()
+        tell(rig, started("w-x", "count"), t - 63000)
+        tell(rig, progress("w-x", p), t)
+        b = rig.wait_for(lambda: (lambda b: b if b["bar"] else None)(bar(rig)), 5, what="the line")
+        assert b["words"] == "ABOUT 1 MIN LEFT", b
+        made = (b["flows"][0]["left"], b["flows"][0]["leftAt"])
+        rig.wait_for(lambda: bar(rig)["words"] == "UNDER A MINUTE LEFT", 8, what="UNDER A MINUTE LEFT, with no message")
+        f = bar(rig)["flows"][0]
+        assert (f["left"], f["leftAt"]) == made, (f, made)
+        tell(rig, {"type": "system", "subtype": "task_notification", "task_id": "w-x", "status": "completed"}, now_ms())
+        rig.wait_for(lambda: not bar(rig)["bar"], 5, what="the line gone")
+
+        # 5 s left: past its estimate once that has gone, then a step
+        t = now_ms()
+        tell(rig, started("w-y", "overrun"), t - 9000)
+        tell(rig, progress("w-y", p), t - 2000)
+        rig.wait_for(lambda: bar(rig)["words"] == "UNDER A MINUTE LEFT", 5, what="the line")
+        rig.wait_for(lambda: bar(rig)["words"] == "PAST ITS ESTIMATE", 9, what="PAST ITS ESTIMATE, with no message")
+        tell(rig, progress("w-y", p + [agent(2, 2, "b")]), now_ms())
+        b = bar(rig)
+        f = [f for f in b["flows"] if f["status"] == "run"][0]
+        assert b["words"] == "UNDER A MINUTE LEFT" and f["left"] > 10000, b
+        tell(rig, {"type": "system", "subtype": "task_notification", "task_id": "w-y", "status": "completed"}, now_ms())
+
+        # numbers that skip (three agents left out of the list): a sweep
+        t = now_ms()
+        tell(rig, started("w-z", "long"), t - 60000)
+        tell(rig, progress("w-z", [phase(1, "a"), agent(4, 1, "a", "done", took=1), agent(5, 1, "a")]), t)
+        b = rig.wait_for(lambda: (lambda b: b if b["bar"] else None)(bar(rig)), 5, what="the line")
+        assert b["sweep"] and not b["rod"] and b["words"] == "1/2 AGENTS DONE", b
+        tell(rig, {"type": "system", "subtype": "task_notification", "task_id": "w-z", "status": "completed"}, now_ms())
+        rig.wait_for(lambda: not bar(rig)["bar"], 5, what="the line gone")
+
+        # an agent at work, no workflow, the agents list not on show: no tick
+        tell(rig, {"type": "system", "subtype": "task_started", "task_id": "g-1", "tool_use_id": "tu-g-1", "task_type": "local_agent",
+                   "subagent_type": "general-purpose", "description": "an agent"}, now_ms())
+        rig.wait_probe("Assistant.code.agentsRunning", 1)
+        assert rig.probe(PANE + ".sheet") != "agents"
+        was = rig.probe(PANE + ".now")
+        time.sleep(2.2)
+        assert rig.probe(PANE + ".now") == was, "the pane's clock ticks with no workflow's line up"
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         tidy(rig)
