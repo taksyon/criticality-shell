@@ -263,20 +263,23 @@ Item {
     // for) and the phase it is in
     function workflowName(a: var): string {
         const name = a.type || a.description || "workflow";
-        return name + (a.phaseTitle !== "" ? " · " + a.phaseTitle : "");
+        return name + (a.phaseTitle ? " · " + a.phaseTitle : "");
     }
 
     // what a workflow's line says of its time at `t`: ESTIMATING until
     // there is an estimate, then ABOUT 4 MIN LEFT, ABOUT 1 H 05 MIN LEFT,
-    // UNDER A MINUTE LEFT (never none while it is at work); with no share
-    // to go by, how many of its agents so far are through, or how long it
-    // has run
+    // UNDER A MINUTE LEFT, and PAST ITS ESTIMATE once that has run out
+    // with it still at work; with no share to go by, or a phase calling
+    // its agents one at a time, how many of its agents so far are
+    // through, or how long it has run
     function workflowWords(a: var, t: real): string {
-        if (!(a.share >= 0))
-            return a.units > 0 ? a.unitsDone + "/" + a.units + " AGENTS DONE" : "RUNNING " + root.clock(t - a.started);
+        if (!(a.share >= 0) || a.serial)
+            return a.units > 0 ? a.unitsDone + "/" + a.units + " AGENTS DONE" : "RUNNING " + root.clock(t - (a.started || t));
         const left = Assistant.workflowLeft(a, t);
         if (left < 0)
             return "ESTIMATING";
+        if (left <= 0)
+            return "PAST ITS ESTIMATE";
         if (left < 60000)
             return "UNDER A MINUTE LEFT";
         const m = Math.round(left / 60000);
@@ -1776,17 +1779,26 @@ Item {
             visible: root.workflows.length > 0
 
             Repeater {
-                model: root.workflows.slice(0, 3)
+                // (a count, not the rows: the rows are new with every
+                // message, and lines made again would lose their sweep's
+                // place and what is selected in them)
+                model: Math.min(3, root.workflows.length)
 
                 Item {
                     id: flow
 
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: root.workflows[flow.index] ?? ({})
                     readonly property bool known: flow.modelData.share >= 0
+                    // (the rod's length as the name gives way to it; fewer
+                    // cells when it is short)
+                    readonly property real rodFrom: flowName.x + flowName.width + Tokens.s(8)
+                    readonly property real rodWidth: Math.max(0, flowLeft.x - rodFrom - Tokens.s(8))
+                    readonly property int rodCells: rodWidth >= Tokens.s(100) ? 20 : 10
 
                     objectName: "workflowRow"
                     width: parent.width
-                    height: Tokens.s(16)
+                    height: Math.max(Tokens.s(16), flowName.implicitHeight)
 
                     Icon {
                         id: flowIcon
@@ -1801,7 +1813,9 @@ Item {
 
                         objectName: "workflowName"
                         x: flowIcon.width + Tokens.s(6)
-                        width: Math.round((parent.width - x) * 0.34)
+                        // (a third of the line, giving way to a rod of
+                        // s(60) at the least)
+                        width: Math.max(0, Math.min(Math.round((parent.width - x) * 0.34), flowLeft.x - x - Tokens.s(16) - Tokens.s(60)))
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -1815,11 +1829,11 @@ Item {
                     RodBar {
                         objectName: "workflowRod"
                         visible: flow.known
-                        x: flowName.x + flowName.width + Tokens.s(8)
-                        width: Math.max(0, flowLeft.x - x - Tokens.s(8))
+                        x: flow.rodFrom
+                        width: flow.rodWidth
                         height: Tokens.s(5)
                         anchors.verticalCenter: parent.verticalCenter
-                        cells: 20
+                        cells: flow.rodCells
                         value: Math.max(0, flow.modelData.share)
                         colour: Colours.hazard
                         offColour: Colours.surface0
@@ -1831,8 +1845,10 @@ Item {
                         objectName: "workflowSweep"
                         visible: !flow.known
                         running: root.shown
-                        x: flowName.x + flowName.width + Tokens.s(8)
-                        width: Math.max(0, flowLeft.x - x - Tokens.s(8))
+                        x: flow.rodFrom
+                        width: flow.rodWidth
+                        cells: flow.rodCells
+                        lit: flow.rodCells / 5
                         height: Tokens.s(5)
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -1855,7 +1871,9 @@ Item {
                             id: widest
 
                             font: flowLeft.font
-                            text: "UNDER A MINUTE LEFT"
+                            // (the widest they come to: an hour's figure,
+                            // a digit to spare, as the digits differ)
+                            text: "ABOUT 00 H 00 MIN LEFT"
                         }
                         Pick {}
                     }
