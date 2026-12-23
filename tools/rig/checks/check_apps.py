@@ -83,31 +83,112 @@ def check_registry_holds_together():
         assert all(named) and len(set(named)) == len(named), (field, named)
 
 
+def _window_file(window):
+    """The file of a window named as the registry names it."""
+    module, _, type_name = window.rpartition(".")
+    return os.path.join(REPO, *module.split(".")[1:], type_name + ".qml")
+
+
+def _root(text):
+    """The type a QML file's root object is."""
+    return re.search(r"^(\w+) \{$", text, re.M).group(1)
+
+
+def _title(value):
+    """An entry's title as text: written plainly, or bound to a constant
+    of a service (`Assistant.windowTitle`), which is read from its file."""
+    if _text(value) is not None:
+        return _text(value)
+    m = re.fullmatch(r"(\w+)\.(\w+)", value)
+    assert m, "a title that is neither a text nor a service's constant: %s" % value
+    with open(os.path.join(REPO, "services", m.group(1) + ".qml")) as f:
+        const = re.search(r'^    readonly property string %s: "([^"]*)"$' % m.group(2), f.read(), re.M)
+    assert const, "%s is not a constant text in services/%s.qml" % (value, m.group(1))
+    return const.group(1)
+
+
+def _tool_windows():
+    """The tool rack's windows, which have no entry: their files."""
+    folder = os.path.join(REPO, "modules", "tools")
+    return sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith("Window.qml"))
+
+
 @static
 def check_windows_have_titles():
     """Every app whose window is a window of its own (a FloatingWindow, or
     the frame of them, components/AppWindow.qml) says its title in the
-    registry, and no two say the same; the layer surfaces (the mimic
-    panel, the cheatsheet) have none."""
-    plain = []
+    registry; the layer surfaces (the mimic panel, the cheatsheet) have
+    none. No two windows of the shell have one title: not two apps', and
+    not an app's and a tool rack window's or the screenshot preview's."""
+    titles = []
     for a in _entries():
         key = _text(a["key"])
         window = _text(a.get("window"))
         if not window:
             assert "title" not in a, "%s: a title and no window" % key
             continue
-        module, _, type_name = window.rpartition(".")
-        with open(os.path.join(REPO, *module.split(".")[1:], type_name + ".qml")) as f:
-            root = re.search(r"^(\w+) \{$", f.read(), re.M).group(1)
+        with open(_window_file(window)) as f:
+            root = _root(f.read())
         if root in ("FloatingWindow", "AppWindow"):
             assert a.get("title"), "%s: its window (%s) has no title in the registry" % (key, window)
-            if _text(a["title"]) is not None:
-                assert _text(a["title"]), "%s: an empty title" % key
-                plain.append(_text(a["title"]))
+            assert _title(a["title"]), "%s: an empty title" % key
+            titles.append(_title(a["title"]))
         else:
             assert "title" not in a, "%s: a title, and its window is a %s" % (key, root)
-    assert len(plain) >= 13, plain
-    assert len(set(plain)) == len(plain), "a title said twice: %s" % sorted(plain)
+    assert len(titles) >= 15, titles
+    # (the preview's window is not its file's root: it sits deeper)
+    others = [(path, "    ") for path in _tool_windows()] + [(os.path.join(REPO, "modules", "shutter", "Preview.qml"), "            ")]
+    for path, indent in others:
+        with open(path) as f:
+            own = re.search(r'^%stitle: "([^"]+)"$' % indent, f.read(), re.M)
+        assert own, "%s: no plain title" % os.path.relpath(path, REPO)
+        titles.append(own.group(1))
+    assert len(titles) >= 22, titles
+    assert len(set(titles)) == len(titles), "a title said twice: %s" % sorted(titles)
+
+
+@static
+def check_app_windows_use_the_frame():
+    """Every window of an app and of the tool rack starts at the frame
+    (components/AppWindow.qml). An app's says its key (`app`) and no title
+    of its own; none says the frame's colour or `share` again; and only
+    the frame and the screenshot preview are a FloatingWindow themselves."""
+    seen = 0
+    for a in _entries():
+        key = _text(a["key"])
+        window = _text(a.get("window"))
+        if not window or "title" not in a:
+            continue
+        name = os.path.relpath(_window_file(window), REPO)
+        with open(_window_file(window)) as f:
+            text = f.read()
+        assert _root(text) == "AppWindow", "%s: the root is a %s, not AppWindow" % (name, _root(text))
+        assert re.findall(r"^    app: (.*)$", text, re.M) == ['"%s"' % key], '%s: it does not say app: "%s"' % (name, key)
+        assert not re.search(r"^    title:", text, re.M), "%s: a title of its own (its entry says it)" % name
+        seen += 1
+    assert seen >= 15, seen
+    tools = _tool_windows()
+    assert len(tools) >= 6, tools
+    for path in tools:
+        name = os.path.relpath(path, REPO)
+        with open(path) as f:
+            text = f.read()
+        assert _root(text) == "AppWindow", "%s: the root is a %s, not AppWindow" % (name, _root(text))
+        assert not re.search(r"^    app:", text, re.M), "%s: an app, and the tool rack's windows have no entry" % name
+    floating = []
+    for top in ("shell.qml", "services", "modules", "components", "config"):
+        path = os.path.join(REPO, top)
+        files = [path] if os.path.isfile(path) else [os.path.join(d, f) for d, _, fs in os.walk(path) for f in fs if f.endswith(".qml")]
+        for f in files:
+            with open(f) as fh:
+                text = fh.read()
+            name = os.path.relpath(f, REPO)
+            if re.search(r"\bFloatingWindow \{", text):
+                floating.append(name)
+            if re.search(r"^AppWindow \{$", text, re.M):
+                assert not re.search(r"^    color: Colours\.base$", text, re.M), "%s: the frame's colour said again" % name
+                assert not re.search(r"^    (readonly )?property \w+ share\b", text, re.M), "%s: a `share` of its own (the frame has one)" % name
+    assert sorted(floating) == ["components/AppWindow.qml", "modules/shutter/Preview.qml"], floating
 
 
 @static

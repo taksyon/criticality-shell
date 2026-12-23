@@ -319,6 +319,47 @@ def check_files_window_shuts_from_inside(rig):
     _errors(rig, mark)
 
 
+def _closed_by_you(name, title, state, open_, close, bug=None):
+    """A check that a window closed through the compositor (as you close
+    it, not asked over IPC) is closed for the shell too. `bug` is a known
+    fault whose lines in the log are let by: these checks are about the
+    close, and the window's own check marks the fault."""
+
+    def check(rig):
+        _empty(rig)
+        assert rig.probe(state) is False, state + " before it is asked for"
+        mark = rig.mark()
+        try:
+            rig.ipc(*open_)
+            _one_window(rig, title, state)
+            rig.swaymsg('[title="^%s$"] kill' % re.escape(title))
+            _no_window(rig, title, state)
+            # closed, not hidden: asked for again, it comes up
+            rig.ipc(*open_)
+            _one_window(rig, title, state)
+            rig.ipc(*close)
+            _no_window(rig, title, state)
+        finally:
+            try:
+                if _titled(rig, title):
+                    rig.ipc(*close)
+            except RigError:
+                pass
+        _toasts_back(rig)
+        time.sleep(0.4)
+        lines = [line for line in rig.log_errors(since=mark) if not (bug and re.search(bug[0], line))]
+        assert not lines, "%d error lines:\n%s" % (len(lines), "\n".join(lines[:12]))
+
+    _named("check_window_%s_closed_by_you" % name, 'The "%s" window closed by you (through the compositor) is closed: its flag is false and it opens again.' % title, check)
+
+
+# a plain window of the frame, one with handlers of its own beside the
+# frame's, and one with no app (its own onClosed does it)
+_closed_by_you("storage", "Spent fuel pool", "Storage.open", ("storage", "open", ""), ("storage", "close"))
+_closed_by_you("assistant", "Assistant", "Assistant.windowOpen", ("assistant-window", "open"), ("assistant-window", "close"))
+_closed_by_you("hash", "Checksum", "Instruments.hashOpen", ("instruments", "hash"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+
+
 def _a_picture(rig):
     """A PNG for the preview to hold up: the rig's own screen."""
     path = rig.shot("windows-preview")

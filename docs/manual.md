@@ -4527,6 +4527,7 @@ ShellApp {
     about: "Notes, kept by the day"
     lamp: Colours.coolant
     window: "qs.modules.logbook.LogbookWindow"
+    title: "Logbook"
     ipc: "logbook"
     command: "logbook"
     detail: "Logbook: notes kept by the day"
@@ -4536,8 +4537,31 @@ ShellApp {
 That is a key on the rack, `:logbook` in the launcher,
 `crit-shell ipc call logbook toggle` (and `open`, `close`) and `tools run
 logbook`, each of which opens `modules/logbook/LogbookWindow.qml`. The
-window is made when it opens and goes when it closes; it closes itself
-with `ShellApps.find("logbook").close()`.
+window is made when it opens and goes when it closes.
+
+The window's file starts at the frame, `AppWindow`
+(`components/AppWindow.qml`), and says which app it is and its smallest
+size:
+
+```qml
+AppWindow {
+    id: win
+
+    app: "logbook"
+    minimumSize: Qt.size(Tokens.t(860), Tokens.t(540))
+
+    LogbookPane {
+        anchors.fill: parent
+    }
+}
+```
+
+The frame takes the title from the entry, has the shell's colour and
+opens at `settings.size` of the screen. A window with a size of its own
+says `firstWidth` and `firstHeight`. Closing the window goes through the
+entry, so it is closed for the rack and the IPC target too. From inside
+it shuts with `win.dismiss()`. The window says no `title`, no colour and
+no `onClosed` of its own.
 
 Besides the entry:
 
@@ -4547,15 +4571,19 @@ Besides the entry:
    `docs/crit-shell.txt` for its IPC target.
 3. `tools/rig/run apps load`: `check_apps.py` opens and closes every
    app's window and holds the list together (a key each, a file for
-   each window, its module imported).
+   each window, its module imported, a title for each window of its
+   own, and each such window on the frame).
 
 What else an entry can say is in `services/ShellApp.qml`: `on`, a
 binding to the setting that turns its part of the shell on (off, it
 leaves the rack and the launcher); `holder` and `flag`, for an app whose
 "open" is kept elsewhere (`holder: ShellState; flag: "grapherOpen"`);
-`opens`, for one that opens with more than that; `plate: true` for a
-plate of the frame rather than a window; `rack: false` for one that
-isn't on the rack. Its own settings go where every setting goes
+`opens`, for one that opens with more than that, and `closes`, for one
+that closes with more than its flag set false; `title`, the title of
+its window, which is one app's only (Hyprland and the rig find the
+window by it); `plate: true` for a plate of the frame rather than a
+window; `rack: false` for one that isn't on the rack. Its own settings
+go where every setting goes
 (`config/Config.qml`, `modules/settings/Schema.qml`,
 `assets/shell.default.json`, `docs/config.md`).
 
