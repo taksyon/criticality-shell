@@ -168,7 +168,8 @@ Singleton {
         // put away what is out: the window switcher first, then the
         // cheatsheet, else the panels out on the focused screen (the bar's,
         // the dashboard, the launcher, the tool rack and the like) and the
-        // screenshot picker; says closed, or none when nothing was out
+        // screenshot picker, but not a locked plate; says closed, or none
+        // when nothing was out
         function dismiss(): string {
             return root.dismiss() ? "closed" : "none";
         }

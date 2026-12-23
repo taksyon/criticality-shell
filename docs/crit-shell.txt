@@ -81,8 +81,9 @@ COMMANDS
                                 else the panels out on the focused
                                 screen (the bar's, the dashboard, the
                                 launcher, the tool rack and the like)
-                                and the screenshot picker; says closed,
-                                or none when nothing was out
+                                and the screenshot picker, but not a
+                                locked plate; says closed, or none when
+                                nothing was out
 
   Launcher and tools
     launcher toggle|open|close  the launcher
@@ -185,7 +186,8 @@ COMMANDS
                                 is
     record toggle|start|stop    a screen recording
     brightness up|down          a step of backlight
-    brightness set <percent>    the backlight, 0-100
+    brightness set <percent>    the backlight, 0-100, or a step from
+                                where it is: +5, -3
     wallpaper get               the wallpaper's path, or its colour when
                                 it is one
     wallpaper set <path>        change it to that picture
