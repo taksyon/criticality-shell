@@ -334,13 +334,14 @@ class Tree:
             out.append((t, "title", True))
         if changed:
             # what it declares, which a check reads or calls through the
-            # probe: a name of two parts or more as a word, one of a single
-            # part ("shown") only as a whole string
+            # probe: a name of two parts or more ("panelFaceFixed"; one of a
+            # single part, "shown" or "open", says too little)
             decl = re.findall(r"^\s*(?:(?:readonly|required|default)\s+)*property\s+[\w<>.]+\s+(\w+)", text, re.M)
             decl += re.findall(r"^\s*function\s+(\w+)\s*\(", text, re.M)
             decl += re.findall(r"^\s*signal\s+(\w+)", text, re.M)
             for t in sorted(set(decl)):
-                out.append((t, "a name it declares", len(words(t)) < 2))
+                if len(words(t)) > 1:
+                    out.append((t, "a name it declares"))
         if path.endswith(".qml") and changed:
             for sp, mods in self.module_users.items():
                 ss = stem(sp)

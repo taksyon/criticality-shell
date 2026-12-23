@@ -86,9 +86,9 @@ reached gives the words that part is known by: its type, its folder
 target, command and title of its app in `services/ShellApps.qml` (with
 `ShellApps`, for the checks that go through every app). The changed file
 itself also gives its titles and objectNames (as whole strings), the
-properties, functions and signals it declares (a name of one part, such
-as `shown`, only as a whole string) and the singletons of its own it
-reads. A check is picked when its text has one
+properties, functions and signals it declares whose names have two
+parts or more (`panelFaceFixed`, not `shown`) and the singletons of its
+own it reads. A check is picked when its text has one
 of those words: its source, the helpers and constants of its file it
 uses, the values a generated check was made with and its rig's options.
 Words are compared by their lower-case parts, so `plant-room`,
