@@ -17,6 +17,8 @@ tools/rig/run 'rig.key*'      # by name, with globs
 tools/rig/run --list          # name them and do nothing
 tools/rig/run --keep load     # leave a failed check's scratch dir
 tools/rig/run -j 3            # three rigs side by side
+tools/rig/run --changed       # only the checks the change can break
+tools/rig/run --changed --list  # what that would run, and why
 ```
 
 One line a check, with its name and its time:
@@ -46,8 +48,65 @@ directory); `RIG_NETWORK=1` runs the shell with the network open (see the
 safety model).
 
 With `-j N` the runner starts a child runner for each rig (each group of
-checks that share one) and runs N of them at a time. The lines of
-different groups then come mixed.
+checks that share one) and runs N of them at a time, the groups that took
+longest last time first, so that a long group does not start last and
+run on alone at the end. The lines of different groups then come mixed.
+How long each check took is kept in `~/.cache/criticality-rig/times.json`
+(a check not in it counts as 5 seconds).
+
+### Only what a change can break
+
+`--changed [BASE]` runs the checks that the files changed against BASE
+can break: the files that differ between the merge-base of HEAD and BASE
+(`origin/main` by default) and the work tree, staged or not, and the
+untracked ones. Use it while you work; run the whole suite before a
+merge. Before it runs anything it prints each file, what kind of file it
+is and which check files it pulled in, and about how long the choice
+takes; `--changed --list` stops there and names each check with the
+reason it was picked.
+
+`tools/rig/changed.py` makes the choice. Its table, `RULES`, says what
+each path is:
+
+| kind | what | it runs |
+| --- | --- | --- |
+| full | something shared: `shell.qml`, `components/`, `config/`, the frame (`modules/drawers`), the bar, the background, the probe, the singletons most parts read (`ShellState`, `ShellApps`, `Windows`, `Colours`, ...; and any singleton ten module folders use), the default scheme, `shell.default.json`, the plugin, `nix/`, the flake, the fake Hyprland, the rig itself; and a file no rule knows | the whole suite, and it says which file made it so |
+| own | a check file | all its checks, and the checks that share a rig with them |
+| named | docs, packaging, the Hyprland plugin, the generators, the sounds, a check's helper | the checks whose text names the file |
+| area | a file of the shell in `modules/`, `services/`, `assets/` or `hypr/` | see below |
+
+For a file of the shell it takes the file, then every QML file that uses
+it, as far up as the uses go: a type used where it can be seen, a
+singleton, a file named in a string (`"Maths.js"`,
+`"qs.modules.files.FilesWindow"`, a picture's name). The climb stops at a
+shared file, which holds the part but adds nothing of its own; a picture
+or a script that a shared file uses gives the whole suite. Each file
+reached gives the words that part is known by: its type, its folder
+(`modules/planner` gives `planner`), its IPC targets, and the key, IPC
+target, command and title of its app in `services/ShellApps.qml` (with
+`ShellApps`, for the checks that go through every app). The changed file
+itself also gives its titles and objectNames (as whole strings), the
+properties, functions and signals it declares (a name of one part, such
+as `shown`, only as a whole string) and the singletons of its own it
+reads. A check is picked when its text has one
+of those words: its source, the helpers and constants of its file it
+uses, the values a generated check was made with and its rig's options.
+Words are compared by their lower-case parts, so `plant-room`,
+`plantRoom` and `Plant room` are the same.
+
+Always run: the static checks, and for any change to the shell the
+checks in `ALWAYS` (`check_load.py`, and that the shell writes nothing
+outside the scratch dir).
+
+What it cannot see: checks share a rig, so a change that makes one check
+leave something behind can fail the next one, which the choice may not
+hold; and an error line from a timer of the changed part lands on
+whatever check runs then. The whole suite before a merge catches both.
+
+A check is found by what it names. Name the part you drive as the shell
+does (its IPC target, its singleton, its window's title), and a change
+to that part picks the check. `checks/check_changed.py` holds a few paths
+to the checks they must pick; add one when a new part should.
 
 What it needs:
 

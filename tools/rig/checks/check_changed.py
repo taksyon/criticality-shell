@@ -41,16 +41,20 @@ CASES = [
      ["check_windows.check_window_hash", "check_windows.check_escape_leaves_hash", "check_windows.check_window_hash_closed_by_you"],
      ["check_terminal.*", "check_assistant_sure.*"], False),
     # the assistant's code highlighter (the change of commit cb766f0)
-    (["modules/assistant/Highlight.js"], ["check_assistant_code.*"], ["check_bay_edge.*", "check_shiftlog.*"], False),
+    (["modules/assistant/Highlight.js"], ["check_assistant_code.*"], ["check_bay_edge.*", "check_variants.*"], False),
     # the shift log's pane
     (["modules/shiftlog/ShiftLogPane.qml"],
      ["check_shiftlog.*", "check_windows.check_window_shiftlog", "check_windows.check_escape_leaves_shiftlog"],
-     ["check_bay_edge.*", "check_assistant_sure.*"], False),
+     ["check_bay_edge.*", "check_terminal.*"], False),
     # a check file: all of it, and the checks on its rig
     (["tools/rig/checks/check_shiftlog.py"], ["check_shiftlog.*"], ["check_windows.*", "check_load.*"], False),
     (["tools/rig/checks/check_terminal.py"], ["check_terminal.*"], ["check_load.*"], False),
     # a file that is gone: no error, and what its folder says
     (["modules/planner/NoLonger.qml"], ["check_calendar.*"], [], False),
+    # the terminal's tray: the check that reads a property it declares
+    # (panelFaceFixed) and opens it through ShellState's IPC target (the
+    # change of commit e44a734)
+    (["modules/dashboard/TerminalTray.qml"], ["check_terminal.*", "check_windows.check_panel_terminal"], [], False),
     # a sound: no sound in the rig, the static check of their names
     (["assets/sounds/peaking-boost.wav"], ["check_static.check_sounds_named_exist"], ["check_load.*"], False),
 ]

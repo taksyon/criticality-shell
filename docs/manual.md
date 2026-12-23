@@ -4625,7 +4625,21 @@ tools/rig/run load            # the checks of tools/rig/checks/check_load.py
 tools/rig/run 'windows.bar_*' # by name, with globs
 tools/rig/run --list          # name them and do nothing
 tools/rig/run -j 3            # three rigs side by side
+tools/rig/run --changed       # only the checks your change can break
+tools/rig/run --changed --list  # what it would run, and why
 ```
+
+While you work, run `tools/rig/run --changed`: it looks at the files
+changed since the merge-base with `origin/main` (staged, unstaged and
+untracked ones too; `--changed BASE` compares with another branch or
+commit) and runs only the checks those files can break, with the static
+checks and the checks of the whole shell's start. A change to something
+shared (`components/`, `config/`, the frame, the bar, `shell.qml`, the
+plugin, `nix/`, the rig itself) or to a file it does not know runs the
+whole suite, and it says so. Before a merge, run the whole suite
+(`tools/rig/run -j 2`): checks that share a rig can still meet each
+other in ways no choice by file sees. `tools/rig/changed.py` says how
+the choice is made.
 
 Each check prints one line: `PASS`, `FAIL`, `SKIP`, or `XFAIL` for a check
 that met a known bug of the shell exactly as it is written down (`XPASS`

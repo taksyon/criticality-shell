@@ -32,11 +32,12 @@ itself says:
    own words. An asset (a picture, a sound, a scheme) used by a shared
    file is part of what every check sees, so that gives the whole suite.
 2. The words of each file reached: its type name, its folder
-   (modules/planner gives "planner"), the IPC targets, objectNames and
-   titles it says, the singletons of its own it reads (one used by few
-   parts), and for a window of an app in services/ShellApps.qml that
-   entry's key, IPC target, command and title (and "ShellApps", for the
-   checks that go through every entry).
+   (modules/planner gives "planner"), the IPC targets it says, and for a
+   window of an app in services/ShellApps.qml that entry's key, IPC
+   target, command and title (and "ShellApps", for the checks that go
+   through every entry). The changed file itself gives more: its titles
+   and objectNames, the properties, functions and signals it declares,
+   and the singletons of its own it reads (one used by few parts).
 3. A check is picked when its text has one of those words: the check's
    own source, the helpers and constants of its file it uses (as far as
    they go), the values a generated check was made with, and its rig's
@@ -331,6 +332,15 @@ class Tree:
             out.append((t, "objectName", True))
         for t in re.findall(r'\btitle:\s*"([^"]+)"', text) if changed else ():
             out.append((t, "title", True))
+        if changed:
+            # what it declares, which a check reads or calls through the
+            # probe: a name of two parts or more as a word, one of a single
+            # part ("shown") only as a whole string
+            decl = re.findall(r"^\s*(?:(?:readonly|required|default)\s+)*property\s+[\w<>.]+\s+(\w+)", text, re.M)
+            decl += re.findall(r"^\s*function\s+(\w+)\s*\(", text, re.M)
+            decl += re.findall(r"^\s*signal\s+(\w+)", text, re.M)
+            for t in sorted(set(decl)):
+                out.append((t, "a name it declares", len(words(t)) < 2))
         if path.endswith(".qml") and changed:
             for sp, mods in self.module_users.items():
                 ss = stem(sp)
@@ -347,7 +357,7 @@ class Tree:
                     if app.get(field):
                         out.append((app[field], "its app's %s" % field))
                 out.append(("ShellApps", "a window of an app"))
-        return [(k[0], k[1], len(k) > 2) for k in out if phrase(k[0])]
+        return [(k[0], k[1], k[2] if len(k) > 2 else False) for k in out if phrase(k[0])]
 
 
 def strip_comments(text):
