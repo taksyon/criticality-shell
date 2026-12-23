@@ -176,6 +176,7 @@ done
     IpcHandler {
         target: "charge"
 
+        // the charge limit and what sets it
         function status(): string {
             root.read();
             if (!root.available)
@@ -183,16 +184,18 @@ done
             const v = root.kind === "conservation" ? "conservation " + (root.conserving ? "on" : "off") : "limit " + root.threshold + "%";
             return v + (root.writable ? "" : " (read-only: programs.criticality-shell.chargeLimit)");
         }
-        function conservation(on: string): string {
+        // Lenovo's conservation mode: on or off
+        function conservation(state: string): string {
             if (root.kind !== "conservation")
                 return "no conservation mode here";
-            root.setConservation(on === "on" || on === "1" || on === "true");
+            root.setConservation(state === "on" || state === "1" || state === "true");
             return "conservation " + (root.conserving ? "on" : "off");
         }
-        function limit(pc: int): string {
+        // the battery's end threshold (20-100)
+        function limit(percent: int): string {
             if (root.kind !== "threshold")
                 return "no charge threshold here";
-            root.setThreshold(pc);
+            root.setThreshold(percent);
             return "limit " + root.threshold + "%";
         }
     }

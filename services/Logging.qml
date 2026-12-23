@@ -165,23 +165,27 @@ Singleton {
     IpcHandler {
         target: "log"
 
+        // where the log file is
+        function path(): string {
+            return Logger.path;
+        }
+
+        // its last lines
         function tail(lines: int): string {
             return Logger.tail(lines > 0 ? lines : 40);
         }
 
+        // write a line of your own into it
         function mark(text: string): void {
             Logger.info("mark", text);
             Logger.flush();
         }
 
+        // how much is logged, such as debug or info
         function level(name: string): string {
             Logger.level = name;
             Logger.info("log", "level now " + Logger.level + " (over IPC)");
             return Logger.level;
-        }
-
-        function path(): string {
-            return Logger.path;
         }
     }
 }

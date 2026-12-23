@@ -242,6 +242,9 @@ Singleton {
     IpcHandler {
         target: "processes"
 
+        // the processes window: search, sort by CPU, memory, name or PID, tree
+        // by parent, signals to your own processes (KILL is held); also the
+        // FUEL CHANNELS panel's key
         function toggle(): void {
             ShellApps.find("processes").toggle();
         }

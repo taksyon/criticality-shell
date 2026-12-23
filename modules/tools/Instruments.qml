@@ -764,43 +764,41 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
     IpcHandler {
         target: "instruments"
 
+        // pick a region of the screen and read the QR code in it, onto the
+        // clipboard
         function qrread(): void {
             root.readQr();
         }
+        // a QR code of the text on the clipboard
         function qrmake(): void {
             root.makeQr();
         }
+        // the ruler, on or off
         function ruler(): void {
             root.lens = root.lens === "ruler" ? "" : "ruler";
         }
+        // the magnifier, on or off
         function magnifier(): void {
             root.lens = root.lens === "magnifier" ? "" : "magnifier";
         }
+        // the archive window, open or shut
         function archive(): void {
             root.archiveOpen = !root.archiveOpen;
         }
+        // the checksum window, open or shut
         function hash(): void {
             if (root.hashOpen)
                 root.closeHash();
             else
                 root.hashOpen = true;
         }
-        function scratch(): void {
-            root.scratchOpen = !root.scratchOpen;
-        }
-        // base64, URL or JSON from the command line: b64enc, b64dec,
-        // urlenc, urldec, pretty, minify
-        function convert(op: string, text: string): string {
-            const r = root.convert(op, text);
-            return r.error !== "" ? "error: " + r.error : r.text;
-        }
-        function regex(): void {
-            root.regexOpen = !root.regexOpen;
-        }
+        // the checksum window, on that file. A path starts from / or ~, and a
+        // relative one from ~ ("$PWD/x" for here)
         function hashfile(path: string): void {
             root.hashOpen = true;
             root.sumFile(path);
         }
+        // the same, on a text
         function hashtext(text: string): void {
             root.hashOpen = true;
             root.sumText(text);
@@ -812,24 +810,45 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
             const lines = root.hashKinds.filter(k => root.hashSums[k[0]]).map(k => k[0] + " " + root.hashSums[k[0]]);
             return lines.length > 0 ? lines.join("\n") : root.hashNote || "none";
         }
+        // the scratch pad, open or shut
+        function scratch(): void {
+            root.scratchOpen = !root.scratchOpen;
+        }
+        // b64enc, b64dec, urlenc, urldec, pretty or minify: the scratch pad's
+        // turns, on that text, printed
+        function convert(op: string, text: string): string {
+            const r = root.convert(op, text);
+            return r.error !== "" ? "error: " + r.error : r.text;
+        }
+        // the regex tester, open or shut
+        function regex(): void {
+            root.regexOpen = !root.regexOpen;
+        }
+        // the video trimmer, open or shut
         function trim(): void {
             if (root.trimOpen)
                 root.closeTrim();
             else
                 root.openTrim("");
         }
+        // the trimmer, on that video. A path starts from / or ~, and a
+        // relative one from ~ ("$PWD/x" for here)
         function trimfile(path: string): void {
             root.openTrim(path);
         }
+        // the sound trimmer, open or shut
         function soundtrim(): void {
             if (root.soundTrimOpen)
                 root.closeSoundTrim();
             else
                 root.openSoundTrim("");
         }
+        // the sound trimmer, on that sound file (or a video's sound). A path
+        // starts from / or ~, and a relative one from ~ ("$PWD/x" for here)
         function soundtrimfile(path: string): void {
             root.openSoundTrim(path);
         }
+        // put every instrument away
         function close(): void {
             root.lens = "";
             root.archiveOpen = false;

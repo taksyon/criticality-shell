@@ -314,7 +314,8 @@ Singleton {
     IpcHandler {
         target: "alarm"
 
-        // add 07:30 mon-fri Wake up (days optional; the rest is the label)
+        // a wake alarm at HH:MM, on days mon-fri, sat,sun, weekdays, weekends
+        // or daily ("" for every day; a word that is no days starts the label)
         function add(time: string, days: string, label: string): string {
             const t = root.parseTime(time);
             if (t === "")
@@ -328,39 +329,41 @@ Singleton {
             }
             return root.describe(root.add(t, d, l));
         }
+        // the wake alarms; stop or snooze a ringing one
         function list(): string {
             return root.alarms.map(a => root.describe(a)).join("\n") || "no alarms";
-        }
-        function remove(key: string): string {
-            const a = root.find(key);
-            if (!a)
-                return "no alarm " + key;
-            root.remove(a.id);
-            return "removed " + a.time + " " + a.label;
-        }
-        function enable(key: string): string {
-            const a = root.find(key);
-            if (!a)
-                return "no alarm " + key;
-            root.update(a.id, {
-                enabled: true
-            });
-            return root.describe(root.find(String(a.id)));
-        }
-        function disable(key: string): string {
-            const a = root.find(key);
-            if (!a)
-                return "no alarm " + key;
-            root.update(a.id, {
-                enabled: false
-            });
-            return root.describe(root.find(String(a.id)));
         }
         function stop(): void {
             root.quiet();
         }
         function snooze(): void {
             root.snooze();
+        }
+        // one of them, by its id or its HH:MM
+        function remove(which: string): string {
+            const a = root.find(which);
+            if (!a)
+                return "no alarm " + which;
+            root.remove(a.id);
+            return "removed " + a.time + " " + a.label;
+        }
+        function enable(which: string): string {
+            const a = root.find(which);
+            if (!a)
+                return "no alarm " + which;
+            root.update(a.id, {
+                enabled: true
+            });
+            return root.describe(root.find(String(a.id)));
+        }
+        function disable(which: string): string {
+            const a = root.find(which);
+            if (!a)
+                return "no alarm " + which;
+            root.update(a.id, {
+                enabled: false
+            });
+            return root.describe(root.find(String(a.id)));
         }
     }
 }

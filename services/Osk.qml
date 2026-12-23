@@ -159,10 +159,10 @@ Singleton {
         }) + "\n")
     }
 
-    // criticality-shell ipc call osk toggle | open | close | input touch|keys
     IpcHandler {
         target: "osk"
 
+        // the on-screen keyboard
         function toggle(): void {
             root.toggle();
         }
@@ -172,10 +172,13 @@ Singleton {
         function close(): void {
             root.close();
         }
-        // what was used last, for a daemon that can't write the file
+        // say what is typing, touch or keys, so it shows itself for touch and
+        // stays away for keys
         function input(kind: string): void {
+            // (what was used last, for a daemon that can't write the file)
             root.noteInput(kind);
         }
+        // whether it is up, and why, as JSON
         function state(): string {
             return JSON.stringify({
                 enabled: root.enabled,

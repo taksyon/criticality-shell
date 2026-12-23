@@ -167,16 +167,18 @@ Singleton {
     IpcHandler {
         target: "wallpaper"
 
+        // the wallpaper's path, or its colour when it is one
+        function get(): string {
+            return root.solid ? root.colour : root.current;
+        }
+        // change it to that picture
         function set(path: string): void {
             root.set(path);
         }
-        // a flat colour in place of the image: "#1a1b26", or "scheme"
-        function colour(c: string): string {
-            return root.setColour(c) ? "ok" : "not a colour: #rgb, #rrggbb or scheme";
-        }
-        // the image's path, or the colour when it is one
-        function get(): string {
-            return root.solid ? root.colour : root.current;
+        // one flat colour instead: "#1a1b26", or scheme for the scheme's
+        // background
+        function colour(colour: string): string {
+            return root.setColour(colour) ? "ok" : "not a colour: #rgb, #rrggbb or scheme";
         }
     }
 }

@@ -380,24 +380,29 @@ Singleton {
     IpcHandler {
         target: "nightlight"
 
+        // the night light: its mode, the temperature, the sun's times
         function status(): string {
             root.now = Date.now();
             const f = d => Qt.formatTime(d, "HH:mm");
             const where = root.fixed ? "schedule " + Config.nightLight.schedule : root.located ? `sun at ${root.lat.toFixed(2)}, ${root.lon.toFixed(2)}: rise ${f(root.sun.rise)}, set ${f(root.sun.set)}` : "no place yet (07:00-19:00)";
             return `${root.enabled ? "on" : "off"} · ${root.mode}${root.holdUntil > 0 ? " until " + f(new Date(root.holdUntil)) : ""} · ${root.temperature} K (night ${root.night} K, day ${root.day} K) · ${where}`;
         }
-        function auto(): void {
-            root.setMode("auto");
-        }
+        // hold it warm (on) or neutral (off) until the sun next turns, follow
+        // the schedule again (auto), or swap (toggle)
         function on(): void {
             root.setMode("on");
         }
         function off(): void {
             root.setMode("off");
         }
+        function auto(): void {
+            root.setMode("auto");
+        }
         function toggle(): void {
             root.toggle();
         }
+        // the night's colour temperature, in kelvin (from 1500 up to the
+        // day's, in steps of 50)
         function warmth(kelvin: int): void {
             root.setNight(kelvin);
         }

@@ -482,6 +482,7 @@ Singleton {
     IpcHandler {
         target: "drives"
 
+        // removable drives and their volumes
         function list(): string {
             if (root.drives.length === 0)
                 return "no removable drives";
@@ -493,27 +494,30 @@ Singleton {
             }
             return lines.join("\n");
         }
-        function mount(dev: string): string {
-            const v = root.find(dev);
+        // mount or unmount a volume, as /dev/sdb1 or sdb1
+        function mount(device: string): string {
+            const v = root.find(device);
             if (!v)
-                return "no such volume: " + dev;
+                return "no such volume: " + device;
             root.mount(v, false);
             return "mounting " + v.device;
         }
-        function unmount(dev: string): string {
-            const v = root.find(dev);
+        function unmount(device: string): string {
+            const v = root.find(device);
             if (!v)
-                return "no such volume: " + dev;
+                return "no such volume: " + device;
             root.unmount(v);
             return "unmounting " + v.device;
         }
-        function eject(dev: string): string {
-            const d = root.findDrive(dev);
+        // a drive, by it or one of its volumes
+        function eject(device: string): string {
+            const d = root.findDrive(device);
             if (!d)
-                return "no such drive: " + dev;
+                return "no such drive: " + device;
             root.eject(d);
             return "ejecting " + root.name(d);
         }
+        // read the drives again
         function refresh(): void {
             root.refresh();
         }

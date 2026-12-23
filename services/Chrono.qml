@@ -312,6 +312,7 @@ Singleton {
     IpcHandler {
         target: "timer"
 
+        // the timer and stopwatch plate, on the timer
         function toggle(): void {
             ShellState.chronoRequested(true, "timer");
         }
@@ -321,7 +322,8 @@ Singleton {
         function close(): void {
             ShellState.chronoCloseRequested();
         }
-        // set it and start it: 90s, 5m, 1h30m, 1:30, or minutes
+        // set it and start it: 90s, 5m, 1h30m, 1:30, or minutes; "" starts it
+        // as set
         function start(duration: string): string {
             if (duration) {
                 const ms = root.parse(duration);
@@ -332,6 +334,7 @@ Singleton {
             root.start();
             return "running: " + root.format(root.remaining, false);
         }
+        // as its keys do
         function pause(): void {
             root.pause();
         }
@@ -341,11 +344,13 @@ Singleton {
         function reset(): void {
             root.reset();
         }
-        // the bell stops; the timer stays where it is
+        // stop the bell, and hold the timer where it is
         function stop(): void {
             root.quiet();
             root.pause();
         }
+        // running, paused, stopped or ringing, and how long is left of how
+        // long
         function status(): string {
             root.now = Date.now();
             return (root.ringing ? "ringing" : root.running ? "running" : root.paused ? "paused" : "stopped") + " " + root.format(root.remaining, false) + " of " + root.format(root.setMs, false);
@@ -355,12 +360,15 @@ Singleton {
     IpcHandler {
         target: "stopwatch"
 
+        // the plate, on the stopwatch
         function toggle(): void {
             ShellState.chronoRequested(true, "stopwatch");
         }
         function open(): void {
             ShellState.chronoRequested(false, "stopwatch");
         }
+        // as its keys do; lap says the lap and its split, status whether it
+        // runs, the time and how many laps
         function start(): void {
             if (!root.swRunning)
                 root.swToggle();

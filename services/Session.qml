@@ -93,7 +93,8 @@ Singleton {
     IpcHandler {
         target: "session"
 
-        // the whole SCRAM sequence but the power-off
+        // the SCRAM sequence (trip alarm, doors) without powering off; the
+        // doors open again after about 1.5 s
         function scramTest(): void {
             root.scram(true);
         }

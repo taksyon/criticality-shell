@@ -152,6 +152,7 @@ echo "SAVED $file"
     IpcHandler {
         target: "record"
 
+        // a screen recording
         function toggle(): void {
             root.toggle();
         }

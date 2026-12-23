@@ -297,6 +297,7 @@ Singleton {
     IpcHandler {
         target: "notifs"
 
+        // the event log
         function toggle(): void {
             ShellState.logRequested(true);
         }
@@ -306,10 +307,11 @@ Singleton {
         function close(): void {
             ShellState.logCloseRequested();
         }
+        // dismiss every notification
         function clear(): void {
             root.clear();
         }
-        // silence (or unsilence) the popups
+        // hold popups, or let them through again
         function silence(): void {
             root.setSilenced(!root.silenced);
         }

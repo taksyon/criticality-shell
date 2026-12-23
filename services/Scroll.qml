@@ -165,10 +165,12 @@ Singleton {
     IpcHandler {
         target: "scroll"
 
-        // what the shell reads from Hyprland and multiplies by
+        // Hyprland's touchpad scroll factors, as the shell reads and undoes
+        // them
         function status(): string {
             return `layers: factor ${root.layerFactor}, gain ${root.gain(false).toFixed(2)}\nwindows: factor ${root.windowKnown ? root.windowFactor : "(not asked yet)"}, gain ${root.gain(true).toFixed(2)}\nspeed ${Config.scroll.speed}, coast ${Config.scroll.coast}, followHyprland ${Config.scroll.followHyprland}`;
         }
+        // read the factors from Hyprland again
         function refresh(): void {
             root.probe();
         }

@@ -389,18 +389,19 @@ Singleton {
     IpcHandler {
         target: "files"
 
+        // the Fuel handling file manager
         function toggle(): void {
             if (root.windowOpen)
                 Windows.summon("files", true);
             else
                 root.show("");
         }
-        // open, on a directory if one is given
-        function open(path: string): void {
-            root.show(path);
-        }
         function close(): void {
             root.windowOpen = false;
+        }
+        // open it, on that directory ("" as it opens by itself)
+        function open(path: string): void {
+            root.show(path);
         }
     }
 }

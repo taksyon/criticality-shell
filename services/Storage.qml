@@ -228,18 +228,20 @@ Singleton {
     IpcHandler {
         target: "storage"
 
+        // the spent fuel pool window: what fills a filesystem, as a du treemap
+        // of a mount
         function toggle(): void {
             if (root.open)
                 Windows.summon("storage", true);
             else
                 root.show("");
         }
-        // open, on a mount or a directory if one is given
-        function open(where: string): void {
-            root.show(where);
-        }
         function close(): void {
             root.open = false;
+        }
+        // open it, straight to a mount or a directory ("" as it was)
+        function open(path: string): void {
+            root.show(path);
         }
     }
 }

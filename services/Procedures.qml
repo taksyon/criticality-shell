@@ -270,18 +270,22 @@ Singleton {
     IpcHandler {
         target: "editor"
 
-        // the window, open or shut
+        // PROCEDURES, the text editor, in its window
         function toggle(): void {
             proc.toggle();
         }
-        // the window, on a file or a folder if given
+        function close(): void {
+            proc.close();
+        }
+        // open it, on a folder (the tree's root) or a file ("" as it was). Its
+        // paths start from / or ~ ("$PWD/x" for here)
         function open(path: string): string {
             const why = proc.unplaced(path);
             if (why === "")
                 proc.show(path);
             return why;
         }
-        // the window, on a file at a line (1 is the first)
+        // open a file at a line (from 1)
         function openAt(path: string, line: int): string {
             const why = proc.unplaced(path);
             if (why !== "" || !Config.editor.enabled)
@@ -292,18 +296,16 @@ Singleton {
             proc.open(path, Math.max(0, line - 1), 0);
             return "";
         }
-        function close(): void {
-            proc.close();
-        }
-        // the bench out of the assistant plate on the focused screen, on a
-        // file or a folder if given; without one, in or out
+        // the editor on the bench out of the assistant plate on the focused
+        // screen (the plate comes out too), on that file or folder; "" brings
+        // it out or puts it back (the window, with assistant.enabled off)
         function bench(path: string): string {
             const why = proc.unplaced(path);
             if (why === "")
                 proc.bench(path);
             return why;
         }
-        // the files with unsaved edits, one to a line
+        // paths with unsaved edits, one per line
         function unsaved(): string {
             return proc.openFiles.filter(f => f.modified).map(f => f.path).join("\n");
         }

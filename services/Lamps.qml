@@ -98,13 +98,16 @@ Singleton {
     IpcHandler {
         target: "lamps"
 
-        // level: info, ok, warn or error; icon a Material Symbols name
+        // light a lamp on the bar for a script; icon a Material Symbols name,
+        // level info, ok, warn or error
         function set(key: string, icon: string, level: string, text: string): string {
             return root.set(key, icon, level, text) || "lit " + key + (root.isGlyph(icon) ? "" : ` (no icon called "${icon}": a lightbulb instead)`);
         }
+        // put it out
         function clear(key: string): string {
             return root.clear(key) ? "cleared " + key : "no lamp " + key;
         }
+        // the lamps lit
         function list(): string {
             return root.lamps.map(l => `${l.key.padEnd(12)} ${l.level.padEnd(6)} ${l.icon.padEnd(16)} ${l.text}`).join("\n") || "no lamps";
         }

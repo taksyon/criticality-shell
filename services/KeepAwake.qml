@@ -60,9 +60,12 @@ Singleton {
     IpcHandler {
         target: "keepAwake"
 
+        // hold off the idle timeouts for that many minutes; -1 until turned
+        // off, 0 off
         function set(minutes: int): void {
             root.set(minutes);
         }
+        // let them run again (as set 0)
         function off(): void {
             root.set(0);
         }

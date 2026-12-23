@@ -316,6 +316,7 @@ Singleton {
     IpcHandler {
         target: "idle"
 
+        // the shell's idle timeouts (idle.enabled): what is armed, and when
         function status(): string {
             if (!root.wanted)
                 return "off (idle.enabled)";
@@ -326,13 +327,15 @@ Singleton {
             const at = [["dim", root.dimAt], ["lock", root.lockAt], ["screens off", root.screenOffAt], ["sleep", root.sleepAt]].filter(a => a[1] > 0).map(a => `${a[0]} at ${a[1]} s`).join(", ");
             return (root.counting ? `LOCKING IN ${root.left} s; ` : "") + (at || "no timeouts") + (Object.keys(root.host).length > 0 ? ` (idle.hosts.${root.hostName})` : "");
         }
-        // put the plate down now, to see it
+        // the VIGILANCE count, with no lock at the end
         function test(): void {
+            // put the plate down now, to see it
             root.trial = true;
             root.counting = true;
             root.deadline = Date.now() + Math.max(5, root.warning) * 1000;
             root.left = Math.max(5, root.warning);
         }
+        // stop the count
         function cancel(): void {
             root.acknowledge();
         }

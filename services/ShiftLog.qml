@@ -730,6 +730,7 @@ Singleton {
     IpcHandler {
         target: "shiftlog"
 
+        // the shift log window (today's page)
         function toggle(): void {
             if (root.windowOpen)
                 Windows.summon("shiftlog", true);
@@ -743,24 +744,47 @@ Singleton {
         function close(): void {
             root.windowOpen = false;
         }
+        // open it on today's page
         function today(): void {
             root.show(root.todayKey());
         }
+        // the same as day: Quickshell takes a bare "show" for its own ipc
+        // show, so this one is crit-shell ipc call -- shiftlog show <day>
         function show(day: string): void {
             root.show(day);
         }
+        // open it on the free-form notes page
+        function notes(): void {
+            root.leaf = "notes";
+            root.show(root.todayKey());
+        }
+        // a note on today's page, stamped now
         function add(text: string): string {
             return root.add(text, "", "") ? "logged" : "nothing to log";
         }
+        // hang a work order: routine, or with --low, --routine, --priority or
+        // --urgent as its last word (or a leading ! for priority, !! for
+        // urgent): wo "replace the fan --urgent". What follows --desc or -d is
+        // its description: wo "fan rattles -d only under load"
         function wo(text: string): string {
             return root.addOrder(text, "") ? "work order hung" : "no work order: give it a title";
         }
+        // the open work orders: id, priority, title
         function orders(): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";
             const open = root.sortedOrders().filter(o => o.open);
             return open.length === 0 ? "no open work orders" : open.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
         }
+        // the open orders whose title or description holds every word
+        function search(words: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const hits = root.search(words);
+            return hits.length === 0 ? "no open work order matches" : hits.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
+        }
+        // clear an open order's tag, named by its id, its title, or words only
+        // one title holds
         function clear(which: string): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";
@@ -770,12 +794,47 @@ Singleton {
             root.setOpen(found.order.id, false);
             return "tag cleared: " + found.order.title;
         }
-        function search(words: string): string {
+        // give an open order a new title
+        function retitle(which: string, title: string): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";
-            const hits = root.search(words);
-            return hits.length === 0 ? "no open work order matches" : hits.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            if ((title ?? "").trim() === "")
+                return "no title given";
+            root.amend(found.order.id, {
+                title: title
+            });
+            return "retitled: " + title.trim();
         }
+        // an open order's description ("" takes it off)
+        function describe(which: string, text: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.amend(found.order.id, {
+                description: text ?? ""
+            });
+            return ((text ?? "").trim() === "" ? "description taken off: " : "described: ") + found.order.title;
+        }
+        // how long an open order should take, as free text ("2 h", "half a
+        // day"; "" takes it off), shown on its card
+        function estimate(which: string, time: string): string {
+            if (!root.loaded)
+                return "the log isn't read yet: try again";
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.amend(found.order.id, {
+                estimate: time ?? ""
+            });
+            const t = (time ?? "").trim();
+            return (t === "" ? "estimate taken off: " : "estimate " + t.slice(0, root.estimateLength) + ": ") + found.order.title;
+        }
+        // an open order's priority: low, routine, priority or urgent
         function priority(which: string, level: string): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";
@@ -790,42 +849,7 @@ Singleton {
             });
             return `${root.priorities.find(x => x.key === p).name}: ${found.order.title}`;
         }
-        function retitle(which: string, title: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
-            const found = root.findOpen(which);
-            if (!found.order)
-                return found.error;
-            if ((title ?? "").trim() === "")
-                return "no title given";
-            root.amend(found.order.id, {
-                title: title
-            });
-            return "retitled: " + title.trim();
-        }
-        function describe(which: string, text: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
-            const found = root.findOpen(which);
-            if (!found.order)
-                return found.error;
-            root.amend(found.order.id, {
-                description: text ?? ""
-            });
-            return ((text ?? "").trim() === "" ? "description taken off: " : "described: ") + found.order.title;
-        }
-        function estimate(which: string, time: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
-            const found = root.findOpen(which);
-            if (!found.order)
-                return found.error;
-            root.amend(found.order.id, {
-                estimate: time ?? ""
-            });
-            const t = (time ?? "").trim();
-            return (t === "" ? "estimate taken off: " : "estimate " + t.slice(0, root.estimateLength) + ": ") + found.order.title;
-        }
+        // an open order gone for good
         function scrap(which: string): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";
@@ -835,10 +859,7 @@ Singleton {
             root.removeOrder(found.order.id);
             return "scrapped: " + found.order.title;
         }
-        function notes(): void {
-            root.leaf = "notes";
-            root.show(root.todayKey());
-        }
+        // a picture file (png, jpg, webp, gif) onto an open order
         function attach(which: string, file: string): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";
@@ -850,6 +871,7 @@ Singleton {
             root.attachFile(found.order.id, file);
             return "attaching to: " + found.order.title;
         }
+        // an order's pictures, a path to a line
         function shots(which: string): string {
             if (!root.loaded)
                 return "the log isn't read yet: try again";

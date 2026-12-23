@@ -96,10 +96,13 @@ Singleton {
     IpcHandler {
         target: "toast"
 
-        // not "show": the ipc command line takes that for its own
+        // raise a toast; icon is a Material Symbols name, level one of info,
+        // ok, warn, error
         function post(title: string, message: string, icon: string, level: string): void {
+            // (not "show": the ipc command line takes that for its own)
             root.show(title, message, icon, level, -1);
         }
+        // put every toast away
         function clear(): void {
             root.toasts = [];
         }

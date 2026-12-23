@@ -228,10 +228,13 @@ Singleton {
     IpcHandler {
         target: "sounds"
 
+        // the last 30 sounds and when each was (keys and panel strokes left
+        // out); kept through a restart of the shell
         function recent(): string {
             return last(30);
         }
 
+        // the same, as many as you ask for (up to 80)
         function last(count: int): string {
             if (root.heard.length === 0)
                 return "nothing yet";

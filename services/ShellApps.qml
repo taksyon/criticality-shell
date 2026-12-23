@@ -139,6 +139,7 @@ Singleton {
             grabs: true
             window: "qs.modules.grapher.Grapher"
             title: "Graphing calculator"
+            // the graphing calculator
             ipc: "grapher"
         },
         ShellApp {
@@ -229,6 +230,8 @@ Singleton {
             flag: "alarmHistoryOpen"
             window: "qs.modules.annunciator.AlarmHistory"
             title: "Alarm history"
+            // the alarm history: the annunciator's record, the journal's errors
+            // and the shell's log
             ipc: "alarm-history"
             command: "alarms"
             commandIcon: "history"
@@ -309,6 +312,7 @@ Singleton {
             flag: "networkWindowOpen"
             window: "qs.modules.radios.NetworkWindow"
             title: "Network settings"
+            // network settings
             ipc: "network-window"
             command: "network"
             commandIcon: "lan"
@@ -325,6 +329,7 @@ Singleton {
             flag: "bluetoothWindowOpen"
             window: "qs.modules.radios.BluetoothWindow"
             title: "Bluetooth settings"
+            // Bluetooth settings
             ipc: "bluetooth-window"
             command: "bluetooth"
             detail: "Bluetooth settings: adapters and every known device"
@@ -341,6 +346,7 @@ Singleton {
             flag: "plantRoomOpen"
             window: "qs.modules.plantroom.PlantRoom"
             title: "Plant room"
+            // the plant room: generations, flake inputs, garbage collection
             ipc: "plant-room"
             command: "plant"
             detail: "Plant room: generations, flake inputs, the store's waste"
@@ -457,6 +463,7 @@ Singleton {
             holder: ShellState
             flag: "cheatsheetOpen"
             window: "qs.modules.cheatsheet.Cheatsheet"
+            // the keybind cheatsheet
             ipc: "cheatsheet"
             command: "cheatsheet"
             detail: "Keybinds and gestures"

@@ -472,7 +472,8 @@ Singleton {
     IpcHandler {
         target: "perimeter"
 
-        // the feeds, and what each holds
+        // the effluent monitor's perimeter feeds, the intrusion detector and
+        // the firewall's log: their state, and what is ringing on each
         function status(): string {
             const ids = `detector ${root.idsState}${root.idsWhy ? " (" + root.idsWhy + ")" : ""}: ${root.alerts.length} alerts, ${root.idsOpen.length} ringing`;
             const fw = `firewall ${root.fwState}${root.fwWhy ? " (" + root.fwWhy + ")" : ""}: ${root.refused.length} refused, ${root.fwOpen.length} bursts ringing`;

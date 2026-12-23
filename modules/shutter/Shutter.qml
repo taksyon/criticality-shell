@@ -183,33 +183,39 @@ Scope {
     IpcHandler {
         target: "screenshot"
 
+        // freeze the screen and pick a region or a window; then the preview
         function freeze(): void {
             root.arm("preview", "");
         }
 
+        // the focused screen, then the preview
         function screen(): void {
             root.arm("preview", "screen");
         }
 
+        // the active window, then the preview
         function window(): void {
             root.arm("preview", "window");
         }
 
+        // pick, straight to the clipboard
         function clip(): void {
             root.arm("clip", "");
         }
 
+        // pick, and read the text in it (OCR)
         function text(): void {
             root.arm("text", "");
         }
 
+        // put the picker and the preview away
         function close(): void {
             root.disarm();
             preview.close();
         }
 
-        // a picture that is already a file, held up in the preview (to
-        // mark it up there); it is left where it is
+        // hold a picture file up in the preview, to mark it up; the file is
+        // left where it is
         function open(file: string): void {
             root.disarm();
             preview.open(file, true, null);

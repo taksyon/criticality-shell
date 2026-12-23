@@ -194,6 +194,7 @@ Singleton {
     IpcHandler {
         target: "polkit"
 
+        // whether the shell is the polkit agent, and what is asking
         function status(): string {
             if (!root.enabled)
                 return "off (polkit.enabled)";
@@ -202,6 +203,7 @@ Singleton {
             const f = root.flow;
             return f ? `asking: ${f.actionId}\n  ${f.message}\n  as ${f.selectedIdentity?.string ?? "?"}${f.supplementaryMessage ? "\n  " + f.supplementaryMessage : ""}` : "registered, idle";
         }
+        // refuse what is asking
         function cancel(): string {
             if (!root.flow)
                 return "none";

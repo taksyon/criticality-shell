@@ -355,7 +355,8 @@ Singleton {
     IpcHandler {
         target: "vpn"
 
-        // up [uuid or name], down, toggle, status
+        // bring up a VPN profile, by its uuid or its name ("" for the one
+        // picked last, else the one used last)
         function up(which: string): string {
             const v = root.vpns.find(x => x.uuid === which || x.name === which) ?? (which ? null : root.vpnTarget);
             if (!v)
@@ -363,15 +364,18 @@ Singleton {
             root.setVpn(true, v.uuid);
             return "bringing up " + v.name;
         }
+        // take the VPN that is up down
         function down(): string {
             if (!root.vpnUp)
                 return "no VPN up";
             root.setVpn(false, "");
             return "taking down " + root.vpnActive.name;
         }
+        // up or down
         function toggle(): string {
             return root.vpnUp ? down() : up("");
         }
+        // the VPN profiles: state, type, device, name
         function status(): string {
             return root.vpns.map(v => `${(v.state || "down").padEnd(12)} ${v.type.padEnd(10)} ${(v.device || "-").padEnd(10)} ${v.name}`).join("\n") || "no VPN profiles";
         }

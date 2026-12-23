@@ -1099,36 +1099,43 @@ Singleton {
     IpcHandler {
         target: "alarms"
 
-        function ack(): string {
-            return root.ack() + " acknowledged";
-        }
-        function reset(): string {
-            return root.reset() + " reset";
-        }
-        function test(): void {
-            root.pulseTest();
-        }
+        // every annunciator window and its state
         function list(): string {
             const stages = ["clear", "ALARM (first out)", "ALARM", "standing", "cleared"];
             return root.tiles.filter(t => t.key).map(t => `${t.key.padEnd(10)} ${(t.inService ? stages[t.stage] : "not fitted").padEnd(18)} ${t.say}`).join("\n");
         }
-        // a script's window: red, or amber (warn); the legend's two lines
-        // split by | ("BACKUP|FAILED"), the text what it says
-        function trip(key: string, legend: string, text: string): string {
-            return root.scriptTrip(key, legend, text, false) || "tripped " + key;
+        // acknowledge what is flashing
+        function ack(): string {
+            return root.ack() + " acknowledged";
         }
-        function warn(key: string, legend: string, text: string): string {
-            return root.scriptTrip(key, legend, text, true) || "tripped " + key + " (warning)";
+        // clear what has been acknowledged and is over
+        function reset(): string {
+            return root.reset() + " reset";
         }
-        function clear(key: string): string {
-            return root.scriptClear(key) ? "cleared " + key : "no script window " + key;
+        // the lamp test
+        function test(): void {
+            root.pulseTest();
         }
-        // the last n turns of the windows, oldest first
+        // the last turns of the windows (trips, ACK, clears, RESET), oldest
+        // first
         function history(count: int): string {
             const h = root.history.slice(-Math.max(1, count > 0 ? count : 20));
             if (h.length === 0)
                 return "nothing on record";
             return h.map(e => `${Qt.formatDateTime(new Date(e.at), "yyyy-MM-dd HH:mm:ss")}  ${(e.first ? "FIRST OUT" : e.ev.toUpperCase()).padEnd(9)}  ${e.key.padEnd(10)} ${e.detail || e.what}`).join("\n");
+        }
+        // light a spare window for a script: key its own name, legend's two
+        // lines split at | ("BACKUP|FAILED"), text what it says
+        function trip(key: string, legend: string, text: string): string {
+            return root.scriptTrip(key, legend, text, false) || "tripped " + key;
+        }
+        // the same, amber
+        function warn(key: string, legend: string, text: string): string {
+            return root.scriptTrip(key, legend, text, true) || "tripped " + key + " (warning)";
+        }
+        // the script's cause is gone
+        function clear(key: string): string {
+            return root.scriptClear(key) ? "cleared " + key : "no script window " + key;
         }
     }
 }

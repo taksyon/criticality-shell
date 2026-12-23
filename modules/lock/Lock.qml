@@ -283,10 +283,12 @@ Scope {
     IpcHandler {
         target: "lock"
 
+        // lock the screen
         function lock(): void {
             root.seal();
         }
 
+        // true or false
         function isLocked(): bool {
             return root.locked;
         }

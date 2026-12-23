@@ -39,6 +39,7 @@ Singleton {
     IpcHandler {
         target: "mimic"
 
+        // the mimic panel: every workspace at once
         function toggle(): void {
             root.toggle();
         }

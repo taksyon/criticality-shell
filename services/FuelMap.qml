@@ -246,6 +246,7 @@ Singleton {
     IpcHandler {
         target: "fuelmap"
 
+        // the fuel map: the line of workspaces
         function toggle(): void {
             root.toggle();
         }

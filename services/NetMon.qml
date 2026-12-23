@@ -936,6 +936,8 @@ Singleton {
     IpcHandler {
         target: "netmon"
 
+        // the effluent monitor: connections, ports and programs on the
+        // network, with marks on suspicious traffic and why
         function toggle(): void {
             if (root.windowOpen)
                 Windows.summon("netmon", true);
@@ -948,7 +950,7 @@ Singleton {
         function close(): void {
             root.windowOpen = false;
         }
-        // the marks, red first, a line apiece
+        // the counts and every mark, red first, a line apiece
         function status(): string {
             if (!root.live)
                 return "not reading: open the window (netmon open) or turn on netmon.watch";

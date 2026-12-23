@@ -330,6 +330,7 @@ subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
     IpcHandler {
         target: "updates"
 
+        // NixOS: whether a rebuild is pending, and the flake's inputs' ages
         function status(): string {
             if (!root.available)
                 return root.enabled ? "not a NixOS system built from a flake (updates.flake: " + root.flake + ")" : "off (updates.enabled)";
@@ -343,6 +344,7 @@ subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
                 lines.push(`  ${i.name.padEnd(24)} ${i.rev}  ${root.age(i.at)}`);
             return lines.join("\n");
         }
+        // check again, or open a terminal on the rebuild or the flake update
         function check(): void {
             root.check();
         }

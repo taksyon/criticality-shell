@@ -413,6 +413,7 @@ Singleton {
     IpcHandler {
         target: "displays"
 
+        // the displays window
         function toggle(): void {
             ShellApps.find("displays").toggle();
         }
@@ -422,22 +423,19 @@ Singleton {
         function close(): void {
             ShellState.displaysWindowOpen = false;
         }
-        // one line per screen: name, mode, place, scale, rotation
+        // each screen, a line apiece: its name, mode, place, scale, rotation,
+        // what it mirrors, and whether a layout is kept for it
         function list(): string {
             return root.monitors.map(m => {
                 const f = root.fields(m);
                 return [m.name, f.disabled ? "off" : f.mode, f.position, f.scale, f.transform, f.mirror ? "mirror " + f.mirror : "", root.saved[root.keyOf(m)] ? "kept" : ""].filter(s => s !== "").join("\t");
             }).join("\n");
         }
-        // forget the kept layouts; the config's monitor rules again
-        function reset(): void {
-            root.reset();
-        }
         // change one thing about a screen, as the window would: mode
         // (2560x1440@144), position (1920x0), scale, transform (0-7), vrr
-        // (0-2), mirror (another output, or "" for none), disabled (true or
-        // false). It waits to be kept like any change: the window opens
-        // with the strip that asks, and `displays keep` answers it
+        // (0-2), mirror (another output, or "" for none) or disabled (true or
+        // false). It waits to be kept like any change: the window opens with
+        // the strip that asks, and displays keep answers it
         function set(output: string, field: string, value: string): string {
             if (!root.byName(output))
                 return "no screen " + output;
@@ -473,6 +471,7 @@ Singleton {
             root.apply(ch);
             return root.confirming ? `changed; keep it with \`displays keep\` within ${root.confirmLeft} s` : "changed";
         }
+        // keep the change, or put it back
         function keep(): string {
             if (!root.confirming)
                 return "nothing to keep";
@@ -484,6 +483,10 @@ Singleton {
                 return "nothing to put back";
             root.revert();
             return "put back";
+        }
+        // forget the kept layouts: the config's monitor rules again
+        function reset(): void {
+            root.reset();
         }
     }
 }

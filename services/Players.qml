@@ -464,10 +464,11 @@ Singleton {
     IpcHandler {
         target: "media"
 
-        // every source, the one on the deck marked
+        // the tape deck's sources, the one on the deck marked *
         function sources(): string {
             return root.sources.map(s => (s.player && s.player === root.active ? "* " : "  ") + s.name + (s.player ? (s.player.isPlaying ? "  playing" : "  " + (s.player.playbackState === MprisPlaybackState.Paused ? "paused" : "stopped")) : "  not running") + "  [" + s.key + "]").join("\n") || "no players and no music apps";
         }
+        // put a player on the deck, or start the app and put it on
         function source(name: string): string {
             const s = root.sourceNamed(name);
             if (!s)
@@ -475,12 +476,14 @@ Singleton {
             root.choose(s);
             return s.player ? "on the deck: " + s.name : "starting " + s.name;
         }
-        // the playlists read last (the deck's PLAYLISTS key reads them;
-        // so does `playlists` here, for the next call)
+        // the playlists of the source on the deck
         function playlists(): string {
+            // (the playlists read last: the deck's PLAYLISTS key reads them,
+            // and so does this, for the next call)
             root.loadPlaylists();
             return root.playlists.map(p => p.name).join("\n") || root.playlistsNote || "reading: ask again";
         }
+        // play one of them, by its name
         function playlist(name: string): string {
             const p = root.playlistNamed(name);
             if (!p)
@@ -488,12 +491,14 @@ Singleton {
             root.playPlaylist(p.id);
             return "playing " + p.name;
         }
+        // the next or previous source
         function next(): void {
             root.select(1);
         }
         function prev(): void {
             root.select(-1);
         }
+        // play or pause what's on the deck
         function toggle(): void {
             root.active?.togglePlaying();
         }

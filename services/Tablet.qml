@@ -181,16 +181,18 @@ Singleton {
     IpcHandler {
         target: "tablet"
 
+        // tablet mode, the sensor's orientation, the rotation lock
         function status(): string {
             return [`tablet mode: ${!root.hasSwitch ? "no switch" : root.tabletMode ? "on" : "off"}`, `orientation: ${!root.hasAccel ? "no accelerometer (the screen turns by hand: tablet rotate left|right|normal)" : root.orientation || "unknown"}`, `rotation lock: ${root.locked ? "on" : "off"}`, `auto-rotate: ${root.rotating ? "turning " + root.output : "idle"}`].join("\n");
         }
+        // the rotation lock
         function lock(): void {
             root.setLocked(true);
         }
         function unlock(): void {
             root.setLocked(false);
         }
-        // turn the screen by hand: left, right, normal, or 0-3
+        // turn the built-in screen by hand: left, right, normal, or 0-3
         function rotate(to: string): string {
             if (root.output === "")
                 return "no built-in screen (tablet.output)";
@@ -206,7 +208,8 @@ Singleton {
                 return "left, right, normal, or 0-3";
             return root.output + " transform " + root.turned;
         }
-        // pretend the hinge moved (no switch to try it with)
+        // pretend the hinge moved: on or off (for a machine with no switch to
+        // try it with)
         function mode(state: string): void {
             root.tabletMode = state === "on";
         }

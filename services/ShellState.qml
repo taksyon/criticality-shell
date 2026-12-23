@@ -160,12 +160,15 @@ Singleton {
         return dismissed !== before;
     }
 
-    // criticality-shell ipc call panels dismiss
     // Answers "closed" or "none", so a compositor's close-window key can
     // close a panel when one is out and the window otherwise (README).
     IpcHandler {
         target: "panels"
 
+        // put away what is out: the window switcher first, then the
+        // cheatsheet, else the panels out on the focused screen (the bar's,
+        // the dashboard, the launcher, the tool rack and the like) and the
+        // screenshot picker; says closed, or none when nothing was out
         function dismiss(): string {
             return root.dismiss() ? "closed" : "none";
         }
@@ -248,36 +251,43 @@ Singleton {
     IpcHandler {
         target: "bar"
 
+        // hide or show the bar
         function toggle(): void {
             root.barHidden = !root.barHidden;
         }
 
-        function open(name: string): void {
-            root.openRequested(name);
+        // open one of the bar's panels: core, channels, alarms, audio,
+        // network, bluetooth, battery, notifs, clock, session, window,
+        // kblayout, updates, drives
+        function open(panel: string): void {
+            root.openRequested(panel);
         }
 
+        // close the open panel
         function close(): void {
             root.closeRequested();
         }
     }
 
-    // criticality-shell ipc call dashboard toggle | open [tab] | close | next | prev
-    // tab: dashboard, media, performance, weather (or 0-3)
     IpcHandler {
         target: "dashboard"
 
+        // the dashboard
         function toggle(): void {
             root.dashboardRequested(-1, true);
-        }
-
-        function open(tab: string): void {
-            root.dashboardRequested(root.tabIndex(tab), false);
         }
 
         function close(): void {
             root.dashboardCloseRequested();
         }
 
+        // open it on a tab: dashboard, media, performance, weather, operator,
+        // simulator (or 0-5)
+        function open(tab: string): void {
+            root.dashboardRequested(root.tabIndex(tab), false);
+        }
+
+        // the next or previous tab
         function next(): void {
             root.dashboardStepRequested(1);
         }
@@ -312,6 +322,7 @@ Singleton {
     IpcHandler {
         target: "launcher"
 
+        // the launcher
         function toggle(): void {
             root.launcherRequested(true);
         }
@@ -324,17 +335,20 @@ Singleton {
             root.launcherCloseRequested();
         }
 
-        // open it on a command: `launcher command wallpaper` is :wallpaper
+        // open it with that text typed, such as ":term" or ":scheme" (the
+        // colon may be left off); "wallpaper colour" is the wallpaper's colour
+        // selector, "nix ripgrep" searches nixpkgs and "pass" lists your
+        // passwords
         function command(text: string): void {
             const t = text.trim();
             root.launcherCommandRequested(t.startsWith(":") ? t + " " : ":" + t + " ");
         }
     }
 
-    // criticality-shell ipc call controls toggle | open | close
     IpcHandler {
         target: "controls"
 
+        // the control panel
         function toggle(): void {
             root.controlsRequested(true);
         }
@@ -354,11 +368,10 @@ Singleton {
         onPressed: root.controlsRequested(true)
     }
 
-    // criticality-shell ipc call apps toggle | open | close | view <grid|list>
-    //   | sort <rack|az|za|used|recent>
     IpcHandler {
         target: "apps"
 
+        // the apparatus rack: the shell's own apps
         function toggle(): void {
             root.appsRequested(true);
         }
@@ -368,13 +381,13 @@ Singleton {
         function close(): void {
             root.appsCloseRequested();
         }
-        // grid | list
-        function view(v: string): string {
-            return RackState.setView(v) ? "ok" : "unknown view: " + RackState.views.join(" | ");
+        // its keys as a grid or a list: grid or list
+        function view(view: string): string {
+            return RackState.setView(view) ? "ok" : "unknown view: " + RackState.views.join(" | ");
         }
-        // rack | az | za | used | recent
-        function sort(s: string): string {
-            return RackState.setSort(s) ? "ok" : "unknown order: " + RackState.sorts.map(x => x.key).join(" | ");
+        // the order its keys stand in: rack, az, za, used or recent
+        function sort(order: string): string {
+            return RackState.setSort(order) ? "ok" : "unknown order: " + RackState.sorts.map(x => x.key).join(" | ");
         }
     }
 
@@ -386,26 +399,26 @@ Singleton {
         onPressed: root.appsRequested(true)
     }
 
-    // criticality-shell ipc call emoji toggle | open | close | symbols | nerd
     IpcHandler {
         target: "emoji"
 
+        // the emoji picker
         function toggle(): void {
             root.emojiRequested(true, "");
         }
         function open(): void {
             root.emojiRequested(false, "");
         }
-        // open (or switch to) the Unicode symbols; again to close
+        function close(): void {
+            root.emojiCloseRequested();
+        }
+        // the picker, on the Unicode symbols; again to close it
         function symbols(): void {
             root.emojiRequested(true, "symbols");
         }
-        // the same for the Nerd Fonts glyphs
+        // the picker, on the Nerd Fonts glyphs; again to close it
         function nerd(): void {
             root.emojiRequested(true, "nerd");
-        }
-        function close(): void {
-            root.emojiCloseRequested();
         }
     }
 
@@ -423,11 +436,11 @@ Singleton {
         onPressed: root.emojiRequested(true, "symbols")
     }
 
-    // criticality-shell ipc call calendar toggle | open | close
-    //                                      | add <day> <time> <title>
     IpcHandler {
         target: "calendar"
 
+        // the shift calendar's window: the month, its entries and the
+        // subscribed calendars
         function toggle(): void {
             ShellApps.find("calendar").toggle();
         }
@@ -437,8 +450,8 @@ Singleton {
         function close(): void {
             ShellApps.find("calendar").close();
         }
-        // day: 2026-12-18, today or tomorrow; time: 14:30, 2pm, or "" for
-        // all day. Reminded ten minutes ahead.
+        // log an entry: day 2026-12-18, today or tomorrow; time 14:30, 2pm, or
+        // "" for all day; reminded ten minutes ahead
         function add(day: string, time: string, title: string): string {
             const t = Agenda.today;
             const k = day === "today" || day === "" ? Agenda.todayKey : day === "tomorrow" ? Agenda.key(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) : day;
@@ -467,10 +480,10 @@ Singleton {
         onPressed: ShellApps.find("calendar").toggle()
     }
 
-    // criticality-shell ipc call calc toggle | open | close
     IpcHandler {
         target: "calc"
 
+        // the calculator
         function toggle(): void {
             root.calcRequested(true);
         }
@@ -490,6 +503,7 @@ Singleton {
     IpcHandler {
         target: "bay"
 
+        // the service bay's rail on the focused screen (border.tools "bay")
         function toggle(): void {
             root.bayRequested("toggle");
         }
@@ -582,10 +596,10 @@ Singleton {
         }
     }
 
-    // criticality-shell ipc call terminal toggle | open | close
     IpcHandler {
         target: "terminal"
 
+        // the dashboard's terminal tray
         function toggle(): void {
             root.terminalRequested(true);
         }
@@ -643,12 +657,12 @@ Singleton {
         onPressed: root.chronoRequested(true, "stopwatch")
     }
 
-    // criticality-shell ipc call settings toggle | open | close | section <id>
     IpcHandler {
         target: "settings"
 
-        // open, bring it here, or close it once it is here
+        // the settings window (open on another workspace: brought to yours)
         function toggle(): void {
+            // open, bring it here, or close it once it is here
             root.summonSettings(true);
         }
         function open(): void {
@@ -657,8 +671,9 @@ Singleton {
         function close(): void {
             root.settingsOpen = false;
         }
-        // open on a tab: appearance, bar, plant, alarms, sounds, panels,
-        // launcher, terminal, lock, capture, osk, logging, all
+        // open it on a tab: appearance, bar, plant, alarms, sounds, panels,
+        // launcher, fuelmap, terminal, editor, lock, capture, screens,
+        // network, bluetooth, osk, logging, nixos (the plant room), all
         function section(id: string): void {
             root.showSettings(id);
         }
@@ -704,10 +719,10 @@ Singleton {
         onReleased: root.switcherCommitRequested()
     }
 
-    // criticality-shell ipc call switcher toggle | open | close | next | prev
     IpcHandler {
         target: "switcher"
 
+        // the window switcher (Alt+Tab)
         function toggle(): void {
             if (root.switcherOpen)
                 root.switcherOpen = false;
@@ -721,6 +736,7 @@ Singleton {
         function close(): void {
             root.switcherOpen = false;
         }
+        // open it, or step on or back in it
         function next(): void {
             root.switcher(1, false);
         }
@@ -729,28 +745,29 @@ Singleton {
         }
     }
 
-    // criticality-shell ipc call tools toggle | open | close | clipboard
     IpcHandler {
         target: "tools"
 
+        // the tool rack
         function toggle(): void {
             root.toolsRequested(true, "tools");
         }
         function open(): void {
             root.toolsRequested(false, "tools");
         }
-        // straight to the clipboard history; again to close
+        function close(): void {
+            root.toolsCloseRequested();
+        }
+        // the clipboard history; again to close it
         function clipboard(): void {
             root.toolsRequested(true, "clipboard");
         }
         // one tool by itself: shot, text, colour, emoji, clipboard,
         // cheatsheet, calc, timer, stopwatch, keys; term, the dashboard's
-        // terminal; and any other app by its key (ShellApps)
+        // terminal; or any app of the apparatus rack by its key: files,
+        // settings, grapher, units, ...
         function run(key: string): void {
             root.toolRunRequested(key, 0);
-        }
-        function close(): void {
-            root.toolsCloseRequested();
         }
     }
 
@@ -820,16 +837,17 @@ Singleton {
     IpcHandler {
         target: "osd"
 
-        // (not "show": the ipc command line takes that as its own)
+        // the level gauges (volume, backlight)
         function open(): void {
+            // (not "show": the ipc command line takes that as its own)
             root.osdRequested();
         }
     }
 
-    // percent: 0-100, or a step from where it is: +5, -3
     IpcHandler {
         target: "brightness"
 
+        // a step of backlight
         function up(): void {
             Brightness.increment();
         }
@@ -838,6 +856,7 @@ Singleton {
             Brightness.decrement();
         }
 
+        // the backlight, 0-100, or a step from where it is: +5, -3
         function set(percent: string): void {
             const t = percent.trim();
             const v = parseFloat(t);

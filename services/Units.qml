@@ -229,6 +229,8 @@ Singleton {
     IpcHandler {
         target: "units"
 
+        // the units window: systemd units, system and user, failed first;
+        // status, journal, restart, stop, start, reset-failed
         function toggle(): void {
             if (root.windowOpen)
                 Windows.summon("units", true);
@@ -241,11 +243,12 @@ Singleton {
         function close(): void {
             root.windowOpen = false;
         }
-        // open on a unit: "nginx" or "nginx.service"; "user:foo.service"
-        // for one of the user's own. (Not "show": that is quickshell ipc's
-        // own word, and the call never reaches the shell.)
-        function unit(name: string): void {
-            const u = String(name);
+        // open it on a unit ("nginx" means nginx.service; "user:foo.service"
+        // for a user unit, "system:..." for the system's)
+        function unit(unit: string): void {
+            // (not "show": that is quickshell ipc's own word, and the call
+            // never reaches the shell)
+            const u = String(unit);
             if (u.startsWith("user:"))
                 root.show(u.slice(5), true);
             else if (u.startsWith("system:"))

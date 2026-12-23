@@ -350,13 +350,12 @@ done`]
     IpcHandler {
         target: "nix"
 
+        // the system's generations: * the one running, b the one booted
         function generations(): string {
             root.load();
             return root.generations.map(g => `${g.current ? "*" : g.booted ? "b" : " "} ${String(g.gen).padStart(4)}  ${new Date(g.at).toISOString().slice(0, 16).replace("T", " ")}  ${g.version}  ${g.kernel}`).join("\n") || "none read yet (try again)";
         }
-        function diff(from: int, to: int): void {
-            root.compare(from, to);
-        }
+        // what a garbage collection would free
         function survey(): string {
             if (root.surveying)
                 return "surveying…";
@@ -366,6 +365,11 @@ done`]
             }
             return `${root.deadPaths} dead paths, ${root.size(root.deadBytes)} (as of ${new Date(root.surveyedAt).toLocaleTimeString()})`;
         }
+        // compare two generations (in the plant room)
+        function diff(from: int, to: int): void {
+            root.compare(from, to);
+        }
+        // search nixpkgs (for :nix)
         function search(words: string): void {
             root.search(words);
         }
