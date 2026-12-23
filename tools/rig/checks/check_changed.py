@@ -1,0 +1,108 @@
+# tools/rig/checks/check_changed.py
+"""What `tools/rig/run --changed` picks (tools/rig/changed.py): a few
+changed paths and the checks each must bring in, the whole suite where a
+file is shared or unknown, and the static checks always."""
+
+import json
+import os
+import subprocess
+import sys
+
+# no rig: the choice is worked out in a process of its own, which loads
+# the check files afresh
+RIG = None
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# (paths changed, checks that must be picked, checks that must not be,
+# the whole suite or not). A name ending in "*" is every check of that file.
+CASES = [
+    # docs: the static checks alone
+    (["docs/manual.md"], [], ["check_load.*", "check_windows.*", "check_calendar.*"], False),
+    # shared parts, and what no rule knows: everything
+    (["components/Txt.qml"], ["check_windows.*", "check_assistant_sure.*"], [], True),
+    (["services/ShellState.qml"], [], [], True),
+    (["modules/drawers/ContentWindow.qml"], [], [], True),
+    (["tools/rig/rig.py"], [], [], True),
+    (["nix/local.nix"], [], [], True),
+    (["somewhere/new.txt"], [], [], True),
+    (["assets/scheme/criticality-dark.txt"], [], [], True),
+    # the calendar's window: its own checks, its rows in the sweeps of
+    # every window, the shift log's day notes in it, and check_load
+    (["modules/planner/PlannerPane.qml"],
+     ["check_calendar.*", "check_windows.check_window_calendar", "check_windows.check_escape_leaves_calendar",
+      "check_desktop.check_any_window_follows", "check_shiftlog.check_calendar_shows_the_days_notes", "check_load.*",
+      "check_apps.check_every_app_window_opens_and_closes", "check_settings.check_state_lands_in_the_scratch_dir"],
+     ["check_assistant_sure.*", "check_windows.check_window_hash", "check_bay_edge.*"], False),
+    # its singleton, through the parts that read it
+    (["services/Agenda.qml"], ["check_calendar.*", "check_windows.check_window_calendar"], [], False),
+    # a window of the tool rack
+    (["modules/tools/HashWindow.qml"],
+     ["check_windows.check_window_hash", "check_windows.check_escape_leaves_hash", "check_windows.check_window_hash_closed_by_you"],
+     ["check_terminal.*", "check_assistant_sure.*"], False),
+    # the assistant's code highlighter (the change of commit cb766f0)
+    (["modules/assistant/Highlight.js"], ["check_assistant_code.*"], ["check_bay_edge.*", "check_shiftlog.*"], False),
+    # the shift log's pane
+    (["modules/shiftlog/ShiftLogPane.qml"],
+     ["check_shiftlog.*", "check_windows.check_window_shiftlog", "check_windows.check_escape_leaves_shiftlog"],
+     ["check_bay_edge.*", "check_assistant_sure.*"], False),
+    # a check file: all of it, and the checks on its rig
+    (["tools/rig/checks/check_shiftlog.py"], ["check_shiftlog.*"], ["check_windows.*", "check_load.*"], False),
+    (["tools/rig/checks/check_terminal.py"], ["check_terminal.*"], ["check_load.*"], False),
+    # a file that is gone: no error, and what its folder says
+    (["modules/planner/NoLonger.qml"], ["check_calendar.*"], [], False),
+    # a sound: no sound in the rig, the static check of their names
+    (["assets/sounds/peaking-boost.wav"], ["check_static.check_sounds_named_exist"], ["check_load.*"], False),
+]
+
+SCRIPT = r"""
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import changed
+checks = changed.load_checks(changed.REPO)
+tree, texts = changed.Tree(changed.REPO), {}
+out = {"all": [c.name for c in checks], "static": [c.name for c in checks if c.static], "cases": [], "always": changed.ALWAYS}
+for paths in json.loads(sys.argv[2]):
+    ch = changed.select(paths, checks, changed.REPO, tree, texts)
+    out["cases"].append({"full": bool(ch.full), "picked": sorted(ch.picked)})
+print(json.dumps(out))
+"""
+
+
+def _expand(names, every):
+    out = []
+    for n in names:
+        if n.endswith("*"):
+            found = [c for c in every if c.startswith(n[:-1])]
+            assert found, "no check is named %s" % n
+            out += found
+        else:
+            assert n in every, "no check is named %s" % n
+            out.append(n)
+    return out
+
+
+def check_changed_picks():
+    """Each path brings in the checks it must, the whole suite where a
+    file is shared or unknown, and never leaves out a static check."""
+    r = subprocess.run([sys.executable, "-I", "-c", SCRIPT, HERE, json.dumps([c[0] for c in CASES])], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-3000:]
+    out = json.loads(r.stdout)
+    every = out["all"]
+    # (each name in ALWAYS is still a check)
+    _expand(out["always"], every)
+    wrong = []
+    for (paths, must, must_not, full), got in zip(CASES, out["cases"]):
+        picked = set(got["picked"])
+        if got["full"] != full:
+            wrong.append("%s: the whole suite is %s, not %s" % (paths, got["full"], full))
+        if full and picked != set(every):
+            wrong.append("%s: the whole suite, but %d checks left out" % (paths, len(set(every) - picked)))
+        missing = [n for n in _expand(must, every) + out["static"] if n not in picked]
+        if missing:
+            wrong.append("%s left out %s" % (paths, missing[:6]))
+        extra = [n for n in _expand(must_not, every) if n in picked and n not in out["static"]]
+        if extra:
+            wrong.append("%s picked %s" % (paths, extra[:6]))
+    assert not wrong, "\n".join(wrong)

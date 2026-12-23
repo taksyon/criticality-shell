@@ -9,6 +9,11 @@
     tools/rig/run --list             name them and do nothing
     tools/rig/run --keep ...         leave a failed check's scratch dir
     tools/rig/run -j 3 ...           three rigs side by side
+    tools/rig/run --changed [BASE]   only the checks the files changed
+                                     against BASE can break (default: the
+                                     merge-base with origin/main, and the
+                                     work tree); see tools/rig/changed.py
+    tools/rig/run --changed --list   say what it would run, and why
 
 One line a check, its name and how long it took:
 
@@ -27,6 +32,7 @@ tools/rig/README.md says how to write a check.
 """
 
 import argparse
+import fcntl
 import fnmatch
 import glob
 import importlib.util
@@ -44,11 +50,16 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rig as rigmod  # noqa: E402
+import changed as changedmod  # noqa: E402
 
 # keys of a check file's RIG that are for the runner, not for Rig()
 RUNNER_KEYS = ("fresh", "timeout", "group")
 DEFAULT_TIMEOUT = 120
 STATUSES = ("PASS", "FAIL", "SKIP", "XFAIL", "XPASS")
+# what a check with no time written down is taken to last, and a rig to
+# start, in seconds (for the order of -j and the time --changed says)
+GUESS = 5.0
+RIG_START = 4.0
 
 
 class CheckTimeout(BaseException):
@@ -111,6 +122,14 @@ def discover():
     return checks
 
 
+def _groups(checks):
+    """{group key: [checks]}: the checks that share a rig, in order."""
+    groups = {}
+    for c in checks:
+        groups.setdefault(c.group, []).append(c)
+    return groups
+
+
 def describe(check):
     said = ", ".join("%s=%s" % (k, json.dumps(v, default=str)) for k, v in sorted(check.options.items())) or "the default rig"
     return said + (" (group %s)" % check.label if check.label else "")
@@ -121,6 +140,8 @@ class Runner:
         self.results = results
         self.keep = keep
         self.counts = {s: 0 for s in STATUSES}
+        # how long each check took, written down at the end of the run
+        self.times = {}
         self.kept = []
         self.timed_out = False
         # the check under way and its rig, for the picture of a failure
@@ -133,6 +154,7 @@ class Runner:
 
     def line(self, status, check, seconds, detail=""):
         self.counts[status] += 1
+        self.times[check.name] = round(seconds, 1)
         self.say("%-5s %-44s %6.1fs%s" % (status, check.name, seconds, "  " + detail if detail else ""))
 
     def watch_raises(self):
@@ -254,6 +276,7 @@ class Runner:
                 lines.append("      no screenshot: %s" % e)
             rig.shots_dir = old
         self.counts["FAIL"] += 1
+        self.times[check.name] = round(seconds, 1)
         self.say("FAIL  %-44s %6.1fs\n      %s\n%s" % (check.name, seconds, first, "\n".join(lines)))
 
     def run_static(self, checks):
@@ -301,11 +324,50 @@ class Runner:
                 rig.stop()
 
 
+def times_path():
+    return os.path.join(rigmod.cache_dir(), "times.json")
+
+
+def load_times():
+    """{check name: seconds} of the last run of each check, from any tree."""
+    try:
+        with open(times_path()) as f:
+            return {k: float(v) for k, v in json.load(f).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def save_times(new):
+    """Write down how long these checks took, beside the others' times."""
+    if not new:
+        return
+    try:
+        with open(os.path.join(rigmod.cache_dir(), "times.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            times = load_times()
+            times.update(new)
+            tmp = times_path() + ".%d" % os.getpid()
+            with open(tmp, "w") as f:
+                json.dump(times, f, indent=0, sort_keys=True)
+            os.replace(tmp, times_path())
+    except OSError:
+        pass
+
+
+def cost(checks, times):
+    """About how long a group of checks takes, in seconds."""
+    spent = sum(times.get(c.name, GUESS) for c in checks)
+    return spent + (0 if all(c.static for c in checks) else RIG_START)
+
+
 def run_workers(groups, args, results, counts):
     """-j N: a child runner for each group, N at a time; their lines are
-    passed on as they come."""
+    passed on as they come. The longest groups go first (by the times
+    the last runs took), so that one long group does not start last and
+    run on alone at the end."""
     lock = threading.Lock()
-    pending = list(groups.items())
+    times = load_times()
+    pending = sorted(groups.items(), key=lambda kv: -cost(kv[1], times))
     children = []
     failed = [False]
 
@@ -363,6 +425,9 @@ def main():
     ap.add_argument("--keep", action="store_true", help="leave a failed check's scratch dir and print where it is")
     ap.add_argument("-j", "--jobs", type=int, default=1, help="how many rigs to run side by side (default 1)")
     ap.add_argument("--results", help="where failures leave their screenshot and log (default: a new dir under $TMPDIR)")
+    ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
+                    help="only the checks that the files changed against BASE can break (default: the merge-base with "
+                         "origin/main, and what is staged, unstaged or untracked); see tools/rig/changed.py")
     ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
@@ -370,13 +435,35 @@ def main():
     if args.worker:
         # the parent names its checks in full
         checks = [c for c in checks if c.name in args.names]
-    groups = {}
-    for c in checks:
-        groups.setdefault(c.group, []).append(c)
+    choice = None
+    if args.changed is not None:
+        try:
+            paths, against = changedmod.changed_paths(args.changed or None)
+        except RuntimeError as e:
+            print("rig: --changed: %s" % e, file=sys.stderr)
+            return 2
+        choice = changedmod.select(paths, checks)
+        # (said once: not again by the runner started again with the tools)
+        if os.environ.get("RIG_REEXEC") != "1":
+            print("changed against %s: %d files" % (against, len(paths)))
+            changedmod.report(choice, checks)
+            picked = [c for c in checks if c.name in choice.picked]
+            times = load_times()
+            byg = {}
+            for c in picked:
+                byg.setdefault(c.group, []).append(c)
+            print("about %.0f min one rig at a time (the whole suite: %.0f min), from the times of the last runs" % (
+                sum(cost(g, times) for g in byg.values()) / 60, sum(cost(g, times) for g in _groups(checks).values()) / 60))
+            print()
+        checks = [c for c in checks if c.name in choice.picked]
+    groups = _groups(checks)
     if args.list:
         for key, members in groups.items():
             print("# " + ("no rig" if key == "static" else describe(members[0]) + (" (a rig of its own)" if members[0].fresh else "")))
             for c in members:
+                if choice is not None:
+                    print("%-46s %s" % (c.name, choice.picked[c.name][0]))
+                    continue
                 doc = (c.fn.__doc__ or "").strip().splitlines()
                 print("%-46s %s%s" % (c.name, doc[0] if doc else "", "  [known bug]" if c.known_bug else ""))
         return 0
@@ -423,6 +510,7 @@ def main():
     except rigmod.RigError as e:
         print("rig: %s" % e, file=sys.stderr)
         return 2
+    save_times(runner.times)
     if args.worker:
         return 1 if counts["FAIL"] or interrupted else 0
     total = sum(counts.values())
