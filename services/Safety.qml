@@ -63,15 +63,14 @@ Singleton {
             changed = true;
             Logger.info("safety", `unplanned shutdown at ${Logger.previousLast}: the count starts again (${trips} so far, longest run ${best} d)`);
         }
-        // (not from inside the file's own load handler)
         if (changed)
-            Qt.callLater(() => store.setText(JSON.stringify({
-                    since: root.since,
-                    lastTrip: root.lastTrip,
-                    lastKey: root.lastKey,
-                    trips: root.trips,
-                    best: root.best
-                })));
+            store.save({
+                since: root.since,
+                lastTrip: root.lastTrip,
+                lastKey: root.lastKey,
+                trips: root.trips,
+                best: root.best
+            });
     }
 
     Timer {
@@ -89,24 +88,20 @@ Singleton {
         }
     }
 
-    FileView {
+    // (the shell's own: read at the start only)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/safety.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const s = JSON.parse(text());
-                root.since = Number(s.since) || 0;
-                root.lastTrip = Number(s.lastTrip) || 0;
-                root.lastKey = String(s.lastKey ?? "");
-                root.trips = Number(s.trips) || 0;
-                root.best = Number(s.best) || 0;
-            } catch (err) {}
-            root.loaded = true;
-            root.settle();
-        }
-        onLoadFailed: {
+        name: "safety.json"
+        tag: "safety"
+        follow: false
+        onTaken: value => {
+            const s = value ?? {};
+            root.since = Number(s.since) || 0;
+            root.lastTrip = Number(s.lastTrip) || 0;
+            root.lastKey = String(s.lastKey ?? "");
+            root.trips = Number(s.trips) || 0;
+            root.best = Number(s.best) || 0;
             root.loaded = true;
             root.settle();
         }

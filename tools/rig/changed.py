@@ -108,6 +108,7 @@ RULES = [
     ("services/ShellPlates.qml", FULL, "the registry of the frame's plates"),
     ("services/ShellPlate.qml", FULL, "an entry of the registry of plates"),
     ("services/ShellJson.qml", FULL, "the reading and writing of shell.json"),
+    ("services/StateFile.qml", FULL, "the reading and writing of every state file"),
     ("services/Windows.qml", FULL, "the keepers of every app's window"),
     ("services/WindowKeep.qml", FULL, "the keeper of an app's window"),
     ("services/Hypr.qml", FULL, "the shell's view of Hyprland"),

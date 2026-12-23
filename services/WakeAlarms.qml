@@ -146,6 +146,11 @@ Singleton {
     function snooze(): void {
         if (!ringing)
             return;
+        // (wake-alarms.json can't be read: the bell stops, the snooze is refused)
+        if (!store.canChange()) {
+            quiet();
+            return;
+        }
         const s = Object.assign({}, snoozed);
         s[ringing.id] = Date.now() + snoozeMs;
         snoozed = s;
@@ -220,7 +225,13 @@ Singleton {
         return String(Number(m[1])).padStart(2, "0") + ":" + m[2];
     }
 
+    // Each change looks at the file first (an outside change is taken, and
+    // the change made on it). While wake-alarms.json can't be read it is
+    // refused: add() gives null, update() and remove() do nothing, and
+    // `refusal` says why.
     function add(time: string, days: var, label: string): var {
+        if (!store.canChange())
+            return null;
         const id = alarms.reduce((n, a) => Math.max(n, a.id), 0) + 1;
         const a = {
             id: id,
@@ -235,6 +246,8 @@ Singleton {
     }
 
     function update(id: int, fields: var): void {
+        if (!store.canChange())
+            return;
         alarms = alarms.map(a => a.id === id ? Object.assign({}, a, fields) : a).sort((x, y) => x.time.localeCompare(y.time));
         if (fields.enabled === false || fields.time !== undefined || fields.days !== undefined) {
             const s = Object.assign({}, snoozed);
@@ -245,6 +258,8 @@ Singleton {
     }
 
     function remove(id: int): void {
+        if (!store.canChange())
+            return;
         if (ringing && ringing.id === id)
             quiet();
         alarms = alarms.filter(a => a.id !== id);
@@ -273,37 +288,43 @@ Singleton {
     // ---- kept -----------------------------------------------------------
 
     property bool loaded: false
+    // "", or what a refused change says: wake-alarms.json can't be read
+    readonly property string refusal: store.refusal
 
     function save(): void {
         if (!loaded)
             return;
-        store.setText(JSON.stringify({
+        store.save({
             alarms: alarms,
             snoozed: snoozed
-        }));
+        });
     }
 
-    FileView {
+    // what the file holds: at the start, and as it is changed elsewhere
+    function takeFile(value: var): void {
+        const j = value ?? {};
+        root.alarms = (Array.isArray(j.alarms) ? j.alarms : []).filter(a => a && root.parseTime(a.time) !== "").map(a => ({
+                    id: Number(a.id) || 0,
+                    time: root.parseTime(a.time),
+                    days: Array.isArray(a.days) ? a.days.map(Number).filter(d => d >= 0 && d < 7) : [],
+                    label: String(a.label ?? "Alarm"),
+                    enabled: a.enabled !== false
+                }));
+        root.snoozed = j.snoozed && typeof j.snoozed === "object" ? j.snoozed : {};
+    }
+
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/wake-alarms.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
-                root.alarms = (Array.isArray(j.alarms) ? j.alarms : []).filter(a => a && root.parseTime(a.time) !== "").map(a => ({
-                            id: Number(a.id) || 0,
-                            time: root.parseTime(a.time),
-                            days: Array.isArray(a.days) ? a.days.map(Number).filter(d => d >= 0 && d < 7) : [],
-                            label: String(a.label ?? "Alarm"),
-                            enabled: a.enabled !== false
-                        }));
-                root.snoozed = j.snoozed && typeof j.snoozed === "object" ? j.snoozed : {};
-            } catch (e) {}
-            root.loaded = true;
+        name: "wake-alarms.json"
+        tag: "wake-alarm"
+        onTaken: (value, outside) => {
+            root.takeFile(value);
+            if (!outside)
+                root.loaded = true;
+            else
+                root.arm();
         }
-        onLoadFailed: root.loaded = true
     }
     onLoadedChanged: {
         // what came due while the shell was down is let go, not rung
@@ -320,6 +341,8 @@ Singleton {
             const t = root.parseTime(time);
             if (t === "")
                 return "not a time: " + time;
+            if (!store.canChange())
+                return root.refusal;
             let d = root.parseDays(days);
             let l = label;
             if (d === null) {
@@ -341,6 +364,8 @@ Singleton {
         }
         // one of them, by its id or its HH:MM
         function remove(which: string): string {
+            if (!store.canChange())
+                return root.refusal;
             const a = root.find(which);
             if (!a)
                 return "no alarm " + which;
@@ -348,6 +373,8 @@ Singleton {
             return "removed " + a.time + " " + a.label;
         }
         function enable(which: string): string {
+            if (!store.canChange())
+                return root.refusal;
             const a = root.find(which);
             if (!a)
                 return "no alarm " + which;
@@ -357,6 +384,8 @@ Singleton {
             return root.describe(root.find(String(a.id)));
         }
         function disable(which: string): string {
+            if (!store.canChange())
+                return root.refusal;
             const a = root.find(which);
             if (!a)
                 return "no alarm " + which;

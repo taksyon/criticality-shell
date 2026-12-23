@@ -94,9 +94,16 @@ Singleton {
         return -1;
     }
 
+    // The keys below change chrono.json: while it can't be read each is
+    // refused (nothing changes; services/StateFile.qml says so, and
+    // `refusal` says why), but the bell is still put quiet.
+    readonly property string refusal: store.refusal
+
     // set the timer (stopped) to `ms`
     function set(ms: real): void {
         quiet();
+        if (!store.canChange())
+            return;
         endsAt = 0;
         setMs = Math.max(1000, Math.min(100 * 3600000, ms));
         leftMs = setMs;
@@ -104,7 +111,7 @@ Singleton {
     }
     function start(): void {
         quiet();
-        if (running)
+        if (running || !store.canChange())
             return;
         if (leftMs <= 0)
             leftMs = setMs;
@@ -113,7 +120,7 @@ Singleton {
         save();
     }
     function pause(): void {
-        if (!running)
+        if (!running || !store.canChange())
             return;
         leftMs = Math.max(0, endsAt - Date.now());
         endsAt = 0;
@@ -130,6 +137,8 @@ Singleton {
     // back to what it was set to, stopped
     function reset(): void {
         quiet();
+        if (!store.canChange())
+            return;
         endsAt = 0;
         leftMs = setMs;
         save();
@@ -137,6 +146,10 @@ Singleton {
     // a minute more (or `ms`): on a running timer, on a stopped one, or
     // on one that has just gone off (snooze)
     function add(ms: real): void {
+        if (!store.canChange()) {
+            quiet();
+            return;
+        }
         if (ringing) {
             quiet();
             leftMs = 0;
@@ -225,6 +238,8 @@ Singleton {
     // ---- the stopwatch's keys -------------------------------------------
 
     function swToggle(): void {
+        if (!store.canChange())
+            return;
         if (swRunning) {
             swBanked += Date.now() - swStart;
             swStart = 0;
@@ -235,7 +250,7 @@ Singleton {
         save();
     }
     function lap(): void {
-        if (!swRunning)
+        if (!swRunning || !store.canChange())
             return;
         // (`now` only ticks while the plate is out: a lap over IPC reads
         // the clock itself)
@@ -252,6 +267,8 @@ Singleton {
         save();
     }
     function swReset(): void {
+        if (!store.canChange())
+            return;
         swStart = 0;
         swBanked = 0;
         laps = [];
@@ -267,25 +284,27 @@ Singleton {
     function save(): void {
         if (!loaded)
             return;
-        store.setText(JSON.stringify({
+        store.save({
             setMs: setMs,
             endsAt: endsAt,
             leftMs: leftMs,
             swStart: swStart,
             swBanked: swBanked,
             laps: laps
-        }));
+        });
     }
 
-    FileView {
+    // (the shell's own: read at the start only)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/chrono.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
+        name: "chrono.json"
+        tag: "chrono"
+        follow: false
+        onTaken: value => {
+            let late = 0;
+            if (value && typeof value === "object") {
+                const j = value;
                 root.setMs = Number(j.setMs) || root.setMs;
                 root.leftMs = Number(j.leftMs) || 0;
                 root.endsAt = Number(j.endsAt) || 0;
@@ -293,18 +312,17 @@ Singleton {
                 root.swBanked = Number(j.swBanked) || 0;
                 root.laps = Array.isArray(j.laps) ? j.laps : [];
                 // gone off while the shell was down: said, not rung
-                const late = root.endsAt > 0 ? Date.now() - root.endsAt : 0;
+                late = root.endsAt > 0 ? Date.now() - root.endsAt : 0;
                 if (late > 60000) {
                     Toasts.show("TIMER", `${root.format(root.setMs, false)} went off at ${Qt.formatTime(new Date(root.endsAt), "hh:mm")}`, "timer", "info", -1);
                     root.endsAt = 0;
                     root.leftMs = 0;
-                    // (not from here: a FileView can't write in its onLoaded)
-                    Qt.callLater(root.save);
                 }
-            } catch (err) {}
+            }
             root.loaded = true;
+            if (late > 60000)
+                root.save();
         }
-        onLoadFailed: root.loaded = true
     }
 
     // ---- IPC --------------------------------------------------------------
@@ -325,6 +343,10 @@ Singleton {
         // set it and start it: 90s, 5m, 1h30m, 1:30, or minutes; "" starts it
         // as set
         function start(duration: string): string {
+            if (!store.canChange()) {
+                root.quiet();
+                return root.refusal;
+            }
             if (duration) {
                 const ms = root.parse(duration);
                 if (ms <= 0)
@@ -378,6 +400,8 @@ Singleton {
                 root.swToggle();
         }
         function lap(): string {
+            if (!store.canChange())
+                return root.refusal;
             root.lap();
             return root.laps.length > 0 ? "lap " + root.laps[0].n + " " + root.format(root.laps[0].split, true) : "not running";
         }

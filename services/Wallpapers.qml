@@ -55,7 +55,11 @@ Singleton {
     property list<string> files: []
     property bool scanning: false
 
+    // (each refused while wallpaper.json can't be read: nothing changes,
+    // and services/StateFile.qml says so)
     function set(path: string): void {
+        if (!store.canChange())
+            return;
         picked = path;
         pickedColour = "";
         save();
@@ -64,7 +68,7 @@ Singleton {
     // false if `c` isn't a colour
     function setColour(c: string): bool {
         const n = parseColour(c);
-        if (!n)
+        if (!n || !store.canChange())
             return false;
         picked = "";
         pickedColour = n;
@@ -87,11 +91,11 @@ Singleton {
 
     function save(): void {
         over = configured;
-        store.setText(JSON.stringify({
+        store.save({
             path: picked,
             colour: pickedColour,
             over: over
-        }));
+        });
     }
 
     function refresh(): void {
@@ -129,25 +133,22 @@ Singleton {
 
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/criticality"
 
-    FileView {
+    StateFile {
         id: store
 
-        path: root.stateDir + "/wallpaper.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const json = JSON.parse(text());
-                if (typeof json?.path === "string")
-                    root.picked = json.path;
-                if (typeof json?.colour === "string")
-                    root.pickedColour = root.parseColour(json.colour);
-                if (typeof json?.over === "string")
-                    root.over = json.over;
-            } catch (err) {}
+        name: "wallpaper.json"
+        tag: "wallpaper"
+        onTaken: (value, outside) => {
+            if (typeof value?.path === "string")
+                root.picked = value.path;
+            if (typeof value?.colour === "string")
+                root.pickedColour = root.parseColour(value.colour);
+            if (typeof value?.over === "string")
+                root.over = value.over;
+            // first run: carry over the wallpaper Caelestia had on, if any
+            if (!outside && store.missing)
+                caelestia.reload();
         }
-        // first run: carry over the wallpaper Caelestia had on, if any
-        onLoadFailed: caelestia.reload()
     }
     FileView {
         id: caelestia
@@ -161,8 +162,6 @@ Singleton {
                 root.picked = p;
         }
     }
-
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
 
     IpcHandler {
         target: "wallpaper"
@@ -178,6 +177,8 @@ Singleton {
         // one flat colour instead: "#1a1b26", or scheme for the scheme's
         // background
         function colour(colour: string): string {
+            if (!store.canChange())
+                return store.refusal;
             return root.setColour(colour) ? "ok" : "not a colour: #rgb, #rrggbb or scheme";
         }
     }

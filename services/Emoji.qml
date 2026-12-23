@@ -99,38 +99,32 @@ Singleton {
     }
 
     function save(): void {
-        store.setText(JSON.stringify({
+        store.save({
             recent: emoji.recent,
             symbols: symbols.recent,
             nerd: nerd.recent,
             tone: tone,
             mode: mode
-        }));
+        });
     }
 
-    FileView {
+    StateFile {
         id: store
 
-        path: root.stateDir + "/emoji.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const json = JSON.parse(text());
-                const strings = a => Array.isArray(a) ? a.filter(x => typeof x === "string").slice(0, root.recentMax) : [];
-                root.emoji.recent = strings(json?.recent);
-                root.symbols.recent = strings(json?.symbols);
-                root.nerd.recent = strings(json?.nerd);
-                if (typeof json?.tone === "number")
-                    root.tone = Math.max(0, Math.min(5, json.tone));
-                if (root.modes.includes(json?.mode))
-                    root.mode = json.mode;
-            } catch (err) {
-                Logger.warn("emoji", `can't read ${path}: ${err}`);
-            }
+        name: "emoji.json"
+        tag: "emoji"
+        onTaken: value => {
+            const json = value ?? {};
+            const strings = a => Array.isArray(a) ? a.filter(x => typeof x === "string").slice(0, root.recentMax) : [];
+            root.emoji.recent = strings(json.recent);
+            root.symbols.recent = strings(json.symbols);
+            root.nerd.recent = strings(json.nerd);
+            if (typeof json.tone === "number")
+                root.tone = Math.max(0, Math.min(5, json.tone));
+            if (root.modes.includes(json.mode))
+                root.mode = json.mode;
         }
     }
-
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
 
     // One table: its entries
     //   [{ emoji, name, key (the name in lower case), keywords, tones: [5] or [], group, kind }]

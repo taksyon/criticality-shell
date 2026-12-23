@@ -365,6 +365,8 @@ Item {
                         selectByMouse: true
                         font.family: Tokens.font.mono
                         font.pixelSize: Tokens.font.body
+                        // (the file can't be read: changes are refused)
+                        readOnly: ShiftLog.notesRefused
 
                         Component.onCompleted: text = ShiftLog.notes
                         onTextChanged: ShiftLog.setNotes(text)

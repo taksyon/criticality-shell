@@ -384,11 +384,16 @@ Singleton {
         }
         // <grid|list> its keys as a grid or a list
         function view(view: string): string {
-            return RackState.setView(view) ? "ok" : "unknown view: " + RackState.views.join(" | ");
+            if (!RackState.views.includes(view))
+                return "unknown view: " + RackState.views.join(" | ");
+            // (false: apps.json can't be read)
+            return RackState.setView(view) ? "ok" : RackState.refusal;
         }
         // the order its keys stand in: rack, az, za, used or recent
         function sort(order: string): string {
-            return RackState.setSort(order) ? "ok" : "unknown order: " + RackState.sorts.map(x => x.key).join(" | ");
+            if (!RackState.sorts.some(x => x.key === order))
+                return "unknown order: " + RackState.sorts.map(x => x.key).join(" | ");
+            return RackState.setSort(order) ? "ok" : RackState.refusal;
         }
     }
 
@@ -463,13 +468,14 @@ Singleton {
                 return "not a time: " + time + " (as 14:30 or 2pm, or \"\" for all day)";
             if (!title.trim())
                 return "needs a title";
+            // ("" when refused: calendar.json can't be read)
             return Agenda.add({
                 title: title,
                 date: k,
                 time: at,
                 repeat: "none",
                 remind: 10
-            }) ? "logged for " + k + (at ? " " + at : "") : "the calendar isn't loaded yet";
+            }) ? "logged for " + k + (at ? " " + at : "") : Agenda.refusal || "the calendar isn't loaded yet";
         }
     }
 

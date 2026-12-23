@@ -241,11 +241,14 @@ Singleton {
             Logger.warn("colours", "no wallpaper image and no wallpaper scheme drawn yet");
             return;
         }
+        // (scheme.json can't be read: refused, and said so)
+        if (!store.canChange())
+            return;
         overrides = ({});
         picked = name === configured ? "" : name;
-        store.setText(JSON.stringify({
+        store.save({
             scheme: picked
-        }));
+        });
     }
 
     // a scheme's colours without switching to it, for the launcher's
@@ -495,25 +498,18 @@ Singleton {
         onFileChanged: reload()
     }
 
-    FileView {
+    // (an edit of the file switches the scheme too)
+    StateFile {
         id: store
 
-        path: root.stateDir + "/scheme.json"
-        // read before the first frame, so a light scheme doesn't flash dark
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const json = JSON.parse(text());
-                if (typeof json?.scheme === "string")
-                    root.picked = json.scheme;
-            } catch (err) {}
+        name: "scheme.json"
+        tag: "colours"
+        onTaken: value => {
+            if (typeof value?.scheme === "string")
+                root.picked = value.scheme;
         }
     }
-    Component.onCompleted: {
-        Quickshell.execDetached(["mkdir", "-p", stateDir]);
-        findSaved();
-    }
+    Component.onCompleted: findSaved()
 
     Process {
         id: previewProc

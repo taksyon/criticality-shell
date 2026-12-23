@@ -508,7 +508,7 @@ Singleton {
             if (more) {
                 known = k;
                 hasBaseline = true;
-                saveTimer.restart();
+                root.saveKnown();
             }
         }
 
@@ -755,7 +755,7 @@ Singleton {
         const k = Object.assign({}, known);
         k[key] = Date.now();
         known = k;
-        saveTimer.restart();
+        root.saveKnown();
         judge();
     }
     function untrust(key: string): void {
@@ -764,37 +764,31 @@ Singleton {
         const k = Object.assign({}, known);
         delete k[key];
         known = k;
-        saveTimer.restart();
+        root.saveKnown();
         judge();
     }
     readonly property int trustCount: Object.keys(known).filter(k => k !== "baseline" && known[k] > 1).length
 
-    Timer {
-        id: saveTimer
-
-        interval: 400
-        onTriggered: {
-            Quickshell.execDetached(["mkdir", "-p", Colours.stateDir]);
-            store.setText(JSON.stringify({
-                known: root.known
-            }));
-        }
+    function saveKnown(): void {
+        store.save({
+            known: root.known
+        });
     }
 
-    FileView {
+    // (the shell's own: read at the start only)
+    StateFile {
         id: store
 
-        path: Colours.stateDir + "/netmon.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const k = JSON.parse(text()).known ?? {};
-                root.known = k;
-                root.hasBaseline = !!k.baseline;
-            } catch (err) {}
+        name: "netmon.json"
+        tag: "netmon"
+        follow: false
+        delay: 400
+        onTaken: value => {
+            const k = value?.known ?? {};
+            root.known = k;
+            root.hasBaseline = !!k.baseline;
             root.knownLoaded = true;
         }
-        onLoadFailed: root.knownLoaded = true
     }
 
     // ---- the processes ---------------------------------------------------

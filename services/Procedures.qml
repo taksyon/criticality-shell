@@ -221,32 +221,27 @@ Singleton {
     property var keep: null
 
     function session(): var {
-        try {
-            const t = sessionFile.text();
-            return t ? JSON.parse(t) : null;
-        } catch (e) {
-            return null;
-        }
+        // (a copy: the editor may change what it is given)
+        const v = sessionFile.value;
+        return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : null;
     }
     // the editor's state, written a second after the last change
     function remember(state: var): void {
         keep = state;
-        keepTimer.restart();
+        if (state)
+            sessionFile.save(state);
     }
 
-    Timer {
-        id: keepTimer
-
-        interval: 1000
-        onTriggered: if (proc.keep)
-            sessionFile.setText(JSON.stringify(proc.keep, null, 1) + "\n")
-    }
-    FileView {
+    // (the shell's own: read at the start only)
+    StateFile {
         id: sessionFile
 
-        path: proc.stateDir + "/procedures.json"
-        blockLoading: true
-        printErrors: false
+        name: "procedures.json"
+        tag: "editor"
+        follow: false
+        indent: 1
+        newline: true
+        delay: 1000
     }
 
     // the bench: out of the assistant plate on the focused screen (on a

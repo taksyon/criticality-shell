@@ -442,23 +442,17 @@ Singleton {
     }
 
     function save(): void {
-        store.setText(JSON.stringify({
+        store.save({
             source: root.pickedApp
-        }));
+        });
     }
 
-    FileView {
+    StateFile {
         id: store
 
-        path: Apps.stateDir + "/media.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                root.pickedApp = String(JSON.parse(text()).source ?? "");
-            } catch (e) {
-                root.pickedApp = "";
-            }
-        }
+        name: "media.json"
+        tag: "media"
+        onTaken: value => root.pickedApp = String(value?.source ?? "")
     }
 
     IpcHandler {

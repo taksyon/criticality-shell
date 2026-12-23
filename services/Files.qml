@@ -275,29 +275,24 @@ Singleton {
         if (JSON.stringify(v) === JSON.stringify(view))
             return;
         view = v;
-        saveView.restart();
+        viewFile.save(v);
     }
-    Timer {
-        id: saveView
-
-        interval: 500
-        onTriggered: viewFile.setText(JSON.stringify(root.view))
-    }
-    FileView {
+    // (the shell's own: read at the start only, so an open pane doesn't
+    // jump; written half a second after the last change)
+    StateFile {
         id: viewFile
 
-        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/criticality/files.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
-                if (j && Array.isArray(j.panes))
-                    root.view = {
-                        panes: [j.panes[0] ?? {}, j.panes[1] ?? {}],
-                        recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 8) : []
-                    };
-            } catch (e) {}
+        name: "files.json"
+        tag: "files"
+        follow: false
+        delay: 500
+        onTaken: value => {
+            const j = value;
+            if (j && Array.isArray(j.panes))
+                root.view = {
+                    panes: [j.panes[0] ?? {}, j.panes[1] ?? {}],
+                    recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 8) : []
+                };
         }
     }
 

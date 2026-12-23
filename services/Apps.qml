@@ -124,7 +124,7 @@ Singleton {
         const next = Object.assign({}, counts);
         next[e.id] = (next[e.id] ?? 0) + 1;
         counts = next;
-        store.setText(JSON.stringify(counts));
+        store.save(counts);
         const ask = Hyprland.usingLua ? ["hyprctl", "eval", "--", `hl.exec_cmd([==[${line}]==], { workspace = "${workspace} silent" })`] : ["hyprctl", "dispatch", "exec", `[workspace ${workspace} silent] ${line}`];
         Quickshell.execDetached({
             // Hyprland's answer is "ok", or the app is started from here
@@ -139,7 +139,7 @@ Singleton {
         const next = Object.assign({}, counts);
         next[e.id] = (next[e.id] ?? 0) + 1;
         counts = next;
-        store.setText(JSON.stringify(counts));
+        store.save(counts);
 
         let cmd = [...e.command];
         if (e.runInTerminal)
@@ -156,22 +156,14 @@ Singleton {
         });
     }
 
-    FileView {
+    StateFile {
         id: store
 
-        path: root.stateDir + "/launcher.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const json = JSON.parse(text());
-                if (json && typeof json === "object")
-                    root.counts = json;
-            } catch (err) {
-                Logger.warn("apps", `can't read ${path}: ${err}`);
-            }
+        name: "launcher.json"
+        tag: "apps"
+        onTaken: value => {
+            if (value && typeof value === "object" && !Array.isArray(value))
+                root.counts = value;
         }
     }
-
-    // FileView won't make the folder for its first write
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
 }

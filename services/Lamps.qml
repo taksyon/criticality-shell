@@ -29,6 +29,9 @@ Singleton {
             return "a key is a word: letters, digits, _ . -";
         if (!levels.includes(level))
             return "a level is one of info, ok, warn, error";
+        // (lamps.json can't be read: refused, and said why)
+        if (!store.canChange())
+            return store.refusal;
         const lv = level;
         const i = lamps.findIndex(l => l.key === key);
         const lamp = {
@@ -44,7 +47,7 @@ Singleton {
         else
             next.push(lamp);
         lamps = next;
-        saveTimer.restart();
+        store.save(lamps);
         return "";
     }
 
@@ -63,35 +66,34 @@ Singleton {
         font.pixelSize: 24
     }
 
+    // false too while lamps.json can't be read (refused)
     function clear(key: string): bool {
+        if (!store.canChange())
+            return false;
         const next = lamps.filter(l => l.key !== key);
         if (next.length === lamps.length)
             return false;
         lamps = next;
-        saveTimer.restart();
+        store.save(lamps);
         return true;
     }
 
-    Timer {
-        id: saveTimer
-
-        interval: 400
-        onTriggered: store.setText(JSON.stringify(root.lamps))
-    }
-
-    FileView {
+    // (services/StateFile.qml: an outside change lights or puts out lamps
+    // too; while it can't be read, lamps are neither lit nor put out)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/lamps.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const l = JSON.parse(text());
-                if (Array.isArray(l))
-                    root.lamps = l.filter(x => x && x.key).map(x => Object.assign({}, x, {
-                        icon: root.isGlyph(x.icon ?? "") ? x.icon : "lightbulb"
-                    }));
-            } catch (err) {}
+        name: "lamps.json"
+        shape: "array"
+        tag: "lamps"
+        delay: 400
+        onTaken: (value, outside) => {
+            if (Array.isArray(value))
+                root.lamps = value.filter(x => x && x.key).map(x => Object.assign({}, x, {
+                    icon: root.isGlyph(x.icon ?? "") ? x.icon : "lightbulb"
+                }));
+            else if (outside)
+                root.lamps = [];
         }
     }
 
@@ -105,6 +107,8 @@ Singleton {
         }
         // put it out
         function clear(key: string): string {
+            if (!store.canChange())
+                return store.refusal;
             return root.clear(key) ? "cleared " + key : "no lamp " + key;
         }
         // the lamps lit

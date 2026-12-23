@@ -234,25 +234,17 @@ Singleton {
 
     // ---- the best run, kept --------------------------------------------
     function save(): void {
-        store.setText(JSON.stringify({ best: root.best }));
+        store.save({ best: root.best });
     }
 
-    FileView {
+    StateFile {
         id: store
 
-        path: Apps.stateDir + "/simulator.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const json = JSON.parse(text());
-                if (json && typeof json.best === "number")
-                    root.best = json.best;
-            } catch (err) {
-                Logger.warn("simulator", `can't read ${path}: ${err}`);
-            }
+        name: "simulator.json"
+        tag: "simulator"
+        onTaken: value => {
+            if (typeof value?.best === "number")
+                root.best = value.best;
         }
     }
-
-    // FileView won't make the folder for its first write
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Apps.stateDir])
 }

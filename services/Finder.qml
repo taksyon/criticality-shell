@@ -183,11 +183,11 @@ command -v fd >/dev/null && exec fd -i -F --max-results 400 --max-depth 8 --abso
                 root.rates = j.rates;
                 root.ratesDate = j.date ?? "";
                 root.ratesAt = Date.now();
-                rateStore.setText(JSON.stringify({
+                rateStore.save({
                     at: root.ratesAt,
                     date: root.ratesDate,
                     rates: root.rates
-                }));
+                });
             } catch (e) {
                 root.ratesError = "GARBLED";
             }
@@ -195,20 +195,19 @@ command -v fd >/dev/null && exec fd -i -F --max-results 400 --max-depth 8 --abso
         xhr.open("GET", "https://api.frankfurter.app/latest");
         xhr.send();
     }
-    FileView {
+    // (a cache: read at the start only)
+    StateFile {
         id: rateStore
 
-        path: Apps.stateDir + "/rates.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
-                if (j.rates) {
-                    root.rates = j.rates;
-                    root.ratesAt = j.at ?? 0;
-                    root.ratesDate = j.date ?? "";
-                }
-            } catch (e) {}
+        name: "rates.json"
+        tag: "launcher"
+        follow: false
+        onTaken: value => {
+            if (value?.rates) {
+                root.rates = value.rates;
+                root.ratesAt = value.at ?? 0;
+                root.ratesDate = value.date ?? "";
+            }
         }
     }
 

@@ -78,7 +78,7 @@ AppWindow {
         looks = out;
         sheet = worked;
         if (loaded)
-            keep.restart();
+            save();
     }
     onPaletteChanged: work()
 
@@ -182,7 +182,7 @@ AppWindow {
         };
     }
     function save(): void {
-        store.setText(JSON.stringify(pack()) + "\n");
+        store.save(pack());
     }
     // a name a file can have
     function clean(name: string): string {
@@ -197,14 +197,14 @@ AppWindow {
         sheetName = clean(name);
         writer.command = ["sh", "-c", 'mkdir -p -- "$1" && printf "%s\\n" "$3" > "$1/$2.json"', "sh", shelfDir, sheetName, JSON.stringify(pack(), null, 1)];
         writer.running = true;
-        keep.restart();
+        save();
     }
     function picture(name: string): void {
         if (painter.running)
             return;
         sheetName = clean(name);
         painter.running = true;
-        keep.restart();
+        save();
     }
     function open(name: string): void {
         if (reader.running)
@@ -255,31 +255,33 @@ AppWindow {
         id: rows
     }
 
-    Timer {
-        id: keep
-
-        interval: 700
-        onTriggered: win.save()
-    }
-
-    FileView {
+    // (services/StateFile.qml: read as the window opens, and again when
+    // something else changes it; one that can't be read is left alone)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/grapher.json"
-        printErrors: false
-        onLoaded: {
-            let kept = null;
-            try {
-                kept = JSON.parse(text());
-            } catch (err) {
-                Logger.warn("grapher", `can't read ${path}: ${err}`);
+        name: "grapher.json"
+        tag: "grapher"
+        newline: true
+        // (each change saves; written once the changes stop for 700 ms, and
+        // a save still waiting when the file changes elsewhere is dropped
+        // with a toast, never written over it)
+        delay: 700
+        onTaken: (value, outside) => {
+            if (!outside) {
+                win.begin(store.broken !== "" ? null : value);
+                if (store.broken !== "")
+                    win.said = "grapher.json can't be read: this sheet isn't kept";
+                return;
             }
-            if (!win.loaded)
-                win.begin(kept);
+            // changed elsewhere: that sheet, as the shelf opens one
+            rows.clear();
+            win.loaded = false;
+            win.begin(value);
         }
-        onLoadFailed: if (!win.loaded)
-            win.begin(null)
     }
+    // the window going: a change still waiting is written
+    Component.onDestruction: store.flush()
 
     Process {
         id: writer
@@ -331,7 +333,7 @@ AppWindow {
                 win.begin(kept);
                 win.sheetName = reader.name;
                 win.said = `opened ${reader.name}`;
-                keep.restart();
+                win.save();
             }
         }
     }
@@ -1009,6 +1011,6 @@ AppWindow {
         sheet: win.sheet
         looks: win.looks
         onMoved: if (win.loaded)
-            keep.restart()
+            win.save()
     }
 }

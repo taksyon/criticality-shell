@@ -276,6 +276,16 @@ State and IPC:
 - `rig.read_config()`, `rig.write_config(overrides, replace=False)`: the
   scratch `shell.json`. `rig.read_state(name)`, `rig.write_state(name,
   data)`, `rig.state_path(name)`: the shell's state files.
+- `root.stateFile(name, options)` in a probe: a `services/StateFile.qml`
+  of the check's own on `name` in the state dir, made the first time it
+  is asked for, with `options` (`delay`, `follow`, `json`, `shape`,
+  `indent`, `newline`) set as it is made; what it hands over is kept in
+  its `seen` (`[{value, outside, at}]`). Its `canChange()`, `refusal` and
+  `broken` show the refuse rule: while the file can't be read changes
+  are refused and nothing is written. `root.dropStateFile(name)` destroys it, as a
+  window's would go. `root.make(qml)` makes any QML object that outlives
+  the probe (what an expression makes itself goes with it, handlers and
+  all).
 - `rig.restart_shell(sig="TERM")`, `rig.stop_shell(sig)`,
   `rig.start_shell()`, `rig.shell_pid()`. They work on a rig that was
   attached to as well (`Rig(attach=DIR)`, what `rig.py ipc DIR` does).
@@ -342,9 +352,13 @@ Input and pictures:
 - Between two runs of wtype the shell's window has no keyboard, so
   `activeFocus` and `activeFocusItem` read false and null there: prove
   where the focus is by what the next typing reaches.
-- A state file that was not there when the shell started is watched only
-  after the shell has written it once (the shift log's): let the shell
-  make it before a check writes it from outside.
+- State files go through `services/StateFile.qml`: an outside write is
+  taken about 200 ms after it lands. Name a check's own files
+  `rig-statefile-*` (or anything no service uses), and give a check that
+  makes an unreadable one on purpose `allow=` for the component's
+  warning when it reads the log. A change through a service looks at its
+  file first, so a check need not wait for the reread before a change;
+  a refused one answers "NAME can't be read: fix it first".
 - The bar, the drawers and popups are layer surfaces: `windows()` does not
   list them, and sway has no listing of them. Use `rig.plates()` for the
   frame's plates, the state a panel's loader is bound to for the others,

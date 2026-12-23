@@ -336,42 +336,37 @@ Singleton {
     function save(): void {
         if (!loaded)
             return;
-        store.setText(JSON.stringify({
+        store.save({
             mode: mode,
             holdUntil: holdUntil,
             night: night,
             setting: Config.nightLight.night,
             lat: located ? lat : null,
             lon: located ? lon : null
-        }));
+        });
     }
 
-    FileView {
+    // (the shell's own: read at the start only)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/nightlight.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
-                const held = Number(j.holdUntil) || 0;
-                if ((j.mode === "on" || j.mode === "off") && held > Date.now()) {
-                    root.mode = j.mode;
-                    root.holdUntil = held;
-                }
-                // the rod's warmth, unless the setting has moved since
-                if (Number(j.night) > 0 && Number(j.setting) === Config.nightLight.night)
-                    root.night = Number(j.night);
-                if (j.lat !== null && j.lon !== null && j.lat !== undefined) {
-                    root.lat = Number(j.lat);
-                    root.lon = Number(j.lon);
-                }
-            } catch (e) {}
-            root.loaded = true;
-            root.takePlace();
-        }
-        onLoadFailed: {
+        name: "nightlight.json"
+        tag: "nightlight"
+        follow: false
+        onTaken: value => {
+            const j = value ?? {};
+            const held = Number(j.holdUntil) || 0;
+            if ((j.mode === "on" || j.mode === "off") && held > Date.now()) {
+                root.mode = j.mode;
+                root.holdUntil = held;
+            }
+            // the rod's warmth, unless the setting has moved since
+            if (Number(j.night) > 0 && Number(j.setting) === Config.nightLight.night)
+                root.night = Number(j.night);
+            if (j.lat !== null && j.lon !== null && j.lat !== undefined) {
+                root.lat = Number(j.lat);
+                root.lon = Number(j.lon);
+            }
             root.loaded = true;
             root.takePlace();
         }

@@ -147,11 +147,14 @@ Singleton {
         return type === "tun" && (/proton/i.test(name) || /^(proton|pvpn)/.test(device));
     }
 
+    // (refused while vpn.json can't be read: nothing changes)
     function vpnPick(uuid: string): void {
+        if (!vpnStore.canChange())
+            return;
         vpnPicked = uuid;
-        vpnStore.setText(JSON.stringify({
+        vpnStore.save({
             picked: uuid
-        }));
+        });
     }
 
     // the lever: bring `uuid` (or the target) up, or the one up down
@@ -340,15 +343,14 @@ Singleton {
         }
     }
 
-    FileView {
+    StateFile {
         id: vpnStore
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/vpn.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                root.vpnPicked = JSON.parse(text()).picked ?? "";
-            } catch (err) {}
+        name: "vpn.json"
+        tag: "vpn"
+        onTaken: (value, outside) => {
+            if (value || outside)
+                root.vpnPicked = String(value?.picked ?? "");
         }
     }
 

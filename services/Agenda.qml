@@ -33,6 +33,8 @@ Singleton {
 
     property var entries: []
     property bool loaded: false
+    // "", or what a refused change says: calendar.json can't be read
+    readonly property string refusal: store.refusal
 
     // ---- the window ----------------------------------------------------
     // open (its entry's flag: set by the entry and its keeper, never here)
@@ -241,7 +243,12 @@ Singleton {
         };
     }
 
+    // (each change looks at the file first: an outside change is taken and
+    // the change made on it; while calendar.json can't be read it is
+    // refused, and `refusal` says why)
     function add(fields): string {
+        if (!store.canChange())
+            return "";
         const e = clean(fields);
         if (!e || !loaded)
             return "";
@@ -255,6 +262,8 @@ Singleton {
     }
 
     function update(id: string, fields): bool {
+        if (!store.canChange())
+            return false;
         const old = find(id);
         const e = clean(Object.assign({}, old ?? {}, fields, {
             id: id
@@ -273,16 +282,16 @@ Singleton {
     }
 
     function remove(id: string): void {
-        if (!loaded)
+        if (!store.canChange() || !loaded)
             return;
         entries = entries.filter(e => e.id !== id);
         save();
     }
 
     function save(): void {
-        store.setText(JSON.stringify({
+        store.save({
             entries: entries
-        }, null, 1) + "\n");
+        });
     }
 
     // when an occurrence on day `d` starts
@@ -409,23 +418,21 @@ Singleton {
         onTriggered: root.check()
     }
 
-    FileView {
+    // (services/StateFile.qml: one that can't be read is left alone, the
+    // calendar isn't loaded then, and changes are refused until it reads)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/calendar.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const kept = JSON.parse(text())?.entries;
-                if (Array.isArray(kept))
-                    root.entries = kept.map(e => root.clean(e)).filter(e => e && e.id);
-            } catch (err) {
-                // the next entry saved would write over it: keep a copy
-                Logger.warn("calendar", `can't read ${path}: ${err}; kept as ${path}.bad`);
-                Quickshell.execDetached(["cp", "--", path, path + ".bad"]);
-            }
+        name: "calendar.json"
+        tag: "calendar"
+        indent: 1
+        newline: true
+        onTaken: (value, outside) => {
+            if (!outside && store.broken !== "")
+                return;
+            const kept = value?.entries;
+            root.entries = Array.isArray(kept) ? kept.map(e => root.clean(e)).filter(e => e && e.id) : [];
             root.loaded = true;
         }
-        onLoadFailed: root.loaded = true
     }
 }

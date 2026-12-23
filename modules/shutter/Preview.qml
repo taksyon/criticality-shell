@@ -250,9 +250,9 @@ Scope {
         const kept = inks.slice();
         kept[i] = ink.toString().toLowerCase();
         inks = kept;
-        inkStore.setText(JSON.stringify({
+        inkStore.save({
             inks: kept
-        }));
+        });
     }
 
     // to screenshot.editor, with whatever marks it has
@@ -289,19 +289,15 @@ Scope {
         id: files
     }
 
-    FileView {
+    StateFile {
         id: inkStore
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/inks.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const kept = JSON.parse(text())?.inks;
-                if (Array.isArray(kept))
-                    root.inks = root.inks.map((none, i) => typeof kept[i] === "string" && /^#[0-9a-f]{6}$/i.test(kept[i]) ? kept[i].toLowerCase() : "");
-            } catch (err) {
-                Logger.warn("shutter", `can't read ${path}: ${err}`);
-            }
+        name: "inks.json"
+        tag: "shutter"
+        onTaken: value => {
+            const kept = value?.inks;
+            if (Array.isArray(kept))
+                root.inks = root.inks.map((none, i) => typeof kept[i] === "string" && /^#[0-9a-f]{6}$/i.test(kept[i]) ? kept[i].toLowerCase() : "");
         }
     }
 

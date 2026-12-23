@@ -97,6 +97,45 @@ Scope {
         return [at.x, at.y];
     }
 
+    // state files of a check's own (services/StateFile.qml), by name
+    property var stateFiles: ({})
+
+    // One, made the first time it is asked for by name, with `options`
+    // (delay, follow, json, shape, indent, newline) set as it is made: it reads
+    // its file then. What it hands over is kept in its `seen`, as
+    // [{value, outside, at}].
+    function stateFile(name: string, options: var): var {
+        if (stateFiles[name])
+            return stateFiles[name];
+        const o = options ?? {};
+        const set = ["delay", "follow", "json", "shape", "indent", "newline"].filter(k => o[k] !== undefined).map(k => k + ": " + JSON.stringify(o[k]) + "\n").join("");
+        const made = Qt.createQmlObject("import qs.services\nStateFile {\nname: " + JSON.stringify(name) + "\n" + set + "property var seen: []\nonTaken: (value, outside) => seen.push({ value: value, outside: outside, at: Date.now() })\n}\n", root, "RigStateFile.qml");
+        const all = Object.assign({}, stateFiles);
+        all[name] = made;
+        stateFiles = all;
+        return made;
+    }
+
+    // it goes, as a window's would (a waiting save is written)
+    function dropStateFile(name: string): void {
+        const made = stateFiles[name];
+        if (!made)
+            return;
+        const all = Object.assign({}, stateFiles);
+        delete all[name];
+        stateFiles = all;
+        made.destroy();
+    }
+
+    // A QML object of a check's own that outlives its probe (what an
+    // expression makes itself goes, handlers and all, with the expression)
+    property var made: []
+    function make(qml: string): var {
+        const o = Qt.createQmlObject(qml, root, "RigMade.qml");
+        made = [...made, o];
+        return o;
+    }
+
     function evaluate(expr: string): string {
         let probe = null;
         try {

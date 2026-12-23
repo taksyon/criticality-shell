@@ -81,15 +81,18 @@ Singleton {
             e.read = true;
     }
 
+    // (refused while notifications.json can't be read: nothing changes)
     function setSilenced(on: bool): void {
+        if (!store.canChange())
+            return;
         silenced = on;
         if (on)
             for (const e of list)
                 if (!e.critical)
                     e.popup = false;
-        store.setText(JSON.stringify({
+        store.save({
             silenced: silenced
-        }));
+        });
     }
 
     // an app icon or image as something an Image can load
@@ -282,16 +285,12 @@ Singleton {
         }
     }
 
-    FileView {
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/notifications.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                root.silenced = !!JSON.parse(text())?.silenced;
-            } catch (err) {}
-        }
+        name: "notifications.json"
+        tag: "notifs"
+        onTaken: value => root.silenced = !!value?.silenced
     }
 
     IpcHandler {

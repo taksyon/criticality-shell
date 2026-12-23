@@ -4292,6 +4292,45 @@ crit-shell ipc call log level debug     # until the config changes
 crit-shell ipc call log path
 ```
 
+### State files
+
+What the shell remembers (the work orders and the notes page, the
+calendar, the alarms and their history, the windows' sizes, the rack, the
+timer, the wallpaper and the like) is kept in `~/.local/state/criticality`
+(`$XDG_STATE_HOME`). Each file is written whole, never half: a crash or a
+power cut mid-write leaves the old file or the new one. Most are followed
+as they change, so a file edited by hand, by a script or by a second
+shell is taken in a moment, as it is; a few the shell alone keeps (the
+display layouts, the file manager's panes, the editor's session, the
+safety record, the alarm board and its history, the timer, the night
+light) are read at the start only, though a change you make to one still
+looks at the file first, so one garbled meanwhile is refused as below.
+
+A file that can't be read (garbled or half written by something else,
+holding JSON of the wrong kind such as `null` or a list for an object, or
+moved away after it went bad) is left exactly as it is, and the shell
+refuses changes to it until it reads again: the log has a warning, a
+toast names the file, a change you make (a work order hung, an event
+added, a wake alarm set, a rack order picked) does nothing and says so,
+with a toast the first time and, over IPC, a reply such as
+`shiftlog.json can't be read: fix it first`. Nothing is written to it and
+nothing is kept for later. Fix the file (or write `{}` in it to start
+afresh, `[]` for `lamps.json` and `alarm-history.json`): once it reads,
+the shell takes it as it is, and changes are taken again. A file missing
+at the start is an empty start; one garbled at the start leaves the shift
+log and the calendar unread until it is fixed. What the shell keeps by
+the way (an app launched, an emoji picked, a window's size, where the
+keyboard was moved, the alarm board's acknowledged windows) still
+happens while its file can't be read; it just isn't written down.
+
+A change made in the shell looks at the file first, so one made just after
+you edited the file is made on your edit. The notes page is the one
+exception: it keeps its whole text, so what you had just typed when your
+edit came is dropped (a toast says so) and the page shows your edit. If
+your edit lands in the moment between a change and its write (the notes
+page and the grapher's sheet wait 0.6 s and 0.7 s after the last key), your
+file is kept, the change is dropped, and a toast says so: make it again.
+
 ## Previewing without Hyprland
 
 `tools/fake-hyprland.py` serves enough of Hyprland's IPC socket for the bar to
@@ -4730,6 +4769,101 @@ and the tables of docs/config.md. Without `--write` it fails on anything
 stale, a key with no field or comment, or a field of a kind that doesn't
 fit the key's type; the rig's static checks run it. Taking a setting out
 is the same: delete the key and its field, then `--write`.
+
+### Adding a state file
+
+What the shell remembers between runs (not settings: those are
+`shell.json`) is a file in `$XDG_STATE_HOME/criticality`, and every one
+of them but the assistant's two (`assistant.json`, `assistant-live.json`:
+they move over later) is read and written through
+`services/StateFile.qml`. A service
+keeps its own state and its own format, and hands the file the value:
+
+```qml
+StateFile {
+    id: store
+
+    name: "apps.json"          // in the state dir; "a/b.json" makes the folder
+    tag: "apps"                // the log's category
+    indent: 0                  // JSON.stringify(value, null, indent)
+    newline: false             // and "\n" after it, or not
+    delay: 0                   // ms a save waits for more (0: the next turn)
+    follow: true               // false: read at the start only
+    shape: "object"            // what the JSON holds: "object", "array", "" (any)
+    onTaken: (value, outside) => root.apply(value)
+}
+
+function setView(v) {
+    if (!store.canChange())    // refused: store.refusal says why
+        return false;
+    view = v;
+    store.save({ view: view, sort: sort });
+    return true;
+}
+```
+
+`taken(value, outside)` comes once a turn after the start (`value` null for
+no file, or for one that can't be read), and again with `outside` true when
+another program changes the file, or a file that couldn't be read reads
+again. `canChange()` goes before every change: it looks at the file there
+and then (an outside change not taken yet is taken first, inside the
+call, so the change is made on it) and is false while the file can't be
+read; the service then changes nothing, and gives `refusal`
+("NAME can't be read: fix it first") as an IPC reply. `save(value)`
+writes it after `delay` (each save starts the wait again) and returns
+false before that first `taken` or while the file can't be read (refused:
+nothing waits); `flush()` writes a waiting save now, and one waiting is
+written when the component goes. `value`, `missing`, `broken`, `ready`,
+`pending` and `refusal` say how it stands.
+
+The rules it holds, so that no service has to:
+
+- A missing file is an empty start; nothing is made until a save.
+- A file that can't be read (garbled, empty, a directory, no permission,
+  JSON of another `shape`: `"object"` by default, `"array"`, or `""` for
+  any; or gone after it couldn't be read) is never written over: `broken`
+  says why, the log and a toast say so, and changes are refused
+  (canChange() and save() false, a toast at the first, nothing held). The
+  service starts as if there were none (the shift log and the calendar
+  stay unloaded instead); one that goes bad mid-session keeps what it had.
+- Once it reads again it comes as `taken(value, true)`, for every file,
+  `follow` or not, and changes are taken again. The service applies it as
+  it would any outside change.
+- Writes are whole: a temporary file in the same folder, renamed into
+  place. A folder that isn't there is made. Reads and writes are done
+  there and then (the files are small): nothing is in flight.
+- An outside change is read again 200 ms after the file changes and taken
+  as it is: nothing is merged. The shell's own write read back is not
+  taken for one.
+- A save still waiting when an outside change comes (inside `delay`, or
+  before the reread) is dropped, with a warning and a toast, and the
+  outside version is taken: each write looks at the file first, so it
+  never writes over a change it hasn't seen. So a service debounces
+  through `delay`, not a timer of its own: a change still in a timer of
+  its own is lost unseen when an outside change is taken.
+- Build the change after `canChange()`, from the state as it stands
+  then: a list made before it was made from what may just have been
+  replaced. A change that can't be made again on the file's version (the
+  notes page's whole text) is dropped, with a toast, when the look took
+  an outside change.
+
+`follow: false` is for what only the shell keeps and applies (counters,
+caches, a layout it lays out): the file isn't watched, and a save writes
+over an edit made meanwhile. `canChange()` still looks at it (an edit that
+reads is only noted), so one garbled under the running shell is refused
+before the change is made. One that can't be read is refused, and
+watched until it reads, then taken (`taken(value, true)`), so the service
+must apply an outside `taken` too. Use it where taking an edit live would
+do something under you (the display layouts, the file manager's panes).
+Changes the user makes on purpose call `canChange()` first and do nothing
+when it is false; what a service keeps by the way (a launch count, a
+window's size, the alarm board's acknowledgements) may go on and only
+lose its save. Keep the file's name and format as they are when moving a
+service over: users' files must load unchanged. `check_statefile.py`
+checks the rules, each service's format, the refusals of the shift log,
+the calendar, the wake alarms and the rack, and that no service has a
+FileView of its own on a state file (`OWN_FILEVIEWS` lists the few that
+may, with why).
 
 ### Adding an IPC call
 

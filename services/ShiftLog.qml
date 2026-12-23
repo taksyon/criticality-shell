@@ -157,7 +157,7 @@ Singleton {
     // a note on day `k` (today if not given) at `at` (now if not given)
     function add(text: string, k: string, at: string): bool {
         const t = (text ?? "").trim();
-        if (t === "")
+        if (t === "" || !changeable())
             return false;
         const now = new Date();
         const e = {
@@ -174,6 +174,8 @@ Singleton {
         return true;
     }
     function edit(k: string, id: string, text: string, at: string): void {
+        if (!changeable())
+            return;
         const t = (text ?? "").trim();
         if (t === "")
             return remove(k, id);
@@ -184,8 +186,13 @@ Singleton {
         }));
     }
     function remove(k: string, id: string): void {
+        if (!changeable())
+            return;
         put(k, entries(k).filter(e => e.id !== id));
     }
+    // (the callers look first, changeable(), before they build `list`
+    // from the day's entries: an outside change is taken before, never
+    // written over)
     function put(k: string, list: var): void {
         const next = Object.assign({}, log);
         if (list.length === 0)
@@ -260,7 +267,7 @@ Singleton {
             if (String(description ?? "").trim() === "")
                 description = parsed.description;
         }
-        if (t === "")
+        if (t === "" || !changeable())
             return false;
         const o = {
             id: newId(),
@@ -282,6 +289,8 @@ Singleton {
         return true;
     }
     function changeOrder(id: string, changes: var): void {
+        if (!changeable())
+            return;
         orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes));
         save();
     }
@@ -293,6 +302,8 @@ Singleton {
     // holds those of the four that change. False when there is no such order or nothing
     // in it was different.
     function amend(id: string, changes: var): bool {
+        if (!changeable())
+            return false;
         const o = orders.find(x => x.id === id);
         if (!o)
             return false;
@@ -371,6 +382,8 @@ Singleton {
         });
     }
     function removeOrder(id: string): void {
+        if (!changeable())
+            return;
         const gone = orders.find(o => o.id === id);
         orders = orders.filter(o => o.id !== id);
         save();
@@ -403,6 +416,8 @@ Singleton {
     }
     // a file already in shotDir, onto an order
     function addShot(id: string, name: string): bool {
+        if (!changeable())
+            return false;
         const o = orders.find(x => x.id === id);
         if (!o || !shotName(name))
             return false;
@@ -413,6 +428,8 @@ Singleton {
         return true;
     }
     function removeShot(id: string, name: string): void {
+        if (!changeable())
+            return;
         const o = orders.find(x => x.id === id);
         if (!o || !(o.shots ?? []).includes(name))
             return;
@@ -528,41 +545,29 @@ Singleton {
     // ---- the file --------------------------------------------------------
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
 
-    // What save() wrote in the last few seconds, as { text, at }. The watch
-    // on the file reports the shell's own writes as well as anyone else's,
-    // and one of them read back late (two notes in a row: the first is read
-    // back after the second was written) must not undo what was done since.
-    // Only for a few seconds: after that the same text is someone putting
-    // the file back as it was, and is taken.
-    property var written: []
-    readonly property int echoMs: 3000
+    // Before a change to the log or the orders: true when it may be made.
+    // The file is looked at first (an outside change is taken, and the
+    // change made on it); while it can't be read the change is refused
+    // (services/StateFile.qml says so). Nothing is held for later.
+    function changeable(): bool {
+        return store.canChange();
+    }
+    // what an IPC call that changes the log says instead, or ""
+    function refused(): string {
+        return store.canChange() ? "" : store.refusal;
+    }
+    // what an IPC call that reads the log says before it can, or ""
+    function unread(): string {
+        return loaded ? "" : store.broken !== "" ? store.refusal : "the log isn't read yet: try again";
+    }
 
     function save(): void {
         if (!loaded)
             return;
-        const text = JSON.stringify({
+        store.save({
             log: log,
             orders: orders
-        }, null, 1) + "\n";
-        const now = Date.now();
-        written = [...written.filter(w => now - w.at < echoMs), {
-                text: text,
-                at: now
-            }];
-        store.setText(text);
-        // (a file that wasn't there at the start is not watched until
-        // it has been read once)
-        if (unwatched) {
-            unwatched = false;
-            reread.restart();
-        }
-    }
-    // no file yet when the shell started
-    property bool unwatched: false
-    property bool notesUnwatched: false
-    function ownWrite(text: string): bool {
-        const now = Date.now();
-        return written.some(w => w.text === text && now - w.at < echoMs);
+        });
     }
 
     function clean(raw: var): void {
@@ -610,44 +615,22 @@ Singleton {
         save();
     }
 
-    FileView {
+    // (services/StateFile.qml: one that can't be read is left alone, the
+    // log isn't loaded then, and changes are refused until it reads)
+    StateFile {
         id: store
 
-        path: root.stateDir + "/shiftlog.json"
-        printErrors: false
-        watchChanges: true
-        // (a moment for whoever is writing it to finish)
-        onFileChanged: reread.restart()
-        onLoaded: {
-            const now = text();
-            if (root.loaded && root.ownWrite(now))
+        name: "shiftlog.json"
+        tag: "shiftlog"
+        indent: 1
+        newline: true
+        onTaken: (value, outside) => {
+            if (!outside && store.broken !== "")
                 return;
-            try {
-                root.clean(JSON.parse(now));
-            } catch (err) {
-                if (root.loaded) {
-                    // someone else's write, caught half done or left
-                    // broken: what was read before stands, and the next
-                    // change to the file is read again
-                    Logger.warn("shiftlog", `${path} was changed to something that can't be read (${err}): keeping what the log holds`);
-                    return;
-                }
-                // the next note saved would write over it: keep a copy
-                Logger.warn("shiftlog", `can't read ${path}: ${err}; kept as ${path}.bad`);
-                Quickshell.execDetached(["cp", "--", path, path + ".bad"]);
-            }
-            root.settle();
+            root.clean(value ?? {});
+            if (!root.loaded)
+                root.settle();
         }
-        onLoadFailed: {
-            root.unwatched = true;
-            root.settle();
-        }
-    }
-    Timer {
-        id: reread
-
-        interval: 200
-        onTriggered: store.reload()
     }
     // ---- the notes page ---------------------------------------------------
     // Free-form text, a file of its own. What is typed is written a moment
@@ -655,78 +638,52 @@ Singleton {
     // made to the file from outside is taken, as the log's is.
     property string notes: ""
     property bool notesLoaded: false
-    property var notesWritten: []
+    // shiftlog-notes.txt can't be read: the page takes no typing
+    readonly property bool notesRefused: noteStore.broken !== ""
 
+    // (refused while the file can't be read: the page is put back as it
+    // was). The page's whole text comes, made on the notes before the
+    // look: when the look takes an outside edit, this keystroke is
+    // dropped, not written over it (the page shows the file's text).
     function setNotes(text: string): void {
         if (text === notes)
             return;
+        const before = notes, waiting = noteStore.pending;
+        if (!noteStore.canChange()) {
+            Qt.callLater(() => root.notesChanged());
+            return;
+        }
+        if (notes !== before) {
+            // (with a save waiting, services/StateFile.qml has said so)
+            if (waiting)
+                return;
+            Logger.warn("shiftlog", "shiftlog-notes.txt was changed elsewhere before what was typed here was written: the file's version is taken, and the typing dropped");
+            Qt.callLater(() => Toasts.show("shiftlog-notes.txt changed elsewhere", "What was just typed was not written: the file's version is kept. Type it again.", "error", "warn", -1));
+            return;
+        }
         notes = text;
         if (notesLoaded)
-            notesLater.restart();
+            noteStore.save(notes);
     }
     function flushNotes(): void {
-        if (!notesLater.running)
-            return;
-        notesLater.stop();
-        writeNotes();
+        noteStore.flush();
     }
-    function writeNotes(): void {
-        const now = Date.now();
-        notesWritten = [...notesWritten.filter(w => now - w.at < echoMs), {
-                text: notes,
-                at: now
-            }];
-        noteStore.setText(notes);
-        if (notesUnwatched) {
-            notesUnwatched = false;
-            notesReread.restart();
-        }
-    }
-    Timer {
-        id: notesLater
-
-        interval: 600
-        onTriggered: root.writeNotes()
-    }
-    FileView {
+    StateFile {
         id: noteStore
 
-        path: root.stateDir + "/shiftlog-notes.txt"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: notesReread.restart()
-        onLoaded: {
-            const now = text();
-            const mine = root.notesWritten.some(w => w.text === now && Date.now() - w.at < root.echoMs);
+        name: "shiftlog-notes.txt"
+        tag: "shiftlog"
+        json: false
+        delay: 600
+        onTaken: (value, outside) => {
             // (typed before the file was read: the typing stands)
-            if (!root.notesLoaded && root.notes !== "") {
-                root.notesLoaded = true;
-                notesLater.restart();
-                return;
-            }
+            if (!outside && root.notes !== "")
+                noteStore.save(root.notes);
+            else
+                root.notes = value ?? "";
             root.notesLoaded = true;
-            // (typing not yet written is newer than the file's own echo)
-            if (mine || now === root.notes)
-                return;
-            notesLater.stop();
-            root.notes = now;
-        }
-        onLoadFailed: {
-            root.notesUnwatched = true;
-            root.notesLoaded = true;
-            if (root.notes !== "")
-                notesLater.restart();
         }
     }
-    Timer {
-        id: notesReread
-
-        interval: 200
-        onTriggered: noteStore.reload()
-    }
-
-    // FileView won't make the folder for its first write
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", stateDir])
 
     IpcHandler {
         target: "shiftlog"
@@ -765,6 +722,9 @@ Singleton {
         }
         // a note on today's page, stamped now
         function add(text: string): string {
+            const no = root.refused();
+            if (no)
+                return no;
             return root.add(text, "", "") ? "logged" : "nothing to log";
         }
         // hang a work order: routine, or with --low, --routine, --priority or
@@ -772,27 +732,31 @@ Singleton {
         // urgent): wo "replace the fan --urgent". What follows --desc or -d is
         // its description: wo "fan rattles -d only under load"
         function wo(text: string): string {
+            const no = root.refused();
+            if (no)
+                return no;
             return root.addOrder(text, "") ? "work order hung" : "no work order: give it a title";
         }
         // the open work orders: id, priority, title
         function orders(): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            if (root.unread())
+                return root.unread();
             const open = root.sortedOrders().filter(o => o.open);
             return open.length === 0 ? "no open work orders" : open.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
         }
         // the open orders whose title or description holds every word
         function search(words: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            if (root.unread())
+                return root.unread();
             const hits = root.search(words);
             return hits.length === 0 ? "no open work order matches" : hits.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
         }
         // clear an open order's tag, named by its id, its title, or words only
         // one title holds
         function clear(which: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -801,8 +765,9 @@ Singleton {
         }
         // give an open order a new title
         function retitle(which: string, title: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -815,8 +780,9 @@ Singleton {
         }
         // an open order's description ("" takes it off)
         function describe(which: string, text: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -828,8 +794,9 @@ Singleton {
         // how long an open order should take, as free text ("2 h", "half a
         // day"; "" takes it off), shown on its card
         function estimate(which: string, time: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -841,8 +808,9 @@ Singleton {
         }
         // an open order's priority: low, routine, priority or urgent
         function priority(which: string, level: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -856,8 +824,9 @@ Singleton {
         }
         // an open order gone for good
         function scrap(which: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -866,8 +835,9 @@ Singleton {
         }
         // a picture file (png, jpg, webp, gif) onto an open order
         function attach(which: string, file: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
@@ -878,8 +848,8 @@ Singleton {
         }
         // an order's pictures, a path to a line
         function shots(which: string): string {
-            if (!root.loaded)
-                return "the log isn't read yet: try again";
+            if (root.unread())
+                return root.unread();
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;

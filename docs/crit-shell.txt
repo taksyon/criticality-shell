@@ -495,9 +495,16 @@ FILES
     ~/.local/state/criticality/
         What the shell remembers: acknowledged alarms and the alarm
         history, the safety record, the timer and stopwatch, the
-        wallpaper and the like. windows.json has the sizes you gave the
-        apps' windows: take a line out, with the shell stopped, and
-        that window opens at its own size again.
+        wallpaper and the like. Each file is written whole; most are
+        read again when changed, and taken as they are. One that can't
+        be read (garbled, of the wrong kind, moved away) is left as it
+        is, with a warning and a toast, and changes to it are refused
+        until it reads again: nothing is written and nothing is kept
+        for later, and an IPC call that would change it answers, e.g.,
+        "shiftlog.json can't be read: fix it first". Fix it, or write
+        {} in it to start afresh; once it reads it is taken.
+        windows.json has the sizes you gave the apps' windows: take a
+        line out and that window opens at its own size again.
     ~/.config/criticality/schemes/
         Colour schemes saved from the settings window's scheme editor.
 

@@ -83,53 +83,56 @@ Singleton {
     // a size was taken (seed) before the file of sizes was read
     property bool seeded: false
     // once, from shell.qml: the sizes you gave, then the windows left open
+    // (the file was read as this was made: services/StateFile.qml)
     function begin(): void {
         if (begun)
             return;
-        let sizes = {};
-        try {
-            sizes = JSON.parse(sizeFile.text()) ?? {};
-        } catch (err) {}
-        for (const k of keepers.instances) {
-            const s = sizes[k.app.key];
-            const w = Array.isArray(s) ? Number(s[0]) : 0;
-            const h = Array.isArray(s) ? Number(s[1]) : 0;
-            // (a size no screen has was not given by you)
-            if (k.app.keepsSize && w >= 1 && h >= 1 && w <= most && h <= most) {
-                k.openW = Math.round(w);
-                k.openH = Math.round(h);
-            }
-        }
+        take(sizeFile.value, false);
         begun = true;
         if (seeded)
             saveSizes();
-        else
-            saved = sizesText();
         for (const k of keepers.instances)
             k.resume();
+    }
+    // The sizes the file gives: at the start, and when it is changed
+    // elsewhere (`outside`), when a shut window whose size is gone from it
+    // goes back to its own. An open window keeps the size it opens at
+    // until it is shut.
+    function take(sizes: var, outside: bool): void {
+        for (const k of keepers.instances) {
+            if (!k.app.keepsSize || (outside && k.up))
+                continue;
+            const s = sizes?.[k.app.key];
+            const w = Array.isArray(s) ? Number(s[0]) : 0;
+            const h = Array.isArray(s) ? Number(s[1]) : 0;
+            // (a size no screen has was not given by you)
+            if (w >= 1 && h >= 1 && w <= most && h <= most) {
+                k.openW = Math.round(w);
+                k.openH = Math.round(h);
+            } else if (outside) {
+                k.openW = k.openH = 0;
+            }
+        }
     }
     // The sizes as the file has them: for an open window the size it
     // would keep were it shut now (the size it opens at is not changed
     // under it).
-    function sizesText(): string {
+    function sizesValue(): var {
         const out = {};
         for (const k of keepers.instances) {
             const s = (k.up ? k.yours() : null) ?? [k.openW, k.openH];
             if (s[0] > 0 && s[1] > 0)
                 out[k.app.key] = s;
         }
-        return JSON.stringify(out);
+        return out;
     }
-    // what the file was last given
-    property string saved: ""
+    // a save asked for before the file was handed over (a seed at the start)
+    property bool owed: false
     function saveSizes(): void {
         if (!begun)
             return;
-        const text = sizesText();
-        if (text === saved)
-            return;
-        saved = text;
-        sizeFile.setText(text);
+        // (the same text as the file's writes nothing)
+        owed = !sizeFile.save(sizesValue());
     }
     // An open window has another size: written down a moment later, so
     // that a shell that goes with the window still open (a restart, the
@@ -162,11 +165,16 @@ Singleton {
                 k.openW = k.openH = 0;
         saveSizes();
     }
-    FileView {
+    StateFile {
         id: sizeFile
 
-        path: Apps.stateDir + "/windows.json"
-        blockLoading: true
-        printErrors: false
+        name: "windows.json"
+        tag: "windows"
+        onTaken: (value, outside) => {
+            if (outside)
+                root.take(value, true);
+            else if (root.owed)
+                root.saveSizes();
+        }
     }
 }

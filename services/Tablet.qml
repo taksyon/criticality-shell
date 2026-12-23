@@ -77,11 +77,14 @@ Singleton {
         turnTo(turned + steps);
     }
 
+    // (refused while tablet.json can't be read: nothing changes)
     function setLocked(on: bool): void {
+        if (!store.canChange())
+            return;
         locked = on;
-        store.setText(JSON.stringify({
+        store.save({
             locked: on
-        }) + "\n");
+        });
     }
 
     onOrientationChanged: turn()
@@ -166,16 +169,13 @@ Singleton {
         }
     }
 
-    FileView {
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/tablet.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                root.locked = !!JSON.parse(text()).locked;
-            } catch (err) {}
-        }
+        name: "tablet.json"
+        tag: "tablet"
+        newline: true
+        onTaken: value => root.locked = !!value?.locked
     }
 
     IpcHandler {

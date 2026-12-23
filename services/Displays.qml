@@ -201,7 +201,7 @@ Singleton {
     // forget the kept layouts and go back to the config's
     function reset(): void {
         saved = {};
-        saveTimer.restart();
+        store.save(saved);
         if (available)
             Quickshell.execDetached(["hyprctl", "reload", "config-only"]);
     }
@@ -316,7 +316,7 @@ Singleton {
                     }
                     root.pendingSave = [];
                     root.saved = s;
-                    saveTimer.restart();
+                    store.save(s);
                 }
                 if (root.restoreDue) {
                     root.restoreDue = false;
@@ -383,28 +383,20 @@ Singleton {
         }
     }
 
-    Timer {
-        id: saveTimer
-
-        interval: 300
-        onTriggered: store.setText(JSON.stringify(root.saved, null, 2) + "\n")
-    }
-
-    FileView {
+    // (the shell's own: read at the start only, so an edit of the file
+    // doesn't lay the screens out again under you)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/displays.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const s = JSON.parse(text());
-                if (s && typeof s === "object")
-                    root.saved = s;
-            } catch (err) {}
-            root.restoreDue = true;
-            root.refresh();
-        }
-        onLoadFailed: {
+        name: "displays.json"
+        tag: "displays"
+        follow: false
+        indent: 2
+        newline: true
+        delay: 300
+        onTaken: value => {
+            if (value && typeof value === "object")
+                root.saved = value;
             root.restoreDue = true;
             root.refresh();
         }

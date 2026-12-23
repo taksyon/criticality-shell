@@ -74,7 +74,10 @@ Singleton {
     function place(cx: real, gap: real): void {
         centreX = Math.max(0, Math.min(1, cx));
         gapY = Math.max(0, Math.min(1, gap));
-        saveTimer.restart();
+        store.save({
+            centreX: centreX,
+            gapY: gapY
+        });
     }
 
     // the touchscreen or the keyboard was used: with osk.show "touch", come
@@ -133,30 +136,20 @@ Singleton {
             root.noteInput(text().trim())
     }
 
-    FileView {
+    // (written half a second after the last move)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/osk.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const s = JSON.parse(text());
-                if (typeof s.centreX === "number")
-                    root.centreX = s.centreX;
-                if (typeof s.gapY === "number")
-                    root.gapY = s.gapY;
-            } catch (e) {}
+        name: "osk.json"
+        tag: "osk"
+        newline: true
+        delay: 500
+        onTaken: value => {
+            if (typeof value?.centreX === "number")
+                root.centreX = value.centreX;
+            if (typeof value?.gapY === "number")
+                root.gapY = value.gapY;
         }
-    }
-
-    Timer {
-        id: saveTimer
-
-        interval: 500
-        onTriggered: store.setText(JSON.stringify({
-            centreX: root.centreX,
-            gapY: root.gapY
-        }) + "\n")
     }
 
     IpcHandler {

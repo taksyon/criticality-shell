@@ -379,12 +379,17 @@ Singleton {
         else
             delete out.journalSeen;
         known = out;
-        // not from inside the file's own load handler
-        Qt.callLater(() => store.setText(JSON.stringify(root.known)));
+        store.save(known);
     }
 
+    // once the three files are read (each hands its first read over on
+    // the same turn, one after the other)
+    function tryStart(): void {
+        if (!ready && store.ready && historyFile.ready && scriptsFile.ready)
+            start();
+    }
     function start(): void {
-        restoreScripts();
+        restoreScripts(scriptsFile.value);
         ready = true;
         for (const t of tiles)
             evaluate(t, true);
@@ -434,35 +439,38 @@ Singleton {
         };
         const h = history.concat([entry]);
         history = h.length > keep ? h.slice(h.length - keep) : h;
-        historySave.restart();
+        historyFile.save(history);
     }
 
     function clearHistory(): void {
         history = [];
-        historySave.restart();
+        historyFile.save(history);
     }
 
-    Timer {
-        id: historySave
-
-        interval: 1500
-        onTriggered: historyFile.setText(JSON.stringify(root.history))
-    }
-
-    FileView {
+    // (the shell's own: read at the start only, and taken again once it
+    // reads if it couldn't be read; written 1.5 s after the last turn of a
+    // window)
+    StateFile {
         id: historyFile
 
-        path: root.historyPath
-        // read before the first window can trip, so nothing written down
-        // early is lost to the read
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const h = JSON.parse(text());
-                if (Array.isArray(h))
-                    root.history = h.concat(root.history);
-            } catch (err) {}
+        name: "alarm-history.json"
+        shape: "array"
+        tag: "alarm"
+        follow: false
+        delay: 1500
+        onTaken: (value, outside) => {
+            // (mended after it couldn't be read: the file's history)
+            if (outside) {
+                root.history = Array.isArray(value) ? value : [];
+                return;
+            }
+            // (what was written down before the file was handed over is
+            // kept after what it holds)
+            const early = root.history;
+            root.history = (Array.isArray(value) ? value : []).concat(early);
+            if (early.length > 0)
+                historyFile.save(root.history);
+            root.tryStart();
         }
     }
 
@@ -728,11 +736,14 @@ Singleton {
     }
 
     // trip (or update) a script's window; "" when it is up, else why not
+    // (refused while scripts.json can't be read: it says so)
     function scriptTrip(key: string, legend: string, text: string, warn: bool): string {
         if (!/^[A-Za-z0-9][\w.-]{0,31}$/.test(key))
             return "a key is a word: letters, digits, _ . -";
         if (builtIn.includes(key))
             return key + " is one of the board's own windows";
+        if (!scriptsFile.canChange())
+            return scriptsFile.refusal;
         const t = aux.find(x => x.key === key) ?? aux.find(x => x.key === "");
         if (!t)
             return "every auxiliary window is in use: clear one first";
@@ -752,13 +763,14 @@ Singleton {
             at: s[key]?.at ?? Date.now()
         };
         scripted = s;
-        scriptSave.restart();
+        scriptsFile.save(scripted);
         return "";
     }
 
+    // false too while scripts.json can't be read (refused)
     function scriptClear(key: string): bool {
         const t = aux.find(x => x.key === key && key !== "");
-        if (!t)
+        if (!t || !scriptsFile.canChange())
             return false;
         t.active = false;
         t.detail = "";
@@ -770,7 +782,7 @@ Singleton {
         const s = Object.assign({}, scripted);
         delete s[key];
         scripted = s;
-        scriptSave.restart();
+        scriptsFile.save(scripted);
         return true;
     }
 
@@ -788,29 +800,38 @@ Singleton {
 
     // what was tripped before the shell started: up again before the
     // board's first evaluation, so `known` decides what rings
-    function restoreScripts(): void {
-        let s = {};
-        try {
-            s = JSON.parse(scriptsFile.text() || "{}") ?? {};
-        } catch (err) {}
+    function restoreScripts(file: var): void {
+        const s = file && typeof file === "object" ? file : {};
         for (const key in s)
-            if (scriptTrip(key, s[key].legend ?? key, s[key].text ?? "", !!s[key].warn) !== "")
+            if (!scripted[key] && scriptTrip(key, s[key]?.legend ?? key, s[key]?.text ?? "", !!s[key]?.warn) !== "")
                 Logger.warn("alarm", `script window ${key} not restored`);
     }
 
-    Timer {
-        id: scriptSave
-
-        interval: 500
-        onTriggered: scriptsFile.setText(JSON.stringify(root.scripted))
+    // scripts.json read again once it could be read again: its windows are
+    // the ones up (one up that it hasn't is cleared, one it has comes up)
+    function takeScripts(file: var): void {
+        const s = file && typeof file === "object" ? file : {};
+        for (const key in scripted)
+            if (!(key in s))
+                scriptClear(key);
+        restoreScripts(s);
     }
 
-    FileView {
+    // (the shell's own: read at the start only, and taken again once it
+    // reads if it couldn't be read)
+    StateFile {
         id: scriptsFile
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/scripts.json"
-        blockLoading: true
-        printErrors: false
+        name: "scripts.json"
+        tag: "alarm"
+        follow: false
+        delay: 500
+        onTaken: (value, outside) => {
+            if (outside && root.ready)
+                root.takeScripts(value);
+            else
+                root.tryStart();
+        }
     }
 
     Tile {
@@ -1075,25 +1096,31 @@ Singleton {
         }
     }
 
-    FileView {
+    // what alarms.json holds: the acknowledged windows, and the journal
+    // messages already seen
+    function takeKnown(file: var): void {
+        known = file && typeof file === "object" ? file : {};
+        const seen = {};
+        for (const k of known.journalSeen ?? [])
+            seen[k] = true;
+        journalSeen = seen;
+    }
+
+    // (the shell's own: read at the start only, and taken again once it
+    // reads if it couldn't be read. The board goes on meanwhile: a window
+    // is still acknowledged and reset, only not written down)
+    StateFile {
         id: store
 
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/alarms.json"
-        printErrors: false
-        onLoaded: {
-            if (root.ready)
-                return;
-            try {
-                root.known = JSON.parse(text()) ?? {};
-                const seen = {};
-                for (const k of root.known.journalSeen ?? [])
-                    seen[k] = true;
-                root.journalSeen = seen;
-            } catch (err) {}
-            root.start();
+        name: "alarms.json"
+        tag: "alarm"
+        follow: false
+        onTaken: (value, outside) => {
+            if (value && typeof value === "object")
+                root.takeKnown(value);
+            if (!outside)
+                root.tryStart();
         }
-        onLoadFailed: if (!root.ready)
-            root.start()
     }
 
     IpcHandler {
@@ -1135,6 +1162,8 @@ Singleton {
         }
         // the script's cause is gone
         function clear(key: string): string {
+            if (!scriptsFile.canChange())
+                return scriptsFile.refusal;
             return root.scriptClear(key) ? "cleared " + key : "no script window " + key;
         }
     }
