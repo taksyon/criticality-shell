@@ -4598,7 +4598,8 @@ floating one dragged there), `float` and `pin <address> on|off|toggle`,
 and `focus <address>` (the window clicked); `rule` prints the window
 rule the shell made to put its window back after a restart, and every
 eval that named it, as JSON; `evaldelay <seconds>` makes the eval that
-makes that rule answer that much later (0 for at once).
+makes that rule answer that much later (0 for at once), and `evalhold`
+holds it after that too, until `evalgo` (a minute at most).
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
 `FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
 dispatch that moves a window by its address (to a workspace, to a place,

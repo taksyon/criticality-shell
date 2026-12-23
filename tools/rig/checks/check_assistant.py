@@ -780,11 +780,15 @@ def restart_and_restore(rig, how, late=False):
     assert runtime_json(rig, WINDOW_FILE) == want, runtime_json(rig, WINDOW_FILE)
     assert runtime_json(rig, PLATE_FILE) == plate, runtime_json(rig, PLATE_FILE)
     # (the shell waits a second at most for the rule; slower than that, it
-    # puts the window up without it)
+    # puts the window up without it). Late, the eval is also held until the
+    # check has seen the window sent back, however slow the machine is
     rig.ctl("evaldelay", 2.5 if late else 0.5)
+    if late:
+        rig.ctl("evalhold")
     try:
         restarted(rig, how, late, old_pid, n, want, plate)
     finally:
+        rig.ctl("evalgo")
         rig.ctl("evaldelay", 0)
 
 
@@ -861,6 +865,7 @@ def restarted(rig, how, late, old_pid, n, want, plate):
         lua = ['hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "5", follow = false }))' % w, 'hl.dispatch(hl.dsp.window.float({ window = %s, action = "disable" }))' % w]
         expected = ["function() %s end" % "; ".join(lua)]
         rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
+        rig.ctl("evalgo")
         # the rule the eval makes at last is turned off at once
         rig.wait_for(lambda: come_back_rule(rig, since), 5, what="the late rule")
         rig.wait_for(lambda: not come_back_rule(rig, since)["enabled"], 5, what="the late rule off")

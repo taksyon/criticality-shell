@@ -127,8 +127,11 @@ class Desktop:
         self.rule = None
         self.evals = []
         # seconds the eval that makes that rule waits before it is done
-        # (ctl evaldelay)
+        # (ctl evaldelay); with ctl evalhold, it waits until ctl evalgo
+        # (a minute at most) as well
         self.eval_delay = 0.0
+        self.eval_go = threading.Event()
+        self.eval_go.set()
 
     def place(self, i):
         """Window i's {at, size, floating, pinned}; one added over ctl floats."""
@@ -509,6 +512,7 @@ def answer_late(c, req, delay):
     import time
     try:
         time.sleep(delay)
+        D.eval_go.wait(60)
         c.sendall(answer(req).encode())
     except OSError:
         pass
@@ -653,6 +657,10 @@ def serve_control():
                 focus_window(args[1])
             elif what == "evaldelay":
                 D.eval_delay = float(args[1])
+            elif what == "evalhold":
+                D.eval_go.clear()
+            elif what == "evalgo":
+                D.eval_go.set()
             elif what == "rule":
                 c.sendall(json.dumps({"rule": D.rule, "evals": D.evals}).encode())
                 c.close()

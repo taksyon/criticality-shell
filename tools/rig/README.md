@@ -289,7 +289,9 @@ The fake Hyprland and the stand-ins:
   takes the one window rule the shell makes over `hyprctl eval` (to put
   its window back as it maps after a restart) and applies it to a window
   added so; `rig.ctl("rule")` prints that rule as JSON, and
-  `rig.ctl("evaldelay", 0.5)` makes the eval that makes it that slow.
+  `rig.ctl("evaldelay", 0.5)` makes the eval that makes it that slow;
+  `rig.ctl("evalhold")` holds it after that too, until `rig.ctl("evalgo")`
+  (a minute at most).
 - `rig.dispatches(since=0)`: every dispatch the shell sent, a line each.
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`
