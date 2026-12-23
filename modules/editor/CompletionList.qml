@@ -90,6 +90,7 @@ Item {
 
         visible: false
         text: "Ag"
+        font.family: Procedures.face
         font.pixelSize: Tokens.font.small
     }
     CutBox {
@@ -156,6 +157,7 @@ Item {
                 width: Math.min(implicitWidth, row.width - x - Tokens.t(60))
                 text: row.modelData.label
                 elide: Text.ElideRight
+                font.family: Procedures.face
                 font.pixelSize: Tokens.font.small
                 color: row.lit ? Colours.bright : Colours.text
             }
@@ -168,6 +170,7 @@ Item {
                 text: (row.modelData.detail ?? "").split("\n")[0]
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignRight
+                font.family: Procedures.face
                 font.pixelSize: Tokens.font.tiny
                 color: Colours.label
             }

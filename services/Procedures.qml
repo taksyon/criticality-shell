@@ -55,6 +55,12 @@ Singleton {
         const base = Config.editor.fontSize;
         zoom = step === 0 ? 0 : Math.max(6, Math.min(48, base + zoom + step)) - base;
     }
+    // the code's face (editor.font): the one named, else Tokens.font.fixed,
+    // the panel font when its letters are all one width and the system's
+    // monospace when not, as the terminal does. The text, its gutter, the
+    // completions, the find and replace fields, the vim line and a tab of
+    // nvim or Vim are all in it.
+    readonly property string face: Config.editor.font !== "" ? Config.editor.font : Tokens.font.fixed
     // the project folder: the tree's root and where the vty starts
     property string root: ""
     // the root was picked (a folder opened, the tree's UP), not found from

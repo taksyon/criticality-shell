@@ -221,6 +221,7 @@ Item {
                 width: findRow.stacked ? findRow.room : findRow.room - findRow.rest - findRow.spacing
                 scratch: true
                 hint: "Find"
+                font.family: Procedures.face
                 onTextChanged: typing.restart()
                 Keys.onPressed: event => bar.fieldKeys(event, findField)
             }
@@ -308,6 +309,7 @@ Item {
                 width: findRow.stacked ? findRow.room : findField.width
                 scratch: true
                 hint: "Replace with"
+                font.family: Procedures.face
                 Keys.onPressed: event => bar.fieldKeys(event, replaceField)
             }
             SetButton {

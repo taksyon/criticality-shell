@@ -2595,6 +2595,19 @@ running one says where it runs and what it found there; a right click
 starts a running one afresh. Drag the tree's edge or the vty's
 top to size them.
 
+**The code's face.** The code is set in `editor.font`, at `editor.fontSize`
+(Ctrl+= and Ctrl+- zoom it). Left empty, it is the panel font
+(`appearance.font`) when that font's letters are all one width, as the
+default Hack Nerd Font Propo's are, and the system's `monospace` (as
+fontconfig names it) when they are not: the same choice the terminal
+makes, so a sans panel font doesn't pull code that lines up in columns
+out of line. The line numbers, the completions, the find and replace
+fields, the Vim command line and an nvim or Vim tab are in the same face.
+The vty keeps the terminal's face. The hover card's words stay in the
+panel font, and the code blocks in it in the monospace Qt gives Markdown.
+Any face can be named, a proportional one too: the cursor, the tab stops
+and Vim's block cursor are measured in the face that is drawn.
+
 **Faults.** What a language server finds wrong is drawn as a wavy line
 under the text in its severity's colour, with a lamp in the gutter on its
 line. Rest the pointer on a squiggle, or on a gutter lamp, and it lights

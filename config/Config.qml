@@ -1629,8 +1629,13 @@ Singleton {
                 // assistant (`assistant.enabled`): with that off, the shortcut
                 // and IPC open the window instead.
                 property bool bench: true
-                // The code's size in px, before `appearance.fontScale`. The
-                // font is `appearance.font`.
+                // The code's face, and that of a tab of nvim or Vim. Empty is
+                // the panel font (`appearance.font`) when its letters are all
+                // one width, as the default's are, else the system's
+                // monospace: a sans panel font leaves the code in columns, as
+                // the terminal does.
+                property string font: ""
+                // The code's size in px, before `appearance.fontScale`.
                 property int fontSize: 13
                 // Columns to a tab stop and to an indent (1 to 16).
                 property int tabWidth: 4

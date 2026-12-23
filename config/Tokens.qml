@@ -66,6 +66,20 @@ Singleton {
 
     readonly property QtObject font: QtObject {
         readonly property string mono: Config.appearance.font
+        // The panel font's letters are all one width: an "i" takes the
+        // room of a "W". A grid of cells (a terminal) and code need that,
+        // and the panel font may be a sans. The default, Hack Nerd Font
+        // Propo, counts: only its icons are proportional.
+        // (advanceWidth() is a call, not a property: the font is read for
+        // the binding to follow it)
+        readonly property bool monoFixed: {
+            monoFace.font;
+            return Math.abs(monoFace.advanceWidth("i") - monoFace.advanceWidth("W")) < 0.5 && Math.abs(monoFace.advanceWidth(".") - monoFace.advanceWidth("M")) < 0.5;
+        }
+        // The face for text set in columns (the terminal's screen, the
+        // editor's code): the panel font when it is monospaced, else the
+        // system's monospace.
+        readonly property string fixed: monoFixed ? mono : "monospace"
         readonly property string sans: Config.appearance.sansFont
         readonly property string icon: Config.appearance.iconFont
         // appearance.fontScale: every size below goes through it
@@ -85,6 +99,14 @@ Singleton {
         }
         readonly property real tracking: 2.2 // letterSpacing for labels
         readonly property real trackingWide: 3.4
+    }
+
+    // the panel font, measured for font.monoFixed
+    FontMetrics {
+        id: monoFace
+
+        font.family: Config.appearance.font
+        font.pixelSize: 20
     }
 
     readonly property QtObject spacing: QtObject {

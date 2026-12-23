@@ -964,6 +964,7 @@ QtObject {
                         {
                             title: "Text",
                             fields: [
+                                f("font", "editor.font", "Font", "The code's face, and that of a tab of nvim or Vim. Empty: the panel font when its letters are all one width, else the system's monospace, so a sans panel font doesn't reach the code."),
                                 sp("editor.fontSize", "Font size", "Of the code, before the text size setting.", 8, 32, 1, "px"),
                                 sp("editor.tabWidth", "Tab width", "Columns to a tab stop, and to a level of indentation.", 1, 16, 1, ""),
                                 ck("editor.insertSpaces", "Indent with spaces", "Off: with tabs. A file's own indentation wins while the next is on."),

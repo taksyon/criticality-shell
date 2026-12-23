@@ -354,7 +354,7 @@ Item {
                 y: Tokens.t(4)
                 width: parent.width - Tokens.t(12)
                 height: parent.height - Tokens.t(8)
-                font.family: Tokens.font.mono
+                font.family: Procedures.face
                 font.pixelSize: Math.max(6, Math.round(Config.editor.fontSize * Tokens.font.scale))
                 workingDirectory: Procedures.root || Procedures.dirOf(tb.path)
                 scrollback: 200

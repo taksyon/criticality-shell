@@ -65,7 +65,9 @@ Item {
     // the code's size: editor.fontSize, zoomed (Procedures.zoom), at the
     // text size
     readonly property int codePx: Math.max(6, Math.round((Config.editor.fontSize + Procedures.zoom) * Tokens.font.scale))
-    readonly property real charWidth: fm.advanceWidth(" ")
+    // (advanceWidth() is a call, not a property: the font is read for the
+    // binding to follow a change of face or size)
+    readonly property real charWidth: (fm.font, fm.advanceWidth(" "))
     // (:set wrap and :set number, with the vim keys, hold for the session)
     readonly property bool wrap: pane.options.wrap ?? Config.editor.wrap
 
@@ -733,7 +735,8 @@ Item {
                     // a link into the Nix store, say: shown, not typed in
                     readOnly: doc.readOnly
                     wrapMode: buffer.wrap ? TextEdit.Wrap : TextEdit.NoWrap
-                    font.family: Tokens.font.mono
+                    // (the gutter and `fm`, so charWidth, are in edit.font)
+                    font.family: Procedures.face
                     font.pixelSize: buffer.codePx
                     font.weight: Font.Normal
                     color: Colours.displayText

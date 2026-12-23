@@ -46,16 +46,11 @@ Item {
     readonly property int rows: fill ? Math.max(2, Math.floor(roomRows)) : Math.max(4, Math.min(Config.terminal.rows, Math.floor(roomRows)))
     readonly property alias running: term.running
     // The screen's face: the panel font (appearance.font) when its letters
-    // are all one width, else the system's monospace. A grid of cells
-    // needs one, and the panel font may be a sans (an "i" then takes the
-    // room of a "W" and the words come apart).
-    // (advanceWidth() is a call, not a property: the font is read for the
-    // binding to follow it)
-    readonly property bool panelFaceFixed: {
-        panelFace.font;
-        return Math.abs(panelFace.advanceWidth("i") - panelFace.advanceWidth("W")) < 0.5 && Math.abs(panelFace.advanceWidth(".") - panelFace.advanceWidth("M")) < 0.5;
-    }
-    readonly property string face: panelFaceFixed ? Tokens.font.mono : "monospace"
+    // are all one width, else the system's monospace (Tokens.font.fixed). A
+    // grid of cells needs one, and the panel font may be a sans (an "i"
+    // then takes the room of a "W" and the words come apart).
+    readonly property bool panelFaceFixed: Tokens.font.monoFixed
+    readonly property string face: Tokens.font.fixed
     // the keyboard is with the screen
     readonly property bool hasKeys: term.activeFocus
 
@@ -133,13 +128,6 @@ Item {
             color: term.scrolled > 0 ? Colours.hazard : Colours.engraving
             font.pixelSize: Tokens.font.tiny
         }
-    }
-
-    FontMetrics {
-        id: panelFace
-
-        font.family: Tokens.font.mono
-        font.pixelSize: 20
     }
 
     Display {

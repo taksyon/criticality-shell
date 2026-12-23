@@ -453,6 +453,7 @@
     "editor": {
         "enabled": true,
         "bench": true,
+        "font": "",
         "fontSize": 13,
         "tabWidth": 4,
         "insertSpaces": true,

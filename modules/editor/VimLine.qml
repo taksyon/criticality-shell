@@ -67,13 +67,16 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: bar.line ? bar.line.type + bar.line.text : ""
                 color: Colours.displayText
+                // (the caret's metrics are in text.font)
+                font.family: Procedures.face
                 font.pixelSize: Tokens.font.small
             }
             // where the next key goes
             Rectangle {
                 id: caret
 
-                readonly property real at: metrics.advanceWidth(bar.line ? bar.line.type + bar.line.text.slice(0, bar.line.at) : "")
+                // (the font is read for the binding to follow a change of it)
+                readonly property real at: (metrics.font, metrics.advanceWidth(bar.line ? bar.line.type + bar.line.text.slice(0, bar.line.at) : ""))
 
                 x: text.x + at
                 anchors.verticalCenter: parent.verticalCenter
