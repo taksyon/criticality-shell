@@ -379,6 +379,60 @@ Singleton {
             Quickshell.execDetached(["hyprctl", "--batch", req]);
     }
 
+    // The dispatch that puts the window `address` back where `was` says:
+    // on its workspace (unless pinned, or `here` already), then at its
+    // place if it floated, or back into the tiles if it didn't, then
+    // pinned if it was. One Lua function with a Lua config, so the steps
+    // keep their order; without `luaSyntax`, the same as one `hyprctl
+    // --batch` line. "" for nothing to do.
+    function restoreRequest(address: string, was: var, here: string, luaSyntax: bool): string {
+        const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
+        const steps = [];
+        const ws = String(was.ws ?? "");
+        // (as Hypr.bringRequest asks for one: a workspace with a name of
+        // its own by that name)
+        const sel = ws === "" ? "" : ws.startsWith("special:") ? ws : was.wsId > 0 ? String(was.wsId) : "name:" + ws;
+        const moved = sel !== "" && ws !== here && was.pinned !== true;
+        const placed = was.floating !== false && Number.isFinite(was.x) && Number.isFinite(was.y);
+        if (luaSyntax) {
+            const w = lua(a);
+            if (moved)
+                steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${lua(sel)}, follow = false }))`);
+            if (was.floating === false)
+                steps.push(`hl.dispatch(hl.dsp.window.float({ window = ${w}, action = "disable" }))`);
+            else if (placed)
+                steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, x = ${Math.round(was.x)}, y = ${Math.round(was.y)} }))`);
+            if (was.pinned === true)
+                steps.push(`hl.dispatch(hl.dsp.window.pin({ window = ${w}, action = "enable" }))`);
+            return steps.length > 0 ? `function() ${steps.join("; ")} end` : "";
+        }
+        if (moved)
+            steps.push(`dispatch movetoworkspacesilent ${sel},${a}`);
+        if (was.floating === false)
+            steps.push(`dispatch settiled ${a}`);
+        else if (placed)
+            steps.push(`dispatch movewindowpixel exact ${Math.round(was.x)} ${Math.round(was.y)},${a}`);
+        // (a toggle there: the window is new, so not pinned yet)
+        if (was.pinned === true)
+            steps.push(`dispatch pin ${a}`);
+        return steps.join("; ");
+    }
+
+    // A place is on a screen still: the middle of a window there would be
+    // on one. (A screen unplugged or laid out anew since the place was
+    // kept would leave a window sent back there out of sight.)
+    function onScreen(place: var): bool {
+        const cx = Number(place.x) + Math.max(0, Number(place.w) || 0) / 2;
+        const cy = Number(place.y) + Math.max(0, Number(place.h) || 0) / 2;
+        return Hyprland.monitors.values.some(m => {
+            const turned = Number(m.lastIpcObject?.transform ?? 0) % 2 === 1;
+            const scale = m.scale > 0 ? m.scale : 1;
+            const w = (turned ? m.height : m.width) / scale;
+            const h = (turned ? m.width : m.height) / scale;
+            return cx >= m.x && cx < m.x + w && cy >= m.y && cy < m.y + h;
+        });
+    }
+
     function toggleSpecial(name: string): void {
         const n = trimSpecial(name);
         if (Hyprland.usingLua)

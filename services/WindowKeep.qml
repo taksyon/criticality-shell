@@ -4,11 +4,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 
 // What the shell keeps of one app's window while the window itself comes
 // and goes: it brings it to you, gives it the keyboard as it comes up if
-// its app says so, and knows the size you gave it. Windows (services)
-// makes one for each app with a title.
+// its app says so, knows the size you gave it and, for an app that says
+// `comesBack`, where it is, so that the shell coming back after a restart
+// puts it up again there. Windows (services) makes one for each app with
+// a title.
 Scope {
     id: root
 
@@ -20,6 +23,9 @@ Scope {
     readonly property bool up: app.isOpen
     // the window as Hyprland lists it: null off Hyprland, and until it is up
     readonly property HyprlandToplevel toplevel: up ? Hypr.shellToplevel(app.title) : null
+    // its size and its place are followed: for the size you gave it, or
+    // for its coming back
+    readonly property bool tracks: app.keepsSize || app.comesBack
 
     // ---- it follows you ----
     property HyprlandToplevel summoned: null
@@ -82,13 +88,19 @@ Scope {
     // another size than it asked for (a tile, a rule of yours, a scale
     // that rounds), and that is not a size you gave it.
     property var came: null
-    // where it is: {x, y, w, h, ws, wsId, floating, pinned, fw, fh}.
-    // w and h are the window's own to say; the rest only Hyprland knows.
+    // the size it opens at was that of a window the shell before this
+    // one left open, and is not yet in the file of sizes
+    property bool given: false
+    // Where it is: {x, y, w, h, ws, wsId, floating, pinned, fw, fh}.
+    // w and h are the window's own to say; the rest only Hyprland knows,
+    // and says when asked: asked when the window comes up, is let go of,
+    // or changes size, workspace, floating or pin. fw, fh: its size when
+    // it last floated, which is not the one it has among the tiles.
     property var place: null
 
     // the window's own size, as it changes (the frame says)
     function sized(w: real, h: real): void {
-        if (!up || !app.keepsSize || w < 1 || h < 1)
+        if (!up || !tracks || w < 1 || h < 1)
             return;
         if (!came)
             settling.restart();
@@ -98,6 +110,7 @@ Scope {
             w: Math.round(w),
             h: Math.round(h)
         });
+        keep();
         hub.ask();
     }
     Timer {
@@ -108,7 +121,7 @@ Scope {
     // where Hyprland has it
     function placeNow(): void {
         const o = toplevel?.lastIpcObject;
-        if (!app.keepsSize || !o?.at || !o?.size)
+        if (!tracks || !o?.at || !o?.size)
             return;
         const n = [o.at[0], o.at[1], o.size[0], o.size[1]].map(Number);
         if (!n.every(Number.isFinite))
@@ -128,29 +141,43 @@ Scope {
             p.fh = p.h;
         }
         place = Object.assign({}, place ?? {}, p);
+        keep();
     }
     onUpChanged: {
         fresh = up;
-        if (up)
+        if (up) {
+            keep();
             return;
+        }
         const s = hub.floatSize(place);
-        // only a size you gave it: one left as it came up stays the
-        // window's own choice, so settings.size still sizes it
-        if (app.keepsSize && s && came && (Math.abs(s[0] - came[0]) > 1 || Math.abs(s[1] - came[1]) > 1)) {
+        // only a size you gave it (or one it came back with): one left
+        // as it came up stays the window's own choice, so settings.size
+        // still sizes it
+        const yours = s && came && (Math.abs(s[0] - came[0]) > 1 || Math.abs(s[1] - came[1]) > 1);
+        if (app.keepsSize && s && (given || yours)) {
             openW = s[0];
             openH = s[1];
             hub.saveSizes();
         }
+        given = false;
         place = null;
+        was = null;
         came = null;
         settling.stop();
         summoned = null;
+        keep();
     }
+    // Hyprland lists the window: back to its place, if the shell before
+    // this one left one, and then asked where it is
     onToplevelChanged: {
         if (!toplevel)
             return;
+        if (was) {
+            putBack();
+            return;
+        }
         placeNow();
-        if (app.keepsSize)
+        if (tracks)
             hub.ask();
         if (!fresh)
             return;
@@ -166,12 +193,16 @@ Scope {
     }
     Connections {
         target: root.toplevel
-        enabled: root.app.keepsSize
+        enabled: root.tracks
 
+        // (not while it is yet to go back: where it came up is not its place)
         function onLastIpcObjectChanged(): void {
-            root.placeNow();
+            if (root.was)
+                root.putBack();
+            else
+                root.placeNow();
         }
-        // let go of: it may have been resized meanwhile
+        // let go of: it may have been moved or resized meanwhile
         function onActivatedChanged(): void {
             if (!root.toplevel.activated)
                 root.hub.ask();
@@ -179,5 +210,96 @@ Scope {
         function onWorkspaceChanged(): void {
             root.hub.ask();
         }
+    }
+
+    // ---- back after a restart (an app that says `comesBack`) ----
+    // Its place is kept in a file in $XDG_RUNTIME_DIR as it changes:
+    // {open, x, y, w, h, ws, wsId, floating, pinned, fw, fh} and what its
+    // app carries with it, or {} while it is shut.
+    // what the shell before this one left, yet to be put back: the window
+    // takes its size from it as it opens, and is sent to its place once
+    // Hyprland lists it
+    property var was: null
+    // the file has been read (resume): from then on it is written
+    property bool ready: false
+    // what the file was last given (Hyprland is asked more often than its
+    // answer changes)
+    property string keptText: ""
+
+    function keep(): void {
+        if (!ready || !app.comesBack || ShellApps.leaving)
+            return;
+        const text = JSON.stringify(up ? Object.assign({}, place ?? {}, {
+            open: true
+        }, app.carries ? app.carries() : {}) : {});
+        if (text === keptText)
+            return;
+        keptText = text;
+        file.setText(text);
+    }
+    // once, as the shell starts (Windows.begin): the window left open is
+    // open again
+    function resume(): void {
+        let j = null;
+        if (app.comesBack) {
+            try {
+                const o = JSON.parse(file.text());
+                j = o && o.open === true ? o : null;
+            } catch (err) {}
+        }
+        if (j && app.on) {
+            if (app.resumes)
+                app.resumes(j);
+            place = j;
+            was = j;
+            // (one left among the tiles opens at the size it floats at,
+            // where that is known, and is tiled from there)
+            const size = hub.floatSize(j) ?? (j.w > 0 && j.h > 0 ? [Number(j.w), Number(j.h)] : null);
+            if (size && app.keepsSize) {
+                given = Math.abs(openW - size[0]) > 1 || Math.abs(openH - size[1]) > 1;
+                openW = size[0];
+                openH = size[1];
+            }
+            app.raise();
+        }
+        ready = true;
+        keep();
+    }
+    // Back where the shell before this one left it. Only once Hyprland
+    // has said whose the window is (a new one is known by its title alone
+    // till then, which another program's could share): asked, and this
+    // comes round again with the answer.
+    function putBack(): void {
+        const t = toplevel;
+        const w = was;
+        if (!t || !w)
+            return;
+        if (t.lastIpcObject?.pid !== Quickshell.processId) {
+            Hyprland.refreshToplevels();
+            return;
+        }
+        was = null;
+        // (a place no longer on a screen is not gone back to: the window
+        // stays where it came up, on the workspace it was on)
+        const there = Hypr.onScreen(w) ? w : Object.assign({}, w, {
+            x: NaN,
+            y: NaN
+        });
+        const req = Hypr.restoreRequest(t.address, there, String(t.workspace?.name ?? ""), Hyprland.usingLua);
+        // (nothing to do: it is where it is, and Hyprland has just said so)
+        if (req === "")
+            placeNow();
+        else if (Hyprland.usingLua)
+            Hypr.dispatch(req);
+        else
+            Quickshell.execDetached(["hyprctl", "--batch", req]);
+        hub.ask();
+    }
+    FileView {
+        id: file
+
+        path: root.app.comesBack ? (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/" + (root.app.keptAs || "criticality-window-" + root.app.key) : ""
+        blockLoading: true
+        printErrors: false
     }
 }

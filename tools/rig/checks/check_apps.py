@@ -151,9 +151,10 @@ def check_windows_have_titles():
 def check_app_windows_use_the_frame():
     """Every window of an app and of the tool rack starts at the frame
     (components/AppWindow.qml). An app's says its key (`app`) and no title
-    of its own; none says the frame's colour or `share` again, or hides
-    itself; and only the frame and the screenshot preview are a
-    FloatingWindow themselves."""
+    or size of its own (a first size is `firstWidth`, `firstHeight`: the
+    size it opens at is the frame's and its keeper's); none says the
+    frame's colour or `share` again, or hides itself; and only the frame
+    and the screenshot preview are a FloatingWindow themselves."""
     seen = 0
     for a in _entries():
         key = _text(a["key"])
@@ -166,6 +167,7 @@ def check_app_windows_use_the_frame():
         assert _root(text) == "AppWindow", "%s: the root is a %s, not AppWindow" % (name, _root(text))
         assert re.findall(r"^    app: (.*)$", text, re.M) == ['"%s"' % key], '%s: it does not say app: "%s"' % (name, key)
         assert not re.search(r"^    title:", text, re.M), "%s: a title of its own (its entry says it)" % name
+        assert not re.search(r"^    implicit(Width|Height):", text, re.M), "%s: a size of its own (firstWidth and firstHeight say the one it starts at)" % name
         seen += 1
     assert seen >= 15, seen
     tools = _tool_windows()
@@ -199,8 +201,8 @@ def check_windows_open_through_their_entry():
     """No file opens an app's window by setting its flag: that goes
     through the entry (ShellApps.find(key).open() or toggle()) or the
     keeper (Windows.summon), so the window follows you from wherever it
-    is asked for. The flag is set true in ShellApp.raise() alone, and
-    where the assistant's window is put back after a restart."""
+    is asked for. The flag is set true in ShellApp.raise() alone (a
+    window put back after a restart goes through it too)."""
     flags = set()
     for a in _entries():
         if "title" in a and _text(a.get("flag")):
@@ -220,10 +222,7 @@ def check_windows_open_through_their_entry():
             for n, line in enumerate(lines, 1):
                 if re.search(r"\b(%s)\s*=\s*(true\b|!)" % named, line) or (name == "services/Storage.qml" and re.search(r"(^\s*|\broot\.)open\s*=\s*(true\b|!)", line)):
                     found.append("%s:%d: %s" % (name, n, line.strip()))
-    put_back = [f for f in found if f.startswith("services/Assistant.qml:")]
-    assert len(put_back) == 1, put_back
-    rest = [f for f in found if f not in put_back]
-    assert not rest, "a window's flag set by hand:\n" + "\n".join(rest)
+    assert not found, "a window's flag set by hand:\n" + "\n".join(found)
 
 
 @static

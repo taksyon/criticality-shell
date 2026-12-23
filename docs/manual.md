@@ -2688,7 +2688,9 @@ the window on some other workspace, or behind a fullscreen one, the reply
 waits like any other (the orange slot, NEW MESSAGE, the notification) and
 is read once you come to it.
 
-The window opens at the size you last left it. Open when the shell restarts
+The window opens at the size you last gave it; one you never resized
+keeps to its own column, and so fits a changed screen. Open when the
+shell restarts
 (an update, a crash), it is open again at once on its tab, and on Hyprland
 it goes back where it was: its workspace, its place if it floated or back
 among the tiles if it didn't, pinned if it was. Hyprland says nothing of a

@@ -33,6 +33,8 @@ RIG = {"config": CONFIG, "sway_config": SWAY, "timeout": 240}
 
 WINDOW_FILE = "criticality-assistant-window"
 PLATE_FILE = "criticality-assistant-plate"
+# what the shell keeps of the window (services/WindowKeep.qml)
+KEEPER = "Windows.keeper('assistant')"
 
 PANE = '(Assistant.panes.find(p => p.place === "%s") ?? null)'
 # a pane as a check reads it
@@ -47,8 +49,7 @@ CLEAR = """(function() {
     Assistant.chat.clear();
     Assistant.code.clear();
     Assistant.handover = null;
-    Assistant.windowW = 0;
-    Assistant.windowH = 0;
+    Windows.forget("assistant");
     Assistant.lastTab = "chat";
     Assistant.save();
 })()"""
@@ -226,7 +227,7 @@ def open_window(rig, tab, workspace=2):
     rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window")
     wait_pane(rig, "window", tab=tab)
     address = hypr_window(rig, workspace)
-    rig.wait_probe("Assistant.windowPlace?.ws ?? ''", str(workspace), 10)
+    rig.wait_probe(KEEPER + ".place?.ws ?? ''", str(workspace), 10)
     return address
 
 
@@ -644,7 +645,7 @@ def check_window_follows_to_the_workspace(rig):
         assert rig.ctl("where", address) == "3"
         rig.wait_probe("Assistant.windowToplevel?.workspace?.name", "3", 5)
         assert rig.probe("Hyprland.focusedWorkspace?.id") == 3
-        rig.wait_probe("Assistant.windowPlace?.ws", "3", 5)
+        rig.wait_probe(KEEPER + ".place?.ws", "3", 5)
         # a toggle from yet another workspace brings it too, rather than shutting it
         rig.ctl("workspace", 5)
         rig.wait_probe("Hyprland.focusedWorkspace?.id", 5)
@@ -789,7 +790,7 @@ def restart_and_restore(rig, how):
         place = {"ws": "5", "floating": False, "pinned": False, "fw": 640, "fh": 520}
     # the shell knows, and keeps it for the next restart
     rig.wait_for(lambda: all(runtime_json(rig, WINDOW_FILE).get(k) == v for k, v in place.items()), 10, what="the place it was put back to, in its file")
-    assert rig.probe("Assistant.windowWas") is None
+    assert rig.probe(KEEPER + ".was") is None
     kept = runtime_json(rig, WINDOW_FILE)
     assert kept["open"] is True and kept["tab"] == "chat", kept
     assert rig.probe("Assistant.windowInView") is (how == "pinned")
@@ -826,6 +827,66 @@ def check_restart_restores_a_shut_assistant_shut(rig):
         # the tab last on show is kept with the conversations: a shut
         # window opens on it after a restart too
         assert rig.probe("[Assistant.lastTab, Assistant.windowTab]") == ["code", "code"]
+
+
+def check_only_the_assistant_comes_back(rig):
+    """Another app's window left open at a restart is not put up again, and no file is kept for it."""
+    with scene(rig):
+        kept = lambda: sorted(f for f in os.listdir(rig.run_dir) if f.startswith("criticality-window-"))
+        rig.ipc("storage", "open", "")
+        rig.wait_probe("Storage.open", True)
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Spent fuel pool"], 15, what="the storage window")
+        rig.settle(0.6)
+        assert kept() == [], kept()
+        assert rig.probe("[Windows.keeper('storage').app.comesBack, %s.app.comesBack]" % KEEPER) == [False, True]
+        rig.restart_shell("TERM")
+        rig.settle(1.5)
+        assert rig.probe("[Storage.open, Assistant.windowOpen]") == [False, False]
+        assert [w for w in rig.windows() if w["pid"] == rig.shell_pid()] == [], rig.windows()
+        assert kept() == [], kept()
+        assert runtime_json(rig, WINDOW_FILE) == {}
+        rig.ipc("storage", "close")
+
+
+def check_window_size_is_its_keepers(rig):
+    """The window opens at the size its keeper has for it (taken once from where it was kept with the conversations), and one opened and shut untouched keeps none."""
+    with scene(rig):
+        size = "[%s.openW, %s.openH]" % (KEEPER, KEEPER)
+        file_ = lambda: (rig.read_state("windows.json") or {}).get("assistant")
+        assert rig.probe(size) == [0, 0] and file_() is None, (rig.probe(size), file_())
+        # untouched: it keeps none
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        first = rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window")["rect"][2:]
+        rig.settle(1.0)
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+        rig.settle(0.4)
+        assert rig.probe(size) == [0, 0] and file_() is None, (rig.probe(size), file_())
+        # a size kept with the conversations, as it was once: taken as the
+        # shell starts, written down, opened at
+        want = [first[0] - 90, first[1] - 70]
+        rig.stop_shell("TERM")
+        old = rig.read_state("assistant.json") or {}
+        rig.write_state("assistant.json", dict(old, window={"w": want[0], "h": want[1]}))
+        rig.start_shell()
+        rig.wait_probe(size, want, 10)
+        rig.wait_for(lambda: file_() == want, 5, what="the size in windows.json")
+        # (only where none is kept)
+        rig.probe("Windows.seed('assistant', 500, 500)")
+        assert rig.probe(size) == want
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        rig.wait_for(lambda: sway_window(rig) and list(sway_window(rig)["rect"][2:]) == want, 15, what="the window at %r (it is %r)" % (want, sway_window(rig)))
+        rig.settle(0.8)
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+        assert rig.probe(size) == want and file_() == want
+        # the conversations' file holds no size once it is written again
+        rig.probe("Assistant.save()")
+        rig.wait_for(lambda: "window" not in (rig.read_state("assistant.json") or {"window": 0}), 5, what="assistant.json without a size")
 
 
 @on_rig(lua=False)

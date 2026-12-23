@@ -9,8 +9,10 @@ import Quickshell.Io
 
 // The keepers of the apps' windows (WindowKeep.qml), one for each app of
 // services/ShellApps.qml whose window has a title, and what they share:
-// one asking of Hyprland, and the file of the sizes you gave
-// ($XDG_STATE_HOME/criticality/windows.json: {"storage": [1200, 800]}).
+// one asking of Hyprland, the file of the sizes you gave
+// ($XDG_STATE_HOME/criticality/windows.json: {"storage": [1200, 800]}),
+// and the start, when a window left open by the shell before this one
+// is put up again (an app that says `comesBack`).
 // A service reads this only inside a function or a handler, never in a
 // binding or Component.onCompleted: making it makes ShellApps, which
 // reads most services.
@@ -56,7 +58,7 @@ Singleton {
     // floated, tiled or pinned by hand
     Connections {
         target: Hyprland
-        enabled: keepers.instances.some(k => k.app.keepsSize && k.toplevel)
+        enabled: keepers.instances.some(k => k.tracks && k.toplevel)
 
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name === "changefloatingmode" || event.name === "pin")
@@ -64,8 +66,21 @@ Singleton {
         }
     }
 
+    // Hyprland says nothing of a window dragged about, so while one that
+    // is to come back has the keyboard (which one being moved does) it is
+    // asked now and then: a shell that goes with no warning has a place
+    // that recent
+    Timer {
+        interval: 4000
+        repeat: true
+        running: keepers.instances.some(k => k.app.comesBack && (k.toplevel?.activated ?? false))
+        onTriggered: Hyprland.refreshToplevels()
+    }
+
     property bool begun: false
-    // once, from shell.qml: the sizes you gave
+    // a size was taken (seed) before the file of sizes was read
+    property bool seeded: false
+    // once, from shell.qml: the sizes you gave, then the windows left open
     function begin(): void {
         if (begun)
             return;
@@ -81,6 +96,10 @@ Singleton {
             }
         }
         begun = true;
+        if (seeded)
+            saveSizes();
+        for (const k of keepers.instances)
+            k.resume();
     }
     function saveSizes(): void {
         if (!begun)
@@ -90,6 +109,17 @@ Singleton {
             if (k.openW > 0 && k.openH > 0)
                 out[k.app.key] = [k.openW, k.openH];
         sizeFile.setText(JSON.stringify(out));
+    }
+    // A size for an app with none kept: the assistant's, which was kept
+    // with its conversations once.
+    function seed(key: string, w: real, h: real): void {
+        const k = keeper(key);
+        if (!k || !k.app.keepsSize || k.up || k.openW > 0 || !(w > 0 && h > 0))
+            return;
+        k.openW = w;
+        k.openH = h;
+        seeded = true;
+        saveSizes();
     }
     // back to the window's own size ("": every app). One that is open
     // keeps its size until it is shut.

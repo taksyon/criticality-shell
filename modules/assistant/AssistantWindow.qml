@@ -11,22 +11,20 @@ import qs.components
 // be up at once. The key in the plate's header sends the assistant here,
 // with its tab and what was typed; the one in this header sends it back.
 //   crit-shell ipc call assistant-window toggle | open | close | chat | code
-// It follows you as the settings window does (Assistant.summonWindow), and
-// one left open when the shell restarts is put up again where it was
-// (Assistant.windowWas): its size here, its place through Hyprland.
+// It follows you as every window of an app does (Assistant.summonWindow
+// turns its tab first), and one left open when the shell restarts is put
+// up again where it was (its entry says `comesBack`; its keeper,
+// services/WindowKeep.qml): its size here, its place through Hyprland.
 AppWindow {
     id: win
 
     app: "assistant"
-    // the size it had last (Assistant keeps it; it only changes while the
-    // window is shut), else a column: most of the screen's height, under
-    // half its width
-    implicitWidth: Math.max(minimumSize.width, Assistant.windowW > 0 ? Assistant.windowW : Math.round((screen?.width ?? Tokens.t(1600)) * 0.44))
-    implicitHeight: Math.max(minimumSize.height, Assistant.windowH > 0 ? Assistant.windowH : Math.round((screen?.height ?? Tokens.t(1000)) * 0.8))
+    // with no size of yours kept, a column: most of the screen's height,
+    // under half its width
+    firstWidth: Math.round((screen?.width ?? Tokens.t(1600)) * 0.44)
+    firstHeight: Math.round((screen?.height ?? Tokens.t(1000)) * 0.8)
     minimumSize: Qt.size(Tokens.s(360), Tokens.s(340))
 
-    onWidthChanged: Assistant.sizeWindow(width, height)
-    onHeightChanged: Assistant.sizeWindow(width, height)
     // up: the keys go to the box to type in
     onBackingWindowVisibleChanged: if (backingWindowVisible)
         pane.engage()

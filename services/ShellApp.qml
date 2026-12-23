@@ -52,6 +52,14 @@ QtObject {
     property bool grabs: false
     // it opens at the size you last gave it
     property bool keepsSize: true
+    // left open when the shell restarts, it is put up again where it was
+    property bool comesBack: false
+    // its file for that in $XDG_RUNTIME_DIR ("": criticality-window-<key>)
+    property string keptAs: ""
+    // what is kept with its place (a function giving an object), and
+    // that given back before it is put up again (a function of it)
+    property var carries: null
+    property var resumes: null
     // an IPC target of its own: toggle, open and close
     property string ipc: ""
     // its launcher command (":" and it), and what the launcher says of it

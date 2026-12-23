@@ -814,7 +814,7 @@ def check_window_keeps_the_size_you_gave(rig):
         _no_window(rig, title, "Storage.open")
         rig.settle(0.5)
         assert rig.probe(kept) == list(give) and file_() == list(give)
-        # a window whose app keeps no size here (the assistant has its own)
+        # another app's window, untouched, keeps none either
         rig.ipc("assistant-window", "open")
         _one_window(rig, "Assistant", "Assistant.windowOpen")
         rig.settle(0.5)

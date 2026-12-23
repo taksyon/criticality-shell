@@ -77,8 +77,18 @@ Singleton {
             flag: "windowOpen"
             isOpen: Assistant.windowOpen && Config.assistant.enabled
             opens: () => Assistant.summonWindow(false, Assistant.wanted)
-            // (Assistant keeps its window's size and place itself)
-            keepsSize: false
+            // (left open when the shell restarts, it is put up again
+            // where it was, on its tab)
+            comesBack: true
+            keptAs: "criticality-assistant-window"
+            carries: () => ({
+                        tab: Assistant.windowTab
+                    })
+            resumes: c => {
+                if (c?.tab === "chat" || c?.tab === "code")
+                    Assistant.windowTab = c.tab;
+                Assistant.check();
+            }
             window: "qs.modules.assistant.AssistantWindow"
             title: Assistant.windowTitle
             command: "assistant"
