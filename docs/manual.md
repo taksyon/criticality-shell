@@ -1556,6 +1556,9 @@ plant room. They share one frame, so they behave alike:
   windows without closing them, so they stayed open out of sight and
   their key had to be pressed twice.) A close key of a window's own
   stays: Ctrl+W in Fuel handling and in settings.
+  The screenshot preview is not one of these windows and keeps its
+  Escape: it puts the desk away, then closes the preview. So does the
+  fuel map, an overview with nothing to type in.
 - **Only the assistant's comes back.** Left open when the shell restarts,
   the [assistant's window](#in-a-window-of-its-own) is put up again
   where it was. The others start shut.
@@ -4549,7 +4552,7 @@ What is checked of the apps' windows, and where:
 | `check_apps.check_app_windows_use_the_frame` | every window of an app and of the tool rack starts at `AppWindow`, says its key and no title, colour, size or `share` of its own, and never hides itself |
 | `check_apps.check_windows_have_titles` | each window has a title, and no two the same |
 | `check_apps.check_windows_open_through_their_entry` | no file sets a window's flag by hand |
-| `check_windows.check_escape_leaves_*` | Escape leaves each of the 21 windows open, shown and its flag true (and the fuel map) |
+| `check_windows.check_escape_leaves_*` | Escape leaves each of the 21 windows open, shown and its flag true |
 | `check_windows.check_escape_keeps_its_own_jobs` | Escape still does its job inside a window |
 | `check_windows.check_window_*_closed_by_you` | a window closed through the compositor is closed for the shell |
 | `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows) |
