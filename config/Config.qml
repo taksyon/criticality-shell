@@ -334,10 +334,12 @@ Singleton {
                 // CLOSE key then skips its own click.
                 property string sound: "glitch"
                 // The scheme's colours: the phosphor in `tertiary` (amber), the
-                // split fringes in `red` and `teal`, the dead screen in
-                // `background`, a `red` plate lettered in `onPrimary`. They
-                // follow the scheme as it changes. `false` leaves the plugin's
-                // own (or what your Hyprland config sets).
+                // split fringes in `red` and `teal`, a `red` plate lettered in
+                // `onPrimary`, and the dead screen in `background` (drawn only
+                // if you turn on the plugin's `backdrop_alpha`; by default
+                // nothing is drawn round the folding window). They follow the
+                // scheme as it changes. `false` leaves the plugin's own (or
+                // what your Hyprland config sets).
                 property bool themed: true
             }
 

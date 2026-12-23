@@ -26,6 +26,7 @@
 #include <hyprland/src/render/Shader.hpp>
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/WindowRenderPresentation.hpp>
+#include <hyprland/src/render/decorations/DecorationPositioner.hpp>
 #include <hyprland/src/render/pass/RectPassElement.hpp>
 #include <hyprland/src/render/pass/TexPassElement.hpp>
 
@@ -42,6 +43,12 @@ namespace {
 
     float unitf(const SP<Config::Values::CFloatValue>& v) {
         return std::clamp(static_cast<float>(v->value()), 0.F, 1.F);
+    }
+
+    // the device px a monitor-local box covers: the target's size, where it
+    // is composited and what of the snapshot it samples, all one box
+    CBox devicePx(const CBox& local, double scale) {
+        return CBox{local}.scale(scale).round();
     }
 
     // the built-in colours: the shell's dark scheme, amber phosphor
@@ -89,6 +96,35 @@ void CScram::animations(const PHLWINDOWREF& w, bool off) {
         W->m_ruleApplicator->noAnim().unset(Desktop::Types::PRIORITY_SET_PROP);
 }
 
+// The real window goes invisible at once: its fade alpha to 0 with no
+// animation, which has renderWindow skip it whole (surface, popups, border,
+// shadow, blur, any plugin's decorations) while it keeps its tile, focus and
+// input. Hyprland writes that alpha only as a window maps, as it animates
+// out and in its trackpad close gesture. A warp damages nothing by itself,
+// hence the damage either side; forced, as a window behind a fullscreen one
+// is otherwise skipped.
+void CScram::hide(SEffect& e, const PHLWINDOW& w) {
+    auto& fade = w->presentation().alpha(Desktop::View::WINDOW_ALPHA_FADE);
+    e.prevFade = fade->goal();
+    g_pHyprRenderer->damageWindow(w, true);
+    fade->setValueAndWarp(0.F);
+    g_pHyprRenderer->damageWindow(w, true);
+    e.hidden = true;
+}
+
+// And back, for a window that outlives its effect. One that has closed is
+// left alone: a window that maps again fades in from 0 anyway.
+void CScram::show(SEffect& e) {
+    if (!e.hidden)
+        return;
+    e.hidden     = false;
+    const auto W = e.window.lock();
+    if (!W || !Desktop::View::validMapped(W))
+        return;
+    W->presentation().alpha(Desktop::View::WINDOW_ALPHA_FADE)->setValueAndWarp(e.prevFade);
+    g_pHyprRenderer->damageWindow(W, true);
+}
+
 // socket2 `scram>>0x<address>,<class>`: criticality-shell sounds it
 void CScram::announce(const PHLWINDOW& w) {
     if (!g_announce->value() || !IPC::Socket2::sock())
@@ -124,9 +160,9 @@ bool CScram::ensureProgram() {
     const GLuint P   = program->program();
     const auto   loc = [P](const char* name) { return glGetUniformLocation(P, name); };
     m_loc.tex        = loc("tex");
-    m_loc.hasTex     = loc("hasTex");
     m_loc.uvOff      = loc("uvOff");
     m_loc.uvMat      = loc("uvMat");
+    m_loc.win        = loc("win");
     m_loc.res        = loc("res");
     m_loc.t          = loc("t");
     m_loc.env        = loc("env");
@@ -172,17 +208,26 @@ bool CScram::ensureProgram() {
     return true;
 }
 
+// In the snapshot's own format and colour description (FP16 and the work
+// buffer's description on an HDR or 10-bit monitor), so the picture comes
+// back as it was captured rather than being taken for 8-bit sRGB.
 bool CScram::ensureTarget(SEffect& e, const PHLMONITOR& mon) {
-    const Vector2D SIZE{std::max(1.0, std::round(e.local.w * mon->m_scale)), std::max(1.0, std::round(e.local.h * mon->m_scale))};
+    const CBox     PX = devicePx(e.local, mon->m_scale);
+    const Vector2D SIZE{std::max(1.0, PX.w), std::max(1.0, PX.h)};
     if (e.target && e.target->isAllocated() && e.target->m_size == SIZE)
         return true;
 
+    const bool      SNAP   = e.snapshot && e.snapshot->m_drmFormat != DRM_FORMAT_INVALID;
+    const DRMFormat FORMAT = SNAP ? e.snapshot->m_drmFormat : DRM_FORMAT_ARGB8888;
+
     e.mapped = false;
     e.target = g_pHyprRenderer->createFB("criticality-scram");
-    if (!e.target || !e.target->alloc(static_cast<int>(SIZE.x), static_cast<int>(SIZE.y))) {
+    if (!e.target || !e.target->alloc(static_cast<int>(SIZE.x), static_cast<int>(SIZE.y), FORMAT)) {
         e.target.reset();
         return false;
     }
+    if (SNAP)
+        e.target->setImageDescription(e.snapshot->imageDescription());
     return true;
 }
 
@@ -211,38 +256,51 @@ bool CScram::begin(const PHLWINDOW& w) {
         return false;
 
     const auto SIZE = w->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-    if (SIZE.x < g_minSize->value() || SIZE.y < g_minSize->value())
+    if (SIZE.x < g_minSize->value() || SIZE.y < g_minSize->value() || SIZE.x < 1.0 || SIZE.y < 1.0)
+        return false;
+    // already faded out: its capture would be empty
+    if (w->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_FADE) <= 0.F)
         return false;
 
-    // inside the border: the border stays a clean frame round the effect
-    const auto P      = w->presentation().renderPresentation();
-    const auto POS    = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + P.floatingOffset + P.workspaceOffset;
-    const auto BORDER = static_cast<double>(std::max(w->presentation().borderSize(), 0));
-    const CBox GLOBAL = CBox{POS, SIZE}.expand(-BORDER);
-    if (GLOBAL.w < 1.0 || GLOBAL.h < 1.0)
-        return false;
+    // The window is its surface with the border round it (outside
+    // position()/size()); the box drawn is that and every decoration's
+    // extents (the shadow, a group bar), all of which the capture holds and
+    // hiding takes away. Not getFullWindowBoundingBox: under dim_around that
+    // is the whole monitor.
+    const auto  P       = w->presentation().renderPresentation();
+    const auto  POS     = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + P.floatingOffset + P.workspaceOffset;
+    const auto  BORDER  = static_cast<double>(std::max(w->presentation().borderSize(), 0));
+    const CBox  SURFACE{POS, SIZE};
+    const CBox  WINDOW = CBox{SURFACE}.expand(BORDER);
+    SBoxExtents ext    = g_pDecorationPositioner->getWindowDecorationExtents(w);
+    ext.topLeft        = {std::max(ext.topLeft.x, BORDER), std::max(ext.topLeft.y, BORDER)};
+    ext.bottomRight    = {std::max(ext.bottomRight.x, BORDER), std::max(ext.bottomRight.y, BORDER)};
+    const CBox GLOBAL  = CBox{SURFACE}.addExtents(ext);
 
-    SEffect e;
+    SEffect    e;
     e.window    = w;
     e.monitor   = MON;
     e.workspace = w->m_workspace;
     e.global    = GLOBAL;
     e.local     = CBox{GLOBAL.pos() - MON->m_position, GLOBAL.size()};
+    e.win       = CBox{WINDOW.pos() - MON->m_position, WINDOW.size()};
     e.start     = Clock::now();
     // small: it lands inside sin() in the shader, where big numbers lose bits
     e.seed = static_cast<float>(static_cast<uint32_t>(e.start.time_since_epoch().count() * 2654435761ULL) % 7919U) / 997.F;
 
+    // its last frame, before anything else: hidden, it would capture as
+    // nothing. None (inside a frame, a window not being drawn) means no
+    // effect: the window closes as Hyprland closes it, never a blank box.
+    e.snapshot = g_pHyprRenderer->makeSnapshotFB(w);
+    if (!e.snapshot || !e.snapshot->isAllocated())
+        return false;
+
     if (!ensureTarget(e, MON))
         return false;
 
-    // its last frame; a window already on its way out may not give one, and
-    // then the shader works from the backdrop alone
-    e.snapshot = g_pHyprRenderer->makeSnapshotFB(w);
-    if (e.snapshot && !e.snapshot->isAllocated())
-        e.snapshot.reset();
-
     animations(e.window, true);
     e.animOff = true;
+    hide(e, w);
 
     Log::logger->log(Log::DEBUG, std::format("[criticality-scram] scram class='{}' title='{}'", CLASS, TITLE));
     announce(w);
@@ -252,10 +310,11 @@ bool CScram::begin(const PHLWINDOW& w) {
     return true;
 }
 
-// The effect plays over the window while it is still in its tile, and the
-// close request goes out `close_at` into the burst (by default as it ends).
-// The overlay then holds the dot until the window has really gone, and only
-// fades after that: the window is never seen again once it starts.
+// The effect plays where the window is, the window itself hidden but still in
+// its tile, and the close request goes out `close_at` into the burst (by
+// default as it ends). The dot then holds until the window has really gone,
+// and only fades after that: the window is never seen again once it starts,
+// unless it refuses to close and outlasts the hold.
 void CScram::close(PHLWINDOW w) {
     if (!w)
         w = Desktop::focusState()->window();
@@ -318,11 +377,16 @@ void CScram::onRenderStage(const Event::SRenderStageEvent& ev) {
 
         // the burst, then the hold: the fade starts only once the window is
         // gone, or the hold runs out (an app that wouldn't close)
-        if (!it->fading && TIME >= T.duration && (!Desktop::View::validMapped(it->window) || TIME >= T.duration + T.hold))
+        if (!it->fading && TIME >= T.duration && (!Desktop::View::validMapped(it->window) || TIME >= T.duration + T.hold)) {
             it->fading = NOW;
+            // still there (an app that wouldn't close): it shows again under
+            // the fading effect
+            show(*it);
+        }
         const double FADED = it->fading ? msSince(*it->fading, NOW) : 0.0;
 
         if (!EMON || (it->fading && FADED >= T.fade)) {
+            show(*it);
             if (it->animOff)
                 animations(it->window, false);
             // the timer (if it hasn't fired) still sends the close it was asked to
@@ -361,9 +425,11 @@ void CScram::reset() {
     }
     m_pending.clear();
 
-    for (const auto& E : m_effects)
-        if (E.animOff)
-            animations(E.window, false);
+    for (auto& e : m_effects) {
+        show(e);
+        if (e.animOff)
+            animations(e.window, false);
+    }
     m_effects.clear();
     m_caption.reset();
 
@@ -383,10 +449,12 @@ void CScram::reset() {
     m_programFailed = false;
 }
 
-// Where the window sits in its snapshot. makeSnapshotFB gives either a
-// window-sized buffer or a monitor-sized one, in the monitor's logical
-// orientation (rotation comes later, when the frame goes out) and stored top
-// row first. Monitor-sized: the window's box over the buffer's size.
+// Where the drawing box sits in the snapshot. makeSnapshotFB gives a
+// monitor-sized buffer (0.57: always; a box-sized one would map as is), in
+// the monitor's logical orientation (rotation comes later, when the frame
+// goes out) and stored top row first: the box's device px over the buffer's
+// size, the same rounded px the target has and is composited at, so a
+// target px samples exactly the snapshot px it covers.
 void CScram::mapSnapshot(SEffect& e, const PHLMONITOR& mon, const SP<Render::ITexture>& snap) {
     const Vector2D SNAP = snap ? snap->m_size : Vector2D{};
     if (e.mapped && e.mapScale == mon->m_scale && e.mapSnapSize == SNAP)
@@ -400,7 +468,7 @@ void CScram::mapSnapshot(SEffect& e, const PHLMONITOR& mon, const SP<Render::ITe
     if (!snap || SNAP.x < 1.0 || SNAP.y < 1.0 || (SNAP - mon->m_transformedSize).size() >= 2.0)
         return;
 
-    const CBox PX = CBox{e.local}.scale(mon->m_scale);
+    const CBox PX = devicePx(e.local, mon->m_scale);
     e.uvOff       = {PX.x / SNAP.x, PX.y / SNAP.y};
     e.uvMat[0]    = static_cast<float>(PX.w / SNAP.x);
     e.uvMat[3]    = static_cast<float>(PX.h / SNAP.y);
@@ -435,9 +503,12 @@ void CScram::shade(Render::CRenderContext& ctx, SEffect& e, const PHLMONITOR& mo
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, SNAP ? SNAP->m_texID : 0);
 
-    glUniform1f(m_loc.hasTex, SNAP ? 1.F : 0.F);
     glUniform2f(m_loc.uvOff, e.uvOff.x, e.uvOff.y);
     glUniformMatrix2fv(m_loc.uvMat, 1, GL_FALSE, e.uvMat);
+    // the window in the box, in box uv
+    const double BW = std::max(e.local.w, 1.0), BH = std::max(e.local.h, 1.0);
+    glUniform4f(m_loc.win, static_cast<float>((e.win.x - e.local.x) / BW), static_cast<float>((e.win.y - e.local.y) / BH), static_cast<float>(e.win.w / BW),
+                static_cast<float>(e.win.h / BH));
     glUniform2f(m_loc.res, SIZE.x, SIZE.y);
     glUniform1f(m_loc.t, static_cast<float>(elapsed / duration));
     glUniform1f(m_loc.env, env);
@@ -472,7 +543,7 @@ void CScram::composite(Render::CRenderContext& ctx, const SEffect& e, const PHLM
     // the fade is already in the shader's (premultiplied) alpha
     CTexPassElement::SRenderData d;
     d.tex    = TEX;
-    d.box    = CBox{e.local}.scale(mon->m_scale).round();
+    d.box    = devicePx(e.local, mon->m_scale);
     d.a      = 1.F;
     d.damage = CRegion{d.box};
     g_pHyprRenderer->addPassElement(ctx, makeUnique<CTexPassElement>(d));
@@ -489,9 +560,10 @@ SP<Render::ITexture> CScram::captionTexture() {
     return m_caption;
 }
 
-// An annunciator window over the picture, lit from `caption_at` until the
-// tube folds up (`collapse_at`): not through the shader, so it stays legible
-// while everything behind it breaks up.
+// An annunciator window over the picture, centred on the window (not on its
+// shadow), lit from `caption_at` until the tube folds up (`collapse_at`): not
+// through the shader, so it stays legible while everything behind it breaks
+// up.
 void CScram::caption(Render::CRenderContext& ctx, const SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env) {
     if (g_caption->value().empty() || env < 1.F)
         return;
@@ -509,10 +581,10 @@ void CScram::caption(Render::CRenderContext& ctx, const SEffect& e, const PHLMON
         return;
 
     Vector2D     size = TEX->m_size / 2.0;
-    const double FIT  = std::min({1.0, e.local.w * 0.7 / std::max(size.x, 1.0), e.local.h * 0.3 / std::max(size.y, 1.0)});
+    const double FIT  = std::min({1.0, e.win.w * 0.7 / std::max(size.x, 1.0), e.win.h * 0.3 / std::max(size.y, 1.0)});
     size              = size * FIT;
 
-    const CBox   TEXT{e.local.x + (e.local.w - size.x) / 2.0, e.local.y + (e.local.h - size.y) / 2.0, size.x, size.y};
+    const CBox   TEXT{e.win.x + (e.win.w - size.x) / 2.0, e.win.y + (e.win.h - size.y) / 2.0, size.x, size.y};
     const double PAD  = static_cast<double>(std::max<int64_t>(g_captionPadding->value(), 0)) * FIT;
     const CBox   PLATE{TEXT.x - PAD * 1.6, TEXT.y - PAD, TEXT.w + PAD * 3.2, TEXT.h + PAD * 2};
     const double RIM  = std::max(1.0, 2.0 * FIT);

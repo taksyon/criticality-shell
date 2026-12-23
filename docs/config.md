@@ -104,7 +104,7 @@ See [the manual](manual.md#scram-close) for which closes it plays on.
 | `caption` | `"SCRAM"` | The annunciator plate lit over the picture until the tube folds. `""` for none. |
 | `flash` | `true` | The plate flashes; `false` burns it steady. |
 | `sound` | `"glitch"` | Played as an effect starts, a name from `assets/sounds` (or your own sounds directory). `""` for none. The window panel's CLOSE key then skips its own click. |
-| `themed` | `true` | The scheme's colours: the phosphor in `tertiary` (amber), the split fringes in `red` and `teal`, the dead screen in `background`, a `red` plate lettered in `onPrimary`. They follow the scheme as it changes. `false` leaves the plugin's own (or what your Hyprland config sets). |
+| `themed` | `true` | The scheme's colours: the phosphor in `tertiary` (amber), the split fringes in `red` and `teal`, a `red` plate lettered in `onPrimary`, and the dead screen in `background` (drawn only if you turn on the plugin's `backdrop_alpha`; by default nothing is drawn round the folding window). They follow the scheme as it changes. `false` leaves the plugin's own (or what your Hyprland config sets). |
 
 <!-- /keys -->
 

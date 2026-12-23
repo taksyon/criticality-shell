@@ -32,16 +32,23 @@ namespace Event {
 // down to a dot by one fragment shader (shader.hpp), with an annunciator
 // plate over it, and only then does the window really go.
 //
+// Seamless: the moment the frame is captured the real window is made
+// invisible (its fade alpha to 0: surface, popups, border, shadow and blur
+// all stop drawing), so what folds away is only its copy, over whatever is
+// behind; nothing is drawn round it. No capture, no effect: the window
+// closes as Hyprland closes it.
+//
 // Per frame, per effect, the shader draws into the effect's own framebuffer
 // with a plain full-viewport quad; that framebuffer is then handed to the
 // render pass as an ordinary texture element, so Hyprland still does the
 // placing, clipping, damage and colour management.
 //
 // Two ways in:
-//   close(window)   the effect plays over the window while it is still
-//                   there (its tile kept), and the real close follows
+//   close(window)   the effect plays where the window is (its tile kept,
+//                   the window itself hidden), and the real close follows
 //   window.close    any other close (an app quitting, the plain dispatcher):
-//                   played after the fact over where the window was
+//                   played after the fact over where the window was, the
+//                   neighbours moving in under it
 class CScram {
   public:
     // the focused window when `w` is null
@@ -59,15 +66,20 @@ class CScram {
         PHLWINDOWREF             window;
         PHLMONITORREF            monitor;
         PHLWORKSPACEREF          workspace;
+        // the drawing box: the window as it was drawn (surface, border,
+        // shadow, group bar), which the capture holds and hiding takes away
         CBox                     global; // layout coordinates, for damage
         CBox                     local;  // monitor-local, logical px
+        // the window itself (surface and border), monitor-local: what the
+        // fold, the glow and the plate centre on
+        CBox                     win;
         TimePoint                start;
         float                    seed = 0.F;
 
-        SP<Render::IFramebuffer> snapshot; // the window's last frame; may be null
+        SP<Render::IFramebuffer> snapshot; // the window's last frame
         SP<Render::IFramebuffer> target;   // what the shader draws into
 
-        // window uv -> snapshot uv (a column-major mat2 and an offset),
+        // box uv -> snapshot uv (a column-major mat2 and an offset),
         // worked out once, again only if the monitor or snapshot changes
         bool                     mapped = false;
         double                   mapScale = 0.0;
@@ -79,6 +91,11 @@ class CScram {
         std::optional<TimePoint> fading;
         // the window's own close animation is off while this plays
         bool                     animOff = false;
+        // the real window is invisible (its fade alpha at 0) while this
+        // plays; prevFade is the fade goal it had, given back if it outlives
+        // the effect (an app that wouldn't close, an unload)
+        bool                     hidden   = false;
+        float                    prevFade = 1.F;
     };
 
     // a close the plugin sent itself: the effect is already playing, so the
@@ -95,6 +112,8 @@ class CScram {
 
     bool        begin(const PHLWINDOW& w);
     static void animations(const PHLWINDOWREF& w, bool off);
+    static void hide(SEffect& e, const PHLWINDOW& w);
+    static void show(SEffect& e);
     bool        ensureProgram();
     bool        ensureTarget(SEffect& e, const PHLMONITOR& mon);
     static void mapSnapshot(SEffect& e, const PHLMONITOR& mon, const SP<Render::ITexture>& snap);
@@ -110,7 +129,7 @@ class CScram {
     GLuint      m_vao = 0, m_vbo = 0;
 
     struct {
-        GLint tex, hasTex, uvOff, uvMat, res, t, env, seed;
+        GLint tex, uvOff, uvMat, win, res, t, env, seed;
         GLint intensity, staticAmt, split, shear, collapse, collapseAt, backAlpha;
         GLint colGlow, colSplitA, colSplitB, colBack;
     } m_loc = {};

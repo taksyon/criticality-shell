@@ -3307,8 +3307,11 @@ when its feed is cut. Its last frame loses horizontal hold: bands slip
 sideways, the picture jumps and splits into red and teal fringes, snow
 rises, and a SCRAM plate flashes over it. Then the tube powers off: the
 picture folds into a bright amber line, the line into a dot, and the dot
-cools. Only then does the window close, so its tile stays put for the whole
-burst and the neighbours close up behind the dot rather than under it.
+cools. Only the window itself does this: it folds away over whatever is
+behind it (the wallpaper, the windows under a floating one), with no box,
+border or shadow left round it. Only then does the window close, so its
+tile stays put for the whole burst and the neighbours move in under the
+afterglow.
 
 It is drawn by a Hyprland plugin that comes with the shell
 (`hyprland-plugin/`, built and loaded as in [Hyprland](#hyprland)), and
@@ -3325,12 +3328,17 @@ Which closes play it:
   `close("address:0x...")` for another window).
 - Any other close (an app quitting, `hl.dsp.window.close()`, a pinch
   gesture): the window has already left its tile when the plugin hears of
-  it, so the effect plays over where it was while the neighbours move in.
+  it, so the effect plays over where it was while the neighbours move in
+  under it.
+- If the plugin can't capture the window's last frame (a window on a
+  workspace not on screen, say), the window closes with Hyprland's own
+  animation instead.
 - Dialogs and other windows with a parent, file-chooser portals, and
   windows under 80 px close plainly.
 
-An app that asks first (unsaved changes) keeps the dot up for at most a
-second, then fades it and gets its own animations back. The plugin
+An app that asks first (unsaved changes) stays hidden behind the dot for
+at most a second, then shows again under the fading dot and gets its own
+animations back. The plugin
 also posts `scram>>ADDRESS,CLASS` on Hyprland's event socket as each
 effect starts; that is what the shell plays `closeEffect.sound` on.
 

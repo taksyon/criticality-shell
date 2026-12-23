@@ -88,11 +88,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     option(g_shear, "plugin:crit_scram:shear", "bands slipping sideways (horizontal hold)", 0.6F, unit());
     option(g_collapse, "plugin:crit_scram:collapse", "the tube powering off: picture to a line to a dot (0 = none)", 1.F, unit());
     option(g_collapseAt, "plugin:crit_scram:collapse_at", "where in the burst the power-off begins", 0.55F, unit());
-    option(g_backAlpha, "plugin:crit_scram:backdrop_alpha", "the dead screen's opacity around the shrinking picture", 0.92F, unit());
+    option(g_backAlpha, "plugin:crit_scram:backdrop_alpha", "opt-in dead screen over the window's box, under the shrinking picture (0 = none: only the window is seen)", 0.F, unit());
     option(g_colGlow, "plugin:crit_scram:col.glow", "phosphor colour of the trace and dot (0 = amber)", 0);
     option(g_colSplitA, "plugin:crit_scram:col.split_a", "fringe on one side of the split (0 = red)", 0);
     option(g_colSplitB, "plugin:crit_scram:col.split_b", "fringe on the other side (0 = teal)", 0);
-    option(g_colBack, "plugin:crit_scram:col.backdrop", "the dead screen (0 = near black)", 0);
+    option(g_colBack, "plugin:crit_scram:col.backdrop", "the dead screen, with backdrop_alpha above 0 (0 = near black)", 0);
 
     // the annunciator plate
     option(g_caption, "plugin:crit_scram:caption", "the plate's word (empty = no plate)", "SCRAM");

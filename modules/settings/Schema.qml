@@ -135,7 +135,7 @@ QtObject {
                                 tx("closeEffect.caption", "Plate", "The annunciator plate lit over the picture until the tube folds; empty for none.", "SCRAM"),
                                 ck("closeEffect.flash", "Plate flashes", "The plate flashes instead of burning steady."),
                                 tx("closeEffect.sound", "Sound", "Played as it starts: a sound's name (assets/sounds, or your own sounds directory's); empty for none.", "glitch"),
-                                ck("closeEffect.themed", "Scheme colours", "Amber phosphor, a red plate, the scheme's dead screen. Off: the plugin's own colours, or what your Hyprland config sets.")
+                                ck("closeEffect.themed", "Scheme colours", "Amber phosphor, red and teal fringes, a red plate (and the scheme's dead screen, if the plugin's backdrop_alpha is on). Off: the plugin's own colours, or what your Hyprland config sets.")
                             ]
                         },
                         {
