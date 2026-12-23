@@ -4593,18 +4593,27 @@ right over the function (no blank line between) is its line in
 [docs/crit-shell.txt](crit-shell.txt), in plain text, as `crit-shell help`
 shows it. The line's call is made from the function's name and its
 parameters' names (`shiftlog day <day>`), so a parameter is named as the
-page should read. A function with no comment shares the line of the one
-above it (`toggle|open|close`) and must take the same arguments. A note
-for readers of the code goes inside the function, or over the
-`IpcHandler`, which is never read. A new target also takes its place in
-`GROUPS` in `tools/check-ipc.py`, which are the page's sections in order.
+page should read. Where a name can't say it, the comment starts with one
+`<...>` for each parameter: `// <grid|list> its keys as a grid or a list`
+makes `apps view grid|list`; one with a `|` in it lists the words to type
+and is shown bare, another is shown as written. A function with no comment
+shares the line of the one above it (`toggle|open|close`) and must take
+the same arguments. Write the comment as `//` lines (a `/* */` comment
+over a function fails) and the signature as `function name(a: type, ...):
+type {`. A note for readers of the code goes inside the function, or over
+the `IpcHandler`, which is never read. A new target also takes its place
+in `GROUPS` in `tools/check-ipc.py`, which are the page's sections in
+order.
 
 Then `tools/check-ipc.py --write` makes the page's COMMANDS list; the rest
 of the page, COMMANDS's first paragraph too, is written by hand. Without
 `--write` it fails on a stale page, a function that has no line, a target
-in no group, a call too long for a line, an `ipc call <target> <function>`
-in the manual, the README or the page that names no real call, and a
-function named `show`, `wait`, `listen`, `prop` or `call` whose comment
+in no group, a call too long for a line, a line of the page wider than 72
+columns (made or written by hand: crit-shell(1) puts 5 more in front, and
+it should fit an 80-column terminal), an `ipc call <target> <function>`
+that names no real call (in the manual, docs/config.md, the README, the
+page, the hypr/ files or any QML file), and a function named `show`,
+`wait`, `listen`, `prop` or `call` whose comment
 doesn't say `ipc call --`: Quickshell's command line takes those words for
 its own (`ipc show`), so such a function is only reached as `crit-shell ipc
 call -- <target> show ...`. The rig's static checks run it. Quickshell
@@ -4613,7 +4622,8 @@ one takes `""` (say what `""` does in its comment).
 
 The assistant's two targets (`assistant`, `assistant-window`) are written
 by hand on the page for now (`HAND_KEPT` in the tool): a new function of
-theirs goes on the page itself, and the check fails until it is there.
+theirs goes on the page itself, and the check fails until it is there; a
+call on those lines that the handler no longer has fails as well.
 
 ## The plugin
 

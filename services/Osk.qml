@@ -172,7 +172,7 @@ Singleton {
         function close(): void {
             root.close();
         }
-        // say what is typing, touch or keys, so it shows itself for touch and
+        // <touch|keys> say what is typing, so it shows itself for touch and
         // stays away for keys
         function input(kind: string): void {
             // (what was used last, for a daemon that can't write the file)

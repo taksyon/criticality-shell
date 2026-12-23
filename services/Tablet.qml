@@ -192,7 +192,8 @@ Singleton {
         function unlock(): void {
             root.setLocked(false);
         }
-        // turn the built-in screen by hand: left, right, normal, or 0-3
+        // <left|right|normal|0-3> turn the built-in screen by hand: a quarter
+        // turn left or right, back to normal, or to transform 0-3
         function rotate(to: string): string {
             if (root.output === "")
                 return "no built-in screen (tablet.output)";
@@ -208,7 +209,7 @@ Singleton {
                 return "left, right, normal, or 0-3";
             return root.output + " transform " + root.turned;
         }
-        // pretend the hinge moved: on or off (for a machine with no switch to
+        // <on|off> pretend the hinge moved (for a machine with no switch to
         // try it with)
         function mode(state: string): void {
             root.tabletMode = state === "on";

@@ -381,7 +381,7 @@ Singleton {
         function close(): void {
             root.appsCloseRequested();
         }
-        // its keys as a grid or a list: grid or list
+        // <grid|list> its keys as a grid or a list
         function view(view: string): string {
             return RackState.setView(view) ? "ok" : "unknown view: " + RackState.views.join(" | ");
         }

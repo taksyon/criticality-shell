@@ -484,7 +484,8 @@ Singleton {
             root.revert();
             return "put back";
         }
-        // forget the kept layouts: the config's monitor rules again
+        // forget the kept layouts and reload Hyprland's config (its monitor
+        // rules again)
         function reset(): void {
             root.reset();
         }

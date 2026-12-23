@@ -793,6 +793,49 @@ def source_files(endings):
     return [p for p in tracked_files() if p.endswith(endings) and not p.startswith("tools/rig/")]
 
 
+def qml_code(text):
+    """QML text with its comments and the inside of its strings turned to
+    spaces, newlines and offsets kept, so that a brace in a string or a
+    comment is not counted. A "" or '' string ends at its line's end."""
+    def spaces(m):
+        return re.sub(r"[^\n]", " ", m.group(0))
+
+    def inside(m):
+        quoted = m.group(0)
+        return quoted[0] + re.sub(r"[^\n]", " ", quoted[1:-1]) + quoted[-1]
+    pattern = r'//[^\n]*|/\*[\s\S]*?(?:\*/|$)|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\[\s\S]|[^`\\])*`'
+
+    def blank(m):
+        return spaces(m) if m.group(0).startswith("/") else inside(m)
+    return re.sub(pattern, blank, text)
+
+
+def ipc_functions_of(text):
+    """{target: [function]} of one QML file's IpcHandlers with a plain
+    target, and [the functions of a handler whose target is not]."""
+    code = qml_code(text)
+    found, unnamed = {}, []
+    for m in re.finditer(r"\bIpcHandler\s*\{", code):
+        depth, i = 1, m.end()
+        while depth and i < len(code):
+            depth += {"{": 1, "}": -1}.get(code[i], 0)
+            i += 1
+        block = text[m.end() : i]
+        target = re.search(r'^\s*target:\s*"([^"]+)"', block, re.M)
+        # its own functions: those at the block's own depth
+        functions, depth = [], 0
+        for line in code[m.end() : i].splitlines():
+            fn = re.match(r"\s*function\s+(\w+)\s*\(", line)
+            if fn and depth == 0:
+                functions.append(fn.group(1))
+            depth += line.count("{") - line.count("}")
+        if target:
+            found.setdefault(target.group(1), []).extend(functions)
+        else:
+            unnamed.append(functions)
+    return found, unnamed
+
+
 def ipc_handlers():
     """Every IpcHandler of the tree's QML, and those services/ShellApps.qml
     makes for its apps' `ipc`: {target: {"file", "functions"}}."""
@@ -800,27 +843,15 @@ def ipc_handlers():
     for path in source_files((".qml",)):
         with open(os.path.join(REPO, path)) as f:
             text = f.read()
-        for m in re.finditer(r"\bIpcHandler\s*\{", text):
-            depth, i = 1, m.end()
-            while depth and i < len(text):
-                depth += {"{": 1, "}": -1}.get(text[i], 0)
-                i += 1
-            block = text[m.end() : i]
-            target = re.search(r'^\s*target:\s*"([^"]+)"', block, re.M)
-            if not target and path == "services/ShellApps.qml":
-                # (the one the app registry makes for each app's `ipc`)
-                for name in re.findall(r'^\s*ipc:\s*"([^"]+)"', text, re.M):
-                    found.setdefault(name, {"file": path, "functions": []})["functions"] += ["toggle", "open", "close"]
-                continue
-            assert target, "an IpcHandler with no plain target in " + path
-            # its own functions: those at the block's own depth
-            functions, depth = [], 0
-            for line in block.splitlines():
-                fn = re.match(r"\s*function (\w+)\(", line)
-                if fn and depth == 0:
-                    functions.append(fn.group(1))
-                depth += line.count("{") - line.count("}")
-            entry = found.setdefault(target.group(1), {"file": path, "functions": []})
+        named, unnamed = ipc_functions_of(text)
+        if unnamed and path == "services/ShellApps.qml":
+            # (the one the app registry makes for each app's `ipc`)
+            for name in re.findall(r'^\s*ipc:\s*"([^"]+)"', text, re.M):
+                found.setdefault(name, {"file": path, "functions": []})["functions"] += ["toggle", "open", "close"]
+            unnamed = []
+        assert not unnamed, "an IpcHandler with no plain target in " + path
+        for target, functions in named.items():
+            entry = found.setdefault(target, {"file": path, "functions": []})
             entry["functions"] += functions
     return found
 
@@ -1192,8 +1223,14 @@ def check_ipc_one_source_makes_the_page():
     page, a target in no group, a function named like one of Quickshell's
     own words, a line too long and a call in the docs that does not exist
     fail; a line edited by hand is made again, while the prose round the
-    list stays as written; the assistant's hand-kept lines stay, and must
-    name every function; the rig's target is never on the page."""
+    list stays as written; the assistant's hand-kept lines stay, must name
+    every function, and may name none it lacks; the rig's target is never
+    on the page. A brace in a string or a comment, a signature over two
+    lines or a dotted return type lose no function; a signature it cannot
+    read, a /* */ comment over a function, leading placeholders that do not
+    match the parameters, a line wider than WIDTH (made or by hand) and a
+    call in a QML comment that does not exist fail. Both parsers (its and
+    this file's) find as many functions."""
     page = "docs/crit-shell.txt"
     mimic = "services/Mimic.qml"
     close = "        function close(): void {\n            root.open = false;\n        }\n    }\n"
@@ -1201,6 +1238,12 @@ def check_ipc_one_source_makes_the_page():
         run = ipc_tree(tmp)
         status, out = run()
         assert status == 0, "check-ipc fails on the tree as it is:\n" + out
+        # (the two parsers agree)
+        counted = re.search(r"(\d+) functions", out)
+        handlers = ipc_handlers()
+        ours = sum(len(h["functions"]) for h in handlers.values())
+        assert counted and int(counted.group(1)) == ours, \
+            "check-ipc finds %s IPC functions, ipc_handlers() %d (an untracked .qml?):\n%s" % (counted and counted.group(1), ours, out)
         made = read(tmp, page)
         assert "\n    rig " not in made and "rig probe" not in made, "the rig's target is on the page"
         assistant = [line for line in made.split("\n") if line.startswith("    assistant")]
@@ -1281,3 +1324,59 @@ def check_ipc_one_source_makes_the_page():
              "        // a test\n        function zzAsk(): void {\n        }\n")
         status, out = run()
         assert status == 1 and "assistant zzAsk is not on its hand-kept lines" in out, out
+        edit(tmp, "services/ShellState.qml", "        // a test\n        function zzAsk(): void {\n        }\n", "")
+        status, out = run()
+        assert status == 0, out
+        # and a call they show, or a camelCase word on them, that it lacks
+        edit(tmp, "services/ShellState.qml", "        function askCode(text: string)", "        function zzAskCode(text: string)")
+        status, out = run()
+        assert status == 1 and "the hand-kept lines of assistant name askCode, which its IpcHandler does not have" in out, out
+        edit(tmp, "services/ShellState.qml", "        function zzAskCode(text: string)", "        function askCode(text: string)")
+        edit(tmp, "services/ShellState.qml", "        function dictate(): void {", "        function zzDictate(): void {")
+        status, out = run()
+        assert status == 1 and "the hand-kept lines of assistant name dictate, which its IpcHandler does not have" in out, out
+        edit(tmp, "services/ShellState.qml", "        function zzDictate(): void {", "        function dictate(): void {")
+
+        # a brace in a string and in comments inside a handler: the
+        # functions after it are still read
+        edit(tmp, mimic, "            root.toggle();\n", "            console.log(\"open {\"); // {\n            root.toggle();\n")
+        edit(tmp, mimic, close, close[:-6] + "        /* { */\n        // a test after\n        function zzAfter(x: string): void {\n        }\n    }\n")
+        status, out = run("--write")
+        assert status == 0, out
+        text = read(tmp, page)
+        assert "    mimic toggle|open|close     A test: the mimic panel\n" in text, out
+        assert "    mimic zzAfter <x>           a test after\n" in text, out
+        # a signature over two lines, a dotted return type
+        edit(tmp, mimic, "        function zzAfter(x: string): void {\n", "        function zzAfter(x: string,\n                         y: string): Quickshell.Foo {\n")
+        status, out = run("--write")
+        assert status == 0 and "    mimic zzAfter <x> <y>       a test after\n" in read(tmp, page), out
+        # one it cannot read
+        edit(tmp, mimic, "        function zzAfter(x: string,\n", "        function zzAfter(x: string = f(1),\n")
+        status, out = run()
+        assert status == 1 and "an IpcHandler function whose signature this cannot read" in out, out
+        edit(tmp, mimic, "        function zzAfter(x: string = f(1),\n", "        function zzAfter(x: string,\n")
+        # a /* */ comment over a function
+        edit(tmp, mimic, "        // a test after\n", "        /* a test after */\n")
+        status, out = run()
+        assert status == 1 and "zzAfter has a /* */ comment over it" in out, out
+        # placeholders from the comment, one a list of words; a call of 27
+        # keeps its text on its line, one space after
+        edit(tmp, mimic, "        /* a test after */\n", "        // <aa|bb> <thing> a test after\n")
+        status, out = run("--write")
+        assert status == 0 and "    mimic zzAfter aa|bb <thing> a test after\n" in read(tmp, page), out
+        edit(tmp, mimic, "        // <aa|bb> <thing> a test after\n", "        // <aa|bb> a test after\n")
+        status, out = run()
+        assert status == 1 and "its comment starts with 1 placeholders for 2 parameters" in out, out
+        # a word too long to wrap, and a hand-written line too wide
+        edit(tmp, mimic, "        // <aa|bb> a test after\n", "        // a test after ~/" + "x" * 45 + "\n")
+        status, out = run()
+        assert status == 1 and "a line of mimic zzAfter is 79 wide, over 72" in out, out
+        edit(tmp, mimic, "        // a test after ~/" + "x" * 45 + "\n", "        // a test after\n")
+        edit(tmp, page, "    crit-shell passes anything else to Quickshell.", "    crit-shell passes anything else to Quickshell, every argument of it.")
+        status, out = run()
+        assert status == 1 and "over 72 (the man page adds 5): wrap it" in out, out
+        edit(tmp, page, "    crit-shell passes anything else to Quickshell, every argument of it.", "    crit-shell passes anything else to Quickshell.")
+        # a call in a QML comment that does not exist
+        edit(tmp, mimic, "            root.toggle();\n", "            root.toggle(); // as `crit-shell ipc call mimic zzGone`\n")
+        status, out = run("--write")
+        assert status == 1 and "services/Mimic.qml:" in out and "ipc call mimic zzGone: mimic has no function zzGone" in out, out

@@ -20,7 +20,12 @@ comments over their functions:
       IpcHandler is never read.
   R4  A line's call is made from the signature: the target, the names
       joined by "|", then " <param>" for each parameter. To change what a
-      placeholder reads, rename the parameter in the QML.
+      placeholder reads, rename the parameter in the QML, or start the
+      comment with one <...> for each parameter: "// <grid|list> its keys
+      as a grid or a list". One that holds a "|" lists the words to type
+      and is shown bare ("apps view grid|list"); another is shown as
+      written. A signature may run over more lines; one this cannot read,
+      or a /* */ comment over a function, fails.
   R5  services/ShellApps.qml makes one handler for each app's `ipc:`. The
       comment right over an entry's `ipc: "x"` line is the text of that
       handler's first function (toggle); its other functions follow R2.
@@ -30,7 +35,9 @@ comments over their functions:
       <target> show ..." reaches the function.
   R7  Each target is in one group of GROUPS below, in the page's order,
       unless it is in OFF_PAGE. A target in HAND_KEPT keeps the lines
-      written on the page by hand (see there).
+      written on the page by hand (see there): they must name every
+      function of its handler, and every call they show (and every
+      camelCase word on them) must be a function it has.
   R8  A target's lines come in its functions' source order.
 
 The made part of the page runs from the blank line that ends COMMANDS's
@@ -39,9 +46,12 @@ of the page, are written by hand. The page has no marker lines: `crit-shell
 help` prints the file as it is, and nix/package.nix turns its headings into
 the man page's.
 
-Every "ipc call <target> <function>" written in DOCS_REFS (on the page,
-outside the made part) must name a target and a function the QML has, and
-a function of R6 must be written with "ipc call --".
+Every line of the page, written by hand or made, is no wider than WIDTH.
+
+Every "ipc call <target> <function>" written in DOCS_REFS (on the page
+outside the made part, the manuals, the hypr/ files, and every QML file's
+comments and strings) must name a target and a function the QML has, and a
+function of R6 must be written with "ipc call --".
 
   check-ipc.py           exit 1 on a stale page or any problem
   check-ipc.py --write   write docs/crit-shell.txt first (only when there
@@ -70,11 +80,16 @@ HAND_KEPT = ("assistant", "assistant-window")
 # Quickshell's own `ipc` words
 RESERVED = ("show", "wait", "listen", "prop", "call")
 
-# a line: the call at INDENT, its text at COLUMN, no wider than WIDTH
-INDENT, COLUMN, WIDTH = 4, 32, 76
+# a line: the call at INDENT, its text at COLUMN, no wider than WIDTH.
+# The page is also crit-shell(1) (nix/package.nix), whose layout puts 5
+# more columns in front of every line with no reflow: 72 here is 77 there,
+# inside an 80-column terminal.
+INDENT, COLUMN, WIDTH = 4, 32, 72
 
 # files whose "ipc call x y" must name a real call; skipped when missing
-DOCS_REFS = ("docs/manual.md", "README.md", "docs/crit-shell.txt", "hypr/criticality.lua")
+# (and, with them, every .qml file of SOURCES and every file under hypr/)
+DOCS_REFS = ("docs/manual.md", "docs/config.md", "README.md", "docs/crit-shell.txt")
+REF_DIRS = ("hypr",)
 # the manual's "Adding an app" example
 EXAMPLE_TARGETS = {"logbook"}
 
@@ -95,7 +110,10 @@ GROUPS = [
 ]
 
 HEADING = re.compile(r"^[A-Z][A-Z ']*$")
-FUNCTION = re.compile(r"^\s*function (\w+)\(([^)]*)\)\s*(?::\s*[\w<>]+)?\s*\{")
+FUNCTION = re.compile(r"^\s*function\s+(\w+)\s*\(([^)]*)\)\s*(?::\s*[\w<>.]+)?\s*\{")
+FUNCTION_START = re.compile(r"^\s*function\b")
+# a comment's leading placeholders (R4)
+PLACEHOLDER = re.compile(r"^<([^<>]+)>\s*")
 TARGET = re.compile(r"^\s*target:\s*(.+?)\s*;?$")
 APP_IPC = re.compile(r'^\s*ipc:\s*"([^"]+)"')
 REF = re.compile(r"ipc call (-- )?([a-z][\w-]*) (\w+)")
@@ -124,6 +142,41 @@ def strip_comment(text):
             return text[:i].rstrip()
         i += 1
     return text
+
+
+def blank(text):
+    """text with every comment and the inside of every string turned to
+    spaces (newlines kept, the quotes left), so that what is left can be
+    counted for braces. A '' or "" string ends at the line's end."""
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                out[i] = " "
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            for k in range(i, end):
+                if text[k] != "\n":
+                    out[k] = " "
+            i = end
+            continue
+        if c in "\"'`":
+            i += 1
+            while i < n and text[i] != c and (c == "`" or text[i] != "\n"):
+                if text[i] == "\\" and i + 1 < n and text[i + 1] != "\n":
+                    out[i] = out[i + 1] = " "
+                    i += 2
+                    continue
+                if text[i] != "\n":
+                    out[i] = " "
+                i += 1
+        i += 1
+    return "".join(out)
 
 
 class Fn:
@@ -162,28 +215,46 @@ def read_handlers():
     out = []
     for path in qml_files():
         rel = str(path.relative_to(root))
-        raw = path.read_text().split("\n")
+        whole = path.read_text()
+        if "IpcHandler" not in whole:
+            continue
+        raw = whole.split("\n")
         code = [strip_comment(line) for line in raw]
+        # for braces and functions: no comments, no strings
+        bare = blank(whole).split("\n")
         i = 0
         while i < len(code):
-            m = re.search(r"\bIpcHandler\s*\{", code[i])
+            m = re.search(r"\bIpcHandler\s*\{", bare[i])
             if not m:
                 i += 1
                 continue
             start = i
-            depth = 1 + code[i][m.end():].count("{") - code[i][m.end():].count("}")
+            depth = 1 + bare[i][m.end():].count("{") - bare[i][m.end():].count("}")
             target, fns = None, []
             j = i + 1
             while j < len(code) and depth > 0:
-                if depth == 1:
-                    f = FUNCTION.match(code[j])
-                    if f:
+                if depth == 1 and FUNCTION_START.match(bare[j]):
+                    # (its signature, over as many lines as it takes)
+                    k = j
+                    while k < len(bare) - 1 and k < j + 10 and "{" not in bare[k]:
+                        k += 1
+                    signature = " ".join(line.strip() for line in bare[j:k + 1])
+                    f = FUNCTION.match(signature)
+                    above = raw[j - 1].strip() if j else ""
+                    if not f:
+                        problem(f"{rel}:{j + 1}: an IpcHandler function whose signature this cannot read: "
+                                "write it as function name(a: type, ...): type {")
+                    elif above.endswith("*/") or above.startswith("*") or above.startswith("/*"):
+                        problem(f"{rel}:{j + 1}: {f.group(1)} has a /* */ comment over it: write its line for "
+                                "docs/crit-shell.txt as // lines")
+                    else:
                         params = [p.split(":")[0].strip() for p in f.group(2).split(",") if p.strip()]
                         fns.append(Fn(f.group(1), params, comment_over(raw, j), rel, j + 1))
+                if depth == 1:
                     t = TARGET.match(code[j])
                     if t:
                         target = t.group(1)
-                depth += code[j].count("{") - code[j].count("}")
+                depth += bare[j].count("{") - bare[j].count("}")
                 j += 1
             i = j
             if target is None:
@@ -238,18 +309,45 @@ def entries(h):
     return out
 
 
+def placeholders(params, text, where):
+    """The placeholders of a call, and its text without the leading <...>
+    that give them (R4)."""
+    given = []
+    while True:
+        m = PLACEHOLDER.match(text)
+        if not m:
+            break
+        given.append(m.group(1))
+        text = text[m.end():]
+    if not given:
+        return [f"<{p}>" for p in params], text
+    if len(given) != len(params):
+        problem(f"{where}: its comment starts with {len(given)} placeholders for {len(params)} parameters "
+                f"({', '.join(params) or 'none'}): give one for each, or none")
+    if not text:
+        problem(f"{where}: its comment has placeholders and no text after them")
+    return [g if "|" in g else f"<{g}>" for g in given], text
+
+
 def entry_lines(target, names, params, text, where):
-    usage = f"{target} {'|'.join(names)}" + "".join(f" <{p}>" for p in params)
+    shown, text = placeholders(params, text, where)
+    usage = f"{target} {'|'.join(names)}" + "".join(f" {p}" for p in shown)
     if len(usage) > WIDTH - INDENT:
         problem(f"{where}: \"{usage}\" is longer than a line: give the functions comments of their own")
-    words = textwrap.wrap(text, WIDTH - COLUMN, break_long_words=False, break_on_hyphens=False)
+    words = textwrap.wrap(text, WIDTH - COLUMN, break_long_words=False, break_on_hyphens=False) or [""]
     pad = " " * INDENT
-    if len(usage) <= COLUMN - INDENT - 2:
+    # (at least one space between the call and its text)
+    if len(usage) < COLUMN - INDENT:
         lines = [pad + usage.ljust(COLUMN - INDENT) + words[0]]
         words = words[1:]
     else:
         lines = [pad + usage]
-    return lines + [" " * COLUMN + w for w in words]
+    lines += [" " * COLUMN + w for w in words]
+    for line in lines:
+        if len(line) > WIDTH:
+            problem(f"{where}: a line of {target} {names[0]} is {len(line)} wide, over {WIDTH}: \"{line.strip()}\" "
+                    "(a word too long to wrap): reword its comment")
+    return lines
 
 
 def region(lines):
@@ -334,6 +432,20 @@ def make_page(text, handlers):
                 if not kept:
                     problem(f"docs/crit-shell.txt: {t} is HAND_KEPT and has no lines on the page: write them there")
                 words = set(re.findall(r"[A-Za-z]\w*", "\n".join(kept)))
+                have = {fn.name for fn in h.fns}
+                for line in kept:
+                    if len(line) > WIDTH:
+                        problem(f"docs/crit-shell.txt: a hand-kept line of {t} is {len(line)} wide, over {WIDTH}: "
+                                f"\"{line.strip()}\"")
+                    # the calls it shows, and the camelCase words (askCode)
+                    named = []
+                    if not line.startswith(" " * (INDENT + 1)):
+                        named = re.match(r"[^ <]*", line[INDENT + len(t) + 1:]).group(0).split("|")
+                    named += re.findall(r"\b[a-z]+[A-Z]\w*", line)
+                    for name in named:
+                        if name and name not in have:
+                            problem(f"docs/crit-shell.txt: the hand-kept lines of {t} name {name}, which its "
+                                    f"IpcHandler does not have: \"{line.strip()}\"")
                 for fn in h.fns:
                     if kept and fn.name not in words:
                         problem(f"{fn.file}:{fn.line}: {t} {fn.name} is not on its hand-kept lines: write it in "
@@ -353,8 +465,13 @@ def make_page(text, handlers):
 def check_refs(handlers, page):
     """Every "ipc call <target> <function>" in DOCS_REFS names a real one."""
     fns = {h.target: {fn.name for fn in h.fns} for h in handlers}
-    for rel in DOCS_REFS:
-        path = root / rel
+    paths = [root / rel for rel in DOCS_REFS]
+    paths += list(qml_files())
+    for top in REF_DIRS:
+        if (root / top).is_dir():
+            paths += sorted(p for p in (root / top).rglob("*") if p.is_file())
+    for path in paths:
+        rel = str(path.relative_to(root))
         if not path.exists():
             continue
         lines = path.read_text().split("\n")
@@ -379,6 +496,17 @@ def check_refs(handlers, page):
                             f"write ipc call -- {target} {fn}")
 
 
+def check_width(page):
+    """The page's hand-written lines are no wider than WIDTH (the made
+    ones are checked as they are made)."""
+    lines = page.split("\n")
+    span = region(lines)
+    made = range(*span) if span else range(0)
+    for n, line in enumerate(lines):
+        if n not in made and len(line) > WIDTH:
+            problem(f"docs/crit-shell.txt:{n + 1}: {len(line)} wide, over {WIDTH} (the man page adds 5): wrap it")
+
+
 def main():
     handlers = read_handlers()
     text = PAGE.read_text()
@@ -395,6 +523,7 @@ def main():
         print(f"{PAGE.relative_to(root)} is not made from the QML's IpcHandlers: run tools/check-ipc.py --write")
         stale = 1
     check_refs(handlers, text)
+    check_width(text)
     for line in dict.fromkeys(problems):
         print(line)
     functions = sum(len(h.fns) for h in handlers)

@@ -1366,7 +1366,7 @@ Singleton {
             }
 
             // short status messages up out of the bottom frame edge, beside
-            // the bar (`crit-shell ipc call toast show ...` for your own)
+            // the bar (`crit-shell ipc call toast post ...` for your own)
             property JsonObject toasts: JsonObject {
                 // Show toasts. `false` turns them all off, the battery
                 // warnings' included.

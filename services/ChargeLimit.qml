@@ -184,7 +184,7 @@ done
             const v = root.kind === "conservation" ? "conservation " + (root.conserving ? "on" : "off") : "limit " + root.threshold + "%";
             return v + (root.writable ? "" : " (read-only: programs.criticality-shell.chargeLimit)");
         }
-        // Lenovo's conservation mode: on or off
+        // <on|off> Lenovo's conservation mode
         function conservation(state: string): string {
             if (root.kind !== "conservation")
                 return "no conservation mode here";
