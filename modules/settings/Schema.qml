@@ -997,7 +997,7 @@ QtObject {
                                     keyLabel: "Language",
                                     valueLabel: "Command"
                                 }),
-                                ck("editor.formatOnSave", "Format on save", "Format each file just before it is saved, with its server or formatter (the editor's ON SAVE key flips this too). A file that can't be formatted is saved as it is.")
+                                ck("editor.formatOnSave", "Format on save", "Format each file just before it is saved, with its server or formatter (Format on save in the editor's EDIT menu flips this too). A file that can't be formatted is saved as it is.")
                             ]
                         },
                         {
@@ -1030,7 +1030,7 @@ QtObject {
                             title: "Lock screen",
                             fields: [
                                 sw("lock.enabled", "Lock screen", "Off: no lock screen (locking is left to hyprlock, swaylock, ...)."),
-                                ck("lock.beforeSleep", "Lock before sleep", "Lock when logind says the machine is about to sleep. The shell takes no sleep delay, so pair it with hypridle's before_sleep_cmd."),
+                                ck("lock.beforeSleep", "Lock before sleep", "Lock when logind says the machine is about to sleep. The shell holds sleep back, for at most 2 s, until the doors have shut."),
                                 ck("lock.fingerprint", "Fingerprint", "Unlock with an enrolled finger too, when fprintd has one."),
                                 tx("lock.pamService", "PAM service", "Empty uses the bundled assets/pam.d/criticality; a name (login, swaylock, ...) one from /etc/pam.d.", "bundled"),
                                 tx("lock.fingerprintPamService", "Fingerprint PAM service", "Empty uses the bundled assets/pam.d/criticality-fingerprint; a name one from /etc/pam.d.", "bundled"),

@@ -12,10 +12,10 @@ import Quickshell.Io
 // This file is where a setting is made: the adapter below holds every key,
 // its type and its default, and the comment right over a key (no blank
 // line between) is its row in docs/config.md, in Markdown. A comment at the
-// end of a key's line is for readers of the code only. A group of keys with
-// a comment of its own and none on its keys is one row (bar.sideSizes).
-// tools/check-settings.py --write makes assets/shell.default.json, the
-// tables of docs/config.md and the defaults in docs/manual.md from it; the
+// end of a key's line is for readers of the code only. A group named in
+// FOLDED in tools/check-settings.py is one row, from its own comment
+// (bar.sideSizes). tools/check-settings.py --write makes
+// assets/shell.default.json and the tables of docs/config.md from it; the
 // settings window's field for the key goes in modules/settings/Schema.qml.
 Singleton {
     id: root
@@ -592,9 +592,9 @@ Singleton {
                     property bool submap: true
                     // Network connection.
                     property bool network: true
-                    // VPN lamp: shown while NetworkManager has a VPN profile;
-                    // lit while one is up, flashing red when one dropped. Hover
-                    // for the network panel.
+                    // The VPN on the network lamp: a padlocked link while one
+                    // is up (amber while it switches), flashing red when one
+                    // dropped. Hover for the network panel.
                     property bool vpn: true
                     // Bluetooth.
                     property bool bluetooth: true

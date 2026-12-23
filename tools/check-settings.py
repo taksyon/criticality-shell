@@ -11,9 +11,6 @@ line is for readers of the code only. From Config.qml come:
   docs/config.md              the tables between "<!-- keys ... -->" and
                               "<!-- /keys -->"; the prose round them is
                               written by hand
-  docs/manual.md              the keys and defaults of the shell.json under
-                              "<!-- defaults ... -->" (its comments are
-                              written by hand and kept)
 
 modules/settings/Schema.qml is the settings window's layout: a field for
 every key, with its control, label and help, and no default (the window
@@ -22,16 +19,17 @@ has one field of a kind that fits its type, and no field names a key that
 is not there.
 
   check-settings.py           exit 1 on anything stale or missing
-  check-settings.py --write   write the three files first, then check
+  check-settings.py --write   write the two files first, then check
 
 A table's marker names the section it lists, "<!-- keys bar.clock -->",
 and may name the keys it takes ("<!-- keys updates: collect purge -->";
 the section's own table then leaves them out) or the heading of its third
 column ("<!-- keys bar.status | What it shows -->"). A section's table
 lists its keys in Config.qml's order, a group of keys inside it as dotted
-names ("shapes.enabled"), unless the group has a table of its own; a group
-with a comment of its own and none on its keys is one row, its default an
-object (bar.sideSizes).
+names ("shapes.enabled"), unless the group has a table of its own. A group
+in FOLDED is one row, from its own comment, its default an object. A
+"| Key | Default |" table outside the marks fails, as it would be one no
+check keeps.
 """
 import json
 import re
@@ -43,7 +41,10 @@ CONFIG = root / "config/Config.qml"
 SCHEMA = root / "modules/settings/Schema.qml"
 DEFAULTS = root / "assets/shell.default.json"
 DOCS = root / "docs/config.md"
-MANUAL = root / "docs/manual.md"
+
+# groups that are one row in docs/config.md, from the group's own comment;
+# their keys have none
+FOLDED = {"bar.sideSizes"}
 
 problems = []
 
@@ -229,17 +230,32 @@ def code(text):
 
 
 def folded(node):
-    """A group shown as one row: it has a comment and its keys have none."""
-    return bool(node.doc) and not any(child.doc for child in node.children)
+    """A group shown as one row (FOLDED)."""
+    return node.path in FOLDED
+
+
+def cell(text):
+    """text for a table cell: a | not already escaped would end the cell,
+    even in a code span."""
+    return re.sub(r"(?<!\\)\|", r"\\|", text)
 
 
 def doc_tables(top, text):
     """docs/config.md with its tables made again from Config.qml."""
     lines = text.split("\n")
     marks = []
+    inside = None
     for i, line in enumerate(lines):
+        if line == END:
+            if inside is None:
+                problem(f"docs/config.md:{i + 1}: {END} with no <!-- keys ... --> mark before it")
+            inside = None
+        elif inside is None and re.match(r"\| *Key *\| *Default *\|", line):
+            problem(f"docs/config.md:{i + 1}: a table of keys outside the <!-- keys ... --> marks, "
+                    "which no check keeps: give it a mark or take it out")
         m = MARK.match(line)
         if m:
+            inside = i
             end = next((j for j in range(i + 1, len(lines)) if lines[j] == END or MARK.match(lines[j])), None)
             if end is None or lines[end] != END:
                 problem(f"docs/config.md:{i + 1}: {line} has no {END} after it")
@@ -286,12 +302,18 @@ def doc_tables(top, text):
             if not row.doc:
                 problem(f"config/Config.qml:{row.line}: {row.path} has no comment over it for docs/config.md")
             name = row.path[len(prefix) + 1:]
-            table.append(f"| `{name}` | {code(json.dumps(row.value(), ensure_ascii=False))} | {row.doc} |")
+            table.append(f"| `{name}` | {code(json.dumps(row.value(), ensure_ascii=False))} | {cell(row.doc)} |")
         # (a blank line ends the table before the mark: a line that is not
         # blank would be read as one more row)
         out += lines[at:start + 1] + table + [""]
         at = end
     out += lines[at:]
+    for path in sorted(FOLDED):
+        node = find(top, path)
+        if node is None or node.kind != "JsonObject":
+            problem(f"tools/check-settings.py: FOLDED names {path}, which is no group in config/Config.qml")
+        elif any(child.doc for child in node.children):
+            problem(f"config/Config.qml:{node.line}: {path} is one row (FOLDED), so its keys take no comment")
     for section in top.children:
         if not any(path == section.path or path.startswith(section.path + ".") for path in covered):
             problem(f"docs/config.md: no table for the section {section.path} (<!-- keys {section.path} -->)")
@@ -303,165 +325,6 @@ def doc_tables(top, text):
     return "\n".join(out)
 
 
-# ---- docs/manual.md: the shell.json at its defaults -----------------------------
-
-
-class Obj:
-    """An object of the manual's JSONC: members [(key, key at, value at,
-    value end, value)], and where its } is."""
-
-    def __init__(self):
-        self.members, self.close = [], 0
-
-    def py(self):
-        return {k: (v.py() if isinstance(v, Obj) else v) for k, _, _, _, v in self.members}
-
-
-class Jsonc:
-    def __init__(self, text):
-        self.text, self.i = text, 0
-
-    def space(self):
-        t = self.text
-        while self.i < len(t):
-            if t[self.i] in " \t\r\n,":
-                self.i += 1
-            elif t.startswith("//", self.i):
-                self.i = t.find("\n", self.i) if "\n" in t[self.i:] else len(t)
-            else:
-                return
-
-    def value(self):
-        self.space()
-        t, i = self.text, self.i
-        if t[i] == "{":
-            obj = Obj()
-            self.i += 1
-            while True:
-                self.space()
-                if t[self.i] == "}":
-                    obj.close = self.i
-                    self.i += 1
-                    return obj
-                key_at = self.i
-                key = self.value()
-                self.space()
-                assert t[self.i] == ":", f"':' expected at {self.i}"
-                self.i += 1
-                self.space()
-                at = self.i
-                v = self.value()
-                obj.members.append((key, key_at, at, self.i, v))
-        if t[i] == "[":
-            out = []
-            self.i += 1
-            while True:
-                self.space()
-                if t[self.i] == "]":
-                    self.i += 1
-                    return out
-                v = self.value()
-                out.append(v.py() if isinstance(v, Obj) else v)
-        if t[i] == '"':
-            m = re.compile(r'"(?:[^"\\]|\\.)*"').match(t, i)
-            self.i = m.end()
-            return json.loads(m.group(0))
-        m = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|true|false|null").match(t, i)
-        assert m, f"a value expected at {i}: {t[i:i + 20]!r}"
-        self.i = m.end()
-        return json.loads(m.group(0))
-
-
-def same(a, b):
-    """Equal, and of the same JSON type (1 is not true)."""
-    if isinstance(a, bool) or isinstance(b, bool):
-        return type(a) is type(b) and a == b
-    if isinstance(a, dict) and isinstance(b, dict):
-        return list(a) == list(b) and all(same(a[k], b[k]) for k in a)
-    if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return a == b
-    return type(a) is type(b) and a == b
-
-
-def jsonc_value(value, indent):
-    """A value as the manual writes it: objects over lines, the rest inline."""
-    if isinstance(value, dict) and value:
-        inner = indent + "  "
-        items = [f'{inner}"{k}": {jsonc_value(v, inner)}' for k, v in value.items()]
-        return "{\n" + ",\n".join(items) + "\n" + indent + "}"
-    return json.dumps(value, ensure_ascii=False)
-
-
-def manual_block(top, text):
-    """docs/manual.md with the keys and values of its defaults block made
-    from Config.qml, the comments and layout kept."""
-    m = re.search(r"^<!-- defaults[^\n]*-->\n```jsonc\n", text, re.M)
-    if not m:
-        problem("docs/manual.md: no <!-- defaults --> line over a ```jsonc block")
-        return text
-    start = m.end() - 1
-    end = text.index("\n```", start)
-    block = text[start:end + 1]
-    try:
-        tree = Jsonc(block).value()
-    except (AssertionError, IndexError, ValueError) as e:
-        problem(f"docs/manual.md: the defaults block is not JSONC: {e}")
-        return text
-    edits = []
-
-    def line_of(i):
-        return block.rfind("\n", 0, i) + 1, block.find("\n", i)
-
-    def sync(node, obj, path):
-        names = [c.name for c in node.children]
-        for key, *_ in obj.members:
-            if key not in names:
-                problem(f"docs/manual.md: the defaults block has {path}{key}, which is no setting: take it out")
-        have = {mem[0]: mem for mem in obj.members}
-        for n, child in enumerate(node.children):
-            mem = have.get(child.name)
-            if mem is not None:
-                _, _, at, stop, v = mem
-                if child.kind == "JsonObject" and isinstance(v, Obj):
-                    sync(child, v, path + child.name + ".")
-                elif not same(v.py() if isinstance(v, Obj) else v, child.value()):
-                    edits.append((at, stop, json.dumps(child.value(), ensure_ascii=False)))
-                continue
-            before = [have[c.name] for c in node.children[:n] if c.name in have]
-            if before:
-                prev = before[-1]
-                line_start, line_end = line_of(prev[3])
-                indent = re.match(r" *", block[line_start:]).group(0)
-                if obj.close < line_end or line_end < 0:
-                    # the object closes on this line: in it, after the key before
-                    edits.append((prev[3], prev[3], f", \"{child.name}\": {json.dumps(child.value(), ensure_ascii=False)}"))
-                    continue
-                # after the last member of this object on that line
-                last = [mem for mem in obj.members if line_start <= mem[3] <= line_end][-1]
-                text_ = f'"{child.name}": {jsonc_value(child.value(), indent)}'
-                if last is obj.members[-1]:
-                    edits.append((last[3], last[3], ","))
-                    edits.append((line_end, line_end, "\n" + indent + text_))
-                else:
-                    edits.append((line_end, line_end, "\n" + indent + text_ + ","))
-            elif obj.members:
-                first = obj.members[0]
-                line_start, _ = line_of(first[1])
-                indent = re.match(r" *", block[line_start:]).group(0)
-                edits.append((first[1], first[1], f'"{child.name}": {jsonc_value(child.value(), indent)},\n' + indent))
-            else:
-                line_start, _ = line_of(obj.close)
-                indent = re.match(r" *", block[line_start:]).group(0)
-                edits.append((obj.close, obj.close, f' "{child.name}": {json.dumps(child.value(), ensure_ascii=False)} '))
-
-    sync(top, tree, "")
-    for at, stop, new in sorted(edits, key=lambda e: (e[0], e[1]), reverse=True):
-        block = block[:at] + new + block[stop:]
-    return text[:start] + block + text[end + 1:]
-
-
 # ---- all of it -------------------------------------------------------------------
 
 
@@ -469,7 +332,6 @@ def made(top):
     return {
         DEFAULTS: defaults_text(top),
         DOCS: doc_tables(top, DOCS.read_text()),
-        MANUAL: manual_block(top, MANUAL.read_text()),
     }
 
 

@@ -1040,7 +1040,7 @@ def check_first_line_path_comments():
 
 # what tools/check-settings.py reads and writes, copied for a check to change
 ONE_SOURCE = ("tools/check-settings.py", "config/Config.qml", "modules/settings/Schema.qml",
-              "assets/shell.default.json", "docs/config.md", "docs/manual.md")
+              "assets/shell.default.json", "docs/config.md")
 
 
 def settings_tree(tmp):
@@ -1074,29 +1074,30 @@ def read(tmp, rel):
 @static
 def check_one_source_makes_the_rest():
     """A setting changed or added in config/Config.qml alone leaves
-    check-settings failing until --write, which makes the defaults file,
-    the docs' table and the manual's defaults from it; a field it lacks,
-    or one of the wrong kind, fails until Schema.qml is put right; and a
-    table row edited by hand is made again."""
+    check-settings failing until --write, which makes the defaults file
+    and the docs' table from it; a field it lacks, or one of the wrong
+    kind, fails until Schema.qml is put right; a table row edited by hand
+    is made again; and what would let a row slip past (a key or a folded
+    group's key with no comment, a table outside the marks, a | in a
+    comment) fails or is escaped."""
     with tempfile.TemporaryDirectory() as tmp:
         run = settings_tree(tmp)
         status, out = run()
         assert status == 0, "check-settings fails on the tree as it is:\n" + out
 
-        # a key's comment and default changed: three files stale
+        # a key's comment and default changed: both files stale
         edit(tmp, "config/Config.qml", "                property int toolsDwell: 180\n",
              "                property int toolsDwell: 240\n")
         edit(tmp, "config/Config.qml", "                // How long the pointer rests against an edge before",
              "                // A test: how long the pointer rests against an edge before")
         status, out = run()
         assert status == 1, out
-        for rel in ("assets/shell.default.json", "docs/config.md", "docs/manual.md"):
+        for rel in ("assets/shell.default.json", "docs/config.md"):
             assert rel + " is not made from config/Config.qml" in out, (rel, out)
         status, out = run("--write")
         assert status == 0, out
         assert json.loads(read(tmp, "assets/shell.default.json"))["border"]["toolsDwell"] == 240
         assert "| `toolsDwell` | `240` | A test: how long the pointer rests" in read(tmp, "docs/config.md")
-        assert '"toolsDwell": 240' in read(tmp, "docs/manual.md")
 
         # a new key: no field, then a field of the wrong kind, then the right one
         edit(tmp, "config/Config.qml", "                property bool brackets: true\n",
@@ -1115,7 +1116,6 @@ def check_one_source_makes_the_rest():
         assert status == 0, out
         assert json.loads(read(tmp, "assets/shell.default.json"))["border"]["zzNew"] == 3
         assert "| `zzNew` | `3` | A new setting of the test's. |" in read(tmp, "docs/config.md")
-        assert '"zzNew": 3' in read(tmp, "docs/manual.md")
         status, out = run()
         assert status == 0, out
 
@@ -1126,11 +1126,55 @@ def check_one_source_makes_the_rest():
         status, out = run("--write")
         assert status == 0 and "| `zzNew` | `3` | A new setting of the test's. |" in read(tmp, "docs/config.md"), out
 
+        # a | in a comment is escaped, so the row keeps its three cells
+        edit(tmp, "config/Config.qml", "                // A new setting of the test's.\n",
+             "                // A new setting of the test's, `a | b`.\n")
+        status, out = run("--write")
+        assert status == 0, out
+        assert "| `zzNew` | `3` | A new setting of the test's, `a \\| b`. |" in read(tmp, "docs/config.md"), out
+
         # a key with no comment, then a field and a default for no key
-        edit(tmp, "config/Config.qml", "                // A new setting of the test's.\n", "")
+        edit(tmp, "config/Config.qml", "                // A new setting of the test's, `a | b`.\n", "")
         status, out = run()
         assert status == 1 and "border.zzNew has no comment over it" in out, out
         edit(tmp, "config/Config.qml", "                property int zzNew: 3\n", "")
         status, out = run()
         assert status == 1 and "no such setting in config/Config.qml: border.zzNew" in out, out
-        assert "the defaults block has border.zzNew, which is no setting" in out, out
+        edit(tmp, "modules/settings/Schema.qml", 'sp("border.zzNew", "New", "A test.", 0, 9),\n                                ', "")
+        status, out = run("--write")
+        assert status == 0, out
+        assert "zzNew" not in read(tmp, "docs/config.md") + read(tmp, "assets/shell.default.json")
+
+        # a new group with a comment of its own and none on its keys is no
+        # row: its keys still want theirs (only FOLDED groups are one row)
+        edit(tmp, "config/Config.qml", "                property bool brackets: true\n",
+             "                property bool brackets: true\n"
+             "                // A group of the test's.\n"
+             "                property JsonObject zzGroup: JsonObject {\n"
+             "                    property bool one: true\n"
+             "                }\n")
+        edit(tmp, "modules/settings/Schema.qml", 'ck("border.brackets", ',
+             'ck("border.zzGroup.one", "One", "A test."),\n                                ck("border.brackets", ')
+        status, out = run()
+        assert status == 1 and "border.zzGroup.one has no comment over it" in out, out
+        edit(tmp, "config/Config.qml", "                    property bool one: true\n",
+             "                    // One of the test's.\n"
+             "                    property bool one: true\n")
+        status, out = run("--write")
+        assert status == 0, out
+        assert "| `zzGroup.one` | `true` | One of the test's. |" in read(tmp, "docs/config.md"), out
+        # and a folded group's keys take none
+        edit(tmp, "config/Config.qml", "                    property int left: 0\n",
+             "                    // A test.\n"
+             "                    property int left: 0\n")
+        status, out = run()
+        assert status == 1 and "bar.sideSizes is one row (FOLDED), so its keys take no comment" in out, out
+        edit(tmp, "config/Config.qml", "                    // A test.\n                    property int left: 0\n",
+             "                    property int left: 0\n")
+
+        # a mark taken away leaves its table outside the marks: that fails
+        edit(tmp, "docs/config.md", "<!-- keys bar.tray -->\n", "")
+        status, out = run("--write")
+        assert status == 1, out
+        assert "a table of keys outside the <!-- keys ... --> marks" in out, out
+        assert "<!-- /keys --> with no <!-- keys ... --> mark before it" in out, out

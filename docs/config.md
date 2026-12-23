@@ -272,7 +272,7 @@ Each key turns one status lamp on or off.
 | `kbLayout` | `false` | The keyboard layout. |
 | `submap` | `true` | Lit with the name of Hyprland's submap (its first four letters) while one is in force: a key layer you have locked on in your Hyprland config. Dark and out of the way otherwise. Click lets go of the submap. |
 | `network` | `true` | Network connection. |
-| `vpn` | `true` | VPN lamp: shown while NetworkManager has a VPN profile; lit while one is up, flashing red when one dropped. Hover for the network panel. |
+| `vpn` | `true` | The VPN on the network lamp: a padlocked link while one is up (amber while it switches), flashing red when one dropped. Hover for the network panel. |
 | `bluetooth` | `true` | Bluetooth. |
 | `battery` | `true` | The battery, drawn as a control rod. It is hidden on machines without a battery. |
 | `notifications` | `true` | Notifications: lit while some wait unread, flashing red for a critical one. Hover for the latest seven and a CLEAR ALL key, click for the event log, right-click to silence popups. Hidden when `notifications.enabled` is `false`. |
