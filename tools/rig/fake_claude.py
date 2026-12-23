@@ -17,6 +17,18 @@ What it answers depends on how the prompt starts:
                seconds on ("agents 8 ..." eight) the agent is done and its
                report is a turn of the CLI's own (its stdin has to be open
                till then)
+    workflow ... a workflow is set going in the background (the Workflow
+               tool, a local_workflow task) and the turn ends: three phases,
+               two agents in the first two and one in the last, its progress
+               said as the CLI 2.1.347 says it (task_progress with the whole
+               workflow_progress list each time, an agent's phase only once
+               the script reaches it, one message with no more than
+               workflow_agent_tool_calls) over twelve seconds ("workflow 20
+               ..." twenty), then task_updated, task_notification and its
+               report as a turn of the CLI's own. "workflow 12 bare ..."
+               declares no phases; "... fail ..." ends it failed after the
+               second phase; "... quit ..." leaves half way, with no word
+               on the workflow (its stdin shut under it does the same)
     chain ...  a two-second reply ("chain 8 ..." eight); then every message that was written to
                its stdin meanwhile is taken up as the real CLI does (said
                back with isReplay, then answered), until stdin is shut
@@ -81,6 +93,109 @@ def number(text, default):
     the default."""
     words = text.split()
     return int(words[1]) if len(words) > 1 and words[1].isdigit() else default
+
+
+def workflow(text, eof):
+    """The `workflow` turn: a workflow in the background, its progress as
+    the real CLI sends it (captured from 2.1.347), then its report. False
+    when the CLI would have left before the end."""
+    words = text.split()
+    total = number(text, 12)
+    bare = "bare" in words
+    fails = "fail" in words
+    quits = "quit" in words
+    began = time.time()
+    ms = lambda: int(time.time() * 1000)
+    task = {"task_id": "w1", "run_id": "w1-run", "tool_use_id": "workflow-1"}
+    titles = [] if bare else ["look", "build", "check"]
+    # the script's agents, in the order it calls them: (phase, label)
+    plan = [(1, "look:a"), (1, "look:b"), (2, "build:a"), (2, "build:b"), (3, "check")]
+    called = []
+
+    def snapshot():
+        items = [{"type": "workflow_phase", "index": i + 1, "title": t} for i, t in enumerate(titles)]
+        return items + [dict(a) for a in called]
+
+    def usage():
+        return {"total_tokens": sum(a.get("tokens", 0) for a in called), "tool_uses": sum(a.get("toolCalls", 0) for a in called),
+                "duration_ms": ms() - int(began * 1000)}
+
+    def progress(about, **extra):
+        message = {"type": "system", "subtype": "task_progress", **task, "description": "%s: %s" % (about.get("phaseTitle", "workflow"), about["label"]),
+                   "usage": usage(), "last_tool_name": about["label"], "summary": "Look, build, check"}
+        message.update(extra or {"workflow_progress": snapshot()})
+        out(message)
+
+    def call(n, started=True):
+        phase, label = plan[n]
+        a = {"type": "workflow_agent", "index": n + 1, "label": label, "model": "claude-haiku-5-5", "state": "start",
+             "queuedAt": ms(), "promptPreview": "Do the part called " + label, "lastProgressAt": ms()}
+        if not bare:
+            a.update({"phaseIndex": phase, "phaseTitle": titles[phase - 1]})
+        called.append(a)
+        if started:
+            start(n)
+        return a
+
+    def start(n):
+        called[n].update({"agentId": "a%d" % (n + 1), "startedAt": ms(), "attempt": 1, "promptFramed": True, "lastProgressAt": ms()})
+
+    def finish(n, state="done"):
+        a = called[n]
+        a.update({"state": state, "tokens": 10000 + n, "toolCalls": 2, "durationMs": ms() - a["startedAt"], "resultPreview": "ok", "lastProgressAt": ms()})
+        progress(a)
+
+    def at(units):
+        """Sleep until that tenth of the run; False if stdin was shut."""
+        time.sleep(max(0, began + total * units / 10 - time.time()))
+        return not eof.is_set()
+
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "workflow-1", "name": "Workflow",
+                                                       "input": {"script": "export const meta = {name: 'look-build-check', phases: [...]}"}}]}})
+    out({"type": "system", "subtype": "background_tasks_changed", "tasks": [{"task_id": "w1", "run_id": "w1-run", "task_type": "local_workflow",
+                                                                             "description": "Look, build, check", "start_time": ms()}]})
+    out({"type": "system", "subtype": "task_started", **task, "description": "Look, build, check", "task_type": "local_workflow",
+         "workflow_name": "look-build-check", "prompt": "export const meta = ..."})
+    out({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "workflow-1",
+                                                                  "content": "Workflow launched in background. Task ID: w1"}]}})
+    say("A workflow is on it.")
+    result()
+    # (the second agent waits its turn a moment: listed, not started)
+    if not at(0.1):
+        return False
+    call(0)
+    progress(call(1, started=False))
+    if not at(0.5):
+        return False
+    start(1)
+    progress(called[1])
+    if not at(1):
+        return False
+    progress(called[0], workflow_agent_tool_calls=[{"index": 1, "toolCalls": 2}])
+    for units, step in ((2, lambda: finish(0)), (3, lambda: finish(1)), (3.1, lambda: (call(2), progress(call(3)))), (5, lambda: finish(2))):
+        if not at(units):
+            return False
+        step()
+    if quits:
+        sys.stderr.write("leaving half way through the workflow\n")
+        return False
+    if not at(6):
+        return False
+    finish(3, "error" if fails else "done")
+    end = "failed" if fails else "completed"
+    if not fails:
+        for units, step in ((6.1, lambda: progress(call(4))), (9, lambda: finish(4))):
+            if not at(units):
+                return False
+            step()
+    out({"type": "system", "subtype": "task_updated", "task_id": "w1", "run_id": "w1-run", "patch": {"status": end, "end_time": ms()}})
+    out({"type": "system", "subtype": "task_notification", **task, "status": end, "summary": 'Dynamic workflow "Look, build, check" ' + end,
+         "usage": usage(), "workflow_progress": snapshot(), "workflow_progress_omitted": 0})
+    out({"type": "system", "subtype": "background_tasks_changed", "tasks": []})
+    out({"type": "system", "subtype": "init", "session_id": "s-1"})
+    say("The workflow reports: " + ("one part failed." if fails else "all five parts done."))
+    result()
+    return True
 
 
 def result(error=False):
@@ -168,6 +283,10 @@ def main():
         out({"type": "system", "subtype": "init", "session_id": "s-1"})
         say("The agent reports: all is well.")
         result()
+    elif text.startswith("workflow"):
+        if not workflow(text, eof):
+            # (as the real CLI would: gone, with no word on the workflow)
+            return 3
     elif text.startswith("chain"):
         time.sleep(number(text, 2))
         say("Chain reply to: " + text)
