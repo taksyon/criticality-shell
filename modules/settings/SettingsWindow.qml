@@ -604,7 +604,7 @@ FloatingWindow {
 
                     // too narrow for the title and the page tabs side by
                     // side: the tabs go on a row of their own under it
-                    readonly property bool stacked: pages.visible && headline.x + headline.implicitWidth + Tokens.t(12) + pages.width + Tokens.t(16) > width
+                    readonly property bool stacked: pages.visible && headline.x + headline.implicitWidth + Tokens.t(12) + pages.natural + Tokens.t(16) > width
 
                     y: banner.height
                     width: parent.width
@@ -641,9 +641,15 @@ FloatingWindow {
                         // (stacked, under the title's left edge)
                         x: heading.stacked ? Tokens.t(8) : parent.width - width - Tokens.t(16)
                         anchors.bottom: parent.bottom
-                        // (worked out from the titles: the template's own
-                        // content width follows the width the bar is given)
-                        width: desk.all ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.t(14) * 2 + 2, 0)
+                        // all the tabs side by side (worked out from the
+                        // titles: the template's own content width follows
+                        // the width the bar is given)
+                        readonly property real natural: desk.all ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.t(14) * 2 + 2, 0)
+
+                        // on a row of their own, as wide as the row: more
+                        // tabs than fit scroll sideways (the bar's list
+                        // clips, and brings the lit tab into view)
+                        width: heading.stacked ? Math.min(natural, heading.width - x - Tokens.t(16)) : natural
 
                         FontMetrics {
                             id: tabFace

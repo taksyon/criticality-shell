@@ -3417,7 +3417,10 @@ it is centred there; on the same screen it keeps where you left it.
 
 - A **tab down the left** to each part of the shell, with a count of what is
   off its default there; a part with a lot to it has pages, on tabs across
-  the top. The last tab is **every setting in one table**: click a header to
+  the top (beside its name, or on a row of their own under it when the
+  window is narrow; a row with more than fits scrolls sideways: two
+  fingers, the mouse wheel a tab at a time, or a click on a tab half in
+  view). The last tab is **every setting in one table**: click a header to
   sort by it, double-click a row to go to its control.
 - The other settings windows are tabs here too, whole: **Network**,
   **Bluetooth**, the displays' **Arrangement** (the first page of Screens)

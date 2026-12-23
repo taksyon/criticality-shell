@@ -34,6 +34,7 @@ T.TabBar {
 
         Coast {
             target: list
+            mouseWheel: root.vertical ? null : list.wheelAcross
         }
 
         // Tabs come in one at a time as the window builds (a Repeater's
@@ -45,6 +46,21 @@ T.TabBar {
             positionViewAtBeginning();
             if (currentIndex >= 0)
                 positionViewAtIndex(currentIndex, ListView.Contain);
+        }
+
+        // A row with more tabs than it has room for scrolls sideways: the
+        // fingers through Coast, and a mouse wheel (up and down) a tab a
+        // notch, down for the tabs further right.
+        property real owed: 0
+        function wheelAcross(w: var): bool {
+            if (contentWidth <= width + 0.5 || Math.abs(w.angleDelta.x) > Math.abs(w.angleDelta.y))
+                return false;
+            const n = Scroll.notches(list, w, true);
+            if (n !== 0) {
+                const first = Math.max(0, indexAt(contentX + 1, height / 2));
+                positionViewAtIndex(Math.max(0, Math.min(count - 1, first - n)), ListView.Beginning);
+            }
+            return true;
         }
 
         model: root.contentModel

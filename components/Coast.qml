@@ -36,6 +36,13 @@ MouseArea {
     }
     readonly property real gain: Scroll.gain(inWindow)
 
+    // A view that does something of its own with a mouse wheel (a row of
+    // tabs that steps sideways, say): a function given each notch's
+    // WheelEvent, true when it took it. Left null, a mouse wheel goes on
+    // to the views as before. (The view itself takes a wheel it can't
+    // use and does nothing with it: a handler behind it never hears one.)
+    property var mouseWheel: null
+
     // this gesture: undecided, ours, or passed on; and the view it moves
     property int owns: 0 // 0 undecided, 1 ours, -1 not ours, 2 held at an end
     property Flickable active: null
@@ -190,9 +197,10 @@ MouseArea {
         case Qt.ScrollUpdate:
             break;
         default:
-            // a mouse wheel: the views' own scrolling
+            // a mouse wheel: the views' own scrolling, unless this view
+            // has a way of its own with it
             stop();
-            w.accepted = false;
+            w.accepted = !!root.mouseWheel && root.mouseWheel(w) === true;
             return;
         }
         // (angleDelta is twelve to the pixel, and keeps the fraction that
