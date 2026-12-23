@@ -21,7 +21,8 @@ import qs.components
 // The file manager docks one too (modules/files/FilesTerminal): fill sizes
 // the screen from the room it is given instead of terminal.columns/rows,
 // and directory is where the shell starts. The update panel runs a rebuild
-// in one (program and arguments).
+// in one (program and arguments). The screen is in the panel font when
+// that is monospaced, else in the system's monospace (`face`).
 Item {
     id: root
 
@@ -44,6 +45,17 @@ Item {
     readonly property int columns: fill ? Math.max(20, Math.floor((width - glass.padX * 2) / term.cellSize.width)) : Math.max(20, Math.min(300, Config.terminal.columns))
     readonly property int rows: fill ? Math.max(2, Math.floor(roomRows)) : Math.max(4, Math.min(Config.terminal.rows, Math.floor(roomRows)))
     readonly property alias running: term.running
+    // The screen's face: the panel font (appearance.font) when its letters
+    // are all one width, else the system's monospace. A grid of cells
+    // needs one, and the panel font may be a sans (an "i" then takes the
+    // room of a "W" and the words come apart).
+    // (advanceWidth() is a call, not a property: the font is read for the
+    // binding to follow it)
+    readonly property bool panelFaceFixed: {
+        panelFace.font;
+        return Math.abs(panelFace.advanceWidth("i") - panelFace.advanceWidth("W")) < 0.5 && Math.abs(panelFace.advanceWidth(".") - panelFace.advanceWidth("M")) < 0.5;
+    }
+    readonly property string face: panelFaceFixed ? Tokens.font.mono : "monospace"
     // the keyboard is with the screen
     readonly property bool hasKeys: term.activeFocus
 
@@ -123,6 +135,13 @@ Item {
         }
     }
 
+    FontMetrics {
+        id: panelFace
+
+        font.family: Tokens.font.mono
+        font.pixelSize: 20
+    }
+
     Display {
         id: glass
 
@@ -137,7 +156,7 @@ Item {
 
             width: Math.ceil(cellSize.width * root.columns)
             height: cellSize.height * root.rows
-            font.family: Tokens.font.mono
+            font.family: root.face
             font.pixelSize: Math.max(6, Math.round(Config.terminal.fontSize * Tokens.font.scale))
             program: root.program
             arguments: root.arguments

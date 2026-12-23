@@ -1362,7 +1362,9 @@ Shift+PageUp/PageDown). Drag to select, or double click a word: that is the
 primary selection, for a middle click or Shift+Insert. Ctrl+Shift+C copies it
 to the clipboard and Ctrl+Shift+V pastes (through `wl-copy` / `wl-paste`).
 Hold Shift to select in a program that takes the mouse. It draws in the
-scheme's display colours and `appearance.font`; it has no ligatures, images
+scheme's display colours and `appearance.font` when that is monospaced (a
+sans panel font would pull its grid apart, so then it takes the system's
+`monospace`, as fontconfig names it); it has no ligatures, images
 or input method, so it's for the quick command, not a replacement for your
 terminal.
 
