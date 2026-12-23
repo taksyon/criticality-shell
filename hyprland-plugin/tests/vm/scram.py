@@ -28,14 +28,17 @@
 # shot caught is NOT TESTED. The time of a shot is known to about 0.2 s (a
 # lua() call); the checks allow for it.
 #
+# col.backdrop is magenta in every case (backdrop_alpha is never set: its
+# default), so no px may go toward magenta (10.<case>.magenta).
 # Cases (10.<case>.*): close() of an opaque window (hl.plugin.scram.close),
 # of a translucent one, with the caption on (the plate only in its own
-# rectangle and time), the default knobs with col.backdrop magenta (no px
-# toward magenta), Hyprland's own close (hl.dsp.window.close), the client
+# rectangle and time), the default knobs (the look as shipped), Hyprland's own close (hl.dsp.window.close), the client
 # killed (kill -9), an app that exits by itself, and an app that does not
 # close (stopped, so the hold runs out): it must look as it did before.
 # After each: nothing drawn any more, no error line of the plugin's,
-# Hyprland alive, the window gone and the screen B0.
+# Hyprland alive, the window gone and the screen B0. Each case starts from
+# a screen drawn afresh, so what one leaves is its own. First, a control:
+# Hyprland's own close with the effect off, and what it leaves (a NOTE).
 import numpy as np
 
 SCRAM_WS = "7"
@@ -75,7 +78,7 @@ def sc_set(**kw):
 def sc_calm(**kw):
     # the exact cases: the picture only folds, long and slow
     d = dict(duration=5000, fade=2000, hold=1000, close_at=1.0, intensity=0.0, static=0.0, split=0.0, shear=0.0, collapse=1.0,
-             collapse_at=SC["def"]["collapse_at"], caption="")
+             collapse_at=SC["def"]["collapse_at"], caption="", col_backdrop="rgb(ff00ff)")
     d.update(kw)
     return sc_set(**d)
 
@@ -207,9 +210,9 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
         ph = pix.scram_phase(fr, dh, ww)
         seq.append((nm, ph, None if lo is None else round(lo / D, 3), None if hi is None else round(hi / D, 3)))
         res["outside"].append((nm, fr["outside"] == 0, f"{fr['outside']} px outside the window as drawn differ from B0"))
-        if probe:
-            m = pix.backdrop_px(img, b0, reg, ref2=w0)
-            res["magenta"].append((nm, m["magenta"] == 0, f"{m['magenta']} px toward col.backdrop (magenta) {m['examples'][:3]}"))
+        # col.backdrop is magenta in every case
+        m = pix.backdrop_px(img, b0, reg, ref2=w0)
+        res["magenta"].append((nm, m["magenta"] == 0, f"{m['magenta']} px toward col.backdrop (magenta) {m['examples'][:3]}"))
         if hi is not None and hi / D < ca - 0.01 and exact:
             if plate and lo / D > cap_at + 0.01:
                 p = pix.plate_of(img, w0, reg, win)
@@ -382,6 +385,27 @@ def sc_refuse():
     sc_end(tag, addr, b0, m0)
 
 
+def sc_control():
+    # Hyprland's own close, the effect off: what it leaves by itself (a NOTE,
+    # not the plugin's doing either way; with the effect on, nothing may be
+    # left whatever this says)
+    tag = "control-plain"
+    log(f"10.{tag}")
+    m0 = hlog_lines()
+    sc_set(enabled=0)
+    addr, b0, w0 = sc_open(tag)
+    dsp(f'hl.dsp.window.close({{ window = "address:{addr}" }})')
+    frames = sc_shots(tag, 1.5)
+    time.sleep(1.0)
+    park()
+    img = shot(f"10-{tag}-after")
+    r = pix.same_as(img, b0, (0, 0, img.size[0], img.size[1]))
+    gone = client(addr) is None
+    errs = plugin_errs(m0)
+    sc_set(enabled=1)
+    rec(f"10.{tag}", "NOTE", f"crit_scram enabled 0, hl.dsp.window.close: the window gone {gone}; {len(frames)} shots; after: {r['n']} px differ from B0 in {r['box']} {r['examples'][:3]}; plugin ERR lines {errs[:3]}")
+
+
 def sec_scram():
     log("section 10: the SCRAM close is seamless (no box, no backdrop, no border or shadow round or behind the closing window; nothing left)")
     SC.clear()
@@ -402,6 +426,12 @@ def sec_scram():
     base = [frames_in(1.0)[0] for _ in range(3)]
     SC["idle"] = max(base) + 2
     B0 = shot("10-B0")
+    try:
+        sc_control()
+    except Exception as e:
+        print(tb())
+        rec("10.control-plain.exception", False, f"{e!r}")
+        ensure_up("10.control-plain")
     cases = (
         ("close-opaque", "close", "", {}),
         ("close-translucent", "close", "-o colors-dark.alpha=0.5", {}),
