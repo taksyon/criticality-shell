@@ -182,8 +182,10 @@ printf '%s' "$out"`
     property bool soundTrimOpen: false
     property string soundTrimFile: ""
     readonly property bool soundTrimBusy: soundCutter.running
-    // the deck on show, while there is one (for the rig to read)
-    property var soundDeck: null
+    // the window's keys and what they hold, its list (`fileList`) and its
+    // deck (`fileDeck`, null while there is no file), while it is out
+    // (for the rig to read)
+    property var soundPane: null
     // what the sound trimmer lists and opens: the ends of the names, and
     // where it looks for them (as MediaPicker takes them)
     readonly property var soundKinds: ["wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "aif", "aiff", "wv", "mka"]

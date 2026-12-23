@@ -171,7 +171,7 @@ def _errors(rig, mark, bug=None):
 
 def _instruments(rig):
     """The tool rack's state (Instruments, a singleton of modules/tools)."""
-    return rig.probe("({lens: Instruments.lens, archive: Instruments.archiveOpen, trim: Instruments.trimOpen, qr: Instruments.qrMode, hash: Instruments.hashOpen, scratch: Instruments.scratchOpen, regex: Instruments.regexOpen})")
+    return rig.probe("({lens: Instruments.lens, archive: Instruments.archiveOpen, trim: Instruments.trimOpen, soundtrim: Instruments.soundTrimOpen, qr: Instruments.qrMode, hash: Instruments.hashOpen, scratch: Instruments.scratchOpen, regex: Instruments.regexOpen})")
 
 
 def _named(name, doc, fn, bug=None):
@@ -427,6 +427,7 @@ _escape_leaves("regex", "Regex", "Instruments.regexOpen", ("instruments", "regex
 _escape_leaves("archive", "Capture archive", "Instruments.archiveOpen", ("instruments", "archive"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
 # (the trimmer with no file: its line to type a path in has the keys)
 _escape_leaves("trim", "Trim video", "Instruments.trimOpen", ("instruments", "trim"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+_escape_leaves("soundtrim", "Trim sound", "Instruments.soundTrimOpen", ("instruments", "soundtrim"), ("instruments", "close"))
 # (the reader's window, with nothing read: no clipboard or qrencode wanted)
 _escape_leaves("qr", "QR code", "Instruments.qrMode !== ''", "Instruments.qrMode = 'read'", ("instruments", "close"), bug=BUG_PANEL_LOOP)
 
@@ -498,7 +499,9 @@ _window("preview", "Exposure", None, _a_picture, ("screenshot", "close"), after=
 
 # the tool rack's windows. `instruments trimfile` opens the trimmer (the
 # file need not be there: the window says so); `instruments trim` toggles.
+# The sound trimmer the same.
 _window("trim", "Trim video", None, ("instruments", "trimfile", "/nonexistent/rig.mp4"), ("instruments", "close"), ("instruments", "trim"), bug=BUG_PANEL_LOOP)
+_window("soundtrim", "Trim sound", "Instruments.soundTrimOpen", ("instruments", "soundtrimfile", "/nonexistent/rig.wav"), ("instruments", "close"), ("instruments", "soundtrim"))
 
 
 @known_bug(BUG_PANEL_LOOP[1])

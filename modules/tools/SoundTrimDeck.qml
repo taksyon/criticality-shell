@@ -183,9 +183,6 @@ Item {
         outAt = 0;
         look();
     }
-    Component.onCompleted: Instruments.soundDeck = root
-    Component.onDestruction: if (Instruments.soundDeck === root)
-        Instruments.soundDeck = null
 
     Connections {
         target: Instruments

@@ -38,11 +38,20 @@ AppWindow {
         else
             picker.reload();
     }
-    Component.onCompleted: if (!file)
-        picker.reload()
+    Component.onCompleted: {
+        Instruments.soundPane = keys;
+        if (!file)
+            picker.reload();
+    }
+    Component.onDestruction: if (Instruments.soundPane === keys)
+        Instruments.soundPane = null
 
     Item {
         id: keys
+
+        // (for the rig)
+        readonly property MediaPicker fileList: picker
+        readonly property Item fileDeck: deck.item
 
         anchors.fill: parent
         focus: true
