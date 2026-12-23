@@ -24,17 +24,11 @@ import qs.modules.settings
 // episode, trip to RESET), where it can be copied. Type to filter.
 //
 //   criticality-shell ipc call alarm-history toggle | open | close
-FloatingWindow {
+AppWindow {
     id: win
 
-    title: "Alarm history"
-    color: Colours.base
-    readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
-    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.t(2160)) * share))
-    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.t(1480)) * share))
+    app: "alarms"
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(460))
-
-    onClosed: ShellState.alarmHistoryOpen = false
 
     // 0 the alarms, 1 the journal, 2 the shell's log
     property int book: 0

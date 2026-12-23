@@ -32,16 +32,13 @@ import "Editor.js" as Editor
 // key opens the shelf: the sheet kept under a name as a file in the Graphs
 // folder of the documents (and opened from there again), the paper as a
 // picture beside it.
-FloatingWindow {
+AppWindow {
     id: win
 
-    title: "Graphing calculator"
-    color: Colours.base
-    implicitWidth: Math.min(Tokens.t(1180), Math.round((screen?.width ?? 1600) * 0.9))
-    implicitHeight: Math.min(Tokens.t(740), Math.round((screen?.height ?? 1000) * 0.85))
+    app: "grapher"
+    firstWidth: Math.min(Tokens.t(1180), Math.round((screen?.width ?? 1600) * 0.9))
+    firstHeight: Math.min(Tokens.t(740), Math.round((screen?.height ?? 1000) * 0.85))
     minimumSize: Qt.size(Tokens.t(640), Tokens.t(380))
-
-    onClosed: ShellState.grapherOpen = false
 
     readonly property var palette: [Colours.displayAccent, Colours.displayCoolant, Colours.displayHazard, Colours.displayUranium, Colours.displayIon, Colours.displayBlue, Colours.displayPeach, Colours.displaySky]
     // the face the mathematics is set in: STIX Two Math where the shell

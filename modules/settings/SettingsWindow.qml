@@ -19,20 +19,11 @@ import qs.components
 //   criticality-shell ipc call settings toggle | open [section] | close
 //
 // What it shows comes from Schema.qml; the file is Store.qml's.
-FloatingWindow {
+AppWindow {
     id: win
 
-    // (the shell finds it among Hyprland's windows by this, to bring it to
-    // you when it is asked for from another workspace)
-    title: ShellState.settingsTitle
-    color: Colours.base
-    // opens at settings.size of the screen's area, in the screen's shape
-    readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
-    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.t(2160)) * share))
-    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.t(1480)) * share))
+    app: "settings"
     minimumSize: Qt.size(Tokens.t(720), Tokens.t(460))
-
-    onClosed: ShellState.settingsOpen = false
 
     Schema {
         id: plan
