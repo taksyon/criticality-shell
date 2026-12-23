@@ -47,6 +47,16 @@ Singleton {
 
     onWindowOpenChanged: if (!windowOpen)
         asked = ""
+    // turned off while it is open, it is shut (and stays shut when the
+    // calendar is turned on again)
+    Connections {
+        target: Config.calendar
+
+        function onEnabledChanged(): void {
+            if (!Config.calendar.enabled)
+                root.windowOpen = false;
+        }
+    }
 
     // Open the window (or bring it to you), on a day "2026-12-18" if one
     // is given. Nothing while the calendar is turned off.

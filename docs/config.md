@@ -751,7 +751,7 @@ reminders. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`.
 
 | Key | Default | What it does |
 |---|---|---|
-| `enabled` | `true` | `false` leaves it out: no key on the month panels, the rack or the launcher, the shortcut and IPC do nothing, and no reminders. |
+| `enabled` | `true` | `false` leaves it out: its window shuts, no key on the month panels, the rack or the launcher, the shortcut and IPC do nothing, and no reminders. |
 | `size` | `0.5` | The share of the screen's area its window opens at, 0.2 to 0.9, in the screen's shape. Once you resize the window it opens at your size. |
 | `reminders` | `true` | Send a notification when an entry's reminder falls due. `false` keeps the entries and says nothing. |
 | `subscriptions` | `[]` | Read-only calendars shown beside your entries: `{ "name", "url", "colour" }` each. The `url` is a feed's (`webcal://` is read as `https://`; CalDAV through its ICS export URL) or an `.ics` file's path (`~` is home), read again at every refresh. The calendar's import key (`I`) adds and drops them. Times are converted to local time. Fetched with curl and cached in `$XDG_CACHE_HOME/criticality/calendar`. They never remind and can't be edited. |

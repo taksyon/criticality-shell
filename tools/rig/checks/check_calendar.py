@@ -352,12 +352,16 @@ def check_an_entry_added_is_saved(rig):
 
 
 def check_turned_off_it_does_not_open(rig):
-    """calendar.enabled false: no key on the rack, no command, and its IPC
-    and the callers open nothing; on again, it opens."""
+    """calendar.enabled false: an open window shuts, there is no key on
+    the rack, and its IPC and the callers open nothing; on again, it
+    stays shut until it is asked for."""
     _empty(rig)
     mark = rig.mark()
     try:
+        rig.ipc("calendar", "open")
+        _up(rig)
         rig.write_config({"calendar": {"enabled": False}})
+        rig.wait_for(lambda: not _titled(rig), 10, what="the window to shut")
         rig.wait_probe("Config.calendar.enabled", False, 10)
         assert "calendar" not in rig.probe("root.panel('apps', '').rack.available.map(a => a.key)")
         rig.ipc("calendar", "open")
@@ -369,7 +373,7 @@ def check_turned_off_it_does_not_open(rig):
         rig.write_config({"calendar": {"enabled": True}})
         rig.wait_probe("Config.calendar.enabled", True, 10)
         rig.settle(0.5)
-        assert not _titled(rig), rig.windows()
+        assert rig.probe(STATE) is False and not _titled(rig), rig.windows()
         rig.ipc("calendar", "toggle")
         _up(rig)
     finally:
