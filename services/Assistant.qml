@@ -916,7 +916,9 @@ Singleton {
         // {name, path, kind: image | pdf | text | path, media, data, temp}
         property var attachments: []
         property var reading: []
-        // conversations put away: {title, at, session, dir, log}
+        // conversations put away: {title, at, session, dir, log, named}
+        //   named  the title is Claude's few words on the whole of it, not
+        //          its first message (assistant.nameModel)
         property var archive: []
 
         function setMode(m: string): void {
@@ -1082,6 +1084,35 @@ Singleton {
                         ch.post("ask");
                 } else if (reply && ch.unseen && !ch.inView) {
                     ch.post("reply");
+                }
+            }
+        }
+
+        // (one naming of a conversation put away: Channel.nameLater)
+        readonly property Component namerMaker: Component {
+            Process {
+                id: nm
+
+                property var channel
+                property real at: 0
+                property string prompt: ""
+
+                running: true
+                stdinEnabled: true
+                onStarted: {
+                    write(prompt);
+                    // stdin shut: the CLI takes the prompt and answers
+                    stdinEnabled = false;
+                }
+                stdout: StdioCollector {
+                    id: nameSaid
+                }
+                onExited: code => {
+                    if (code === 0)
+                        nm.channel.named(nm.at, nameSaid.text);
+                    else
+                        Logger.warn("assistant", `naming a conversation: exit ${code}`);
+                    nm.destroy();
                 }
             }
         }
@@ -1453,6 +1484,8 @@ Singleton {
 
         // ---- past conversations ----
 
+        // put the conversation on the plate away: named by its first
+        // message at once, and by Claude's few words on it once they come
         function shelve(): void {
             let title = "";
             for (let i = 0; i < log.count && title === ""; i++)
@@ -1460,13 +1493,59 @@ Singleton {
                     title = log.get(i).body.split("\n")[0].slice(0, 120);
             if (title === "")
                 return;
+            const at = Date.now();
             archive = [{
                     title: title,
-                    at: Date.now(),
+                    at: at,
                     session: session,
                     dir: sessionDir,
-                    log: dump().log
+                    log: dump().log,
+                    named: false
                 }].concat(archive).slice(0, 40);
+            nameLater(at);
+        }
+
+        // What was said, for the name: your messages and Claude's replies,
+        // the start and the end of a long one.
+        function transcript(): string {
+            let t = "";
+            for (let i = 0; i < log.count; i++) {
+                const m = log.get(i);
+                if (m.role === "you" || m.role === "claude")
+                    t += (m.role === "you" ? "User: " : "Claude: ") + m.body + "\n\n";
+            }
+            return t.length > 8000 ? t.slice(0, 4000) + "\n[...]\n\n" + t.slice(-4000) : t;
+        }
+
+        // Ask a small model (assistant.nameModel) for a few words on it:
+        // one turn, no tools, no session kept, in a directory of its own
+        // so no CLAUDE.md is read. Nothing comes back, or the model is
+        // "": the first message stays the name.
+        function nameLater(at: real): void {
+            const model = String(Config.assistant.nameModel || "");
+            const said = transcript();
+            if (model === "" || said === "")
+                return;
+            const prompt = "Name this conversation for a list of past conversations: three to six plain words saying what it was about, in sentence case, with no quotes and no full stop. Answer with the name alone.\n\n<conversation>\n" + said + "</conversation>";
+            ch.namerMaker.createObject(ch, {
+                channel: ch,
+                at: at,
+                prompt: prompt,
+                command: ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; if command -v timeout >/dev/null 2>&1; then exec timeout 120 "$@"; fi; exec "$@"', root.cacheDir + "/namer", root.command, "-p", "--model", model, "--output-format", "text", "--no-session-persistence", "--tools", "", "--disable-slash-commands", "--strict-mcp-config"]
+            });
+        }
+
+        // the name came: the archive row put away at `at` takes it
+        function named(at: real, said: string): void {
+            const line = said.split("\n").map(l => l.trim()).find(l => l !== "") ?? "";
+            const name = line.replace(/^[#*\s]+/, "").replace(/^["'“‘]+|["'”’.]+$/g, "").trim().slice(0, 80);
+            if (name === "" || !archive.some(a => a.at === at))
+                return;
+            archive = archive.map(a => a.at === at ? Object.assign({}, a, {
+                    title: name,
+                    named: true
+                }) : a);
+            root.save();
         }
 
         // take one back out: what is on the plate is put away in its place

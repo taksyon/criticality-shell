@@ -8,4 +8,8 @@
 case "$1" in
 auth) exec claude "$@" ;;
 esac
+# a one-off turn in plain text (a conversation's naming): no JSON to keep
+case " $* " in
+*" --output-format text "*) exec claude "$@" ;;
+esac
 tee -a "${XDG_RUNTIME_DIR:-/tmp}/claude-stdin.log" | claude "$@"

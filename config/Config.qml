@@ -1160,6 +1160,13 @@ Singleton {
                 property string model: ""
                 // The same, for the CLAUDE CODE tab.
                 property string codeModel: ""
+                // The model that names a conversation once it is put away (a
+                // new conversation begun, or a past one taken back): a few
+                // words on what it was about, in place of its first message,
+                // in the list of past conversations. One short turn on your
+                // account, with no tools. `""` keeps the first message as the
+                // name.
+                property string nameModel: "haiku"
                 // Where CLAUDE CODE works: files in it are read without asking,
                 // anything outside it is asked about. `~` is the home
                 // directory. A conversation belongs to the directory it began

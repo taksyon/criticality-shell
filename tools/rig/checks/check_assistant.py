@@ -234,6 +234,54 @@ def open_window(rig, tab, workspace=2):
 # ---- the plate ---------------------------------------------------------
 
 
+def check_put_away_is_named(rig):
+    """A conversation put away (NEW) is listed by its first message at
+    once, then by the few words the naming turn sends back: one turn of
+    assistant.nameModel, no tools, no session kept. One that fails keeps
+    its first message; nameModel "" asks for no name at all."""
+    first = "Assistant.chat.archive[0]"
+    with scene(rig):
+        rig.probe("Assistant.chat.archive = []")
+        asked = len(rig.claude_calls())
+        # ("slowname": the fake takes four seconds to name it)
+        rig.probe("Assistant.chat.add('you', 'slowname why is the fan loud\\nsince this morning')")
+        rig.probe("Assistant.chat.add('claude', 'Dust, most likely.')")
+        rig.probe("Assistant.chat.reset()")
+        got = rig.probe("[%s.title, %s.named]" % (first, first))
+        assert got == ["slowname why is the fan loud", False], got
+        rig.wait_probe(first + ".named", True, 15)
+        assert rig.probe(first + ".title") == "Fake name: slowname why is the fan loud", rig.probe(first + ".title")
+        call = rig.claude_calls()[asked:][-1]
+        args = call["args"]
+        assert args[args.index("--model") + 1] == "haiku" and args[args.index("--tools") + 1] == "", args
+        assert "--no-session-persistence" in args and "--strict-mcp-config" in args, args
+        assert "User: slowname why is the fan loud\nsince this morning" in call["text"] and "Claude: Dust, most likely." in call["text"], call["text"]
+        # kept: the name is in the saved archive
+        rig.wait_for(lambda: (rig.read_state("assistant.json") or {}).get("chat", {}).get("archive", [{}])[0].get("title") == "Fake name: slowname why is the fan loud", 10, what="the name saved")
+        # a naming that fails: the first message stays
+        mark = rig.mark()
+        rig.probe("Assistant.chat.add('you', 'fail to name this one')")
+        rig.probe("Assistant.chat.reset()")
+        rig.wait_for(lambda: any("naming a conversation: exit 1" in l for l in rig.log(mark).splitlines()), 15, what="the failed naming")
+        got = rig.probe("[%s.title, %s.named]" % (first, first))
+        assert got == ["fail to name this one", False], got
+        # nameModel "": no naming turn
+        rig.write_config({"assistant": {"nameModel": ""}})
+        rig.wait_probe("Config.assistant.nameModel", "", 5)
+        try:
+            n = len(rig.claude_calls())
+            rig.probe("Assistant.chat.add('you', 'no name wanted')")
+            rig.probe("Assistant.chat.reset()")
+            rig.settle(1.5)
+            assert len(rig.claude_calls()) == n, rig.claude_calls()[n:]
+            got = rig.probe("[%s.title, %s.named]" % (first, first))
+            assert got == ["no name wanted", False], got
+        finally:
+            rig.write_config({"assistant": {"nameModel": "haiku"}})
+            rig.wait_probe("Config.assistant.nameModel", "haiku", 5)
+            rig.probe("(Assistant.chat.archive = [], Assistant.save())")
+
+
 def check_plate_send_and_reply(rig):
     """Typed on the plate and sent with Enter, the reply lands on the conversation."""
     with scene(rig):

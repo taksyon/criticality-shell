@@ -2234,7 +2234,10 @@ is in while it runs, and how many of its agents are through.
 In the header, the clock key (Ctrl+H) lists the tab's past conversations:
 starting a new one (the key beside it, Ctrl+N) puts the one on the plate
 away there, picking one brings it back to carry on, and the bin on a row
-forgets it. The last 40 on each tab are kept.
+forgets it. The last 40 on each tab are kept. A conversation put away is
+listed by its first message at first, then by a few words from Claude on
+what it was about: one short turn of `assistant.nameModel` (Haiku by
+default) on your account, with no tools. `""` keeps the first message.
 
 Type and press Enter; Shift+Enter starts a new line. What is typed is each
 tab's own: go to the other tab and it waits where you left it. The reply is written

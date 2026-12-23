@@ -49,6 +49,10 @@ What it answers depends on how the prompt starts:
     exit N ... it leaves with status N, and no result
     anything else: a short Markdown reply at once
 `claude auth status` says a subscription is logged in.
+With `--output-format text` (a one-off turn, as a conversation's naming
+is) it reads the prompt from stdin and prints one line: "Fake name: "
+and the prompt's first user line ("fail" in it: no name, status 1;
+"slowname" in it: after four seconds).
 """
 
 import json
@@ -206,6 +210,17 @@ def main():
     args = sys.argv[1:]
     if args[:2] == ["auth", "status"]:
         print(json.dumps({"loggedIn": True, "subscriptionType": "max"}))
+        return 0
+    if "--output-format" in args and args[args.index("--output-format") + 1:][:1] == ["text"]:
+        prompt = sys.stdin.read()
+        with open(os.path.join(HERE, "claude.log"), "a") as log:
+            log.write(json.dumps({"args": args, "text": prompt}) + "\n")
+        first = next((l[len("User: "):] for l in prompt.splitlines() if l.startswith("User: ")), "")
+        if "fail" in first:
+            return 1
+        if "slowname" in first:
+            time.sleep(4)
+        print("Fake name: " + first[:40] + ".")
         return 0
     first = sys.stdin.readline()
     if not first.strip():

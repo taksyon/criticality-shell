@@ -278,6 +278,7 @@
         "command": "claude",
         "model": "",
         "codeModel": "",
+        "nameModel": "haiku",
         "directory": "~",
         "notify": true,
         "detached": true,
