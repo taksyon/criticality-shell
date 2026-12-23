@@ -4547,8 +4547,10 @@ leaves the rack and the launcher); `holder` and `flag`, for an app whose
 `opens`, for one that opens with more than that, and `closes`, for one
 that closes with more than its flag set false; `title`, the title of
 its window, which is one app's only (Hyprland, the keeper and the rig
-find the window by it); `plate: true` for a plate of the frame rather
-than a window; `rack: false` for one that isn't on the rack. And for its
+find the window by it); `plate: true` for one the rack opens itself
+rather than as a window through the frame's `toolRunRequested` (a plate
+of the frame, listed in `ShellPlates`, or the on-screen keyboard's own
+layer); `rack: false` for one that isn't on the rack. And for its
 window: `follows: false` for one that stays on its workspace when asked
 for; `grabs: true` for one that must take the keyboard through Hyprland
 as it comes up (the grapher, opened from a plate); `keepsSize: false`
@@ -4576,9 +4578,11 @@ the timer, the editor's bench, the assistant plate, the service bay's
 rail and the level gauges. They are all one layer surface, so the frame
 stacks them, gives them the keyboard and puts them away itself. An app
 with a window of its own is not a plate: that is [an
-app](#adding-an-app) (`ShellApp`'s `plate: true` means something else,
-an app the apparatus rack opens itself, and the on-screen keyboard it
-marks so is a layer of its own, not in the frame).
+app](#adding-an-app). (`ShellApp`'s `plate: true` marks one the rack
+opens itself rather than as a window through the frame's
+`toolRunRequested`: a plate of the frame, listed in `ShellPlates`, or
+the on-screen keyboard's own layer. It doesn't make a plate: a plate
+gets that too only if the rack has it.)
 
 The frame's plates are listed once, in `services/ShellPlates.qml`, in the
 order the frame puts them away (keep it). An entry says what the frame
@@ -4616,15 +4620,19 @@ item (`p`) on the screen in question:
   only locked plates out the key goes on to close the window.
 - `clickedAway`: how a click elsewhere puts it away; `fullscreenAway`:
   how a window going fullscreen on its screen does.
-- `mirror`: the singleton's property that follows it, set where the
-  plate sets it (named here for the rig); `ipc`: the IPC target whose
-  `open` brings it out.
+- `mirror`: the singleton's property that follows it; `ipc`: the IPC
+  target whose `open` brings it out. These two only name what is there,
+  for the rig and the docs: the flag is still set and the `IpcHandler`
+  still written by hand (step 4 below), and the rig fails if the names
+  don't match them.
 
 Leave out what doesn't apply: the frame then leaves the plate alone for
 that. A misspelt property in one of these functions (`p => p.pined`) is
 not an error, only undefined, and the plate quietly never counts:
 `check_plates.py` asks each function of every entry in the shell for a
-real boolean.
+real boolean, and asks the item for every property an entry reads of it
+(`!p.lockd` would still give a boolean). A plate with a lock must have
+`!p.locked` in its `dismissable`.
 
 Besides the entry, in the frame:
 
@@ -4649,21 +4657,27 @@ Then the docs (this manual, `docs/crit-shell.txt` for its IPC target),
 its shortcut's name in `hypr/criticality.lua`'s `M.keys`, a `_plate(...)`
 line in `tools/rig/checks/check_windows.py` (with its `mirror=`), and a
 row in each of the tables at the top of `tools/rig/checks/check_plates.py`
-(how to bring it out, and what the keyboard, a click elsewhere and
-fullscreen do to it). Then run `tools/rig/run check_plates check_close_key
+(how to bring it out, what the keyboard, a click elsewhere and
+fullscreen do to it, and how it is locked, if it can be). A top-level
+object of the frame that is no plate gets a reason there instead: its
+type in `NOT_PLATE_TYPES` if the type is never a plate, or the object
+itself in `NOT_PLATE_OBJECTS` if it is an `Item`, a `Loader` or any
+other type a plate could be. Then run `tools/rig/run check_plates check_close_key
 'check_windows.check_panel_*' load`.
 
 | check | what it holds |
 | --- | --- |
 | `check_plates.check_registry_holds_together` | a key each; only fields `ShellPlate` declares, each a function of the plate; `dismissable` with `dismiss`; a mirror its singleton declares, an IPC target the shell has with an `open` |
-| `check_plates.check_frame_names_every_plate` | `plateItems` names the registry's keys in its order; every object of the frame is in it or of a type the check gives a reason for |
+| `check_plates.check_frame_names_every_plate` | `plateItems` names the registry's keys in its order; every object of the frame is in it, of a type that is never a plate, or one of the objects the check gives a reason for |
+| `check_plates.check_registry_reads_what_it_should` | each plate with a lock has `!p.locked` in its `dismissable`, and no other entry reads a lock |
 | `check_plates.check_stacking_names_are_the_registrys` | only stacked plates' names reach `Stacking`, each from one `z:` on its own item, with a `Raise` for its plate and each tray |
 | `check_plates.check_every_plate_is_in_the_mask` | every plate and tray (or its flipped twin) is in the input mask |
 | `check_plates.check_rig_covers_every_plate` | every plate has a rig check that opens it over its IPC target and watches its mirror, and a row in the tables below |
-| `check_plates.check_plates_where_the_registry_says` | in the shell: `plateItems`, `panels` and `root.plates()` agree with the registry, and every function answers a boolean for its real item, at rest and with each plate out |
+| `check_plates.check_plates_where_the_registry_says` | in the shell: `plateItems`, `panels` and `root.plates()` agree with the registry, and every function answers a boolean for its real item, at rest and with each plate out; every property an entry reads is its item's |
 | `check_plates.check_each_plate_takes_the_keys` | out, each plate makes the frame want the keyboard (but the gauges and the bay), and `panels dismiss` gives it back |
-| `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, a locked calculator stays) |
-| `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, a locked calculator too, and the gauges stay |
+| `check_plates.check_locked_plates_stay_out` | each plate with a lock, locked: `panels dismiss` says none with only it out; with the event log out too it puts the log away, and the locked plate stays without the keyboard |
+| `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
+| `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |
 | `check_close_key.*` | a locked plate stays through `panels dismiss`, which then says none |
 
 ### Adding a setting

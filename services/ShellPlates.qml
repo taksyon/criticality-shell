@@ -18,10 +18,14 @@ import Quickshell
 //
 // Not here: what each plate's own request puts away as it comes out (its
 // handler in the frame), where it lies and what of it takes clicks (the
-// frame's input mask, its openings, the touch zones), and the apps'
-// windows (ShellApps; its `plate: true` is a different thing: an app the
-// apparatus rack opens itself). Only text and functions of a plate's
-// item, so making this makes nothing else.
+// frame's input mask, its openings, the touch zones), the IpcHandlers
+// and the flags that follow a plate (written by hand where they always
+// were: `mirror` and `ipc` only name them, for the rig and the docs), and
+// the apps' windows (ShellApps; its `plate: true` marks an app the rack
+// opens itself rather than as a window through the frame's
+// toolRunRequested: a plate listed here, or the on-screen keyboard's own
+// layer). Only text and functions of a plate's item, so making this makes
+// nothing else.
 //
 // A new plate: see the manual, "Adding a plate".
 Singleton {
@@ -177,8 +181,4 @@ Singleton {
 
     // the plates that stack (Stacking), in the same order
     readonly property var stacked: all.filter(p => p.stacks)
-
-    function find(key: string): ShellPlate {
-        return all.find(p => p.key === key) ?? null;
-    }
 }

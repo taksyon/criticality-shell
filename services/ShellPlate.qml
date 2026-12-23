@@ -38,10 +38,11 @@ QtObject {
     // how a window going fullscreen on its screen puts it away (p => void)
     property var fullscreenAway: null
     // the property of a singleton that follows it ("ShellState.launcherOpen"),
-    // where there is one: set where it always was, named here for the rig
-    // and the docs
+    // where there is one. For the rig and the docs only: nothing here sets
+    // it, that is written by hand where it always was
     property string mirror: ""
-    // the IPC target whose `open` brings it out (its IpcHandler is where
-    // it always was), where there is one
+    // the IPC target whose `open` brings it out, where there is one. For
+    // the rig and the docs only: nothing here makes the target, its
+    // IpcHandler is written by hand (ShellState, Chrono...)
     property string ipc: ""
 }
