@@ -11,6 +11,7 @@ import sys
 import time
 
 from rig import NSCD_DIRS, Image, Skip, static
+from vptr import VirtualPointer
 
 RIG = {}
 
@@ -46,6 +47,21 @@ def check_pointer(rig):
     sent = rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
     assert sent == ['hl.dsp.focus({ workspace = "3" })'], sent
     rig.wait_probe("Hyprland.focusedWorkspace.id", 3)
+
+
+def check_pointer_comes_up_every_time(rig):
+    """A new virtual pointer finds sway's pointer manager every time. Its
+    list of globals could come back before the pointer had asked for the
+    end of the list, and was thrown away: one try in some forty failed
+    with "the compositor has no zwlr_virtual_pointer_manager_v1"."""
+    failed = 0
+    for _ in range(150):
+        try:
+            p = VirtualPointer(os.path.join(rig.run_dir, rig.wayland), rig.size[0], rig.size[1])
+            p.sock.close()
+        except RuntimeError:
+            failed += 1
+    assert failed == 0, "%d of 150 pointers found no pointer manager" % failed
 
 
 def check_stand_ins(rig):

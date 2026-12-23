@@ -32,11 +32,12 @@ class VirtualPointer:
         self.t0 = time.monotonic()
         self.pos = None
         # wl_display.get_registry, then wl_display.sync: the globals have
-        # all been announced when the sync's callback fires
+        # all been announced when the sync's callback fires. Sent without
+        # _send's drain: the globals can come back before the sync goes,
+        # and the drain threw them away (about one start in forty)
         registry = self._new()
-        self._send(1, 1, struct.pack("<I", registry))
         callback = self._new()
-        self._send(1, 0, struct.pack("<I", callback))
+        self.sock.sendall(self._message(1, 1, struct.pack("<I", registry)) + self._message(1, 0, struct.pack("<I", callback)))
         name = None
         done = False
         while not done:
@@ -68,9 +69,13 @@ class VirtualPointer:
         raw = text.encode() + b"\0"
         return struct.pack("<I", len(raw)) + raw + b"\0" * ((4 - len(raw) % 4) % 4)
 
+    @staticmethod
+    def _message(obj, op, payload=b""):
+        return struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload
+
     def _send(self, obj, op, payload=b""):
         self._drain()
-        self.sock.sendall(struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload)
+        self.sock.sendall(self._message(obj, op, payload))
 
     def _drain(self):
         # throw away what the compositor has sent in the meantime, so its
