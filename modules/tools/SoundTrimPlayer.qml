@@ -16,6 +16,9 @@ Item {
     // why it can't play ("" while it can)
     property string fault: ""
 
+    // (a fault was the last file's)
+    onSourceChanged: fault = ""
+
     function play(ms: real): void {
         fault = "";
         player.position = Math.round(ms);

@@ -16,7 +16,8 @@ import qs.components
 //
 // A place is "<depth>:<directory>": how deep to look, and where. The
 // directory may start with ~, or be @NAME for an XDG user directory
-// (@MUSIC, @VIDEOS/Recordings); one that is "" is left out.
+// (@MUSIC, @VIDEOS/Recordings); one that is "" is left out. A place may
+// look for kinds of its own in place of `kinds`: "2/mp4|mkv:<directory>".
 Column {
     id: root
 
@@ -58,7 +59,9 @@ Column {
 exts=$1
 shift
 for spec; do
-    depth=\${spec%%:*} d=\${spec#*:}
+    lead=\${spec%%:*} d=\${spec#*:}
+    depth=\${lead%%/*} own=$exts
+    case $lead in */*) own=\${lead#*/} ;; esac
     case $d in
     "") continue ;;
     @*)
@@ -78,7 +81,7 @@ for spec; do
     "~") d=$HOME ;;
     "~/"*) d=$HOME/\${d#"~/"} ;;
     esac
-    [ -d "$d" ] && find "$d" -mindepth 1 -maxdepth "$depth" -name '.*' -prune -o -type f -regextype posix-extended -iregex ".*\\.($exts)" -printf '%T@\\t%s\\t%p\\n' 2>/dev/null
+    [ -d "$d" ] && find "$d" -mindepth 1 -maxdepth "$depth" -name '.*' -prune -o -type f -regextype posix-extended -iregex ".*\\.($own)" -printf '%T@\\t%s\\t%p\\n' 2>/dev/null
 done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "media-list", root.kinds.join("|")].concat(root.places)
         stdout: StdioCollector {
             onStreamFinished: {

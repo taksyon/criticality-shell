@@ -284,7 +284,10 @@ COMMANDS
                                 prints the sums worked out
     instruments trimfile <path> the trimmer, on that video
     instruments soundtrimfile <path>
-                                the sound trimmer, on that sound file
+                                the sound trimmer, on that sound file (or
+                                a video's sound). For hashfile, trimfile and
+                                soundtrimfile a path starts from / or ~, and
+                                a relative one from ~ ("$PWD/x" for here)
     alarm add <HH:MM> <days> <label>
                                 a wake alarm (days: mon-fri, sat,sun,
                                 weekdays, weekends, daily)

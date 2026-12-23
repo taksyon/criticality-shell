@@ -243,14 +243,14 @@ Item {
             key: "trim",
             icon: "content_cut",
             name: "TRIM",
-            detail: "VIDEO · CUT THE ENDS",
+            detail: "VIDEO · CUT ENDS",
             lamp: Colours.uranium
         },
         {
             key: "soundtrim",
             icon: "graphic_eq",
             name: "TRIM SOUND",
-            detail: "AUDIO · CUT THE ENDS",
+            detail: "AUDIO · CUT ENDS",
             lamp: Colours.coolant
         }
     ]

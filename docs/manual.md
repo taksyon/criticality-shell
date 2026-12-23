@@ -3052,10 +3052,15 @@ crit-shell ipc call instruments soundtrim             # the list of sound files
 crit-shell ipc call instruments soundtrimfile ~/Music/take.wav
 ```
 
+A path there starts from `/` or `~`; a relative one is taken from your home
+folder, since the shell can't tell where you typed it (`"$PWD/take.wav"`
+for the folder you are in).
+
 With no file it lists your sound files, newest first: WAV, MP3, FLAC, Ogg,
-Opus, M4A, AAC, AIFF, WavPack and MKA, from your XDG music directory, the
-recordings directory, your own sounds (`sounds.directory`) and your XDG
-downloads directory (a few levels deep, hidden folders left out). Enter
+Opus, M4A, AAC, AIFF, WavPack and MKA, from your XDG music directory, your
+own sounds (`sounds.directory`) and your XDG downloads directory (a few
+levels deep, hidden folders left out), and the screen recordings (MP4, MKV
+and WebM from the recordings directory), whose sound it cuts. Enter
 or a second click opens one; so does Enter on a path typed or pasted into
 the field above the list, and a file dropped on the window.
 
@@ -3078,7 +3083,9 @@ end handle.
 | Escape | stop playing, or put the question away |
 
 SAVE writes `<name>-trim` beside the file, in the same format; the file
-itself is never touched. If there is a `<name>-trim` already, it asks
+itself is never touched. Only the sound is kept, so a video's sound, or a
+file whose name has no sound file's ending, gets the ending of its sound's
+own kind: a recording `take.mp4` gives `take-trim.m4a`. If there is a `<name>-trim` already, it asks
 first: REPLACE IT, or KEEP BOTH (the new one is `<name>-trim2`). The cut is
 where you put the handles: the sound is encoded again in the codec it was
 in, so a WAV or FLAC stays lossless and exact to the sample, and an MP3,

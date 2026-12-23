@@ -3,7 +3,10 @@
 tool rack's key opens it, its list finds a sound file, the waveform is
 read, the handles move by keys, SAVE writes a copy of the right length
 and leaves the file alone, a name in the way is asked about, Escape
-leaves the window open, and IPC opens it on a file.
+leaves the window open, and IPC opens it on a file. Then what a review
+found: a read left stops its ffmpeg, a cut or a fault of one file is not
+said of another, the recordings' sound, a name with no ending, a folder
+it can't write in, and a relative path.
 
 The test sound is a tone made with ffmpeg in the rig's home: six seconds,
 loud but for a quiet second from 2 s to 3 s. The rig has no sound, so
@@ -405,6 +408,256 @@ def check_ipc_opens_it_on_a_file(rig):
         rig.wait_probe("Instruments.soundTrimFile", "", 5)
         rig.ipc("instruments", "close")
         _gone(rig)
+    finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
+# ---- what the review found ---------------------------------------------
+
+
+def _made(rig, path, *args):
+    """A test file made once by ffmpeg, with `args` (its inputs and
+    options) before the path. Returns the path."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if not os.path.exists(path):
+        subprocess.run([_media_tool(rig, "ffmpeg"), "-v", "error", "-nostdin", "-y"] + list(args) + [path], check=True, timeout=60)
+    return path
+
+
+def _long(rig):
+    """Three hours of a hum as a small MP3 (ten minutes made, then
+    joined end to end), so a read of it takes a good while. Kept out of
+    ~/Music, so the list need not look at it."""
+    d = os.path.join(_home(rig), "rig-long")
+    path = os.path.join(d, "long.mp3")
+    if os.path.exists(path):
+        return path
+    # (no header that gives a length: the file's is worked out from its
+    # bit rate, and so is the whole three hours)
+    part = _made(rig, os.path.join(d, "part.mp3"), "-f", "lavfi", "-i", "sine=frequency=220:duration=600:sample_rate=16000", "-ac", "1",
+                 "-c:a", "libmp3lame", "-b:a", "32k", "-write_xing", "0", "-id3v2_version", "0")
+    with open(part, "rb") as f:
+        frames = f.read()
+    with open(path + ".part", "wb") as f:
+        for _ in range(18):
+            f.write(frames)
+    os.replace(path + ".part", path)
+    return path
+
+
+def _users(path):
+    """The processes whose command line names `path` (read from /proc,
+    nothing more)."""
+    found = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                args = f.read().split(b"\0")
+        except OSError:
+            continue
+        if path.encode() in args:
+            found.append((int(pid), b" ".join(args[:3]).decode(errors="replace")))
+    return found
+
+
+def _ffmpegs(path):
+    return [p for p in _users(path) if "ffmpeg" in p[1]]
+
+
+def check_leaving_a_read_stops_its_ffmpeg(rig):
+    """A waveform still being read when another file is opened, or when
+    the window is shut, takes its ffmpeg with it: no long decode is left
+    running on its own."""
+    long, path = _long(rig), _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "soundtrimfile", long)
+        _window(rig)
+        rig.wait_for(lambda: _ffmpegs(long), 15, what="ffmpeg reading the long file")
+        rig.ipc("instruments", "soundtrimfile", path)
+        # (a read of it takes some seconds: left running, it is still there)
+        rig.wait_for(lambda: not _ffmpegs(long), 1.5, what="the long file's ffmpeg to stop: %r" % _ffmpegs(long))
+        rig.wait_probe("(%s)?.ready === true" % DECK, True, 20)
+        assert abs(_deck(rig, "d.total") - LENGTH * 1000) < 50, "the tone's length is not the one read"
+        # and shut while it reads
+        rig.ipc("instruments", "soundtrimfile", long)
+        rig.wait_for(lambda: _ffmpegs(long), 15, what="ffmpeg reading the long file again")
+        rig.ipc("instruments", "close")
+        rig.wait_for(lambda: not _ffmpegs(long), 1.5, what="the long file's ffmpeg to stop with the window: %r" % _ffmpegs(long))
+        _gone(rig)
+    finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_a_cut_of_another_file_is_not_this_ones(rig):
+    """A cut that ends while the window shows another file does not say
+    SAVED there; while it is made, that file's line says another file is
+    being saved."""
+    long, path = _long(rig), _tone(rig)
+    out = os.path.join(os.path.dirname(long), "long-trim.mp3")
+    if os.path.exists(out):
+        os.remove(out)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        _open_on(rig, path)
+        # half an hour of the long file, encoded again: some seconds
+        rig.probe("Instruments.cutSound(%r, 0, 1800, false, 'ask')" % long)
+        rig.wait_probe("Instruments.soundTrimBusy", True, 5)
+        rig.wait_for(lambda: rig.spot("text", "STILL SAVING A CUT OF LONG.MP3", top=PANE), 5, what="the line to say another file is being saved")
+        assert rig.probe("Instruments.soundTrimBusy"), "the cut ended too soon to tell"
+        rig.wait_probe("Instruments.soundTrimBusy", False, 60)
+        assert os.path.exists(out), "the long file's cut was not written"
+        time.sleep(0.3)
+        assert _deck(rig, "d.saved") == "", "the tone's deck says it saved %r" % _deck(rig, "d.saved")
+        assert not rig.spot("text", "SAVED: LONG-TRIM.MP3", top=PANE), "the tone's deck shows the long file's save"
+    finally:
+        _shut(rig)
+        rig.wait_probe("Instruments.soundTrimBusy", False, 60)
+        if os.path.exists(out):
+            os.remove(out)
+    _errors(rig, mark)
+
+
+def check_a_fault_goes_with_its_file(rig):
+    """Why one file could not be played is not said of the next one."""
+    path = _tone(rig)
+    bad = os.path.join(_home(rig), "rig-bad", "notaudio.mp3")
+    os.makedirs(os.path.dirname(bad), exist_ok=True)
+    with open(bad, "w") as f:
+        f.write("this is not a sound\n" * 50)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "soundtrimfile", bad)
+        _window(rig)
+        rig.wait_for(lambda: _deck(rig, "d.canPlay") is not None, 10, what="the deck")
+        if not _deck(rig, "d.canPlay"):
+            raise Skip("no Qt Multimedia in the package: PLAY is not there")
+        rig.wait_for(lambda: _deck(rig, "d.fault"), 15, what="the player to fault on a file that is not a sound")
+        rig.wait_probe("(%s)?.note" % DECK, "There is no sound in it", 15)
+        rig.ipc("instruments", "soundtrimfile", path)
+        rig.wait_probe("(%s)?.ready === true" % DECK, True, 20)
+        time.sleep(1)
+        assert _deck(rig, "d.fault") == "", "the tone reads the other file's fault: %r" % _deck(rig, "d.fault")
+    finally:
+        _shut(rig)
+    # (the player's own complaint about the file that is not a sound)
+    time.sleep(0.4)
+    lines = [l for l in rig.log_errors(since=mark) if "notaudio" not in l and "ffmpeg" not in l.lower()]
+    assert not lines, "%d error lines:\n%s" % (len(lines), "\n".join(lines[:12]))
+
+
+def check_a_videos_sound_is_cut_from_the_recordings(rig):
+    """The list takes the screen recordings (videos) and only there; a
+    video whose sound is shorter than its picture is read for as long as
+    the sound; its cut is the sound alone, as <name>-trim.m4a."""
+    _tone(rig)
+    home = _home(rig)
+    rec = os.path.join(home, "Videos", "Recordings", "Recording_rig.mp4")
+    if rig.probe("Instruments.recordingDir"):
+        raise Skip("recording.directory is set in the rig")
+    clip = os.path.join(home, "Music", "rig-video", "clip.mp4")
+    pic = ["-f", "lavfi", "-i", "testsrc=duration=10:size=64x48:rate=10", "-f", "lavfi", "-i", "sine=frequency=330:duration=3", "-map", "0:v", "-map", "1:a", "-c:v", "mpeg4", "-c:a", "aac"]
+    _made(rig, rec, *pic)
+    _made(rig, clip, *pic)
+    out = os.path.join(os.path.dirname(rec), "Recording_rig-trim.m4a")
+    if os.path.exists(out):
+        os.remove(out)
+    before = _sum(rec)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "soundtrim")
+        _window(rig)
+        names = PANE + "?.fileList?.files.map(f => f.path) ?? []"
+        rig.wait_for(lambda: rec in rig.probe(names), 15, what="the recording in the list")
+        assert clip not in rig.probe(names), "a video in ~/Music is listed"
+        rig.probe("Instruments.openSoundTrim(%r)" % rec)
+        rig.wait_probe("(%s)?.ready === true" % DECK, True, 20)
+        total = _deck(rig, "d.total")
+        assert abs(total - 3000) < 100, "the recording's sound reads %d ms, not 3000" % total
+        rig.probe("%s.setIn(500)" % DECK)
+        rig.probe("%s.save('ask')" % DECK)
+        rig.wait_for(lambda: _deck(rig, "d.saved") == out, 20, what="the sound saved as %s" % out)
+        assert abs(_length(rig, out) - 2.5) < 0.06, _length(rig, out)
+        streams = subprocess.run([_media_tool(rig, "ffprobe"), "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out], capture_output=True, text=True, timeout=20).stdout.split()
+        assert streams == ["audio"], streams
+        assert _sum(rec) == before, "the recording changed"
+    finally:
+        _shut(rig)
+        if os.path.exists(out):
+            os.remove(out)
+    _errors(rig, mark)
+
+
+def check_a_name_with_no_end_saves_as_its_kind(rig):
+    """A WAV whose name has no ending is saved as <name>-trim.wav."""
+    path = _tone(rig)
+    take = os.path.join(_home(rig), "Music", "rig-noext", "take")
+    os.makedirs(os.path.dirname(take), exist_ok=True)
+    shutil.copyfile(path, take)
+    out = take + "-trim.wav"
+    if os.path.exists(out):
+        os.remove(out)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        _open_on(rig, take)
+        rig.probe("%s.setIn(1000)" % DECK)
+        rig.probe("%s.save('ask')" % DECK)
+        rig.wait_for(lambda: _deck(rig, "d.saved") == out, 15, what="the copy saved as take-trim.wav")
+        assert abs(_length(rig, out) - 5.0) < 0.01, _length(rig, out)
+        assert sorted(os.listdir(os.path.dirname(take))) == ["take", "take-trim.wav"], os.listdir(os.path.dirname(take))
+    finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_a_folder_it_cannot_write_says_so(rig):
+    """In a folder it can't write in, SAVE writes nothing and says
+    "Couldn't write beside the file"."""
+    path = _tone(rig)
+    d = os.path.join(_home(rig), "Music", "rig-ro")
+    src = os.path.join(d, "t.wav")
+    os.makedirs(d, exist_ok=True)
+    os.chmod(d, 0o755)
+    shutil.copyfile(path, src)
+    os.chmod(d, 0o555)
+    toast = "Toasts.toasts.filter(t => t.title === 'Sound not trimmed').map(t => t.message)"
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        _open_on(rig, src)
+        rig.probe("%s.setIn(1000)" % DECK)
+        rig.probe("%s.save('ask')" % DECK)
+        said = rig.wait_for(lambda: rig.probe(toast), 15, what="the toast")
+        assert said == ["Couldn't write beside the file"], said
+        assert os.listdir(d) == ["t.wav"], os.listdir(d)
+    finally:
+        os.chmod(d, 0o755)
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_a_relative_path_is_from_home(rig):
+    """`soundtrimfile Music/...` (no / or ~) is taken from the home
+    folder, not from wherever the shell was started."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "soundtrimfile", "Music/rig-tones/tone.wav")
+        _window(rig)
+        rig.wait_probe("Instruments.soundTrimFile", path, 5)
+        rig.wait_probe("(%s)?.ready === true" % DECK, True, 20)
     finally:
         _shut(rig)
     _errors(rig, mark)

@@ -50,6 +50,8 @@ Item {
     readonly property bool playing: canPlay && player.item.playing
     // where it plays, in milliseconds
     readonly property real at: canPlay ? player.item.position : 0
+    // why it can't play this file ("" while it can)
+    readonly property string fault: canPlay ? player.item.fault : ""
     // the fade, in milliseconds, as the cut makes it
     readonly property real fadeLength: Math.min(500, (outAt - inAt) / 4)
 
@@ -131,9 +133,10 @@ Item {
         event.accepted = true;
     }
 
-    // what the reader said: "F <file>", "D <seconds>", a peak in dB a
-    // line, then "X <ffmpeg's exit code>"; or "FAIL <why>"
-    function read(text: string): void {
+    // what the reader said: "F <file>", "D <seconds>", then ffmpeg's
+    // lines, a peak in dB on each Peak_level one; or "FAIL <why>". `code`
+    // is how it ended (ffmpeg's own exit code).
+    function read(text: string, code: int): void {
         const lines = text.split("\n");
         if (lines[0] !== "F " + file)
             return;
@@ -142,7 +145,7 @@ Item {
             note = fail.slice(5);
             return;
         }
-        if (lines.indexOf("X 0") < 0) {
+        if (code !== 0) {
             note = "ffmpeg couldn't read it";
             return;
         }
@@ -151,7 +154,8 @@ Item {
             note = "Its length can't be read";
             return;
         }
-        const p = lines.filter(l => /^-?(\d|inf)/.test(l)).map(l => l === "-inf" ? 0 : Math.pow(10, Number(l) / 20));
+        const key = "lavfi.astats.Overall.Peak_level=";
+        const p = lines.filter(l => l.startsWith(key)).map(l => l.slice(key.length)).map(v => v === "-inf" ? 0 : Math.pow(10, Number(v) / 20)).map(v => isFinite(v) ? v : 0);
         const most = p.reduce((a, b) => Math.max(a, b), 0);
         peaks = most > 0 ? p.map(v => v / most) : p;
         total = Math.round(length * 1000);
@@ -159,9 +163,10 @@ Item {
         outAt = total;
     }
 
-    // read the file's waveform; one read under way is dropped for it
+    // read the file's waveform; one read under way is stopped for it
+    // (its ffmpeg with it), and a new one starts once it has ended
     function look(): void {
-        if (reader.running) {
+        if (reader.running || reader.left > 0) {
             reader.again = true;
             reader.running = false;
             return;
@@ -169,6 +174,7 @@ Item {
         reader.again = false;
         if (!file)
             return;
+        reader.left = 2;
         reader.command = ["sh", "-c", reader.script, "sound-peaks", file, "800"];
         reader.running = true;
     }
@@ -189,11 +195,14 @@ Item {
     Connections {
         target: Instruments
 
-        function onSoundTrimClash(path: string): void {
-            root.clash = path;
+        // (a cut of another file, left while it was made, is not this one's)
+        function onSoundTrimClash(source: string, path: string): void {
+            if (source === root.file)
+                root.clash = path;
         }
-        function onSoundTrimDone(path: string): void {
-            root.saved = path;
+        function onSoundTrimDone(source: string, path: string): void {
+            if (source === root.file)
+                root.saved = path;
         }
     }
 
@@ -224,28 +233,46 @@ Item {
         id: reader
 
         property bool again: false
+        // what is still to come of a read: its output and its end
+        property int left: 0
+        property string got: ""
+        property int code: -1
+        function settle(): void {
+            if (--left > 0)
+                return;
+            if (!again)
+                root.read(got, code);
+            else
+                root.look();
+        }
+
+        // (ffmpeg takes the shell's place, so stopping the read stops it)
         readonly property string script: `
 src=$1 n=$2
 printf 'F %s\\n' "$src"
 command -v ffprobe >/dev/null || { echo "FAIL ffmpeg isn't installed"; exit 0; }
 [ -f "$src" ] || { echo "FAIL The file isn't there"; exit 0; }
-info=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name:format=duration -of default=nw=1 "$src" 2>/dev/null)
+info=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,duration:format=duration -of default=nw=1 -i "$src" 2>/dev/null)
 codec=$(printf '%s\\n' "$info" | sed -n 's/^codec_name=//p' | head -n 1)
-dur=$(printf '%s\\n' "$info" | sed -n 's/^duration=//p' | head -n 1)
 [ -n "$codec" ] || { echo "FAIL There is no sound in it"; exit 0; }
-case $dur in "" | N/A) echo "FAIL Its length can't be read"; exit 0 ;; esac
+# the sound's own length first (a video's sound can end before the video),
+# then the file's
+dur=$(printf '%s\\n' "$info" | sed -n 's/^duration=\\([0-9][0-9.]*\\)$/\\1/p' | head -n 1)
+[ -n "$dur" ] || { echo "FAIL Its length can't be read"; exit 0; }
 echo "D $dur"
 size=$(awk -v d="$dur" -v n="$n" 'BEGIN { print int(d * 8000 / n) + 1 }')
-{
-    ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=mono,aresample=8000,asetnsamples=n=$size:p=0,astats=metadata=1:reset=1:measure_overall=Peak_level:measure_perchannel=none,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=/dev/stdout" -f null - 2>/dev/null
-    echo "X $?"
-} | awk -F= '/Peak_level/ { print $2; next } /^X / { print }'`
+exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=mono,aresample=8000,asetnsamples=n=$size:p=0,astats=metadata=1:reset=1:measure_overall=Peak_level:measure_perchannel=none,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=/dev/stdout" -f null - 2>/dev/null`
 
         stdout: StdioCollector {
-            onStreamFinished: root.read(text)
+            onStreamFinished: {
+                reader.got = text;
+                reader.settle();
+            }
         }
-        onExited: if (again)
-            root.look()
+        onExited: code => {
+            reader.code = code;
+            reader.settle();
+        }
     }
 
     Column {
@@ -505,7 +532,7 @@ size=$(awk -v d="$dur" -v n="$n" 'BEGIN { print int(d * 8000 / n) + 1 }')
                 wrapMode: Text.WordWrap
                 label: true
                 color: root.clash ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
-                text: root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.canPlay && player.item.fault ? "CAN'T PLAY: " + player.item.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · CTRL+S SAVES"
+                text: root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · CTRL+S SAVES"
             }
         }
     }

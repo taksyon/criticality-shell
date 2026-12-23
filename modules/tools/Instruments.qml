@@ -61,14 +61,18 @@ Singleton {
     signal trimDone(string path, bool over)
 
     // a path as typed, pasted or dropped: a path under ~, or a file://
-    // URL (a dropped file), made a plain path
+    // URL (a dropped file), made a plain path. The shell can't know where
+    // a caller was, so a relative path is taken from the home folder.
     function localPath(path: string): string {
         let p = (path || "").trim();
         const m = /^file:\/\/(?:localhost)?(\/.*)$/.exec(p);
         if (m)
             p = decodeURIComponent(m[1]);
+        const home = Quickshell.env("HOME") || "";
         if (p === "~" || p.startsWith("~/"))
-            p = (Quickshell.env("HOME") || "") + p.slice(1);
+            p = home + p.slice(1);
+        else if (p && !p.startsWith("/"))
+            p = home + "/" + p;
         return p;
     }
 
@@ -187,14 +191,18 @@ printf '%s' "$out"`
     // (for the rig to read)
     property var soundPane: null
     // what the sound trimmer lists and opens: the ends of the names, and
-    // where it looks for them (as MediaPicker takes them)
+    // where it looks for them (as MediaPicker takes them). The shell's
+    // screen recordings are videos with sound, so that place lists
+    // videos: the trimmer cuts their sound.
     readonly property var soundKinds: ["wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "aif", "aiff", "wv", "mka"]
-    readonly property var soundPlaces: ["4:@MUSIC", "2:" + (recordingDir || "@VIDEOS/Recordings"), "2:" + Config.sounds.directory, "2:@DOWNLOAD"]
-    // a cut has ended: the file written ("" when it failed)
-    signal soundTrimDone(string path)
-    // the cut was not made: its file is there already (`path`), and
-    // cutSound() again with "over" or "next" says what to do
-    signal soundTrimClash(string path)
+    readonly property var soundPlaces: ["4:@MUSIC", "2/mp4|mkv|webm:" + (recordingDir || "@VIDEOS/Recordings"), "2:" + Config.sounds.directory, "2:@DOWNLOAD"]
+    // the file being cut, while a cut is under way
+    property string soundCutSource: ""
+    // a cut of `source` has ended: the file written ("" when it failed)
+    signal soundTrimDone(string source, string path)
+    // the cut of `source` was not made: its file is there already
+    // (`path`), and cutSound() again with "over" or "next" says what to do
+    signal soundTrimClash(string source, string path)
 
     function openSoundTrim(path: string): void {
         soundTrimFile = localPath(path);
@@ -207,7 +215,9 @@ printf '%s' "$out"`
     }
 
     // Cut `file` down to `length` seconds from `start`, into
-    // <name>-trim.<ext> beside it. The sound is encoded again in the codec
+    // <name>-trim.<ext> beside it (a name with no end, or one that is not
+    // a sound file's, such as a video's, gets the end of the sound's own
+    // kind: take.mp4 with AAC in it gives take-trim.m4a). The sound is encoded again in the codec
     // it was in (lossless stays lossless and exact to the sample; a lossy
     // one at its own bit rate, to its frame), so the cut is where it was
     // asked for, with no keyframe to fall back to. `fade`
@@ -218,6 +228,7 @@ printf '%s' "$out"`
     function cutSound(file: string, start: real, length: real, fade: bool, mode: string): void {
         if (soundCutter.running || !file || length <= 0)
             return;
+        soundCutSource = file;
         soundCutter.command = ["sh", "-c", soundCutScript, "sound-trim", file, start.toFixed(3), length.toFixed(3), fade ? "1" : "0", mode || "ask"];
         soundCutter.running = true;
     }
@@ -227,9 +238,27 @@ command -v ffmpeg >/dev/null || exit 127
 src=$1 start=$2 len=$3 fade=$4 mode=$5
 [ -f "$src" ] || exit 2
 dir=$(dirname -- "$src") name=$(basename -- "$src")
+[ -w "$dir" ] || exit 5
+set -- $(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,bit_rate -of default=nw=1:nk=1 -i "$src" 2>/dev/null)
+codec=$1 rate=$2
+case $codec in
+"") exit 6 ;;
+pcm_s16le | pcm_s24le | pcm_s32le | pcm_f32le | pcm_f64le | pcm_u8 | pcm_alaw | pcm_mulaw) own=.wav ;;
+flac) own=.flac ;;
+mp3) own=.mp3 ;;
+vorbis) own=.ogg ;;
+opus) own=.opus ;;
+aac | alac) own=.m4a ;;
+wavpack) own=.wv ;;
+*) own=.mka ;;
+esac
 case $name in
 *.*) ext=.\${name##*.} stem=\${name%.*} ;;
 *) ext= stem=$name ;;
+esac
+case $(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]') in
+.wav | .mp3 | .flac | .ogg | .oga | .opus | .m4a | .aac | .aif | .aiff | .wv | .mka) ;;
+*) ext=$own ;;
 esac
 out="$dir/$stem-trim$ext"
 if [ "$mode" = next ]; then
@@ -242,10 +271,7 @@ elif [ -e "$out" ] && [ "$mode" != over ]; then
     printf '%s' "$out"
     exit 3
 fi
-set -- $(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,bit_rate -of default=nw=1:nk=1 "$src" 2>/dev/null)
-codec=$1 rate=$2
 case $codec in
-"") exit 6 ;;
 pcm_* | flac | alac | wavpack) enc="-c:a $codec" rate= ;;
 mp3) enc="-c:a libmp3lame" ;;
 vorbis) enc="-c:a libvorbis" ;;
@@ -264,8 +290,14 @@ if [ "$fade" = 1 ]; then
     af="-af afade=t=in:d=$f,afade=t=out:st=$at:d=$f"
 fi
 tmp="$dir/.$stem-trim.$$$ext"
+pid=
 trap 'rm -f -- "$tmp"' EXIT
-ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 -map_metadata 0 $enc $af "$tmp" || exit 4
+# stopped, it stops ffmpeg first, then takes the half-made file away
+trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid"; exit 1' TERM INT HUP
+ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 -map_metadata 0 $enc $af "$tmp" &
+pid=$!
+wait "$pid" || exit 4
+pid=
 [ -s "$tmp" ] || exit 4
 mv -f -- "$tmp" "$out" || exit 5
 printf '%s' "$out"`
@@ -283,17 +315,17 @@ printf '%s' "$out"`
             if (code === 0) {
                 Sounds.play("copy");
                 Toasts.show("Trimmed sound saved", soundCutOut.text, "graphic_eq", "ok", -1);
-                root.soundTrimDone(soundCutOut.text);
+                root.soundTrimDone(root.soundCutSource, soundCutOut.text);
                 return;
             }
             if (code === 3) {
-                root.soundTrimClash(soundCutOut.text);
+                root.soundTrimClash(root.soundCutSource, soundCutOut.text);
                 return;
             }
             Sounds.play("toast-error");
             const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the file" : code === 6 ? "There is no sound in it" : (soundCutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
             Toasts.show("Sound not trimmed", why, "graphic_eq", "error", -1);
-            root.soundTrimDone("");
+            root.soundTrimDone(root.soundCutSource, "");
         }
     }
 
