@@ -2,8 +2,9 @@
 import QtQuick
 
 // One of the shell's own apps, as ShellApps lists them: its key on the
-// apparatus rack, how it opens, its window, its IPC target and its
-// launcher command. What isn't given is left out (no window, no command).
+// apparatus rack, how it opens, its window and what the shell keeps of
+// it (services/WindowKeep.qml), its IPC target and its launcher command.
+// What isn't given is left out (no window, no command).
 QtObject {
     id: root
 

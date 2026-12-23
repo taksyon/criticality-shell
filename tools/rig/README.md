@@ -279,6 +279,19 @@ Input and pictures:
   `windows()`. sway tiles a new window over the whole screen; a
   `sway_config` line such as `for_window [title="^Assistant$"] floating
   enable, border none` keeps the size the window asks for.
+- A window of an app opens at the size you last gave it
+  (`services/Windows.qml`), and a rig keeps its state between checks. A
+  check that reads a window's size starts with
+  `rig.probe("Windows.forget('')")`, which drops every kept size, and one
+  that resizes a window forgets it at the end. `Windows.keeper('storage')`
+  is what the shell keeps of that window (`openW`, `openH`, `place`,
+  `toplevel`).
+- The fake Hyprland lists only the windows a check adds (`rig.ctl("client",
+  workspace, class, title, pid)`), so with none added a window does not
+  follow you: `open` on an open one does nothing and `toggle` closes it.
+  It cannot remove one either; give a stand-in another title when the
+  check is done (`rig.ctl("focus", address)`, then `rig.ctl("title",
+  "gone")`).
 - The annunciator would read the real machine (its load, disks, failed
   units and journal), and its alarms and toasts would come and go under
   a check. So a rig starts with those windows off (`alarms.disabled`,

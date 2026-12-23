@@ -353,6 +353,21 @@ QUICKSHELL'S OWN OPTIONS
     crit-shell passes anything else to Quickshell. For Quickshell's own
     help page: crit-shell --quickshell-help
 
+WINDOWS
+    The apps that stand in a window of their own (settings, files, the
+    editor, the assistant, the grapher, the shift log, the alarm history,
+    processes, the effluent monitor, units, storage, displays, network,
+    Bluetooth, the plant room) follow you. "open" on a window that is
+    open on another workspace brings it to yours and gives it the
+    keyboard; on yours already, it gives it the keyboard. "toggle" brings
+    it the first time and closes it only once it is in front of you.
+    "close" always closes. Off Hyprland "open" on an open window does
+    nothing and "toggle" closes it.
+
+    A window opens at the size you last gave it. Escape never closes or
+    hides one: your close-window key, its key or shortcut again, "close"
+    and "toggle" do.
+
 FILES
     ~/.config/criticality/shell.json
         Settings.
@@ -361,7 +376,9 @@ FILES
     ~/.local/state/criticality/
         What the shell remembers: acknowledged alarms and the alarm
         history, the safety record, the timer and stopwatch, the
-        wallpaper and the like.
+        wallpaper and the like. windows.json has the sizes you gave the
+        apps' windows: take a line out, with the shell stopped, and
+        that window opens at its own size again.
     ~/.config/criticality/schemes/
         Colour schemes saved from the settings window's scheme editor.
 

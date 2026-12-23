@@ -12,6 +12,12 @@ import qs.config
 // tool rack's `run` opens by itself. A new app is an entry here (see
 // ShellApp for what one can say), its window's file and its docs.
 //
+// An app with a window of its own says the window's title, and has a
+// keeper for it (services/Windows.qml, WindowKeep.qml): the window follows
+// you, opens at the size you gave it and, if its entry says so, comes
+// back after a restart. So a window is opened through its entry (open(),
+// toggle()) or Windows.summon(key, toggle), never by its flag.
+//
 // Not here: the global shortcuts (ShellState and the services; their names
 // are hypr/criticality.lua's M.keys, which tools/rig/checks/check_apps.py
 // holds to them), the IPC targets that do more than toggle, open and close

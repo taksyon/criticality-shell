@@ -1458,13 +1458,63 @@ into its corner, tap or stroke from there on a touchscreen, or use
 (Super+A by default), which
 give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
-An app's window, and a window of the [tool rack](#tool-rack), is closed
-with your close-window key, by its key or shortcut again, or over IPC.
-Escape never closes one: in a window it only backs out of what is inside
-it (a search, a menu, a question, an edit).
+How an app's window behaves once it is up is in
+[Windows of the apps](#windows-of-the-apps).
 The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
 is a tab of the dashboard.
+
+### Windows of the apps
+
+Fifteen of the apps stand in a normal window, which `hypr/criticality.lua`
+floats: Fuel handling, Procedures, the assistant, settings, the graphing
+calculator, the shift log, the alarm history, processes, the effluent
+monitor, units, the spent fuel pool, displays, network, Bluetooth and the
+plant room. They share one frame, so they behave alike:
+
+- **There is one of each, and it follows you.** Asked for while it is open
+  on another workspace (or another screen), it moves to the workspace in
+  front of you and takes the keyboard, rather than sending you to it.
+  Open on this workspace already, `open` gives it the keyboard. Its key,
+  its shortcut and `toggle` bring it the first time and put it away only
+  once it is in front of you. This holds however it is asked for: the
+  rack, the launcher, `tools run <key>`, its IPC target, a key on a
+  panel (the alarm panel's HISTORY, the calculator's grapher key, the
+  FUEL CHANNELS panel's processes key and the like) or an alarm's
+  report. With a scratchpad (a special workspace) open, it comes into
+  the scratchpad. Off Hyprland there is nothing to follow with: `open`
+  on an open window does nothing and `toggle` closes it.
+- **It opens at the size you last gave it.** Resize a window and it opens
+  at that size from then on, after a restart of the shell or of the
+  machine too (the sizes are in
+  `$XDG_STATE_HOME/criticality/windows.json`, written as a resized window
+  shuts). A window you never resized keeps none: it opens at its own
+  size, which for most is `settings.size` of the screen, and goes on
+  following that setting and the screen. A size the compositor put it up
+  at (among the tiles, by a window rule of yours) is not one you gave,
+  and a tiled window keeps the size it last floated at. To give a window
+  its own size back, take its line out of `windows.json` while the shell
+  is not running.
+- **Escape never closes or hides it.** A window is closed with your
+  close-window key, by its key or shortcut again, or over IPC (`close`,
+  or `toggle` once it is in front of you). Escape is left for what is
+  inside the window: it clears or leaves a search, shuts a menu, a
+  question or a sheet, cancels an edit, and with nothing of the kind to
+  do it does nothing. That keeps the key free for the text boxes, where
+  it is to mean what it means in Vim. (Before, Escape hid some of these
+  windows without closing them, so they stayed open out of sight and
+  their key had to be pressed twice.) A close key of a window's own
+  stays: Ctrl+W in Fuel handling and in settings.
+- **Only the assistant's comes back.** Left open when the shell restarts,
+  the [assistant's window](#in-a-window-of-its-own) is put up again
+  where it was. The others start shut.
+
+The six windows of the [tool rack](#tool-rack) (the archive, the trimmer,
+the checksum, QR, regex and scratch pad windows) stand on the same frame
+and keep to the Escape rule, but they do not follow you and keep no size:
+each opens where you are, at its own size.
+The plates of the frame, the fuel map and the screenshot preview are not
+such windows, and keep their own keys.
 
 What you type puts the best answers first, and Enter starts the first:
 a key whose name is what you typed, then names that start with it, then
@@ -2661,7 +2711,8 @@ crit-shell ipc call assistant-window toggle   # or open, close, chat, code
 It is a normal window, which `hypr/criticality.lua` floats: move it, size
 it, tile it, pin it or send it to another workspace as any other. In a wide
 one the conversation keeps to a column down the middle. There is one of it,
-and it follows you as the [settings](#settings) window does: asked for
+and it follows you as every [window of an app](#windows-of-the-apps) does:
+asked for
 while it is open on another workspace, it comes to the one in front of you
 and takes the keyboard; its key and `toggle` put it away only once it is in
 front of you (and with a reply waiting on its other tab they go over to
@@ -2688,9 +2739,9 @@ the window on some other workspace, or behind a fullscreen one, the reply
 waits like any other (the orange slot, NEW MESSAGE, the notification) and
 is read once you come to it.
 
-The window opens at the size you last gave it; one you never resized
-keeps to its own column, and so fits a changed screen. Open when the
-shell restarts
+The window opens at the size you last gave it, as the others do; one you
+never resized keeps to its own column, and so fits a changed screen. Open
+when the shell restarts
 (an update, a crash), it is open again at once on its tab, and on Hyprland
 it goes back where it was: its workspace, its place if it floated or back
 among the tiles if it didn't, pinned if it was. Hyprland says nothing of a
@@ -3423,7 +3474,8 @@ global shortcut `criticality:settings` (no key by default: give
 `crit-shell ipc call settings toggle`. It is a normal window, which
 `hypr/criticality.lua` floats.
 
-There is one of it, and it follows you: asked for while it is open on
+There is one of it, and it follows you, as every
+[window of an app](#windows-of-the-apps) does: asked for while it is open on
 another workspace (or on another screen), it moves to the workspace in
 front of you and takes the keyboard, rather than sending you back to it.
 Its key and `toggle` bring it the first time and put it away only once it
@@ -4482,6 +4534,32 @@ result back from the shell's state (`rig.probe`), the dispatches the fake
 Hyprland was sent, sway's windows, screenshots and the shell's log.
 [`tools/rig/README.md`](../tools/rig/README.md) lists all of it.
 
+What is checked of the apps' windows, and where:
+
+| check | what it holds |
+| --- | --- |
+| `check_apps.check_app_windows_use_the_frame` | every window of an app and of the tool rack starts at `AppWindow`, says its key and no title, colour, size or `share` of its own, and never hides itself |
+| `check_apps.check_windows_have_titles` | each window has a title, and no two the same |
+| `check_apps.check_windows_open_through_their_entry` | no file sets a window's flag by hand |
+| `check_windows.check_escape_leaves_*` | Escape leaves each of the 21 windows open, shown and its flag true (and the fuel map) |
+| `check_windows.check_escape_keeps_its_own_jobs` | Escape still does its job inside a window |
+| `check_windows.check_window_*_closed_by_you` | a window closed through the compositor is closed for the shell |
+| `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows) |
+| `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |
+| `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |
+| `check_windows.check_window_keeps_the_size_you_gave` | a resized window opens at that size, after a restart too |
+| `check_windows.check_window_put_up_at_another_size_keeps_none` | a size the compositor gave is not kept |
+| `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
+| `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |
+| `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
+
+A check that opens a window and looks at its size starts with
+`rig.probe("Windows.forget('')")`, which drops every kept size (of the
+windows that are shut), so a size left by an earlier check cannot be
+taken for the window's own. `Windows.keeper('<key>')` is an app's
+keeper: `.openW`, `.openH` (the size it opens at, 0 for its own),
+`.place`, `.toplevel`, `.was`.
+
 `rig.probe` works through a hook in the shell, `modules/rig/RigProbe.qml`:
 an IPC target, `rig probe <expression>`, that evaluates any JavaScript
 with the shell's rights. `shell.qml` makes it only when the shell runs
@@ -4562,14 +4640,41 @@ AppWindow {
 ```
 
 The frame takes the title from the entry, has the shell's colour and
-opens at `settings.size` of the screen. A window with a size of its own
-says `firstWidth` and `firstHeight`. Closing the window goes through the
-entry, so it is closed for the rack and the IPC target too. From inside
-it shuts with `win.dismiss()`, for a close key of its own such as
-Ctrl+W. Escape is not one: it must never close or hide a window (it is
-kept for what the window holds), and `check_windows.py` presses it in
-every window. The window says no `title`, no colour and no `onClosed`
-of its own.
+opens at `settings.size` of the screen, or at the size you last gave the
+window. A window with a first size of its own says `firstWidth` and
+`firstHeight`, never `implicitWidth` or `implicitHeight`. Closing the
+window goes through the entry, so it is closed for the rack and the IPC
+target too. From inside it shuts with `win.dismiss()`, for a close key
+of its own such as Ctrl+W. Escape is not one: it must never close or
+hide a window (it is kept for what the window holds), and
+`check_windows.py` presses it in every window. The window says no
+`title`, no colour, no size and no `onClosed` of its own.
+
+What outlives the window is kept by the app's keeper
+(`services/WindowKeep.qml`; `services/Windows.qml` makes one for each
+entry with a `title`), so a new app's window has all of
+[this](#windows-of-the-apps) with no code of its own: it follows you,
+and it opens at the size you gave it. To open an app's window from
+code, ask its entry or its keeper, and never set its flag:
+
+```qml
+ShellApps.find("logbook").open()    // open it, or bring it to you
+ShellApps.find("logbook").toggle()  // a key that also puts it away
+Windows.summon("logbook", false)    // the same as open(), by key
+```
+
+`check_apps.py` fails on a file that sets a window's flag by hand. A
+service may name `Windows` only inside a function or a handler, never
+in a binding or in `Component.onCompleted`: making `Windows` makes
+`ShellApps`, which reads most services.
+
+The keepers have two kinds of file. The sizes you gave are in
+`$XDG_STATE_HOME/criticality/windows.json` (`{"logbook": [1200, 800]}`),
+read as the shell starts and written as a resized window shuts. The
+place of a window that is to come back after a restart is in
+`$XDG_RUNTIME_DIR/criticality-window-<key>` (the assistant's is
+`criticality-assistant-window`), written as it changes and `{}` while
+the window is shut.
 
 Besides the entry:
 
@@ -4580,7 +4685,10 @@ Besides the entry:
 3. `tools/rig/run apps load`: `check_apps.py` opens and closes every
    app's window and holds the list together (a key each, a file for
    each window, its module imported, a title for each window of its
-   own, and each such window on the frame).
+   own, each such window on the frame, and no flag set by hand).
+   `check_windows.py` has the checks of the windows themselves: add
+   the new window to its list for `check_window_*` and
+   `check_escape_leaves_*`.
 
 What else an entry can say is in `services/ShellApp.qml`: `on`, a
 binding to the setting that turns its part of the shell on (off, it
@@ -4588,9 +4696,18 @@ leaves the rack and the launcher); `holder` and `flag`, for an app whose
 "open" is kept elsewhere (`holder: ShellState; flag: "grapherOpen"`);
 `opens`, for one that opens with more than that, and `closes`, for one
 that closes with more than its flag set false; `title`, the title of
-its window, which is one app's only (Hyprland and the rig find the
-window by it); `plate: true` for a plate of the frame rather than a
-window; `rack: false` for one that isn't on the rack. Its own settings
+its window, which is one app's only (Hyprland, the keeper and the rig
+find the window by it); `plate: true` for a plate of the frame rather
+than a window; `rack: false` for one that isn't on the rack. And for its
+window: `follows: false` for one that stays on its workspace when asked
+for; `grabs: true` for one that must take the keyboard through Hyprland
+as it comes up (the grapher, opened from a plate); `keepsSize: false`
+for one that always opens at its own size; `comesBack: true` for one
+that is put up again where it was after a restart of the shell (the
+assistant alone, since a window that came back empty of what it showed
+would be a surprise), with `keptAs` for the name of its file, `carries`
+for what is kept with its place and `resumes` for that given back
+before the window is put up. Its own settings
 go where every setting goes
 (`config/Config.qml`, `modules/settings/Schema.qml`,
 `assets/shell.default.json`, `docs/config.md`).

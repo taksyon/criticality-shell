@@ -191,6 +191,12 @@ one out.
   the order you choose (the rack's, by name, most or last used), out of the
   other hot corner; also the launcher's APPARATUS tab.
   ([manual](docs/manual.md#apparatus-rack))
+- **Windows of the apps** behave alike: there is one of each and it
+  follows you (asked for while it is open on another workspace, it comes
+  to yours, and its key puts it away only once it is there); it opens at
+  the size you last gave it; and Escape never closes or hides it, being
+  left for what is inside the window.
+  ([manual](docs/manual.md#windows-of-the-apps))
 - **Launch control (launcher)**: apps ranked by use, sums, unit and currency
   conversion (ECB rates), windows, files and web searches, optional vim
   keys. The `:` command deck browses wallpapers and colour schemes, searches
@@ -560,7 +566,9 @@ manual and [`tools/rig/README.md`](tools/rig/README.md).
 
 A new app of the shell's own is one entry in `services/ShellApps.qml`
 (the rack, the launcher, its window and IPC target) and its window's
-file: see [Adding an app](docs/manual.md#adding-an-app).
+file, which starts at the shared frame (`components/AppWindow.qml`) and
+so follows you and keeps its size with no code of its own: see
+[Adding an app](docs/manual.md#adding-an-app).
 
 ## Configuration
 
