@@ -186,8 +186,9 @@ PanelWindow {
     // grab as soon as a layer takes exclusive focus, which shut the launcher
     // the moment it opened. The grab below moves the keyboard here anyway.
     // (A touch on the bar lets go of its popout's pin while the finger is
-    // down; the keyboard and the focus grab are kept through it.)
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || assistant.wantsKeyboard || bench.wantsKeyboard
+    // down; the keyboard and the focus grab are kept through it.) Which
+    // plates want it: their entries' `wantsKeys` (services/ShellPlates.qml).
+    readonly property bool wantsKeyboard: anyPlate("wantsKeys") || (barTouch.touching && barTouch.wasPinned)
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -428,6 +429,19 @@ PanelWindow {
     // a panel's z: from -1 (never actuated) up to just under 0
     function layer(name: string): real {
         return -1 + Stacking.level(name) / 100;
+    }
+
+    // Every plate as its entry in services/ShellPlates.qml says for that
+    // time ("dismiss", "clickedAway", "fullscreenAway"), in the registry's
+    // order; a plate whose entry says nothing for it is left alone.
+    function everyPlate(how: string): void {
+        for (const p of ShellPlates.all.filter(p => p[how]))
+            p[how](plateItems[p.key]);
+    }
+
+    // some plate's entry says so of it ("wantsKeys", "dismissable")
+    function anyPlate(what: string): bool {
+        return ShellPlates.all.some(p => !!p[what] && !!p[what](plateItems[p.key]));
     }
 
     // where a box is on the screen, or null while it has nothing out

@@ -482,7 +482,8 @@ def check_each_plate_takes_the_keys(rig):
     def one(rig, key, want):
         _away(rig)
         _bring(rig, key)
-        rig.wait_probe(FRAME + ".wantsKeyboard", want, 5)
+        rig.wait_for(lambda: rig.probe(FRAME + ".wantsKeyboard") is want, 5,
+                     what="the frame %s the keyboard with %s out" % ("to want" if want else "not to want", key))
         said = rig.ipc("panels", "dismiss")
         assert said == ("closed" if want else "none"), "%s out: panels dismiss said %s" % (key, said)
         rig.wait_probe(FRAME + ".wantsKeyboard", False, 5)
