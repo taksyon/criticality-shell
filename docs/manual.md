@@ -1591,13 +1591,14 @@ ringing.
   that have every word typed, and says how many it found. The key again,
   or Escape in the line, puts the search away.
 
-  A work order carries pictures. A card's picture key (the clipboard;
-  its tip says PASTE SHOT) puts the
-  clipboard's picture on it (a screenshot just copied, or a picture file
-  copied in a file manager). The screenshot preview's **WORK ORDER** key
-  (Shift+W) brings the shot to the log in hand: it shows over the cards
-  until a card's picture key, amber while a shot is in hand (ATTACH SHOT), takes it, or you type a title and hang a
-  new order with it (DISCARD drops it). The preview stays open behind the
+  A work order carries pictures. A card's picture key (the clipboard in
+  its row of keys; its tip says PASTE SHOT) puts the clipboard's picture
+  on it (a screenshot just copied, or a picture file copied in a file
+  manager). The screenshot preview's **WORK ORDER** key (Shift+W) brings
+  the shot to the log in hand: it shows over the cards (its banner says
+  how) until a card's picture key, amber while a shot is in hand (its
+  tip says ATTACH SHOT), takes it, or you type a title and hang a new
+  order with it (DISCARD drops it). The preview stays open behind the
   log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
   attaches a picture file from a terminal and `shiftlog shots <which>`
   lists an order's pictures. On a card a click opens a picture; the mark

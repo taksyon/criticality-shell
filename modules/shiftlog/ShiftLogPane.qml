@@ -766,7 +766,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - discard.width - Tokens.t(20)
                         wrapMode: Text.Wrap
-                        text: "SHOT IN HAND · ATTACH IT TO A CARD, OR HANG A NEW ORDER WITH IT"
+                        text: "SHOT IN HAND · ATTACH IT WITH A CARD'S AMBER KEY, OR HANG A NEW ORDER WITH IT"
                         label: true
                         color: Colours.hazard
                         font.pixelSize: Tokens.font.tiny
@@ -1365,6 +1365,7 @@ Item {
                     glyph: ShiftLog.offered !== "" ? "add_photo_alternate" : "content_paste"
                     tone: ShiftLog.offered !== "" ? Colours.hazard : Colours.label
                     tip: ShiftLog.offered !== "" ? "ATTACH SHOT: the shot in hand onto this card" : "PASTE SHOT: the clipboard's picture onto this card"
+                    Accessible.name: ShiftLog.offered !== "" ? "ATTACH SHOT" : "PASTE SHOT"
                     onClicked: {
                         if (ShiftLog.offered === "")
                             ShiftLog.pasteShot(card.modelData.id);

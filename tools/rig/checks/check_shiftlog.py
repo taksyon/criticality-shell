@@ -76,8 +76,8 @@ def _still(rig, read, what, timeout=10, hold=0.25):
 def _rect(rig):
     """The window's rect, once sway has settled it: a new window is first
     listed without its title bar (25 px higher, for about 50 ms), and a
-    click placed by that lands on the key above the one meant (PASTE SHOT
-    over the pencil and SCRAP)."""
+    click placed by that lands on an item 25 px above the one meant (in
+    the old layout, the picture key over the pencil and SCRAP)."""
     def read():
         found = [w["rect"] for w in rig.windows() if w["title"] == "Shift Log"]
         return found[0] if found else None
@@ -584,7 +584,8 @@ BOXES_JS = r"""(function(pane, names, cardName) {
 
 # lit under the pointer: a button's `hovered`, or a MouseArea in it that
 # has the pointer
-LIT_JS = r"""(function(i) {
+LIT_JS = r"""(function(pane, cardName, key) {
+    const i = root.find(cardName ? root.find(pane, 'objectName', cardName) : pane, 'objectName', key);
     if (!i)
         return null;
     if (i.hovered === true)
@@ -598,7 +599,7 @@ LIT_JS = r"""(function(i) {
         return false;
     };
     return walk(i);
-})(root.find(root.find(%s, 'objectName', %s), 'objectName', %s))"""
+})(%s, %s, %s)"""
 
 VIEW_TEXT = ["cardStatus", "cardHeading", "cardSays"]
 VIEW_KEYS = ["cardTag", "cardShot", "cardEdit", "cardScrap"]
@@ -697,7 +698,7 @@ def _keep(rig, name):
 
 def _lit_all_over(rig, win, card, key):
     """The key lights up under the pointer near each of its corners and
-    in its middle."""
+    in its middle. `card` None: a key of the pane's own, not a card's."""
     got = _boxes(rig, [key], card)[key]
     assert got, (card, key)
     rect = _rect(rig)
@@ -733,12 +734,27 @@ def check_card_layout(rig):
         rig.move(*REST)
 
 
+def _png(path, w, h, rgb):
+    """A plain PNG of one colour, w x h (as in check_fuelmap.py)."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    row = b"\x00" + bytes(rgb) * w
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(row * h, 9)) + chunk(b"IEND", b""))
+
+
 @on_rig(**FLOAT)
 def check_card_keys_lit_all_over(rig):
     """At text scale 1.2 in a 1130 x 810 window, every key in a card's row
-    (open, cleared, and opened to change) lights up under the pointer all
-    over, and the time to complete, clicked, opens the card with it in its
-    field."""
+    (open, cleared, and opened to change), the priorities (to hang with
+    and on the opened card) and the picture key while a shot is in hand
+    light up under the pointer all over, and the time to complete,
+    clicked, opens the card with it in its field."""
     mark = rig.mark()
     try:
         win = _layout(rig, (1130, 810), 1.2)
@@ -746,17 +762,33 @@ def check_card_keys_lit_all_over(rig):
             _lit_all_over(rig, win, "card-o0", key)
         for key in ("cardTag", "cardScrap"):
             _lit_all_over(rig, win, "card-o1", key)
+        for p in PRIOS:
+            _lit_all_over(rig, win, None, "prio-" + p)
         rig.click(*_at(rig, win, "cardEstimate", top="root.find(%s, 'objectName', 'card-o0')" % PANE))
         rig.wait_probe(PANE + ".changing", "o0")
         rig.settle(0.3)
         assert rig.probe("root.find(%s, 'objectName', 'cardEstimateField').text" % PANE) == "2 h"
-        for key in EDIT_KEYS:
+        for key in EDIT_KEYS + ["cardPrio-" + p for p in PRIOS]:
             _lit_all_over(rig, win, "card-o0", key)
         x, y = _at(rig, win, "cardCancel")
         rig.click(x, y)
         rig.wait_probe(PANE + ".changing", "", 3)
+        # a shot in hand: the picture key goes amber (ATTACH SHOT), still
+        # lit all over, under the banner that names it
+        shot = "shot-20261221-183000-4242.png"
+        os.makedirs(rig.state_path("shiftlog-shots"), exist_ok=True)
+        _png(rig.state_path("shiftlog-shots/" + shot), 96, 64, (200, 120, 40))
+        rig.probe("ShiftLog.offer(%s)" % json.dumps(shot))
+        rig.wait_probe("ShiftLog.offered", shot)
+        card = "root.find(%s, 'objectName', 'card-o0')" % PANE
+        rig.wait_probe("root.find(%s, 'objectName', 'cardShot').glyph" % card, "add_photo_alternate")
+        rig.wait_probe("root.find(%s, 'text', \"SHOT IN HAND · ATTACH IT WITH A CARD'S AMBER KEY, OR HANG A NEW ORDER WITH IT\") !== null" % PANE, True)
+        _still(rig, lambda: _boxes(rig, ["cardShot"], "card-o0")["cardShot"], "the picture key")
+        _keep(rig, "shiftlog-shot-in-hand")
+        _lit_all_over(rig, win, "card-o0", "cardShot")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        rig.probe("ShiftLog.dropOffered()")
         rig.ipc("shiftlog", "close")
         rig.write_config({"appearance": {"fontScale": 1}})
         rig.wait_probe("Config.appearance.fontScale", 1, 15)

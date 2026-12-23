@@ -26,7 +26,8 @@ import qs.config
 // so they stay when what they were taken from goes, and they go with the
 // order when it is scrapped. One comes from the darkroom's WORK ORDER key
 // (it is then in hand, `offered`, until a card or a new order takes it),
-// from the clipboard (a card's PASTE SHOT) or from a file (IPC).
+// from the clipboard (the picture key in a card's row of keys) or from a
+// file (IPC).
 //
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
