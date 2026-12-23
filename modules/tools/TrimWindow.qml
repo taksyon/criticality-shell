@@ -18,7 +18,7 @@ import qs.components
 // (recording.trimAfter); the archive's TRIM key and the tool rack do too.
 //   crit-shell ipc call instruments trim
 //   crit-shell ipc call instruments trimfile <path>
-FloatingWindow {
+AppWindow {
     id: win
 
     readonly property string file: Instruments.trimFile
@@ -28,10 +28,6 @@ FloatingWindow {
     property int picked: 0
 
     title: "Trim video"
-    color: Colours.base
-    readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
-    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.t(2160)) * share))
-    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.t(1480)) * share))
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(560))
 
     // the panel's body: the window less its margins, header and padding

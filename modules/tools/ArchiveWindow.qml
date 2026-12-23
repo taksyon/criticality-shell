@@ -18,7 +18,7 @@ import qs.components
 // there's no trash). Double-click opens. The list is read when the window
 // opens and after a delete, and never otherwise.
 //   crit-shell ipc call instruments archive
-FloatingWindow {
+AppWindow {
     id: win
 
     // [{ path, name, size, time, video }]
@@ -30,10 +30,6 @@ FloatingWindow {
     property bool confirming: false
 
     title: "Capture archive"
-    color: Colours.base
-    readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
-    implicitWidth: Math.max(minimumSize.width, Math.round((screen?.width ?? Tokens.t(2160)) * share))
-    implicitHeight: Math.max(minimumSize.height, Math.round((screen?.height ?? Tokens.t(1480)) * share))
     minimumSize: Qt.size(Tokens.t(720), Tokens.t(480))
 
     onClosed: Instruments.archiveOpen = false

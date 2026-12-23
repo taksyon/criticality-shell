@@ -10,13 +10,12 @@ import qs.components
 // The QR window: the text a QR READ found (COPY, and OPEN for a link), or
 // the code QR MAKE drew from the clipboard, large enough to scan off the
 // screen (SAVE beside the screenshots, COPY the picture).
-FloatingWindow {
+AppWindow {
     id: win
 
     readonly property bool making: Instruments.qrMode === "make"
 
     title: "QR code"
-    color: Colours.base
     implicitWidth: Tokens.s(520)
     implicitHeight: making ? Tokens.s(660) : Tokens.s(380)
     minimumSize: Qt.size(Tokens.s(360), Tokens.s(280))

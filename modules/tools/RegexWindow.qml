@@ -12,7 +12,7 @@ import qs.components
 // and listed below with its place and its groups; a pattern that can't be
 // read says why. The flag keys: g every match (not only the first), i any
 // case, m ^ and $ at each line, s the dot takes a line end too.
-FloatingWindow {
+AppWindow {
     id: win
 
     // the flags that are on, as letters
@@ -25,7 +25,6 @@ FloatingWindow {
     readonly property int shown: 200
 
     title: "Regex"
-    color: Colours.base
     implicitWidth: Tokens.s(700)
     implicitHeight: Tokens.s(680)
     minimumSize: Qt.size(Tokens.s(460), Tokens.s(460))

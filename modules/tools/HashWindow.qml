@@ -12,7 +12,7 @@ import qs.components
 // on the window), each with a COPY key, and a line for the sum it should
 // have: the lamp beside it names the one it matches. The sums themselves
 // are Instruments' (sumText, sumFile).
-FloatingWindow {
+AppWindow {
     id: win
 
     readonly property bool onFile: Instruments.hashMode === "file"
@@ -20,7 +20,6 @@ FloatingWindow {
     readonly property string match: (Instruments.hashSums, Instruments.sumMatch(expected.text))
 
     title: "Checksum"
-    color: Colours.base
     implicitWidth: Tokens.s(640)
     implicitHeight: Tokens.s(620)
     minimumSize: Qt.size(Tokens.s(420), Tokens.s(420))

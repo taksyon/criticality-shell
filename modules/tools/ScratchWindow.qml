@@ -11,14 +11,13 @@ import qs.components
 // piece of JSON laid out or packed (Instruments.convert). What goes in is
 // typed or pasted above, a key turns it, and what comes out is below, to
 // copy or to send back up for another turn.
-FloatingWindow {
+AppWindow {
     id: win
 
     property string note: ""
     property string did: ""
 
     title: "Scratch pad"
-    color: Colours.base
     implicitWidth: Tokens.s(680)
     implicitHeight: Tokens.s(640)
     minimumSize: Qt.size(Tokens.s(460), Tokens.s(420))
