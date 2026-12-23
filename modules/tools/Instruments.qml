@@ -492,7 +492,7 @@ done`, "hash", mode, path, root.runtimeDir]
         command: ["sh", "-c", `
 for t in slurp grim zbarimg; do command -v $t >/dev/null || { echo "$t" >&2; exit 127; }; done
 mkdir -p "$1" || exit 2
-g=$(slurp) || exit 3
+g=$(slurp </dev/null) || exit 3
 f="$1/qr-read.png"
 grim -g "$g" "$f" || exit 2
 zbarimg --quiet --raw -- "$f"; c=$?

@@ -66,7 +66,9 @@ pid= stopped=0
 trap 'stopped=1; [ -n "$pid" ] && kill -INT "$pid" 2>/dev/null' INT TERM
 args=()
 if [ "$region" = 1 ]; then
-    geometry=$(slurp) || exit 3
+    # (stdin from nothing: slurp reads boxes from a stdin that isn't a
+    # terminal before it shows, and the shell's pipe never ends)
+    geometry=$(slurp </dev/null) || exit 3
     [ "$stopped" = 1 ] && exit 3
     args+=(-g "$geometry")
 elif [ -n "$output" ]; then
