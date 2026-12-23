@@ -650,22 +650,26 @@ PanelWindow {
             log.close();
         }
 
+        // The close-window key (`panels dismiss`): a locked plate is left
+        // out and doesn't count, so with only locked ones out the key goes
+        // on to close the window; the soft closes below only take the
+        // keyboard from a locked one.
         function onDismissRequested(): void {
             if (!win.focused)
                 return;
-            if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen || assistant.isOpen))
+            if (!((popouts.pinned && !popouts.locked) || (dash.isOpen && dash.pinned && !dash.locked) || (launcher.isOpen && !launcher.locked) || controls.pinned || (apps.pinned && !apps.locked) || emoji.isOpen || log.isOpen || tools.isOpen || (calc.isOpen && !calc.locked) || (chrono.isOpen && !chrono.locked) || (assistant.isOpen && !assistant.locked)))
                 return;
-            popouts.close(true);
-            dash.close(true);
-            launcher.close(true);
+            popouts.close();
+            dash.close(false);
+            launcher.close();
             controls.close();
-            apps.close(true);
+            apps.close();
             emoji.close();
             log.close();
             tools.close();
-            calc.close(true);
-            chrono.close(true);
-            assistant.close(true);
+            calc.close();
+            chrono.close();
+            assistant.close();
             ShellState.dismissed++;
         }
 

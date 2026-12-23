@@ -108,7 +108,10 @@ if you clicked for it, on Escape or a click elsewhere. The lock key in its
 header keeps it out through all of that and gives the keyboard back, so you
 can work with it standing there. Press the key again, click the panel's bar
 item or open another panel with a click to let it go (`crit-shell ipc call
-bar close` does too).
+bar close` does too). Your close-window key passes a locked panel by and
+closes the window under the pointer, as it does for any locked plate (the
+dashboard, the rack, the launcher, the calculator, the timer, the
+assistant); with an unlocked one out as well, it puts that one away first.
 
 What flashes or ticks on the bar is drawn in a small window of its own while
 it does: a flashing lamp, the clock's digits, the battery while it charges
@@ -4087,7 +4090,7 @@ crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, p
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call calendar toggle     # the calendar's window; or open, close, add <day> <time> <title>
-crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then panels, tool rack, screenshot preview); says closed or none
+crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then panels, tool rack, screenshot preview), but not a locked plate; says closed or none
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
