@@ -1,4 +1,7 @@
 <!-- docs/config.md -->
+<!-- The tables between the "keys" marks are made from config/Config.qml
+by tools/check-settings.py --write: change the comment over a setting
+there, not its row here. The rest of the page is written by hand. -->
 # shell.json reference
 
 Criticality Shell reads its settings from `$XDG_CONFIG_HOME/criticality/shell.json`
@@ -62,19 +65,22 @@ The sections:
 
 ## appearance
 
+<!-- keys appearance -->
 | Key | Default | What it does |
 |---|---|---|
 | `scheme` | `"dark"` | The colour scheme: `"dark"`, `"light"`, `"dark-grey"` (gunmetal plates and chrome edges, lit like a hot cell: Corium, Yellowcake, Cherenkov, Tritium), `"light-grey"` (agate-grey cabinets with radiochemistry-lab legends: Trefoil magenta, Sodium-fire orange, Heavy water, Trinitite), `"dark-high-contrast"` and `"light-high-contrast"` (black or white plates, 7:1 lamps), `"dark-sanrio"` and `"light-sanrio"` (plum-black or strawberry-milk plates, lamps in bow pink, custard, cloud blue and mint), the eight of the shell's own; a well-known editor theme under its own name: `"tokyo-night"` and `"tokyo-night-day"`, `"github-dark"` and `"github-light"`, `"one-dark"` and `"one-light"`, `"gruvbox-dark"` and `"gruvbox-light"`, `"catppuccin-mocha"` and `"catppuccin-latte"` (see the manual's Colours for how their colours are placed); or a file of your own. A file can be a Caelestia `scheme.json` (for example `~/.local/state/caelestia/scheme.json`, and the shell recolours itself whenever you switch schemes there) or a `name hex` list in the format of `assets/scheme/criticality-dark.txt`. The scheme editor (the settings window's Appearance › Colours page) saves schemes of that kind to `$XDG_CONFIG_HOME/criticality/schemes/`. The launcher's `:scheme` switches too, and lists the ones saved there; a scheme picked there wins over this one until you pick another. |
 | `font` | `"Hack Nerd Font Propo"` | The main font. Every label, readout and number uses it. A font with digits of one width keeps the readouts from jumping as they change. Any installed font works, such as `"JetBrains Mono"`. |
 | `sansFont` | `"Hack Nerd Font Propo"` | The font for app names in the launcher. |
-| `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
 | `fontScale` | `1` | Multiplies every text size. `1.15` makes text 15% larger. From `0.85` to `1.1` only the text changes size; beyond that the whole shell (bar, frame, panels, icons) grows or shrinks in step with it, as far as its largest panels still fit the smallest screen connected. Sizes are in logical pixels, so they already follow your monitor scale; `bar.width`, `border.thickness` and `border.rounding` are sizes at a scale of 1. |
+| `iconFont` | `"Material Symbols Sharp"` | The icon font. The shell names icons by their Material Symbols names, so another font only works if it has the same names: `"Material Symbols Rounded"` and `"Material Symbols Outlined"` are the other two styles. |
 | `animationSpeed` | `1` | Multiplies every animation's duration. `0.5` makes animations twice as fast, `2` twice as slow, and `0` turns animation off. |
 | `transparency` | `0` | See-through panels, in every scheme. `0` is solid; `0.3` lets 30% of what's behind show through the frame, the bar, the drawers, popouts and menus, and the panels on them (at most `0.9`). Display windows (clocks, counters, chart traces) and instrument faces stay solid, so readouts stay legible. Hyprland blurs what shows through unless `blur` is off. |
 | `blur` | `true` | While `transparency` is above `0`, Hyprland blurs what shows through the shell (frosted glass). The shell sets the layer rule itself over `hyprctl eval`, and again after each config reload, so this needs Hyprland's Lua config (0.57+). Blur costs GPU time; `false` leaves the panels clear. With a `hyprland.conf`, it does nothing: add `layerrule = blur, criticality-shell` and `layerrule = ignorealpha 0.05, criticality-shell` yourself. |
 | `windowBorders` | `false` | Hyprland's window borders in the colour of the frame's line (the scheme's `surface1`): the focused window's border a brighter shade of it and the others in the line colour itself. Group borders follow; shadows are left as your config has them. It follows the scheme as it changes. Set over `hyprctl eval` like `blur`, and again after each config reload, so it needs Hyprland's Lua config; turning it off reloads Hyprland's config to put your own colours back. |
 | `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
 | `ambientFps` | `20` | The most frames per second for motion that never stops: the bar's core and the battery's charging sweep. Both are drawn in small windows of their own over the bar, so a frame redraws those few pixels and not the whole screen; even so this motion accounts for most of the shell's CPU use at idle. The rate follows the load: 5 a second while the machine idles and the core's rings only creep, up to this figure as they speed up (and while the battery's charging sweep runs). `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
+
+<!-- /keys -->
 
 ## closeEffect
 
@@ -88,6 +94,7 @@ over `hyprctl eval`, and again after each config reload. Without the plugin
 (or with a `hyprland.conf`) they do nothing and windows close as before.
 See [the manual](manual.md#scram-close) for which closes it plays on.
 
+<!-- keys closeEffect -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false`: windows close as usual even with the plugin loaded. |
@@ -99,6 +106,8 @@ See [the manual](manual.md#scram-close) for which closes it plays on.
 | `sound` | `"glitch"` | Played as an effect starts, a name from `assets/sounds` (or your own sounds directory). `""` for none. The window panel's CLOSE key then skips its own click. |
 | `themed` | `true` | The scheme's colours: the phosphor in `tertiary` (amber), the split fringes in `red` and `teal`, the dead screen in `background`, a `red` plate lettered in `onPrimary`. They follow the scheme as it changes. `false` leaves the plugin's own (or what your Hyprland config sets). |
 
+<!-- /keys -->
+
 ## windows
 
 How windows take and lose focus, where Hyprland's own settings leave a gap,
@@ -108,6 +117,7 @@ Done by the shell's Hyprland plugin, the same one as the
 again after each config reload. Without the plugin (or with a
 `hyprland.conf`) they do nothing.
 
+<!-- keys windows -->
 | Key | Default | What it does |
 |---|---|---|
 | `unfocusOnLeave` | `true` | A focused floating window loses keyboard focus, and shows as inactive, when the pointer leaves it for the bare desktop (the wallpaper, or no surface). Coming back over it focuses it again. Only a pointer that was over the window and then left counts: a window focused from the keyboard, the switcher, or by opening while the pointer was out on the desktop keeps focus until the pointer has been in and out, and a pointer that doesn't move never unfocuses. Passing over the bar, the frame or a popout on the way is not leaving, and moving onto another window is Hyprland's own follow-mouse. Never while a button is held, a window is dragged, a menu is open or the window is fullscreen, and not from touch. Needs Hyprland's `input:follow_mouse` at `1` (its default). `false`: focus stays until another window takes it. |
@@ -115,6 +125,8 @@ again after each config reload. Without the plugin (or with a
 | `shapes.border` | `true` | A border along a shaped window's outline, `general:border_size` wide in Hyprland's border colours (the frame's line colour with `appearance.windowBorders`), and its shadow while Hyprland's `decoration:shadow:enabled` is on. `false`: no outline (the window has no border at all, since Hyprland's own is hidden for it). |
 | `shapes.passThrough` | `false` | The pointer goes through the empty parts of a shaped window to what is underneath: hover, clicks, scrolling, touch and focus-follows-mouse reach the window or desktop below. Not while a button is held (it stays with the window it was pressed on), nor for where a dragged window is dropped (the shaped window's whole box counts). Sent again after every config reload; until then the empty parts take the pointer as a rectangle's would. With `unfocusOnLeave`, the pointer in an empty part of the focused window's own shape hasn't left it: the window keeps focus until the pointer leaves its box. |
 | `shapes.darkroom` | `true` | The screenshot preview is the shape of its plate and trays (its input and visible regions follow them as they slide): with `passThrough`, the clear room round them doesn't take the pointer, and blur stays behind the plates. `false`: the whole window is its box again, and nothing is blurred behind it. |
+
+<!-- /keys -->
 
 ## scroll
 
@@ -129,11 +141,14 @@ the start and after each config reload, and divides them back out.
 `crit-shell ipc call scroll status` shows what it read. A mouse wheel keeps
 its own steps.
 
+<!-- keys scroll -->
 | Key | Default | What it does |
 |---|---|---|
 | `speed` | `1` | How far a list moves for how far the fingers go: `1` is as far, `1.5` half as far again. |
 | `followHyprland` | `true` | Divide out Hyprland's scroll factors, so the shell keeps its own speed whatever they are set to for the apps. `false` takes the scroll as Hyprland sends it. |
 | `coast` | `true` | A list carries on when the fingers lift, as fast as they were going, slowing to a stop. Fingers back on the pad catch it. |
+
+<!-- /keys -->
 
 ## nightLight
 
@@ -147,6 +162,7 @@ rod sets the night's warmth. See [Night light](../README.md#night-light).
 Don't run gammastep, wlsunset or redshift alongside it: the screen would
 be warmed twice.
 
+<!-- keys nightLight -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves the screen's colour alone. Needs Hyprland. |
@@ -156,10 +172,13 @@ be warmed twice.
 | `evening` | `150` | Minutes before sunset the warming starts. The morning ramp ends as long after sunrise. |
 | `dusk` | `30` | Minutes after sunset it is fully warm. The morning ramp starts as long before sunrise. |
 
+<!-- /keys -->
+
 ## border
 
 The frame drawn around the edges of every screen.
 
+<!-- keys border -->
 | Key | Default | What it does |
 |---|---|---|
 | `thickness` | `8` | Width of the frame, in px. |
@@ -168,20 +187,25 @@ The frame drawn around the edges of every screen.
 | `tools` | `"slots"` | How the tools in the frame (event log, assistant, level gauges, calculator, timer, and the launcher's slot) show themselves. `"slots"`: a lit slot for each, shining softly at rest. `"dark"`: the same slots unlit at rest; the pointer resting against an edge wakes the slots in it, and a slot lights by itself only when it wants looking at (a timer ringing, a critical notification, Claude waiting for leave). `"bay"`: no slots; one service bay at mid-height of the tool edge, marked by two seam ticks, puts out a rail of labelled keys with their readouts, and only a tool that wants looking at shows in the frame. See [Frame tools](manual.md#frame-tools). |
 | `toolsDwell` | `180` | How long the pointer rests against an edge before `"dark"` wakes its slots or the `"bay"` puts its rail out, in ms. |
 
+<!-- /keys -->
+
 ## bar
 
 The bar down the left (or right) side of the screen.
 
+<!-- keys bar -->
 | Key | Default | What it does |
 |---|---|---|
 | `persistent` | `true` | `true` keeps the bar out and reserves space for it. `false` hides it to a thin strip that slides out when the pointer touches its edge. |
 | `width` | `52` | Width of the bar, in px. The smallest allowed is 40. From about 90 the status lamps sit two abreast and tray icons side by side. Up a side the bar's pocket is a channel 32 px deep, whatever the width, cut at 45° in two steps with a ledge between, a fainter lip line inside the bar along it and a vent grille across its floor (on the bar beside it instead where the `activeWindow` name stands in the channel, from about 90). |
 | `side` | `"left"` | The edge of the screen the bar stands on: `"left"`, `"right"`, `"top"` or `"bottom"`. Popouts come out of the bar, dropping down from a top bar and rising from a bottom one. The drawers on the bar's edge come out from under it as they would from the frame: the gauges, log, calculator and timer on the right (out of the left frame instead when the bar itself is on the right, the gauges over the log); the dashboard at the top. Standing up a bar on the right, the window's name reads downwards. The bar has a pocket cut in it where the `spacer` lies, its edge stepping in and back out (along the top or bottom as far as the frame): the dashboard comes down out of it under a top bar (rest the pointer on the screen's top edge there) and the launcher up out of it over a bottom one (its slot is in the bottom frame there). With no room for a pocket that drawer has no hover strip or slot. The control panel and apparatus rack live in hot corners away from the bar (see `controls`, `apps`). Dragging the bar off its edge and dropping it on another sets this. |
-| `sideSizes` | `{"left": 0, "right": 0, "top": 0, "bottom": 0}` | The size the bar stood at when it was last on each edge: its width on the left or right, its height along the top or bottom. The shell keeps these as the bar moves: on going back to an edge it takes that edge's size again (into `width` or `height`), unless the size was changed along with the side. 0: never on that edge yet, so `width` or `height` stands as it is. |
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. The pocket's cut, in two steps with a ledge between, stands at 45° up to 44 and steepens as the bar thickens, square at 120 (the settings window's widest) and beyond. |
+| `sideSizes` | `{"left": 0, "right": 0, "top": 0, "bottom": 0}` | The size the bar stood at when it was last on each edge: its width on the left or right, its height along the top or bottom. The shell keeps these as the bar moves: on going back to an edge it takes that edge's size again (into `width` or `height`), unless the size was changed along with the side. 0: never on that edge yet, so `width` or `height` stands as it is. |
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
+
+<!-- /keys -->
 
 Bar entries:
 
@@ -200,6 +224,7 @@ Bar entries:
 
 ### bar.workspaces
 
+<!-- keys bar.workspaces -->
 | Key | Default | What it does |
 |---|---|---|
 | `shown` | `6` | How many workspace cells show at a time. Past that, the cells move in groups: 1 to 6, then 7 to 12, and so on. |
@@ -208,27 +233,36 @@ Bar entries:
 | `windowPips` | `true` | A pip under the number for each window on the workspace, up to 3. |
 | `specials` | `true` | Give special workspaces (scratchpads) cells of their own under the normal ones. They are coloured yellow, blue and green in turn. |
 | `spareSpecial` | `true` | Add one empty **+** cell after the special workspaces. Clicking it opens a new special workspace, named `s1`, `s2` and so on. |
-| `specialOrder` | `["special"]` | The order of special workspace cells. Names in this list come first, in this order. Then other names follow alphabetically, then `s1`, `s2` and so on. If a gesture or keybind cycles through special workspaces, give it the same order. |
 | `tuckSpecials` | `true` | Keep the special cells (and the **+**) in a drawer under the numbered cells, out of the way. It slides out while a special workspace is open and back in when you leave it. `false` shows them all the time. |
+| `specialOrder` | `["special"]` | The order of special workspace cells. Names in this list come first, in this order. Then other names follow alphabetically, then `s1`, `s2` and so on. If a gesture or keybind cycles through special workspaces, give it the same order. |
 | `specialSign` | `true` | While an empty special workspace is open, hang a sign in its colour in the middle of the screen and run a line in that colour round the inside of the frame, so the workspace showing through doesn't pass for the one you're on. Click the sign to close the special workspace. |
+
+<!-- /keys -->
 
 ### bar.tray
 
+<!-- keys bar.tray -->
 | Key | Default | What it does |
 |---|---|---|
 | `hidden` | `[]` | Tray items to leave out. Each string is matched, in any case, against part of an item's id or title. `["blueman"]` hides Blueman's applet, whose menu the Bluetooth panel covers, while the applet keeps running. |
 
+<!-- /keys -->
+
 ### bar.activeWindow
 
+<!-- keys bar.activeWindow -->
 | Key | Default | What it does |
 |---|---|---|
 | `maxLength` | `180` | The longest the app's name is drawn, in px; longer names are cut short. Up the usual bar this much bar is kept for it under the entry before it, whatever the name, so the pocket's cut after it stays put as the focus moves. On a wide bar, or a top or bottom one, it stands in the pocket, as long as the name up to this (and the pocket's floor). On a top or bottom bar with `title`, the name and title share three times this. |
 | `title` | `false` | Show the window's title as well: after the app's name on a top or bottom bar, under it (stood up in the pocket with the name, where the channel is deep enough for both lines) on a wide one. `false` shows the name alone. |
 
+<!-- /keys -->
+
 ### bar.status
 
 Each key turns one status lamp on or off.
 
+<!-- keys bar.status | What it shows -->
 | Key | Default | What it shows |
 |---|---|---|
 | `alarms` | `true` | The master alarm lamp for the [annunciator board](#alarms). It flashes while an alarm waits to be acknowledged, and stays lit amber while acknowledged alarms stand. Hover for the board, click to pin it, right-click to acknowledge. Hidden when `alarms.enabled` is `false`. |
@@ -246,20 +280,28 @@ Each key turns one status lamp on or off.
 | `drives` | `true` | [Removable drives](#drives): shown while one is in, lit while one of its volumes is mounted, with the count. Hover for the panel (mount, unmount, unlock, open, eject), click to pin it, right-click to read the drives again. Hidden when `drives.enabled` is `false`. |
 | `lamps` | `true` | Lamps lit by scripts (`crit-shell ipc call lamps set <key> <icon> <level> <text>`), one each, coloured by level and flashing for `error`. Hover for the list, right-click one to put it out. See [Lamps for your scripts](../README.md#lamps-for-your-scripts). |
 
+<!-- /keys -->
+
 ### bar.clock
 
+<!-- keys bar.clock -->
 | Key | Default | What it does |
 |---|---|---|
 | `twentyFourHour` | `true` | 24-hour time. `false` uses 12-hour time. |
 | `showSeconds` | `true` | Show seconds. |
 | `showDate` | `true` | Show the date under the time. |
 
+<!-- /keys -->
+
 ### bar.scroll
 
+<!-- keys bar.scroll -->
 | Key | Default | What it does |
 |---|---|---|
 | `workspaces` | `true` | Scrolling over the workspace cells switches workspace. A touchpad swipe moves one workspace. A mouse wheel moves one per notch. While a special workspace is open, scrolling steps through the special workspaces. |
 | `volume` | `true` | Scrolling over the audio lamp sets the volume. |
+
+<!-- /keys -->
 
 ## plant
 
@@ -267,6 +309,7 @@ The system readings behind the reactor gauges. The plant service samples CPU,
 memory and temperature, and the bar, dashboard, core monitor and lock screen
 all read from it.
 
+<!-- keys plant -->
 | Key | Default | What it does |
 |---|---|---|
 | `interval` | `2000` | Time between samples, in ms. A shorter interval updates the gauges more often, at the cost of a little more CPU. |
@@ -278,11 +321,14 @@ all read from it.
 | `channels` | `8` | How many processes the fuel channel panel lists, from 3 to 16. |
 | `hosts` | `{}` | A machine's own settings, for one shell.json shared between several: a host name (as in `/etc/hostname`) to the keys of this section that differ there. Only `tempWarn` and `sensor` are read from it, as in `{ "yoga9i": { "tempWarn": 98 } }`. |
 
+<!-- /keys -->
+
 ## session
 
 The commands behind the power panel, which the `power` entry's SCRAM button
 opens.
 
+<!-- keys session -->
 | Key | Default | What it does |
 |---|---|---|
 | `lock` | `["loginctl", "lock-session"]` | Locks the session when the built-in lock screen is off (`lock.enabled: false`). While it's on, the shell locks with its own screen and this command isn't used. |
@@ -293,24 +339,32 @@ opens.
 | `shutdown` | `["systemctl", "poweroff"]` | Powers off. |
 | `holdMs` | `900` | How long, in ms, to hold a power panel button before it acts, so a stray click doesn't shut the machine down. The lock button never needs longer than 400 ms. |
 
+<!-- /keys -->
+
 ## dashboard
 
 The panel that lowers from the top edge, with overview, media, performance and
 weather pages.
 
+<!-- keys dashboard -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the dashboard. |
 | `showOnHover` | `true` | Lower it when the pointer touches the top edge of the screen (under a top bar, the top edge in the bar's pocket). With `false`, open it with a keybind (`crit-shell ipc call dashboard toggle`). |
 | `swipeDistance` | `45` | How far a two-finger sideways swipe on the touchpad has to go to turn the page, in px of scrolling. Smaller turns pages sooner. |
 
+<!-- /keys -->
+
 ### dashboard.weather
 
+<!-- keys dashboard.weather -->
 | Key | Default | What it does |
 |---|---|---|
 | `location` | `""` | Where the weather is for. `""` locates you by IP address (ip-api.com). It also takes coordinates as `"lat,lon"`, or a place name, which Open-Meteo's geocoder looks up. |
 | `fahrenheit` | `false` | Weather temperatures in °F. The performance page stays in °C. |
 | `refreshMinutes` | `20` | The most often weather is fetched, in minutes, while the dashboard is in use. The smallest allowed is 5. Nothing is fetched until the dashboard first opens. |
+
+<!-- /keys -->
 
 ### dashboard.media
 
@@ -318,6 +372,7 @@ The media page's tape deck and its sources (MPRIS players). A name in these
 lists matches any part of a player's name, desktop entry or D-Bus name, case
 ignored.
 
+<!-- keys dashboard.media -->
 | Key | Default | What it does |
 |---|---|---|
 | `preferred` | `[]` | Players in order of preference, as `["cider", "spotify"]`. Until you pick a source on the deck (the pick is kept across restarts), the first of these that is playing takes the deck, else the first running. |
@@ -326,11 +381,14 @@ ignored.
 | `workspace` | `"music"` | The special workspace a music app opens on when the SOURCE list starts it (Hyprland): it comes up there without taking a tile on the workspace you are on, and without the view going to it. Its cell on the bar (MU) or `togglespecialworkspace music` shows it. `""` starts the app on the current workspace. An app that was already running stays where it is. Once the app's window is up it is moved there if it came up elsewhere (a wrapper, a hand-over to another process), and the view goes to it. |
 | `ciderToken` | `"~/.config/criticality/cider-token"` | A file holding a Cider app token and nothing else, for the deck's playlist key when Cider is the source. The file is optional: without it the shell uses the first token Cider itself holds in its settings (`~/.config/sh.cider.genten/spa-config.yml`), so making one in Cider is enough (Settings > Connectivity > Manage External Application Access, with the library and playback scopes). Players with the standard MPRIS playlists interface need no token. Keep such a file out of any repository. |
 
+<!-- /keys -->
+
 ## osd
 
 The level gauges (volume, and brightness where there is a backlight) that slide
 out of the right side of the frame when a level changes.
 
+<!-- keys osd -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the gauges. |
@@ -339,11 +397,14 @@ out of the right side of the frame when a level changes.
 | `brightness` | `true` | A gauge for screen brightness, on machines with a backlight. |
 | `backlight` | `""` | Which device under `/sys/class/backlight` to read. `""` takes the first one. |
 
+<!-- /keys -->
+
 ## launcher
 
 The app launcher, which rises from the bottom edge (out of the bar's
 pocket over a bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`apps`).
 
+<!-- keys launcher -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` removes the launcher. |
@@ -361,6 +422,8 @@ pocket over a bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`a
 | `passwords` | `""` | The password manager `:pass` looks in: `"rbw"` (Bitwarden), `"pass"`, `"gopass"` or `"op"` (1Password's CLI). `""` takes the first of those installed. |
 | `clearAfter` | `45` | Seconds before a password or code that `:pass` copied is cleared from the clipboard, unless something else was copied since. `0` leaves it there. |
 
+<!-- /keys -->
+
 ## fuelmap
 
 The fuel map: the line of workspaces, zoomed out to. A four-finger swipe up
@@ -371,6 +434,7 @@ picked (run back to the one you were on to change nothing).
 `crit-shell ipc call fuelmap toggle` (or `open`, `close`) opens it from a
 key.
 
+<!-- keys fuelmap -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves the fuel map shut, whatever asks for it. |
@@ -378,17 +442,22 @@ key.
 | `riseDistance` | `80` | How far the fingers go up, in touchpad units, to draw the map all the way out of the screen. Smaller opens it with a shorter swipe; three quarters of it up, the map springs all the way out and stays out until the fingers lift, which goes to the card picked. Let go short of that and it goes back in (past half of it, or on a quick flick up, it goes to the card). |
 | `instantSwitch` | `true` | Go to the workspace at once under the map as it zooms into the card: Hyprland's `workspaces` animation is switched off for that one switch and put back as it was a moment later. `false` lets it slide behind the map as any switch does. Needs a Lua config (Hyprland 0.57+) with the `workspaces` animation set by name with a bezier (and `workspacesIn`/`workspacesOut` left to follow it); otherwise it slides. |
 
+<!-- /keys -->
+
 ## drives
 
 Removable drives, through UDisks: the bar's drive lamp (`bar.status.drives`)
 and its panel. See [Removable drives](../README.md#removable-drives).
 
+<!-- keys drives -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` stops watching drives and hides the lamp. |
 | `automount` | `false` | Mount what's on a drive as it is plugged in. An encrypted volume still waits for its passphrase in the panel. |
 | `openOnMount` | `false` | Open the file manager (`xdg-open`) on a volume once it is mounted. |
 | `toast` | `true` | A toast when a drive comes in (a click on it opens the drive in the file manager, mounting it first), and when an ejected one is safe to pull. |
+
+<!-- /keys -->
 
 ## files
 
@@ -399,10 +468,13 @@ right-click menu, the trash, jobs that ask before replacing anything
 pane's folder, list or grid, the sort, hidden files) and the recent
 folders are kept in `$XDG_STATE_HOME/criticality/files.json`, not here.
 
+<!-- keys files -->
 | Key | Default | What it does |
 |---|---|---|
 | `inShell` | `false` | Open folders in it wherever the shell opens one (drives, the spent fuel pool, the launcher's file search). `false`: `xdg-open`, the desktop's own file manager. |
 | `vimKeys` | `false` | Vim's keys in its panes, beside the usual ones: `j k` down and up, `h` up a folder and `l` into one (or open a file), `gg G` the ends, Ctrl+D/Ctrl+U half pages, `/` to search then `n N` through the matches, `yy` copy, `dd` cut, `p` paste, `yp` copy the path, `v` a range, Space picks a row, `V` all, `r` rename, `a` a new file, `A` a new folder, `D` to the trash, `u` undo (restore in the trash), `.` hidden files, `o` open with, `i` properties, `e` the editor, `t` a terminal, `m` the menu, `?` the list of keys, `q` closes. Typing then no longer starts a search. |
+
+<!-- /keys -->
 
 ## editor
 
@@ -417,6 +489,7 @@ back). IPC paths start from `/` or `~`. See the
 server and formatter tables. The vty follows `terminal.fontSize`,
 `terminal.shell` and `terminal.scrollback`.
 
+<!-- keys editor -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no launcher or rack entry, no EDIT key in Fuel handling, and the shortcut and IPC do nothing. |
@@ -446,6 +519,8 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 | `vimMaps` | `{}` | Maps for the Vim keys, Vim's notation on both sides: `{ "i jk": "<Esc>", "nv H": "^" }`. The modes before the space (`n` normal, `i` insert, `v`/`x` visual) default to normal. A key that starts a map waits a second for the rest. Not recursive. |
 | `engine` | `"builtin"` | What edits the files: `"builtin"` (the editor's own text), `"nvim"`, `"vim"`, or a command of your own (`"nvim -u ~/.config/nvim/lean.lua"`, `"hx"`). Anything but `"builtin"` runs in a terminal tab with your own config and keys: nvim gets a socket of its own and every file goes into the one nvim, the tab and the unsaved count follow it, and closing the tab asks about its unsaved buffers; Vim and other commands get a tab a file. One that isn't installed falls back to the built-in editor, with a note. See [the manual](manual.md#nvim-or-vim-instead). |
 
+<!-- /keys -->
+
 ## network
 
 NetworkManager's VPN profiles (WireGuard, OpenVPN and other VPN plugins,
@@ -461,9 +536,12 @@ Connect and Disconnect. With `netmon.ids` on, the network panel warns
 when the packet detector isn't capturing on the VPN tunnel and so sees
 only ciphertext.
 
+<!-- keys network -->
 | Key | Default | What it does |
 |---|---|---|
 | `vpn.alarm` | `true` | Trip the annunciator's CONTAINMENT VPN LOST window when a VPN that was up goes down without the shell's lever and stays down for 10 s. |
+
+<!-- /keys -->
 
 ## netmon
 
@@ -474,6 +552,7 @@ shut, unless `watch` is on; the perimeter feeds (`ids`, `firewall`) are
 followed whenever they are enabled. The marks are rules of thumb, explained in the
 [manual](manual.md#effluent-monitor).
 
+<!-- keys netmon -->
 | Key | Default | What it does |
 |---|---|---|
 | `watch` | `false` | Read the sockets in the background too, every `interval` seconds, and trip the annunciator's EFFLUENT RADIATION HI window (`netmon`) on a red mark that isn't trusted. |
@@ -494,16 +573,22 @@ followed whenever they are enabled. The marks are rules of thumb, explained in t
 | `firewall.hold` | `30` | Minutes a burst stays on the board, and before the same source rings again after ACK. |
 | `firewall.ignorePorts` | `[67, 68, 137, 138, 139, 1900, 5353, 5355]` | Ports never listed or counted: the LAN's DHCP, NetBIOS, SSDP, mDNS and LLMNR chatter. Multicast and broadcast addresses are always ignored. |
 
+<!-- /keys -->
+
 ## polkit
 
+<!-- keys polkit -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | The shell is the session's polkit authentication agent: the plate that asks for your password when a program needs the system's leave. Only one agent can serve a session, so turn others off (hyprpolkitagent, polkit-gnome), or set this to `false` to keep one of them. |
+
+<!-- /keys -->
 
 ## lock
 
 The built-in lock screen.
 
+<!-- keys lock -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns off the built-in lock screen. Locking then runs `session.lock`, so point that at another locker (hyprlock, swaylock and so on). |
@@ -516,6 +601,8 @@ The built-in lock screen.
 | `avatar` | `""` | The operator photo. `""` tries `~/.face`, then your AccountsService icon. |
 | `consoleScreen` | `""` | The output that shows the password console, such as `"DP-3"`. `""` uses the focused monitor. Other screens show the core. |
 
+<!-- /keys -->
+
 ## idle
 
 The vigilance device: what the shell does as nobody touches the machine,
@@ -523,6 +610,7 @@ in seconds since the last input (`0` is never). Keep-awake and idle
 inhibitors (a playing video) hold it all off. See
 [Vigilance device](../README.md#vigilance-device).
 
+<!-- keys idle -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `false` | The shell's own idle timeouts. Turn hypridle's (or swayidle's) timeouts off when turning this on, or both act. |
@@ -537,14 +625,19 @@ inhibitors (a playing video) hold it all off. See
 | `holdOnVideo` | `true` | The same while a media player says it is playing (MPRIS): a video in a browser or a player, with sound or without. |
 | `hosts` | `{}` | A machine's own settings, for one shell.json shared between several: a host name (as in `/etc/hostname`) to the keys of this section that differ there, as in `{ "tower": { "lock": 600, "dim": 0, "sleepCommand": ["systemctl", "hibernate"] } }`. Keys it leaves out stay as above. `crit-shell ipc call idle status` says what is in force. |
 
+<!-- /keys -->
+
 ## displays
 
 The displays window (`:displays`). See [Displays](../README.md#displays).
 
+<!-- keys displays -->
 | Key | Default | What it does |
 |---|---|---|
 | `confirm` | `15` | Seconds a change waits to be kept before the screens go back as they were. `0` keeps every change at once. |
 | `restore` | `true` | Make the layouts kept in the window again when the shell starts, when Hyprland reloads its config (which puts the config's own monitor rules back) and when a screen is plugged in. `false` leaves them saved but unused. |
+
+<!-- /keys -->
 
 ## tablet
 
@@ -552,12 +645,15 @@ A convertible's tablet side: the hinge's tablet-mode switch (read with
 libinput; needs the `input` group) and the accelerometer (through
 iio-sensor-proxy). See [Tablet](../README.md#tablet).
 
+<!-- keys tablet -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Watch the switch and the sensor, where the machine has them. |
 | `autoRotate` | `"tablet"` | Turn the built-in screen with the machine: `"tablet"` in tablet mode only (upright again when folded back), `"always"`, or `"never"`. The control panel's ROTATION LOCK holds it either way. |
 | `output` | `""` | The output that turns, such as `"eDP-1"`. `""` is the built-in one (the first eDP, LVDS or DSI screen). |
 | `keyboard` | `true` | Folding into tablet mode counts as a touch for the [on-screen keyboard](#osk), so a focused text field brings it up (with `osk.show` `"touch"`); folding back puts it away. |
+
+<!-- /keys -->
 
 ## touch
 
@@ -570,6 +666,7 @@ screen's edges; and the touchscreen gesture daemon, which reads this file
 and reads it again when it changes. Without the plugin the apps get every
 touch, as before. See [Palm rejection](manual.md#palm-rejection).
 
+<!-- keys touch -->
 | Key | Default | What it does |
 |---|---|---|
 | `palmRejection` | `true` | All of it. `false`: every touch counts, as before (a touch zone takes the first finger only). |
@@ -581,10 +678,13 @@ touch, as before. See [Palm rejection](manual.md#palm-rejection).
 | `clusterTime` | `150` | That time, ms. On a touch zone, two fingers at once, or a second landing within this of the first, are a hand: neither opens anything, and nothing does until all have lifted. |
 | `clusterApps` | `false` | Hold back from the apps, too, a touch landing that close to another so soon (only the later one: the first has already gone to the app). Off, as a pinch can begin with the fingers together, and an app that loses the second finger pans instead of zooming. |
 
+<!-- /keys -->
+
 ## screenshot
 
 The screenshot tool and its preview window.
 
+<!-- keys screenshot -->
 | Key | Default | What it does |
 |---|---|---|
 | `directory` | `""` | Where shots are saved. `""` is `Screenshots/` in your XDG pictures directory. A leading `~` works. |
@@ -593,6 +693,8 @@ The screenshot tool and its preview window.
 | `textLanguages` | `"eng"` | The languages the text grab (OCR, on the tool rack or `criticality:screenshotText`) reads, in tesseract's `-l` form: `"eng+deu"` for English and German. Each needs tesseract's language data; the Nix package brings English only, and a `tesseract` earlier on your `PATH` is used instead of its own. |
 | `smartShapes` | `true` | In the editor, a pen stroke held still for half a second at its end becomes the straight line, arrow (straight or curved), rectangle, ellipse, equilateral triangle or five-pointed star it was drawn as. |
 
+<!-- /keys -->
+
 ## controls
 
 The control panel, out of a hot corner of the frame away from the bar (top
@@ -600,10 +702,13 @@ right with the bar on the left or bottom, top left with it on the right,
 bottom right with it on top): switches for Wi-Fi, Bluetooth, the microphone and airplane mode, the screen
 recorder, keep-awake, and volume and brightness.
 
+<!-- keys controls -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns the control panel off. |
 | `showOnHover` | `true` | Bring the panel out when the pointer goes into its corner (no mark shows it). It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
+
+<!-- /keys -->
 
 ## apps
 
@@ -616,10 +721,13 @@ log, files, the system windows, the tool rack's tools, and so on). Type to
 find one, arrows and Enter to start it. The same keys are the launcher's
 APPARATUS tab too.
 
+<!-- keys apps -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns the rack off, and the launcher's APPARATUS tab with it. |
 | `showOnHover` | `true` | Bring the rack out when the pointer goes into its corner (no mark shows it). It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut. |
+
+<!-- /keys -->
 
 ## updates
 
@@ -637,6 +745,7 @@ lists the flake's inputs oldest first, amber past half of
 `alarms.flakeDays` and red past it. See
 [Update status](../README.md#update-status).
 
+<!-- keys updates -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns the checks and the lamp off. |
@@ -645,11 +754,14 @@ lists the flake's inputs oldest first, amber past half of
 | `update` | `"nix flake update --flake {flake}"` | The UPDATE INPUTS key's command, run the same way (in the panel's terminal; over IPC, `crit-shell ipc call updates update`, in a terminal window). |
 | `interval` | `10` | Minutes between checks. It also checks when `flake.lock` changes and when the panel opens. |
 
+<!-- /keys -->
+
 The [plant room](../README.md#plant-room)'s keys run these the same way, in
 a terminal. `{flake}` is as above, `{input}` a flake input's name,
 `{generation}` a system generation's number, `{generations}` one or more of
 them, and `{days}` is `keepDays`.
 
+<!-- keys updates: updateInput switchGeneration deleteGenerations collect purge keepDays -->
 | Key | Default | What it does |
 |---|---|---|
 | `updateInput` | `"nix flake update {input} --flake {flake}"` | An input's UPDATE key. |
@@ -659,16 +771,21 @@ them, and `{days}` is `keepDays`.
 | `purge` | `"sudo nix-collect-garbage --delete-older-than {days}d && sudo /run/current-system/bin/switch-to-configuration boot"` | PURGE: deletes the generations older than `keepDays` days, collects, and rewrites the boot menu. |
 | `keepDays` | `14` | How many days of generations PURGE keeps. |
 
+<!-- /keys -->
+
 ## recording
 
 Screen recordings, made with `wf-recorder` from the control panel's record key,
 `crit-shell ipc call record toggle` or the `criticality:record` shortcuts.
 
+<!-- keys recording -->
 | Key | Default | What it does |
 |---|---|---|
 | `directory` | `""` | Where recordings are saved, as `Recording_<date>.mp4`. `""` is `Recordings/` in your XDG videos directory. A leading `~` works. |
 | `hardware` | `true` | Encode on the GPU with VA-API (`/dev/dri/renderD128`). If that won't start, the recording falls back to the CPU at once. `false` always uses the CPU. |
 | `trimAfter` | `true` | A finished recording opens in the trimmer, to cut off its ends. `false`: only the notification. |
+
+<!-- /keys -->
 
 ## notifications
 
@@ -676,6 +793,7 @@ The shell's notification daemon: popups at the top right, and the event log
 from the right edge. Silencing popups is a switch in the log, on the control
 panel and on the bar lamp, not a setting here; it's kept across restarts.
 
+<!-- keys notifications -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Run the notification daemon. Only one can run, so with another (Caelestia, mako, dunst) already up the shell stands aside anyway; `false` leaves notifications to it for good, and hides the event log and the bar lamp. |
@@ -685,15 +803,20 @@ panel and on the bar lamp, not a setting here; it's kept across restarts.
 | `logWidth` | `400` | How wide the event log is, in px, scaled with the shell. |
 | `handle` | `true` | A lit slot at the top of the right frame that opens and closes the event log. Amber while some wait unread, flashing red for a critical one, dim otherwise. |
 
+<!-- /keys -->
+
 ## calculator
 
 A keypad out of the right frame that works sums out with `bc -l`
 (`criticality:calculator`, or `crit-shell ipc call calc toggle`).
 
+<!-- keys calculator -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
+
+<!-- /keys -->
 
 ## assistant
 
@@ -707,6 +830,7 @@ The same assistant also stands in a window of its own
 `crit-shell ipc call assistant-window toggle`); the keys below are for
 both. See the [manual](manual.md#assistant).
 
+<!-- keys assistant -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
@@ -728,6 +852,8 @@ both. See the [manual](manual.md#assistant).
 | `summaryFont` | `""` | The face of the panel's own notes, of messages waiting their turn and of an agent's line in the agents list. Empty is the panel font. |
 | `summaryFontSize` | `0` | Its size; `0` is the shell's own (11). |
 
+<!-- /keys -->
+
 ## timer
 
 A timer and a stopwatch on a plate out of the right frame, below the
@@ -735,12 +861,15 @@ calculator (`criticality:timer`, `criticality:stopwatch`, or
 `crit-shell ipc call timer toggle`). See
 [Timer and stopwatch](../README.md#timer-and-stopwatch).
 
+<!-- keys timer -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcuts, the IPC and the tool rack's keys for it do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the calculator's, that opens and closes it. It glows while the timer or the stopwatch runs and flashes red when the timer goes off. |
 | `ring` | `30` | Seconds the bell rings when the timer goes off. `0` rings no bell (the toast and the flashing slot only); `-1` rings until it is stopped. |
 | `presets` | `[1, 5, 10, 25]` | The preset keys over the keypad, in minutes; one starts the timer at once. Four fit. |
+
+<!-- /keys -->
 
 ## calendar
 
@@ -749,6 +878,7 @@ the bar clock's panel, `criticality:calendar`, `:calendar` in the
 launcher, or `crit-shell ipc call calendar toggle`), with entries and their
 reminders. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`.
 
+<!-- keys calendar -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: its window shuts, no key on the month panels, the rack or the launcher, the shortcut and IPC do nothing, and no reminders. |
@@ -757,6 +887,8 @@ reminders. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`.
 | `subscriptions` | `[]` | Read-only calendars shown beside your entries: `{ "name", "url", "colour" }` each. The `url` is a feed's (`webcal://` is read as `https://`; CalDAV through its ICS export URL) or an `.ics` file's path (`~` is home), read again at every refresh. The calendar's import key (`I`) adds and drops them. Times are converted to local time. Fetched with curl and cached in `$XDG_CACHE_HOME/criticality/calendar`. They never remind and can't be edited. |
 | `refresh` | `30` | Minutes between fetches of the subscriptions (5 at the least). |
 
+<!-- /keys -->
+
 ## clock
 
 The clock panel's world clocks and wake alarms. Wake alarms are set on the
@@ -764,9 +896,12 @@ panel or with `crit-shell ipc call alarm add 07:30 mon-fri Wake` (`list`,
 `remove <id|time>`, `enable`, `disable`, `stop`, `snooze`) and kept in
 `$XDG_STATE_HOME/criticality/wake-alarms.json`.
 
+<!-- keys clock -->
 | Key | Default | What it does |
 |---|---|---|
 | `zones` | `[]` | World clocks: `{ "label": "Tokyo", "tz": "Asia/Tokyo" }`, tz from the TZ database. Their offsets are asked of `date` once a minute while the panel is out. |
+
+<!-- /keys -->
 
 ## terminal
 
@@ -775,6 +910,7 @@ the right of its selector (`criticality:terminal`, `crit-shell ipc call
 terminal toggle`, or `:term` in the launcher). See the README's Dashboard
 section for its keys.
 
+<!-- keys terminal -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no key on the dashboard, and the shortcut and IPC do nothing. |
@@ -783,6 +919,8 @@ section for its keys.
 | `fontSize` | `13` | The text's size in px, before `appearance.fontScale`. The font is `appearance.font`. |
 | `shell` | `""` | The program it runs, as a path. Empty is `$SHELL`. |
 | `scrollback` | `2000` | Lines kept above the screen, for the wheel and Shift+PageUp. `0` keeps none. |
+
+<!-- /keys -->
 
 ## toasts
 
@@ -793,6 +931,7 @@ show. The battery warnings and Wi-Fi connections use them whatever the keys
 below say, as long as `enabled` is on. Scripts can raise their own with
 `crit-shell ipc call toast post <title> <message> <icon> <level>`.
 
+<!-- keys toasts -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Show toasts. `false` turns them all off, the battery warnings' included. |
@@ -803,11 +942,14 @@ below say, as long as `enabled` is on. Scripts can raise their own with
 | `keepAwake` | `true` | A toast when keep-awake is turned on or off. |
 | `powerProfile` | `true` | A toast when the power mode changes: from the power supply panel, another program, or the laptop's own power-mode key. |
 
+<!-- /keys -->
+
 ## battery
 
 Low-battery warnings, as toasts. Nothing happens on machines without a
 battery, or while charging; plugging in re-arms every warning.
 
+<!-- keys battery -->
 | Key | Default | What it does |
 |---|---|---|
 | `warnLevels` | `[20, 10, 5]` | Charge levels, in %, to warn at on the way down, once each. The lowest two are alarms (red, with hazard striping); the lowest is "station blackout imminent". After a resume below several levels, only the lowest is shown. `[]` turns the warnings off. |
@@ -815,17 +957,22 @@ battery, or while charging; plugging in re-arms every warning.
 | `criticalAction` | `"hibernate"` | What happens when the minute runs out: `"hibernate"`, `"suspend"` or `"shutdown"`, using the commands in [session](#session). `""` only warns. Hibernating needs swap at least the size of your memory, set up as the resume device; if it isn't, choose `"suspend"`. |
 | `followPlatformProfile` | `true` | Some laptops have a power-mode key that changes only the firmware's profile (`/sys/firmware/acpi/platform_profile`), not the power-profiles daemon the power supply panel uses, so the key moves half of the power mode. With this on, the shell sets the daemon's profile to match when the firmware's changes by itself. It asks up to three times; if the daemon still hasn't followed, the panel goes back to the mode the daemon has, a toast says so, and the annunciator's LOAD DISPATCH MISMATCH window lights. |
 
+<!-- /keys -->
+
 ## emoji
 
 The emoji and symbol picker (`criticality:emoji`, `criticality:symbols`, or
 `crit-shell ipc call emoji toggle`).
 
+<!-- keys emoji -->
 | Key | Default | What it does |
 |---|---|---|
 | `type` | `true` | Paste the pick into the window you were typing in, as well as copying it: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). `false` only copies it to the clipboard. |
 | `font` | `""` | The colour emoji font family. `""` is Noto Color Emoji, which the Nix package brings. Symbols are drawn in `appearance.sansFont`. |
 | `columns` | `14` | Glyphs across the picker, 8 to 28. |
 | `rows` | `6` | Rows of glyphs on show before the grid scrolls, 3 to 14. |
+
+<!-- /keys -->
 
 ## tools
 
@@ -836,11 +983,14 @@ screen. The clipboard history
 (`criticality:clipboard`) reads what cliphist keeps, so something has to
 run `wl-paste --watch cliphist store`.
 
+<!-- keys tools -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` turns off the tool rack and its clipboard history. |
 | `paste` | `true` | Enter on a clipboard entry puts it back on the clipboard and pastes it into the window you were in: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). Shift+Enter only copies. `false` only copies. |
 | `keyNames` | `{}` | Names the key trace shows for keys, by XKB key code (the code the trace reads out), for keys that have no name of their own: `{ "248": "MODE" }`. A key the kernel doesn't know arrives as key code 248 and reads UNKNOWN. |
+
+<!-- /keys -->
 
 ## osk
 
@@ -848,6 +998,7 @@ The on-screen keyboard: a keyboard for touchscreens that floats over the
 windows. Toggle it with `crit-shell ipc call osk toggle`; drag its header,
 or two fingers on its keys, to move it.
 
+<!-- keys osk -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `false` | Run it. It becomes the seat's input method, so nothing else may be one: not squeekboard, fcitx5 or ibus. |
@@ -859,6 +1010,8 @@ or two fingers on its keys, to move it.
 | `swipe` | `true` | Swipe typing: draw a finger across a word's letters without lifting, and the word goes in when it lifts, with runners-up in the header to tap. Letters page only, never in a password field. |
 | `words` | `""` | The swipe word list: a file of lines `word frequency` (the frequency optional), commonest first. `""` is the English list that comes with the shell (`assets/words/en.txt`, 40,000 words). |
 
+<!-- /keys -->
+
 ## sounds
 
 Panel sounds: switches and keys, drawers and the dashboard dropping onto its
@@ -868,18 +1021,21 @@ which exists only while something sounds. The files are in `assets/sounds`,
 written by `tools/gen-sounds.py`; `python3 tools/gen-sounds.py --list` says
 what each is for.
 
+<!-- keys sounds -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Play them. |
 | `source` | `"shell"` | Whose sounds are heard. `"shell"`: the panel sounds, and the desktop's event sounds stand down while the shell runs (GTK's `org.gnome.desktop.sound event-sounds` is turned off, and `$XDG_RUNTIME_DIR/criticality-sounds` reads `shell <pid>` for scripts to check). `"system"`: the shell is silent and the desktop's are back on. |
+| `volume` | `0.5` | How loud, 0 to 1, on top of the output's own volume. |
 | `speed` | `1` | Playback rate of the shell's sounds, 0.25 to 4: `2` twice as fast (and higher), `0.5` half. |
 | `followAnimation` | `false` | The sounds' rate follows `appearance.animationSpeed` (its inverse: slower animations, slower sounds), overriding `speed` while animations are on. |
-| `volume` | `0.5` | How loud, 0 to 1, on top of the output's own volume. |
 | `muted` | `[]` | Sounds left out, by name or the start of one: `"geiger"` silences `geiger-1` to `geiger-3`, `"toast"` every toast, `"key"` the keys. |
 | `horn` | `6` | Seconds the horn sounds for an alarm nobody acknowledges. `0` is no horn, `-1` until it is acknowledged. Warnings only chime, once. |
 | `geiger` | `true` | The radiation monitor clicks at each count while the core monitor is open. |
 | `directory` | `""` | A directory of your own `.wav` files (16-bit or float, any rate). One named like a bundled sound, e.g. `drop.wav`, plays instead of it. `~` works. Read when the shell starts. |
 | `awake` | `"never"` | When the output is held awake between sounds. An output that has gone to sleep takes a moment to wake, and a click that arrives that late is dropped: usually the first drawer after a quiet spell. `"never"`: the stream is paused two seconds after the last sound (pointing at the bar still wakes it ahead of time). `"mains"`: held awake while plugged in. `"always"`: on battery too. Not while the session is locked or the screens are off. Held awake, the sound card can't power down, which costs a little battery. |
+
+<!-- /keys -->
 
 ## wallpaper
 
@@ -887,6 +1043,7 @@ The wallpaper behind every screen, an image or one flat colour, picked in the
 launcher with `:wallpaper` (`:wallpaper colour` is a colour selector: a hue
 and saturation wheel with a level rod).
 
+<!-- keys wallpaper -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Draw the wallpaper. `false` leaves the background to another program (hyprpaper, swww, ...). |
@@ -894,20 +1051,28 @@ and saturation wheel with a level rod).
 | `colour` | `""` | One flat colour in place of the image: `"#1a1b26"` (or `"#rgb"`), or `"scheme"` for the scheme's background colour, which follows the scheme. `""` is the image. A wallpaper or colour picked in `:wallpaper` afterwards wins, until you change this key again: whichever was set last is on. |
 | `live` | `false` | The live reactor core in place of the image or colour: fuel assemblies glow with each CPU core's load, coolant streaks rise faster with memory use, the pool glow follows activity. It moves on the ambient tick (`appearance.ambientFps`) and holds still while locked, with the screens off, or under a fullscreen window. |
 
+<!-- /keys -->
+
 ## colours
 
+<!-- keys colours -->
 | Key | Default | What it does |
 |---|---|---|
 | `fromWallpaper` | `false` | Draw the colour scheme from the wallpaper image (`tools/gen-schemes.py --from-image`) into `$XDG_STATE_HOME/criticality/wallpaper-scheme.txt` and switch to it whenever the wallpaper changes. `:scheme` offers "from wallpaper" while an image is on, whatever this says. |
+
+<!-- /keys -->
 
 ## settings
 
 The settings window (`criticality:settings`, `:settings` in the launcher, or
 the gear in the control panel).
 
+<!-- keys settings -->
 | Key | Default | What it does |
 |---|---|---|
 | `size` | `0.25` | The share of the screen's area the window opens at, 0.1 to 0.9, in the screen's shape: `0.25` is half its width and half its height. It's a window, so you can resize it from there. |
+
+<!-- /keys -->
 
 Other panels' sizes: `launcher.width` and `launcher.shown`,
 `terminal.columns` and `terminal.rows`, `osk.width`, `notifications.logWidth`,
@@ -924,6 +1089,7 @@ file, or `off`). It's on disk, so unlike Quickshell's and Hyprland's logs
 (in the runtime directory) it survives a crash or a hard reboot. See
 [Logs](../README.md#logs).
 
+<!-- keys logging -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` writes nothing. |
@@ -934,12 +1100,15 @@ file, or `off`). It's on disk, so unlike Quickshell's and Hyprland's logs
 | `heartbeat` | `60` | Seconds between heartbeat lines: load, free memory, the shell's size and how late its main thread ran. A gap in them dates a freeze. `0` for none. |
 | `stallSeconds` | `5` | A watchdog writes it down when the shell's main thread hangs this long, while it hangs. `0` turns it off. |
 
+<!-- /keys -->
+
 ## alarms
 
 The annunciator board: alarm windows for things nothing else on the bar
 watches. See [Annunciator](../README.md#annunciator) for how the board
 behaves.
 
+<!-- keys alarms -->
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | `false` checks nothing, leaves the board dark and hides the bar's alarm lamp. |
@@ -956,6 +1125,8 @@ behaves.
 | `flakeInput` | `"nixpkgs"` | The input in that lock file whose age counts. |
 | `flakeDays` | `30` | The input pinned this many days ago or more trips `burnup`. `0` turns the alarm off. |
 | `history` | `500` | How many turns of the windows (trips, ACK, clears, returns, RESET) the alarm history keeps, in `$XDG_STATE_HOME/criticality/alarm-history.json`; past that the oldest go. `0` keeps no record. The HISTORY key under the board opens it. |
+
+<!-- /keys -->
 
 The windows:
 

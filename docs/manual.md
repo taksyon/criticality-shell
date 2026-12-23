@@ -404,6 +404,7 @@ them without the file open. [assets/shell.default.json](../assets/shell.default.
 is the whole file at its defaults, to copy and start from (it is made from
 `config/Config.qml` by `tools/check-settings.py --write`); the defaults are:
 
+<!-- defaults: tools/check-settings.py --write keeps the keys and values of this block as config/Config.qml has them; the comments are written by hand -->
 ```jsonc
 {
   "appearance": {
@@ -459,7 +460,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "height": 44,               // px: a top or bottom bar's height
     "sideSizes": { "left": 0, "right": 0, "top": 0, "bottom": 0 },  // its size when last on each edge (kept by the shell; 0: never there)
     "clickToOpen": false,       // panels open on a click only, never on hover
-    "entries": ["logo", "dashboard", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
+    "entries": ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"],
     "excludedScreens": [],      // output names, e.g. "HDMI-A-1"
     "tray": { "hidden": [] },   // tray items left out, by part of their id or title: ["blueman"]
     "workspaces": {
@@ -470,7 +471,7 @@ is the whole file at its defaults, to copy and start from (it is made from
       "specialOrder": ["special"], // these first; then other names, then s1, s2, ...
       "specialSign": true       // a sign while an empty special workspace is open
     },
-    "activeWindow": { "maxLength": 180 },  // the longest the app name is drawn (px; kept for it up a narrow bar); longer names are cut
+    "activeWindow": { "maxLength": 180, "title": false },  // the longest the app name is drawn (px; kept for it up a narrow bar); title: the window's title too
     "status": {
       "alarms": true,           // the master alarm lamp (see Annunciator)
       "lockKeys": true, "audio": true, "kbLayout": false,
@@ -544,6 +545,12 @@ is the whole file at its defaults, to copy and start from (it is made from
     "webSearch": "https://duckduckgo.com/?q={}",  // the last row; "" leaves it off
     "passwords": "",            // :pass looks in rbw, pass, gopass or op; "" the first installed
     "clearAfter": 45            // seconds before a copied password is cleared; 0 never
+  },
+  "fuelmap": {                  // the line of workspaces, zoomed out to (a four-finger swipe up)
+    "enabled": true,
+    "swipeDistance": 110,       // touchpad units sideways to move one workspace along
+    "riseDistance": 80,         // touchpad units up to draw it all the way out
+    "instantSwitch": true       // go to the workspace at once as the map zooms into its card
   },
   "drives": {
     "enabled": true,            // removable drives: the bar's drive lamp and its panel (UDisks)
@@ -4865,14 +4872,32 @@ the assistant alone, since a window that came back empty of what it showed
 would be a surprise), with `keptAs` for the name of its file, `carries`
 for what is kept with its place and `resumes` for that given back
 before the window is put up. Its own settings
-go where every setting goes
-(`config/Config.qml`, `modules/settings/Schema.qml`,
-`assets/shell.default.json`, `docs/config.md`).
+are made as any setting is ([adding a setting](#adding-a-setting)).
 
 A global shortcut isn't in the list: it is a `GlobalShortcut` in the QML
 and a name in `hypr/criticality.lua`'s `M.keys`, and `check_apps.py`
 holds the two to each other. Neither is an IPC target that does more
 than toggle, open and close: that stays an `IpcHandler` in its service.
+
+### Adding a setting
+
+A setting is written in two places, and the rest is made from them:
+
+1. `config/Config.qml`: the key in the adapter, with its type and default,
+   and the comment right over it, which is its row in
+   [docs/config.md](config.md), in Markdown. A key of a new section also
+   gets its `readonly property alias` at the top, and docs/config.md a
+   heading, its prose and a `<!-- keys section -->` mark with
+   `<!-- /keys -->` after it, where the table goes.
+2. `modules/settings/Schema.qml`: its field in the settings window, the
+   control, label and help. A field has no default of its own: it takes
+   the key's.
+
+Then `tools/check-settings.py --write` makes `assets/shell.default.json`,
+the tables of docs/config.md and the keys and values of the defaults under
+[Configuration](#configuration) (their comments are by hand). Without `--write` it fails on anything
+stale, a key with no field or comment, or a field of a kind that doesn't
+fit the key's type; the rig's static checks run it.
 
 ## The plugin
 

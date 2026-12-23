@@ -7,7 +7,10 @@ import copy
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
+import tempfile
 
 from rig import REPO, SAFETY, KnownBug, RigError, Skip, known_bug, static
 
@@ -1031,3 +1034,103 @@ def check_first_line_path_comments():
     assert not new, "%d files without their path comment:\n%s" % (len(new), "\n".join(new))
     stale = [p for p in PATH_COMMENT_KNOWN if p not in found]
     assert not stale, "PATH_COMMENT_KNOWN is out of date, take out: " + ", ".join(stale)
+
+
+# ---- settings from one source (tools/check-settings.py) ------------------------
+
+# what tools/check-settings.py reads and writes, copied for a check to change
+ONE_SOURCE = ("tools/check-settings.py", "config/Config.qml", "modules/settings/Schema.qml",
+              "assets/shell.default.json", "docs/config.md", "docs/manual.md")
+
+
+def settings_tree(tmp):
+    """A copy of ONE_SOURCE under tmp, and a way to run its check-settings
+    there: run(*args) gives (exit status, output)."""
+    for rel in ONE_SOURCE:
+        os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), os.path.join(tmp, rel))
+
+    def run(*args):
+        r = subprocess.run([sys.executable, "-B", os.path.join(tmp, "tools", "check-settings.py")] + list(args), cwd=tmp,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        return r.returncode, r.stdout
+    return run
+
+
+def edit(tmp, rel, old, new):
+    path = os.path.join(tmp, rel)
+    with open(path) as f:
+        text = f.read()
+    assert text.count(old) == 1, "%s: %r is not there once" % (rel, old)
+    with open(path, "w") as f:
+        f.write(text.replace(old, new))
+
+
+def read(tmp, rel):
+    with open(os.path.join(tmp, rel)) as f:
+        return f.read()
+
+
+@static
+def check_one_source_makes_the_rest():
+    """A setting changed or added in config/Config.qml alone leaves
+    check-settings failing until --write, which makes the defaults file,
+    the docs' table and the manual's defaults from it; a field it lacks,
+    or one of the wrong kind, fails until Schema.qml is put right; and a
+    table row edited by hand is made again."""
+    with tempfile.TemporaryDirectory() as tmp:
+        run = settings_tree(tmp)
+        status, out = run()
+        assert status == 0, "check-settings fails on the tree as it is:\n" + out
+
+        # a key's comment and default changed: three files stale
+        edit(tmp, "config/Config.qml", "                property int toolsDwell: 180\n",
+             "                property int toolsDwell: 240\n")
+        edit(tmp, "config/Config.qml", "                // How long the pointer rests against an edge before",
+             "                // A test: how long the pointer rests against an edge before")
+        status, out = run()
+        assert status == 1, out
+        for rel in ("assets/shell.default.json", "docs/config.md", "docs/manual.md"):
+            assert rel + " is not made from config/Config.qml" in out, (rel, out)
+        status, out = run("--write")
+        assert status == 0, out
+        assert json.loads(read(tmp, "assets/shell.default.json"))["border"]["toolsDwell"] == 240
+        assert "| `toolsDwell` | `240` | A test: how long the pointer rests" in read(tmp, "docs/config.md")
+        assert '"toolsDwell": 240' in read(tmp, "docs/manual.md")
+
+        # a new key: no field, then a field of the wrong kind, then the right one
+        edit(tmp, "config/Config.qml", "                property bool brackets: true\n",
+             "                property bool brackets: true\n"
+             "                // A new setting of the test's.\n"
+             "                property int zzNew: 3\n")
+        status, out = run("--write")
+        assert status == 1 and "border.zzNew has no field in modules/settings/Schema.qml" in out, out
+        edit(tmp, "modules/settings/Schema.qml", 'ck("border.brackets", ',
+             'ck("border.zzNew", "New", "A test."),\n                                ck("border.brackets", ')
+        status, out = run("--write")
+        assert status == 1 and "a check field for border.zzNew, whose type in config/Config.qml is int" in out, out
+        edit(tmp, "modules/settings/Schema.qml", 'ck("border.zzNew", "New", "A test.")',
+             'sp("border.zzNew", "New", "A test.", 0, 9)')
+        status, out = run("--write")
+        assert status == 0, out
+        assert json.loads(read(tmp, "assets/shell.default.json"))["border"]["zzNew"] == 3
+        assert "| `zzNew` | `3` | A new setting of the test's. |" in read(tmp, "docs/config.md")
+        assert '"zzNew": 3' in read(tmp, "docs/manual.md")
+        status, out = run()
+        assert status == 0, out
+
+        # a row of the docs edited by hand: stale, and --write puts it back
+        edit(tmp, "docs/config.md", "| `zzNew` | `3` | A new setting of the test's. |", "| `zzNew` | `3` | By hand. |")
+        status, out = run()
+        assert status == 1 and "docs/config.md is not made from config/Config.qml" in out, out
+        status, out = run("--write")
+        assert status == 0 and "| `zzNew` | `3` | A new setting of the test's. |" in read(tmp, "docs/config.md"), out
+
+        # a key with no comment, then a field and a default for no key
+        edit(tmp, "config/Config.qml", "                // A new setting of the test's.\n", "")
+        status, out = run()
+        assert status == 1 and "border.zzNew has no comment over it" in out, out
+        edit(tmp, "config/Config.qml", "                property int zzNew: 3\n", "")
+        status, out = run()
+        assert status == 1 and "no such setting in config/Config.qml: border.zzNew" in out, out
+        assert "the defaults block has border.zzNew, which is no setting" in out, out
