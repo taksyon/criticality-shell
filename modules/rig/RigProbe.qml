@@ -45,15 +45,15 @@ Scope {
         return null;
     }
 
-    // a plate of the frame by its name in services/Stacking.qml
-    // ("popouts", "dashboard", "launcher", "controls", "apps", "emoji",
-    // "log", "calc", "chrono", "assistant", "levels", "tools")
+    // a plate of the frame by its key in services/ShellPlates.qml (its
+    // name in services/Stacking.qml: "popouts", "dashboard", "launcher",
+    // ..., and "bench" and "bay", which don't stack)
     function panel(name: string, screen: string): var {
-        return root.frame(screen)?.panels[name] ?? null;
+        return root.frame(screen)?.plateItems[name] ?? null;
     }
 
-    // which plates are out: {name: true|false}, and for the bar's panels
-    // the name of the one that is ("" for none)
+    // which of the plates that stack are out: {name: true|false}, and for
+    // the bar's panels the name of the one that is ("" for none)
     function plates(screen: string): var {
         const win = root.frame(screen);
         if (!win)

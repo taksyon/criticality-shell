@@ -406,29 +406,24 @@ PanelWindow {
         })
 
     // The panels that stack (Stacking), by name, each with its plate
-    // (`hitbox`) and `isOpen`.
-    readonly property var panels: ({
-            popouts: popouts,
-            dashboard: dash,
-            launcher: launcher,
-            controls: controls,
-            apps: apps,
-            emoji: emoji,
-            log: log,
-            calc: calc,
-            chrono: chrono,
-            assistant: assistant,
-            levels: osd,
-            tools: tools
-        })
+    // (`hitbox`) and `isOpen`: the registry's that stack.
+    readonly property var panels: {
+        const m = {};
+        for (const p of ShellPlates.stacked)
+            m[p.key] = plateItems[p.key];
+        return m;
+    }
 
-    // what a panel puts out past its plate: the dashboard's terminal and
-    // fuel channels' trays, a bar panel's tray menus. Part of it for a
-    // press (Raise) and for what lies over what (`covered`).
-    readonly property var trays: ({
-            dashboard: [dash.trayHitbox, dash.channelsHitbox],
-            popouts: [popouts.overhangHitbox]
-        })
+    // what a panel puts out past its plate (its entry's `trays`): the
+    // dashboard's terminal and fuel channels' trays, a bar panel's tray
+    // menus. Part of it for a press (Raise) and for what lies over what
+    // (`covered`).
+    readonly property var trays: {
+        const m = {};
+        for (const p of ShellPlates.all.filter(p => p.trays))
+            m[p.key] = p.trays(plateItems[p.key]);
+        return m;
+    }
 
     // a panel's z: from -1 (never actuated) up to just under 0
     function layer(name: string): real {
