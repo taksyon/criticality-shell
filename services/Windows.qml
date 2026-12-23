@@ -4,9 +4,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
 
-// The keepers of the apps' windows (WindowKeep.qml): one for each app of
-// services/ShellApps.qml whose window has a title.
+// The keepers of the apps' windows (WindowKeep.qml), one for each app of
+// services/ShellApps.qml whose window has a title, and what they share:
+// one asking of Hyprland, and the file of the sizes you gave
+// ($XDG_STATE_HOME/criticality/windows.json: {"storage": [1200, 800]}).
 // A service reads this only inside a function or a handler, never in a
 // binding or Component.onCompleted: making it makes ShellApps, which
 // reads most services.
@@ -30,7 +34,76 @@ Singleton {
         ShellApps.find(key)?.summon(toggle);
     }
 
-    // once, from shell.qml: it makes the keepers
+    // the size a window at `place` would float at: [w, h], or null (a
+    // tiled one has the size it last floated at, if it did)
+    function floatSize(place: var): var {
+        const tiled = place?.floating === false;
+        const w = Number(tiled ? place?.fw : place?.w);
+        const h = Number(tiled ? place?.fh : place?.h);
+        return w > 0 && h > 0 ? [w, h] : null;
+    }
+    // ask Hyprland where the windows are, a moment from now
+    function ask(): void {
+        whereLater.restart();
+    }
+    Timer {
+        id: whereLater
+
+        interval: 350
+        onTriggered: if (keepers.instances.some(k => k.toplevel))
+            Hyprland.refreshToplevels()
+    }
+    // floated, tiled or pinned by hand
+    Connections {
+        target: Hyprland
+        enabled: keepers.instances.some(k => k.app.keepsSize && k.toplevel)
+
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "changefloatingmode" || event.name === "pin")
+                root.ask();
+        }
+    }
+
+    property bool begun: false
+    // once, from shell.qml: the sizes you gave
     function begin(): void {
+        if (begun)
+            return;
+        let sizes = {};
+        try {
+            sizes = JSON.parse(sizeFile.text()) ?? {};
+        } catch (err) {}
+        for (const k of keepers.instances) {
+            const s = sizes[k.app.key];
+            if (k.app.keepsSize && Array.isArray(s) && s[0] > 0 && s[1] > 0) {
+                k.openW = Number(s[0]);
+                k.openH = Number(s[1]);
+            }
+        }
+        begun = true;
+    }
+    function saveSizes(): void {
+        if (!begun)
+            return;
+        const out = {};
+        for (const k of keepers.instances)
+            if (k.openW > 0 && k.openH > 0)
+                out[k.app.key] = [k.openW, k.openH];
+        sizeFile.setText(JSON.stringify(out));
+    }
+    // back to the window's own size ("": every app). One that is open
+    // keeps its size until it is shut.
+    function forget(key: string): void {
+        for (const k of keepers.instances)
+            if ((key === "" || k.app.key === key) && !k.up)
+                k.openW = k.openH = 0;
+        saveSizes();
+    }
+    FileView {
+        id: sizeFile
+
+        path: Apps.stateDir + "/windows.json"
+        blockLoading: true
+        printErrors: false
     }
 }

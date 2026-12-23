@@ -276,6 +276,9 @@ def check_every_app_window_opens_and_closes(rig):
     way the rack and the launcher go) and from the registry, and closes it
     again; nothing is said in the log."""
     mark = rig.mark()
+    # (no size kept from an earlier check: sway tiles a window, which to
+    # the shell is a size it was given)
+    rig.probe("Windows.forget('')")
     keys = rig.probe("ShellApps.windowed.map(a => a.key)")
     assert len(keys) >= 15, keys
     for key in keys:

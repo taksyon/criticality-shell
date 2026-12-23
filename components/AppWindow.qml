@@ -8,7 +8,9 @@ import qs.services
 // colour. A window says which app it is (`app`, its key in
 // services/ShellApps.qml), its smallest size and what it shows. The frame
 // takes the title from the entry, opens at the settings window's share
-// of the screen, and shuts through the entry.
+// of the screen or at the size you last gave it, and shuts through the
+// entry. What outlives the window (it follows you, its size) is the
+// app's keeper (services/WindowKeep.qml).
 // A window with no entry leaves `app` out and says its own title and
 // onClosed. The frame draws nothing and takes no key, and no window
 // goes on Escape: you close it, or its key or its IPC target does.
@@ -23,14 +25,17 @@ FloatingWindow {
     // the share of each side of the screen it opens at: settings.size is
     // a share of the screen's area, kept in the screen's shape
     readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))
-    // the size it opens at (a window with a size of its own says these)
+    // the size it opens at with none kept (a window with a size of its
+    // own says these)
     property real firstWidth: Math.round((screen?.width ?? Tokens.t(2160)) * share)
     property real firstHeight: Math.round((screen?.height ?? Tokens.t(1480)) * share)
+    // a size is kept for it (it only changes while the window is shut)
+    readonly property bool resized: (keeper?.openW ?? 0) > 0 && (keeper?.openH ?? 0) > 0
 
     title: entry?.title ?? ""
     color: Colours.base
-    implicitWidth: Math.max(minimumSize.width, firstWidth)
-    implicitHeight: Math.max(minimumSize.height, firstHeight)
+    implicitWidth: Math.max(minimumSize.width, resized ? keeper.openW : firstWidth)
+    implicitHeight: Math.max(minimumSize.height, resized ? keeper.openH : firstHeight)
 
     // Shut from inside, by a close key of its own (never Escape, which
     // is for what the window holds): the same as closed by you, so
@@ -39,11 +44,19 @@ FloatingWindow {
     function dismiss(): void {
         closed();
     }
+    // the window's size, as it changes: its keeper's to know
+    function report(): void {
+        if (backingWindowVisible)
+            keeper?.sized(width, height);
+    }
 
     // (not while the shell itself is going: a window that shuts then was
     // not shut by you)
     onClosed: if (entry && !ShellApps.leaving)
         entry.close()
+    onWidthChanged: report()
+    onHeightChanged: report()
+    onBackingWindowVisibleChanged: report()
     Component.onCompleted: if (app && !entry)
         console.warn("AppWindow: no app", app)
 }

@@ -50,6 +50,8 @@ QtObject {
     // it takes the keyboard through Hyprland as it comes up (for a window
     // opened from a plate, where the compositor leaves the focus)
     property bool grabs: false
+    // it opens at the size you last gave it
+    property bool keepsSize: true
     // an IPC target of its own: toggle, open and close
     property string ipc: ""
     // its launcher command (":" and it), and what the launcher says of it

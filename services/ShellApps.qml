@@ -77,6 +77,8 @@ Singleton {
             flag: "windowOpen"
             isOpen: Assistant.windowOpen && Config.assistant.enabled
             opens: () => Assistant.summonWindow(false, Assistant.wanted)
+            // (Assistant keeps its window's size and place itself)
+            keepsSize: false
             window: "qs.modules.assistant.AssistantWindow"
             title: Assistant.windowTitle
             command: "assistant"
