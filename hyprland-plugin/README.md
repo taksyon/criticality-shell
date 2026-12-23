@@ -162,7 +162,8 @@ Known limits:
   floating plane), so another floating window that was over it is under
   the copy for the burst. The caption plate is over every window.
 - The blur put back is the surface's box folded as a whole: the bands
-  slipping sideways in the burst move over it rather than with it.
+  slipping sideways in the burst move over it rather than with it. It is
+  untested: Hyprland draws no blur in the test VM.
 - While hidden the window still takes the pointer and the keyboard until
   it closes. Popups reaching past the box disappear at once.
 - On an HDR monitor (or `render:fp16_sdr_tf` linear) the framebuffer is in

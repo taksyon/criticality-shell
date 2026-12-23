@@ -41,7 +41,8 @@
 # Hyprland alive, the window gone and the screen B0. close-blur is the close
 # of a window at opacity 0.8 with blur on (the window's blur under its copy:
 # the burst is still W0, the blue window's edge behind it blurred; W0 must
-# differ from the same window shot sharp, or the case says nothing). Each case starts from
+# differ from the same window shot sharp, or the case says nothing: NOT
+# TESTED when Hyprland draws no blur at all, as in this VM so far). Each case starts from
 # a screen drawn afresh, so what one leaves is its own. First, a control:
 # Hyprland's own close with the effect off, and what it leaves (a NOTE).
 import numpy as np
@@ -533,7 +534,11 @@ def sec_scram():
         # from the same window shot just before with blur off
         if "sharp" in info and info["w0"].exists():
             r = pix.same_as(Image.open(info["w0"]).convert("RGB"), info["sharp"], (0, 0, 10000, 10000))
-            rec("10.close-blur.blurred", r["n"] > 500, f"{r['n']} px of W0 differ from the same window unblurred, in {r['box']} {r['examples'][:3]}")
+            # none at all: Hyprland draws no blur here (so far, in this VM,
+            # it has not), and the case cannot tell the blur put back
+            rec("10.close-blur.blurred", "NOT TESTED" if r["n"] == 0 else r["n"] > 500,
+                f"{r['n']} px of W0 differ from the same window unblurred, in {r['box']} {r['examples'][:3]}"
+                + ("; Hyprland drew no blur, so close-blur's other checks say nothing about the blur" if r["n"] == 0 else ""))
         else:
             rec("10.close-blur.blurred", "NOT TESTED", f"no W0 or no sharp shot: {sorted(info)}")
     finally:
