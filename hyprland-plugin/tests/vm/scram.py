@@ -38,9 +38,10 @@
 # killed (kill -9), an app that exits by itself, and an app that does not
 # close (stopped, so the hold runs out): it must look as it did before.
 # After each: nothing drawn any more, no error line of the plugin's,
-# Hyprland alive, the window gone and the screen B0. close-blur is the
-# translucent close with blur on (the window's blur under its copy: the
-# burst is still W0, the blue window's edge behind it blurred). Each case starts from
+# Hyprland alive, the window gone and the screen B0. close-blur is the close
+# of a window at opacity 0.8 with blur on (the window's blur under its copy:
+# the burst is still W0, the blue window's edge behind it blurred; W0 must
+# differ from the same window shot sharp, or the case says nothing). Each case starts from
 # a screen drawn afresh, so what one leaves is its own. First, a control:
 # Hyprland's own close with the effect off, and what it leaves (a NOTE).
 import numpy as np
@@ -57,7 +58,8 @@ SC_MAGENTA_STRAY = 16  # px of a shot that may look magenta (see sc_analyse)
 SC_KNOBS = ("enabled", "duration", "fade", "hold", "close_at", "intensity", "static", "split", "shear", "collapse", "collapse_at", "caption", "caption_at",
             "caption_blink", "plate_alpha", "backdrop_alpha", "col.backdrop")
 SC_BLUR_ON = '{ decoration = { blur = { enabled = true, size = 10, passes = 3, new_optimizations = true, xray = false, ignore_opacity = true } } }'
-SC_BLUR_OFF = '{ decoration = { blur = { enabled = false } } }'
+SC_BLUR_OFF = '{ decoration = { active_opacity = 1.0, inactive_opacity = 1.0, blur = { enabled = false } } }'
+SC_BLUR_OPACITY = '{ decoration = { active_opacity = 0.8, inactive_opacity = 0.8 } }'
 
 
 def sc_foot(app, bg, extra="", shell=SC_SHELL):
@@ -157,8 +159,9 @@ def sc_repaint():
     time.sleep(0.6)
 
 
-def sc_open(tag, extra="", shell=SC_SHELL):
-    # B0 now, the closing window placed and focused, W0
+def sc_open(tag, extra="", shell=SC_SHELL, before_w0=None):
+    # B0 now, the closing window placed and focused, W0 (before_w0 called
+    # just before it)
     sc_repaint()
     park()
     b0 = shot(f"10-{tag}-B0")
@@ -166,6 +169,8 @@ def sc_open(tag, extra="", shell=SC_SHELL):
     place(addr, *SC_CLOSING)
     focus(addr)
     park()
+    if before_w0:
+        before_w0()
     w0 = shot(f"10-{tag}-W0", settle=0.8)
     return addr, b0, w0
 
@@ -321,7 +326,7 @@ def sc_end(tag, addr, b0, m0):
     ensure_up(f"10.{tag}")
 
 
-def sc_close_case(tag, how, extra="", exact=True, plate=False, probe=False, knobs=None):
+def sc_close_case(tag, how, extra="", exact=True, plate=False, probe=False, knobs=None, before_w0=None):
     log(f"10.{tag}")
     m0 = hlog_lines()
     if probe:
@@ -331,7 +336,7 @@ def sc_close_case(tag, how, extra="", exact=True, plate=False, probe=False, knob
     D, fade = SC_D(), SC_FADE()
     shell = SC_SHELL if how != "exits" else "-e sh -c 'printf \"\\033[?25l\"; exec sleep 8'"
     spawned = time.time()
-    addr, b0, w0 = sc_open(tag, extra, shell)
+    addr, b0, w0 = sc_open(tag, extra, shell, before_w0)
     g = sc_geometry(addr, b0, w0)
     rec(f"10.{tag}.scene", g["drawn"] is not None and g["drawn"][0] < g["win"][0] and g["drawn"][3] > g["win"][3],
         f"window {g['box']} (device {g['surf']}, with its border {g['win']}), drawn with its shadow {g.get('drawn')}, rows {g.get('rows')}")
@@ -512,22 +517,25 @@ def sec_scram():
             rec(f"10.{tag}.exception", False, f"{e!r}")
             ensure_up(f"10.{tag}")
     try:
-        ce = cfg(SC_BLUR_ON)
-        bo = {k: opt(f"decoration:blur:{k}") for k in ("enabled", "size", "passes", "new_optimizations", "xray", "ignore_opacity")}
-        rec("10.close-blur.config", ce == "ok", f"blur on: {ce}; {bo}")
-        sc_close_case("close-blur", "close", "-o colors-dark.alpha=0.5")
-        # the case means something only if the window is blurred in W0:
-        # it must differ from the same window unblurred (close-translucent's)
-        wb, wt = OUT / f"{fname('10-close-blur-W0')}.png", OUT / f"{fname('10-close-translucent-W0')}.png"
-        if wb.exists() and wt.exists():
-            r = pix.same_as(Image.open(wb).convert("RGB"), Image.open(wt).convert("RGB"), (0, 0, 10000, 10000))
-            rec("10.close-blur.blurred", r["n"] > 500, f"{r['n']} px of W0 differ from the unblurred W0 (close-translucent's), in {r['box']} {r['examples'][:3]}")
+        # the window at opacity 0.8 (as a desktop's opacity rules make
+        # it), shot sharp, then with blur on: W0
+        rec("10.close-blur.opacity", cfg(SC_BLUR_OPACITY) == "ok", "active and inactive opacity 0.8")
+        info = {}
+
+        def blur_on():
+            info["sharp"] = shot("10-close-blur-sharp", settle=0.8)
+            info["cfg"] = cfg(SC_BLUR_ON)
+            info["opts"] = {k: opt(f"decoration:blur:{k}").get("bool", opt(f"decoration:blur:{k}").get("int")) for k in ("enabled", "size", "passes", "new_optimizations", "xray", "ignore_opacity")}
+            info["w0"] = OUT / f"{fname('10-close-blur-W0')}.png"
+        sc_close_case("close-blur", "close", "", before_w0=blur_on)
+        rec("10.close-blur.config", info.get("cfg") == "ok", f"blur on: {info.get('cfg')}; {info.get('opts')}")
+        # the case means something only if W0 is blurred: it must differ
+        # from the same window shot just before with blur off
+        if "sharp" in info and info["w0"].exists():
+            r = pix.same_as(Image.open(info["w0"]).convert("RGB"), info["sharp"], (0, 0, 10000, 10000))
+            rec("10.close-blur.blurred", r["n"] > 500, f"{r['n']} px of W0 differ from the same window unblurred, in {r['box']} {r['examples'][:3]}")
         else:
-            rec("10.close-blur.blurred", "NOT TESTED", "no W0 of close-blur or close-translucent")
-    except Exception as e:
-        print(tb())
-        rec("10.close-blur.exception", False, f"{e!r}")
-        ensure_up("10.close-blur")
+            rec("10.close-blur.blurred", "NOT TESTED", f"no W0 or no sharp shot: {sorted(info)}")
     finally:
         cfg(SC_BLUR_OFF)
     try:
