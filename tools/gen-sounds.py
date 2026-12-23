@@ -646,6 +646,27 @@ def _(rng):
     return x
 
 
+@sound("spool-up", "power mode to peaking: a drive spooling up, its whine climbing with a stepped pulse that quickens, then a lock-on at the top", 0.5)
+def _(rng):
+    dur = 0.62
+    x = canvas(dur + 0.22)
+    u = tt(dur) / dur
+    # an exponential climb, slow off the bottom: 85 Hz to 1.1 kHz
+    f = 85 * (1100 / 85) ** (u ** 1.4)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    whine = sum(a * np.sin(k * phase) for k, a in ((1, 1.0), (2, 0.3), (3, 0.45), (5, 0.2), (7, 0.08)))
+    # the drive's steps: a square pulse from 8 to 48 a second as it speeds up
+    pulse = 0.72 + 0.28 * np.sign(np.sin(2 * np.pi * np.cumsum(8 + 40 * u ** 1.5) / SR))
+    gather = u ** 1.3
+    put(x, fade(whine * pulse * gather, 0.01, 0.012))
+    # air rushing in with it
+    put(x, fade(noise(rng, dur, 1500, 7000) * gather ** 2, 0.02, 0.012), 0.0, 0.16)
+    # locked on: two bright blips a fourth apart
+    put(x, blip(0.07, 1320, soft=False), dur - 0.01, 0.5)
+    put(x, blip(0.13, 1760, soft=False), dur + 0.06, 0.45)
+    return x
+
+
 @sound("scram", "SCRAM, and the session's other ways out (shutdown, reboot, logout): the rods go in and everything drops out", 0.55)
 def _(rng):
     dur = 1.1

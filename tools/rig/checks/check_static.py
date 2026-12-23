@@ -69,3 +69,18 @@ def check_alarm_board_list():
     keys = [line.split("`")[1] for line in table.splitlines()[2:] if line.startswith("| `")]
     assert len(keys) >= 18, "only %d windows read from docs/config.md" % len(keys)
     assert sorted(keys) == sorted(ALARM_BOARD), "ALARM_BOARD and docs/config.md differ: %s" % sorted(set(keys) ^ set(ALARM_BOARD))
+
+
+def check_sounds_named_exist():
+    """Every sound the QML plays by a name written out (Sounds.play("x"),
+    Sounds.over("x")) is in assets/sounds (gen-sounds.py made it): a name
+    with no file is a sound that never plays, and no error says so."""
+    import re
+    have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
+    named = re.compile(r"\bSounds\.(?:play|over)\(\s*\"([^\"]+)\"")
+    missing = []
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            for i, line in enumerate(f, 1):
+                missing += ["%s:%d %s" % (os.path.relpath(path, REPO), i, n) for n in named.findall(line) if n not in have]
+    assert not missing, "sounds with no file in assets/sounds:\n  " + "\n  ".join(missing)
