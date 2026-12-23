@@ -23,7 +23,10 @@ import "Highlight.js" as Highlight
 // refuses leave, clears what is typed, and after that is the host's
 // (`dismissed`: the plate goes away, the window stays). Ctrl+N starts the
 // conversation afresh, Ctrl+Tab changes tab, Ctrl+C stops a reply. While
-// leave is asked, Enter gives it and Escape refuses.
+// leave is asked, Enter gives it and Escape refuses. With agents at work,
+// the stop key, Ctrl+C and ultracode turned off ask "are you sure?" first
+// (`confirming`): a second Ctrl+C or the bar's key is the yes, Escape the
+// no.
 //
 // Under the conversation, a row of keys: attach a file (a small file list
 // in the conversation's place), slash commands, the agents Claude has set
@@ -132,6 +135,7 @@ Item {
     property string sheet: ""
     onTabChanged: {
         sheet = "";
+        confirming = "";
         turnDraft();
         if (shown)
             Assistant.onTab(tab);
@@ -184,6 +188,47 @@ Item {
     property double now: Date.now()
     // ultracode asked for on the code tab, and not refused by the CLI
     readonly property bool ultraOn: root.tab === "code" && root.talk.ultracode && Assistant.ultracodeAvailable !== 0
+
+    // "Are you sure?" before what would cut agents at work short: "" |
+    // stop (the stop key, Ctrl+C) | ultra (ultracode turned off). Asked in
+    // the foot, over the box; gone when the agents are.
+    property string confirming: ""
+    readonly property int agentsAtWork: root.talk.agentsRunning
+    onAgentsAtWorkChanged: if (agentsAtWork === 0)
+        confirming = ""
+
+    // the stop key (`again` false) and Ctrl+C (true: a second Ctrl+C is
+    // the yes, as in a terminal)
+    function stopAsked(again: bool): void {
+        if (agentsAtWork > 0 && !(again && confirming === "stop")) {
+            confirming = "stop";
+            return;
+        }
+        confirming = "";
+        root.talk.stop();
+    }
+    // ultracode on or off, from the model list (the code tab's alone: the
+    // other has no tools)
+    function ultra(on: bool): void {
+        if (root.tab !== "code" || (on && Assistant.ultracodeAvailable === 0))
+            return;
+        if (!on && root.talk.ultracode && agentsAtWork > 0) {
+            confirming = "ultra";
+            return;
+        }
+        confirming = "";
+        root.talk.setUltracode(on);
+    }
+    function confirmed(yes: bool): void {
+        const what = confirming;
+        confirming = "";
+        if (!yes)
+            return;
+        if (what === "stop")
+            root.talk.stop();
+        else if (what === "ultra")
+            root.talk.setUltracode(false);
+    }
     // the file list's directory, and what is in it (directories end in /)
     property string browseDir: ""
     property var browseList: []
@@ -1405,9 +1450,7 @@ Item {
             onPicked: index => {
                 const it = modelSheet.choices[index];
                 if (it.ultra !== undefined) {
-                    // (the code tab's alone: the other has no tools)
-                    if (root.tab === "code" && (!it.ultra || Assistant.ultracodeAvailable !== 0))
-                        root.talk.setUltracode(it.ultra);
+                    root.ultra(it.ultra);
                     return;
                 }
                 if (it.model !== undefined) {
@@ -1459,6 +1502,70 @@ Item {
         y: parent.height - height
         width: parent.width
         spacing: Tokens.s(8)
+
+        // "Are you sure?": agents at work would be cut short (confirming)
+        Display {
+            objectName: "sureBar"
+            visible: root.confirming !== ""
+            width: parent.width
+            implicitHeight: sureBody.height + padY * 2
+            padX: Tokens.s(10)
+            padY: Tokens.s(8)
+
+            Column {
+                id: sureBody
+
+                width: parent.width
+                spacing: Tokens.s(8)
+
+                Txt {
+                    width: parent.width
+                    text: "ARE YOU SURE? " + root.agentsAtWork + (root.agentsAtWork === 1 ? " AGENT IS" : " AGENTS ARE") + " AT WORK"
+                    label: true
+                    elide: Text.ElideRight
+                    color: Colours.displayHazard
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    width: parent.width
+                    text: root.confirming === "ultra" ? "Turning ultracode off now changes the turn " + (root.agentsAtWork === 1 ? "the agent is" : "the agents are") + " working in." : "Stopping ends " + (root.agentsAtWork === 1 ? "it" : "them") + " now."
+                    wrapMode: Text.Wrap
+                    color: Colours.displayText
+                    font.pixelSize: Tokens.font.small
+                }
+                Row {
+                    id: sureKeys
+
+                    width: parent.width
+                    spacing: Tokens.s(6)
+
+                    Key {
+                        objectName: "sureYes"
+                        width: (sureKeys.width - sureKeys.spacing) / 2
+                        height: Tokens.s(32)
+                        text: root.confirming === "ultra" ? "TURN IT OFF" : "STOP ^C"
+                        fontSize: Tokens.font.tiny
+                        lit: true
+                        lamp: Colours.accent
+                        onClicked: {
+                            root.confirmed(true);
+                            root.engage();
+                        }
+                    }
+                    Key {
+                        objectName: "sureNo"
+                        width: (sureKeys.width - sureKeys.spacing) / 2
+                        height: Tokens.s(32)
+                        text: "KEEP WORKING ESC"
+                        fontSize: Tokens.font.tiny
+                        onClicked: {
+                            root.confirmed(false);
+                            root.engage();
+                        }
+                    }
+                }
+            }
+        }
 
         // Claude Code wants to use a tool
         Display {
@@ -1947,7 +2054,9 @@ Item {
                             const asking = root.talk.ask !== null;
                             if (event.key === Qt.Key_Escape) {
                                 // (locked, the last Escape only lets go of the keyboard)
-                                if (root.sheet !== "")
+                                if (root.confirming !== "")
+                                    root.confirmed(false);
+                                else if (root.sheet !== "")
                                     root.sheet = "";
                                 else if (asking)
                                     root.talk.respond(false);
@@ -1961,7 +2070,7 @@ Item {
                                 else
                                     root.send();
                             } else if (ctrl && event.key === Qt.Key_C && entry.selectedText === "") {
-                                root.talk.stop();
+                                root.stopAsked(true);
                             } else if (ctrl && event.key === Qt.Key_V) {
                                 // a picture or files become attachments;
                                 // words come back to be pasted (pasteText)
@@ -2025,7 +2134,7 @@ Item {
                 enabled: sendKey.stops || (root.ready && sendKey.filled)
                 onClicked: {
                     if (sendKey.stops)
-                        root.talk.stop();
+                        root.stopAsked(false);
                     else
                         root.send();
                     root.engage();

@@ -2426,7 +2426,10 @@ Under the conversation is a row of keys:
   (left as a "not sent" note to send again). Leave they ask for meanwhile is asked on the plate as in
   a turn (WAITING FOR LEAVE). When they are done Claude Code reads their
   reports and replies by itself, a reply like any other (NEW MESSAGE if
-  you aren't looking). Until then the stop key (or Ctrl+C) ends them. The
+  you aren't looking). Until then the stop key (or Ctrl+C) ends them, once
+  you have said so: with agents at work it first asks ARE YOU SURE? over
+  the box, and STOP (or a second Ctrl+C) stops, KEEP WORKING (or Escape)
+  leaves them be. The question goes by itself when the agents finish. The
   list starts afresh with each new conversation; the rows are only to
   read.
 - The **model** key lists the models (default, fable, opus, sonnet, haiku),
@@ -2436,7 +2439,8 @@ Under the conversation is a row of keys:
   lets Claude run workflows of many agents at once, at whatever effort,
   the way `/effort ultracode` does in a terminal; the key then begins
   ULTRA ·. It goes with each turn (and changes over at once during one),
-  and is kept like the model. Claude Code offers it only with dynamic
+  and is kept like the model. Turned off while agents are at work, it asks
+  ARE YOU SURE? first, as the stop key does. Claude Code offers it only with dynamic
   workflows turned on and a model that has it, which the plate asks the
   CLI (nothing spent) when the list is opened or a model picked. When it
   can't be had the row says so and it can't be turned on; if it was on
@@ -2474,8 +2478,8 @@ browser; pictures in a reply are shown as links and never fetched.
 |---|---|
 | Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |
 | Shift+Enter | A new line |
-| Escape | Put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away (the window stays) |
-| Ctrl+C | Stop the reply (with nothing selected) |
+| Escape | KEEP WORKING while ARE YOU SURE? is asked; put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away (the window stays) |
+| Ctrl+C | Stop the reply (with nothing selected); with agents at work it asks first, and a second Ctrl+C is the yes |
 | Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
 | Ctrl+H | The past conversations |
 | Ctrl+V | Paste: a picture or copied files as attachments, words as words |

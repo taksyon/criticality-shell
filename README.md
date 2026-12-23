@@ -207,7 +207,8 @@ one out.
   selected and copied, in faces and sizes of your choosing; it opens on
   the tab you left it on; model,
   effort, ultracode and permission mode are keys on the plate; the agents
-  Claude sets going are listed live; a reply you haven't read yet lights
+  Claude sets going are listed live, and stopping them (or turning
+  ultracode off under them) asks "are you sure?" first; a reply you haven't read yet lights
   the frame orange (NEW MESSAGE) and comes as a notification that opens
   the plate on it; a message sent while Claude is at work waits its turn
   (QUEUED) and is read between two steps; the plate comes back as it was
