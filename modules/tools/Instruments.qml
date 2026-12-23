@@ -208,8 +208,9 @@ printf '%s' "$out"`
 
     // Cut `file` down to `length` seconds from `start`, into
     // <name>-trim.<ext> beside it. The sound is encoded again in the codec
-    // it was in (lossless stays lossless; a lossy one at its own bit
-    // rate), so the cut is where it was asked for, to the sample. `fade`
+    // it was in (lossless stays lossless and exact to the sample; a lossy
+    // one at its own bit rate, to its frame), so the cut is where it was
+    // asked for, with no keyframe to fall back to. `fade`
     // fades the two ends in and out (half a second, or a quarter of what
     // is kept). `mode`: "ask" stops at a file that is there already
     // (soundTrimClash), "over" replaces it, "next" takes the next free

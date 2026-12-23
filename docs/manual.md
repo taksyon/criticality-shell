@@ -3080,9 +3080,10 @@ end handle.
 SAVE writes `<name>-trim` beside the file, in the same format; the file
 itself is never touched. If there is a `<name>-trim` already, it asks
 first: REPLACE IT, or KEEP BOTH (the new one is `<name>-trim2`). The cut is
-exact, to the sample: the sound is encoded again in the codec it was in,
-so a WAV or FLAC stays lossless and an MP3, Ogg, Opus or AAC file is
-encoded again at its own bit rate. FADE fades the two ends in and out over
+where you put the handles: the sound is encoded again in the codec it was
+in, so a WAV or FLAC stays lossless and exact to the sample, and an MP3,
+Ogg, Opus or AAC file is encoded again at its own bit rate (its length
+can come out a few milliseconds over, as those codecs work in frames). FADE fades the two ends in and out over
 half a second (or a quarter of what is kept, when that is shorter), and
 PLAY lets you hear it.
 
