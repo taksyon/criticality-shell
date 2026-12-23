@@ -5,11 +5,12 @@ shell: when one fails, look at tools/rig first."""
 
 import json
 import os
+import random
 import subprocess
 import sys
 import time
 
-from rig import NSCD_DIRS, Skip
+from rig import NSCD_DIRS, Image, Skip, static
 
 RIG = {}
 
@@ -111,3 +112,47 @@ def check_sandbox_looks_nothing_up(rig):
     assert seen["nscd"] == [], "nsncd's socket is in sight of the shell: %s" % seen
     assert isinstance(seen["example.com"], str) and seen["example.com"].startswith("fails"), "example.com resolves in the shell's sandbox: %s" % seen
     assert "127.0.0.1" in seen["localhost"] or "::1" in seen["localhost"], "localhost doesn't resolve in the shell's sandbox: %s" % seen
+
+
+def _diff_by_hand(a, b, tolerance):
+    """Image.diff as it was written first, a pixel at a time."""
+    n = 0
+    for i in range(0, len(a.data), 3):
+        pa, pb = a.data[i:i + 3], b.data[i:i + 3]
+        if pa != pb and max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1]), abs(pa[2] - pb[2])) > max(0, tolerance):
+            n += 1
+    return n
+
+
+@static
+def check_image_diff_counts_as_by_hand():
+    """Image.diff counts the same pixels as a pixel-by-pixel count, at
+    every tolerance the checks use and at the edges (0, 254, 255, more),
+    on pictures of odd sizes and with every kind of change."""
+    rnd = random.Random(7)
+    wrong = []
+    for trial in range(120):
+        w, h = rnd.randint(1, 70), rnd.randint(1, 50)
+        a = bytearray(rnd.randbytes(w * h * 3))
+        b = bytearray(a)
+        for _ in range(rnd.randint(0, w * h)):
+            i = rnd.randrange(len(b))
+            b[i] = rnd.choice([rnd.randrange(256), max(0, min(255, b[i] + rnd.randint(-40, 40))), 0, 255])
+        ia, ib = Image(w, h, bytes(a)), Image(w, h, bytes(b))
+        for t in (0, 1, 23, 24, 25, 60, 254, 255, 300, -1):
+            got, want = ia.diff(ib, t), _diff_by_hand(ia, ib, t)
+            if got != want:
+                wrong.append((w, h, t, got, want))
+    # a screen's worth, with a plate's block changed
+    w, h = 1750, 300
+    a = rnd.randbytes(w * h * 3)
+    b = bytearray(a)
+    for y in range(40, 260):
+        o = (y * w + 300) * 3
+        b[o:o + 900 * 3] = rnd.randbytes(900 * 3)
+    ia, ib = Image(w, h, a), Image(w, h, bytes(b))
+    for t in (0, 24):
+        got, want = ia.diff(ib, t), _diff_by_hand(ia, ib, t)
+        if got != want:
+            wrong.append((w, h, t, got, want))
+    assert not wrong, "Image.diff and the count by hand differ (w, h, tolerance, diff, by hand): %s" % wrong[:5]

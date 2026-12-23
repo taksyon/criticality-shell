@@ -542,23 +542,38 @@ class Image:
         return (sum(d[0::3]) / n, sum(d[1::3]) / n, sum(d[2::3]) / n)
 
     def diff(self, other, tolerance=0):
-        """How many pixels differ from other (a picture of the same size)."""
+        """How many pixels differ from other (a picture of the same size):
+        those with a channel that differs by more than tolerance."""
         if (self.width, self.height) != (other.width, other.height):
             raise RigError("pictures of different sizes")
         if self.data == other.data:
             return 0
+        t = max(0, int(tolerance))
+        if t >= 255:
+            return 0
+        # Every channel is given 16 bits of a big integer, so the
+        # arithmetic of one channel never reaches the next: 256 + a - b is
+        # 1 to 511, and adding 767 - t to it sets the bit of 1024 exactly
+        # when a - b > t. The same with b - a, then the bit of each pixel's
+        # three channels folded into one and counted. The same count as
+        # pixel by pixel in Python, some ten times sooner.
+        row = self.width * 3
+        step = max(1, 65536 // max(1, self.width))
         n = 0
-        a, b = self.data, other.data
-        for row in range(self.height):
-            o = row * self.width * 3
-            ra, rb = a[o : o + self.width * 3], b[o : o + self.width * 3]
-            if ra == rb:
+        for y in range(0, self.height, step):
+            lo, hi = y * row, min(self.height, y + step) * row
+            ca, cb = self.data[lo:hi], other.data[lo:hi]
+            if ca == cb:
                 continue
-            for i in range(0, len(ra), 3):
-                if ra[i : i + 3] != rb[i : i + 3] and (
-                    tolerance == 0 or max(abs(ra[i] - rb[i]), abs(ra[i + 1] - rb[i + 1]), abs(ra[i + 2] - rb[i + 2])) > tolerance
-                ):
-                    n += 1
+            size = hi - lo
+            wa, wb = bytearray(2 * size), bytearray(2 * size)
+            wa[1::2], wb[1::2] = ca, cb
+            a, b = int.from_bytes(wa, "big"), int.from_bytes(wb, "big")
+            lift = _lanes(size, b"\x01\x00")
+            over = (767 - t) * _lanes(size, b"\x00\x01")
+            m = ((a + lift - b + over) | (b + lift - a + over)) & _lanes(size, b"\x04\x00")
+            m |= (m >> 16) | (m >> 32)
+            n += (m & _lanes(size, b"\x00\x00\x00\x00\x04\x00")).bit_count()
         return n
 
     def bbox(self, colour, tolerance=0):
@@ -575,6 +590,20 @@ class Image:
                     y0 = row if y0 is None else y0
                     y1 = row
         return None if x0 is None else (x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+
+
+_LANES = {}
+
+
+def _lanes(size, pattern):
+    """A big integer of `pattern` (bytes, two a channel) once for every
+    channel of `size` channels: the masks of Image.diff, kept."""
+    key = (size, pattern)
+    if key not in _LANES:
+        if len(_LANES) > 64:
+            _LANES.clear()
+        _LANES[key] = int.from_bytes(pattern * (size * 2 // len(pattern)), "big")
+    return _LANES[key]
 
 
 def colour_of(c):
