@@ -489,6 +489,12 @@ def main():
         print("rig: %s" % e, file=sys.stderr)
         return 2
     rigmod.install_signal_handlers()
+    # a runner started with & from a script inherits SIGINT ignored, and so
+    # would every program of its rigs: Ctrl-C would not stop it, and the
+    # shell could not stop wf-recorder (check_ctrl_c_twice_with_jobs and
+    # check_record_region failed so). A handler set here is the default
+    # again in every program it starts.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     if not args.worker:
         # rigs whose runner was killed before it could stop them
         rigmod.reap(lambda text: print(text, file=sys.stderr))
