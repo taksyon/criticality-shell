@@ -738,6 +738,34 @@ PanelWindow {
                         color: slot.wins.length === 0 ? "transparent" : Colours.surface0
                         clip: true
 
+                        // the other cards: the wallpaper under their
+                        // windows, laid as the screen lays it, so the card
+                        // it zooms into comes up as that workspace will
+                        // look and not as a dark card. A plain colour for
+                        // the live core; decoded once at the screen's size
+                        // and shared by every card.
+                        Loader {
+                            active: !slot.current && (slot.wins.length > 0 || (root.leaving && slot.index === root.target))
+                            x: -root.res[0] * face.width / root.workW
+                            y: -root.res[1] * face.height / root.workH
+                            width: face.width * root.width / root.workW
+                            height: face.height * root.height / root.workH
+
+                            sourceComponent: Rectangle {
+                                color: Wallpapers.solid && Wallpapers.colour !== "scheme" ? Wallpapers.colour : Colours.background
+
+                                Image {
+                                    anchors.fill: parent
+                                    visible: !Config.wallpaper.live && !Wallpapers.solid && Wallpapers.current !== ""
+                                    source: visible ? "file://" + Wallpapers.current : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    smooth: true
+                                    sourceSize.width: root.width
+                                    sourceSize.height: root.height
+                                }
+                            }
+                        }
                         // the card you were on: the screen as it was when
                         // the map came, under its windows, so it is the
                         // screen at every step out of it
