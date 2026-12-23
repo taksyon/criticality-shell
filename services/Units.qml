@@ -50,7 +50,8 @@ Singleton {
         let n = String(name).trim();
         if (n !== "" && !n.includes("."))
             n += ".service";
-        windowOpen = true;
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("units", false);
         if (n === "")
             return;
         if (user === undefined || user === null) {
@@ -229,10 +230,13 @@ Singleton {
         target: "units"
 
         function toggle(): void {
-            root.windowOpen = !root.windowOpen;
+            if (root.windowOpen)
+                Windows.summon("units", true);
+            else
+                root.show("", null);
         }
         function open(): void {
-            root.windowOpen = true;
+            root.show("", null);
         }
         function close(): void {
             root.windowOpen = false;

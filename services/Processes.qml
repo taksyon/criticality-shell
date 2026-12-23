@@ -243,10 +243,10 @@ Singleton {
         target: "processes"
 
         function toggle(): void {
-            root.windowOpen = !root.windowOpen;
+            ShellApps.find("processes").toggle();
         }
         function open(): void {
-            root.windowOpen = true;
+            ShellApps.find("processes").open();
         }
         function close(): void {
             root.windowOpen = false;

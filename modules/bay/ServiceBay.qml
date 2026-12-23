@@ -244,7 +244,7 @@ Item {
         case "log":
             // the shift log's window, on today's page
             if (ShiftLog.windowOpen)
-                ShiftLog.windowOpen = false;
+                Windows.summon("shiftlog", true);
             else
                 ShiftLog.show(ShiftLog.todayKey());
             break;

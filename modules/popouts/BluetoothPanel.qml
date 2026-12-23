@@ -116,7 +116,7 @@ Panel {
             detail: "ADAPTERS · DEVICES"
             accent: Colours.blue
             onClicked: {
-                ShellState.bluetoothWindowOpen = true;
+                ShellApps.find("bluetooth").open();
                 root.done();
             }
         }

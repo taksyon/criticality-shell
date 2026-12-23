@@ -414,10 +414,10 @@ Singleton {
         target: "displays"
 
         function toggle(): void {
-            ShellState.displaysWindowOpen = !ShellState.displaysWindowOpen;
+            ShellApps.find("displays").toggle();
         }
         function open(): void {
-            ShellState.displaysWindowOpen = true;
+            ShellApps.find("displays").open();
         }
         function close(): void {
             ShellState.displaysWindowOpen = false;
@@ -469,7 +469,7 @@ Singleton {
             c[field] = v;
             const ch = {};
             ch[output] = c;
-            ShellState.displaysWindowOpen = true;
+            ShellApps.find("displays").open();
             root.apply(ch);
             return root.confirming ? `changed; keep it with \`displays keep\` within ${root.confirmLeft} s` : "changed";
         }

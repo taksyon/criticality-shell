@@ -360,7 +360,7 @@ Item {
                 detail: "GENERATIONS · INPUTS · GARBAGE"
                 accent: main.tone
                 onClicked: {
-                    ShellState.plantRoomOpen = true;
+                    ShellApps.find("plant").open();
                     root.done();
                 }
             }

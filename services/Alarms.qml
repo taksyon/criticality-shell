@@ -678,7 +678,7 @@ Singleton {
         // (from the lines themselves: they empty before `active` follows)
         detail: Perimeter.idsLines.length > 0 ? Perimeter.idsLines[0] + (Perimeter.idsOpen.length > 1 ? ` (+${Perimeter.idsOpen.length - 1})` : "") : ""
         report: Perimeter.idsLines
-        open: line => NetMon.windowOpen = true
+        open: line => NetMon.show("")
         // alerts are things that happened: once seen, done with (the
         // same signature and address ring again after netmon.ids.hold)
         onAcknowledged: {
@@ -699,7 +699,7 @@ Singleton {
         // (from the lines themselves: they empty before `active` follows)
         detail: Perimeter.fwLines.length > 0 ? Perimeter.fwLines[0] + (Perimeter.fwOpen.length > 1 ? ` (+${Perimeter.fwOpen.length - 1})` : "") : ""
         report: Perimeter.fwLines
-        open: line => NetMon.windowOpen = true
+        open: line => NetMon.show("")
         onAcknowledged: {
             Perimeter.ackFw();
             firewall.ackedLevel = 0;

@@ -39,7 +39,8 @@ Singleton {
     }
 
     function show(where: string): void {
-        open = true;
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("storage", false);
         if (where)
             go(where);
     }
@@ -228,7 +229,10 @@ Singleton {
         target: "storage"
 
         function toggle(): void {
-            root.open = !root.open;
+            if (root.open)
+                Windows.summon("storage", true);
+            else
+                root.show("");
         }
         // open, on a mount or a directory if one is given
         function open(where: string): void {

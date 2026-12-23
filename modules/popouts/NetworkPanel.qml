@@ -414,7 +414,7 @@ Panel {
             text: "Network settings…"
             detail: "ADDRESSES · PROFILES"
             onClicked: {
-                ShellState.networkWindowOpen = true;
+                ShellApps.find("network").open();
                 root.done();
             }
         }

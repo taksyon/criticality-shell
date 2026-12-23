@@ -114,7 +114,8 @@ Singleton {
         if (!Config.editor.enabled)
             return;
         started = true;
-        windowOpen = true;
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("editor", false);
         if (windowSeat && seat !== windowSeat)
             claim(windowSeat);
         if (path)
@@ -122,7 +123,7 @@ Singleton {
     }
     function toggle(): void {
         if (windowOpen)
-            close();
+            Windows.summon("editor", true);
         else
             show("");
     }
@@ -285,7 +286,7 @@ Singleton {
             const why = proc.unplaced(path);
             if (why !== "" || !Config.editor.enabled)
                 return why;
-            proc.windowOpen = true;
+            Windows.summon("editor", false);
             if (proc.windowSeat && proc.seat !== proc.windowSeat)
                 proc.claim(proc.windowSeat);
             proc.open(path, Math.max(0, line - 1), 0);

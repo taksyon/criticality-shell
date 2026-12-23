@@ -492,7 +492,7 @@ Item {
                     led: true
                     lit: ShellState.alarmHistoryOpen
                     lamp: Colours.coolant
-                    onClicked: ShellState.alarmHistoryOpen = !ShellState.alarmHistoryOpen
+                    onClicked: ShellApps.find("alarms").toggle()
                 }
             }
         }

@@ -517,8 +517,12 @@ def check_any_window_follows(rig):
     """Every window of an app follows you as the settings window does:
     asked for from another workspace it is brought there, here it gets
     the keyboard, and its toggle closes it only once it is here. By an
-    app's plain IPC target and by the tool rack's `run`."""
+    app's plain IPC target, by the tool rack's `run`, and by the targets
+    the services have of their own."""
     mark = rig.mark()
+    _follows(rig, "Spent fuel pool", "Storage.open", ("storage", "open", ""), ("storage", "toggle"), ("storage", "close"))
+    _follows(rig, "Processes", "Processes.windowOpen", ("processes", "open"), ("processes", "toggle"), ("processes", "close"))
+    _follows(rig, "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("shiftlog", "toggle"), ("shiftlog", "close"))
     _follows(rig, "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "toggle"), ("plant-room", "close"))
     _follows(rig, "Alarm history", "ShellState.alarmHistoryOpen", ("tools", "run", "alarms"), ("alarm-history", "toggle"), ("alarm-history", "close"))
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)

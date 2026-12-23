@@ -459,7 +459,7 @@ Item {
                         // (and the plate away, unless locked out: the
                         // window wants the keyboard)
                         onClicked: {
-                            ShellState.grapherOpen = !ShellState.grapherOpen;
+                            ShellApps.find("grapher").toggle();
                             if (ShellState.grapherOpen)
                                 root.close();
                         }

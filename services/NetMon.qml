@@ -146,7 +146,8 @@ Singleton {
     }
 
     function show(id: string): void {
-        windowOpen = true;
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("netmon", false);
         if (id) {
             wanted = id;
             pickWanted();
@@ -899,7 +900,7 @@ Singleton {
 
     // the processes window, on this one: its signals, KILL and all
     function signals(pid: int): void {
-        Processes.windowOpen = true;
+        ShellApps.find("processes").open();
         Processes.pick(pid);
     }
 
@@ -936,10 +937,13 @@ Singleton {
         target: "netmon"
 
         function toggle(): void {
-            root.windowOpen = !root.windowOpen;
+            if (root.windowOpen)
+                Windows.summon("netmon", true);
+            else
+                root.show("");
         }
         function open(): void {
-            root.windowOpen = true;
+            root.show("");
         }
         function close(): void {
             root.windowOpen = false;

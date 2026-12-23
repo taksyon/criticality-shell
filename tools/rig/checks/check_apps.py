@@ -195,6 +195,38 @@ def check_app_windows_use_the_frame():
 
 
 @static
+def check_windows_open_through_their_entry():
+    """No file opens an app's window by setting its flag: that goes
+    through the entry (ShellApps.find(key).open() or toggle()) or the
+    keeper (Windows.summon), so the window follows you from wherever it
+    is asked for. The flag is set true in ShellApp.raise() alone, and
+    where the assistant's window is put back after a restart."""
+    flags = set()
+    for a in _entries():
+        if "title" in a and _text(a.get("flag")):
+            flags.add(_text(a["flag"]))
+    assert len(flags) >= 9, flags
+    # (`open` is the storage window's, and too plain a word to look for
+    # anywhere but in its own service)
+    named = "|".join(sorted(flags - {"open"}))
+    found = []
+    for top in ("shell.qml", "services", "modules", "components", "config"):
+        path = os.path.join(REPO, top)
+        files = [path] if os.path.isfile(path) else [os.path.join(d, f) for d, _, fs in os.walk(path) for f in fs if f.endswith(".qml")]
+        for f in files:
+            name = os.path.relpath(f, REPO)
+            with open(f) as fh:
+                lines = fh.read().split("\n")
+            for n, line in enumerate(lines, 1):
+                if re.search(r"\b(%s)\s*=\s*(true\b|!)" % named, line) or (name == "services/Storage.qml" and re.search(r"(^\s*|\broot\.)open\s*=\s*(true\b|!)", line)):
+                    found.append("%s:%d: %s" % (name, n, line.strip()))
+    put_back = [f for f in found if f.startswith("services/Assistant.qml:")]
+    assert len(put_back) == 1, put_back
+    rest = [f for f in found if f not in put_back]
+    assert not rest, "a window's flag set by hand:\n" + "\n".join(rest)
+
+
+@static
 def check_shortcuts_agree_with_the_lua():
     """Every global shortcut of the shell has its name in
     hypr/criticality.lua's M.keys, and every name there is a shortcut

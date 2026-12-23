@@ -485,7 +485,8 @@ Singleton {
     function show(k: string): void {
         if (/^\d{4}-\d\d-\d\d$/.test(k ?? ""))
             page = k;
-        windowOpen = true;
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("shiftlog", false);
     }
 
     // ---- the file --------------------------------------------------------
@@ -695,13 +696,13 @@ Singleton {
 
         function toggle(): void {
             if (root.windowOpen)
-                root.windowOpen = false;
+                Windows.summon("shiftlog", true);
             else
                 root.show(root.todayKey());
         }
         function open(): void {
-            if (!root.windowOpen)
-                root.show(root.todayKey());
+            // (open already, it keeps its page)
+            root.show(root.windowOpen ? "" : root.todayKey());
         }
         function close(): void {
             root.windowOpen = false;

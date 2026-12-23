@@ -18,7 +18,7 @@ Panel {
     tag: Channels.total + " LOADED"
     accent: Colours.coolant
     action: "open_in_full"
-    onActionRequested: Processes.windowOpen = true
+    onActionRequested: ShellApps.find("processes").open()
 
     ChannelsList {
         width: Tokens.s(420)

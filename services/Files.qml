@@ -49,7 +49,8 @@ Singleton {
     }
     function show(p: string): void {
         startPath = p ? p.replace(/^file:\/\//, "") : "";
-        windowOpen = true;
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("files", false);
         readPlaces();
     }
 
@@ -390,7 +391,7 @@ Singleton {
 
         function toggle(): void {
             if (root.windowOpen)
-                root.windowOpen = false;
+                Windows.summon("files", true);
             else
                 root.show("");
         }
