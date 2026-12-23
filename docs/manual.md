@@ -533,7 +533,7 @@ there while they are put away:
   at mid-height, as ever. LOG is the shift log's key: it opens the logbook
   and the work orders in their window, on today's page (the event log
   still comes out of the frame from the bar's notifications lamp, its
-  shortcut and `crit-shell ipc call notifications toggle`). A key whose
+  shortcut and `crit-shell ipc call notifs toggle`). A key whose
   plate is out stands latched, and pressing it puts the plate away (on
   TIMER with the bell going, it stops the bell first). The wheel on LEVELS
   turns the volume without bringing the rods out.
@@ -1512,7 +1512,7 @@ ringing.
 ### Shift log, file manager and the mimic panel
 
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
-  today | show <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
+  today | day <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
   search <words> | clear <which>`, `:log <text>` and `:wo <text>` in the
   launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
@@ -4451,6 +4451,7 @@ ShellApp {
     lamp: Colours.coolant
     window: "qs.modules.logbook.LogbookWindow"
     title: "Logbook"
+    // the logbook: notes kept by the day
     ipc: "logbook"
     command: "logbook"
     detail: "Logbook: notes kept by the day"
@@ -4526,8 +4527,11 @@ Besides the entry:
 
 1. The window's file, and `import qs.modules.logbook` in `shell.qml`:
    the shell only has the modules some file imports.
-2. Docs: the manual and the README's list of apps, and
-   `docs/crit-shell.txt` for its IPC target.
+2. Docs: the manual and the README's list of apps, and the target's line
+   in `docs/crit-shell.txt`: the comment right over the entry's `ipc:` is
+   its text, and the target takes its place in `GROUPS` in
+   `tools/check-ipc.py`; then `tools/check-ipc.py --write`
+   ([adding an IPC call](#adding-an-ipc-call)).
 3. `tools/rig/run apps load`: `check_apps.py` opens and closes every
    app's window and holds the list together (a key each, a file for
    each window, its module imported, a title for each window of its
@@ -4581,6 +4585,35 @@ and the tables of docs/config.md. Without `--write` it fails on anything
 stale, a key with no field or comment, or a field of a kind that doesn't
 fit the key's type; the rig's static checks run it. Taking a setting out
 is the same: delete the key and its field, then `--write`.
+
+### Adding an IPC call
+
+An IPC call is a function of an `IpcHandler` in its service. The comment
+right over the function (no blank line between) is its line in
+[docs/crit-shell.txt](crit-shell.txt), in plain text, as `crit-shell help`
+shows it. The line's call is made from the function's name and its
+parameters' names (`shiftlog day <day>`), so a parameter is named as the
+page should read. A function with no comment shares the line of the one
+above it (`toggle|open|close`) and must take the same arguments. A note
+for readers of the code goes inside the function, or over the
+`IpcHandler`, which is never read. A new target also takes its place in
+`GROUPS` in `tools/check-ipc.py`, which are the page's sections in order.
+
+Then `tools/check-ipc.py --write` makes the page's COMMANDS list; the rest
+of the page, COMMANDS's first paragraph too, is written by hand. Without
+`--write` it fails on a stale page, a function that has no line, a target
+in no group, a call too long for a line, an `ipc call <target> <function>`
+in the manual, the README or the page that names no real call, and a
+function named `show`, `wait`, `listen`, `prop` or `call` whose comment
+doesn't say `ipc call --`: Quickshell's command line takes those words for
+its own (`ipc show`), so such a function is only reached as `crit-shell ipc
+call -- <target> show ...`. The rig's static checks run it. Quickshell
+refuses a call with too few arguments, so a function that can go without
+one takes `""` (say what `""` does in its comment).
+
+The assistant's two targets (`assistant`, `assistant-window`) are written
+by hand on the page for now (`HAND_KEPT` in the tool): a new function of
+theirs goes on the page itself, and the check fails until it is there.
 
 ## The plugin
 
