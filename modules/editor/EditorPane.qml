@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Quickshell
 import Quickshell.Io
 import Criticality
@@ -9,13 +10,16 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.files
+import qs.modules.settings
 
 // PROCEDURES: the text editor itself (EditorDepot keeps the one there is;
 // the window and the bench show it).
 //
-//   header     the name, the project folder, and the keys: TREE and VTY
-//              (latching: out or put away), NEW, SAVE, FORMAT, FIND,
-//              FAULTS
+//   header     the core in the corner and the menu key, which slides the
+//              menu bar out to its right: FILE, EDIT, VIEW and HELP, each
+//              dropping down (new, save, format, find, the tree, the vty,
+//              the faults...); the name and the project folder at the
+//              right
 //   tree       the project folder down the left (FileTree.qml); drag its
 //              edge to size it
 //   tabs       the open files (TabStrip.qml), over the text of the one
@@ -1408,22 +1412,41 @@ FocusScope {
     }
 
     // ---- the header --------------------------------------------------------------
-    // a header key: its legend, or only its glyph while the header is
-    // too narrow for every legend (on a narrow bench)
-    component HeadKey: Key {
-        property string legend
-        // what it says when the legends don't fit (a count)
-        property string brief: ""
-
-        text: pane.compact ? brief : legend
-        fontSize: Tokens.font.tiny
-        iconSize: 16
-        lamp: Colours.coolant
+    // A row of the menus: what it does, the key that does the same (shown,
+    // never live: the editor's own keys have them), and its icon. One that
+    // shows a state (the tree out, format on save) is checkable, its tick
+    // bound to that state again after a click, as an Action flips its own.
+    component Act: T.Action {
+        property string keys: ""
+        property string glyph: ""
+        property var tone: undefined
     }
-    // the header keys with their legends don't leave the title room (the
-    // row's width with legends is noted while they are shown)
-    property real keysFull: 0
-    readonly property bool compact: keysFull > 0 && header.width - Tokens.t(14) - Tokens.t(150) - Tokens.t(16) < keysFull
+    component Menu: SetMenu {
+        glyphs: true
+        implicitWidth: Tokens.t(290)
+        // the keys back to the text (or wherever they were) as it goes,
+        // unless what was taken sent them somewhere of its own
+        onClosed: Qt.callLater(() => {
+            if (!pane.menuOpen())
+                pane.focusEditor();
+        })
+    }
+    function menuOpen(): bool {
+        for (let i = 0; i < menuBar.count; i++)
+            if (menuBar.menuAt(i)?.visible)
+                return true;
+        return false;
+    }
+    // the menu bar out beside the menu key
+    property bool menuOut: false
+    // the menus go back in once one of their rows is taken
+    function menuTaken(): void {
+        menuOut = false;
+    }
+    function openManual(anchor: string): void {
+        menuOut = false;
+        Quickshell.execDetached(["xdg-open", manualUrl + "#" + anchor]);
+    }
 
     Item {
         id: header
@@ -1431,123 +1454,307 @@ FocusScope {
         x: pane.margin
         y: pane.margin
         width: parent.width - pane.margin * 2
-        height: Math.max(Tokens.t(44), title.implicitHeight, keys.height)
+        height: Math.max(Tokens.t(44), title.implicitHeight)
 
-        Rectangle {
-            width: Tokens.t(4)
-            height: parent.height
-            color: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
+        CoreView {
+            id: core
+
+            width: Tokens.t(40)
+            height: width
+            anchors.verticalCenter: parent.verticalCenter
+            activity: Plant.activity
+            scram: Plant.overTemp
+            showGlow: false
         }
+        Key {
+            id: menuKey
+
+            objectName: "editorMenuKey"
+            x: core.width + Tokens.t(10)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Tokens.t(34)
+            icon: "menu"
+            iconSize: 18
+            latch: true
+            lit: pane.menuOut
+            lamp: Colours.coolant
+            onClicked: {
+                pane.menuOut = !pane.menuOut;
+                if (!pane.menuOut)
+                    menuBar.dismissAll();
+            }
+        }
+        // the menu bar, sliding out to the right of the key
+        Item {
+            id: menuSlot
+
+            x: menuKey.x + menuKey.width + Tokens.t(6)
+            anchors.verticalCenter: parent.verticalCenter
+            // (the title gives way to it, down to t(120))
+            width: pane.menuOut ? Math.max(0, Math.min(menuBar.implicitWidth, bar.x - x - Tokens.t(130))) : 0
+            height: menuBar.implicitHeight
+            clip: true
+            visible: width > 0
+
+            Behavior on width {
+                NumberAnimation {
+                    duration: Tokens.anim.normal
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            SetMenuBar {
+                id: menuBar
+
+                objectName: "editorMenuBar"
+                // the menus that are open go, with the bar
+                function dismissAll(): void {
+                    for (let i = 0; i < count; i++)
+                        menuAt(i)?.dismiss();
+                }
+
+                width: implicitWidth
+                background: null
+
+                Menu {
+                    title: "File"
+
+                    Act {
+                        text: "New file"
+                        keys: "Ctrl+N"
+                        glyph: "note_add"
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.ask("newfile", [tree.here], null);
+                        }
+                    }
+                    Act {
+                        text: "New folder"
+                        keys: "Ctrl+Shift+N"
+                        glyph: "create_new_folder"
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.ask("mkdir", [tree.here], null);
+                        }
+                    }
+                    Act {
+                        text: "Open from the tree"
+                        keys: "Ctrl+O"
+                        glyph: "folder_open"
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.treeShown = true;
+                            tree.focusView();
+                        }
+                    }
+                    SetMenuSeparator {}
+                    Act {
+                        text: "Save"
+                        keys: "Ctrl+S"
+                        glyph: "save"
+                        tone: !!pane.buffer && pane.buffer.dirty ? Colours.peach : undefined
+                        enabled: !!pane.buffer
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.save(pane.buffer);
+                        }
+                    }
+                    Act {
+                        text: "Save as…"
+                        keys: "Ctrl+Shift+S"
+                        glyph: "save_as"
+                        enabled: !!pane.buffer
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.ask("saveas", [pane.buffer?.path ?? ""], pane.buffer);
+                        }
+                    }
+                    SetMenuSeparator {}
+                    Act {
+                        text: "Close the tab"
+                        keys: "Ctrl+W"
+                        glyph: "tab_close"
+                        enabled: pane.tabShown >= 0
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.closeTab(pane.tabShown);
+                        }
+                    }
+                }
+                Menu {
+                    title: "Edit"
+
+                    Act {
+                        text: "Find"
+                        keys: "Ctrl+F"
+                        glyph: "search"
+                        enabled: !!pane.buffer
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.find("find");
+                        }
+                    }
+                    Act {
+                        text: "Replace"
+                        keys: "Ctrl+H"
+                        glyph: "find_replace"
+                        enabled: !!pane.buffer
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.find("replace");
+                        }
+                    }
+                    Act {
+                        text: "Go to a line"
+                        keys: "Ctrl+G"
+                        glyph: "format_list_numbered"
+                        enabled: !!pane.buffer
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.find("line");
+                        }
+                    }
+                    SetMenuSeparator {}
+                    Act {
+                        text: "Format"
+                        keys: "Ctrl+Shift+I"
+                        glyph: "format_align_left"
+                        enabled: !!pane.buffer && pane.buffer.assist.canFormat && !pane.buffer.assist.formatting
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.format(pane.buffer);
+                        }
+                    }
+                    // editor.formatOnSave, flipped here and kept in shell.json
+                    Act {
+                        text: "Format on save"
+                        checkable: true
+                        checked: Config.editor.formatOnSave
+                        onTriggered: {
+                            pane.menuTaken();
+                            Procedures.toggleFormatOnSave();
+                            checked = Qt.binding(() => Config.editor.formatOnSave);
+                        }
+                    }
+                }
+                Menu {
+                    title: "View"
+
+                    Act {
+                        text: "File tree"
+                        keys: "Ctrl+B"
+                        checkable: true
+                        checked: pane.treeShown
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.toggleTree();
+                            checked = Qt.binding(() => pane.treeShown);
+                        }
+                    }
+                    Act {
+                        text: "Terminal (VTY)"
+                        keys: "F4"
+                        checkable: true
+                        checked: dock.open
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.toggleVty();
+                            checked = Qt.binding(() => dock.open);
+                        }
+                    }
+                    Act {
+                        readonly property int count: pane.buffer ? pane.buffer.assist.errors + pane.buffer.assist.warnings : 0
+
+                        text: count > 0 ? "Faults (" + count + ")" : "Faults"
+                        keys: "Ctrl+Shift+M"
+                        checkable: true
+                        checked: pane.faultsShown
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.faultsShown = !pane.faultsShown;
+                            checked = Qt.binding(() => pane.faultsShown);
+                        }
+                    }
+                    SetMenuSeparator {}
+                    Act {
+                        text: "Larger text"
+                        keys: "Ctrl+="
+                        glyph: "zoom_in"
+                        onTriggered: Procedures.zoomBy(1)
+                    }
+                    Act {
+                        text: "Smaller text"
+                        keys: "Ctrl+-"
+                        glyph: "zoom_out"
+                        onTriggered: Procedures.zoomBy(-1)
+                    }
+                    Act {
+                        text: "Text at its usual size"
+                        keys: "Ctrl+0"
+                        glyph: "fit_screen"
+                        onTriggered: Procedures.zoomBy(0)
+                    }
+                }
+                Menu {
+                    title: "Help"
+
+                    Act {
+                        text: "The editor's manual"
+                        glyph: "menu_book"
+                        onTriggered: pane.openManual("procedures-text-editor")
+                    }
+                    Act {
+                        text: "Its Vim keys"
+                        glyph: "keyboard"
+                        onTriggered: pane.openManual("vim-keys")
+                    }
+                }
+            }
+        }
+        // the name and the project folder, at the right, the line beside
+        // them peach while the file shown has unsaved edits
         Column {
             id: title
 
-            x: Tokens.t(14)
-            width: keys.x - x - Tokens.t(16)
+            x: Math.max(menuSlot.x + menuSlot.width + Tokens.t(10), bar.x - Tokens.t(10) - Math.max(name.implicitWidth, folder.implicitWidth))
+            width: bar.x - Tokens.t(10) - x
             anchors.verticalCenter: parent.verticalCenter
             spacing: Tokens.t(3)
 
             Txt {
+                id: name
+
+                width: parent.width
+                horizontalAlignment: Text.AlignRight
                 text: "PROCEDURES"
+                elide: Text.ElideLeft
                 color: Colours.bright
                 font.pixelSize: Tokens.font.large
                 font.weight: Font.Bold
                 font.letterSpacing: Tokens.font.trackingWide
             }
             Txt {
+                id: folder
+
                 width: parent.width
+                horizontalAlignment: Text.AlignRight
                 text: Procedures.tilde(Procedures.root) + (Procedures.unsaved > 0 ? "  ·  " + Procedures.unsaved + " UNSAVED" : "")
                 elide: Text.ElideMiddle
                 color: Procedures.unsaved > 0 ? Colours.peach : Colours.coolant
                 font.pixelSize: Tokens.font.tiny
             }
         }
-        Row {
-            id: keys
+        Rectangle {
+            id: bar
 
-            onWidthChanged: if (!pane.compact)
-                pane.keysFull = width
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(6)
-
-            HeadKey {
-                icon: "account_tree"
-                legend: "TREE"
-                latch: true
-                lit: pane.treeShown
-                led: true
-                onClicked: pane.toggleTree()
-            }
-            HeadKey {
-                icon: "terminal"
-                legend: "VTY"
-                latch: true
-                lit: dock.open
-                led: true
-                lamp: Colours.uranium
-                onClicked: pane.toggleVty()
-            }
-            Item {
-                width: Tokens.t(6)
-                height: 1
-            }
-            HeadKey {
-                icon: "note_add"
-                legend: "NEW"
-                onClicked: pane.ask("newfile", [tree.here])
-            }
-            HeadKey {
-                icon: "save"
-                legend: "SAVE"
-                enabled: !!pane.buffer
-                led: true
-                ledLit: !!pane.buffer && pane.buffer.dirty
-                lamp: Colours.peach
-                onClicked: pane.save(pane.buffer)
-            }
-            HeadKey {
-                icon: "format_align_left"
-                legend: "FORMAT"
-                enabled: !!pane.buffer && pane.buffer.assist.canFormat && !pane.buffer.assist.formatting
-                onClicked: pane.format(pane.buffer)
-            }
-            // editor.formatOnSave, flipped here and kept in shell.json
-            HeadKey {
-                icon: "published_with_changes"
-                legend: "ON SAVE"
-                latch: true
-                lit: Config.editor.formatOnSave
-                led: true
-                onClicked: Procedures.toggleFormatOnSave()
-            }
-            HeadKey {
-                icon: "search"
-                legend: "FIND"
-                latch: true
-                lit: findBar.mode !== ""
-                enabled: !!pane.buffer
-                onClicked: {
-                    if (findBar.mode !== "")
-                        findBar.close();
-                    else
-                        pane.find("find");
-                }
-            }
-            HeadKey {
-                readonly property int count: pane.buffer ? pane.buffer.assist.errors + pane.buffer.assist.warnings : 0
-
-                icon: "report"
-                legend: count > 0 ? "FAULTS " + count : "FAULTS"
-                brief: count > 0 ? String(count) : ""
-                latch: true
-                lit: pane.faultsShown
-                led: true
-                ledLit: !!pane.buffer && pane.buffer.assist.errors > 0
-                lamp: pane.buffer && pane.buffer.assist.errors > 0 ? Colours.accent : Colours.hazard
-                onClicked: pane.faultsShown = !pane.faultsShown
-            }
+            x: parent.width - width
+            width: Tokens.t(4)
+            height: parent.height
+            color: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
         }
     }
+    // the manual, online (the package doesn't carry it)
+    readonly property string manualUrl: "https://github.com/taksyon/criticality-shell/blob/main/docs/manual.md"
 
     // ---- the body: tree | tabs, text, faults, status --------------------------------
     Item {

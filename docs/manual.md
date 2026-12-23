@@ -572,7 +572,7 @@ is the whole file at its defaults, to copy and start from (it is made from
     "lsp": true,                // language servers
     "servers": {},              // languageId: command, over the built-in table ("" turns one off)
     "formatters": {},           // languageId: command ({file} {temp} {ext} {dir}), over the built-in table
-    "formatOnSave": false,      // format before each save (the editor's ON SAVE key flips it)
+    "formatOnSave": false,      // format before each save (the editor's EDIT menu flips it)
     "openText": false,          // text files from Fuel handling (Enter) and the launcher open here, not xdg-open
     "restore": true,            // reopen the last session's folder and files
     "recovery": true,           // keep copies of unsaved edits through a restart
@@ -2924,17 +2924,25 @@ Ctrl+Shift+E and Ctrl+1 included, but only while the bench has the keys,
 so they never go off while you type to Claude. Escape inside it puts
 away the editor's own lists and questions, never the bench.
 
-On a narrow bench (a small screen or a big text size), the header keys
-show only their glyphs, the tree gives way to keep the text wide enough,
+On a narrow bench (a small screen or a big text size), the menu bar
+takes what room the title leaves it and the title's folder is shortened
+in the middle, the tree gives way to keep the text wide enough,
 find's switches move under the field, and the status strip drops the
 encoding, the line endings, the indentation, the language and the
 server's lamp, in that order, as it needs the room.
 
-**Layout.** The header has the project folder (and how many files are
-unsaved) and the keys: TREE and VTY (out or put away), NEW, SAVE, FORMAT,
-ON SAVE (lit while files are formatted as they are saved: it flips
-`editor.formatOnSave` in shell.json), FIND and FAULTS (the list of the shown file's errors and warnings, with
-their count). The tree's folder is the project: a file opened from outside
+**Layout.** The header has the reactor core at the top left, beside the
+menu key (☰). The key slides the menu bar out to its right: FILE (new
+file and folder, open from the tree, save, save as, close the tab), EDIT
+(find, replace, go to a line, format, and *Format on save*, ticked while
+files are formatted as they are saved: it flips `editor.formatOnSave` in
+shell.json), VIEW (the file tree, the terminal (VTY) and the faults list,
+each ticked while it is out, with the faults' count; and the text's size)
+and HELP (this manual, online). Each drops down and writes the key that
+does the same; taking a row puts the bar away again, and so does the
+menu key. PROCEDURES and the project folder (and how many files are
+unsaved) sit at the top right, beside a line that turns peach while the
+file shown has unsaved edits. The tree's folder is the project: a file opened from outside
 it moves the root to the file's project (the nearest folder with `.git`,
 `flake.nix`, `CMakeLists.txt`, `Cargo.toml`, `go.mod`, `package.json`,
 `pyproject.toml`, `meson.build` or a `Makefile`), else its folder. A file
@@ -3091,7 +3099,7 @@ the file's path, suffix and folder, and `{edition}` the Rust edition its
 crate's `Cargo.toml` names (2021 without one). It runs in the file's folder and has
 10 s. `editor.formatters` overrides the table, `""` turns one off.
 
-With `editor.formatOnSave` (the ON SAVE key) every save formats first.
+With `editor.formatOnSave` (*Format on save* in the EDIT menu) every save formats first.
 The save never waits more than 4 s for it and never fails for it: a file
 the formatter rejects (a syntax error), a formatter that hangs, or text
 typed while it ran, and the file is written as it is with a short

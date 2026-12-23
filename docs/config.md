@@ -438,7 +438,7 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 | `lsp` | `true` | Language servers. `false` edits every file without one. |
 | `servers` | `{}` | Language id to server command, over the built-in table: `{ "python": "pyright-langserver --stdio" }`. `""` turns a language's server off. Quotes group words; nothing is expanded. A server that needs a project's own shell can be run in it: `{ "cpp": "nix develop -c clangd" }`. |
 | `formatters` | `{}` | Language id to formatter command, over the built-in table, with `{file}`, `{ext}`, `{dir}` and `{temp}` (a temporary copy of the text; without it the text goes on stdin). `""` turns one off. |
-| `formatOnSave` | `false` | Format each file before it is saved, with its server or formatter (the editor's ON SAVE key flips this). The save waits at most 4 s and is never lost to it: a file that can't be formatted is saved as it is, with a note. |
+| `formatOnSave` | `false` | Format each file before it is saved, with its server or formatter (*Format on save* in the editor's EDIT menu flips this). The save waits at most 4 s and is never lost to it: a file that can't be formatted is saved as it is, with a note. |
 | `openText` | `false` | Text files opened from Fuel handling (Enter, a double click) and the launcher's file search go to the editor instead of `xdg-open`. |
 | `restore` | `true` | Reopen the last session's folder, files, tree and vty when it starts. |
 | `recovery` | `true` | Keep copies of unsaved edits in `$XDG_STATE_HOME/criticality/procedures`, so a crash or restart doesn't lose them; the file comes back with them and asks whether to keep them. |

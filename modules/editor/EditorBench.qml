@@ -161,7 +161,7 @@ Item {
             // (after a click on the assistant, or elsewhere with the plate
             // locked). Over all of it, only watching: the press still goes
             // to what is under it, which takes the keys itself; if that is
-            // nothing that does (a header key, a label), they go to the text.
+            // nothing that does (the menu key, a label), they go to the text.
             Item {
                 anchors.fill: content
                 z: 1000

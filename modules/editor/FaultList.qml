@@ -8,7 +8,7 @@ import qs.services
 import qs.components
 
 // The faults the language server finds in the file shown, in a list under
-// the text (Ctrl+Shift+M, or the FAULTS key): errors, warnings and notes
+// the text (Ctrl+Shift+M, or Faults in the VIEW menu): errors, warnings and notes
 // by line. A click goes to one; F8 and Shift+F8 step through them from the
 // text.
 Item {

@@ -195,7 +195,7 @@ Singleton {
         // once, with why; the status strip's lamp starts it again
         onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1)
     }
-    // format on save, flipped from the editor's ON SAVE key: kept in
+    // format on save, flipped from the editor's EDIT menu: kept in
     // shell.json. "" or why it couldn't be written
     function toggleFormatOnSave(): string {
         const why = ShellJson.put("editor.formatOnSave", !Config.editor.formatOnSave);
