@@ -61,13 +61,17 @@ require("criticality").close()              -- the same, or a plain close withou
 The effect plays where the window is, while it is still in its tile: the
 real window is hidden the moment its last frame is captured, so only that
 copy tears and folds away, over whatever is behind it. The close goes out
-at `close_at` of the burst. A window that doesn't close (an unsaved-changes
-prompt) shows again once the hold runs out, under the fading dot. The
-plugin also registers a classic dispatcher, `scram:close`, with the
-selector as its argument. Any other close gets the effect too, played over
-where the window was while the neighbours move in. When there is no frame
-to capture (a window not being drawn, a call from inside a frame) there is
-no effect: the window closes with Hyprland's own animation.
+at `close_at` of the burst. A fullscreen window leaves fullscreen first,
+as Hyprland's own close has it, so the windows it covered come back in
+under the fold. A window that doesn't close (an unsaved-changes prompt)
+fades in again over the effect's fade once the hold runs out (fullscreen
+again if it was). The plugin also registers a classic dispatcher,
+`scram:close`, with the selector as its argument. Any other close gets the
+effect too, played over where the window was while the neighbours move in.
+When there is no frame to capture (a window not being drawn: on another
+workspace, an inactive group tab, behind a fullscreen window; a call from
+inside a frame), or the window lies across two monitors, there is no
+effect: the window closes with Hyprland's own animation.
 
 ## Options
 
@@ -121,45 +125,51 @@ warping its fade alpha to 0, so Hyprland draws none of it (surface,
 popups, border, shadow, blur) while it keeps its tile, focus and input.
 The window's own close animation is switched off too. Both are given back
 if the window outlives the hold or the plugin is unloaded; after a real
-close there is nothing to give back.
+close there is nothing to give back. While it is hidden, the plugin sends
+the window's surfaces their frame callbacks and releases their FIFO locks
+after each frame (as Hyprland's `render_unfocused` does for windows it does
+not draw), so a client that waits on them still reads its close.
 
-At `RENDER_POST_WINDOWS` each effect runs one fragment shader
-(`shader.hpp`) over that capture into a framebuffer of its own, and hands
-that to the render pass as a plain texture, so Hyprland still places,
-clips, damages and colour-manages it. The box it draws is the window as it
-was drawn: the surface, the border and every decoration's extents (the
-shadow, a group bar), damaged whole every frame. The fold, the glow and the
-plate centre on the window itself (surface and border), not on a lopsided
-shadow. The shader works in premultiplied colour throughout and keeps the
-capture's alpha: rounded corners and translucent windows stay see-through,
-nothing is drawn outside the picture (the trace's glow aside, which is gone
-before the box's edge), and the dot cools to nothing. It never adds colour
-past alpha; where the capture itself has more (Hyprland's shadow under
-colour management is premultiplied in linear light and encoded back), that
-passes through as it was, so the first frame is the window. The framebuffer takes
+As each frame begins (`RENDER_BEGIN`) each effect runs one fragment shader
+(`shader.hpp`) over that capture into a framebuffer of its own. That
+framebuffer is one of Hyprland's own fadeouts (`Desktop::IFadeout`), drawn
+by Hyprland in the window's plane (tiled, floating, over a fullscreen
+window) and only with its workspace: a tiled window's copy stays under the
+floating windows that were over it, a regular workspace's under a special
+workspace open over it. Hyprland still places, clips, damages and
+colour-manages it, and draws what the fadeout asks for round it: the
+window's blur (its surface's rounded box, folded as the picture folds,
+since the capture is taken without blur) and its `dim_around` (lifting as
+the tube powers off). The box it draws is the window as it was drawn: the
+surface, the border and every decoration's extents (the shadow, a group
+bar), damaged whole every frame. The fold, the glow and the plate centre on
+the window itself (surface and border), not on a lopsided shadow. The
+shader works in premultiplied colour throughout and keeps the capture's
+alpha: rounded corners and translucent windows stay see-through, nothing is
+drawn outside the picture (the trace's glow aside, which is gone before the
+box's edge), and the dot cools to nothing. It never adds colour past alpha;
+where the capture itself has more (Hyprland's shadow under colour
+management is premultiplied in linear light and encoded back), that passes
+through as it was, so the first frame is the window. The framebuffer takes
 the capture's format and colour description (FP16 and the work buffer's
-description on a 10-bit or HDR monitor). The plate is two pass elements on
-top.
+description on a 10-bit or HDR monitor). The plate is pass elements over
+all the windows (`RENDER_POST_WINDOWS`), scaled to fit inside the window,
+and not drawn under an open special workspace.
 
 Known limits:
 
-- The capture has no blur: a translucent window that Hyprland blurs loses
-  its frosted background as the effect starts.
-- Closing a fullscreen window: the windows behind it stay hidden (as
-  Hyprland hides them under a fullscreen one) until it really closes, so
-  the wallpaper shows round the folding picture at first.
-- The picture is drawn above all windows (`RENDER_POST_WINDOWS`), so
-  floating windows that were over the closing one are under it for the
-  burst.
-- A floating window across two monitors plays only on its own; the part on
-  the other monitor disappears at once. Popups reaching past the box do
-  too.
+- A floating window's copy is drawn after all the floating windows (the
+  floating plane), so another floating window that was over it is under
+  the copy for the burst. The caption plate is over every window.
+- The blur put back is the surface's box folded as a whole: the bands
+  slipping sideways in the burst move over it rather than with it.
 - While hidden the window still takes the pointer and the keyboard until
-  it closes, and gets no frame callbacks. A `dim_around` window's dimming
-  of the rest of the screen goes the moment it is hidden.
-- On an HDR monitor the glow, fringe and static colours are taken in the
-  work buffer's colour space, like the capture, so they may look a shade
-  off there.
+  it closes. Popups reaching past the box disappear at once.
+- On an HDR monitor (or `render:fp16_sdr_tf` linear) the framebuffer is in
+  the work buffer's linear (scRGB) description, like the capture, while the
+  glow, fringe and static colours are written as sRGB values, so they look
+  paler there. Converting them needs Hyprland's SDR-to-HDR luminance
+  mapping, which the plugin does not reproduce; HDR is untested.
 
 ## Focus leaving a floating window
 

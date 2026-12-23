@@ -3309,9 +3309,12 @@ rises, and a SCRAM plate flashes over it. Then the tube powers off: the
 picture folds into a bright amber line, the line into a dot, and the dot
 cools. Only the window itself does this: it folds away over whatever is
 behind it (the wallpaper, the windows under a floating one), with no box,
-border or shadow left round it. Only then does the window close, so its
-tile stays put for the whole burst and the neighbours move in under the
-afterglow.
+border or shadow left round it, its blur and dimming kept as they were, and
+under whatever was over it (a floating window over a tiled one, a special
+workspace). Only then does the window close, so its tile stays put for the
+whole burst and the neighbours move in under the afterglow. A fullscreen
+window leaves fullscreen as the effect starts, so the windows it covered
+come back in under the fold.
 
 It is drawn by a Hyprland plugin that comes with the shell
 (`hyprland-plugin/`, built and loaded as in [Hyprland](#hyprland)), and
@@ -3331,14 +3334,15 @@ Which closes play it:
   it, so the effect plays over where it was while the neighbours move in
   under it.
 - If the plugin can't capture the window's last frame (a window on a
-  workspace not on screen, say), the window closes with Hyprland's own
-  animation instead.
+  workspace not on screen, an inactive group tab, one behind a fullscreen
+  window), or the window lies across two monitors, it closes with
+  Hyprland's own animation instead.
 - Dialogs and other windows with a parent, file-chooser portals, and
   windows under 80 px close plainly.
 
 An app that asks first (unsaved changes) stays hidden behind the dot for
-at most a second, then shows again under the fading dot and gets its own
-animations back. The plugin
+at most a second, then fades in again as the effect fades out (fullscreen
+again if it was) and gets its own animations back. The plugin
 also posts `scram>>ADDRESS,CLASS` on Hyprland's event socket as each
 effect starts; that is what the shell plays `closeEffect.sound` on.
 

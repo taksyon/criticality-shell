@@ -137,8 +137,9 @@ strip, an offset shadow) and fails on anything drawn but the window's own
 picture and the glow: a backdrop, opaque corners, rgb above alpha, a glow
 cut off at the box's edge, anything left after the dot; and a snapshot
 whose shadow has rgb above alpha, as Hyprland's own `shadow.glsl` draws it
-with colour management, must come through unchanged. Its header lists the
-checks. 40 s.
+with colour management, must come through unchanged; with
+`backdrop_alpha` set, the dead screen must show (a positive control of the
+no-backdrop check). Its header lists the checks. 40 s.
 
 What the renderer assumes: attributes `pos` and `texcoord`, both 0..1, a
 triangle strip over the whole target; `res` (target px), `scale` and `tex`
