@@ -58,7 +58,7 @@ TREE = ["assets", "components", "config", "hypr", "modules", "services", "tools"
 # the package is built again only when one of these changes
 PACKAGE_INPUTS = ["plugin", "helper", "nix", "CMakeLists.txt"]
 # the programs a rig needs (nix/rig.nix lists the same)
-TOOLS = ["sway", "swaymsg", "grim", "wtype", "dbus-daemon", "dbus-send", "unshare"]
+TOOLS = ["sway", "swaymsg", "grim", "wtype", "dbus-daemon", "dbus-send"]
 # and what the static checks use
 EXTRA_TOOLS = ["qmllint"]
 
@@ -356,23 +356,78 @@ def in_rig(pid, runtime_dir):
         return False
 
 
+# Where NixOS's name service (nsncd) has its socket: hidden in the shell's
+# sandbox (see _sandbox)
+NSCD_DIRS = ("/run/nscd",)
+
+CLONE_NEWNS = 0x00020000
+CLONE_NEWUSER = 0x10000000
+CLONE_NEWNET = 0x40000000
+MS_NOSUID, MS_NODEV, MS_NOEXEC, MS_REC, MS_PRIVATE = 2, 4, 8, 16384, 1 << 18
+
+
+def _sandbox(argv):
+    """`rig.py _sandbox -- PROGRAM ARGS...`: run the program in a user,
+    mount and network namespace of its own, as the same user (no root
+    needed):
+    - the network namespace has no interface, so what the program fetches
+      has nowhere to go;
+    - nsncd's socket is hidden under an empty tmpfs. It is a file, which a
+      program reaches from any network namespace, and nsncd looks names up
+      in the machine's own: without this every name the shell looked up
+      went out as a DNS query (ip-api.com, for the weather's place by IP,
+      on every start), though the connection after it had nowhere to go.
+      glibc then reads /etc/hosts itself (localhost still resolves) and
+      asks the nameservers of /etc/resolv.conf, out of reach here.
+    The calls are made here, through libc: util-linux's mount refuses a
+    user that isn't root, whatever capabilities the namespace gives it.
+    The program runs without them (an exec drops them for a user that
+    isn't root in its namespace)."""
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.unshare.argtypes = [ctypes.c_int]
+    libc.mount.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_ulong, ctypes.c_char_p]
+
+    def check(result, what):
+        if result != 0:
+            err = ctypes.get_errno()
+            raise OSError(err, "%s: %s" % (what, os.strerror(err)))
+
+    if argv[:1] == ["--"]:
+        argv = argv[1:]
+    if not argv:
+        raise OSError(0, "nothing to run")
+    uid, gid = os.getuid(), os.getgid()
+    check(libc.unshare(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWNET), "unshare")
+    for name, text in (("setgroups", "deny"), ("uid_map", "%d %d 1" % (uid, uid)), ("gid_map", "%d %d 1" % (gid, gid))):
+        with open("/proc/self/" + name, "w") as f:
+            f.write(text)
+    # (the mounts that follow stay in this namespace)
+    check(libc.mount(b"none", b"/", None, MS_REC | MS_PRIVATE, None), "making / private")
+    for d in NSCD_DIRS:
+        if os.path.isdir(d):
+            check(libc.mount(b"tmpfs", d.encode(), b"tmpfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, b"size=16k,mode=755"), "hiding " + d)
+    os.execvp(argv[0], argv)
+
+
 _netns = []
 
 
 def netns_prefix():
-    """The start of a command line that runs a program as the same user in
-    a network namespace of its own, where there is no interface to send
-    anything through (util-linux's unshare; no root needed). RigError
-    where the kernel does not allow it."""
+    """The start of a command line that runs a program in the shell's
+    sandbox (_sandbox): a network namespace with no interface, and no
+    name service to look names up through. RigError where the kernel does
+    not allow it."""
     if not _netns:
-        pre = [tool("unshare"), "--map-user=%d" % os.getuid(), "--map-group=%d" % os.getgid(), "--net", "--"]
+        pre = [sys.executable, "-I", os.path.abspath(__file__), "_sandbox", "--"]
         try:
             r = subprocess.run(pre + ["true"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
             _netns.append(pre if r.returncode == 0 else r.stdout.strip() or "exit status %d" % r.returncode)
         except (OSError, subprocess.TimeoutExpired) as e:
             _netns.append(str(e))
     if isinstance(_netns[0], str):
-        raise RigError("no network namespace for the shell (unshare --net: %s), so it would reach the real network. "
+        raise RigError("no sandbox for the shell (%s), so it would reach the real network. "
                        "Rig(network=True) or RIG_NETWORK=1 runs it with the network open." % _netns[0])
     return _netns[0]
 
@@ -1617,6 +1672,12 @@ def _cli(argv):
     cmd = argv[1]
     if cmd == "_watch":
         return _watch(argv[2])
+    if cmd == "_sandbox":
+        try:
+            _sandbox(argv[2:])
+        except OSError as e:
+            print("rig sandbox: %s" % (e.strerror or e), file=sys.stderr)
+            return 126
     if cmd == "reap":
         if not reap(print):
             print("nothing to reap under " + tmp_base())

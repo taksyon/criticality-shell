@@ -57,8 +57,8 @@ What it needs:
   `plugin/`, `helper/`, `nix/` or `CMakeLists.txt` changes. The QML is
   always the working tree's, so a QML edit needs no build.
   `RIG_PKG=/nix/store/...-criticality-shell-...` uses a package you built.
-- sway, grim, wtype, dbus-daemon, dbus-send and unshare, and for some
-  checks qmllint and wl-copy. When one of the first six is not on PATH
+- sway, grim, wtype, dbus-daemon and dbus-send, and for some checks
+  qmllint and wl-copy. When one of the first five is not on PATH
   the runner builds `nix/rig.nix` and starts itself again with those in
   front. A run of static checks alone (`tools/rig/run static`) asks for
   none of them.
@@ -335,14 +335,22 @@ user, and must not reach it.
   those variables (`ENV_PROTECTED`; `CRITICALITY_ASSISTANT_DIR`, which
   says where the assistant's jobs are kept, is one of them), and
   `sway_config` lines with `exec`, `include`, `output` or `xwayland`.
-- No network. The shell (and what it starts) runs in a network namespace
-  of its own with no interface (`unshare --net`, as the same user, no
-  root needed), so what it fetches by itself, the weather and its
+- No network, and no name lookups. The shell (and what it starts) runs
+  in a sandbox of its own (`rig.py _sandbox`: a user, mount and network
+  namespace, as the same user, no root needed). The network namespace
+  has no interface, so what it fetches by itself, the weather and its
   place by IP address and the launcher's exchange rates (QML's
   XMLHttpRequest, which no stand-in command could catch), has nowhere to
-  go. `curl` and `wget` are stand-ins as well. Where the kernel does not
-  allow the namespace the rig does not start; `Rig(network=True)` or
-  `RIG_NETWORK=1` runs it with the network open.
+  go. nsncd's socket (`/run/nscd`, NixOS's name service) is hidden under
+  an empty tmpfs: it is a file, reached from any network namespace, and
+  until 2026-12-22 every name the shell looked up went out through it as
+  a DNS query (ip-api.com on every start, which the machine's Suricata
+  reported). Names then come from `/etc/hosts` alone (`localhost`
+  resolves). `check_rig.check_sandbox_looks_nothing_up` looks names up
+  inside the shell's own namespaces. `curl` and `wget` are stand-ins as
+  well. Where the kernel does not allow the sandbox the rig does not
+  start; `Rig(network=True)` or `RIG_NETWORK=1` runs it with the network
+  open.
 - No X11: the rig's sway runs with `xwayland disable`, so it puts no
   socket in the machine's `/tmp/.X11-unix`.
 - No sound: there is no PipeWire in the scratch runtime dir.

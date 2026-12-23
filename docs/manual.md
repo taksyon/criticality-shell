@@ -4439,7 +4439,7 @@ failed, and a log; the run then exits with 1.
 
 It needs `nix`: the wrapper and the plugin are built from `nix/local.nix`
 and kept in `~/.cache/criticality-rig`, and QML edits need no build. It
-also needs sway, grim, wtype, dbus-daemon and unshare, which it builds
+also needs sway, grim, wtype and dbus-daemon, which it builds
 from `nix/rig.nix` when they are not on `PATH` (`nix develop .#rig` is a
 shell that has them). Both builds use the registry's `nixpkgs`, so the
 system's, not the one in `flake.lock`; `RIG_NIXPKGS` names another.
