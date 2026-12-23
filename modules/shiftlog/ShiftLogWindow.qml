@@ -4,7 +4,7 @@ import qs.config
 import qs.components
 
 // THE SHIFT LOG in a window of its own (ShiftLogPane.qml is what it shows).
-//   crit-shell ipc call shiftlog toggle | open | close | today | show <day>
+//   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
 AppWindow {
     id: win
 

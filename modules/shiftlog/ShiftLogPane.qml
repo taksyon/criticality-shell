@@ -41,7 +41,7 @@ import qs.modules.settings
 // it, and the darkroom's WORK ORDER key brings a shot here in hand, shown
 // over the cards until a card's ATTACH SHOT, or a new order, takes it. A
 // click on a picture opens it; its corner mark, held, takes it off.
-//   crit-shell ipc call shiftlog toggle | open | close | today | show <day>
+//   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
 Item {
     id: win
 

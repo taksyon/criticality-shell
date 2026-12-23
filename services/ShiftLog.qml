@@ -77,7 +77,7 @@ import qs.config
 //   crit-shell ipc call shiftlog scrap <which> an open order gone for good
 //                                              (one hung by mistake)
 //   crit-shell ipc call shiftlog notes         the window, on the notes page
-//   crit-shell ipc call shiftlog show <day>    the page for 2026-12-18
+//   crit-shell ipc call shiftlog day <day>     the page for 2026-12-18
 Singleton {
     id: root
 
@@ -747,6 +747,10 @@ Singleton {
         // open it on today's page
         function today(): void {
             root.show(root.todayKey());
+        }
+        // open it on a day, as YYYY-MM-DD
+        function day(day: string): void {
+            root.show(day);
         }
         // the same as day: Quickshell takes a bare "show" for its own ipc
         // show, so this one is crit-shell ipc call -- shiftlog show <day>

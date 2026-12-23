@@ -212,9 +212,7 @@ def check_shift_log_opens_it_on_its_page(rig):
     _empty(rig)
     mark = rig.mark()
     try:
-        # (as `shiftlog show <day>` would: Quickshell's command line takes
-        # that "show" for its own `ipc show`)
-        rig.probe("ShiftLog.show('2027-01-05')")
+        rig.ipc("shiftlog", "day", "2027-01-05")
         log = rig.wait_for(lambda: _titled(rig, "Shift Log"), 15, what="the shift log")[0]
         rig.wait_probe("ShiftLog.pane !== null && ShiftLog.page === '2027-01-05'", True)
         rig.settle(0.8)

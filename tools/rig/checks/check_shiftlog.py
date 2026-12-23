@@ -379,6 +379,29 @@ def check_notes_page(rig):
         _shut(rig)
 
 
+def check_day_opens_its_page(rig):
+    """`shiftlog day <YYYY-MM-DD>` opens the window on that day's page, and
+    `shiftlog show` does the same when it is called past Quickshell's own
+    `ipc show`, as `ipc call -- shiftlog show <day>`."""
+    _fresh(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("shiftlog", "day", "2027-01-05")
+        rig.wait_probe("ShiftLog.pane !== null && ShiftLog.page", "2027-01-05")
+        # (rig.ipc puts its first argument straight after `call`)
+        rig.ipc("--", "shiftlog", "show", "2027-01-06")
+        rig.wait_probe("ShiftLog.page", "2027-01-06")
+        # a day that is not one leaves the page where it is
+        rig.ipc("shiftlog", "day", "soon")
+        rig.settle(0.3)
+        assert rig.probe("ShiftLog.page") == "2027-01-06"
+        rig.ipc("shiftlog", "today")
+        rig.wait_probe("ShiftLog.page === ShiftLog.todayKey()", True)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 def check_launcher_search(rig):
     """`:wo --search` lists and shows, and hangs nothing."""
     _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door", "description": "the fan room's"}, {"title": "Paint", "open": False}])
