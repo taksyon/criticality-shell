@@ -676,7 +676,8 @@ def main():
     choice = select(paths, checks, repo)
     if args.json:
         json.dump({"paths": paths, "full": choice.full, "picked": sorted(choice.picked),
-                   "all": [c.name for c in checks]}, sys.stdout, indent=1)
+                   "all": [c.name for c in checks], "groups": {c.name: c.group for c in checks},
+                   "why": choice.picked}, sys.stdout, indent=1)
         print()
         return 0
     if against:

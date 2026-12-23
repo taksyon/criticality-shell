@@ -140,7 +140,8 @@ class Runner:
         self.results = results
         self.keep = keep
         self.counts = {s: 0 for s in STATUSES}
-        # how long each check took, written down at the end of the run
+        # how long each check took, written down at the end of the run (a
+        # failed one's time says little: it may have timed out)
         self.times = {}
         self.kept = []
         self.timed_out = False
@@ -276,7 +277,6 @@ class Runner:
                 lines.append("      no screenshot: %s" % e)
             rig.shots_dir = old
         self.counts["FAIL"] += 1
-        self.times[check.name] = round(seconds, 1)
         self.say("FAIL  %-44s %6.1fs\n      %s\n%s" % (check.name, seconds, first, "\n".join(lines)))
 
     def run_static(self, checks):
