@@ -130,6 +130,14 @@ cross drawn with the usual wrong shortcut (a `min()` of box distances,
 which strokes the seams inside it) has to fail. 15 s. Start a new shader
 from that script.
 
+`tools/scram_shader.sh F` is the same for the SCRAM close's shader
+(`shader.hpp`, or `--shader FILE.hpp`): it renders it at fixed `t` over a
+premultiplied snapshot it makes (see-through rounded corners, a translucent
+strip, an offset shadow) and fails on anything drawn but the window's own
+picture and the glow: a backdrop, opaque corners, rgb above alpha, a glow
+cut off at the box's edge, anything left after the dot. Its header lists
+the checks. 35 s.
+
 What the renderer assumes: attributes `pos` and `texcoord`, both 0..1, a
 triangle strip over the whole target; `res` (target px), `scale` and `tex`
 (unit 0) are filled in when the shader declares them; row 0 of the PNG is
