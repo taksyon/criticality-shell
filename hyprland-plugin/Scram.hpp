@@ -16,6 +16,7 @@
 
 class CShader;
 class CEventLoopTimer;
+class CScramFadeout; // Scram.cpp: the effect's place among the windows
 
 namespace Render {
     class CRenderContext;
@@ -39,13 +40,18 @@ namespace Event {
 // closes as Hyprland closes it.
 //
 // Per frame, per effect, the shader draws into the effect's own framebuffer
-// with a plain full-viewport quad; that framebuffer is then handed to the
-// render pass as an ordinary texture element, so Hyprland still does the
-// placing, clipping, damage and colour management.
+// with a plain full-viewport quad as the frame begins; that framebuffer is
+// then drawn as one of Hyprland's own fadeouts (Desktop::IFadeout), in the
+// window's plane and workspace: a tiled window's copy under the floating
+// windows over it, a regular workspace's under a special one open over it,
+// with the window's blur under it and its dim_around round it. Hyprland
+// still does the placing, clipping, damage and colour management. Only the
+// caption plate is drawn over all the windows (RENDER_POST_WINDOWS).
 //
 // Two ways in:
 //   close(window)   the effect plays where the window is (its tile kept,
-//                   the window itself hidden), and the real close follows
+//                   the window itself hidden, out of fullscreen if it was),
+//                   and the real close follows
 //   window.close    any other close (an app quitting, the plain dispatcher):
 //                   played after the fact over where the window was, the
 //                   neighbours moving in under it
@@ -78,6 +84,15 @@ class CScram {
 
         SP<Render::IFramebuffer> snapshot; // the window's last frame
         SP<Render::IFramebuffer> target;   // what the shader draws into
+        SP<CScramFadeout>        fadeout;  // how Hyprland draws the target
+        // drawn as the window was: its blur under the picture (the surface
+        // box, rounded, in device px), its dim_around over the monitor
+        bool                     blur     = false;
+        bool                     blurXray = false;
+        CBox                     surface; // monitor-local, logical px
+        double                   rounding = 0.0;
+        float                    roundingPower = 2.F;
+        float                    dimAround     = 0.F;
 
         // box uv -> snapshot uv (a column-major mat2 and an offset),
         // worked out once, again only if the monitor or snapshot changes
@@ -96,6 +111,10 @@ class CScram {
         // the effect (an app that wouldn't close, an unload)
         bool                     hidden   = false;
         float                    prevFade = 1.F;
+        // fullscreen modes it had, left on close() so the fold plays over
+        // the windows behind it (as Hyprland's own unmap does); given back
+        // with the window. -1: it was not fullscreen
+        int                      fsInternal = -1, fsClient = -1;
     };
 
     // a close the plugin sent itself: the effect is already playing, so the
@@ -103,6 +122,7 @@ class CScram {
     struct SPending {
         PHLWINDOWREF        window;
         SP<CEventLoopTimer> timer;
+        SP<bool>            sent; // the timer has sent the close
     };
 
     struct STiming {
@@ -110,15 +130,22 @@ class CScram {
     };
     static STiming timing();
 
-    bool        begin(const PHLWINDOW& w);
+    // ours: close() is starting it (the window then leaves fullscreen)
+    bool        begin(const PHLWINDOW& w, bool ours);
     static void animations(const PHLWINDOWREF& w, bool off);
     static void hide(SEffect& e, const PHLWINDOW& w);
-    static void show(SEffect& e);
+    void        show(SEffect& e);
+    void        end(SEffect& e); // the effect over: the window back if it lives, its fadeout gone
+    void        frame(Render::CRenderContext& ctx, const PHLMONITOR& mon);
+    void        captions(Render::CRenderContext& ctx, const PHLMONITOR& mon);
+    static void update(SEffect& e, const PHLMONITOR& mon, double t, float env);
+    void        feedback();
+    void        later();      // afterFrame() once this frame is done
+    void        afterFrame();
     bool        ensureProgram();
     bool        ensureTarget(SEffect& e, const PHLMONITOR& mon);
     static void mapSnapshot(SEffect& e, const PHLMONITOR& mon, const SP<Render::ITexture>& snap);
     void        shade(Render::CRenderContext& ctx, SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env);
-    void        composite(Render::CRenderContext& ctx, const SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env);
     void        caption(Render::CRenderContext& ctx, const SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env);
     SP<Render::ITexture> captionTexture();
     static bool matches(std::optional<std::regex>& re, std::string& source, const std::string& pattern, const std::string& s);
@@ -138,6 +165,14 @@ class CScram {
 
     std::vector<SEffect>      m_effects;
     std::vector<SPending>     m_pending;
+    // what is done once a frame is over, outside it: the hidden windows'
+    // frame callbacks and FIFO, the fullscreen given back to a window
+    SP<CEventLoopTimer>       m_later;
+    struct SRefullscreen {
+        PHLWINDOWREF window;
+        int          internal = 0, client = 0;
+    };
+    std::vector<SRefullscreen> m_refullscreen;
 
     std::optional<std::regex> m_classRe, m_titleRe;
     std::string               m_classSource, m_titleSource;

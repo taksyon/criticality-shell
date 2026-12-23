@@ -28,15 +28,19 @@
 # shot caught is NOT TESTED. The time of a shot is known to about 0.2 s (a
 # lua() call); the checks allow for it.
 #
-# col.backdrop is magenta in every case (backdrop_alpha is never set: its
-# default), so no px may go toward magenta (10.<case>.magenta).
+# col.backdrop is magenta in every case (backdrop_alpha its default, 0), so
+# no px may go toward magenta (10.<case>.magenta); a positive control sets
+# backdrop_alpha 0.92 and must see it (10.backdrop-on.*), col.backdrop read
+# back first.
 # Cases (10.<case>.*): close() of an opaque window (hl.plugin.scram.close),
 # of a translucent one, with the caption on (the plate only in its own
 # rectangle and time), the default knobs (the look as shipped), Hyprland's own close (hl.dsp.window.close), the client
 # killed (kill -9), an app that exits by itself, and an app that does not
 # close (stopped, so the hold runs out): it must look as it did before.
 # After each: nothing drawn any more, no error line of the plugin's,
-# Hyprland alive, the window gone and the screen B0. Each case starts from
+# Hyprland alive, the window gone and the screen B0. close-blur is the
+# translucent close with blur on (the window's blur under its copy: the
+# burst is still W0, the blue window's edge behind it blurred). Each case starts from
 # a screen drawn afresh, so what one leaves is its own. First, a control:
 # Hyprland's own close with the effect off, and what it leaves (a NOTE).
 import numpy as np
@@ -51,7 +55,9 @@ SC_BEHIND_BOX = (520, 120, 460, 480)
 SC_STRAY = 40  # px of a shot allowed off W0 (rounding at an edge), of some 500000
 SC_MAGENTA_STRAY = 16  # px of a shot that may look magenta (see sc_analyse)
 SC_KNOBS = ("enabled", "duration", "fade", "hold", "close_at", "intensity", "static", "split", "shear", "collapse", "collapse_at", "caption", "caption_at",
-            "caption_blink", "plate_alpha", "col.backdrop")
+            "caption_blink", "plate_alpha", "backdrop_alpha", "col.backdrop")
+SC_BLUR_ON = '{ decoration = { blur = { enabled = true, size = 10, passes = 3, new_optimizations = true, xray = false, ignore_opacity = true } } }'
+SC_BLUR_OFF = '{ decoration = { blur = { enabled = false } } }'
 
 
 def sc_foot(app, bg, extra="", shell=SC_SHELL):
@@ -405,6 +411,45 @@ def sc_refuse():
     sc_end(tag, addr, b0, m0)
 
 
+def sc_backdrop_on():
+    # the positive control of 10.*.magenta: backdrop_alpha set, the dead
+    # screen (col.backdrop, magenta) must be seen over the box as the
+    # picture folds away
+    tag = "backdrop-on"
+    log(f"10.{tag}")
+    m0 = hlog_lines()
+    sc_calm(backdrop_alpha=0.92)
+    cb = sc_opt("col.backdrop")
+    rec(f"10.{tag}.col-backdrop", isinstance(cb, (int, float)) and (int(cb) & 0xffffff) == 0xff00ff,
+        f"plugin:crit_scram:col.backdrop reads {cb!r} once set to rgb(ff00ff); backdrop_alpha {sc_opt('backdrop_alpha')!r}")
+    D = SC_D()
+    addr, b0, w0 = sc_open(tag)
+    g = sc_geometry(addr, b0, w0)
+    if g["drawn"] is None:
+        rec(f"10.{tag}.scene", False, "W0 does not differ from B0")
+        sc_set(backdrop_alpha=0)
+        return
+    t0 = time.time()
+    lua(f'hl.plugin.scram.close("address:{addr}")')
+    t1 = time.time()
+    frames = sc_shots(tag, D + SC_FADE() + 1.0)
+    dr = g["drawn"]
+    area = (dr[2] - dr[0]) * (dr[3] - dr[1])
+    best, seen = 0, []
+    for sb, se, nm in frames:
+        lo, hi = sb - t1 - 0.15, se - t0
+        if lo / D < 0.65 or hi / D > 0.97:  # folded, not yet a dot
+            continue
+        img = Image.open(OUT / f"{fname(nm)}.png").convert("RGB")
+        m = pix.backdrop_px(img, b0, g["reg"], ref2=w0)
+        best = max(best, m["magenta"])
+        seen.append((nm, round(lo / D, 2), m["magenta"]))
+    rec(f"10.{tag}.magenta", bool(seen) and best >= 0.25 * area,
+        f"most px toward col.backdrop in a folded shot {best} of the drawn box's {area} (at least a quarter wanted); shots {seen[:8]}")
+    sc_set(backdrop_alpha=0)
+    sc_end(tag, addr, b0, m0)
+
+
 def sc_control():
     # Hyprland's own close, the effect off: what it leaves by itself (a NOTE,
     # not the plugin's doing either way; with the effect on, nothing may be
@@ -467,6 +512,22 @@ def sec_scram():
             rec(f"10.{tag}.exception", False, f"{e!r}")
             ensure_up(f"10.{tag}")
     try:
+        rec("10.close-blur.config", cfg(SC_BLUR_ON) == "ok", "blur on")
+        sc_close_case("close-blur", "close", "-o colors-dark.alpha=0.5")
+    except Exception as e:
+        print(tb())
+        rec("10.close-blur.exception", False, f"{e!r}")
+        ensure_up("10.close-blur")
+    finally:
+        cfg(SC_BLUR_OFF)
+    try:
+        sc_backdrop_on()
+    except Exception as e:
+        print(tb())
+        rec("10.backdrop-on.exception", False, f"{e!r}")
+        ensure_up("10.backdrop-on")
+        sc_set(backdrop_alpha=0)
+    try:
         sc_close_case("caption", "close", "", plate=True, knobs=dict(caption="SCRAM", caption_blink=0))
     except Exception as e:
         print(tb())
@@ -474,7 +535,7 @@ def sec_scram():
         ensure_up("10.caption")
     try:
         # the default look (every knob as the plugin has it, backdrop_alpha
-        # too, never set here), long, and col.backdrop magenta
+        # its default 0 again after backdrop-on), long, and col.backdrop magenta
         kd = {k: SC["def"][k] for k in ("intensity", "static", "split", "shear", "collapse", "collapse_at", "caption", "caption_at", "caption_blink", "plate_alpha")}
         kd.update(duration=5000, fade=2000, hold=1000, close_at=1.0, col_backdrop="rgb(ff00ff)")
         sc_close_case("probe-backdrop", "close", "", exact=False, probe=True, knobs=kd)

@@ -8,9 +8,16 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <utility>
 
+#include <hyprland/src/config/ConfigValue.hpp>
 #include <hyprland/src/debug/log/Logger.hpp>
+#include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
+#include <hyprland/src/desktop/state/Fadeout.hpp>
+#include <hyprland/src/desktop/state/FadingOutState.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
+#include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowBackend.hpp>
 #include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
@@ -19,7 +26,11 @@
 #include <hyprland/src/ipc/s2/S2.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
+#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/output/Monitor.hpp>
+#include <hyprland/src/protocols/core/Compositor.hpp>
+#include <hyprland/src/protocols/types/SurfaceState.hpp>
+#include <hyprland/src/state/MonitorState.hpp>
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -58,7 +69,115 @@ namespace {
     const CHyprColor BACK{0.01F, 0.01F, 0.01F, 1.F};
     const CHyprColor PLATE{0.80F, 0.23F, 0.24F, 1.F};
     const CHyprColor CAPTION{0.98F, 0.98F, 0.97F, 1.F};
+
+    double smooth(double e0, double e1, double x) {
+        const double K = std::clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+        return K * K * (3.0 - 2.0 * K);
+    }
+
+    // the fold as the shader has it (shader.hpp): c the shutdown's progress,
+    // sx and sy what is left of the window's width and height
+    struct SFold {
+        double c = 0.0, sx = 1.0, sy = 1.0;
+    };
+    SFold fold(double t) {
+        const double COLLAPSE = std::clamp(static_cast<double>(g_collapse->value()), 0.0, 1.0);
+        const double CA       = std::clamp(static_cast<double>(g_collapseAt->value()), 0.05, 1.0);
+        SFold        f;
+        f.c = COLLAPSE > 0.0 ? smooth(CA, 1.0, std::clamp(t, 0.0, 1.0)) : 0.0;
+        f.sy = 1.0 + (0.004 - 1.0) * smooth(0.0, 0.55, f.c) * COLLAPSE;
+        f.sx = 1.0 + (0.002 - 1.0) * smooth(0.45, 1.0, f.c) * COLLAPSE;
+        return f;
+    }
 }
+
+// The effect as one of Hyprland's own fadeouts: drawn in the window's plane
+// (tiled, floating, over a fullscreen window) and only with its workspace,
+// so what was over the window stays over its copy. Held by its effect; in
+// Hyprland's list only while the effect plays (end() and reset() take it out
+// again, so no fadeout of ours outlives the plugin).
+class CScramFadeout final : public Desktop::IFadeout {
+  public:
+    CScramFadeout(const PHLWINDOW& w, const PHLMONITOR& mon) : m_monitor(mon) {
+        const auto& WINDOWS = Desktop::windowState()->windows();
+        const auto  IT      = std::ranges::find(WINDOWS, w);
+        m_zIndex            = IT == WINDOWS.end() ? 0 : static_cast<int>(std::distance(WINDOWS.begin(), IT));
+        const bool OVERFS = w->isFloating() && w->shouldRenderOverFullscreen() && w->m_workspace && Fullscreen::controller()->hasFullscreen(w->m_workspace, true);
+        m_plane           = !w->isFloating() ? Desktop::FADEOUT_PLANE_WINDOW_TILED : OVERFS ? Desktop::FADEOUT_PLANE_WINDOW_OVER_FULLSCREEN : Desktop::FADEOUT_PLANE_WINDOW_FLOATING;
+        m_workspace       = w->m_workspace;
+        m_source          = {
+                     .type          = Desktop::eFadeoutSource::WINDOW,
+                     .workspace     = w->m_workspace,
+                     .pinned        = w->isFloating() && (w->m_state & Desktop::View::WINDOW_STATE_PINNED),
+                     .noScreenShare = w->m_ruleApplicator->noScreenShare().valueOrDefault(),
+        };
+    }
+
+    PHLMONITORREF monitor() const override {
+        return m_monitor;
+    }
+    Desktop::eFadeoutPlane plane() const override {
+        return m_plane;
+    }
+    int zIndex() const override {
+        return m_zIndex;
+    }
+    CBox renderBox() const override {
+        return m_box;
+    }
+    float alpha() const override {
+        return 1.F; // the fade is in the shader's (premultiplied) output
+    }
+    bool done() const override {
+        return m_done;
+    }
+    // nothing asks a fadeout where it is; answered from its box all the same
+    // (the animated vars these read in CGeometricAnimated are not made)
+    Vector2D position(eGeometricValueType) const override {
+        return m_box.pos();
+    }
+    Vector2D size(eGeometricValueType) const override {
+        return m_box.size();
+    }
+    CBox geometricBox(eGeometricValueType) const override {
+        return m_box;
+    }
+    void finishAnimation() override {}
+
+    void set(const SP<Render::IFramebuffer>& fb, const CBox& box, const Desktop::SFadeoutRenderEffects& fx) {
+        m_framebuffer = fb;
+        m_box         = box;
+        m_effects     = fx;
+    }
+
+    // into Hyprland's list, and out of it
+    static void add(const SP<CScramFadeout>& f) {
+        if (!f || f->m_listed || f->m_done || !Desktop::fadingOutState())
+            return;
+        f->m_listed = true;
+        Desktop::fadingOutState()->add(f);
+    }
+    static void drop(const SP<CScramFadeout>& f) {
+        if (!f)
+            return;
+        f->m_done = true;
+        if (!Desktop::fadingOutState())
+            return;
+        // the list is Hyprland's; it only offers a const view of it, and
+        // would otherwise drop a done one at its next tick, by then perhaps
+        // after the plugin (this class's code) has gone
+        auto& list = const_cast<std::vector<SP<Desktop::IFadeout>>&>(Desktop::fadingOutState()->fadeouts());
+        std::erase_if(list, [&](const SP<Desktop::IFadeout>& x) { return x.get() == static_cast<Desktop::IFadeout*>(f.get()); });
+    }
+
+  private:
+    PHLMONITORREF          m_monitor;
+    Desktop::eFadeoutPlane m_plane  = Desktop::FADEOUT_PLANE_WINDOW_TILED;
+    int                    m_zIndex = 0;
+    CBox                   m_box;
+    bool                   m_done   = false;
+    bool                   m_listed = false;
+};
 
 CScram::STiming CScram::timing() {
     return {
@@ -112,7 +231,9 @@ void CScram::hide(SEffect& e, const PHLWINDOW& w) {
     e.hidden = true;
 }
 
-// And back, for a window that outlives its effect. One that has closed is
+// And back, for a window that outlives its effect (one that held out past
+// the hold has faded in over the effect's fade already, frame()), and
+// fullscreen again if close() took it out of it. One that has closed is
 // left alone: a window that maps again fades in from 0 anyway.
 void CScram::show(SEffect& e) {
     if (!e.hidden)
@@ -122,7 +243,73 @@ void CScram::show(SEffect& e) {
     if (!W || !Desktop::View::validMapped(W))
         return;
     W->presentation().alpha(Desktop::View::WINDOW_ALPHA_FADE)->setValueAndWarp(e.prevFade);
+    // not inside a frame (a layout change mid-render): after it
+    if (e.fsInternal >= 0) {
+        m_refullscreen.push_back({.window = W, .internal = e.fsInternal, .client = e.fsClient});
+        later();
+    }
+    e.fsInternal = e.fsClient = -1;
     g_pHyprRenderer->damageWindow(W, true);
+}
+
+// The effect over, however it ends: the window back if it lives, its own
+// animations back, the close it was promised sent (a timer that has not
+// fired yet is taken away, so none outlives its effect), the fadeout out of
+// Hyprland's list and its box drawn again.
+void CScram::end(SEffect& e) {
+    show(e);
+    if (e.animOff)
+        animations(e.window, false);
+    const auto W = e.window.lock();
+    std::erase_if(m_pending, [&](const SPending& p) {
+        if (p.window.lock() != W)
+            return false;
+        g_pEventLoopManager->removeTimer(p.timer);
+        if (W && !*p.sent)
+            W->sendClose();
+        return true;
+    });
+    CScramFadeout::drop(e.fadeout);
+    e.fadeout.reset();
+    g_pHyprRenderer->damageBox(e.global);
+}
+
+// A hidden window is not drawn, so Hyprland sends it no frame callbacks and
+// never presents it: a client that waits for either (a game in
+// eglSwapBuffers, a FIFO Vulkan client) would not read the close it is sent.
+// As Hyprland's render_unfocused does for windows it does not draw: once
+// the frame is done (outside it), each surface's frame callbacks and its
+// FIFO and timer locks released.
+void CScram::later() {
+    if (!m_later) {
+        m_later = makeShared<CEventLoopTimer>(std::nullopt, [this](SP<CEventLoopTimer>, void*) { afterFrame(); }, nullptr);
+        g_pEventLoopManager->addTimer(m_later);
+    }
+    m_later->updateTimeout(std::chrono::milliseconds(0));
+}
+
+void CScram::afterFrame() {
+    m_later->updateTimeout(std::nullopt);
+    feedback();
+    for (const auto& R : std::exchange(m_refullscreen, {})) {
+        if (const auto W = R.window.lock(); W && Desktop::View::validMapped(W))
+            Fullscreen::controller()->setFullscreenMode(W, static_cast<Fullscreen::eFullscreenMode>(R.internal), static_cast<Fullscreen::eFullscreenMode>(R.client));
+    }
+}
+
+void CScram::feedback() {
+    for (const auto& e : m_effects) {
+        const auto W   = e.window.lock();
+        const auto MON = e.monitor.lock();
+        if (!e.hidden || !W || !MON || !Desktop::View::validMapped(W) || !W->wlSurface() || !W->wlSurface()->resource())
+            continue;
+        W->wlSurface()->resource()->breadthfirst(
+            [MON](SP<CWLSurfaceResource> surf, const Vector2D&, void*) {
+                surf->m_stateQueue.unlockFirst(LOCK_REASON_FIFO | LOCK_REASON_TIMER);
+                surf->presentFeedback(Time::steadyNow(), MON, true);
+            },
+            nullptr);
+    }
 }
 
 // socket2 `scram>>0x<address>,<class>`: criticality-shell sounds it
@@ -231,7 +418,7 @@ bool CScram::ensureTarget(SEffect& e, const PHLMONITOR& mon) {
     return true;
 }
 
-bool CScram::begin(const PHLWINDOW& w) {
+bool CScram::begin(const PHLWINDOW& w, bool ours) {
     if (!g_enabled->value() || !w || !Desktop::View::validMapped(w))
         return false;
     if (w->backend().traits().overrideRedirect)
@@ -258,8 +445,15 @@ bool CScram::begin(const PHLWINDOW& w) {
     const auto SIZE = w->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
     if (SIZE.x < g_minSize->value() || SIZE.y < g_minSize->value() || SIZE.x < 1.0 || SIZE.y < 1.0)
         return false;
-    // already faded out: its capture would be empty
-    if (w->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_FADE) <= 0.F)
+
+    // Only a window that is being drawn, on its monitor, as renderWindow
+    // decides it: not one already faded out, an inactive group tab or a
+    // monocle window behind (WINDOW_ALPHA_LAYOUT 0), one behind a fullscreen
+    // window (WINDOW_ALPHA_FULLSCREEN 0), a hidden one. Their capture would
+    // be empty, and the effect's glow and plate would light up over what is
+    // in front of them.
+    const auto P = w->presentation().renderPresentation();
+    if (w->isHidden() || !P.alphaVisible || w->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_FADE) <= 0.F || !g_pHyprRenderer->shouldRenderWindow(w, MON))
         return false;
 
     // The window is its surface with the border round it (outside
@@ -267,7 +461,6 @@ bool CScram::begin(const PHLWINDOW& w) {
     // extents (the shadow, a group bar), all of which the capture holds and
     // hiding takes away. Not getFullWindowBoundingBox: under dim_around that
     // is the whole monitor.
-    const auto  P       = w->presentation().renderPresentation();
     const auto  POS     = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + P.floatingOffset + P.workspaceOffset;
     const auto  BORDER  = static_cast<double>(std::max(w->presentation().borderSize(), 0));
     const CBox  SURFACE{POS, SIZE};
@@ -277,6 +470,17 @@ bool CScram::begin(const PHLWINDOW& w) {
     ext.bottomRight    = {std::max(ext.bottomRight.x, BORDER), std::max(ext.bottomRight.y, BORDER)};
     const CBox GLOBAL  = CBox{SURFACE}.addExtents(ext);
 
+    // a window over two monitors closes plainly: hidden, it would go from
+    // the other one at once, and the capture and the effect are of its own
+    // monitor only
+    const CBox MONBOX{MON->m_position, MON->m_size};
+    if (CBox{WINDOW}.intersection(MONBOX) != WINDOW) {
+        for (const auto& M : State::monitorState()->monitors()) {
+            if (M && M != MON && !CBox{WINDOW}.intersection(CBox{M->m_position, M->m_size}).empty())
+                return false;
+        }
+    }
+
     SEffect    e;
     e.window    = w;
     e.monitor   = MON;
@@ -284,9 +488,24 @@ bool CScram::begin(const PHLWINDOW& w) {
     e.global    = GLOBAL;
     e.local     = CBox{GLOBAL.pos() - MON->m_position, GLOBAL.size()};
     e.win       = CBox{WINDOW.pos() - MON->m_position, WINDOW.size()};
+    e.surface   = CBox{SURFACE.pos() - MON->m_position, SURFACE.size()};
     e.start     = Clock::now();
     // small: it lands inside sin() in the shader, where big numbers lose bits
     e.seed = static_cast<float>(static_cast<uint32_t>(e.start.time_since_epoch().count() * 2654435761ULL) % 7919U) / 997.F;
+
+    // What renderWindow draws for it that the capture leaves out, put back
+    // by the fadeout while the picture lasts: the blur behind it (as
+    // Hyprland's own fadeout does, the surface's rounded box) and the dim
+    // round it (dim_around)
+    static auto PXRAY      = CConfigValue<Config::INTEGER>("decoration:blur:xray");
+    static auto PNEWOPT    = CConfigValue<Config::INTEGER>("decoration:blur:new_optimizations");
+    static auto PDIMAROUND = CConfigValue<Config::FLOAT>("decoration:dim_around");
+    e.blur                 = w->shouldBlur(P);
+    const auto& XRAY       = w->m_ruleApplicator->xray();
+    e.blurXray             = XRAY.hasValue() ? XRAY.valueOrDefault() : (*PXRAY != 0 || (*PNEWOPT != 0 && !w->isFloating() && !w->onSpecialWorkspace()));
+    e.rounding             = Fullscreen::controller()->getFullscreenModes(w).internal == Fullscreen::FSMODE_FULLSCREEN ? 0.0 : w->presentation().rounding();
+    e.roundingPower        = w->presentation().roundingPower();
+    e.dimAround            = *PDIMAROUND != 0.F && w->m_ruleApplicator->dimAround().valueOrDefault() ? *PDIMAROUND * P.alpha * P.fadeAlpha : 0.F;
 
     // its last frame, before anything else: hidden, it would capture as
     // nothing. None (inside a frame, a window not being drawn) means no
@@ -301,6 +520,20 @@ bool CScram::begin(const PHLWINDOW& w) {
     animations(e.window, true);
     e.animOff = true;
     hide(e, w);
+
+    // close(): a fullscreen window leaves fullscreen first, as Hyprland's
+    // own unmap has it do, so the windows it covered come back in under
+    // the fold rather than after it (an app that holds out gets it back)
+    if (ours && Fullscreen::controller()->isFullscreen(w)) {
+        const auto MODES = Fullscreen::controller()->getFullscreenModes(w);
+        e.fsInternal     = MODES.internal;
+        e.fsClient       = MODES.client;
+        Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
+    }
+
+    // its plane as it is now (out of fullscreen, a tiled window is tiled);
+    // listed with Hyprland once its target holds a picture (update())
+    e.fadeout = makeShared<CScramFadeout>(w, MON);
 
     Log::logger->log(Log::DEBUG, std::format("[criticality-scram] scram class='{}' title='{}'", CLASS, TITLE));
     announce(w);
@@ -325,23 +558,26 @@ void CScram::close(PHLWINDOW w) {
     if (std::ranges::any_of(m_pending, [&](const SPending& p) { return p.window.lock() == w; }))
         return;
 
-    if (!begin(w)) {
+    if (!begin(w, true)) {
         w->sendClose();
         return;
     }
 
     const auto T     = timing();
+    auto       sent  = makeShared<bool>(false);
     auto       timer = makeShared<CEventLoopTimer>(
         std::chrono::milliseconds(static_cast<int64_t>(T.duration * T.closeAt)),
-        [ref = PHLWINDOWREF{w}](SP<CEventLoopTimer> self, void*) {
+        [ref = PHLWINDOWREF{w}, sent](SP<CEventLoopTimer> self, void*) {
+            *sent = true;
             if (const auto W = ref.lock())
                 W->sendClose();
-            // the pending entry stays until the window.close it brings
+            // the pending entry stays until the window.close it brings, or
+            // its effect ends
             g_pEventLoopManager->removeTimer(self);
         },
         nullptr);
     g_pEventLoopManager->addTimer(timer);
-    m_pending.emplace_back(SPending{.window = w, .timer = timer});
+    m_pending.emplace_back(SPending{.window = w, .timer = timer, .sent = sent});
 }
 
 void CScram::onWindowClose(const PHLWINDOW& w) {
@@ -359,15 +595,34 @@ void CScram::onWindowClose(const PHLWINDOW& w) {
         return true;
     });
     if (!ours)
-        begin(w);
+        begin(w, false);
 }
 
 void CScram::onRenderStage(const Event::SRenderStageEvent& ev) {
-    if (ev.stage != RENDER_POST_WINDOWS || m_effects.empty() || !ev.context || !ev.monitor)
+    if (m_effects.empty() || !ev.monitor)
         return;
+    switch (ev.stage) {
+        case RENDER_BEGIN:
+            if (ev.context)
+                frame(ev.context->get(), ev.monitor);
+            break;
+        case RENDER_POST_WINDOWS:
+            if (ev.context)
+                captions(ev.context->get(), ev.monitor);
+            break;
+        case RENDER_POST:
+            // a hidden window of this monitor: its frame done, after it
+            if (std::ranges::any_of(m_effects, [&](const SEffect& e) { return e.hidden && e.monitor.lock() == ev.monitor; }))
+                later();
+            break;
+        default: break;
+    }
+}
 
-    const auto MON = ev.monitor;
-    auto&      ctx = ev.context->get();
+// As the frame begins, before anything is drawn: each effect moves on (or
+// ends), and its picture for this frame is drawn into its target, which its
+// fadeout then gives Hyprland's pass where the window's plane is drawn.
+void CScram::frame(Render::CRenderContext& ctx, const PHLMONITOR& MON) {
     const auto NOW = Clock::now();
     const auto T   = timing();
 
@@ -377,38 +632,84 @@ void CScram::onRenderStage(const Event::SRenderStageEvent& ev) {
 
         // the burst, then the hold: the fade starts only once the window is
         // gone, or the hold runs out (an app that wouldn't close)
-        if (!it->fading && TIME >= T.duration && (!Desktop::View::validMapped(it->window) || TIME >= T.duration + T.hold)) {
+        if (!it->fading && TIME >= T.duration && (!Desktop::View::validMapped(it->window) || TIME >= T.duration + T.hold))
             it->fading = NOW;
-            // still there (an app that wouldn't close): it shows again under
-            // the fading effect
-            show(*it);
-        }
         const double FADED = it->fading ? msSince(*it->fading, NOW) : 0.0;
 
-        if (!EMON || (it->fading && FADED >= T.fade)) {
-            show(*it);
-            if (it->animOff)
-                animations(it->window, false);
-            // the timer (if it hasn't fired) still sends the close it was asked to
-            std::erase_if(m_pending, [&](const SPending& p) { return p.window.lock() == it->window.lock(); });
-            g_pHyprRenderer->damageBox(it->global);
+        // its monitor gone, or its workspace (the fadeout would then be
+        // drawn with every workspace): over
+        if (!EMON || it->workspace.expired() || (it->fading && FADED >= T.fade)) {
+            end(*it);
             it = m_effects.erase(it);
             continue;
         }
 
         const float ENV = it->fading && T.fade > 0.0 ? std::max(0.F, 1.F - static_cast<float>(FADED / T.fade)) : 1.F;
 
+        // still there as the fade starts (an app that wouldn't close): it
+        // fades in again as the effect fades out, where the dot has cooled,
+        // rather than standing there whole from one frame to the next
+        if (it->fading && it->hidden && EMON == MON) {
+            if (const auto W = it->window.lock(); W && Desktop::View::validMapped(W)) {
+                W->presentation().alpha(Desktop::View::WINDOW_ALPHA_FADE)->setValueAndWarp(it->prevFade * (1.F - ENV));
+                g_pHyprRenderer->damageWindow(W, true);
+            }
+        }
+
         // this stage runs once per monitor: draw and damage on the effect's own
         if (EMON == MON) {
-            const auto WS = it->workspace.lock();
-            const bool SHOWN = !WS || MON->m_activeWorkspace == WS || MON->m_activeSpecialWorkspace == WS;
-            if (SHOWN && ensureProgram() && ensureTarget(*it, MON)) {
+            if (ensureProgram() && ensureTarget(*it, MON)) {
                 shade(ctx, *it, MON, TIME, T.duration, ENV);
-                composite(ctx, *it, MON, TIME, T.duration, ENV);
+                update(*it, MON, TIME / T.duration, ENV);
             }
             g_pHyprRenderer->damageBox(it->global);
         }
         ++it;
+    }
+}
+
+// The fadeout's picture, box and what goes round it this frame. The blur is
+// the surface's box folded as the shader folds the window (about its
+// centre, to sx by sy), until it is a dot; the dim lifts as the tube
+// powers off; both go with the fade.
+void CScram::update(SEffect& e, const PHLMONITOR& mon, double t, float env) {
+    if (!e.fadeout)
+        return;
+    const auto                     F = fold(t);
+    Desktop::SFadeoutRenderEffects fx;
+    fx.dimAroundAlpha = e.dimAround * env * static_cast<float>(1.0 - F.c);
+    if (e.blur && F.c < 0.97) {
+        const double W = e.surface.w * F.sx, H = e.surface.h * F.sy;
+        const CBox   B{e.surface.x + (e.surface.w - W) / 2.0, e.surface.y + (e.surface.h - H) / 2.0, W, H};
+        const double R = std::min(e.rounding * mon->m_scale, std::min(W, H) * mon->m_scale / 2.0);
+        fx.preBlur     = Desktop::SFadeoutPreBlur{
+                .box           = devicePx(B, mon->m_scale),
+                .round         = static_cast<int>(std::max(R, 0.0)),
+                .roundingPower = e.roundingPower,
+                .xray          = e.blurXray,
+                .alpha         = env,
+        };
+    }
+    e.fadeout->set(e.target, devicePx(e.local, mon->m_scale), fx);
+    CScramFadeout::add(e.fadeout);
+}
+
+// The plates, over every window: the annunciator is not part of the picture.
+// Only where the effect's workspace is what is seen there: not under a
+// special workspace open over it.
+void CScram::captions(Render::CRenderContext& ctx, const PHLMONITOR& MON) {
+    const auto NOW = Clock::now();
+    const auto T   = timing();
+    for (const auto& e : m_effects) {
+        if (e.monitor.lock() != MON)
+            continue;
+        const auto WS    = e.workspace.lock();
+        const bool SHOWN = WS && (MON->m_activeSpecialWorkspace ? MON->m_activeSpecialWorkspace == WS : MON->m_activeWorkspace == WS);
+        if (!SHOWN)
+            continue;
+        const double FADED = e.fading ? msSince(*e.fading, NOW) : 0.0;
+        const float  ENV   = e.fading && T.fade > 0.0 ? std::max(0.F, 1.F - static_cast<float>(FADED / T.fade)) : 1.F;
+        caption(ctx, e, MON, msSince(e.start, NOW), T.duration, ENV);
     }
 }
 
@@ -420,18 +721,25 @@ void CScram::reset() {
     // an unload sends the closes it still owes
     for (const auto& P : m_pending) {
         g_pEventLoopManager->removeTimer(P.timer);
-        if (const auto W = P.window.lock())
+        if (const auto W = P.window.lock(); W && !*P.sent)
             W->sendClose();
     }
     m_pending.clear();
 
-    for (auto& e : m_effects) {
-        show(e);
-        if (e.animOff)
-            animations(e.window, false);
-    }
+    for (auto& e : m_effects)
+        end(e);
     m_effects.clear();
     m_caption.reset();
+
+    // outside a frame: what was left for after one, now
+    if (m_later) {
+        g_pEventLoopManager->removeTimer(m_later);
+        m_later.reset();
+    }
+    for (const auto& R : std::exchange(m_refullscreen, {})) {
+        if (const auto W = R.window.lock(); W && Desktop::View::validMapped(W))
+            Fullscreen::controller()->setFullscreenMode(W, static_cast<Fullscreen::eFullscreenMode>(R.internal), static_cast<Fullscreen::eFullscreenMode>(R.client));
+    }
 
     // outside a frame: make the context current for the GL frees
     if (m_program || m_vao || m_vbo) {
@@ -534,23 +842,6 @@ void CScram::shade(Render::CRenderContext& ctx, SEffect& e, const PHLMONITOR& mo
     g_pHyprRenderer->blend(true);
 }
 
-void CScram::composite(Render::CRenderContext& ctx, const SEffect& e, const PHLMONITOR& mon, double elapsed, double duration, float env) {
-    const auto TEX = e.target ? e.target->getTexture() : nullptr;
-    if (!TEX)
-        return;
-
-    // logical orientation, like the buffer the pass draws into: no transform;
-    // the fade is already in the shader's (premultiplied) alpha
-    CTexPassElement::SRenderData d;
-    d.tex    = TEX;
-    d.box    = devicePx(e.local, mon->m_scale);
-    d.a      = 1.F;
-    d.damage = CRegion{d.box};
-    g_pHyprRenderer->addPassElement(ctx, makeUnique<CTexPassElement>(d));
-
-    caption(ctx, e, mon, elapsed, duration, env);
-}
-
 // Rendered at twice the size asked for and drawn at half, so it stays sharp
 // on a scaled monitor. Needs the GL context: only reached inside a frame.
 SP<Render::ITexture> CScram::captionTexture() {
@@ -580,12 +871,19 @@ void CScram::caption(Render::CRenderContext& ctx, const SEffect& e, const PHLMON
     if (!TEX)
         return;
 
+    // scaled down to fit: the word to 0.7 of the window's width and 0.3 of
+    // its height, and the whole plate (padding and rim, which scale with it;
+    // the rim is at least 1 px) inside 0.9 of the window, so it never
+    // reaches past the box that is damaged each frame
     Vector2D     size = TEX->m_size / 2.0;
-    const double FIT  = std::min({1.0, e.win.w * 0.7 / std::max(size.x, 1.0), e.win.h * 0.3 / std::max(size.y, 1.0)});
+    const double PAD0 = static_cast<double>(std::max<int64_t>(g_captionPadding->value(), 0));
+    const double FIT  = std::max(0.0,
+                                 std::min({1.0, e.win.w * 0.7 / std::max(size.x, 1.0), e.win.h * 0.3 / std::max(size.y, 1.0),
+                                           (e.win.w * 0.9 - 2.0) / (size.x + PAD0 * 3.2 + 4.0), (e.win.h * 0.9 - 2.0) / (size.y + PAD0 * 2.0 + 4.0)}));
     size              = size * FIT;
 
     const CBox   TEXT{e.win.x + (e.win.w - size.x) / 2.0, e.win.y + (e.win.h - size.y) / 2.0, size.x, size.y};
-    const double PAD  = static_cast<double>(std::max<int64_t>(g_captionPadding->value(), 0)) * FIT;
+    const double PAD  = PAD0 * FIT;
     const CBox   PLATE{TEXT.x - PAD * 1.6, TEXT.y - PAD, TEXT.w + PAD * 3.2, TEXT.h + PAD * 2};
     const double RIM  = std::max(1.0, 2.0 * FIT);
     const auto   px   = [&](CBox b) { return b.scale(mon->m_scale).round(); };

@@ -27,6 +27,11 @@
 #   no-backdrop     no px tinted toward col.backdrop (magenta)
 #   centred         scene B, K0, the dot: it sits on the window's centre,
 #                   not the drawing box's
+#   backdrop        a positive control for no-backdrop: scene B, K0 with
+#                   backdrop_alpha 0.5 (the opt-in dead screen), before the
+#                   collapse: the snapshot with col.backdrop * 0.5, ramped in
+#                   by smoothstep(0, 0.25, t), under it over the whole box
+#                   (magenta where the snapshot is clear), nothing more
 #   snapshot-cm     scene D, K0 before the collapse: the output is the
 #                   snapshot where it has rgb > a too (Hyprland's own shadow
 #                   with colour management: shadow.glsl premultiplies in
@@ -314,6 +319,20 @@ for sc in SCENES:
     tag, o = render(sc, 'K0', 0.5, 0.5)
     d = np.abs(o - sc.ref * 0.5).max(axis=2)
     check('env', tag, d.max() <= 2 / 255, f'{(d > 2 / 255).sum()} px differ from the snapshot times 0.5 (worst {d.max():.3f})')
+
+# backdrop_alpha set: the dead screen must show, as the shader composites it
+# (o += back * (1 - o.a)), so that no-backdrop above can fail
+KNOBS['KB'] = dict(KNOBS['K0'], backAlpha=0.5)
+sb = SCENES[1]
+for t in (0.0, 0.125, 0.25, 0.5):
+    tag, o = render(sb, 'KB', t)
+    back = np.array([*MAGENTA, 1.0]) * 0.5 * float(smooth(0, 0.25, t))
+    want = sb.ref + back * (1 - sb.ref[..., 3:4])
+    d = np.abs(o - want).max(axis=2)
+    mag = np.minimum(o[..., 0], o[..., 2]) - o[..., 1]
+    check('backdrop', tag, d.max() <= 2 / 255 and (t == 0.0 or (mag[sb.clear] > 0.2 * float(smooth(0, 0.25, t))).all()),
+          f'{(d > 2 / 255).sum()} px differ from the snapshot over col.backdrop * {back[3]:.3f} (worst {d.max():.3f}); '
+          f'magenta where the snapshot is clear: min(r,b)-g {mag[sb.clear].min():.3f}..{mag[sb.clear].max():.3f}')
 
 print()
 for n, (p, f) in PASSES.items():
