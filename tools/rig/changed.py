@@ -50,7 +50,10 @@ Always picked: the static checks (no rig), and whenever a file of the
 shell changed, the checks in ALWAYS, which hold the whole shell to
 something (check_load.py: it comes up with no error line; and it writes
 nothing outside the scratch dir). A change that stops the shell from
-coming up fails check_load.py, whatever else it breaks.
+coming up fails check_load.py, whatever else it breaks. And with any
+check picked, the checks of its rig that read the rig's whole log or
+start its shell again (WHOLE_RIG): they meet what every check before
+them there did.
 
 Leaving out a check that could break is the one thing this must not do,
 so where it cannot tell it runs more. What it does not see: two checks on
@@ -106,6 +109,11 @@ RULES = [
     ("services/FrameTools.qml", FULL, "the frame's tools, on show under every check"),
     ("services/Scroll.qml", FULL, "scrolling, shared by many parts"),
     ("services/Time.qml", FULL, "the clock, read by many parts"),
+    # what anything can feed: another program over D-Bus, the assistant,
+    # a check's own notify-send, every Hyprland event and every panel
+    ("modules/notifications/*", FULL, "the notifications, which any program or part can post"),
+    ("services/Notifs.qml", FULL, "the notifications, which any program or part can post"),
+    ("services/Logging.qml", FULL, "the shell's log, fed by every Hyprland event and every panel asked for"),
     ("assets/shell.default.json", FULL, "the defaults of every setting"),
     ("assets/scheme/criticality-dark.txt", FULL, "the default colour scheme, in every picture"),
     ("plugin/*", FULL, "the C++ plugin, built into the package"),
@@ -148,6 +156,10 @@ RULES = [
 # shell: it comes up with no error line and its parts answer
 # (check_load.py), and it keeps every file it writes in the scratch dir
 ALWAYS = ["check_load.*", "check_settings.check_state_lands_in_the_scratch_dir"]
+
+# what a check does that meets all that the checks before it on its rig
+# did: the whole log read, or the shell started again
+WHOLE_RIG = re.compile(r"\blog_errors\(\s*\)|\b(restart_shell|start_shell|stop_shell)\(")
 
 # A singleton of services/ that this many module folders or more use is
 # shared: the whole suite (beside the ones RULES names)
@@ -606,6 +618,14 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
         reached_text = ", ".join(sorted(reached - {path})[:8]) + (" and %d more" % (len(reached) - 9) if len(reached) > 9 else "")
         choice.files.append((path, kind, ("reaches " + reached_text) if reached_text else "", sorted(hits)))
 
+    # A check that reads the whole log of its rig, or starts its shell
+    # again (which then reads every state file the checks before it left),
+    # meets what every check before it on that rig did: it comes with any
+    # of them.
+    groups = {c.group for c in checks if c.name in choice.picked and not c.static}
+    for c in checks:
+        if c.group in groups and c.name not in choice.picked and WHOLE_RIG.search(text_of(c).raw):
+            choice.pick(c.name, "it reads all that the checks before it on its rig left (the whole log, or the state a new shell reads)")
     for c in checks:
         if c.static:
             choice.pick(c.name, "a static check, always run")

@@ -70,7 +70,7 @@ each path is:
 
 | kind | what | it runs |
 | --- | --- | --- |
-| full | something shared: `shell.qml`, `components/`, `config/`, the frame (`modules/drawers`), the bar, the background, the probe, the singletons most parts read (`ShellState`, `ShellApps`, `Windows`, `Colours`, ...; and any singleton ten module folders use), the default scheme, `shell.default.json`, the plugin, `nix/`, the flake, the fake Hyprland, the rig itself; and a file no rule knows | the whole suite, and it says which file made it so |
+| full | something shared: `shell.qml`, `components/`, `config/`, the frame (`modules/drawers`), the bar, the background, the probe, the singletons most parts read (`ShellState`, `ShellApps`, `Windows`, `Colours`, ...; and any singleton ten module folders use), what anything can feed (the notifications, the shell's log), the default scheme, `shell.default.json`, the plugin, `nix/`, the flake, the fake Hyprland, the rig itself; and a file no rule knows | the whole suite, and it says which file made it so |
 | own | a check file | all its checks, and the checks that share a rig with them |
 | named | docs, packaging, the Hyprland plugin, the generators, the sounds, a check's helper | the checks whose text names the file |
 | area | a file of the shell in `modules/`, `services/`, `assets/` or `hypr/` | see below |
@@ -96,10 +96,13 @@ Words are compared by their lower-case parts, so `plant-room`,
 
 Always run: the static checks, and for any change to the shell the
 checks in `ALWAYS` (`check_load.py`, and that the shell writes nothing
-outside the scratch dir).
+outside the scratch dir). With any check picked come the checks of its
+rig that read the rig's whole log or start its shell again
+(`check_desktop.check_quiet_log`, `check_rig.check_restart`, ...): they
+meet what every check before them on that rig did.
 
 What it cannot see: checks share a rig, so a change that makes one check
-leave something behind can fail the next one, which the choice may not
+leave something behind can fail a later one that the choice does not
 hold; and an error line from a timer of the changed part lands on
 whatever check runs then. The whole suite before a merge catches both.
 

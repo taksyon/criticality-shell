@@ -27,6 +27,14 @@ CASES = [
     (["nix/local.nix"], [], [], True),
     (["somewhere/new.txt"], [], [], True),
     (["assets/scheme/criticality-dark.txt"], [], [], True),
+    # a notification can come from anything (the assistant, a check, a
+    # shell that starts again and shows the ones it kept)
+    (["modules/notifications/Card.qml"], [], [], True),
+    # the launcher: its checks, and on their rigs the checks that read the
+    # whole log or start the shell again
+    (["modules/launcher/Launcher.qml"],
+     ["check_windows.check_panel_launcher", "check_desktop.check_quiet_log", "check_rig.check_restart"],
+     ["check_assistant_sure.*"], False),
     # the calendar's window: its own checks, its rows in the sweeps of
     # every window, the shift log's day notes in it, and check_load
     (["modules/planner/PlannerPane.qml"],
