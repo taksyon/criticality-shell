@@ -27,6 +27,12 @@ CASES = [
     (["nix/local.nix"], [], [], True),
     (["somewhere/new.txt"], [], [], True),
     (["assets/scheme/criticality-dark.txt"], [], [], True),
+    # a singleton that only shared files read (the bar's logo, the
+    # background's core), which no rig check names
+    (["services/Pulse.qml"], [], [], True),
+    # a picture nothing names: "corner" in a check's "hot corner" does not
+    # say where it is used
+    (["assets/corner.png"], [], [], True),
     # a notification can come from anything (the assistant, a check, a
     # shell that starts again and shows the ones it kept)
     (["modules/notifications/Card.qml"], [], [], True),
@@ -77,6 +83,8 @@ out = {"all": [c.name for c in checks], "static": [c.name for c in checks if c.s
 for paths in json.loads(sys.argv[2]):
     ch = changed.select(paths, checks, changed.REPO, tree, texts)
     out["cases"].append({"full": bool(ch.full), "picked": sorted(ch.picked)})
+# where the tree is must not be in what a check is matched against
+out["leaks"] = [c.name for c in checks if changed.REPO in changed.check_text(c).raw]
 print(json.dumps(out))
 """
 
@@ -105,6 +113,8 @@ def check_changed_picks():
     # (each name in ALWAYS is still a check)
     _expand(out["always"], every)
     wrong = []
+    if out["leaks"]:
+        wrong.append("the tree's own path is in the text of %s" % out["leaks"][:6])
     for (paths, must, must_not, full), got in zip(CASES, out["cases"]):
         picked = set(got["picked"])
         if got["full"] != full:

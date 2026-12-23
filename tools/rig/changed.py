@@ -13,8 +13,8 @@ this choice:
             plugin, nix/, the rig itself), or nothing says where it is used
     own     a check file: all of its checks, and the checks that share a
             rig with them (what one leaves behind meets the next)
-    named   no rig check runs it (docs, packaging, the Hyprland plugin, a
-            generator, a sound, a check's helper): the checks whose text
+    named   no rig check runs it (docs, packaging, the Hyprland plugin and
+            config, a generator, a sound, a check's helper): the checks whose text
             names the file, if any
     area    a file of the shell (modules/, services/, assets/, hypr/):
             the checks that name it or what it is part of, as below
@@ -31,7 +31,12 @@ itself says:
    from a shared file (the frame, shell.qml, the registry of apps) ends
    the climb there: such a file holds the feature but does not add its
    own words. An asset (a picture, a sound, a scheme) used by a shared
-   file is part of what every check sees, so that gives the whole suite.
+   file is part of what every check sees, so that gives the whole suite,
+   and so does a file that met a shared file on the way up when no rig
+   check has any of its words (services/Pulse.qml, read only by the
+   bar's logo and the background's core). A file that is not QML which
+   nothing in the shell names gives the whole suite too, unless a check
+   names the file itself (a word of its stem by chance does not count).
 2. The words of each file reached: its type name, its folder
    (modules/planner gives "planner"), the IPC targets it says, and for a
    window of an app in services/ShellApps.qml that entry's key, IPC
@@ -145,6 +150,8 @@ RULES = [
     # a colour scheme other than the default: the checks of the schemes
     ("assets/scheme/*", NAMED, "a colour scheme, on show only when it is picked", ["scheme", "schemes"]),
     ("hypr/restart.sh", NAMED, "run by Hyprland, not by the shell"),
+    # (the shell names it only in comments, and the fake Hyprland reads none)
+    ("hypr/criticality.lua", NAMED, "the Hyprland config, which the rig has no Hyprland for"),
     # the shell's own files
     ("modules/*", AREA, ""),
     ("services/*", AREA, ""),
@@ -489,7 +496,8 @@ def check_text(check):
     # a change to Agenda), and the path of the rig's own folder is in many
     # checks and names no part of the shell
     top = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(module.__file__)))))
-    text = text.replace(top + os.sep, "")
+    # (and the tree's path alone, where a check names REPO bare)
+    text = text.replace(top + os.sep, "").replace(top, "")
     return Text(phrase(text).replace(" tools rig ", " "), text)
 
 
@@ -554,6 +562,7 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
                         hits[c.name].append(w)
         return hits
 
+    static = {c.name for c in checks if c.static}
     shell_changed = False
     for path in paths:
         kind, why, more = rule_for(path)
@@ -582,7 +591,7 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
             for c in mates:
                 choice.pick(c.name, "shares a rig with the checks of " + path)
                 names.append(c.name)
-            choice.files.append((path, kind, "%d checks of its own, %d on the same rig" % (len(own), len(mates)), names))
+            choice.files.append((path, kind, "%s of its own, %d on the same rig" % (checks_n(len(own)), len(mates)), names))
             continue
         if kind == NAMED:
             kws = [(os.path.basename(path), "its name", False)]
@@ -593,7 +602,7 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
             choice.files.append((path, kind, why, sorted(hits)))
             continue
         # an area file: what it reaches, and the words of each
-        reached, found_full = spread(tree, path)
+        reached, found_full, met = spread(tree, path)
         if found_full:
             choice.full.append((path, found_full))
             choice.files.append((path, FULL, found_full, []))
@@ -604,12 +613,27 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
             kws.append((stem(path), path, False))
         for p in sorted(reached):
             kws += [(w, "%s: %s" % (p, why), exact) for w, why, exact in tree.keywords(p, changed=p == path)]
-        if not reached and not path.endswith(".qml") and not by_words(kws):
-            why = "nothing in the shell or the checks names it, so where it is used is not known"
+        if not reached and not path.endswith(".qml"):
+            # no file of the shell names it, so where it is used is not
+            # known (a name built at run time, as "core/core-NN.png"): only
+            # a check that names the file itself can tell, a word of its
+            # stem by chance cannot ("corner" in "hot corner"); a static
+            # check runs anyway and does not say where the shell uses it
+            named = [c.name for c in checks if not c.static and os.path.basename(path) in text_of(c).raw]
+            if not named:
+                why = "nothing in the shell or the checks names it, so where it is used is not known"
+                choice.full.append((path, why))
+                choice.files.append((path, FULL, why, []))
+                continue
+        hits = by_words(kws)
+        if met and not any(n for n in hits if n not in static):
+            # what it does is seen only through a shared part (Pulse, read
+            # by the bar's logo and the background's core alone), which
+            # every check sees, and no check names it
+            why = "used by %s, which is shared (%s), and no rig check names it" % (met[0], tree.shared(met[0]))
             choice.full.append((path, why))
             choice.files.append((path, FULL, why, []))
             continue
-        hits = by_words(kws)
         where = {}
         for w, src, _exact in kws:
             where.setdefault(w, src)
@@ -639,16 +663,17 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
 
 def spread(tree, path):
     """(the files a change to path reaches, why it is the whole suite or
-    None). See the docstring at the top."""
+    None, the shared files the climb met). See the docstring at the top."""
     if not path.endswith((".qml", ".js")):
         refs = tree.referrers(path)
         shared = sorted(r for r in refs if tree.shared(r))
         if shared:
-            return set(), "used by %s, which is shared (%s)" % (shared[0], tree.shared(shared[0]))
+            return set(), "used by %s, which is shared (%s)" % (shared[0], tree.shared(shared[0])), shared
         start = refs
     else:
         start = {path}
     reached = set()
+    met = set()
     todo = list(start)
     while todo:
         p = todo.pop()
@@ -656,16 +681,23 @@ def spread(tree, path):
             continue
         if tree.shared(p):
             # the climb ends at a shared file, which adds no words
+            met.add(p)
             continue
         reached.add(p)
         todo.extend(tree.users(p))
-    return reached, None
+    return reached, None, sorted(met)
+
+
+def checks_n(n):
+    """"1 check", "2 checks"."""
+    return "%d check%s" % (n, "" if n == 1 else "s")
 
 
 def report(choice, checks, say=print):
     """Say what was chosen and why: a paragraph a changed file."""
     names = [c.name for c in checks]
     picked = [n for n in names if n in choice.picked]
+    static = {c.name for c in checks if c.static}
     for path, kind, what, hits in choice.files:
         line = "  %s [%s]" % (path, kind)
         if what:
@@ -674,16 +706,18 @@ def report(choice, checks, say=print):
         if kind != FULL:
             files = {}
             for n in hits:
+                if n in static:
+                    # (they run anyway, and are counted once below)
+                    continue
                 files.setdefault(n.split(".")[0], []).append(n)
             if files:
                 say("      pulls in " + ", ".join("%s (%d)" % (f, len(ns)) for f, ns in sorted(files.items())))
             else:
-                say("      pulls in no check by itself")
+                say("      pulls in no rig check by itself")
     if choice.full:
         path, why = choice.full[0]
-        say("the whole suite: %s is %s" % (path, why))
-    static = sum(1 for c in checks if c.static and c.name in choice.picked)
-    say("%d of %d checks (%d static, always run)" % (len(picked), len(names), static))
+        say("the whole suite, for %s: %s" % (path, why))
+    say("%d of %s (%d static, always run)" % (len(picked), checks_n(len(names)), len([n for n in picked if n in static])))
     return picked
 
 

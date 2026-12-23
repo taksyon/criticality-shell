@@ -72,7 +72,7 @@ each path is:
 | --- | --- | --- |
 | full | something shared: `shell.qml`, `components/`, `config/`, the frame (`modules/drawers`), the bar, the background, the probe, the singletons most parts read (`ShellState`, `ShellApps`, `Windows`, `Colours`, ...; and any singleton ten module folders use), what anything can feed (the notifications, the shell's log), the default scheme, `shell.default.json`, the plugin, `nix/`, the flake, the fake Hyprland, the rig itself; and a file no rule knows | the whole suite, and it says which file made it so |
 | own | a check file | all its checks, and the checks that share a rig with them |
-| named | docs, packaging, the Hyprland plugin, the generators, the sounds, a check's helper | the checks whose text names the file |
+| named | docs, packaging, the Hyprland plugin and config, the generators, the sounds, a check's helper | the checks whose text names the file |
 | area | a file of the shell in `modules/`, `services/`, `assets/` or `hypr/` | see below |
 
 For a file of the shell it takes the file, then every QML file that uses
@@ -80,7 +80,11 @@ it, as far up as the uses go: a type used where it can be seen, a
 singleton, a file named in a string (`"Maths.js"`,
 `"qs.modules.files.FilesWindow"`, a picture's name). The climb stops at a
 shared file, which holds the part but adds nothing of its own; a picture
-or a script that a shared file uses gives the whole suite. Each file
+or a script that a shared file uses gives the whole suite, and so does a
+file that meets a shared file on the way up when no rig check has any of
+its words (`services/Pulse.qml`, read only by the bar and the
+background). A picture or a script nothing in the shell names gives the
+whole suite unless a check names the file itself. Each file
 reached gives the words that part is known by: its type, its folder
 (`modules/planner` gives `planner`), its IPC targets, and the key, IPC
 target, command and title of its app in `services/ShellApps.qml` (with
