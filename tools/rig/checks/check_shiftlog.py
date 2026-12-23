@@ -214,8 +214,9 @@ def check_order_estimate(rig):
 
 def check_order_keys_take_their_whole_face(rig):
     """An open card's SAVE and CANCEL take a click anywhere on them, not
-    only in the middle: the card's other keys, put out of sight while it is
-    open, lay over them and took the rest."""
+    only in the middle, and light up under the pointer all over: the
+    card's other keys, put out of sight while it is open, lay over them
+    and took the rest of the hover."""
     _fresh(rig, [{"title": "Replace the fan"}])
     mark = rig.mark()
     try:
@@ -225,6 +226,13 @@ def check_order_keys_take_their_whole_face(rig):
         rig.wait_probe(PANE + ".changing", "o0")
         rig.settle(0.3)
         rig.type("zzz")
+        for key in ("cardSave", "cardCancel"):
+            lit = "root.find(%s, 'objectName', '%s').hovered" % (PANE, key)
+            x, y = _at(rig, win, key)
+            for dx, dy in ((0, 0), (-20, -8), (20, 8), (0, -8), (0, 8)):
+                rig.move(x + dx, y + dy)
+                rig.settle(0.15)
+                assert rig.probe(lit), "%s not lit at %+d,%+d" % (key, dx, dy)
         x, y = _at(rig, win, "cardCancel")
         rig.click(x - 20, y + 8)
         rig.wait_probe(PANE + ".changing", "", 3)

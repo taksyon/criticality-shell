@@ -1326,6 +1326,9 @@ Item {
             }
         }
         Column {
+            // (over the card's other keys, out of sight but still there,
+            // which took the hover off all but a strip of these)
+            z: 1
             visible: card.changing
             anchors.right: parent.right
             anchors.rightMargin: Tokens.t(10)
