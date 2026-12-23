@@ -6,8 +6,9 @@ import Quickshell
 import Quickshell.Hyprland
 
 // What the shell keeps of one app's window while the window itself comes
-// and goes: it brings it to you. Windows (services) makes one for each
-// app with a title.
+// and goes: it brings it to you, and gives it the keyboard as it comes up
+// if its app says so. Windows (services) makes one for each app with a
+// title.
 Scope {
     id: root
 
@@ -17,10 +18,12 @@ Scope {
     // they are handed it and never name it)
     property QtObject hub: null
     readonly property bool up: app.isOpen
+    // the window as Hyprland lists it: null off Hyprland, and until it is up
+    readonly property HyprlandToplevel toplevel: up ? Hypr.shellToplevel(app.title) : null
 
     // ---- it follows you ----
     property HyprlandToplevel summoned: null
-    // "bring" or "focus"
+    // "bring", "focus" or "take" (the keyboard, if it has not got it)
     property string errand: ""
 
     // Open the window, or follow you with it: open on another workspace
@@ -54,12 +57,37 @@ Scope {
             root.summoned = null;
             if (!t || !root.up)
                 return;
+            // (taken only by the window that is still the shell's own,
+            // now that Hyprland may have said whose it is)
+            if (root.errand === "take" && (t.activated || root.toplevel !== t))
+                return;
             if (root.errand === "bring")
                 Hypr.bringWindow(t, Hypr.hereWorkspace());
             else
                 Hypr.focusWindow(t.address);
         }
     }
-    onUpChanged: if (!up)
-        summoned = null
+
+    // ---- the keyboard as it comes up ----
+    // just opened, and not yet listed by Hyprland
+    property bool fresh: false
+
+    onUpChanged: {
+        fresh = up;
+        if (!up)
+            summoned = null;
+    }
+    // Once, a moment after Hyprland first lists it: opened from a plate
+    // (the grapher, from the calculator) the compositor leaves the focus
+    // where it was.
+    onToplevelChanged: {
+        if (!toplevel || !fresh)
+            return;
+        fresh = false;
+        if (app.grabs && !summoned) {
+            summoned = toplevel;
+            errand = "take";
+            later.restart();
+        }
+    }
 }

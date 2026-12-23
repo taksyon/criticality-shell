@@ -451,7 +451,8 @@ def _retire(rig, address, title):
     title, so the shell no longer takes it for its own."""
     rig.ctl("focus", address)
     rig.ctl("title", "was " + title)
-    rig.wait_probe("Hypr.shellToplevel(%s) === null" % json.dumps(title), True)
+    rig.wait_for(lambda: not [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["address"] == address and c["title"] == title], what="the stand-in renamed")
+    rig.settle(0.3)
 
 
 def _bring(rig, address, ws):
@@ -525,6 +526,65 @@ def check_any_window_follows(rig):
     _follows(rig, "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("shiftlog", "toggle"), ("shiftlog", "close"))
     _follows(rig, "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "toggle"), ("plant-room", "close"))
     _follows(rig, "Alarm history", "ShellState.alarmHistoryOpen", ("tools", "run", "alarms"), ("alarm-history", "toggle"), ("alarm-history", "close"))
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_grapher_takes_the_keyboard(rig):
+    """The grapher's window takes the keyboard as Hyprland first lists it
+    (its entry says `grabs`), once, and only the shell's own window of
+    that title; one that has the keyboard already is left alone."""
+    title = "Graphing calculator"
+    mine = "Windows.keeper('grapher').toplevel?.address ?? null"
+    shown = lambda: [w for w in rig.windows() if w["title"] == title]
+    stand_ins = []
+    _go(rig, 1)
+    rig.ipc("grapher", "close")
+    rig.wait_probe("ShellState.grapherOpen", False)
+    mark = rig.mark()
+    try:
+        # another program's window of that title: not the shell's, not touched
+        other = rig.ctl("client", 1, "plots", title, 4999)
+        stand_ins.append(other)
+        rig.wait_for(lambda: [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["address"] == other], what="the other window")
+        rig.settle(0.5)
+        n = len(rig.dispatches())
+        rig.ipc("grapher", "open")
+        rig.wait_for(shown, 15, what="the grapher")
+        _none_sent(rig, n)
+        assert rig.probe(mine) is None
+        # the shell's own comes up while another window has the keyboard
+        address = rig.ctl("client", 1, "org.quickshell", title, rig.probe("Quickshell.processId"))
+        stand_ins.append(address)
+        assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
+        rig.wait_probe(mine, address[2:])
+        # once: asked of Hyprland again, nothing more is sent
+        n = len(rig.dispatches())
+        rig.probe("Hyprland.refreshToplevels()")
+        _none_sent(rig, n)
+        rig.ipc("grapher", "close")
+        rig.wait_probe("ShellState.grapherOpen", False)
+        for a in stand_ins:
+            _retire(rig, a, title)
+        del stand_ins[:]
+        _go(rig, 1)
+        # one that has the keyboard as its title comes (late) is left alone
+        rig.ipc("grapher", "open")
+        rig.wait_for(shown, 15, what="the grapher")
+        address = rig.ctl("client", 1, "org.quickshell", "untitled", rig.probe("Quickshell.processId"))
+        stand_ins.append(address)
+        rig.ctl("focus", address)
+        rig.wait_probe("Hypr.activeToplevel?.address ?? null", address[2:])
+        n = len(rig.dispatches())
+        rig.ctl("title", title)
+        rig.wait_probe(mine, address[2:])
+        _none_sent(rig, n)
+    finally:
+        rig.ipc("grapher", "close")
+        rig.wait_probe("ShellState.grapherOpen", False)
+        for a in stand_ins:
+            rig.ctl("focus", a)
+            rig.ctl("title", "was a grapher")
+        _go(rig, 1)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 

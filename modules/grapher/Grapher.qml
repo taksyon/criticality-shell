@@ -4,7 +4,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import qs.config
 import qs.services
@@ -261,28 +260,6 @@ AppWindow {
 
         interval: 700
         onTriggered: win.save()
-    }
-
-    // The keyboard, as soon as the window is up: opened from the
-    // calculator's plate the compositor leaves the focus where it was.
-    Timer {
-        id: grab
-
-        property int tries: 0
-
-        interval: 70
-        repeat: true
-        running: true
-        onTriggered: {
-            const mine = Hyprland.toplevels.values.find(t => t.title === win.title);
-            if (mine) {
-                if (!mine.activated)
-                    Hypr.focusWindow(mine.address);
-                stop();
-            } else if (++tries > 30) {
-                stop();
-            }
-        }
     }
 
     FileView {

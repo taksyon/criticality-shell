@@ -117,6 +117,7 @@ Singleton {
             lamp: Colours.coolant
             holder: ShellState
             flag: "grapherOpen"
+            grabs: true
             window: "qs.modules.grapher.Grapher"
             title: "Graphing calculator"
             ipc: "grapher"
