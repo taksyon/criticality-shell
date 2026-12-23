@@ -914,7 +914,7 @@ def band_of(fr, min_px, bridge=12, hollow=False):
     the band is glow, not picture, and parts it); the longest run, its
     centre and height. hollow: the picture is a frame round nothing (a
     window whose content was gone when it closed): the band is then from
-    the first run to the last."""
+    the picture's first row to its last (its sides are no band's)."""
     x0, y0, x1, y1 = fr["region"]
     per_row = fr["pic"].sum(axis=1)
     rows = np.nonzero(per_row >= max(2, min_px))[0]
@@ -925,8 +925,8 @@ def band_of(fr, min_px, bridge=12, hollow=False):
         else:
             runs.append([y, y + 1])
     runs = [(int(a) + y0, int(b) + y0) for a, b in runs]
-    if hollow and runs:
-        main = (runs[0][0], runs[-1][1])
+    if hollow and fr["rows"]:
+        main = tuple(fr["rows"])
     else:
         main = max(runs, key=lambda r: r[1] - r[0]) if runs else None
     return {"runs": runs, "main": main, "centre": (main[0] + main[1]) / 2 if main else None, "h": main[1] - main[0] if main else 0}

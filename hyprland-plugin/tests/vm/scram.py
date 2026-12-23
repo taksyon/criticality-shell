@@ -206,7 +206,7 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
         img = Image.open(OUT / f"{fname(nm)}.png").convert("RGB")
         lo = (sb - t1 - 0.15) if t1 is not None else None  # effect time, s
         hi = (se - t0) if t0 is not None else None
-        if until is not None and lo is not None and lo > until:
+        if until is not None and hi is not None and hi > until:  # may be past it
             if after_back is not None and lo >= after_back:
                 r = pix.same_as(img, w0, reg)
                 res["back"].append((nm, r["n"] <= SC_STRAY, f"{r['n']} px differ from W0 {r['examples'][:3]}"))
