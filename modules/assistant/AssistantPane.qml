@@ -53,12 +53,12 @@ import "Highlight.js" as Highlight
 // messages and code in themselves (a TextEdit that can't be typed in), the
 // rest (times, a tool's row, the panel's notes, what leave is asked for,
 // the status line, queued messages, an agent's line, a workflow's) through
-// `Pick`. Not
-// the legends: the header, the keys, the lists you pick from. A file or a
-// picture dragged onto the pane is attached to the next message, and an
-// attachment's name is changed by a click on it. The pane opens on the tab
-// last on show (Assistant.lastTab). The faces and sizes of messages, code,
-// commands and summaries are the config's (assistant.messageFont, ...).
+// `Pick`. Not the legends: the header, the keys, the lists you pick from.
+// A file or a picture dragged onto the pane is attached to the next
+// message, and an attachment's name is changed by a click on it. The pane
+// opens on the tab last on show (Assistant.lastTab). The faces and sizes
+// of messages, code, commands and summaries are the config's
+// (assistant.messageFont, ...).
 Item {
     id: root
 
