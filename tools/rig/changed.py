@@ -472,8 +472,12 @@ def check_text(check):
             todo.extend(obj.keys())
             todo.extend(obj.values())
     text = "\n".join(parts)
-    # the path of the rig's own folder is in many checks and names no part
-    # of the shell
+    # where the tree is says nothing of the check (a checkout in
+    # /tmp/agenda would pick every check that names a file of the rig for
+    # a change to Agenda), and the path of the rig's own folder is in many
+    # checks and names no part of the shell
+    top = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(module.__file__)))))
+    text = text.replace(top + os.sep, "")
     return Text(phrase(text).replace(" tools rig ", " "), text)
 
 
