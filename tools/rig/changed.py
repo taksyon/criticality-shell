@@ -351,35 +351,30 @@ class Tree:
 
 
 def strip_comments(text):
-    """QML or JS without its // and /* */ comments (strings kept)."""
+    """QML or JS without its comment lines: a line that starts with //, and
+    a /* */ block that starts a line. A comment after code on a line is
+    kept, so that nothing that is code can be lost (a "//" in a string,
+    a quote in a regular expression)."""
     out = []
-    i, n = 0, len(text)
-    quote = None
-    while i < n:
-        ch = text[i]
-        if quote:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(text[i + 1])
-                i += 2
+    in_block = False
+    for line in text.split("\n"):
+        if in_block:
+            j = line.find("*/")
+            if j < 0:
                 continue
-            if ch == quote:
-                quote = None
-            i += 1
-        elif ch in "\"'`":
-            quote = ch
-            out.append(ch)
-            i += 1
-        elif text.startswith("//", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j
-        elif text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            i = n if j < 0 else j + 2
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
+            in_block = False
+            line = line[j + 2:]
+        s = line.lstrip()
+        if s.startswith("//"):
+            continue
+        if s.startswith("/*"):
+            j = s.find("*/", 2)
+            if j < 0:
+                in_block = True
+                continue
+            line = s[j + 2:]
+        out.append(line)
+    return "\n".join(out)
 
 
 def stem(path):
