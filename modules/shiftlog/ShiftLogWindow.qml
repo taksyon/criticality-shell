@@ -13,6 +13,5 @@ AppWindow {
 
     ShiftLogPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

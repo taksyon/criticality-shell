@@ -10,7 +10,8 @@ import qs.services
 // takes the title from the entry, opens at the settings window's share
 // of the screen, and shuts through the entry.
 // A window with no entry leaves `app` out and says its own title and
-// onClosed. The frame draws nothing and takes no key.
+// onClosed. The frame draws nothing and takes no key, and no window
+// goes on Escape: you close it, or its key or its IPC target does.
 FloatingWindow {
     id: frame
 
@@ -29,8 +30,9 @@ FloatingWindow {
     implicitWidth: Math.max(minimumSize.width, firstWidth)
     implicitHeight: Math.max(minimumSize.height, firstHeight)
 
-    // Shut from inside (a pane's dismissed): the same as closed by you,
-    // so onClosed runs and the window goes. Hiding it would leave it open
+    // Shut from inside, by a close key of its own (never Escape, which
+    // is for what the window holds): the same as closed by you, so
+    // onClosed runs and the window goes. Hiding it would leave it open
     // and out of sight.
     function dismiss(): void {
         closed();

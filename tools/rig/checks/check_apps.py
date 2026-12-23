@@ -151,8 +151,9 @@ def check_windows_have_titles():
 def check_app_windows_use_the_frame():
     """Every window of an app and of the tool rack starts at the frame
     (components/AppWindow.qml). An app's says its key (`app`) and no title
-    of its own; none says the frame's colour or `share` again; and only
-    the frame and the screenshot preview are a FloatingWindow themselves."""
+    of its own; none says the frame's colour or `share` again, or hides
+    itself; and only the frame and the screenshot preview are a
+    FloatingWindow themselves."""
     seen = 0
     for a in _entries():
         key = _text(a["key"])
@@ -188,6 +189,8 @@ def check_app_windows_use_the_frame():
             if re.search(r"^AppWindow \{$", text, re.M):
                 assert not re.search(r"^    color: Colours\.base$", text, re.M), "%s: the frame's colour said again" % name
                 assert not re.search(r"^    (readonly )?property \w+ share\b", text, re.M), "%s: a `share` of its own (the frame has one)" % name
+                # (hidden, it would be open and out of sight: Escape did that)
+                assert not re.search(r"\bwin\.visible\s*=\s*false", text), "%s: it hides itself (win.visible = false) where it should stay or close" % name
     assert sorted(floating) == ["components/AppWindow.qml", "modules/shutter/Preview.qml"], floating
 
 

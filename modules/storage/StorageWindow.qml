@@ -14,6 +14,5 @@ AppWindow {
 
     StoragePane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

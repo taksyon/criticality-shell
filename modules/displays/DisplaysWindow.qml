@@ -14,6 +14,5 @@ AppWindow {
 
     DisplaysPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

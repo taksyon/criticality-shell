@@ -14,6 +14,5 @@ AppWindow {
 
     BluetoothPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

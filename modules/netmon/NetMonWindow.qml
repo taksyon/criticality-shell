@@ -15,6 +15,5 @@ AppWindow {
 
     NetMonPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

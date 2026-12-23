@@ -14,6 +14,5 @@ AppWindow {
 
     NetworkPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

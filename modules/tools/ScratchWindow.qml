@@ -48,7 +48,6 @@ AppWindow {
     Item {
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: Instruments.scratchOpen = false
 
         Panel {
             anchors.fill: parent
@@ -98,7 +97,6 @@ AppWindow {
                             selectionColor: Colours.coolant
                             font.family: Tokens.font.mono
                             font.pixelSize: Tokens.font.body
-                            Keys.onEscapePressed: Instruments.scratchOpen = false
                         }
                     }
                     Txt {

@@ -1458,6 +1458,10 @@ into its corner, tap or stroke from there on a touchscreen, or use
 (Super+A by default), which
 give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
+An app's window, and a window of the [tool rack](#tool-rack), is closed
+with your close-window key, by its key or shortcut again, or over IPC.
+Escape never closes one: in a window it only backs out of what is inside
+it (a search, a menu, a question, an edit).
 The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
 is a tab of the dashboard.
@@ -3271,7 +3275,6 @@ playhead, both ends, what is kept and what is cut.
 | Home, End | to the start or the end of what is kept |
 | R | both handles back to the ends |
 | Ctrl+S | SAVE COPY |
-| Escape | close |
 
 SAVE COPY writes `<name>_trim` beside the video. SAVE OVER, pressed twice,
 puts the cut in the video's place; the original goes to the trash. Either
@@ -4560,8 +4563,11 @@ The frame takes the title from the entry, has the shell's colour and
 opens at `settings.size` of the screen. A window with a size of its own
 says `firstWidth` and `firstHeight`. Closing the window goes through the
 entry, so it is closed for the rack and the IPC target too. From inside
-it shuts with `win.dismiss()`. The window says no `title`, no colour and
-no `onClosed` of its own.
+it shuts with `win.dismiss()`, for a close key of its own such as
+Ctrl+W. Escape is not one: it must never close or hide a window (it is
+kept for what the window holds), and `check_windows.py` presses it in
+every window. The window says no `title`, no colour and no `onClosed`
+of its own.
 
 Besides the entry:
 

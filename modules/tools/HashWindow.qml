@@ -68,12 +68,6 @@ AppWindow {
     Item {
         anchors.fill: parent
         focus: true
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) {
-                Instruments.closeHash();
-                event.accepted = true;
-            }
-        }
 
         Panel {
             anchors.fill: parent
@@ -154,7 +148,6 @@ AppWindow {
                             font.pixelSize: Tokens.font.body
                             onTextChanged: if (!win.onFile && text !== Instruments.hashText)
                                 later.restart()
-                            Keys.onEscapePressed: Instruments.closeHash()
                         }
                     }
 
@@ -192,7 +185,6 @@ AppWindow {
                             later.stop();
                             Instruments.sumFile(text);
                         }
-                        Keys.onEscapePressed: Instruments.closeHash()
                     }
 
                     Txt {
@@ -311,7 +303,6 @@ AppWindow {
                             selectionColor: Colours.coolant
                             font.family: Tokens.font.mono
                             font.pixelSize: Tokens.font.small
-                            Keys.onEscapePressed: Instruments.closeHash()
                         }
 
                         Txt {

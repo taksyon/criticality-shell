@@ -13,6 +13,5 @@ AppWindow {
 
     UnitsPane {
         anchors.fill: parent
-        onDismissed: win.visible = false
     }
 }

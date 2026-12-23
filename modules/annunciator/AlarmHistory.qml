@@ -372,7 +372,6 @@ AppWindow {
 
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: win.visible = false
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Down || event.key === Qt.Key_J)
                 list.step(1);

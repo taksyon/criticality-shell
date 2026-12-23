@@ -83,12 +83,8 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "trim-list"
         anchors.fill: parent
         focus: true
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) {
-                win.visible = false;
-                event.accepted = true;
-            } else if (deck.item) {
+            if (deck.item)
                 deck.item.key(event);
-            }
         }
 
         Panel {

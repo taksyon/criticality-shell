@@ -24,8 +24,8 @@ import qs.modules.settings
 Item {
     id: win
 
-    // Escape: for the window it is in to go (the settings window, where
-    // it is a page, lets it be)
+    // Escape with nothing of the pane's own left to back out of. No
+    // window acts on it: Escape does not shut a window.
     signal dismissed
 
     Nm {

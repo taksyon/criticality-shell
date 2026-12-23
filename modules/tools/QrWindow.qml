@@ -25,9 +25,7 @@ AppWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape)
-                Instruments.closeQr();
-            else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier))
+            if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier))
                 win.making ? Instruments.copyQrImage() : Instruments.copy(Instruments.qrText);
             else if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier) && win.making)
                 Instruments.saveQr();

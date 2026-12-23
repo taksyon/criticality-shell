@@ -92,12 +92,9 @@ done | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 600`, "archive", Config.scr
         focus: true
         Keys.onPressed: event => {
             const k = event.key, cols = grid.columns;
-            if (k === Qt.Key_Escape) {
-                if (win.confirming)
-                    win.confirming = false;
-                else
-                    win.visible = false;
-            } else if (k === Qt.Key_Right)
+            if (k === Qt.Key_Escape)
+                win.confirming = false;
+            else if (k === Qt.Key_Right)
                 win.picked = Math.min(win.shown.length - 1, win.picked + 1);
             else if (k === Qt.Key_Left)
                 win.picked = Math.max(0, win.picked - 1);

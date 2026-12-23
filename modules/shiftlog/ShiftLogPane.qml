@@ -43,7 +43,8 @@ import qs.modules.settings
 Item {
     id: win
 
-    // Escape: for the window it is in to go
+    // Escape with nothing of the pane's own left to back out of. No
+    // window acts on it: Escape does not shut a window.
     signal dismissed
 
     readonly property date pageDate: ShiftLog.day(ShiftLog.page)

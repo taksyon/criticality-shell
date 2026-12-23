@@ -360,6 +360,124 @@ _closed_by_you("assistant", "Assistant", "Assistant.windowOpen", ("assistant-win
 _closed_by_you("hash", "Checksum", "Instruments.hashOpen", ("instruments", "hash"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
 
 
+def _escape_leaves(name, title, state, open_, close, bug=None):
+    """A check that Escape in a window does not put the window away. A
+    window is closed by you through the compositor, over IPC or by its
+    toggle; Escape is for what is inside it. `open_` is an IPC call, or
+    an expression for the probe. `bug` as in _closed_by_you."""
+
+    def check(rig):
+        _empty(rig)
+        assert rig.probe(state) is False, state + " before it is asked for"
+        mark = rig.mark()
+        try:
+            if isinstance(open_, str):
+                rig.probe(open_)
+            else:
+                rig.ipc(*open_)
+            _one_window(rig, title, state)
+            # (a new window has the keys under sway)
+            rig.settle(0.8)
+            # twice: once for anything of its own it has to back out of
+            for _ in range(2):
+                rig.key("Escape")
+                rig.settle(0.5)
+                wins = _titled(rig, title)
+                assert len(wins) == 1 and wins[0]["visible"], "Escape put the window away: %r" % (wins,)
+                assert rig.probe(state) is True, state + " after Escape"
+            # closed, it goes and its flag with it
+            rig.ipc(*close)
+            _no_window(rig, title, state)
+        finally:
+            try:
+                if _titled(rig, title):
+                    rig.ipc(*close)
+            except RigError:
+                pass
+        _toasts_back(rig)
+        time.sleep(0.4)
+        lines = [line for line in rig.log_errors(since=mark) if not (bug and re.search(bug[0], line))]
+        assert not lines, "%d error lines:\n%s" % (len(lines), "\n".join(lines[:12]))
+
+    _named("check_escape_leaves_%s" % name, 'Escape in the "%s" window leaves it open and on show, its flag true.' % title, check)
+
+
+# every window on the frame (components/AppWindow.qml): the apps' and the
+# tool rack's
+_escape_leaves("settings", "Shell settings", "ShellState.settingsOpen", ("settings", "open"), ("settings", "close"))
+_escape_leaves("network", "Network settings", "ShellState.networkWindowOpen", ("network-window", "open"), ("network-window", "close"))
+_escape_leaves("bluetooth", "Bluetooth settings", "ShellState.bluetoothWindowOpen", ("bluetooth-window", "open"), ("bluetooth-window", "close"))
+_escape_leaves("alarm_history", "Alarm history", "ShellState.alarmHistoryOpen", ("alarm-history", "open"), ("alarm-history", "close"))
+_escape_leaves("grapher", "Graphing calculator", "ShellState.grapherOpen", ("grapher", "open"), ("grapher", "close"))
+_escape_leaves("plant_room", "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "close"))
+_escape_leaves("displays", "Displays", "ShellState.displaysWindowOpen", ("displays", "open"), ("displays", "close"))
+_escape_leaves("units", "Units", "Units.windowOpen", ("units", "open"), ("units", "close"))
+_escape_leaves("storage", "Spent fuel pool", "Storage.open", ("storage", "open", ""), ("storage", "close"))
+_escape_leaves("processes", "Processes", "Processes.windowOpen", ("processes", "open"), ("processes", "close"))
+_escape_leaves("netmon", "Effluent monitor", "NetMon.windowOpen", ("netmon", "open"), ("netmon", "close"))
+_escape_leaves("shiftlog", "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("shiftlog", "close"))
+_escape_leaves("files", "Fuel handling", "Files.windowOpen", ("files", "open", ""), ("files", "close"))
+_escape_leaves("editor", "Procedures", "Procedures.windowOpen", ("editor", "open", ""), ("editor", "close"))
+_escape_leaves("assistant", "Assistant", "Assistant.windowOpen", ("assistant-window", "open"), ("assistant-window", "close"))
+_escape_leaves("hash", "Checksum", "Instruments.hashOpen", ("instruments", "hash"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+_escape_leaves("scratch", "Scratch pad", "Instruments.scratchOpen", ("instruments", "scratch"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+_escape_leaves("regex", "Regex", "Instruments.regexOpen", ("instruments", "regex"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+_escape_leaves("archive", "Capture archive", "Instruments.archiveOpen", ("instruments", "archive"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+# (the trimmer with no file: its line to type a path in has the keys)
+_escape_leaves("trim", "Trim video", "Instruments.trimOpen", ("instruments", "trim"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
+# (the reader's window, with nothing read: no clipboard or qrencode wanted)
+_escape_leaves("qr", "QR code", "Instruments.qrMode !== ''", "Instruments.qrMode = 'read'", ("instruments", "close"), bug=BUG_PANEL_LOOP)
+
+
+def check_escape_keeps_its_own_jobs(rig):
+    """Escape still does what it does inside a window: in the assistant's
+    it clears what is typed, in the shift log's it puts the search of the
+    work orders away. Neither window goes."""
+    _empty(rig)
+    mark = rig.mark()
+    draft = '(Assistant.panes.find(p => p.place === "window")?.draft() ?? null)'
+    try:
+        rig.ipc("assistant-window", "open")
+        _one_window(rig, "Assistant", "Assistant.windowOpen")
+        rig.wait_probe(draft, "", 10)
+        rig.settle(0.6)
+        x, y, w, h = _titled(rig, "Assistant")[0]["rect"]
+        rig.click(x + w // 2, y + h // 2)
+        rig.settle(0.3)
+        rig.type("words to rub out")
+        rig.wait_probe(draft, "words to rub out", 10)
+        rig.key_until("Escape", lambda: rig.probe(draft) == "", what="the box cleared")
+        _still_one(rig, "Assistant", "Assistant.windowOpen")
+        rig.ipc("assistant-window", "close")
+        _no_window(rig, "Assistant", "Assistant.windowOpen")
+
+        rig.ipc("shiftlog", "open")
+        _one_window(rig, "Shift Log", "ShiftLog.windowOpen")
+        rig.wait_probe("ShiftLog.pane !== null", True)
+        rig.settle(0.6)
+        x, y, w, h = _titled(rig, "Shift Log")[0]["rect"]
+        rig.click(x + w // 2, y + 40)
+        rig.settle(0.3)
+        rig.probe("ShiftLog.leaf = 'log'")
+        at = rig.wait_for(lambda: rig.spot("objectName", "orderSearch", top="ShiftLog.pane"), 10, what="the search key")
+        rig.settle(0.4)
+        at = rig.spot("objectName", "orderSearch", top="ShiftLog.pane")
+        x, y = _titled(rig, "Shift Log")[0]["rect"][:2]
+        rig.click(round(x + at[0]), round(y + at[1]))
+        rig.wait_probe("ShiftLog.pane.searching", True)
+        rig.settle(0.3)
+        at = rig.spot("objectName", "orderFind", top="ShiftLog.pane")
+        rig.click(round(x + at[0]), round(y + at[1]))
+        rig.settle(0.2)
+        rig.key_until("Escape", lambda: rig.probe("ShiftLog.pane.searching") is False, what="the search put away")
+        _still_one(rig, "Shift Log", "ShiftLog.windowOpen")
+    finally:
+        rig.ipc("assistant-window", "close")
+        rig.ipc("shiftlog", "close")
+    _no_window(rig, "Shift Log", "ShiftLog.windowOpen")
+    _errors(rig, mark)
+
+
 def _a_picture(rig):
     """A PNG for the preview to hold up: the rig's own screen."""
     path = rig.shot("windows-preview")
