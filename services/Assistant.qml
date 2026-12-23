@@ -55,7 +55,10 @@ import qs.config
 // begins a turn of its own to hand its report to Claude, which the
 // channel takes as a turn like any other. Its stdin is kept open till
 // then (`held`), so leave the agents ask for can still be given, and is
-// shut once a result comes with nothing left in the background.
+// shut once a result comes with nothing left in the background. A
+// workflow's row also has how far it has got, by the phases of its script,
+// and about how long it has left, worked out from that and the time gone
+// (workflowStep): the CLI says neither in so many words.
 //
 // The two conversations are shown on the plate out of the frame and in a
 // window of its own (modules/assistant/AssistantWindow.qml, `windowOpen`,
@@ -404,6 +407,145 @@ Singleton {
         return t.replace(/\\/g, "\\\\").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
+    // ---- a workflow's progress and the time it has left ----
+    //
+    // The CLI says how far a workflow has got in each task_progress and in
+    // its task_notification (`workflow_progress`: the whole list each
+    // time, not what changed). It names every phase the script declares
+    // (workflow_phase {index, title}) from the first message on, and each
+    // agent the script has called so far (workflow_agent {index, label,
+    // phaseIndex, phaseTitle, state, queuedAt, startedAt, durationMs,
+    // tokens, ...}). The agents of a phase not reached yet are not in it,
+    // so how many there will be is never known: how far it has got goes by
+    // phases. Nothing in the stream says how long is left; that is worked
+    // out here from the time gone and the share done.
+
+    // time gone before an estimate is made at all (with an agent done)
+    readonly property int workflowSettle: 5000
+
+    // an agent of the list is through (done, failed, skipped: any state
+    // but start and progress, or a time it took)
+    function workflowAgentOver(a: var): bool {
+        const s = String(a?.state ?? "start");
+        return a?.durationMs !== undefined || (s !== "start" && s !== "progress");
+    }
+
+    // what a list says: {phases, phase, title, units, done, running,
+    // share}. phases  declared (or reached); phase  the latest one an agent
+    // is in (0 none yet), title its name; units  agents called so far,
+    // done  through, running  started and not through (the rest wait
+    // their turn); share  0..1 done: the phases before `phase` whole, that
+    // one by its agents through of those called; -1 not to be told (no
+    // phases declared, or agents in none)
+    function workflowProgress(list: var): var {
+        const items = Array.isArray(list) ? list : [];
+        // (phases by their index: 1, 2, ...)
+        const titles = {};
+        let declared = 0;
+        for (const it of items)
+            if (it?.type === "workflow_phase" && Number(it.index) > 0) {
+                titles[Number(it.index)] = String(it.title ?? "");
+                declared = Math.max(declared, Number(it.index));
+            }
+        const agents = items.filter(it => it?.type === "workflow_agent");
+        let done = 0;
+        let running = 0;
+        let phase = 0;
+        let title = "";
+        for (const a of agents) {
+            if (workflowAgentOver(a))
+                done++;
+            else if (a.startedAt || a.tokens)
+                running++;
+            const p = Number(a.phaseIndex) || 0;
+            if (p >= phase && p > 0) {
+                phase = p;
+                title = String(a.phaseTitle ?? "");
+            }
+        }
+        const here = agents.filter(a => (Number(a.phaseIndex) || 0) === phase);
+        const phases = Math.max(declared, phase);
+        let share = -1;
+        if (declared > 0 && phase > 0)
+            share = Math.min(1, (phase - 1 + here.filter(a => workflowAgentOver(a)).length / here.length) / phases);
+        else if (declared > 0 && agents.length === 0)
+            share = 0;
+        return {
+            phases: phases,
+            phase: phase,
+            title: title || (titles[phase] ?? ""),
+            units: agents.length,
+            done: done,
+            running: running,
+            share: share
+        };
+    }
+
+    // ms left of a workflow at `t`, by its estimate (counting down from
+    // when that was made), or -1 when there is none. Never below 0: an
+    // estimate run out with the workflow still at work stays at 0 until
+    // the next step done says more
+    function workflowLeft(a: var, t: real): real {
+        if (!a || !(a.left >= 0))
+            return -1;
+        return Math.max(0, a.left - Math.max(0, t - (a.leftAt || t)));
+    }
+
+    // The estimate after a step: {left, leftAt}. From the time gone and the
+    // share done, as if what is left goes at the pace so far; not made
+    // until an agent is through and `workflowSettle` has gone by. Between
+    // steps it counts down as it stands (a message comes only when an
+    // agent starts or ends, and one can work for minutes in silence): it
+    // is made again only when the share has grown, or when it has run
+    // out, and then half way from the old one to the new, so one quick or
+    // slow agent does not throw it about.
+    function workflowEta(a: var, share: real, done: int, t: real): var {
+        const none = {
+            left: -1,
+            leftAt: 0
+        };
+        const elapsed = t - Number(a?.started ?? t);
+        const was = workflowLeft(a, t);
+        if (share < 0 || (was < 0 && (share <= 0 || done < 1 || elapsed < workflowSettle)))
+            return none;
+        const raw = share >= 1 ? 0 : elapsed * (1 - share) / Math.max(share, 0.001);
+        if (was < 0)
+            return {
+                left: raw,
+                leftAt: t
+            };
+        if (share <= Number(a.share) && was > 0)
+            return {
+                left: a.left,
+                leftAt: a.leftAt
+            };
+        return {
+            left: was + (raw - was) / 2,
+            leftAt: t
+        };
+    }
+
+    // what a workflow's row takes from a list the CLI sent at `t`; with
+    // some of the list left out (`omitted`, a long run's) its counts are
+    // short, and how far it has got is not told. The share never goes
+    // back (an agent called in the phase at work lowers done of called).
+    function workflowStep(a: var, list: var, omitted: int, t: real): var {
+        const g = workflowProgress(list);
+        let share = omitted > 0 ? -1 : g.share;
+        if (share >= 0 && Number(a?.share) >= 0)
+            share = Math.max(Number(a.share), share);
+        return Object.assign({
+            phases: g.phases,
+            phase: g.phase,
+            phaseTitle: g.title,
+            units: g.units,
+            unitsDone: g.done,
+            unitsRunning: g.running,
+            omitted: Math.max(0, omitted),
+            share: share
+        }, workflowEta(a, share, g.done, t));
+    }
+
     function check(): void {
         if (!auth.running)
             auth.running = true;
@@ -635,8 +777,21 @@ Singleton {
         //   started, ended  epoch ms; took ms, as the CLI counts (-1 not said)
         //   tokens, tools   -1 until the CLI says
         //   last    the last tool it used; doing  what that was for
+        // and a workflow's progress, as its last list said (root.workflowStep):
+        //   phases  declared in its script (0: none, or not said yet)
+        //   phase, phaseTitle  the latest one an agent is at work in
+        //   units, unitsDone, unitsRunning  agents called so far, through,
+        //           at work (-1 not said); more come with later phases
+        //   omitted  agents the CLI left out of the list (a long run's)
+        //   share   0..1 done (by phases), never going back; 1 once done;
+        //           -1 not to be told (no phases, a list cut short)
+        //   left, leftAt  ms it has left, estimated at leftAt (epoch ms),
+        //           counting down from then (root.workflowLeft); -1 while
+        //           there is no estimate yet, and once it has ended
         property var agents: []
         readonly property int agentsRunning: agents.filter(a => a.status === "run").length
+        // the workflows of those, in the order they began
+        readonly property var workflowsRunning: agents.filter(a => a.kind === "workflow" && a.status === "run")
         // what the CLI has at work in the background, as it last said
         // (agents, workflows, commands): [{id, type}]; one process's
         property var background: []
@@ -960,7 +1115,17 @@ Singleton {
                     last: "",
                     doing: "",
                     model: "",
-                    summary: ""
+                    summary: "",
+                    phases: 0,
+                    phase: 0,
+                    phaseTitle: "",
+                    units: -1,
+                    unitsDone: -1,
+                    unitsRunning: -1,
+                    omitted: 0,
+                    share: -1,
+                    left: -1,
+                    leftAt: 0
                 }, patch, known));
             else
                 list[i] = Object.assign({}, list[i], patch, known);
@@ -1022,6 +1187,9 @@ Singleton {
                         p.last = String(m.last_tool_name);
                     if (m.description)
                         p.doing = String(m.description).replace(/^Running /, "");
+                    // (one with only an agent's count of tool calls,
+                    // workflow_agent_tool_calls, leaves the progress be)
+                    progressed(id, m, p);
                     track(id, "", p, false);
                 }
                 break;
@@ -1035,6 +1203,7 @@ Singleton {
                         p.ended = Number(m.patch.end_time);
                     if (m.patch?.is_backgrounded !== undefined)
                         p.background = !!m.patch.is_backgrounded;
+                    windUp(id, p);
                     track(id, "", p, false);
                 }
                 break;
@@ -1049,6 +1218,8 @@ Singleton {
                     const a = agents.find(x => x.id === id);
                     if (a && !a.ended)
                         p.ended = now();
+                    progressed(id, m, p);
+                    windUp(id, p);
                     track(id, "", p, false);
                 }
                 break;
@@ -1076,13 +1247,36 @@ Singleton {
             }
         }
 
+        // a workflow's list of phases and agents, into its row's patch
+        function progressed(id: string, m: var, into: var): void {
+            const a = agents.find(x => x.id === id);
+            if (a && a.kind === "workflow" && Array.isArray(m.workflow_progress))
+                Object.assign(into, root.workflowStep(a, m.workflow_progress, Number(m.workflow_progress_omitted ?? 0) || 0, now()));
+        }
+
+        // a workflow over (the patch says it is no longer at work): no
+        // time left to tell; done, it is all done
+        function windUp(id: string, into: var): void {
+            if (into.status === undefined || into.status === "run")
+                return;
+            const a = agents.find(x => x.id === id);
+            if (!a || a.kind !== "workflow")
+                return;
+            into.left = -1;
+            into.leftAt = 0;
+            if (into.status === "done")
+                into.share = 1;
+        }
+
         // the CLI gone: whatever it had not reported on is over too
         function orphan(): void {
             if (agentsRunning === 0)
                 return;
             agents = agents.map(a => a.status !== "run" ? a : Object.assign({}, a, {
                     status: stopped ? "stopped" : "ended",
-                    ended: now()
+                    ended: now(),
+                    left: -1,
+                    leftAt: 0
                 }));
         }
 
