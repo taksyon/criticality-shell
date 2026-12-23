@@ -35,7 +35,9 @@ QtObject {
     property var opens: null
     // A plate of the frame, which the apparatus rack opens itself. The
     // rest go by the frame (ShellState.toolRunRequested), which puts its
-    // plates and the tool rack away first.
+    // plates and the tool rack away first. (The frame's plates themselves
+    // are listed in services/ShellPlates.qml; the on-screen keyboard is
+    // marked so here, and is a layer of its own.)
     property bool plate: false
 
     // its window, a type by its module and name

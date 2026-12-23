@@ -4566,6 +4566,106 @@ and a name in `hypr/criticality.lua`'s `M.keys`, and `check_apps.py`
 holds the two to each other. Neither is an IPC target that does more
 than toggle, open and close: that stays an `IpcHandler` in its service.
 
+### Adding a plate
+
+A plate is one of the drawers of the frame window
+(`modules/drawers/ContentWindow.qml`, one for each screen): the bar's
+panels, the dashboard, the launcher, the control panel, the apparatus
+rack, the emoji picker, the event log, the tool rack, the calculator,
+the timer, the editor's bench, the assistant plate, the service bay's
+rail and the level gauges. They are all one layer surface, so the frame
+stacks them, gives them the keyboard and puts them away itself. An app
+with a window of its own is not a plate: that is [an
+app](#adding-an-app) (`ShellApp`'s `plate: true` means something else,
+an app the apparatus rack opens itself, and the on-screen keyboard it
+marks so is a layer of its own, not in the frame).
+
+The frame's plates are listed once, in `services/ShellPlates.qml`, in the
+order the frame puts them away (keep it). An entry says what the frame
+needs to know to go through all of them at once:
+
+```qml
+ShellPlate {
+    key: "logbook"
+    about: "the logbook"
+    wantsKeys: p => p.isOpen
+    dismissable: p => p.isOpen && !p.locked
+    dismiss: p => p.close()
+    clickedAway: p => p.close()
+    fullscreenAway: p => p.close(true)
+    mirror: "ShellState.logbookOpen"
+    ipc: "logbook"
+}
+```
+
+The plate is one item per screen, so each function is given the plate's
+item (`p`) on the screen in question:
+
+- `key`: its name in `services/Stacking.qml`, in the frame's
+  `plateItems` and for the rig (`root.panel("logbook")`).
+- `stacks` (true by default): it takes its z from `Stacking`, a press on
+  it brings it up, and it is one of the frame's `panels`, so it needs
+  `isOpen` and a `hitbox` (its plate). `trays: p => [p.trayHitbox]` for
+  what it puts out past its plate.
+- `wantsKeys`: the frame takes the keyboard while it says true (and holds
+  the focus grab, so a click elsewhere comes back as one).
+- `dismissable` and `dismiss`, together: the close-window key's first
+  step (`panels dismiss`, Super+Q) puts away what is dismissable; once
+  any plate is, it calls every plate's `dismiss`. A locked plate is not
+  dismissable and its `dismiss` only takes the keyboard from it, so with
+  only locked plates out the key goes on to close the window.
+- `clickedAway`: how a click elsewhere puts it away; `fullscreenAway`:
+  how a window going fullscreen on its screen does.
+- `mirror`: the singleton's property that follows it, set where the
+  plate sets it (named here for the rig); `ipc`: the IPC target whose
+  `open` brings it out.
+
+Leave out what doesn't apply: the frame then leaves the plate alone for
+that. A misspelt property in one of these functions (`p => p.pined`) is
+not an error, only undefined, and the plate quietly never counts:
+`check_plates.py` asks each function of every entry in the shell for a
+real boolean.
+
+Besides the entry, in the frame:
+
+1. The plate's item, with `z: win.layer("logbook")` and a `Raise { name:
+   "logbook" }` (and one with `box:` for each tray), and its key and id
+   in `plateItems`, in the registry's order.
+2. Its `hitbox` (and trays) in the input mask's Regions, and its parts
+   that cut the frame in `Frame { openings }`. A plate on the tool edge is
+   mirrored along a bar on the right: give it `Flipped` twins and mask
+   those.
+3. `Stacking.raise("logbook")` in its `open()`.
+4. A pair of signals in `ShellState` (`logbookRequested(bool toggle)`,
+   `logbookCloseRequested`), its `IpcHandler` and `GlobalShortcut` there,
+   and their handlers in the frame's `Connections`: the request decides
+   what it puts away as the plate comes out (each one's choice, which is
+   why it isn't in the entry), and asks `win.surface("logbook", toggle)`
+   first.
+5. Touch zones and an edge's wake (`EdgeWake.also`), if it has a slot on
+   an edge.
+
+Then the docs (this manual, `docs/crit-shell.txt` for its IPC target),
+its shortcut's name in `hypr/criticality.lua`'s `M.keys`, a `_plate(...)`
+line in `tools/rig/checks/check_windows.py` (with its `mirror=`), and a
+row in each of the tables at the top of `tools/rig/checks/check_plates.py`
+(how to bring it out, and what the keyboard, a click elsewhere and
+fullscreen do to it). Then run `tools/rig/run check_plates check_close_key
+'check_windows.check_panel_*' load`.
+
+| check | what it holds |
+| --- | --- |
+| `check_plates.check_registry_holds_together` | a key each; only fields `ShellPlate` declares, each a function of the plate; `dismissable` with `dismiss`; a mirror its singleton declares, an IPC target the shell has with an `open` |
+| `check_plates.check_frame_names_every_plate` | `plateItems` names the registry's keys in its order; every object of the frame is in it or of a type the check gives a reason for |
+| `check_plates.check_stacking_names_are_the_registrys` | only stacked plates' names reach `Stacking`, each from one `z:` on its own item, with a `Raise` for its plate and each tray |
+| `check_plates.check_every_plate_is_in_the_mask` | every plate and tray (or its flipped twin) is in the input mask |
+| `check_plates.check_rig_covers_every_plate` | every plate has a rig check that opens it over its IPC target and watches its mirror, and a row in the tables below |
+| `check_plates.check_plates_where_the_registry_says` | in the shell: `plateItems`, `panels` and `root.plates()` agree with the registry, and every function answers a boolean for its real item, at rest and with each plate out |
+| `check_plates.check_each_plate_takes_the_keys` | out, each plate makes the frame want the keyboard (but the gauges and the bay), and `panels dismiss` gives it back |
+| `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, a locked calculator stays) |
+| `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, a locked calculator too, and the gauges stay |
+| `check_close_key.*` | a locked plate stays through `panels dismiss`, which then says none |
+
 ### Adding a setting
 
 A setting is written in two places, and the rest is made from them:
