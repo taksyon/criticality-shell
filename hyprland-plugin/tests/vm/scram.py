@@ -138,8 +138,18 @@ def sc_shots(tag, secs, gap=0.08):
     return out
 
 
+def sc_repaint():
+    # the whole screen drawn again (the workspace away and back), so that a
+    # case starts from a clean screen and what one leaves is its own
+    dsp('hl.dsp.focus({ workspace = "17" })')
+    time.sleep(0.5)
+    dsp(f'hl.dsp.focus({{ workspace = "{SCRAM_WS}" }})')
+    time.sleep(0.6)
+
+
 def sc_open(tag, extra="", shell=SC_SHELL):
     # B0 now, the closing window placed and focused, W0
+    sc_repaint()
     park()
     b0 = shot(f"10-{tag}-B0")
     addr = spawn(sc_foot("scramfoot", SC_OPAQUE, extra, shell), "scramfoot")
@@ -168,11 +178,15 @@ def sc_geometry(addr, b0, w0):
     return g
 
 
-def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False, probe=False, until=None, after_back=None):
+def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False, probe=False, until=None, after_back=None, empty_ok=False):
     """Judge every shot; record one check a kind. t0, t1: the host times
     the effect started between; D, fade in s; until: effect time past which
     the phase checks stop (the refuse case); after_back: effect time from
-    which the shot must be W0 again."""
+    which the shot must be W0 again; empty_ok: a close Hyprland told the
+    plugin of after the fact, where the window's picture may already be
+    empty (a client that takes its buffer away before it goes, as foot
+    does): the burst may then be B0, nothing, instead of W0."""
+    pic_seen = {"W0": 0, "B0": 0, "neither": 0}
     ca = float(SC["def"]["collapse_at"])
     cap_at = float(SC["def"]["caption_at"])
     reg, win, centre = g["reg"], g["win"], g["centre"]
@@ -194,7 +208,7 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
         seq.append((nm, ph, None if lo is None else round(lo / D, 3), None if hi is None else round(hi / D, 3)))
         res["outside"].append((nm, fr["outside"] == 0, f"{fr['outside']} px outside the window as drawn differ from B0"))
         if probe:
-            m = pix.backdrop_px(img, b0, reg)
+            m = pix.backdrop_px(img, b0, reg, ref2=w0)
             res["magenta"].append((nm, m["magenta"] == 0, f"{m['magenta']} px toward col.backdrop (magenta) {m['examples'][:3]}"))
         if hi is not None and hi / D < ca - 0.01 and exact:
             if plate and lo / D > cap_at + 0.01:
@@ -204,12 +218,22 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
                 pass  # it may be lighting up
             else:
                 r = pix.same_as(img, w0, reg)
-                res["burst"].append((nm, r["n"] <= SC_STRAY, f"{r['n']} px differ from W0, in {r['box']}: {r['examples'][:4]}"))
+                ok = r["n"] <= SC_STRAY
+                if not ok and empty_ok:
+                    rb = pix.same_as(img, b0, reg)
+                    ok = rb["n"] <= SC_STRAY
+                    pic_seen["B0" if ok else "neither"] += 1
+                else:
+                    pic_seen["W0" if ok else "neither"] += 1
+                res["burst"].append((nm, ok, f"{r['n']} px differ from W0, in {r['box']}: {r['examples'][:4]}" + ("" if not empty_ok or ok else f"; and {rb['n']} from B0")))
                 cs = 18
                 cm = np.zeros((reg[3] - reg[1], reg[2] - reg[0]), bool)
                 for (x, y) in ((win[0], win[1]), (win[2] - cs, win[1]), (win[0], win[3] - cs), (win[2] - cs, win[3] - cs)):
                     cm[y - reg[1]:y - reg[1] + cs, x - reg[0]:x - reg[0] + cs] = True
                 rc = pix.same_as(img, w0, reg, mask=cm)
+                if rc["n"] and empty_ok:
+                    rcb = pix.same_as(img, b0, reg, mask=cm)
+                    rc = rcb if rcb["n"] == 0 else rc
                 res["corners"].append((nm, rc["n"] == 0, f"{rc['n']} of the corners' {rc['of']} px differ from W0: {rc['examples'][:3]}"))
         if plate and lo is not None and lo / D > ca + 0.02:
             a = pix.rgb_array(img.crop(reg))
@@ -241,7 +265,13 @@ def sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=True, plate=False,
     if probe:
         rec(f"10.{tag}.phases", "NOTE", f"phases shot by shot (name, phase, t from, t to): {seq}"[:3000])
         return seq
-    rank = [pix.PHASE_RANK[p] for p in phases]
+    if empty_ok:
+        rec(f"10.{tag}.picture", "NOTE", f"shots of the burst that were W0 (the window's picture), B0 (no picture: the window was empty when Hyprland said it closed), neither: {pic_seen}")
+    # an effect with no picture starts as B0: leading gone shots don't count
+    lead = 0
+    while lead < len(phases) and phases[lead] == "gone":
+        lead += 1
+    rank = [pix.PHASE_RANK[p] for p in phases[lead:]]
     rec(f"10.{tag}.phase-order", all(a <= b for a, b in zip(rank, rank[1:])), f"phases shot by shot (name, phase, t from, t to): {seq}"[:3000])
     for p in ("burst", "collapse", "dot", "afterglow", "gone"):
         if p not in phases:
@@ -307,7 +337,7 @@ def sc_close_case(tag, how, extra="", exact=True, plate=False, probe=False, knob
             t0, t1 = e - 0.12, e + 0.12
     rec(f"10.{tag}.effect-played", "NOTE" if how in ("kill", "exits") else bool(ev),
         f"scram>> events {[l for _, l in ev]}" + ("" if ev else " (none: a plain close; every shot must then be W0 or B0)"))
-    sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=exact, plate=plate, probe=probe)
+    sc_analyse(tag, frames, b0, w0, g, t0, t1, D, fade, exact=exact, plate=plate, probe=probe, empty_ok=how in ("dsp", "kill", "exits"))
     sc_end(tag, addr, b0, m0)
 
 

@@ -910,15 +910,25 @@ def outside_band(fr, band, slack=3):
     return {"n": int(m.sum()), "kinds": kinds, "examples": ex}
 
 
-def backdrop_px(img, ref, region, tol=3):
-    """px of region pushed toward a backdrop compared with ref: `magenta`
-    (red and blue up, green down: col.backdrop set to magenta) and `dark`
-    (all three channels down alike: a dark box), with a few."""
+def backdrop_px(img, ref, region, tol=3, ref2=None):
+    """px of region pushed toward a backdrop compared with ref (and, when
+    given, with ref2 too: B0 and W0, so that the window's own picture over
+    what is behind does not count): `magenta` (red and blue up, green down:
+    col.backdrop set to magenta) and `dark` (all three channels down alike:
+    a dark box), with a few."""
     x0, y0, x1, y1 = _clip_region(img, region)
     a = rgb_array(img.crop((x0, y0, x1, y1)))
-    d = a - rgb_array(ref.crop((x0, y0, x1, y1)))
-    mag = (d[..., 0] > 15) & (d[..., 2] > 15) & (d[..., 1] < np.minimum(d[..., 0], d[..., 2]) - 30)
-    dark = (d < -8).all(axis=2) & (d.max(axis=2) - d.min(axis=2) <= 14)
+
+    def shifted(r):
+        d = a - rgb_array(r.crop((x0, y0, x1, y1)))
+        mag = (d[..., 0] > 15) & (d[..., 2] > 15) & (d[..., 1] < np.minimum(d[..., 0], d[..., 2]) - 30)
+        dark = (d < -8).all(axis=2) & (d.max(axis=2) - d.min(axis=2) <= 14)
+        return mag, dark
+
+    mag, dark = shifted(ref)
+    if ref2 is not None:
+        m2, d2 = shifted(ref2)
+        mag, dark = mag & m2, dark & d2
     ys, xs = np.nonzero(mag)
     return {"magenta": int(mag.sum()), "dark": int(dark.sum()),
             "examples": [((int(x) + x0, int(y) + y0), tuple(int(v) for v in a[y, x])) for y, x in list(zip(ys, xs))[:4]]}
@@ -972,7 +982,7 @@ def judge_collapse(fr, win_w, centre_range, h_range, slack=3, stray=0.001):
         why.append("no band")
     else:
         if not centre_range[0] - 3 <= band["centre"] <= centre_range[1] + 3:
-            why.append(f"band centre {band['centre']:.1f}, {centre_range[0]:.1f}..{centre_range[1]:.1f} expected (the window's centre {'and the fold' if centre_range[0] != centre_range[1] else ''})")
+            why.append(f"band centre {band['centre']:.1f}, {centre_range[0]:.1f}..{centre_range[1]:.1f} expected (the window's centre{' with the fold' if centre_range[0] != centre_range[1] else ''})")
         if not h_range[0] <= band["h"] <= h_range[1]:
             why.append(f"band {band['h']} px tall, {h_range[0]:.0f}..{h_range[1]:.0f} expected")
     if ob["n"] > stray * (x1 - x0) * (y1 - y0):

@@ -498,7 +498,8 @@ def case_scram_phases():
 def case_scram_backdrop():
     """backdrop_px: the band with red and teal fringes and the warm glow has
     no magenta and no dark px; a 0.92 magenta backdrop and a 0.92 dark box
-    round the band are found."""
+    round the band are found; the window's own picture over a green border
+    is magenta against B0 alone but not against B0 and W0."""
     sc = _scram_scene()
     B0 = _img(sc["b0"])
     a = _sc_collapse(sc)
@@ -509,9 +510,20 @@ def case_scram_backdrop():
     r = pix.backdrop_px(_img(a), B0, reg)
     out, ok = [("right", r["magenta"], r["dark"])], r["magenta"] == 0 and r["dark"] == 0
     for fault, key in (("magenta-box", "magenta"), ("dark-box", "dark")):
-        q = pix.backdrop_px(_img(_sc_fault(sc, a, fault, keep_band=6)), B0, reg)
+        q = pix.backdrop_px(_img(_sc_fault(sc, a, fault, keep_band=6)), B0, reg, ref2=_img(sc["w0"]))
         ok = ok and q[key] > 1000
         out.append((fault, "caught" if q[key] > 1000 else "MISSED", q["magenta"], q["dark"]))
+    # the window's own dark picture over a green border behind is magenta
+    # to B0 alone (red and blue up, green down), not to B0 and W0
+    b1 = sc["b0"].copy()
+    b1[100:600, 445:450] = GREEN
+    w1 = sc["w0"].copy()
+    w1[195:461, 445:450] = sc["w0"][195:461, 445:450]
+    alone = pix.backdrop_px(_img(w1), _img(b1), reg)
+    both = pix.backdrop_px(_img(w1), _img(b1), reg, ref2=_img(w1))
+    good = alone["magenta"] > 0 and both["magenta"] == 0
+    ok = ok and good
+    out.append(("W0 over a green border", "B0 alone", alone["magenta"], "B0 and W0", both["magenta"], "ok" if good else "WRONG"))
     return ok, f"{out}", None
 
 
