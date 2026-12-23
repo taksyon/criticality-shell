@@ -216,7 +216,8 @@ Item {
                     required property var modelData
                     required property int index
                     // what its number and legend take
-                    readonly property real need: legend.x + Math.ceil(legend.natural) + 1
+                    // the legend's room, a margin each side
+                    readonly property real need: Tokens.s(12) * 2 + Math.ceil(legend.natural) + 1
 
                     width: root.keyWidths[index] ?? root.keyWidth
                     height: Tokens.s(44)
@@ -225,24 +226,12 @@ Item {
                     lit: index === root.tab
                     onClicked: root.tabRequested(index)
 
-                    Txt {
-                        id: num
-
-                        anchors.left: parent.left
-                        anchors.leftMargin: Tokens.s(12)
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: Tokens.s(3) + key.travel
-                        text: "0" + (key.index + 1)
-                        color: key.lit ? Colours.hazard : Colours.engraving
-                        font.pixelSize: Tokens.font.small
-                        font.weight: Font.Bold
-                    }
+                    // the page's name alone, in the middle of its key
                     FitTxt {
                         id: legend
 
-                        // clear of the number, whatever its size
-                        x: Math.max(Tokens.s(30), num.x + num.implicitWidth + Tokens.s(3))
-                        room: key.width - x - 1
+                        x: Math.max(Tokens.s(12), (key.width - Math.ceil(natural)) / 2)
+                        room: key.width - Tokens.s(12) * 2
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: Tokens.s(3) + key.travel
                         text: key.modelData.name
