@@ -6,8 +6,11 @@
 //   html(code, lang, ink)   rich text (spans in a pre-wrap div) for a Text
 //                           with textFormat RichText
 //
-// `lang` is the fence's info string ("```rust"), any case; an unknown or
-// missing one gets the generic rules (strings, numbers, the commonest
+// `lang` is the fence's info string ("```rust"), any case. ```text (and
+// txt, plain, plaintext, output, log) is shown as written, uncoloured: it is
+// prose or a program's output, and the generic rules read its apostrophes
+// as strings and its words as keywords. An unknown or missing one gets the
+// generic rules (strings, numbers, the commonest
 // keywords and C-style comments). `ink` is {text, keyword, string, number,
 // comment, fn, type, key, add, del, meta} as "#rrggbb" strings.
 //
@@ -89,7 +92,8 @@ const ALIASES = {
     toml: "toml", ini: "toml", conf: "toml", cfg: "toml",
     html: "html", xml: "html", svg: "html", xhtml: "html", vue: "html",
     css: "css", scss: "css", sass: "css", less: "css",
-    diff: "diff", patch: "diff"
+    diff: "diff", patch: "diff",
+    text: "plain", txt: "plain", plain: "plain", plaintext: "plain", output: "plain", log: "plain"
 };
 
 // one regular expression per family, made the first time it's asked for
@@ -129,6 +133,8 @@ function keyword(f, w) {
 }
 
 function html(code, lang, ink) {
+    if (ALIASES[String(lang || "").trim().split(/[\s{,]/)[0].toLowerCase()] === "plain")
+        return "<div style=\"white-space:pre-wrap\">" + esc(code) + "</div>";
     const f = family(lang);
     const re = f.re;
     re.lastIndex = 0;
