@@ -1117,6 +1117,7 @@ behaves.
 | `disabled` | `[]` | Windows to leave out of service, by key. See the table after this one. |
 | `diskPercent` | `90` | A filesystem at or over this percentage full trips `volume`. |
 | `memoryPercent` | `92` | Memory at or over this percentage in use trips `pressure`. |
+| `loadPerCore` | `1` | The 5 minute load average at or over the core count times this trips `load`: `1` trips at 8 on 8 cores, `1.5` at 12. Builds and test runs keep the load over the core count for minutes on end; raise this if they trip it. |
 | `journalPriority` | `2` | Journal messages at this priority or worse trip `journal`. `2` is critical. `3` takes in errors, which some kernels and services write constantly, so pair it with `journalIgnore`. |
 | `journalMinutes` | `15` | How far back the journal check looks, in minutes. The alarm clears once the messages are older than this, or as soon as you ACK it: messages you have seen are done with, and only new ones raise it again. |
 | `journalIgnore` | `[]` | Journal messages containing any of these strings are passed over. |

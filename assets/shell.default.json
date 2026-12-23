@@ -129,6 +129,7 @@
         "disabled": [],
         "diskPercent": 90,
         "memoryPercent": 92,
+        "loadPerCore": 1,
         "journalPriority": 2,
         "journalMinutes": 15,
         "journalIgnore": [],

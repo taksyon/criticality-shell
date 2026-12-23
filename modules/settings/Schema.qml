@@ -433,6 +433,7 @@ QtObject {
                             fields: [
                                 sp("alarms.diskPercent", "Volume full at", "A volume this full trips VOLUME LEVEL HI.", 50, 100, 1, "%"),
                                 sp("alarms.memoryPercent", "Memory full at", "Memory this full trips PRIMARY PRESS HI.", 50, 100, 1, "%"),
+                                sp("alarms.loadPerCore", "Load per core", "The 5 minute load average at or over the core count times this trips NEUTRON FLUX SUSTAINED HI. Raise it if builds and test runs trip it.", 0.5, 4, 0.1, "× cores", 1),
                                 sp("alarms.chargerWatts", "Charger at least", "A charger offering fewer watts than this trips OFFSITE POWER DEGRADED, where the port reports it (USB-C). 0 leaves it to the battery draining while plugged in.", 0, 400, 5, "W")
                             ]
                         }

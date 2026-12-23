@@ -702,6 +702,11 @@ Singleton {
                 property int diskPercent: 90
                 // Memory at or over this percentage in use trips `pressure`.
                 property int memoryPercent: 92
+                // The 5 minute load average at or over the core count times
+                // this trips `load`: `1` trips at 8 on 8 cores, `1.5` at 12.
+                // Builds and test runs keep the load over the core count for
+                // minutes on end; raise this if they trip it.
+                property real loadPerCore: 1
                 // Journal messages at this priority or worse trip `journal`.
                 // `2` is critical. `3` takes in errors, which some kernels and
                 // services write constantly, so pair it with `journalIgnore`.

@@ -641,7 +641,7 @@ all of it). Ctrl+C copies the entry picked; the arrows go up and down.
 |---|---|
 | CORE OUTLET TEMP HI | The CPU is over `plant.tempWarn` (by default, within 5 °C of the sensor's critical limit) |
 | PRIMARY PRESS HI | Memory is over `alarms.memoryPercent` |
-| NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count |
+| NEUTRON FLUX SUSTAINED HI | The 5 minute load average is over the core count times `alarms.loadPerCore` (1 by default; 1.5 lets builds and test runs by) |
 | STATION BATTERY LO | On battery, at or under the first of `battery.warnLevels` |
 | OFFSITE POWER DEGRADED | Plugged in with the battery still running down (a weak charger), or a USB-C charger offering under `alarms.chargerWatts` |
 | LOAD DISPATCH MISMATCH | The laptop's power-mode key changed the firmware's power profile and the power-profiles daemon wouldn't follow, after three tries |

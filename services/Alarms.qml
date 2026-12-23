@@ -492,9 +492,9 @@ Singleton {
 
         key: "load"
         legend: "NEUTRON FLUX\nSUSTAINED HI"
-        what: "Load average over the core count"
+        what: "Load average over the core count (times alarms.loadPerCore)"
         warn: true
-        active: Plant.monitor.coreCount > 0 && Plant.monitor.load5 >= Plant.monitor.coreCount
+        active: Plant.monitor.coreCount > 0 && Plant.monitor.load5 >= Plant.monitor.coreCount * Math.max(0.1, Config.alarms.loadPerCore)
         detail: active ? `load ${Plant.monitor.load5.toFixed(1)} on ${Plant.monitor.coreCount} cores` : ""
     }
     Tile {

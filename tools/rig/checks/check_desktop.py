@@ -850,6 +850,25 @@ def check_notifications_silenced(rig):
 # ---- the annunciator -----------------------------------------------------
 
 
+def check_load_alarm_per_core(rig):
+    """alarms.loadPerCore moves NEUTRON FLUX SUSTAINED HI's trip point: at
+    4 times the core count nothing this machine does trips it, at 0.1
+    (the least it takes) a load of a tenth of the cores does."""
+    load = "Alarms.tiles.find(t => t.key === 'load').active"
+    rig.wait_probe("Plant.monitor.coreCount > 0", True, 10)
+    try:
+        rig.write_config({"alarms": {"loadPerCore": 4}})
+        rig.wait_probe("Config.alarms.loadPerCore", 4, 5)
+        assert rig.probe(load) is False, rig.probe("[Plant.monitor.load5, Plant.monitor.coreCount]")
+        rig.write_config({"alarms": {"loadPerCore": 0.01}})
+        rig.wait_probe("Config.alarms.loadPerCore", 0.01, 5)
+        busy = rig.probe("Plant.monitor.load5 >= Plant.monitor.coreCount * 0.1")
+        assert rig.probe(load) is busy, rig.probe("[Plant.monitor.load5, Plant.monitor.coreCount]")
+    finally:
+        rig.write_config({"alarms": {"loadPerCore": 1}})
+        rig.wait_probe("Config.alarms.loadPerCore", 1, 5)
+
+
 def check_alarm_window(rig):
     """A script's alarm trips, is acknowledged, clears and is reset, and all of it is on record."""
     stage = "Alarms.aux.filter(t => t.key === 'rigdesk').map(t => t.stage)"
