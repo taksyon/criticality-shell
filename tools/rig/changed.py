@@ -105,6 +105,8 @@ RULES = [
     ("services/ShellState.qml", FULL, "ShellState, the state every part shares"),
     ("services/ShellApps.qml", FULL, "the registry of the shell's apps"),
     ("services/ShellApp.qml", FULL, "an entry of the registry of apps"),
+    ("services/ShellPlates.qml", FULL, "the registry of the frame's plates"),
+    ("services/ShellPlate.qml", FULL, "an entry of the registry of plates"),
     ("services/ShellJson.qml", FULL, "the reading and writing of shell.json"),
     ("services/Windows.qml", FULL, "the keepers of every app's window"),
     ("services/WindowKeep.qml", FULL, "the keeper of an app's window"),

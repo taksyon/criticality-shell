@@ -22,6 +22,7 @@ CASES = [
     # shared parts, and what no rule knows: everything
     (["components/Txt.qml"], ["check_windows.*", "check_assistant_sure.*"], [], True),
     (["services/ShellState.qml"], [], [], True),
+    (["services/ShellPlates.qml"], [], [], True),
     (["modules/drawers/ContentWindow.qml"], [], [], True),
     (["tools/rig/rig.py"], [], [], True),
     (["nix/local.nix"], [], [], True),

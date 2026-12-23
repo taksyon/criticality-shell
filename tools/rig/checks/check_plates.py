@@ -1,15 +1,26 @@
 # tools/rig/checks/check_plates.py
-"""The frame's plates, each brought out and put away the ways the frame
-puts all of them away: what takes the keyboard (and gives it back after
-`panels dismiss`), a click elsewhere (the focus grab cleared) and a
-window going fullscreen.
+"""The frame's plates, as services/ShellPlates.qml lists them once.
 
-These pin what the frame does, plate by plate. Each has its own table
-of what is meant to happen, written out here and not read from anywhere
-in the shell, so a change to how the frame goes through its plates that
-changes what one of them does fails here."""
+The registry holds together, the frame (modules/drawers/ContentWindow.qml)
+names every plate it has in its `plateItems` and no other, each plate
+stacks, takes clicks and has a rig check as its entry says, and in the
+shell each entry's functions answer for its real item.
+
+Then each plate is brought out and put away the ways the frame puts all
+of them away: what takes the keyboard (and gives it back after `panels
+dismiss`), a click elsewhere (the focus grab cleared) and a window going
+fullscreen. These pin what the frame does, plate by plate: each has its
+own table of what is meant to happen, written out here and not read
+from the registry, so a change to the registry that changes what one
+plate does fails here."""
 
 import contextlib
+import importlib.util
+import os
+import re
+import sys
+
+from rig import REPO, static
 
 RIG = {"group": "plates", "timeout": 240}
 
@@ -104,6 +115,299 @@ FULLSCREEN = {
 }
 
 TABLES = {"OPEN": OPEN, "KEYS": KEYS, "CLICK": CLICK, "FULLSCREEN": FULLSCREEN}
+
+
+# ---- the registry, the frame and the rig, held together ---------------
+
+PLATES = os.path.join(REPO, "services", "ShellPlates.qml")
+PLATE = os.path.join(REPO, "services", "ShellPlate.qml")
+WINDOW = os.path.join(REPO, "modules", "drawers", "ContentWindow.qml")
+WINDOWS_CHECK = os.path.join(REPO, "tools", "rig", "checks", "check_windows.py")
+
+# The frame's own top-level objects that are no plate, by type, and why.
+# Any other type there is a plate, and must be in plateItems.
+NOT_PLATE_TYPES = {
+    "Behavior": "an animation of the window's own",
+    "HyprlandFocusGrab": "the grab that makes a click elsewhere",
+    "IdleInhibitor": "keep awake, the control panel's",
+    "Connections": "handlers, not a thing on the screen",
+    "Frame": "the frame itself, under every plate",
+    "EdgeWake": "a strip of an edge that wakes its slots",
+    "SpecialSign": "the special workspace's sign, under the plates",
+    "Item": "the bar's area, the tool edge's flipped twins, the carried bar's cover and landing strips",
+    "TouchSwipe": "a touch zone",
+    "CornerZone": "the touch zones of a corner",
+    "ToastStack": "the toasts, over every plate, which nothing puts away",
+    "Popups": "the notification cards, over every plate",
+    "Loader": "the carried bar",
+    "Shortcut": "the bar panels' Escape, a local job of theirs",
+}
+
+# Plates with no _plate line in check_windows.py: the check of their own
+# there.
+NAMED = {"levels": "check_panel_levels", "bench": "check_panel_editor_bench", "bay": "check_panel_service_bay"}
+
+
+def _read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def _text(value):
+    m = re.fullmatch(r'"([^"]*)"', value or "")
+    return m.group(1) if m else None
+
+
+def _entries():
+    """The registry's entries as written: [{field: text}], in order."""
+    out = []
+    for block in re.finditer(r"\n        ShellPlate \{\n(.*?)\n        \}", _read(PLATES), re.S):
+        fields = {}
+        for name, value in re.findall(r"^            (\w+): (.*)$", block.group(1), re.M):
+            assert name not in fields, "a field given twice: %s" % name
+            fields[name] = value.strip()
+        out.append(fields)
+    return out
+
+
+def _keys():
+    return [_text(e.get("key")) for e in _entries()]
+
+
+def _stacked():
+    return [_text(e["key"]) for e in _entries() if e.get("stacks") != "false"]
+
+
+def _tray_count(entry):
+    """How many trays an entry's `trays` gives (p => [p.a, p.b])."""
+    m = re.fullmatch(r"p => \[(.*)\]", entry.get("trays", "p => []"))
+    assert m, "trays that aren't a plain list: %s" % entry["trays"]
+    return len([t for t in m.group(1).split(",") if t.strip()])
+
+
+def _roster():
+    """The frame's plateItems: [(key, id)], in order."""
+    m = re.search(r"^    readonly property var plateItems: \(\{\n(.*?)\n        \}\)$", _read(WINDOW), re.M | re.S)
+    assert m, "no plateItems in " + os.path.relpath(WINDOW, REPO)
+    return re.findall(r"^            (\w+): (\w+),?$", m.group(1), re.M)
+
+
+def _objects():
+    """The frame's top-level objects: [(type, id or None, text)]."""
+    text = _read(WINDOW)
+    out = []
+    for m in re.finditer(r"^    ([A-Z]\w*)\b[^\n]*\{$(.*?)^    \}$", text, re.M | re.S):
+        ident = re.match(r"\n        id: (\w+)\n", m.group(2))
+        out.append((m.group(1), ident.group(1) if ident else None, m.group(2)))
+    return out
+
+
+def _ipc_handlers():
+    """check_settings.ipc_handlers(): every IPC target of the shell."""
+    mod = sys.modules.get("check_settings")
+    if mod is None:
+        spec = importlib.util.spec_from_file_location("check_settings", os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_settings.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    return mod.ipc_handlers()
+
+
+@static
+def check_registry_holds_together():
+    """Every plate has a key of its own and says only what ShellPlate
+    declares; the close-window key's two come together; a plate that
+    doesn't stack has no trays and isn't the key's; a mirror is a property
+    its singleton declares, and an IPC target is one the shell has, with
+    an `open`."""
+    entries = _entries()
+    assert len(entries) >= 12, "only %d plates read from services/ShellPlates.qml" % len(entries)
+    keys = _keys()
+    assert all(keys) and len(set(keys)) == len(keys), keys
+    declared = set(re.findall(r"^    (?:required )?property \w+ (\w+)", _read(PLATE), re.M))
+    assert "key" in declared and "wantsKeys" in declared, declared
+    handlers = _ipc_handlers()
+    for e in entries:
+        key = _text(e["key"])
+        unknown = sorted(set(e) - declared)
+        assert not unknown, "%s: %s, which ShellPlate doesn't declare" % (key, unknown)
+        for name, value in e.items():
+            if name not in ("key", "about", "stacks", "mirror", "ipc"):
+                assert value.startswith("p => "), "%s: %s isn't a function of the plate (p => ...): %s" % (key, name, value)
+        assert ("dismissable" in e) == ("dismiss" in e), "%s: dismissable and dismiss come together" % key
+        if e.get("stacks") == "false":
+            assert "trays" not in e and "dismissable" not in e, "%s doesn't stack: no trays, not the close-window key's" % key
+        mirror = _text(e.get("mirror"))
+        if mirror:
+            m = re.fullmatch(r"([A-Z]\w+)\.(\w+)", mirror)
+            assert m, "%s: a mirror that isn't Singleton.property: %s" % (key, mirror)
+            path = os.path.join(REPO, "services", m.group(1) + ".qml")
+            assert os.path.isfile(path), "%s: no services/%s.qml for its mirror" % (key, m.group(1))
+            assert re.search(r"^    (?:readonly )?property \w+ %s\b" % m.group(2), _read(path), re.M), "%s: services/%s.qml has no property %s" % (key, m.group(1), m.group(2))
+        ipc = _text(e.get("ipc"))
+        if ipc:
+            assert ipc in handlers, "%s: no IPC target %s in the shell" % (key, ipc)
+            assert "open" in handlers[ipc]["functions"], "%s: the IPC target %s (%s) has no open" % (key, ipc, handlers[ipc]["file"])
+
+
+@static
+def check_frame_names_every_plate():
+    """The frame's plateItems names the registry's keys, in its order, each
+    with an id of the frame; and every object of the frame that is no plate
+    is of a type NOT_PLATE_TYPES gives a reason for: a plate the frame
+    has that the registry lacks fails, and so does one the registry has
+    that the frame lacks."""
+    roster = _roster()
+    assert [k for k, _ in roster] == _keys(), "the frame's plateItems %s, the registry %s" % ([k for k, _ in roster], _keys())
+    ids = [i for _, i, _ in _objects() if i]
+    for key, ident in roster:
+        assert ident in ids, "plateItems.%s is %s, no object of the frame" % (key, ident)
+    named = {i for _, i in roster}
+    for kind, ident, _ in _objects():
+        if kind in NOT_PLATE_TYPES:
+            continue
+        assert ident, "a %s in the frame with no id: a plate (it isn't in NOT_PLATE_TYPES), so it needs one, in plateItems and the registry" % kind
+        assert ident in named, "the frame's %s (%s) isn't in plateItems: a plate needs an entry in services/ShellPlates.qml, or its type a reason in NOT_PLATE_TYPES" % (ident, kind)
+
+
+@static
+def check_stacking_names_are_the_registrys():
+    """Every name the frame and the plates give Stacking is a stacked
+    plate's; each stacked plate takes its z from its own name once, on its
+    own item, with a Raise for its plate and for each tray, and raises
+    itself somewhere; a plate that doesn't stack does none of it."""
+    stacked, keys = _stacked(), _keys()
+    trays = {_text(e["key"]): _tray_count(e) for e in _entries()}
+    roster = dict(_roster())
+    layers, raises = {}, {}
+    for kind, ident, text in _objects():
+        for name in re.findall(r'^        z: win\.layer\("(\w+)"\)$', text, re.M):
+            assert roster.get(name) == ident, "the %s (%s) takes its z from %s, which is plateItems' %s" % (ident, kind, name, roster.get(name))
+            layers[name] = layers.get(name, 0) + 1
+        for name in re.findall(r'\bRaise \{\n\s*name: "(\w+)"', text):
+            assert roster.get(name) == ident, "the %s (%s) has a Raise for %s" % (ident, kind, name)
+            raises[name] = raises.get(name, 0) + 1
+    window = _read(WINDOW)
+    for name in re.findall(r'win\.layer\("(\w+)"\)', window):
+        assert name in stacked, "win.layer(%r): no stacked plate of that name" % name
+    told = {}
+    for top in ("modules", "services"):
+        for d, _, files in os.walk(os.path.join(REPO, top)):
+            for f in files:
+                if f.endswith(".qml"):
+                    path = os.path.join(d, f)
+                    for name in re.findall(r'\bStacking\.(?:raise|level)\("(\w+)"\)', _read(path)):
+                        assert name in stacked, "%s: Stacking is told %r, no stacked plate" % (os.path.relpath(path, REPO), name)
+                        told[name] = told.get(name, 0) + 1
+    for key in keys:
+        if key in stacked:
+            assert layers.get(key) == 1, "%s: %d `z: win.layer(%r)` in the frame, not one" % (key, layers.get(key, 0), key)
+            assert raises.get(key) == 1 + trays[key], "%s: %d Raise in the frame, for a plate and %d trays" % (key, raises.get(key, 0), trays[key])
+            assert told.get(key), "%s: nothing calls Stacking.raise(%r)" % (key, key)
+        else:
+            assert not layers.get(key) and not raises.get(key) and not told.get(key), "%s doesn't stack, and Stacking is told of it" % key
+
+
+@static
+def check_every_plate_is_in_the_mask():
+    """Each plate's plate (`hitbox`) and trays are in the frame's input
+    mask, by themselves or through their flipped twin on the tool edge:
+    a plate missing there gets no clicks."""
+    window = _read(WINDOW)
+    m = re.search(r"^    mask: Region \{\n(.*?)^    \}$", window, re.M | re.S)
+    assert m, "no input mask in the frame"
+    masked = set(re.findall(r"^\s*item: ([\w.]+)$", m.group(1), re.M))
+    twins = dict((of, ident) for ident, of in re.findall(r"Flipped \{\n\s*id: (\w+)\n\n\s*of: ([\w.]+)\n", window))
+    entries = {_text(e["key"]): e for e in _entries()}
+    for key, ident in _roster():
+        boxes = ["hitbox"] + re.findall(r"p\.(\w+)", entries[key].get("trays", ""))
+        for box in boxes:
+            part = "%s.%s" % (ident, box)
+            assert part in masked or twins.get(part) in masked, "%s: %s isn't in the frame's input mask" % (key, part)
+
+
+def _plate_lines():
+    """check_windows.py's _plate(...) lines: [(stack, open target, mirror)]."""
+    out = []
+    for args in re.findall(r"^\s*_plate\((.*)\)$", _read(WINDOWS_CHECK), re.M):
+        m = re.match(r'(?:\w+|"\w+"), "(\w+)", \("(\w+)"', args)
+        assert m, "a _plate line not read: " + args
+        mirror = re.search(r'\bmirror="([^"]+)"', args)
+        out.append((m.group(1), m.group(2), mirror.group(1) if mirror else None))
+    return out
+
+
+@static
+def check_rig_covers_every_plate():
+    """Every plate has a rig check that brings it out and puts it away: a
+    _plate line in check_windows.py, with its mirror and over its IPC
+    target, or a check of its own there (NAMED); and the tables of the
+    checks below have a row for every plate."""
+    lines = _plate_lines()
+    assert len(lines) >= 12, "only %d _plate lines read" % len(lines)
+    keys = _keys()
+    stacks = {s for s, _, _ in lines}
+    assert stacks | set(NAMED) == set(keys), "the rig's plates %s, the registry's %s" % (sorted(stacks | set(NAMED)), sorted(keys))
+    windows = _read(WINDOWS_CHECK)
+    for key, fn in NAMED.items():
+        assert "\ndef %s(rig)" % fn in windows, "%s: no %s in check_windows.py" % (key, fn)
+    entries = {_text(e["key"]): e for e in _entries()}
+    for stack, _, mirror in lines:
+        want = _text(entries[stack].get("mirror")) or None
+        assert mirror in (None, want), "a _plate line of %s watches %s; its entry's mirror is %s" % (stack, mirror, want)
+    for key, e in entries.items():
+        mirror, ipc = _text(e.get("mirror")), _text(e.get("ipc"))
+        if mirror:
+            assert any(s == key and m == mirror for s, _, m in lines), "%s: no _plate line watches its mirror %s" % (key, mirror)
+        if ipc and key in NAMED:
+            fn = windows.split("\ndef %s(rig)" % NAMED[key], 1)[1].split("\ndef ", 1)[0]
+            assert 'rig.ipc("%s", "open"' % ipc in fn, "%s: %s doesn't open it over %s" % (key, NAMED[key], ipc)
+        elif ipc:
+            assert any(s == key and t == ipc for s, t, _ in lines), "%s: no _plate line opens it over %s" % (key, ipc)
+    for name, table in TABLES.items():
+        assert list(table) == keys, "%s has rows %s, the registry %s" % (name, list(table), keys)
+
+
+def check_plates_where_the_registry_says(rig):
+    """In the shell, the frame's plateItems has every plate of the registry
+    and nothing else, its `panels` and the probe's plates() the stacked
+    ones; each mirror is off at rest; and each entry's functions answer for
+    its real item (a boolean, trays that are items), at rest and with each
+    plate out: a misspelt property in one (p => p.pined) is undefined,
+    not an error, and the plate would quietly never count."""
+    mark = rig.mark()
+    keys = rig.probe("ShellPlates.all.map(p => p.key)")
+    stacked = rig.probe("ShellPlates.stacked.map(p => p.key)")
+    assert keys == _keys(), keys
+    assert rig.probe("Object.keys(%s.plateItems)" % FRAME) == keys
+    assert rig.probe("Object.values(%s.plateItems).every(v => !!v)" % FRAME) is True, "a plate of plateItems is null"
+    assert sorted(rig.probe("Object.keys(%s.panels)" % FRAME)) == sorted(stacked)
+    assert sorted(k for k in rig.plates() if k != "current") == sorted(stacked)
+    for key, mirror in rig.probe("ShellPlates.all.filter(p => p.mirror).map(p => [p.key, p.mirror])"):
+        assert not rig.probe(mirror), "%s: its mirror %s is on at rest" % (key, mirror)
+    # (the shell's JavaScript has no flatMap)
+    answers = ("ShellPlates.all.map(p => ['wantsKeys', 'dismissable'].filter(f => p[f])"
+               ".map(f => [p.key, f, typeof p[f](%s.plateItems[p.key])])).reduce((a, b) => a.concat(b), [])" % FRAME)
+    trays = "ShellPlates.all.filter(p => p.trays).map(p => [p.key, p.trays(%s.plateItems[p.key]).every(b => !!b && b.width !== undefined)])" % FRAME
+
+    def answer(rig, key, _want):
+        _away(rig)
+        when = "at rest" if key == "rest" else "with %s out" % key
+        if key != "rest":
+            _bring(rig, key)
+        for plate, fn, kind in rig.probe(answers):
+            assert kind == "boolean", "%s: its %s gives %s (%s)" % (plate, fn, kind, when)
+        for plate, ok in rig.probe(trays):
+            assert ok, "%s: a tray that isn't an item (%s)" % (plate, when)
+
+    try:
+        answer(rig, "rest", None)
+        _each(rig, OPEN, answer)
+    finally:
+        _away(rig)
+    _errors(rig, mark)
+
+
+# ---- what the frame does with each plate, pinned ------------------------
 
 
 def item(key):

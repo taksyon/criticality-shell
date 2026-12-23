@@ -385,6 +385,26 @@ PanelWindow {
         enabled: KeepAwake.active
     }
 
+    // The frame's plates by their key in services/ShellPlates.qml: the
+    // same keys, in its order (tools/rig/checks/check_plates.py holds the
+    // two together). The one place here that names every plate.
+    readonly property var plateItems: ({
+            popouts: popouts,
+            dashboard: dash,
+            launcher: launcher,
+            controls: controls,
+            apps: apps,
+            emoji: emoji,
+            log: log,
+            tools: tools,
+            calc: calc,
+            chrono: chrono,
+            bench: bench,
+            assistant: assistant,
+            bay: bay,
+            levels: osd
+        })
+
     // The panels that stack (Stacking), by name, each with its plate
     // (`hitbox`) and `isOpen`.
     readonly property var panels: ({
