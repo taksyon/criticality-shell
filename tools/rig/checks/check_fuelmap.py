@@ -5,6 +5,8 @@ as the workspace will look when it gets there."""
 
 import time
 
+from rig import on_rig
+
 # a rig of this file's own, with the zoom slowed so a picture can be taken
 # half way, and a wallpaper of a colour nothing else on the screen has
 RIG = {
@@ -112,6 +114,35 @@ def check_wallpaper_image_is_there_at_once(rig):
         rig.shot("there")
         assert took is not None, "no wallpaper behind the cards three seconds in"
         assert took <= 0.8, "the wallpaper came %.2f s after the map was asked for" % took
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("fuelmap", "close")
+        rig.wait_probe("FuelMap.open", False, 10)
+        rig.probe("Wallpapers.setColour('#ff00ff')")
+
+
+@on_rig(scale=1.6)
+def check_wallpaper_held_at_the_screen_scale(rig):
+    """At a fractional scale (1.6, as the laptop's screen) the map's
+    wallpaper comes out of the image cache as it opens: the copy held
+    decoded is asked for at the very size the map asks for (the same
+    request in a window of the same screen), so the map logs "the
+    wallpaper there at once", not "decoding"."""
+    import os
+    path = os.path.join(rig.dir, "wall.png")
+    _png(path, 4000, 2500, (255, 0, 255))
+    rig.probe("Wallpapers.setColour('')")
+    rig.probe("Wallpapers.set(%r)" % path)
+    try:
+        rig.wait_probe("Wallpapers.current", path, 5)
+        rig.wait_probe("FuelMap.wallpaperHeld", True, 20)
+        rig.settle(0.5)
+        mark = rig.mark()
+        before = len(rig.log_file().splitlines())
+        rig.ipc("fuelmap", "open")
+        rig.wait_probe("FuelMap.open", True, 5)
+        said = rig.wait_for(lambda: [l for l in rig.log_file().splitlines()[before:] if "the wallpaper " in l], 5, what="the map's word on its wallpaper")
+        assert "the wallpaper there at once" in said[0], said
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("fuelmap", "close")

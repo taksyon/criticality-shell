@@ -257,27 +257,22 @@ Singleton {
         }
     }
 
-    // The wallpaper as the map draws it behind the cards, decoded ahead
-    // and held, one per screen at that screen's size: the map's own image
-    // (the same file at the same size) then comes out of the image cache
-    // on its first frame instead of being decoded as it opens.
+    // The wallpaper as the map draws it behind the cards ("" for none: a
+    // colour, the live core, the map off). The wallpaper's own window on
+    // each screen holds it decoded at the size the map asks for
+    // (modules/background/Wallpaper.qml): the same request in a window of
+    // the same screen and scale, so the map's image comes out of the image
+    // cache on its first frame instead of being decoded as it opens. Held
+    // outside any window it missed: the size asked for is scaled by the
+    // window's scale.
     readonly property string wallpaperSource: enabled && !Config.wallpaper.live && !Wallpapers.solid && Wallpapers.current !== "" ? "file://" + Wallpapers.current : ""
-    readonly property bool wallpaperHeld: wallpaperSource !== "" && held.instances.length > 0 && held.instances.every(i => i.status === Image.Ready)
+    // the screens whose window holds it: {screen name: source}
+    property var held: ({})
+    readonly property bool wallpaperHeld: wallpaperSource !== "" && Quickshell.screens.every(s => held[s.name] === wallpaperSource)
 
-    Variants {
-        id: held
-
-        model: root.wallpaperSource !== "" ? Quickshell.screens : []
-
-        Image {
-            required property var modelData
-
-            visible: false
-            source: root.wallpaperSource
-            asynchronous: true
-            cache: true
-            sourceSize.width: modelData.width
-            sourceSize.height: modelData.height
-        }
+    function hold(screen: string, source: string): void {
+        const h = Object.assign({}, held);
+        h[screen] = source;
+        held = h;
     }
 }

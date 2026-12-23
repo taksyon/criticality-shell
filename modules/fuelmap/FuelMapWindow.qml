@@ -590,13 +590,19 @@ PanelWindow {
 
             Image {
                 anchors.fill: parent
-                visible: !Config.wallpaper.live && !Wallpapers.solid && Wallpapers.current !== ""
-                source: visible ? "file://" + Wallpapers.current : ""
+                visible: FuelMap.wallpaperSource !== ""
+                source: FuelMap.wallpaperSource
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 smooth: true
-                sourceSize.width: root.width
-                sourceSize.height: root.height
+                sourceSize.width: root.screen.width
+                sourceSize.height: root.screen.height
+                // (held decoded by the wallpaper's own window on this screen:
+                // there at once, or the hold missed. The screen's size, not
+                // the window's: the window is 100 x 100 until it is laid
+                // out, and a picture asked for at that size is decoded anew.)
+                Component.onCompleted: if (source != "")
+                    Logger.info("fuelmap", (status === Image.Ready ? "the wallpaper there at once" : "the wallpaper decoding"))
             }
         }
         Rectangle {
@@ -811,13 +817,13 @@ PanelWindow {
 
                                 Image {
                                     anchors.fill: parent
-                                    visible: !Config.wallpaper.live && !Wallpapers.solid && Wallpapers.current !== ""
-                                    source: visible ? "file://" + Wallpapers.current : ""
+                                    visible: FuelMap.wallpaperSource !== ""
+                                    source: FuelMap.wallpaperSource
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     smooth: true
-                                    sourceSize.width: root.width
-                                    sourceSize.height: root.height
+                                    sourceSize.width: root.screen.width
+                                    sourceSize.height: root.screen.height
                                 }
                             }
                         }
@@ -856,6 +862,13 @@ PanelWindow {
 
                                     anchors.fill: parent
                                     active: slot.seen || slot.current
+                                    // A window's picture is drawn without
+                                    // blending: a see-through one (a terminal)
+                                    // put its own see-through pixels in the
+                                    // map, a hole to the real screen behind.
+                                    // Drawn into a layer of its own first, it
+                                    // is laid over the wallpaper as it should be.
+                                    layer.enabled: win.hasShot
 
                                     sourceComponent: ScreencopyView {
                                         captureSource: win.toplevel?.wayland ?? null

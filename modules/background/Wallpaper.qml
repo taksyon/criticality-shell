@@ -36,6 +36,24 @@ Variants {
             right: true
         }
 
+        // the fuel map's wallpaper, held decoded at the size the map asks for
+        // (services/FuelMap.qml): drawn nowhere. Asked for just as the map
+        // asks (the fill mode is part of the image cache's key: a crop is
+        // decoded otherwise).
+        Image {
+            readonly property bool ready: status === Image.Ready
+
+            visible: false
+            source: FuelMap.wallpaperSource
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+            sourceSize.width: win.modelData.width
+            sourceSize.height: win.modelData.height
+            onReadyChanged: FuelMap.hold(win.modelData.name, ready ? String(source) : "")
+            onSourceChanged: FuelMap.hold(win.modelData.name, ready ? String(source) : "")
+        }
+
         // what to show: an image's URL, a colour ("#rrggbb" or "scheme"),
         // or "" for nothing
         readonly property string source: Wallpapers.solid ? Wallpapers.colour : Wallpapers.current ? "file://" + Wallpapers.current : ""
@@ -66,52 +84,6 @@ Variants {
         }
         onSourceChanged: show()
         Component.onCompleted: show()
-
-        // An image, or a flat colour: the same plate, so one fades into
-        // the other as two images do.
-        component Plate: Rectangle {
-            id: plate
-
-            // win.source, as this plate holds it
-            property string key: ""
-            readonly property bool solid: key !== "" && !key.startsWith("file://")
-            readonly property bool loaded: image.status === Image.Ready
-
-            signal ready
-
-            anchors.fill: parent
-            // "scheme" follows the scheme as it changes
-            color: !solid ? "transparent" : key === "scheme" ? Colours.background : key
-            onReady: {
-                if (plate === win.front || plate.key !== win.source)
-                    return;
-                // under the colour being tried on there is nothing to see
-                // of a fade: be there when that lifts
-                if (trial.opacity >= 1) {
-                    plate.opacity = 1;
-                    win.land(plate);
-                    return;
-                }
-                fade.target = plate;
-                fade.start();
-            }
-
-            Image {
-                id: image
-
-                anchors.fill: parent
-                source: plate.solid ? "" : plate.key
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: false
-                smooth: true
-                // decoded at the screen's size, not the photo's
-                sourceSize.width: win.width * (win.screen?.devicePixelRatio ?? 1)
-                sourceSize.height: win.height * (win.screen?.devicePixelRatio ?? 1)
-                onStatusChanged: if (status === Image.Ready)
-                    plate.ready()
-            }
-        }
 
         Plate {
             id: a
@@ -169,6 +141,52 @@ Variants {
                     easing.type: Easing.OutCubic
                 }
             }
+        }
+    }
+
+    // An image, or a flat colour: the same plate, so one fades into
+    // the other as two images do.
+    component Plate: Rectangle {
+        id: plate
+
+        // win.source, as this plate holds it
+        property string key: ""
+        readonly property bool solid: key !== "" && !key.startsWith("file://")
+        readonly property bool loaded: image.status === Image.Ready
+
+        signal ready
+
+        anchors.fill: parent
+        // "scheme" follows the scheme as it changes
+        color: !solid ? "transparent" : key === "scheme" ? Colours.background : key
+        onReady: {
+            if (plate === win.front || plate.key !== win.source)
+                return;
+            // under the colour being tried on there is nothing to see
+            // of a fade: be there when that lifts
+            if (trial.opacity >= 1) {
+                plate.opacity = 1;
+                win.land(plate);
+                return;
+            }
+            fade.target = plate;
+            fade.start();
+        }
+
+        Image {
+            id: image
+
+            anchors.fill: parent
+            source: plate.solid ? "" : plate.key
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+            smooth: true
+            // decoded at the screen's size, not the photo's
+            sourceSize.width: win.width * (win.screen?.devicePixelRatio ?? 1)
+            sourceSize.height: win.height * (win.screen?.devicePixelRatio ?? 1)
+            onStatusChanged: if (status === Image.Ready)
+                plate.ready()
         }
     }
 }
