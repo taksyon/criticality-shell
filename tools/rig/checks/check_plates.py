@@ -16,6 +16,7 @@ plate does fails here."""
 
 import contextlib
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -114,7 +115,29 @@ FULLSCREEN = {
     "levels": "stays",
 }
 
-TABLES = {"OPEN": OPEN, "KEYS": KEYS, "CLICK": CLICK, "FULLSCREEN": FULLSCREEN}
+# How each plate is locked once it is out (a probe of its item), None for
+# one that can't be. Locked, a plate stays out through the close-window
+# key (which says "none" with only it out, and with another out puts that
+# one away and takes the locked one's keys) and a click elsewhere (which
+# also takes its keys), but not a window going fullscreen.
+LOCKED = {
+    "popouts": ".setLocked(true)",
+    "dashboard": ".setLocked(true)",
+    "launcher": ".locked = true",
+    "controls": None,
+    "apps": ".locked = true",
+    "emoji": None,
+    "log": None,
+    "tools": None,
+    "calc": ".locked = true",
+    "chrono": ".locked = true",
+    "bench": None,
+    "assistant": ".locked = true",
+    "bay": None,
+    "levels": None,
+}
+
+TABLES = {"OPEN": OPEN, "KEYS": KEYS, "CLICK": CLICK, "FULLSCREEN": FULLSCREEN, "LOCKED": LOCKED}
 
 
 # ---- the registry, the frame and the rig, held together ---------------
@@ -125,7 +148,9 @@ WINDOW = os.path.join(REPO, "modules", "drawers", "ContentWindow.qml")
 WINDOWS_CHECK = os.path.join(REPO, "tools", "rig", "checks", "check_windows.py")
 
 # The frame's own top-level objects that are no plate, by type, and why.
-# Any other type there is a plate, and must be in plateItems.
+# Only types of the shell's own that are never a plate go here, not a
+# generic one (Item, Loader, Rectangle...), which a new plate could well
+# be: those are in NOT_PLATE_OBJECTS one by one.
 NOT_PLATE_TYPES = {
     "Behavior": "an animation of the window's own",
     "HyprlandFocusGrab": "the grab that makes a click elsewhere",
@@ -134,13 +159,23 @@ NOT_PLATE_TYPES = {
     "Frame": "the frame itself, under every plate",
     "EdgeWake": "a strip of an edge that wakes its slots",
     "SpecialSign": "the special workspace's sign, under the plates",
-    "Item": "the bar's area, the tool edge's flipped twins, the carried bar's cover and landing strips",
     "TouchSwipe": "a touch zone",
     "CornerZone": "the touch zones of a corner",
     "ToastStack": "the toasts, over every plate, which nothing puts away",
     "Popups": "the notification cards, over every plate",
-    "Loader": "the carried bar",
     "Shortcut": "the bar panels' Escape, a local job of theirs",
+}
+
+# The frame's top-level objects of any other type that are no plate, one
+# by one: (type, its id, or for one with none a line of its own), and
+# why. Each must be found in the frame exactly once; any other object
+# there is a plate, and must be in plateItems.
+NOT_PLATE_OBJECTS = {
+    ("Item", "barArea"): "the bar's area",
+    ("Item", "Flipped {"): "the tool edge's flipped twins of the plates' parts, for the input mask",
+    ("Item", "visible: win.barLifted"): "the carried bar's cover",
+    ("Item", "barLanding"): "the carried bar's landing strips",
+    ("Loader", "barGhost"): "the carried bar",
 }
 
 # Plates with no _plate line in check_windows.py: the check of their own
@@ -249,24 +284,41 @@ def check_registry_holds_together():
             assert "open" in handlers[ipc]["functions"], "%s: the IPC target %s (%s) has no open" % (key, ipc, handlers[ipc]["file"])
 
 
+def _not_plate(kind, ident, text):
+    """The NOT_PLATE_OBJECTS row the object is, or None."""
+    for row in NOT_PLATE_OBJECTS:
+        if row[0] == kind and (row[1] == ident if ident else re.search(r"^        %s$" % re.escape(row[1]), text, re.M)):
+            return row
+    return None
+
+
 @static
 def check_frame_names_every_plate():
     """The frame's plateItems names the registry's keys, in its order, each
     with an id of the frame; and every object of the frame that is no plate
-    is of a type NOT_PLATE_TYPES gives a reason for: a plate the frame
-    has that the registry lacks fails, and so does one the registry has
-    that the frame lacks."""
+    is of a type NOT_PLATE_TYPES gives a reason for, or one of
+    NOT_PLATE_OBJECTS (each found once): a plate the frame has that the
+    registry lacks fails, and so does one the registry has that the frame
+    lacks."""
     roster = _roster()
     assert [k for k, _ in roster] == _keys(), "the frame's plateItems %s, the registry %s" % ([k for k, _ in roster], _keys())
     ids = [i for _, i, _ in _objects() if i]
     for key, ident in roster:
         assert ident in ids, "plateItems.%s is %s, no object of the frame" % (key, ident)
     named = {i for _, i in roster}
-    for kind, ident, _ in _objects():
+    found = {}
+    for kind, ident, text in _objects():
         if kind in NOT_PLATE_TYPES:
             continue
-        assert ident, "a %s in the frame with no id: a plate (it isn't in NOT_PLATE_TYPES), so it needs one, in plateItems and the registry" % kind
-        assert ident in named, "the frame's %s (%s) isn't in plateItems: a plate needs an entry in services/ShellPlates.qml, or its type a reason in NOT_PLATE_TYPES" % (ident, kind)
+        row = _not_plate(kind, ident, text)
+        if row:
+            found[row] = found.get(row, 0) + 1
+            assert ident not in named, "the frame's %s (%s) is in plateItems and in NOT_PLATE_OBJECTS" % (ident, kind)
+            continue
+        assert ident, "a %s in the frame with no id: a plate (it isn't in NOT_PLATE_TYPES or NOT_PLATE_OBJECTS), so it needs one, in plateItems and the registry" % kind
+        assert ident in named, "the frame's %s (%s) isn't in plateItems: a plate needs an entry in services/ShellPlates.qml, or it a reason in NOT_PLATE_OBJECTS" % (ident, kind)
+    for row in NOT_PLATE_OBJECTS:
+        assert found.get(row) == 1, "NOT_PLATE_OBJECTS %s is found %d times in the frame, not once" % (row, found.get(row, 0))
 
 
 @static
@@ -323,6 +375,29 @@ def check_every_plate_is_in_the_mask():
         for box in boxes:
             part = "%s.%s" % (ident, box)
             assert part in masked or twins.get(part) in masked, "%s: %s isn't in the frame's input mask" % (key, part)
+
+
+def _reads():
+    """What each entry's functions read of the plate: {key: [p.name]}."""
+    out = {}
+    for e in _entries():
+        text = " ".join(v for v in e.values() if v.startswith("p => "))
+        out[_text(e["key"])] = sorted(set(re.findall(r"\bp\.(\w+)", text)))
+    return out
+
+
+@static
+def check_registry_reads_what_it_should():
+    """Each plate that has a lock (LOCKED) is left out of what the
+    close-window key counts when it is locked (`!p.locked` in its
+    dismissable, 4e0b458), and no other plate's entry reads a lock."""
+    entries = {_text(e["key"]): e for e in _entries()}
+    for key, lock in LOCKED.items():
+        e = entries[key]
+        if lock is None:
+            assert "p.locked" not in " ".join(e.values()), "%s reads p.locked but LOCKED says it has no lock" % key
+            continue
+        assert "!p.locked" in e.get("dismissable", ""), "%s has a lock, and its dismissable doesn't leave it out when locked: %s" % (key, e.get("dismissable"))
 
 
 def _plate_lines():
@@ -384,6 +459,12 @@ def check_plates_where_the_registry_says(rig):
     assert sorted(k for k in rig.plates() if k != "current") == sorted(stacked)
     for key, mirror in rig.probe("ShellPlates.all.filter(p => p.mirror).map(p => [p.key, p.mirror])"):
         assert not rig.probe(mirror), "%s: its mirror %s is on at rest" % (key, mirror)
+    # every property and function an entry's functions read of the plate
+    # is the item's: `!p.lockd` would still answer a boolean
+    reads = json.dumps(_reads())
+    missing = rig.probe("Object.entries(%s).map(([k, ns]) => ns.filter(n => %s.plateItems[k][n] === undefined).map(n => k + '.' + n))"
+                        ".reduce((a, b) => a.concat(b), [])" % (reads, FRAME))
+    assert missing == [], "the registry reads what the plates don't have: %s" % missing
     # (the shell's JavaScript has no flatMap)
     answers = ("ShellPlates.all.map(p => ['wantsKeys', 'dismissable'].filter(f => p[f])"
                ".map(f => [p.key, f, typeof p[f](%s.plateItems[p.key])])).reduce((a, b) => a.concat(b), [])" % FRAME)
@@ -424,8 +505,8 @@ def out(key):
 
 def _away(rig):
     """Every plate put away, locked or not."""
-    for call in (("bar", "close"), ("dashboard", "close"), ("launcher", "close"), ("calc", "close"), ("timer", "close"),
-                 ("assistant", "close"), ("bay", "close")):
+    for call in (("bar", "close"), ("dashboard", "close"), ("launcher", "close"), ("apps", "close"), ("calc", "close"),
+                 ("timer", "close"), ("assistant", "close"), ("bay", "close")):
         rig.ipc(*call)
     rig.probe(item("levels") + ".hide()")
     rig.wait_for(lambda: rig.ipc("panels", "dismiss") == "none", 10, what="nothing left out")
@@ -497,10 +578,56 @@ def check_each_plate_takes_the_keys(rig):
     _errors(rig, mark)
 
 
+def _lock(rig, key):
+    """Lock the plate, which is out, as LOCKED says."""
+    rig.probe(item(key) + LOCKED[key])
+    rig.wait_probe(item(key) + ".locked", True, 5)
+
+
+def _locked(rig, fn):
+    """fn(rig, key) for each plate that can be locked."""
+    for key, lock in LOCKED.items():
+        if lock is not None:
+            fn(rig, key)
+
+
+def check_locked_plates_stay_out(rig):
+    """The close-window key (`panels dismiss`) leaves each locked plate
+    out: with only it out it says "none" (and the key goes on to close the
+    window, 4e0b458); with the event log out too it puts the log away and
+    leaves the locked plate, which gives up the keyboard; the next says
+    "none" again."""
+    mark = rig.mark()
+
+    def one(rig, key):
+        _away(rig)
+        _bring(rig, key)
+        _lock(rig, key)
+        said = rig.ipc("panels", "dismiss")
+        assert said == "none", "only a locked %s out: panels dismiss said %s" % (key, said)
+        rig.settle(0.4)
+        assert rig.probe(out(key)) is True, "panels dismiss put the locked %s away" % key
+        rig.ipc("notifs", "open")
+        rig.wait_probe(out("log"), True, 5)
+        assert rig.probe(out(key)) is True, "the event log put the locked %s away" % key
+        said = rig.ipc("panels", "dismiss")
+        assert said == "closed", "a locked %s and the event log out: panels dismiss said %s" % (key, said)
+        rig.wait_probe(out("log"), False, 5)
+        rig.wait_probe(FRAME + ".wantsKeyboard", False, 5)
+        assert rig.probe(out(key)) is True, "the locked %s went with the event log" % key
+        assert rig.ipc("panels", "dismiss") == "none", "a locked %s counted as out after the log went" % key
+
+    try:
+        _locked(rig, one)
+    finally:
+        _away(rig)
+    _errors(rig, mark)
+
+
 def check_click_elsewhere_puts_plates_away(rig):
     """A click elsewhere (the focus grab cleared) puts each plate away that
     the table says, leaves the gauges and lets the bench go of the keys;
-    a locked calculator only gives up the keyboard."""
+    each locked plate stays out and only gives up the keyboard."""
     mark = rig.mark()
     assert rig.probe("!!" + GRAB) is True, "no focus grab among the frame's children"
 
@@ -521,15 +648,18 @@ def check_click_elsewhere_puts_plates_away(rig):
             assert rig.probe(out(key)) is True, "a click elsewhere put %s away" % key
             rig.probe(item(key) + ".hide()")
 
+    def locked(rig, key):
+        _away(rig)
+        _bring(rig, key)
+        _lock(rig, key)
+        rig.probe(GRAB + ".cleared()")
+        rig.wait_probe(FRAME + ".wantsKeyboard", False, 5)
+        rig.settle(0.4)
+        assert rig.probe(out(key)) is True, "a click elsewhere put the locked %s away" % key
+
     try:
         _each(rig, CLICK, one)
-        # locked, the calculator stays out and lets go of the keys
-        _away(rig)
-        _bring(rig, "calc")
-        rig.probe(item("calc") + ".locked = true")
-        rig.probe(GRAB + ".cleared()")
-        rig.wait_probe(item("calc") + ".engaged", False, 5)
-        assert rig.probe(out("calc")) is True, "a click elsewhere put the locked calculator away"
+        _locked(rig, locked)
     finally:
         _away(rig)
     _errors(rig, mark)
@@ -543,14 +673,15 @@ def _go(rig, ws):
 
 def check_fullscreen_puts_plates_away(rig):
     """A window going fullscreen on the screen puts each plate away that
-    the table says (a locked calculator too) and leaves the gauges."""
+    the table says, locked too where it can be (LOCKED), and leaves the
+    gauges."""
     mark = rig.mark()
 
     def one(rig, key, want):
         _away(rig)
         _bring(rig, key)
-        if key == "calc":
-            rig.probe(item(key) + ".locked = true")
+        if LOCKED[key] is not None:
+            _lock(rig, key)
         rig.ctl("fullscreen", 1)
         try:
             rig.wait_probe(FRAME + ".fullscreen", True, 5)
