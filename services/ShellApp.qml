@@ -40,6 +40,11 @@ QtObject {
     // its window, a type by its module and name
     // ("qs.modules.files.FilesWindow"): made while isOpen
     property string window: ""
+    // its window's title: also how Hyprland and the rig find it, so one
+    // app's only and never changed while it runs
+    property string title: ""
+    // how it closes when that is more than its flag set false (a function)
+    property var closes: null
     // an IPC target of its own: toggle, open and close
     property string ipc: ""
     // its launcher command (":" and it), and what the launcher says of it
@@ -58,7 +63,9 @@ QtObject {
     }
 
     function close(): void {
-        if (holder && flag)
+        if (closes)
+            closes();
+        else if (holder && flag)
             holder[flag] = false;
     }
 

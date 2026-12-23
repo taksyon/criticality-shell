@@ -19,6 +19,18 @@ import qs.config
 Singleton {
     id: root
 
+    // the shell itself is going: a window that shuts now was not shut by
+    // you (components/AppWindow.qml)
+    property bool leaving: false
+
+    Connections {
+        target: Qt.application
+
+        function onAboutToQuit(): void {
+            root.leaving = true;
+        }
+    }
+
     // every app, in the order they stand on the rack
     readonly property list<ShellApp> all: [
         ShellApp {
@@ -32,6 +44,7 @@ Singleton {
             flag: "windowOpen"
             opens: () => Files.show("")
             window: "qs.modules.files.FilesWindow"
+            title: "Fuel handling"
             command: "files"
             detail: "Fuel handling: the shell's file manager"
         },
@@ -48,6 +61,7 @@ Singleton {
             isOpen: Procedures.windowOpen && Config.editor.enabled
             opens: () => Procedures.show("")
             window: "qs.modules.editor.EditorWindow"
+            title: "Procedures"
             command: "edit"
             detail: "Procedures: the text editor"
         },
@@ -64,6 +78,7 @@ Singleton {
             isOpen: Assistant.windowOpen && Config.assistant.enabled
             opens: () => Assistant.summonWindow(false, Assistant.wanted)
             window: "qs.modules.assistant.AssistantWindow"
+            title: Assistant.windowTitle
             command: "assistant"
             detail: "Assistant: Claude in a window of its own"
         },
@@ -89,6 +104,7 @@ Singleton {
             flag: "settingsOpen"
             opens: () => ShellState.summonSettings(false)
             window: "qs.modules.settings.SettingsWindow"
+            title: ShellState.settingsTitle
             command: "settings"
             commandIcon: "tune"
             detail: "Settings: every key of shell.json"
@@ -103,6 +119,7 @@ Singleton {
             holder: ShellState
             flag: "grapherOpen"
             window: "qs.modules.grapher.Grapher"
+            title: "Graphing calculator"
             ipc: "grapher"
         },
         ShellApp {
@@ -160,6 +177,7 @@ Singleton {
             flag: "windowOpen"
             opens: () => ShiftLog.show("")
             window: "qs.modules.shiftlog.ShiftLogWindow"
+            title: "Shift Log"
         },
         ShellApp {
             key: "notifs"
@@ -181,6 +199,7 @@ Singleton {
             holder: ShellState
             flag: "alarmHistoryOpen"
             window: "qs.modules.annunciator.AlarmHistory"
+            title: "Alarm history"
             ipc: "alarm-history"
             command: "alarms"
             commandIcon: "history"
@@ -196,6 +215,7 @@ Singleton {
             holder: Processes
             flag: "windowOpen"
             window: "qs.modules.processes.ProcessesWindow"
+            title: "Processes"
         },
         ShellApp {
             key: "netmon"
@@ -207,6 +227,7 @@ Singleton {
             holder: NetMon
             flag: "windowOpen"
             window: "qs.modules.netmon.NetMonWindow"
+            title: "Effluent monitor"
         },
         ShellApp {
             key: "units"
@@ -219,6 +240,7 @@ Singleton {
             flag: "windowOpen"
             opens: () => Units.show("", null)
             window: "qs.modules.units.UnitsWindow"
+            title: "Units"
         },
         ShellApp {
             key: "storage"
@@ -231,6 +253,7 @@ Singleton {
             flag: "open"
             opens: () => Storage.show("")
             window: "qs.modules.storage.StorageWindow"
+            title: "Spent fuel pool"
         },
         ShellApp {
             key: "displays"
@@ -242,6 +265,7 @@ Singleton {
             holder: ShellState
             flag: "displaysWindowOpen"
             window: "qs.modules.displays.DisplaysWindow"
+            title: "Displays"
             command: "displays"
             detail: "Displays: arrangement, resolution, scale, rotation, mirroring"
         },
@@ -255,6 +279,7 @@ Singleton {
             holder: ShellState
             flag: "networkWindowOpen"
             window: "qs.modules.radios.NetworkWindow"
+            title: "Network settings"
             ipc: "network-window"
             command: "network"
             commandIcon: "lan"
@@ -270,6 +295,7 @@ Singleton {
             holder: ShellState
             flag: "bluetoothWindowOpen"
             window: "qs.modules.radios.BluetoothWindow"
+            title: "Bluetooth settings"
             ipc: "bluetooth-window"
             command: "bluetooth"
             detail: "Bluetooth settings: adapters and every known device"
@@ -285,6 +311,7 @@ Singleton {
             holder: ShellState
             flag: "plantRoomOpen"
             window: "qs.modules.plantroom.PlantRoom"
+            title: "Plant room"
             ipc: "plant-room"
             command: "plant"
             detail: "Plant room: generations, flake inputs, the store's waste"

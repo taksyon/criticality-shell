@@ -25,7 +25,7 @@ import os
 import re
 import time
 
-from rig import KnownBug, RigError, Skip, known_bug, tool
+from rig import KnownBug, RigError, Skip, known_bug, on_rig, tool
 
 # the default rig, but one of this file's own (`group`): with -j it runs
 # beside the other files. A check here takes a few seconds, the slow ones
@@ -487,6 +487,51 @@ def check_window_qr(rig):
         rig.ipc("instruments", "close")
         rig.ipc("toast", "clear")
     _errors(rig, mark, BUG_PANEL_LOOP)
+
+
+# sway tiles a new window over the whole screen; floated, it keeps the
+# size it asks for
+_FLOATED = ("Spent fuel pool", "Fuel handling", "Checksum")
+
+
+@on_rig(sway_config=['for_window [title="^%s$"] floating enable, border none' % t for t in _FLOATED])
+def check_window_opens_at_its_size(rig):
+    """A window opens at the size it asks for: settings.size of the
+    screen's area in the screen's shape (the storage window), the file
+    manager never under three quarters of its width and seven tenths of
+    its height, a tool rack's window at a size of its own; none under its
+    smallest."""
+    _empty(rig)
+    size, t, s = rig.probe("[Config.settings.size, Tokens.t(1000) / 1000, Tokens.s(1000) / 1000]")
+    screen = rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]")
+    share = max(0.1, min(0.9, size)) ** 0.5
+    # (as Math.round does it: a half goes up)
+    rnd = lambda v: int(v + 0.5)
+    want = {
+        "Spent fuel pool": (max(rnd(860 * t), rnd(screen[0] * share)), max(rnd(540 * t), rnd(screen[1] * share))),
+        "Fuel handling": (max(rnd(560 * t), rnd(screen[0] * max(0.75, share))), max(rnd(480 * t), rnd(screen[1] * max(0.7, share)))),
+        "Checksum": (rnd(640 * s), rnd(620 * s)),
+    }
+    calls = {
+        "Spent fuel pool": (("storage", "open", ""), ("storage", "close")),
+        "Fuel handling": (("files", "open", ""), ("files", "close")),
+        "Checksum": (("instruments", "hash"), ("instruments", "close")),
+    }
+    mark = rig.mark()
+    for title in _FLOATED:
+        open_, close = calls[title]
+        try:
+            rig.ipc(*open_)
+            win = _one_window(rig, title, None)
+            assert win["floating"], win
+            got = rig.wait_for(lambda: [tuple(w["rect"][2:]) for w in _titled(rig, title) if abs(w["rect"][2] - want[title][0]) <= 1 and abs(w["rect"][3] - want[title][1]) <= 1], 5,
+                               what='"%s" to be %dx%d (it is %r)' % (title, want[title][0], want[title][1], [w["rect"] for w in _titled(rig, title)]))
+            assert got, got
+        finally:
+            rig.ipc(*close)
+        _no_window(rig, title, None)
+    lines = [line for line in rig.log_errors(since=mark) if not re.search(BUG_PANEL_LOOP[0], line)]
+    assert not lines, lines
 
 
 # ---- the frame's plates ------------------------------------------------

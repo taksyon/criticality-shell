@@ -84,6 +84,33 @@ def check_registry_holds_together():
 
 
 @static
+def check_windows_have_titles():
+    """Every app whose window is a window of its own (a FloatingWindow, or
+    the frame of them, components/AppWindow.qml) says its title in the
+    registry, and no two say the same; the layer surfaces (the mimic
+    panel, the cheatsheet) have none."""
+    plain = []
+    for a in _entries():
+        key = _text(a["key"])
+        window = _text(a.get("window"))
+        if not window:
+            assert "title" not in a, "%s: a title and no window" % key
+            continue
+        module, _, type_name = window.rpartition(".")
+        with open(os.path.join(REPO, *module.split(".")[1:], type_name + ".qml")) as f:
+            root = re.search(r"^(\w+) \{$", f.read(), re.M).group(1)
+        if root in ("FloatingWindow", "AppWindow"):
+            assert a.get("title"), "%s: its window (%s) has no title in the registry" % (key, window)
+            if _text(a["title"]) is not None:
+                assert _text(a["title"]), "%s: an empty title" % key
+                plain.append(_text(a["title"]))
+        else:
+            assert "title" not in a, "%s: a title, and its window is a %s" % (key, root)
+    assert len(plain) >= 13, plain
+    assert len(set(plain)) == len(plain), "a title said twice: %s" % sorted(plain)
+
+
+@static
 def check_shortcuts_agree_with_the_lua():
     """Every global shortcut of the shell has its name in
     hypr/criticality.lua's M.keys, and every name there is a shortcut
