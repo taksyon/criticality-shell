@@ -4,10 +4,11 @@ orders with a description that can be changed and scrapped while they
 hang, the launcher's search of them, and the day's notes in the calendar."""
 
 import json
+import os
 import subprocess
 import time
 
-from rig import RigError, Skip, tool
+from rig import RigError, Skip, on_rig, tool
 
 RIG = {"group": "shiftlog", "timeout": 180}
 
@@ -552,3 +553,212 @@ def check_order_id_copied(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _shut(rig)
+
+
+# ---- a card's layout ---------------------------------------------------------
+
+# the window floated at the size it asks for, as on Hyprland (a tiled one
+# would take the whole screen and hide what a narrower window wraps)
+FLOAT = {"sway_config": ['for_window [title="^Shift Log$"] floating enable, border none', "floating_maximum_size -1 x -1"]}
+PRIOS = ["low", "normal", "high", "urgent"]
+LONG = {"title": "Replace the coolant pump bearing on loop two before the next shift change",
+        "description": "The bearing is gone; it squeals above 40 percent load. Order a new one from stores and keep the old one for the vendor.",
+        "priority": "high", "estimate": "2 h"}
+CLEARED = {"title": "Paint the railing", "description": "the blue one", "priority": "low", "open": False, "closed": 1797900500000}
+
+# where the items of a card are, by objectName, in the window: [x, y, w, h]
+# (null for one not on show)
+BOXES_JS = r"""(function(pane, names, cardName) {
+    const box = i => {
+        if (!i || !i.visible)
+            return null;
+        const p = i.mapToItem(null, 0, 0);
+        return [Math.round(p.x), Math.round(p.y), Math.round(i.width), Math.round(i.height)];
+    };
+    const top = cardName ? root.find(pane, 'objectName', cardName) : pane;
+    const out = {card: box(top)};
+    for (const n of names)
+        out[n] = box(root.find(top, 'objectName', n));
+    return out;
+})(%s, %s, %s)"""
+
+# lit under the pointer: a button's `hovered`, or a MouseArea in it that
+# has the pointer
+LIT_JS = r"""(function(i) {
+    if (!i)
+        return null;
+    if (i.hovered === true)
+        return true;
+    const walk = x => {
+        if (x.containsMouse === true)
+            return true;
+        for (const c of x.children || [])
+            if (walk(c))
+                return true;
+        return false;
+    };
+    return walk(i);
+})(root.find(root.find(%s, 'objectName', %s), 'objectName', %s))"""
+
+VIEW_TEXT = ["cardStatus", "cardHeading", "cardSays"]
+VIEW_KEYS = ["cardTag", "cardShot", "cardEdit", "cardScrap"]
+EDIT_FIELDS = ["cardTitle", "cardDescriptionBox", "cardEstimateField"]
+EDIT_KEYS = ["cardSave", "cardCancel"]
+
+
+def _boxes(rig, names, card=None):
+    return rig.probe(BOXES_JS % (PANE, json.dumps(names), json.dumps(card)))
+
+
+def _bottom(b):
+    return b[1] + b[3]
+
+
+def _one_line(got, names, what):
+    """The items all on one line: the same middle, one after another
+    left to right without overlapping, inside the card."""
+    boxes = [got[n] for n in names]
+    assert all(boxes), "%s: not all on show: %s" % (what, got)
+    mids = [b[1] + b[3] / 2 for b in boxes]
+    assert max(mids) - min(mids) <= 1.5, "%s not on one line: %s" % (what, dict(zip(names, boxes)))
+    for a, b in zip(boxes, boxes[1:]):
+        assert a[0] + a[2] <= b[0], "%s overlap: %s" % (what, dict(zip(names, boxes)))
+    card = got.get("card")
+    if card:
+        assert boxes[0][0] >= card[0] and boxes[-1][0] + boxes[-1][2] <= card[0] + card[2], "%s outside the card: %s %s" % (what, card, boxes)
+
+
+def _below_above(got, above, row, what):
+    """The row of keys under every item of `above` and over the ID line."""
+    top = min(got[n][1] for n in row)
+    bottom = max(_bottom(got[n]) for n in row)
+    for n in above:
+        if got.get(n):
+            assert _bottom(got[n]) <= top, "%s: %s reaches below the keys (%s, keys from %s)" % (what, n, got[n], top)
+    assert got["cardId"], "%s: no ID line: %s" % (what, got)
+    assert bottom <= got["cardId"][1], "%s: the keys are not above the ID line: %s" % (what, got)
+
+
+def _layout(rig, size, scale):
+    """One window size and text scale: the open card's text and the
+    cleared card's, their keys, the card opened to change, and the
+    priorities of both, laid out as they should be."""
+    what = "%s at text scale %s" % (size or "the default size", scale)
+    rig.write_config({"appearance": {"fontScale": scale}})
+    rig.wait_probe("Config.appearance.fontScale", scale, 15)
+    _fresh(rig, [LONG, CLEARED])
+    rig.probe("Windows.forget('shiftlog')")
+    if size:
+        rig.probe("Windows.seed('shiftlog', %d, %d)" % size)
+    win = _open(rig)
+    if size:
+        assert (win["rect"][2], win["rect"][3]) == size, (what, win["rect"])
+    rig.settle(0.5)
+    # the open card: its text across the card, its keys in a row under it
+    got = _still(rig, lambda: _boxes(rig, VIEW_TEXT + VIEW_KEYS + ["cardKeys", "cardId", "cardEstimate"], "card-o0"), "the card")
+    card = got["card"]
+    for n in VIEW_TEXT:
+        assert got[n] and got[n][2] >= 0.8 * card[2], "%s: %s spans %s of the card's %s" % (what, n, got[n], card)
+    _one_line(got, VIEW_KEYS, what + ", the open card's keys")
+    _below_above(got, VIEW_TEXT, VIEW_KEYS, what + ", the open card")
+    assert got["cardEstimate"] and got["cardEstimate"][1] >= max(_bottom(got[n]) for n in VIEW_KEYS), (what, got)
+    _keep(rig, "shiftlog-cards-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
+    # the cleared card: HANG TAG and its SCRAP
+    got = _boxes(rig, VIEW_TEXT + ["cardTag", "cardScrap", "cardId"], "card-o1")
+    _one_line(got, ["cardTag", "cardScrap"], what + ", the cleared card's keys")
+    _below_above(got, VIEW_TEXT, ["cardTag", "cardScrap"], what + ", the cleared card")
+    # the priorities a new order is hung with
+    got = _boxes(rig, ["prio-" + p for p in PRIOS])
+    _one_line(got, ["prio-" + p for p in PRIOS], what + ", the priorities to hang with")
+    # the card opened: its fields across it, SAVE and CANCEL in a row under them
+    rig.probe(PANE + ".beginOrder(ShiftLog.orders.find(o => o.id === 'o0'))")
+    rig.wait_probe(PANE + ".changing", "o0")
+    prios = ["cardPrio-" + p for p in PRIOS]
+    got = _still(rig, lambda: _boxes(rig, EDIT_FIELDS + prios + EDIT_KEYS + ["cardId"], "card-o0"), "the opened card")
+    card = got["card"]
+    for n in EDIT_FIELDS:
+        assert got[n] and got[n][2] >= 0.8 * card[2], "%s, opened: %s spans %s of the card's %s" % (what, n, got[n], card)
+    _one_line(got, prios, what + ", the opened card's priorities")
+    _one_line(got, EDIT_KEYS, what + ", SAVE and CANCEL")
+    _below_above(got, EDIT_FIELDS + prios, EDIT_KEYS, what + ", the opened card")
+    assert rig.probe("root.find(%s, 'objectName', 'cardEstimateField').text" % PANE) == "2 h", "the estimate's field is empty"
+    _keep(rig, "shiftlog-opened-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
+    rig.probe(PANE + ".endOrder(false)")
+    rig.wait_probe(PANE + ".changing", "")
+    return win
+
+
+def _keep(rig, name):
+    """A picture to look at, kept in the run's shots dir with
+    RIG_KEEP_SHOTS=1."""
+    if os.environ.get("RIG_KEEP_SHOTS") == "1":
+        rig.shot(name)
+
+
+def _lit_all_over(rig, win, card, key):
+    """The key lights up under the pointer near each of its corners and
+    in its middle."""
+    got = _boxes(rig, [key], card)[key]
+    assert got, (card, key)
+    rect = _rect(rig)
+    x0, y0 = rect[0] + got[0], rect[1] + got[1]
+    w, h = got[2], got[3]
+    lit = LIT_JS % (PANE, json.dumps(card), json.dumps(key))
+    for fx, fy in ((0.5, 0.5), (0, 0), (1, 0), (0, 1), (1, 1)):
+        x = x0 + 3 + fx * (w - 6)
+        y = y0 + 3 + fy * (h - 6)
+        rig.move(round(x), round(y))
+        rig.wait_probe(lit, True, 2)
+
+
+@on_rig(**FLOAT)
+def check_card_layout(rig):
+    """A card's title, description and band span the card, its keys lie
+    in one row under them and over the ID line, the same opened to change
+    (its fields across, SAVE and CANCEL in the row), and the priorities
+    (to hang with and on the opened card) on one line: at the window's
+    own size and at 1130 x 810, at text scale 1 and 1.2."""
+    mark = rig.mark()
+    try:
+        for size in (None, (1130, 810)):
+            for scale in (1, 1.2):
+                _layout(rig, size, scale)
+                _shut(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("shiftlog", "close")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+        rig.probe("Windows.forget('shiftlog')")
+        rig.move(*REST)
+
+
+@on_rig(**FLOAT)
+def check_card_keys_lit_all_over(rig):
+    """At text scale 1.2 in a 1130 x 810 window, every key in a card's row
+    (open, cleared, and opened to change) lights up under the pointer all
+    over, and the time to complete, clicked, opens the card with it in its
+    field."""
+    mark = rig.mark()
+    try:
+        win = _layout(rig, (1130, 810), 1.2)
+        for key in VIEW_KEYS:
+            _lit_all_over(rig, win, "card-o0", key)
+        for key in ("cardTag", "cardScrap"):
+            _lit_all_over(rig, win, "card-o1", key)
+        rig.click(*_at(rig, win, "cardEstimate", top="root.find(%s, 'objectName', 'card-o0')" % PANE))
+        rig.wait_probe(PANE + ".changing", "o0")
+        rig.settle(0.3)
+        assert rig.probe("root.find(%s, 'objectName', 'cardEstimateField').text" % PANE) == "2 h"
+        for key in EDIT_KEYS:
+            _lit_all_over(rig, win, "card-o0", key)
+        x, y = _at(rig, win, "cardCancel")
+        rig.click(x, y)
+        rig.wait_probe(PANE + ".changing", "", 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("shiftlog", "close")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+        rig.probe("Windows.forget('shiftlog')")
+        rig.move(*REST)

@@ -37,9 +37,10 @@ import qs.modules.settings
 // fan` an urgent one). `:wo --search fan` lists the open orders that hold
 // the words; Enter on one brings this window up with its card in view, lit.
 //
-// A card carries pictures (screenshots): PASTE SHOT puts the clipboard's on
-// it, and the darkroom's WORK ORDER key brings a shot here in hand, shown
-// over the cards until a card's ATTACH SHOT, or a new order, takes it. A
+// A card carries pictures (screenshots): its picture key puts the
+// clipboard's on it, and the darkroom's WORK ORDER key brings a shot here
+// in hand, shown over the cards until a card's picture key (amber then),
+// or a new order, takes it. A
 // click on a picture opens it; its corner mark, held, takes it off.
 //   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
 Item {
@@ -202,7 +203,10 @@ Item {
             // the keys sit beside the title when they fit, under it when
             // the window is narrow or the text large; the height follows
             readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.implicitWidth > width
-            height: stacked ? titles.y + titles.implicitHeight + Tokens.t(8) + nav.implicitHeight : Math.max(Tokens.t(44), titles.implicitHeight, nav.implicitHeight)
+            // (stacked, the titles are at the top: not read from titles.y,
+            // which follows this height while they are beside the keys,
+            // and made a binding loop as the two changed over)
+            height: stacked ? titles.implicitHeight + Tokens.t(8) + nav.implicitHeight : Math.max(Tokens.t(44), titles.implicitHeight, nav.implicitHeight)
 
             Rectangle {
                 width: Tokens.t(4)
@@ -677,7 +681,8 @@ Item {
                     font.italic: true
                 }
             }
-            // wraps onto a second line when the column is narrow
+            // the new order's priority (wraps only in a column far
+            // narrower than the window lets it be)
             Flow {
                 id: prios
 
@@ -688,11 +693,12 @@ Item {
                 Repeater {
                     model: ShiftLog.priorities
 
-                    SetButton {
+                    PrioKey {
                         required property var modelData
-                        text: modelData.name
-                        tone: win.prioColour(modelData.key)
-                        glyph: win.priority === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
+
+                        objectName: "prio-" + modelData.key
+                        key: modelData.key
+                        picked: win.priority === modelData.key
                         onClicked: {
                             win.priority = modelData.key;
                             Sounds.play("tick");
@@ -970,9 +976,49 @@ Item {
         }
     }
 
+    // A priority to pick: its name on a key in its colour, the one picked
+    // lit (no radio mark, so that the four fit on one line, in a card too)
+    component PrioKey: T.Button {
+        id: pk
+
+        property string key
+        property bool picked
+        readonly property color tone: win.prioColour(key)
+
+        text: win.prioName(key)
+        implicitHeight: Tokens.t(26)
+        implicitWidth: Math.max(Tokens.t(40), pkName.implicitWidth + Tokens.t(8) * 2)
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+
+        background: CutBox {
+            tl: Tokens.t(5)
+            br: Tokens.t(5)
+            color: pk.picked ? Colours.alpha(pk.tone, pk.down ? 0.45 : 0.3) : pk.down ? Colours.surface1 : pk.hovered ? Colours.surface0 : Colours.base
+            borderColor: pk.picked || pk.down || pk.visualFocus ? pk.tone : pk.hovered ? Colours.edgeStrong : Colours.edge
+
+            FocusRing {
+                on: pk.visualFocus
+            }
+        }
+        contentItem: Item {
+            Txt {
+                id: pkName
+
+                anchors.centerIn: parent
+                text: pk.text
+                label: true
+                color: pk.picked ? Colours.bright : pk.tone
+                font.pixelSize: Tokens.font.tiny
+                font.letterSpacing: 1.2
+            }
+        }
+    }
+
     // A tag-out card: a tag with a punched eyelet at the left, a band in
-    // its priority's colour, the title, and when it was hung and cleared.
-    // A cleared card goes grey and has its band struck through.
+    // its priority's colour, the title across the tag, its keys in a row
+    // under that, and at the foot when it was hung (and cleared) and its
+    // id. A cleared card goes grey and has its band struck through.
     component Card: Item {
         id: card
 
@@ -984,7 +1030,7 @@ Item {
         readonly property color tone: modelData.open ? win.prioColour(changing ? win.draftPriority : modelData.priority) : Colours.label
 
         width: parent?.width ?? 0
-        height: Math.max(Tokens.t(76), (changing ? editBody.implicitHeight : cardBody.implicitHeight) + Tokens.t(20), actions.height + Tokens.t(20))
+        height: Math.max(Tokens.t(76), body.implicitHeight + Tokens.t(20))
         opacity: modelData.open ? 1 : 0.6
 
         // (made again while it was being changed: the keys back in it)
@@ -993,6 +1039,7 @@ Item {
         onChangingChanged: if (changing) {
             titleIn.text = win.draftTitle;
             descIn.text = win.draftText;
+            estimateIn.text = win.draftEstimate;
             titleIn.forceActiveFocus();
             titleIn.selectAll();
         }
@@ -1030,68 +1077,363 @@ Item {
                 height: Tokens.t(18)
             }
         }
+        // what it says (or its fields, opened), the keys, the ID line
         Column {
-            id: cardBody
+            id: body
 
-            visible: !card.changing
             x: Tokens.t(42)
             y: Tokens.t(10)
-            width: parent.width - x - actions.width - Tokens.t(16)
-            spacing: Tokens.t(4)
+            width: parent.width - x - Tokens.t(14)
+            spacing: Tokens.t(8)
 
-            Txt {
-                width: parent.width
-                elide: Text.ElideRight
-                text: (card.modelData.open ? "DANGER · DO NOT OPERATE · " : "CLEARED · ") + win.prioName(card.modelData.priority)
-                label: true
-                color: card.tone
-                font.pixelSize: Tokens.font.tiny
-                font.letterSpacing: Tokens.font.tracking
-            }
-            Txt {
-                width: parent.width
-                text: card.modelData.title
-                wrapMode: Text.Wrap
-                color: card.modelData.open ? Colours.bright : Colours.text
-                font.pixelSize: Tokens.font.body
-                font.strikeout: !card.modelData.open
+            Column {
+                id: cardBody
 
-                // a click on a hanging card's title opens it to change
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: card.modelData.open
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: win.beginOrder(card.modelData)
+                visible: !card.changing
+                width: parent.width
+                spacing: Tokens.t(4)
+
+                Txt {
+                    objectName: "cardStatus"
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: (card.modelData.open ? "DANGER · DO NOT OPERATE · " : "CLEARED · ") + win.prioName(card.modelData.priority)
+                    label: true
+                    color: card.tone
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: Tokens.font.tracking
+                }
+                Txt {
+                    objectName: "cardHeading"
+                    width: parent.width
+                    text: card.modelData.title
+                    wrapMode: Text.Wrap
+                    color: card.modelData.open ? Colours.bright : Colours.text
+                    font.pixelSize: Tokens.font.body
+                    font.strikeout: !card.modelData.open
+
+                    // a click on a hanging card's title opens it to change
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: card.modelData.open
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: win.beginOrder(card.modelData)
+                    }
+                }
+                Txt {
+                    objectName: "cardSays"
+                    visible: (card.modelData.description ?? "") !== ""
+                    width: parent.width
+                    text: card.modelData.description ?? ""
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 10
+                    elide: Text.ElideRight
+                    color: Colours.text
+                    font.pixelSize: Tokens.font.small
+                }
+                // its pictures: a click opens one, the corner mark held
+                // takes it off (held, so a slip doesn't lose it)
+                Flow {
+                    visible: (card.modelData.shots ?? []).length > 0
+                    width: parent.width
+                    topPadding: Tokens.t(2)
+                    spacing: Tokens.t(6)
+
+                    Repeater {
+                        model: card.modelData.shots ?? []
+
+                        Item {
+                            id: shot
+
+                            required property string modelData
+
+                            width: Tokens.t(84)
+                            height: Tokens.t(56)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Colours.crust
+                                border.width: 1
+                                border.color: opener.containsMouse ? Colours.edgeStrong : Colours.edge
+                            }
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                clip: true
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: false
+                                sourceSize.width: 336
+                                sourceSize.height: 224
+                                source: "file://" + encodeURI(ShiftLog.shotPath(shot.modelData))
+                            }
+                            MouseArea {
+                                id: opener
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Quickshell.execDetached(["xdg-open", ShiftLog.shotPath(shot.modelData)])
+                            }
+                            Rectangle {
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                width: Tokens.t(20)
+                                height: Tokens.t(20)
+                                color: Colours.crust
+                                border.width: 1
+                                border.color: remover.pressed ? Colours.accent : Colours.edge
+
+                                Icon {
+                                    anchors.centerIn: parent
+                                    text: "close"
+                                    size: 13
+                                    color: remover.pressed ? Colours.accent : Colours.label
+                                }
+                                MouseArea {
+                                    id: remover
+
+                                    anchors.fill: parent
+                                    pressAndHoldInterval: 600
+                                    onPressAndHold: {
+                                        ShiftLog.removeShot(card.modelData.id, shot.modelData);
+                                        Sounds.play("lever-off");
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Txt {
-                visible: (card.modelData.description ?? "") !== ""
+            // ---- the card opened: its title, description, time to
+            // complete and priority
+            Column {
+                id: editBody
+
+                visible: card.changing
                 width: parent.width
-                text: card.modelData.description ?? ""
-                wrapMode: Text.Wrap
-                maximumLineCount: 10
-                elide: Text.ElideRight
-                color: Colours.text
-                font.pixelSize: Tokens.font.small
+                spacing: Tokens.t(6)
+
+                SetField {
+                    id: titleIn
+
+                    objectName: "cardTitle"
+                    width: parent.width
+                    scratch: true
+                    hint: "Its title"
+                    Component.onCompleted: text = card.changing ? win.draftTitle : ""
+                    onTextEdited: win.draftTitle = text
+                    onAccepted: win.endOrder(true)
+                    Keys.onEscapePressed: win.endOrder(false)
+                    Keys.onTabPressed: descIn.forceActiveFocus()
+                }
+                Rectangle {
+                    objectName: "cardDescriptionBox"
+                    width: parent.width
+                    height: Math.max(Tokens.t(64), descIn.implicitHeight)
+                    color: Colours.display
+                    border.width: 1
+                    border.color: descIn.activeFocus ? Colours.coolant : Colours.displayEdge
+
+                    TextEdit {
+                        id: descIn
+
+                        objectName: "cardDescription"
+                        anchors.fill: parent
+                        padding: Tokens.t(8)
+                        wrapMode: TextEdit.Wrap
+                        textFormat: TextEdit.PlainText
+                        color: Colours.displayText
+                        selectionColor: Colours.coolant
+                        selectedTextColor: Colours.crust
+                        selectByMouse: true
+                        font.family: Tokens.font.mono
+                        font.pixelSize: Tokens.font.small
+                        Component.onCompleted: text = card.changing ? win.draftText : ""
+                        onTextChanged: if (card.changing)
+                            win.draftText = text
+                        Keys.onEscapePressed: win.endOrder(false)
+                        Keys.onTabPressed: estimateIn.forceActiveFocus()
+                        Keys.onPressed: event => {
+                            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                                win.endOrder(true);
+                                event.accepted = true;
+                            }
+                        }
+                    }
+                    Txt {
+                        x: descIn.padding
+                        y: descIn.padding
+                        width: parent.width - x * 2
+                        visible: descIn.text === "" && descIn.preeditText === ""
+                        text: "A description, if it needs one (Ctrl+Enter saves)"
+                        elide: Text.ElideRight
+                        color: Colours.displayLabel
+                        font.pixelSize: Tokens.font.small
+                        font.italic: true
+                    }
+                }
+                // how long it should take: free text, kept short
+                SetField {
+                    id: estimateIn
+
+                    objectName: "cardEstimateField"
+                    width: parent.width
+                    scratch: true
+                    hint: "Time to complete (2 h, 30 min, half a day)"
+                    maximumLength: ShiftLog.estimateLength
+                    Component.onCompleted: text = card.changing ? win.draftEstimate : ""
+                    onTextEdited: win.draftEstimate = text
+                    onAccepted: win.endOrder(true)
+                    Keys.onEscapePressed: win.endOrder(false)
+                    Keys.onTabPressed: titleIn.forceActiveFocus()
+                }
+                // (wraps only in a card far narrower than the window lets
+                // one be)
+                Flow {
+                    width: parent.width
+                    spacing: Tokens.t(6)
+
+                    Repeater {
+                        model: ShiftLog.priorities
+
+                        PrioKey {
+                            required property var modelData
+
+                            objectName: "cardPrio-" + modelData.key
+                            key: modelData.key
+                            picked: win.draftPriority === modelData.key
+                            onClicked: {
+                                win.draftPriority = modelData.key;
+                                Sounds.play("tick");
+                            }
+                        }
+                    }
+                }
             }
-            // when it was hung (and cleared), and its id: a click copies
-            // that, to paste where the order is to be named (crit-shell
-            // ipc call shiftlog clear <id>, a message to Claude)
+            // ---- its keys, in a row: SAVE and CANCEL while it is open
+            Row {
+                objectName: "cardEditKeys"
+                visible: card.changing
+                spacing: Tokens.t(6)
+
+                SetButton {
+                    objectName: "cardSave"
+                    text: "SAVE"
+                    glyph: "check"
+                    tone: Colours.coolant
+                    onClicked: win.endOrder(true)
+                }
+                SetButton {
+                    objectName: "cardCancel"
+                    text: "CANCEL"
+                    glyph: "close"
+                    tone: Colours.label
+                    onClicked: win.endOrder(false)
+                }
+            }
+            // (out of sight, not just faded, while it is open: keys left
+            // there took the hover off SAVE and CANCEL)
+            Flow {
+                id: actions
+
+                objectName: "cardKeys"
+                visible: !card.changing
+                width: parent.width
+                spacing: Tokens.t(6)
+
+                SetButton {
+                    id: tagKey
+
+                    objectName: "cardTag"
+                    text: card.modelData.open ? "CLEAR TAG" : "HANG TAG"
+                    glyph: card.modelData.open ? "task_alt" : "label"
+                    tone: card.modelData.open ? Colours.coolant : Colours.hazard
+                    onClicked: {
+                        ShiftLog.setOpen(card.modelData.id, !card.modelData.open);
+                        Sounds.play(card.modelData.open ? "lever-off" : "lever-on");
+                    }
+                }
+                // the shot in hand onto this card, or else the clipboard's
+                // picture (a key with no word, to keep the row on one line)
+                SetButton {
+                    id: shotKey
+
+                    objectName: "cardShot"
+                    visible: card.modelData.open
+                    width: Tokens.t(30)
+                    glyph: ShiftLog.offered !== "" ? "add_photo_alternate" : "content_paste"
+                    tone: ShiftLog.offered !== "" ? Colours.hazard : Colours.label
+                    tip: ShiftLog.offered !== "" ? "ATTACH SHOT: the shot in hand onto this card" : "PASTE SHOT: the clipboard's picture onto this card"
+                    onClicked: {
+                        if (ShiftLog.offered === "")
+                            ShiftLog.pasteShot(card.modelData.id);
+                        else if (ShiftLog.takeOffered(card.modelData.id))
+                            Sounds.play("lever-on");
+                    }
+                }
+                // a hanging card: the pencil opens it to change, and a
+                // small SCRAP, held, takes away one hung by mistake
+                SetButton {
+                    id: editKey
+
+                    objectName: "cardEdit"
+                    visible: card.modelData.open
+                    width: Tokens.t(30)
+                    glyph: "edit"
+                    tip: "Change the title, description, time to complete and priority"
+                    onClicked: win.beginOrder(card.modelData)
+                }
+                MiniHold {
+                    objectName: "cardScrap"
+                    visible: card.modelData.open
+                    label: "SCRAP"
+                    icon: "delete"
+                    onActivated: {
+                        if (win.changing === card.modelData.id)
+                            win.changing = "";
+                        ShiftLog.removeOrder(card.modelData.id);
+                    }
+                }
+                // scrapping a cleared one is held, so a slip doesn't lose it
+                HoldButton {
+                    objectName: "cardScrap"
+                    visible: !card.modelData.open
+                    width: Tokens.t(110)
+                    height: Tokens.t(26)
+                    label: "SCRAP"
+                    icon: "delete"
+                    accent: Colours.accent
+                    holdMs: 700
+                    onActivated: ShiftLog.removeOrder(card.modelData.id)
+                }
+            }
+            // ---- when it was hung (and cleared), how long it should take,
+            // and its id: a click copies that, to paste where the order is
+            // to be named (crit-shell ipc call shiftlog clear <id>, a
+            // message to Claude)
             Flow {
                 width: parent.width
                 spacing: Tokens.t(12)
 
                 Txt {
-                    text: "HUNG " + win.when(card.modelData.created) + (card.modelData.open ? "" : "   CLEARED " + win.when(card.modelData.closed))
+                    text: "HUNG " + win.when(card.modelData.created)
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    visible: !card.modelData.open
+                    text: "CLEARED " + win.when(card.modelData.closed)
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                 }
                 // how long it should take, if it says (a click opens the
-                // card to change it)
+                // card to change it; opened, its field has it)
                 Row {
                     objectName: "cardEstimate"
-                    visible: (card.modelData.estimate ?? "") !== ""
+                    visible: (card.modelData.estimate ?? "") !== "" && !card.changing
                     spacing: Tokens.t(4)
 
                     Icon {
@@ -1147,290 +1489,6 @@ Item {
                         onClicked: win.copyId(card.modelData.id)
                     }
                 }
-            }
-            // its pictures: a click opens one, the corner mark held takes
-            // it off (held, so a slip doesn't lose it)
-            Flow {
-                visible: (card.modelData.shots ?? []).length > 0
-                width: parent.width
-                topPadding: Tokens.t(2)
-                spacing: Tokens.t(6)
-
-                Repeater {
-                    model: card.modelData.shots ?? []
-
-                    Item {
-                        id: shot
-
-                        required property string modelData
-
-                        width: Tokens.t(84)
-                        height: Tokens.t(56)
-
-                        Rectangle {
-                            anchors.fill: parent
-                            color: Colours.crust
-                            border.width: 1
-                            border.color: opener.containsMouse ? Colours.edgeStrong : Colours.edge
-                        }
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 1
-                            clip: true
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: false
-                            sourceSize.width: 336
-                            sourceSize.height: 224
-                            source: "file://" + encodeURI(ShiftLog.shotPath(shot.modelData))
-                        }
-                        MouseArea {
-                            id: opener
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(["xdg-open", ShiftLog.shotPath(shot.modelData)])
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            width: Tokens.t(20)
-                            height: Tokens.t(20)
-                            color: Colours.crust
-                            border.width: 1
-                            border.color: remover.pressed ? Colours.accent : Colours.edge
-
-                            Icon {
-                                anchors.centerIn: parent
-                                text: "close"
-                                size: 13
-                                color: remover.pressed ? Colours.accent : Colours.label
-                            }
-                            MouseArea {
-                                id: remover
-
-                                anchors.fill: parent
-                                pressAndHoldInterval: 600
-                                onPressAndHold: {
-                                    ShiftLog.removeShot(card.modelData.id, shot.modelData);
-                                    Sounds.play("lever-off");
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // ---- the card opened: its title, description and priority
-        Column {
-            id: editBody
-
-            visible: card.changing
-            x: cardBody.x
-            y: cardBody.y
-            width: cardBody.width
-            spacing: Tokens.t(6)
-
-            SetField {
-                id: titleIn
-
-                objectName: "cardTitle"
-                width: parent.width
-                scratch: true
-                hint: "Its title"
-                Component.onCompleted: text = card.changing ? win.draftTitle : ""
-                onTextEdited: win.draftTitle = text
-                onAccepted: win.endOrder(true)
-                Keys.onEscapePressed: win.endOrder(false)
-                Keys.onTabPressed: descIn.forceActiveFocus()
-            }
-            Rectangle {
-                width: parent.width
-                height: Math.max(Tokens.t(64), descIn.implicitHeight)
-                color: Colours.display
-                border.width: 1
-                border.color: descIn.activeFocus ? Colours.coolant : Colours.displayEdge
-
-                TextEdit {
-                    id: descIn
-
-                    objectName: "cardDescription"
-                    anchors.fill: parent
-                    padding: Tokens.t(8)
-                    wrapMode: TextEdit.Wrap
-                    textFormat: TextEdit.PlainText
-                    color: Colours.displayText
-                    selectionColor: Colours.coolant
-                    selectedTextColor: Colours.crust
-                    selectByMouse: true
-                    font.family: Tokens.font.mono
-                    font.pixelSize: Tokens.font.small
-                    Component.onCompleted: text = card.changing ? win.draftText : ""
-                    onTextChanged: if (card.changing)
-                        win.draftText = text
-                    Keys.onEscapePressed: win.endOrder(false)
-                    Keys.onTabPressed: estimateIn.forceActiveFocus()
-                    Keys.onPressed: event => {
-                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                            win.endOrder(true);
-                            event.accepted = true;
-                        }
-                    }
-                }
-                Txt {
-                    x: descIn.padding
-                    y: descIn.padding
-                    width: parent.width - x * 2
-                    visible: descIn.text === "" && descIn.preeditText === ""
-                    text: "A description, if it needs one (Ctrl+Enter saves)"
-                    elide: Text.ElideRight
-                    color: Colours.displayLabel
-                    font.pixelSize: Tokens.font.small
-                    font.italic: true
-                }
-            }
-            // how long it should take: free text, kept short
-            SetField {
-                id: estimateIn
-
-                objectName: "cardEstimateField"
-                width: parent.width
-                scratch: true
-                hint: "Time to complete (2 h, 30 min, half a day)"
-                maximumLength: ShiftLog.estimateLength
-                Component.onCompleted: text = card.changing ? win.draftEstimate : ""
-                onTextEdited: win.draftEstimate = text
-                onAccepted: win.endOrder(true)
-                Keys.onEscapePressed: win.endOrder(false)
-                Keys.onTabPressed: titleIn.forceActiveFocus()
-            }
-            Flow {
-                width: parent.width
-                spacing: Tokens.t(6)
-
-                Repeater {
-                    model: ShiftLog.priorities
-
-                    SetButton {
-                        required property var modelData
-                        text: modelData.name
-                        tone: win.prioColour(modelData.key)
-                        glyph: win.draftPriority === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
-                        onClicked: {
-                            win.draftPriority = modelData.key;
-                            Sounds.play("tick");
-                        }
-                    }
-                }
-            }
-        }
-        Column {
-            // (over the card's other keys, out of sight but still there,
-            // which took the hover off all but a strip of these)
-            z: 1
-            visible: card.changing
-            anchors.right: parent.right
-            anchors.rightMargin: Tokens.t(10)
-            anchors.verticalCenter: parent.verticalCenter
-            width: actions.width
-            spacing: Tokens.t(6)
-
-            SetButton {
-                objectName: "cardSave"
-                width: parent.width
-                text: "SAVE"
-                glyph: "check"
-                tone: Colours.coolant
-                onClicked: win.endOrder(true)
-            }
-            SetButton {
-                objectName: "cardCancel"
-                width: parent.width
-                text: "CANCEL"
-                glyph: "close"
-                tone: Colours.label
-                onClicked: win.endOrder(false)
-            }
-        }
-        Column {
-            id: actions
-
-            // (kept in the layout while the card is open, for its width)
-            opacity: card.changing ? 0 : 1
-            enabled: !card.changing
-            anchors.right: parent.right
-            anchors.rightMargin: Tokens.t(10)
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(6)
-
-            SetButton {
-                id: tagKey
-
-                // (the two keys one width)
-                width: Math.max(implicitWidth, shotKey.visible ? shotKey.implicitWidth : 0)
-                text: card.modelData.open ? "CLEAR TAG" : "HANG TAG"
-                glyph: card.modelData.open ? "task_alt" : "label"
-                tone: card.modelData.open ? Colours.coolant : Colours.hazard
-                onClicked: {
-                    ShiftLog.setOpen(card.modelData.id, !card.modelData.open);
-                    Sounds.play(card.modelData.open ? "lever-off" : "lever-on");
-                }
-            }
-            // the shot in hand onto this card, or else the clipboard's
-            // picture
-            SetButton {
-                id: shotKey
-
-                visible: card.modelData.open
-                width: Math.max(implicitWidth, tagKey.implicitWidth)
-                text: ShiftLog.offered !== "" ? "ATTACH SHOT" : "PASTE SHOT"
-                glyph: ShiftLog.offered !== "" ? "add_photo_alternate" : "content_paste"
-                tone: ShiftLog.offered !== "" ? Colours.hazard : Colours.label
-                onClicked: {
-                    if (ShiftLog.offered === "")
-                        ShiftLog.pasteShot(card.modelData.id);
-                    else if (ShiftLog.takeOffered(card.modelData.id))
-                        Sounds.play("lever-on");
-                }
-            }
-            // a hanging card: the pencil opens it to change, and a small
-            // SCRAP, held, takes away one hung by mistake
-            Row {
-                visible: card.modelData.open
-                spacing: Tokens.t(6)
-
-                SetButton {
-                    id: editKey
-
-                    objectName: "cardEdit"
-                    width: Tokens.t(30)
-                    glyph: "edit"
-                    tip: "Change the title, description and priority"
-                    onClicked: win.beginOrder(card.modelData)
-                }
-                MiniHold {
-                    objectName: "cardScrap"
-                    width: Math.max(implicitWidth, tagKey.width - editKey.width - parent.spacing)
-                    label: "SCRAP"
-                    icon: "delete"
-                    onActivated: {
-                        if (win.changing === card.modelData.id)
-                            win.changing = "";
-                        ShiftLog.removeOrder(card.modelData.id);
-                    }
-                }
-            }
-            // scrapping one is held, so a slip doesn't lose it
-            HoldButton {
-                visible: !card.modelData.open
-                width: Tokens.t(110)
-                height: Tokens.t(26)
-                label: "SCRAP"
-                icon: "delete"
-                accent: Colours.accent
-                holdMs: 700
-                onActivated: ShiftLog.removeOrder(card.modelData.id)
             }
         }
     }

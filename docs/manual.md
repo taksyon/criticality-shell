@@ -1546,13 +1546,27 @@ ringing.
   it. Over the cards, the title box hangs a new one (Enter) and the box
   under it is its description, given as it is hung: Tab goes between
   them, Enter there starts a new line and Ctrl+Enter hangs the order.
-  With no title nothing is hung, and what was written waits. The pencil key on a hanging card (or a click on its title) opens the
+  With no title nothing is hung, and what was written waits. The four
+  priority keys under them, **LOW**, **ROUTINE**, **PRIORITY** and
+  **URGENT** on one line, each in its colour, pick the new order's
+  priority (the picked one is lit).
+
+  A card's title and description run across the whole tag, right of the
+  band it hangs from. Under them its keys are in one row: **CLEAR TAG**
+  (**HANG TAG** on a cleared card), the picture key, the pencil and a
+  small **SCRAP**; a cleared card has HANG TAG and its held SCRAP. Under
+  the row is the card's foot: when it was hung (and cleared), its time to
+  complete and its ID.
+
+  The pencil key on a hanging card (or a click on its title or its time to complete) opens the
   card: change the title, write the description (several lines if you
   like), say how long it should take in the **time to complete** line
   (free text such as `2 h`, `30 min` or `half a day`; empty for none),
   pick another priority, then **SAVE** (Enter in the title or the time,
   Ctrl+Enter in the description); **CANCEL** or Escape leaves the card as
-  it was. Tab goes round the three fields. A card with a time shows it
+  it was. Opened, the fields run across the tag too, the priorities on
+  one line under them, and SAVE and CANCEL take the row of keys, over
+  the ID. Tab goes round the three fields. A card with a time shows it
   beside when it was hung (TO COMPLETE 2 H), in its priority's colour. A hanging card also has a small
   **SCRAP** key, held like the one on a cleared card, for an order hung
   by mistake: it is gone for good, pictures and all. From a terminal:
@@ -1577,11 +1591,12 @@ ringing.
   that have every word typed, and says how many it found. The key again,
   or Escape in the line, puts the search away.
 
-  A work order carries pictures. **PASTE SHOT** on a card puts the
+  A work order carries pictures. A card's picture key (the clipboard;
+  its tip says PASTE SHOT) puts the
   clipboard's picture on it (a screenshot just copied, or a picture file
   copied in a file manager). The screenshot preview's **WORK ORDER** key
   (Shift+W) brings the shot to the log in hand: it shows over the cards
-  until a card's **ATTACH SHOT** takes it, or you type a title and hang a
+  until a card's picture key, amber while a shot is in hand (ATTACH SHOT), takes it, or you type a title and hang a
   new order with it (DISCARD drops it). The preview stays open behind the
   log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
   attaches a picture file from a terminal and `shiftlog shots <which>`
