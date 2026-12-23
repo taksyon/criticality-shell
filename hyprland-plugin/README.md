@@ -133,7 +133,10 @@ plate centre on the window itself (surface and border), not on a lopsided
 shadow. The shader works in premultiplied colour throughout and keeps the
 capture's alpha: rounded corners and translucent windows stay see-through,
 nothing is drawn outside the picture (the trace's glow aside, which is gone
-before the box's edge), and the dot cools to nothing. The framebuffer takes
+before the box's edge), and the dot cools to nothing. It never adds colour
+past alpha; where the capture itself has more (Hyprland's shadow under
+colour management is premultiplied in linear light and encoded back), that
+passes through as it was, so the first frame is the window. The framebuffer takes
 the capture's format and colour description (FP16 and the work buffer's
 description on a 10-bit or HDR monitor). The plate is two pass elements on
 top.

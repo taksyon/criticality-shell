@@ -11,8 +11,11 @@
 // see-through in the window (rounded corners, a translucent terminal, the
 // shadow) stays see-through, and outside the picture nothing is drawn at
 // all. The real window is hidden while this plays (Scram.cpp), so only
-// this copy of it is seen, over whatever is behind. Colour never exceeds
-// alpha: Hyprland's colour-management shaders un-premultiply.
+// this copy of it is seen, over whatever is behind. The effect never adds
+// colour past alpha (Hyprland's colour-management shaders un-premultiply);
+// only where the snapshot itself has rgb > a (Hyprland's shadow under
+// colour management) is that kept, so the first frame is the window as
+// it was.
 //
 // Three acts over `t` (0..1 across the burst, held past 1):
 //   interference  the picture loses lock: bands slip sideways, the frame
@@ -131,6 +134,12 @@ void main() {
     vec4  hi  = pic(box(q + vec2(sp, 0.0)));
     float a   = max(mid.a, max(lo.a, hi.a));
     vec3  col = vec3(lo.r, mid.g, hi.b);
+    // what the colour may reach: the alpha, or the picture's own colour
+    // where Hyprland drew it brighter than its alpha (its shadow, with
+    // colour management, is premultiplied in linear light and encoded
+    // back, so rgb > a there); that passes through as it was, the effect
+    // only never adds colour past it
+    vec3  lim = max(vec3(a), col);
     col += colSplitA * max(lo.r - mid.r, 0.0) * 0.6 * split;
     col += colSplitB * max(hi.b - mid.b, 0.0) * 0.6 * split;
 
@@ -146,7 +155,7 @@ void main() {
     // folding up, the picture burns brighter and takes the phosphor's hue
     float burn = cy * collapse;
     col = mix(col, colGlow * (0.4 * a + col), burn * 0.45) * (1.0 + 1.4 * burn);
-    col = min(col, vec3(a));
+    col = min(col, lim);
 
     vec4 o = inside ? vec4(col, a) : vec4(0.0);
 
