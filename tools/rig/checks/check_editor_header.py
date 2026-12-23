@@ -3,10 +3,13 @@
 sliding the menu bar out (FILE, EDIT, VIEW, HELP), a menu dropping down
 from it, its rows doing what the editor's keys do, and the keys back in
 the editor once it goes. And the code's face: monospaced with a sans panel
-font, or editor.font's, with the cursor where the face's metrics say."""
+font, or editor.font's, with the cursor where the face's metrics say, and
+the same face in the hover card's code, Vim's block cursor and command
+line, the completions and a Vim tab."""
 
 import json
 import os
+import shutil
 import subprocess
 
 from rig import Skip
@@ -121,12 +124,12 @@ def _walk(rig, steps):
     return rig.probe("%s.cursorRectangle.x - %s.positionToRectangle(0).x" % (EDIT, EDIT))
 
 
-def _measure(rig, family, text):
-    """The width of `text` in `family` at the code's size, measured in the
-    shell apart from the editor."""
+def _measure(rig, family, text, px=BUF + ".codePx"):
+    """The width of `text` in `family` at the code's size (or the size the
+    expression px gives), measured in the shell apart from the editor."""
     return rig.probe(
-        "(function() { const m = Qt.createQmlObject('import QtQuick\\nFontMetrics {}', Procedures.pane); m.font.family = %s; m.font.pixelSize = %s.codePx; const w = m.advanceWidth(%s); m.destroy(); return w; })()"
-        % (json.dumps(family), BUF, json.dumps(text))
+        "(function() { const m = Qt.createQmlObject('import QtQuick\\nFontMetrics {}', Procedures.pane); m.font.family = %s; m.font.pixelSize = %s; const w = m.advanceWidth(%s); m.destroy(); return w; })()"
+        % (json.dumps(family), px, json.dumps(text))
     )
 
 
@@ -198,3 +201,135 @@ def check_code_face(rig):
             os.remove(path)
         except OSError:
             pass
+
+
+def _find(top, name):
+    return "root.find(%s, 'objectName', %s)" % (top, json.dumps(name))
+
+
+def _hover(rig, text, markdown, part):
+    """The hover card put up with `text` (Markdown or not); its part
+    named `part` ("word" for Markdown, "wordCode" for code):
+    [its family, its text, what it would take on one line]."""
+    rig.probe("%s.closeHover()" % PANE)
+    rig.probe("%s.present(%s, 0, %s, %s)" % (PANE, BUF, json.dumps(text), "true" if markdown else "false"))
+    return rig.wait_for(
+        lambda: rig.probe("(function() { const w = %s; return w && w.visible && w.wide > 0 ? [w.font.family, w.text, w.wide] : null; })()" % _find(PANE, part)),
+        3,
+        what="the hover card's " + part,
+    )
+
+
+def check_code_face_around(rig):
+    """editor.font reaches all the editor shows code in, not the text
+    alone: the hover card's code (a fenced block, inline code, a word sent
+    as plain text) where a sans panel font and Qt's own fixed font would
+    otherwise be; Vim's block cursor as wide as the character it is on in
+    a proportional face; the Vim command line and its caret; the
+    completions; and an nvim or Vim tab when Vim is here."""
+    have = subprocess.run(["fc-list", ":", "family"], stdout=subprocess.PIPE, text=True).stdout.splitlines()
+    for family in ("DejaVu Sans", "DejaVu Serif"):
+        if family not in have:
+            raise Skip("no %s here" % family)
+    face = "DejaVu Serif"
+    small = "Tokens.font.small"
+    path = os.path.join(rig.home, FONT_FILE)
+    other = os.path.join(rig.home, "font-check-vim.txt")
+    for p in (path, other):
+        with open(p, "w") as f:
+            f.write(FONT_LINE + "\n")
+    panel = rig.probe("Config.appearance.font")
+    mark = rig.mark()
+    try:
+        rig.write_config({"appearance": {"font": "DejaVu Sans"}, "editor": {"font": "", "vim": False}})
+        rig.wait_probe("Config.appearance.font", "DejaVu Sans")
+        rig.ipc("editor", "open", path)
+        rig.wait_probe(PANE + " !== null && Procedures.windowOpen", True, 8)
+        rig.wait_probe("(%s?.path ?? '').endsWith(%s)" % (BUF, json.dumps(FONT_FILE)), True, 8)
+        rig.wait_probe(EDIT + ".text", FONT_LINE + "\n", 5)
+        mono = rig.probe("Procedures.face")
+        # editor.font empty: a word sent as plain text is in the code's
+        # monospaced face, not the sans panel font
+        narrow = _hover(rig, "iiiiiiii", False, "wordCode")
+        wide = _hover(rig, "WWWWWWWW", False, "wordCode")
+        assert narrow[0] == mono, "a plain-text hover is in %r, the code in %r" % (narrow[0], mono)
+        # (a laid-out word's width takes in the W's overhang: about a px)
+        assert abs(narrow[2] - wide[2]) < 1.5, "in a plain-text hover eight i's take %r px and eight W's %r: not the code's monospaced face" % (narrow[2], wide[2])
+
+        rig.write_config({"editor": {"font": face, "vim": True}})
+        rig.wait_probe(EDIT + ".font.family", face, 5)
+        rig.wait_probe(BUF + ".vim !== null", True, 5)
+
+        # the hover card: a fenced block, inline code, a plain-text word
+        for text, markdown, part, what in (
+            ("Doc\n\n```c\niiiiiiii\n```", True, "wordCode", "a fenced block"),
+            ("`iiiiiiii`", True, "word", "inline code"),
+            ("iiiiiiii", False, "wordCode", "a plain-text word"),
+        ):
+            got = _hover(rig, text, markdown, part)
+            want = _measure(rig, face, "iiiiiiii", small)
+            assert abs(got[2] - want) < 1.5, "in the hover card %s takes %r px, %s says %r (%r)" % (what, got[2], face, want, got[1])
+            if part == "wordCode":
+                assert got[0] == face, "in the hover card %s is in %r" % (what, got[0])
+        rig.probe("%s.closeHover()" % PANE)
+
+        # Vim's block cursor on a W: as wide as the W is laid out
+        rig.probe(BUF + ".focusText()")
+        rig.key("0")
+        rig.wait_probe(BUF + ".vimState.pos", 0, 3)
+        for _ in range(5):
+            rig.key("l")
+        rig.wait_probe(BUF + ".vimState.pos", 5, 3)
+        block = rig.wait_for(lambda: rig.probe("(function() { const b = %s; return b && b.visible ? b.width : null; })()" % _find(PANE, "vimBlock")), 3, what="Vim's block cursor")
+        letter = _gap(rig, 5, 6)
+        assert abs(block - letter) < 0.5, "Vim's block cursor on a W is %r px wide, the W %r" % (block, letter)
+
+        # the command line: in the face, its caret where the face says
+        rig.key("colon")
+        rig.wait_probe("%s.vimState.line?.type ?? ''" % BUF, ":", 3)
+        rig.type("iiWW")
+        rig.wait_probe("%s.vimState.line?.text ?? ''" % BUF, "iiWW", 3)
+        assert rig.probe(_find(PANE, "vimLineText") + ".font.family") == face
+        at = rig.probe(_find(PANE, "vimLineCaret") + ".at")
+        want = _measure(rig, face, ":iiWW", small)
+        assert abs(at - want) < 1, "the command line's caret is %r px along, %s says %r" % (at, face, want)
+        rig.key("Escape")
+        rig.wait_probe("%s.vimState.line === null" % BUF, True, 3)
+        assert rig.probe("Procedures.windowOpen") is True, "Escape closed the window"
+
+        # the completions (at the line's start, so that none is narrowed out)
+        rig.key("0")
+        rig.wait_probe(EDIT + ".cursorPosition", 0, 3)
+        rig.probe("%s.showCompletions(%s, 0, [{label: 'iiiiiiii', detail: 'WWWW', kind: 3}], false)" % (PANE, BUF))
+        label = rig.wait_for(lambda: rig.probe("(function() { const l = %s; return l ? [l.font.family, l.implicitWidth] : null; })()" % _find(PANE, "completionLabel")), 3, what="a completion")
+        assert label[0] == face, "a completion is in %r" % label[0]
+        want = _measure(rig, face, "iiiiiiii", small)
+        assert abs(label[1] - want) < 1.5, "a completion takes %r px, %s says %r" % (label[1], face, want)
+        rig.probe(PANE + ".closeCompletion()")
+
+        # a Vim tab (editor.engine), when Vim is here
+        if shutil.which("vim"):
+            rig.write_config({"editor": {"engine": "vim"}})
+            rig.wait_probe("Config.editor.engine", "vim", 5)
+            rig.ipc("editor", "open", other)
+            rig.wait_probe(PANE + ".terms.length", 1, 5)
+            term = "%s.terms[0]" % PANE
+            assert rig.probe(_find(term, "engineTerm") + ".font.family") == face
+            rig.wait_probe(term + ".running", True, 5)
+            rig.settle(0.5)
+            rig.probe("%s.close(false)" % term)
+            rig.wait_probe(PANE + ".terms.length", 0, 8)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("%s?.closeHover()" % PANE)
+        rig.probe("%s?.closeCompletion()" % PANE)
+        rig.write_config({"editor": {"engine": "builtin"}})
+        rig.probe("(%s?.terms ?? []).forEach(t => t.close(true))" % PANE)
+        rig.ipc("editor", "close")
+        rig.write_config({"appearance": {"font": panel}, "editor": {"font": "", "vim": False, "engine": "builtin"}})
+        for p in (path, other):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+

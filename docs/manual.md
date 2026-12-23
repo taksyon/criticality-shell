@@ -2602,11 +2602,13 @@ default Hack Nerd Font Propo's are, and the system's `monospace` (as
 fontconfig names it) when they are not: the same choice the terminal
 makes, so a sans panel font doesn't pull code that lines up in columns
 out of line. The line numbers, the completions, the find and replace
-fields, the Vim command line and an nvim or Vim tab are in the same face.
-The vty keeps the terminal's face. The hover card's words stay in the
-panel font, and the code blocks in it in the monospace Qt gives Markdown.
-Any face can be named, a proportional one too: the cursor, the tab stops
-and Vim's block cursor are measured in the face that is drawn.
+fields, the Vim command line and an nvim or Vim tab are in the same face,
+and so is the code in the hover card: a fenced block, inline code, and
+what a server sends as plain text (a signature, mostly); the card's
+prose stays in the panel font. The vty keeps the terminal's face. Any
+face can be named, a proportional one too: the cursor, the tab stops and
+Vim's block cursor are measured in the face that is drawn, the block as
+wide as the character under it.
 
 **Faults.** What a language server finds wrong is drawn as a wavy line
 under the text in its severity's colour, with a lamp in the gutter on its

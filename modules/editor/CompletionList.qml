@@ -14,6 +14,7 @@ import qs.components
 Item {
     id: list
 
+    objectName: "completionList"
     // [{label, detail, kind, ...}] as CodeAssist gives them, narrowed
     property var items: []
     property int index: 0
@@ -151,6 +152,7 @@ Item {
             Txt {
                 id: name
 
+                objectName: "completionLabel"
                 anchors.left: kind.right
                 anchors.leftMargin: Tokens.t(8)
                 anchors.verticalCenter: parent.verticalCenter

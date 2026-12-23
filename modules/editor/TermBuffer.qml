@@ -350,6 +350,7 @@ Item {
             Terminal {
                 id: term
 
+                objectName: "engineTerm"
                 x: Tokens.t(6)
                 y: Tokens.t(4)
                 width: parent.width - Tokens.t(12)

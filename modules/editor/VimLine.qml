@@ -63,6 +63,7 @@ Item {
             Txt {
                 id: text
 
+                objectName: "vimLineText"
                 x: Tokens.t(8) - Math.max(0, caret.at - (field.width - Tokens.t(24)))
                 anchors.verticalCenter: parent.verticalCenter
                 text: bar.line ? bar.line.type + bar.line.text : ""
@@ -75,6 +76,7 @@ Item {
             Rectangle {
                 id: caret
 
+                objectName: "vimLineCaret"
                 // (the font is read for the binding to follow a change of it)
                 readonly property real at: (metrics.font, metrics.advanceWidth(bar.line ? bar.line.type + bar.line.text.slice(0, bar.line.at) : ""))
 

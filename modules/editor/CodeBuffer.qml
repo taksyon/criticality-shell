@@ -833,14 +833,18 @@ Item {
                     }
                     // Vim's block cursor, on the character it is on (in
                     // visual mode the TextEdit's own is at the selection's
-                    // far end); hollow while the keys are elsewhere
+                    // far end), as wide as it is laid out (a proportional
+                    // face's W, a tab), a space at a line's end; hollow
+                    // while the keys are elsewhere
                     Rectangle {
-                        readonly property rect at: (doc.revision, edit.width, buffer.codePx, edit.positionToRectangle(buffer.vimState.pos))
+                        readonly property rect at: (doc.revision, edit.width, edit.font, buffer.codePx, edit.positionToRectangle(buffer.vimState.pos))
+                        readonly property rect next: (doc.revision, edit.width, edit.font, buffer.codePx, edit.positionToRectangle(buffer.vimState.pos + 1))
 
+                        objectName: "vimBlock"
                         visible: buffer.vimBlock
                         x: at.x
                         y: at.y
-                        width: Math.max(2, buffer.charWidth)
+                        width: Math.max(2, next.y === at.y && next.x > at.x ? next.x - at.x : buffer.charWidth)
                         height: at.height
                         color: edit.activeFocus ? Colours.alpha(Colours.displayCoolant, 0.55) : "transparent"
                         border.width: edit.activeFocus ? 0 : 1

@@ -12,8 +12,10 @@ import qs.components
 // lamp, what it says, and who says it (the source and its code); then what
 // the language server says of the word, its type and documentation.
 // Markdown is laid out as Markdown, with no HTML taken as HTML and no
-// picture fetched; links aren't followed. Long words wrap, and a long card
-// scrolls. It never takes the keys. It goes when the pointer moves off, on
+// picture fetched; links aren't followed. Code is in the code's face
+// (Procedures.face, editor.font): a fenced block, inline code, and a word
+// sent as plain text (a server's signature). Long words wrap, and a long
+// card scrolls. It never takes the keys. It goes when the pointer moves off, on
 // a key, when the text scrolls, or on Escape.
 Item {
     id: card
@@ -29,10 +31,52 @@ Item {
     property real maxHeight: Tokens.t(320)
     readonly property real textRoom: Math.max(Tokens.t(40), maxWidth - Tokens.t(24))
 
+    // what the server says, cut where code is laid out apart: each fenced
+    // block of code, and a word sent as plain text (a signature, as a
+    // server sends it), is set as written in the code's face, and the
+    // Markdown between as Markdown. [{code, text}]
+    readonly property var parts: text === "" ? [] : markdown ? split(text) : [
+        {
+            code: true,
+            text: text
+        }
+    ]
+
+    // (the assistant's cut: a fence at the start of a line, to its end or
+    // the text's)
+    function split(md: string): var {
+        const out = [];
+        const prose = t => {
+            if (t.trim() !== "")
+                out.push({
+                    code: false,
+                    text: t.replace(/^\n+|\s+$/g, "")
+                });
+        };
+        const fence = /(^|\n)[ \t]*```([^\n`]*)\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
+        let at = 0;
+        let m;
+        while ((m = fence.exec(md)) !== null) {
+            prose(md.slice(at, m.index));
+            if (m[3].trim() !== "")
+                out.push({
+                    code: true,
+                    text: m[3].replace(/\s+$/, "")
+                });
+            at = fence.lastIndex;
+        }
+        prose(md.slice(at));
+        return out;
+    }
     // Markdown made safe: outside code a `<` is spelt out, and a picture
-    // becomes its link (the assistant's way)
+    // becomes its link (the assistant's way). Inline code goes in the
+    // code's face, as a span of HTML (Markdown's own code is in Qt's fixed
+    // font): its text spelt out as HTML, and its Markdown marks escaped so
+    // that `__init__` isn't taken as bold.
     function safe(md: string): string {
-        return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
+        const face = Procedures.face.replace(/['"<>&;]/g, "");
+        const code = c => "<span style=\"font-family:'" + face + "'\">" + c.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/([!-%'-/:=?@[-`{-~])/g, "\\$1") + "</span>";
+        return md.split(/(`[^`\n]*`)/).map((part, i) => i % 2 ? code(part.slice(1, -1)) : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
     }
     function severityName(s: int): string {
         return s === 1 ? "ERROR" : s === 2 ? "WARNING" : s === 3 ? "INFO" : "HINT";
@@ -90,7 +134,7 @@ Item {
             id: col
 
             // as wide as its widest line, up to the room
-            width: Math.min(card.textRoom, Math.max(body.visible ? body.implicitWidth : 0, faultsWide.width))
+            width: Math.min(card.textRoom, Math.max(body.visible ? body.wide : 0, faultsWide.width))
             spacing: Tokens.t(8)
 
             // (the faults' own widest, measured apart from `col` so its
@@ -173,19 +217,55 @@ Item {
                 height: 1
                 color: Colours.edge
             }
-            Txt {
+            Column {
                 id: body
 
-                objectName: "word"
+                // the widest part on one line
+                readonly property real wide: {
+                    let w = 0;
+                    for (let i = 0; i < bodyParts.count; i++)
+                        w = Math.max(w, bodyParts.itemAt(i)?.wide ?? 0);
+                    return w;
+                }
+
                 visible: card.text !== ""
                 width: col.width
-                text: card.markdown ? card.safe(card.text) : card.text
-                textFormat: card.markdown ? Text.MarkdownText : Text.PlainText
-                wrapMode: Text.Wrap
-                verticalAlignment: Text.AlignTop
-                font.pixelSize: Tokens.font.small
-                color: Colours.text
-                linkColor: Colours.coolant
+                spacing: Tokens.t(6)
+
+                Repeater {
+                    id: bodyParts
+
+                    model: card.parts
+
+                    Txt {
+                        id: part
+
+                        required property var modelData
+                        // what it would take on one line (measured apart, so
+                        // that its width doesn't go round through `col`)
+                        readonly property real wide: natural.implicitWidth
+
+                        objectName: modelData.code ? "wordCode" : "word"
+                        width: body.width
+                        text: modelData.code ? modelData.text : card.safe(modelData.text)
+                        textFormat: modelData.code ? Text.PlainText : Text.MarkdownText
+                        wrapMode: Text.Wrap
+                        verticalAlignment: Text.AlignTop
+                        font.family: modelData.code ? Procedures.face : Tokens.font.mono
+                        font.pixelSize: Tokens.font.small
+                        color: Colours.text
+                        linkColor: Colours.coolant
+
+                        Txt {
+                            id: natural
+
+                            visible: false
+                            text: part.text
+                            textFormat: part.textFormat
+                            font: part.font
+                        }
+                    }
+                }
             }
         }
     }
