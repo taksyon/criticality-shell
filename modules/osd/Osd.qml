@@ -103,8 +103,9 @@ Item {
         enabled: root.showBrightness
 
         function onRawChanged(): void {
-            // the idle dimmer's own change is not one to show
-            if (Brightness.hushed)
+            // only a change the shell asked for: not the idle dimmer's own,
+            // nor one from outside (wluma, brightnessctl run by hand)
+            if (Brightness.hushed || !Brightness.asked)
                 return;
             root.changed();
         }

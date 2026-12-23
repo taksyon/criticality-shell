@@ -152,7 +152,7 @@ COMMANDS
     screenshot open FILE        hold a picture up in the preview, to mark up
     record toggle|start|stop    a screen recording
     brightness up|down          a step of backlight
-    brightness set <percent>    0-100
+    brightness set <percent>    0-100, or a step: +5, -3
     wallpaper get               the wallpaper's path, or its colour
     wallpaper set <path>        change it
     wallpaper colour <hex>      one flat colour instead: '#1a1b26', or

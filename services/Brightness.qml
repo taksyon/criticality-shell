@@ -7,10 +7,12 @@ import Quickshell.Io
 import qs.config
 
 // The screen backlight, from /sys/class/backlight. Its brightness file is
-// watched, so a change from anywhere (keys, a gesture, the idle dimmer)
-// shows up. Changes go through brightnessctl, which asks logind, so the
-// shell needs no write access to sysfs. External monitors (DDC) aren't
-// covered.
+// watched, so a change from anywhere (keys, a gesture, the idle dimmer,
+// wluma) shows up in the level. Only the shell's own changes (the keys'
+// shortcuts, `brightness` over IPC, a rod or slider) bring the level
+// panel out (`asked`): one from outside, wluma's above all, is quiet.
+// Changes go through brightnessctl, which asks logind, so the shell needs
+// no write access to sysfs. External monitors (DDC) aren't covered.
 Singleton {
     id: root
 
@@ -29,6 +31,7 @@ Singleton {
     function set(v: real): void {
         if (!available)
             return;
+        ask();
         v = Math.max(0.01, Math.min(1, v));
         raw = v * max; // show it now; the file catches up
         pending = Math.round(v * 100);
@@ -36,10 +39,12 @@ Singleton {
     }
 
     function increment(): void {
+        ask();
         run(["brightnessctl", "-q", "-d", device, "set", Math.round(step * 100) + "%+"]);
     }
 
     function decrement(): void {
+        ask();
         run(["brightnessctl", "-q", "-d", device, "set", Math.round(step * 100) + "%-"]);
     }
 
@@ -49,6 +54,25 @@ Singleton {
     }
 
     property int pending: -1
+
+    // the shell asked for a change a moment ago: the change the file shows
+    // next is that one. It holds a little past the ask, as the file
+    // catches up, and again from each step of a held key.
+    property bool asked: false
+
+    function ask(): void {
+        if (!available)
+            return;
+        asked = true;
+        unask.restart();
+    }
+
+    Timer {
+        id: unask
+
+        interval: 1500
+        onTriggered: root.asked = false
+    }
 
     // a change nobody asked for by hand (the idle dimmer): the level panel
     // stays in while this holds. The file catches up a moment after the

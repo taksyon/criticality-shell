@@ -3595,7 +3595,10 @@ The backlight is read from `/sys/class/backlight` and set with `brightnessctl`
 (through logind, so no udev rule is needed). External monitors over DDC
 aren't covered. For the brightness keys, bind the global shortcuts
 `criticality:brightnessUp` and `criticality:brightnessDown`, or run
-`brightnessctl` yourself: the gauge shows the change either way.
+`crit-shell ipc call brightness set +5` (or `-5`, or `40` for a level).
+Only the shell's own changes bring the level panel out: one made outside
+it, by wluma (automatic brightness) or `brightnessctl` run by hand, moves
+the gauge without the panel or its sound.
 
 ## Launcher
 

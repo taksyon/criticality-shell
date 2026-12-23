@@ -826,7 +826,7 @@ Singleton {
         }
     }
 
-    // percent: 0-100
+    // percent: 0-100, or a step from where it is: +5, -3
     IpcHandler {
         target: "brightness"
 
@@ -839,8 +839,13 @@ Singleton {
         }
 
         function set(percent: string): void {
-            const v = parseFloat(percent);
-            if (!isNaN(v))
+            const t = percent.trim();
+            const v = parseFloat(t);
+            if (isNaN(v))
+                return;
+            if (t.startsWith("+") || t.startsWith("-"))
+                Brightness.set(Brightness.value + v / 100);
+            else
                 Brightness.set(v / 100);
         }
     }
