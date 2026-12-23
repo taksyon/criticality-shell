@@ -33,7 +33,6 @@ Item {
     property var peaks: []
     // why there is no waveform ("" while there is, or while it is read)
     property string note: ""
-    readonly property bool reading: reader.running
     readonly property bool ready: total > 0 && note === ""
     property real inAt: 0
     property real outAt: 0
@@ -87,10 +86,13 @@ Item {
     function toggle(): void {
         if (!ready || !canPlay)
             return;
-        if (playing)
+        if (playing) {
             stop();
-        else
-            player.item.play(inAt);
+            return;
+        }
+        // (faded in, it begins silent)
+        player.item.volume = fade && fadeLength > 0 ? 0 : 1;
+        player.item.play(inAt);
     }
 
     // `mode` as Instruments.cutSound takes it: "ask", "over" or "next"

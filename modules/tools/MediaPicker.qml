@@ -37,8 +37,8 @@ Column {
 
     signal opened(string path)
 
+    // (a look under way gives its list, as good as new)
     function reload(): void {
-        lister.running = false;
         lister.running = true;
     }
 
