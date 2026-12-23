@@ -200,7 +200,8 @@ flicker of bad signal before they lock on.
 ### Tools
 
 - **Tool rack** (Super+G): screenshots, OCR, colour pick, clipboard, QR,
-  ruler, magnifier, checksums, a regex tester and more.
+  ruler, magnifier, checksums, a regex tester, video and sound trimmers
+  and more.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**, with a darkroom to retouch them.
   ([manual](docs/manual.md#screenshots))

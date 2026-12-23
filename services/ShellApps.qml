@@ -559,6 +559,17 @@ Singleton {
             rack: false
             command: "regex"
             detail: "Regex: try a pattern on a text"
+        },
+        ShellApp {
+            key: "soundtrim"
+            name: "TRIM SOUND"
+            icon: "graphic_eq"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.tools.enabled
+            rack: false
+            command: "soundtrim"
+            detail: "Trim sound: cut the ends off a sound file"
         }
     ]
 

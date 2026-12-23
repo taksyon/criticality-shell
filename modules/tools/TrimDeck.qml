@@ -43,16 +43,6 @@ Item {
 
     signal picking
 
-    function url(path: string): string {
-        return "file://" + path.split("/").map(encodeURIComponent).join("/");
-    }
-
-    function clock(ms: real): string {
-        const t = Math.max(0, ms) / 1000;
-        const m = Math.floor(t / 60), s = t - m * 60;
-        return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1);
-    }
-
     function seek(ms: real): void {
         // short of the very end, where the player would stop
         player.position = Math.max(0, Math.min(total - 40, Math.round(ms)));
@@ -157,7 +147,7 @@ Item {
         id: player
 
         // (the stamp only makes the address new, so the file is read again)
-        source: root.file ? root.url(root.file) + (root.stamp ? "?" + root.stamp : "") : ""
+        source: root.file ? Instruments.fileUrl(root.file) + (root.stamp ? "?" + root.stamp : "") : ""
         videoOutput: picture
         audioOutput: AudioOutput {
             id: sound
@@ -435,7 +425,7 @@ done`, "trim-frames", root.file, dir, String(count), (root.total / 1000).toFixed
                 spacing: Tokens.s(18)
 
                 Repeater {
-                    model: [["AT", root.clock(player.position), Colours.bright], ["IN", root.clock(root.inAt), Colours.uranium], ["OUT", root.clock(root.outAt), Colours.uranium], ["KEPT", root.clock(root.outAt - root.inAt), Colours.text], ["CUT", root.clock(root.total - (root.outAt - root.inAt)), root.trimmed ? Colours.hazard : Colours.engraving]]
+                    model: [["AT", Instruments.clock(player.position), Colours.bright], ["IN", Instruments.clock(root.inAt), Colours.uranium], ["OUT", Instruments.clock(root.outAt), Colours.uranium], ["KEPT", Instruments.clock(root.outAt - root.inAt), Colours.text], ["CUT", Instruments.clock(root.total - (root.outAt - root.inAt)), root.trimmed ? Colours.hazard : Colours.engraving]]
 
                     Row {
                         required property var modelData
@@ -450,7 +440,7 @@ done`, "trim-frames", root.file, dir, String(count), (root.total / 1000).toFixed
                         Txt {
                             id: value
 
-                            text: root.ready ? parent.modelData[1] : "-:--.-"
+                            text: root.ready ? parent.modelData[1] : "--:--.-"
                             color: parent.modelData[2]
                             font.family: Tokens.font.mono
                         }

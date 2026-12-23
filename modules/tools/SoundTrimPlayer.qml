@@ -1,0 +1,40 @@
+// modules/tools/SoundTrimPlayer.qml
+import QtQuick
+import QtMultimedia
+
+// The sound trimmer's player (SoundTrimDeck.qml). The deck loads it by
+// name, so without Qt Multimedia the deck still shows a file, moves its
+// handles and cuts it, and only PLAY is missing.
+Item {
+    id: root
+
+    property url source
+    property real volume: 1
+    readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
+    // milliseconds
+    readonly property real position: player.position
+    // why it can't play ("" while it can)
+    property string fault: ""
+
+    function play(ms: real): void {
+        fault = "";
+        player.position = Math.round(ms);
+        player.play();
+    }
+
+    function stop(): void {
+        player.pause();
+    }
+
+    MediaPlayer {
+        id: player
+
+        source: root.source
+        audioOutput: AudioOutput {
+            volume: root.volume
+        }
+        onErrorOccurred: (error, text) => {
+            root.fault = text || "It can't be played";
+        }
+    }
+}

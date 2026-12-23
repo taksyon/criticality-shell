@@ -37,16 +37,6 @@ AppWindow {
     onPickedChanged: confirming = false
     onFilterChanged: picked = -1
 
-    function humanSize(b: real): string {
-        const u = ["B", "KB", "MB", "GB"];
-        let i = 0;
-        while (b >= 1024 && i < u.length - 1) {
-            b /= 1024;
-            i++;
-        }
-        return (i ? b.toFixed(1) : b) + " " + u[i];
-    }
-
     function remove(): void {
         if (!pick)
             return;
@@ -218,7 +208,7 @@ done | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 600`, "archive", Config.scr
                                 }
                                 Txt {
                                     label: true
-                                    text: Qt.formatDateTime(cell.modelData.time, "yyyy-MM-dd hh:mm") + " · " + win.humanSize(cell.modelData.size)
+                                    text: Qt.formatDateTime(cell.modelData.time, "yyyy-MM-dd hh:mm") + " · " + Instruments.humanSize(cell.modelData.size)
                                 }
                             }
                         }

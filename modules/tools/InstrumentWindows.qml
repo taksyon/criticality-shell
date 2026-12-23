@@ -61,6 +61,12 @@ Scope {
         TrimWindow {}
     }
 
+    LazyLoader {
+        active: Instruments.soundTrimOpen
+
+        SoundTrimWindow {}
+    }
+
     // a recording just made goes straight to the trimmer
     Connections {
         target: Recorder

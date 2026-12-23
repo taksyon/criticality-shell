@@ -274,8 +274,8 @@ COMMANDS
     editor unsaved              paths with unsaved edits, one per line
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments <name>          qrread, qrmake, ruler, magnifier, archive,
-                                hash, scratch, regex, trim (the tool
-                                rack's later rows), or close
+                                hash, scratch, regex, trim, soundtrim (the
+                                tool rack's later rows), or close
     instruments convert <op> <text>
                                 b64enc, b64dec, urlenc, urldec, pretty,
                                 minify: the scratch pad's turns, printed
@@ -283,6 +283,8 @@ COMMANDS
     instruments hashtext <text> the same, on a text; `instruments sums`
                                 prints the sums worked out
     instruments trimfile <path> the trimmer, on that video
+    instruments soundtrimfile <path>
+                                the sound trimmer, on that sound file
     alarm add <HH:MM> <days> <label>
                                 a wake alarm (days: mon-fri, sat,sun,
                                 weekdays, weekends, daily)

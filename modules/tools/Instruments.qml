@@ -21,13 +21,15 @@ import qs.services
 //   REGEX       a regular expression tried on a text: its matches lit,
 //               their groups listed
 //   TRIM        a video with its two ends cut off (ffmpeg)
-// The QR code, the archive, the sums and the trimmer show in windows of
-// their own (QrWindow, ArchiveWindow, HashWindow, TrimWindow); the ruler
-// and the magnifier are Lens. Nothing here runs until one is asked for.
-//   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|close>
+//   TRIM SOUND  a sound file with its two ends cut off (ffmpeg)
+// The QR code, the archive, the sums and the trimmers show in windows of
+// their own (QrWindow, ArchiveWindow, HashWindow, TrimWindow,
+// SoundTrimWindow); the ruler and the magnifier are Lens. Nothing here
+// runs until one is asked for.
+//   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|soundtrim|close>
 //   crit-shell ipc call instruments hashfile <path>   (hashtext <text>, sums)
 //   crit-shell ipc call instruments scratch | regex | convert <op> <text>
-//   crit-shell ipc call instruments trimfile <path>
+//   crit-shell ipc call instruments trimfile <path> | soundtrimfile <path>
 Singleton {
     id: root
 
@@ -58,11 +60,43 @@ Singleton {
     // it replaced the one it was cut from
     signal trimDone(string path, bool over)
 
+    // a path as typed, pasted or dropped: a path under ~, or a file://
+    // URL (a dropped file), made a plain path
+    function localPath(path: string): string {
+        let p = (path || "").trim();
+        const m = /^file:\/\/(?:localhost)?(\/.*)$/.exec(p);
+        if (m)
+            p = decodeURIComponent(m[1]);
+        if (p === "~" || p.startsWith("~/"))
+            p = (Quickshell.env("HOME") || "") + p.slice(1);
+        return p;
+    }
+
+    // a plain path as a file:// URL, for a player or an image
+    function fileUrl(path: string): string {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    // a time in milliseconds as the trimmers show it: 01:05.3
+    function clock(ms: real): string {
+        const t = Math.round(Math.max(0, ms) / 100) / 10;
+        const m = Math.floor(t / 60), s = t - m * 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s.toFixed(1);
+    }
+
+    // a file's size as the lists show it: 3.2 MB
+    function humanSize(b: real): string {
+        const u = ["B", "KB", "MB", "GB"];
+        let i = 0;
+        while (b >= 1024 && i < u.length - 1) {
+            b /= 1024;
+            i++;
+        }
+        return (i ? b.toFixed(1) : b) + " " + u[i];
+    }
+
     function openTrim(path: string): void {
-        let f = (path || "").trim().replace(/^file:\/\//, "");
-        if (f.startsWith("~"))
-            f = (Quickshell.env("HOME") || "") + f.slice(1);
-        trimFile = f;
+        trimFile = localPath(path);
         trimOpen = true;
     }
 
@@ -142,6 +176,124 @@ printf '%s' "$out"`
         }
     }
 
+    // ---- the sound trimmer ------------------------------------------------
+    // open on soundTrimFile, or on its list of sound files while that is
+    // empty
+    property bool soundTrimOpen: false
+    property string soundTrimFile: ""
+    readonly property bool soundTrimBusy: soundCutter.running
+    // the deck on show, while there is one (for the rig to read)
+    property var soundDeck: null
+    // what the sound trimmer lists and opens: the ends of the names, and
+    // where it looks for them (as MediaPicker takes them)
+    readonly property var soundKinds: ["wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "aif", "aiff", "wv", "mka"]
+    readonly property var soundPlaces: ["4:@MUSIC", "2:" + (recordingDir || "@VIDEOS/Recordings"), "2:" + Config.sounds.directory, "2:@DOWNLOAD"]
+    // a cut has ended: the file written ("" when it failed)
+    signal soundTrimDone(string path)
+    // the cut was not made: its file is there already (`path`), and
+    // cutSound() again with "over" or "next" says what to do
+    signal soundTrimClash(string path)
+
+    function openSoundTrim(path: string): void {
+        soundTrimFile = localPath(path);
+        soundTrimOpen = true;
+    }
+
+    function closeSoundTrim(): void {
+        soundTrimOpen = false;
+        soundTrimFile = "";
+    }
+
+    // Cut `file` down to `length` seconds from `start`, into
+    // <name>-trim.<ext> beside it. The sound is encoded again in the codec
+    // it was in (lossless stays lossless; a lossy one at its own bit
+    // rate), so the cut is where it was asked for, to the sample. `fade`
+    // fades the two ends in and out (half a second, or a quarter of what
+    // is kept). `mode`: "ask" stops at a file that is there already
+    // (soundTrimClash), "over" replaces it, "next" takes the next free
+    // name (<name>-trim2).
+    function cutSound(file: string, start: real, length: real, fade: bool, mode: string): void {
+        if (soundCutter.running || !file || length <= 0)
+            return;
+        soundCutter.command = ["sh", "-c", soundCutScript, "sound-trim", file, start.toFixed(3), length.toFixed(3), fade ? "1" : "0", mode || "ask"];
+        soundCutter.running = true;
+    }
+
+    readonly property string soundCutScript: `
+command -v ffmpeg >/dev/null || exit 127
+src=$1 start=$2 len=$3 fade=$4 mode=$5
+[ -f "$src" ] || exit 2
+dir=$(dirname -- "$src") name=$(basename -- "$src")
+case $name in
+*.*) ext=.\${name##*.} stem=\${name%.*} ;;
+*) ext= stem=$name ;;
+esac
+out="$dir/$stem-trim$ext"
+if [ "$mode" = next ]; then
+    n=2
+    while [ -e "$out" ]; do
+        out="$dir/$stem-trim$n$ext"
+        n=$((n + 1))
+    done
+elif [ -e "$out" ] && [ "$mode" != over ]; then
+    printf '%s' "$out"
+    exit 3
+fi
+set -- $(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,bit_rate -of default=nw=1:nk=1 "$src" 2>/dev/null)
+codec=$1 rate=$2
+case $codec in
+"") exit 6 ;;
+pcm_* | flac | alac | wavpack) enc="-c:a $codec" rate= ;;
+mp3) enc="-c:a libmp3lame" ;;
+vorbis) enc="-c:a libvorbis" ;;
+opus) enc="-c:a libopus" ;;
+aac) enc="-c:a aac" ;;
+*) enc= ;;
+esac
+case $rate in
+"" | *[!0-9]*) ;;
+*) enc="$enc -b:a $rate" ;;
+esac
+af=
+if [ "$fade" = 1 ]; then
+    f=$(awk -v l="$len" 'BEGIN { f = l / 4; if (f > 0.5) f = 0.5; printf "%.3f", f }')
+    at=$(awk -v l="$len" -v f="$f" 'BEGIN { printf "%.3f", l - f }')
+    af="-af afade=t=in:d=$f,afade=t=out:st=$at:d=$f"
+fi
+tmp="$dir/.$stem-trim.$$$ext"
+trap 'rm -f -- "$tmp"' EXIT
+ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 -map_metadata 0 $enc $af "$tmp" || exit 4
+[ -s "$tmp" ] || exit 4
+mv -f -- "$tmp" "$out" || exit 5
+printf '%s' "$out"`
+
+    Process {
+        id: soundCutter
+
+        stdout: StdioCollector {
+            id: soundCutOut
+        }
+        stderr: StdioCollector {
+            id: soundCutErr
+        }
+        onExited: code => {
+            if (code === 0) {
+                Sounds.play("copy");
+                Toasts.show("Trimmed sound saved", soundCutOut.text, "graphic_eq", "ok", -1);
+                root.soundTrimDone(soundCutOut.text);
+                return;
+            }
+            if (code === 3) {
+                root.soundTrimClash(soundCutOut.text);
+                return;
+            }
+            Sounds.play("toast-error");
+            const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the file" : code === 6 ? "There is no sound in it" : (soundCutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
+            Toasts.show("Sound not trimmed", why, "graphic_eq", "error", -1);
+            root.soundTrimDone("");
+        }
+    }
+
     // the QR window: "read" (text found in a region) or "make" (a code
     // made from text); open while either is set
     property string qrMode: ""
@@ -180,14 +332,8 @@ printf '%s' "$out"`
 
     // a path, a path under ~, or a file:// URL (a dropped file)
     function sumFile(path: string): void {
-        let p = path.trim();
-        const m = /^file:\/\/(?:localhost)?(\/.*)$/.exec(p);
-        if (m)
-            p = decodeURIComponent(m[1]);
-        if (p === "~" || p.startsWith("~/"))
-            p = Quickshell.env("HOME") + p.slice(1);
         hashMode = "file";
-        hashPath = p;
+        hashPath = localPath(path);
         sum();
     }
 
@@ -640,6 +786,15 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function trimfile(path: string): void {
             root.openTrim(path);
         }
+        function soundtrim(): void {
+            if (root.soundTrimOpen)
+                root.closeSoundTrim();
+            else
+                root.openSoundTrim("");
+        }
+        function soundtrimfile(path: string): void {
+            root.openSoundTrim(path);
+        }
         function close(): void {
             root.lens = "";
             root.archiveOpen = false;
@@ -647,6 +802,7 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
             root.regexOpen = false;
             root.closeHash();
             root.closeTrim();
+            root.closeSoundTrim();
             root.qrMode = "";
         }
     }

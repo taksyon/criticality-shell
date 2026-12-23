@@ -33,7 +33,9 @@ import qs.components
 //     CHECKSUM     MD5 and SHA sums of a text or a file
 //     SCRATCH PAD  base64, URL encoding, JSON
 //     REGEX        a regular expression tried on a text
-// (those eight: Instruments.qml and the windows beside it; no number key)
+//     TRIM         a video with its ends cut off
+//     TRIM SOUND   a sound file with its ends cut off
+// (those ten: Instruments.qml and the windows beside it; no number key)
 //
 // Click a key, press its number (0 for the tenth), or pick one with the
 // arrows and Enter;
@@ -243,6 +245,13 @@ Item {
             name: "TRIM",
             detail: "VIDEO · CUT THE ENDS",
             lamp: Colours.uranium
+        },
+        {
+            key: "soundtrim",
+            icon: "graphic_eq",
+            name: "TRIM SOUND",
+            detail: "AUDIO · CUT THE ENDS",
+            lamp: Colours.coolant
         }
     ]
 
@@ -368,6 +377,10 @@ Item {
         case "trim":
             close();
             Instruments.openTrim("");
+            return;
+        case "soundtrim":
+            close();
+            Instruments.openSoundTrim("");
             return;
         default:
             closeNow();

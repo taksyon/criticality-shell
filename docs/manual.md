@@ -289,7 +289,7 @@ fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
 calculator's sums), libvterm (the terminal tray's screen) and KDE's
 KSyntaxHighlighting (the text editor's syntax colours) for the shell to run, and for the tool rack `cliphist`,
-`hyprpicker`, `ffmpeg` and Qt Multimedia (the trimmer) and `tesseract` with English (a `tesseract` earlier on your
+`hyprpicker`, `ffmpeg` and Qt Multimedia (the trimmers) and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
 
@@ -1214,9 +1214,9 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   into its place, with no moment floating in front of you first. The
   others start shut.
 
-The six windows of the [tool rack](#tool-rack) (the archive, the trimmer,
-the checksum, QR, regex and scratch pad windows) stand on the same frame
-and keep to the Escape rule, but they do not follow you and keep no size:
+The seven windows of the [tool rack](#tool-rack) (the archive, the two
+trimmers, the checksum, QR, regex and scratch pad windows) stand on the
+same frame and keep to the Escape rule, but they do not follow you and keep no size:
 each opens where you are, at its own size.
 The plates of the frame, the fuel map and the screenshot preview are not
 such windows, and keep their own keys.
@@ -2964,14 +2964,16 @@ The rest, with no number keys:
   classes like `[[:alpha:]]` and PCRE's extras don't. The first 200
   matches are lit and listed.
 - **Trim**: the [trimmer](#trimmer), on its list of your videos.
+- **Trim sound**: the [sound trimmer](#sound-trimmer), on its list of your
+  sound files.
 
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
 `stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`,
-`hash`, `scratch`, `regex`, `trim`; and any other app of the apparatus
+`hash`, `scratch`, `regex`, `trim`, `soundtrim`; and any other app of the apparatus
 rack by its key, as `services/ShellApps.qml` names it: `files`,
 `settings`, `grapher`, `units`, `term`, ...),
-`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|scratch|regex|trim|close>`,
+`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|scratch|regex|trim|soundtrim|close>`,
 or as a [launcher command](#launcher). `instruments hashfile <path>` opens
 the checksum window on a file, `instruments hashtext <text>` on a text,
 and `instruments sums` prints what it worked out.
@@ -3038,6 +3040,56 @@ takes.
 It needs `ffmpeg`, and Qt Multimedia with its FFmpeg backend to play the
 video; the Nix package brings both. Without Qt Multimedia the window says
 so and the rest of the shell is as it was.
+
+### Sound trimmer
+
+The trimmer's twin for sound: a window that cuts the two ends off a sound
+file and nothing more. It opens from TRIM SOUND on the tool rack, as
+`:soundtrim` in the launcher, or on any file:
+
+```bash
+crit-shell ipc call instruments soundtrim             # the list of sound files
+crit-shell ipc call instruments soundtrimfile ~/Music/take.wav
+```
+
+With no file it lists your sound files, newest first: WAV, MP3, FLAC, Ogg,
+Opus, M4A, AAC, AIFF, WavPack and MKA, from your XDG music directory, the
+recordings directory, your own sounds (`sounds.directory`) and your XDG
+downloads directory (a few levels deep, hidden folders left out). Enter
+or a second click opens one; so does Enter on a path typed or pasted into
+the field above the list, and a file dropped on the window.
+
+The file shows as its waveform, with a handle at each end. What lies
+between the handles is kept; the rest is dimmed. Drag a handle, or click
+and the nearer one comes there. The handle that is lit is the one the
+arrow keys move; Tab, or a click on START or END, lights the other. The
+readings give both ends, what is kept and the whole length. PLAY plays
+what is kept, from the start handle, with a playhead, and stops at the
+end handle.
+
+| Key | Does |
+|---|---|
+| Space | play, stop |
+| Tab | light the other handle |
+| ← → | move the lit handle a tenth of a second (with Shift, a second) |
+| F | FADE on or off |
+| R | both handles back to the ends |
+| Ctrl+S | SAVE |
+| Escape | stop playing, or put the question away |
+
+SAVE writes `<name>-trim` beside the file, in the same format; the file
+itself is never touched. If there is a `<name>-trim` already, it asks
+first: REPLACE IT, or KEEP BOTH (the new one is `<name>-trim2`). The cut is
+exact, to the sample: the sound is encoded again in the codec it was in,
+so a WAV or FLAC stays lossless and an MP3, Ogg, Opus or AAC file is
+encoded again at its own bit rate. FADE fades the two ends in and out over
+half a second (or a quarter of what is kept, when that is shorter), and
+PLAY lets you hear it.
+
+The waveform is read once by `ffmpeg` in a process of its own, so even an
+hour of sound takes only a few seconds and the shell does not wait for it.
+PLAY needs Qt Multimedia, as the trimmer does; without it the rest of the
+window works and says what is missing.
 
 ## On-screen keyboard
 

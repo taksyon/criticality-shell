@@ -1,0 +1,513 @@
+// modules/tools/SoundTrimDeck.qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+import qs.services
+import qs.components
+
+// The sound trimmer's deck (SoundTrimWindow.qml): a sound file's waveform
+// with a handle at each end. What lies between the handles is kept; the
+// rest is dimmed and goes. Drag a handle, click to bring the nearer one
+// there, or move the one that is lit with the arrows. PLAY plays what is
+// kept, from the start handle. SAVE writes <name>-trim beside the file and
+// asks before it replaces one (Instruments.cutSound). FADE fades the two
+// ends in and out.
+//
+// The waveform is read once, by ffprobe and ffmpeg in a process of their
+// own, as the peaks of some hundreds of slices of the sound, so a long
+// file never holds the shell up. The player is loaded by name
+// (SoundTrimPlayer.qml): without Qt Multimedia only PLAY is missing.
+//   Space play, stop · Tab the other handle · ←/→ move it a tenth of a
+//   second (Shift: a second) · R reset · F fade · Ctrl+S save · Escape
+//   stops playing, or the question
+Item {
+    id: root
+
+    property string file
+    // milliseconds
+    property real total: 0
+    // the loudest point of each slice, 0 to 1 of the loudest of all
+    property var peaks: []
+    // why there is no waveform ("" while there is, or while it is read)
+    property string note: ""
+    readonly property bool reading: reader.running
+    readonly property bool ready: total > 0 && note === ""
+    property real inAt: 0
+    property real outAt: 0
+    // the handle the arrows move: "in" or "out"
+    property string held: "in"
+    property bool fade: false
+    readonly property bool trimmed: ready && (inAt > 0 || outAt < total)
+    // the least that can be kept
+    readonly property real least: Math.min(100, total)
+    // a file in the way of the save, while it asks what to do
+    property string clash: ""
+    // the last file saved
+    property string saved: ""
+    readonly property bool canPlay: player.status === Loader.Ready
+    readonly property bool playing: canPlay && player.item.playing
+    // where it plays, in milliseconds
+    readonly property real at: canPlay ? player.item.position : 0
+    // the fade, in milliseconds, as the cut makes it
+    readonly property real fadeLength: Math.min(500, (outAt - inAt) / 4)
+
+    signal picking
+
+    function setIn(ms: real): void {
+        inAt = Math.max(0, Math.min(outAt - least, Math.round(ms)));
+        clash = "";
+    }
+
+    function setOut(ms: real): void {
+        outAt = Math.min(total, Math.max(inAt + least, Math.round(ms)));
+        clash = "";
+    }
+
+    function nudge(ms: real): void {
+        if (held === "in")
+            setIn(inAt + ms);
+        else
+            setOut(outAt + ms);
+    }
+
+    function reset(): void {
+        inAt = 0;
+        outAt = total;
+        clash = "";
+    }
+
+    function stop(): void {
+        if (canPlay)
+            player.item.stop();
+    }
+
+    function toggle(): void {
+        if (!ready || !canPlay)
+            return;
+        if (playing)
+            stop();
+        else
+            player.item.play(inAt);
+    }
+
+    // `mode` as Instruments.cutSound takes it: "ask", "over" or "next"
+    function save(mode: string): void {
+        if (!ready || !(trimmed || fade) || Instruments.soundTrimBusy)
+            return;
+        stop();
+        clash = "";
+        saved = "";
+        Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode);
+    }
+
+    // the window's keys
+    function key(event: var): void {
+        const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
+        if (k === Qt.Key_S && (event.modifiers & Qt.ControlModifier))
+            save("ask");
+        else if (k === Qt.Key_Space)
+            toggle();
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
+            held = held === "in" ? "out" : "in";
+        else if (k === Qt.Key_Left && ready)
+            nudge(shift ? -1000 : -100);
+        else if (k === Qt.Key_Right && ready)
+            nudge(shift ? 1000 : 100);
+        else if (k === Qt.Key_R && ready)
+            reset();
+        else if (k === Qt.Key_F)
+            fade = !fade;
+        else if (k === Qt.Key_Escape && clash)
+            clash = "";
+        else if (k === Qt.Key_Escape && playing)
+            stop();
+        else
+            return;
+        event.accepted = true;
+    }
+
+    // what the reader said: "F <file>", "D <seconds>", a peak in dB a
+    // line, then "X <ffmpeg's exit code>"; or "FAIL <why>"
+    function read(text: string): void {
+        const lines = text.split("\n");
+        if (lines[0] !== "F " + file)
+            return;
+        const fail = lines.find(l => l.startsWith("FAIL "));
+        if (fail) {
+            note = fail.slice(5);
+            return;
+        }
+        if (lines.indexOf("X 0") < 0) {
+            note = "ffmpeg couldn't read it";
+            return;
+        }
+        const length = Number((lines.find(l => l.startsWith("D ")) ?? "").slice(2));
+        if (!(length > 0)) {
+            note = "Its length can't be read";
+            return;
+        }
+        const p = lines.filter(l => /^-?(\d|inf)/.test(l)).map(l => l === "-inf" ? 0 : Math.pow(10, Number(l) / 20));
+        const most = p.reduce((a, b) => Math.max(a, b), 0);
+        peaks = most > 0 ? p.map(v => v / most) : p;
+        total = Math.round(length * 1000);
+        inAt = 0;
+        outAt = total;
+    }
+
+    // read the file's waveform; one read under way is dropped for it
+    function look(): void {
+        if (reader.running) {
+            reader.again = true;
+            reader.running = false;
+            return;
+        }
+        reader.again = false;
+        if (!file)
+            return;
+        reader.command = ["sh", "-c", reader.script, "sound-peaks", file, "800"];
+        reader.running = true;
+    }
+
+    onFileChanged: {
+        stop();
+        total = 0;
+        peaks = [];
+        note = "";
+        clash = "";
+        saved = "";
+        held = "in";
+        inAt = 0;
+        outAt = 0;
+        look();
+    }
+    Component.onCompleted: Instruments.soundDeck = root
+    Component.onDestruction: if (Instruments.soundDeck === root)
+        Instruments.soundDeck = null
+
+    Connections {
+        target: Instruments
+
+        function onSoundTrimClash(path: string): void {
+            root.clash = path;
+        }
+        function onSoundTrimDone(path: string): void {
+            root.saved = path;
+        }
+    }
+
+    // stops at the end handle, and fades as the cut will
+    Connections {
+        target: root.canPlay ? player.item : null
+
+        function onPositionChanged(): void {
+            if (!root.playing)
+                return;
+            if (root.at >= root.outAt) {
+                root.stop();
+                return;
+            }
+            const f = root.fadeLength;
+            player.item.volume = root.fade && f > 0 ? Math.max(0, Math.min(1, (root.at - root.inAt) / f, (root.outAt - root.at) / f)) : 1;
+        }
+    }
+
+    Loader {
+        id: player
+
+        source: "SoundTrimPlayer.qml"
+        onLoaded: item.source = Qt.binding(() => root.file ? Instruments.fileUrl(root.file) : "")
+    }
+
+    Process {
+        id: reader
+
+        property bool again: false
+        readonly property string script: `
+src=$1 n=$2
+printf 'F %s\\n' "$src"
+command -v ffprobe >/dev/null || { echo "FAIL ffmpeg isn't installed"; exit 0; }
+[ -f "$src" ] || { echo "FAIL The file isn't there"; exit 0; }
+info=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name:format=duration -of default=nw=1 "$src" 2>/dev/null)
+codec=$(printf '%s\\n' "$info" | sed -n 's/^codec_name=//p' | head -n 1)
+dur=$(printf '%s\\n' "$info" | sed -n 's/^duration=//p' | head -n 1)
+[ -n "$codec" ] || { echo "FAIL There is no sound in it"; exit 0; }
+case $dur in "" | N/A) echo "FAIL Its length can't be read"; exit 0 ;; esac
+echo "D $dur"
+size=$(awk -v d="$dur" -v n="$n" 'BEGIN { print int(d * 8000 / n) + 1 }')
+{
+    ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=mono,aresample=8000,asetnsamples=n=$size:p=0,astats=metadata=1:reset=1:measure_overall=Peak_level:measure_perchannel=none,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=/dev/stdout" -f null - 2>/dev/null
+    echo "X $?"
+} | awk -F= '/Peak_level/ { print $2; next } /^X / { print }'`
+
+        stdout: StdioCollector {
+            onStreamFinished: root.read(text)
+        }
+        onExited: if (again)
+            root.look()
+    }
+
+    Column {
+        anchors.fill: parent
+        spacing: Tokens.s(10)
+
+        // ---- the waveform, its handles and the playhead ------------------
+        Item {
+            id: strip
+
+            readonly property real grip: Tokens.s(14)
+            function at(ms: real): real {
+                return root.total > 0 ? ms / root.total * width : 0;
+            }
+
+            width: parent.width
+            height: Math.max(Tokens.s(120), root.height - below.height - parent.spacing)
+
+            Rectangle {
+                anchors.fill: parent
+                color: Colours.crust
+                border.color: Colours.edge
+            }
+            Canvas {
+                id: wave
+
+                readonly property color tint: Colours.coolant
+
+                anchors.fill: parent
+                anchors.margins: Tokens.s(4)
+                onTintChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    const p = root.peaks;
+                    if (!p.length)
+                        return;
+                    const step = Tokens.s(3), bar = Math.max(1, step - 1);
+                    const n = Math.max(1, Math.floor(width / step));
+                    const mid = height / 2;
+                    ctx.fillStyle = tint;
+                    for (let i = 0; i < n; i++) {
+                        const a = Math.floor(i * p.length / n), b = Math.max(a + 1, Math.floor((i + 1) * p.length / n));
+                        let v = 0;
+                        for (let j = a; j < b && j < p.length; j++)
+                            v = Math.max(v, p[j]);
+                        const h = Math.max(1, v * height);
+                        ctx.fillRect(i * step, mid - h / 2, bar, h);
+                    }
+                }
+
+                Connections {
+                    target: root
+
+                    function onPeaksChanged(): void {
+                        wave.requestPaint();
+                    }
+                }
+            }
+            Txt {
+                visible: !root.ready
+                anchors.centerIn: parent
+                width: parent.width - Tokens.s(40)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                label: !root.note
+                color: root.note ? Colours.hazard : Colours.engraving
+                text: root.note || "READING THE SOUND"
+            }
+            // what goes
+            Rectangle {
+                visible: root.ready
+                width: strip.at(root.inAt)
+                height: parent.height
+                color: Colours.alpha(Colours.crust, 0.8)
+            }
+            Rectangle {
+                visible: root.ready
+                x: strip.at(root.outAt)
+                width: parent.width - x
+                height: parent.height
+                color: Colours.alpha(Colours.crust, 0.8)
+            }
+            // what stays
+            Rectangle {
+                visible: root.ready
+                x: strip.at(root.inAt)
+                width: strip.at(root.outAt) - x
+                height: parent.height
+                color: "transparent"
+                border.color: Colours.coolant
+                border.width: 2
+            }
+            // the handles: the one the arrows move is lit
+            Repeater {
+                model: ["in", "out"]
+
+                Rectangle {
+                    required property string modelData
+                    readonly property bool lit: root.held === modelData
+
+                    visible: root.ready
+                    x: strip.at(modelData === "out" ? root.outAt : root.inAt) - (modelData === "out" ? 0 : width)
+                    y: -Tokens.s(3)
+                    width: Tokens.s(lit ? 10 : 8)
+                    height: parent.height + Tokens.s(6)
+                    color: lit ? Colours.bright : Colours.coolant
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 2
+                        height: parent.height / 3
+                        color: Colours.crust
+                    }
+                }
+            }
+            // the playhead
+            Rectangle {
+                visible: root.ready && root.playing
+                x: Math.round(strip.at(root.at)) - 1
+                y: -Tokens.s(5)
+                width: 2
+                height: parent.height + Tokens.s(10)
+                color: Colours.bright
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Tokens.s(6)
+                enabled: root.ready && !Instruments.soundTrimBusy
+                cursorShape: Qt.PointingHandCursor
+
+                function ms(mx: real): real {
+                    return Math.max(0, Math.min(1, (mx + anchors.margins) / strip.width)) * root.total;
+                }
+                function drag(mx: real): void {
+                    if (root.held === "in")
+                        root.setIn(ms(mx));
+                    else
+                        root.setOut(ms(mx));
+                }
+                // the nearer handle takes the press, and comes to it
+                onPressed: mouse => {
+                    const x = mouse.x + anchors.margins;
+                    const dIn = Math.abs(x - strip.at(root.inAt)), dOut = Math.abs(x - strip.at(root.outAt));
+                    root.held = dIn < dOut || (dIn === dOut && x < strip.at(root.inAt)) ? "in" : "out";
+                    root.stop();
+                    drag(mouse.x);
+                }
+                onPositionChanged: mouse => drag(mouse.x)
+            }
+        }
+
+        Column {
+            id: below
+
+            width: parent.width
+            spacing: Tokens.s(10)
+
+            // ---- the readings ------------------------------------------
+            Flow {
+                width: parent.width
+                spacing: Tokens.s(18)
+
+                Repeater {
+                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["KEPT", root.outAt - root.inAt, ""], ["OF", root.total, ""], ["AT", root.at, "playing"]]
+
+                    Row {
+                        id: reading
+
+                        required property var modelData
+                        readonly property string handle: modelData[2]
+
+                        visible: handle !== "playing" || root.playing
+                        spacing: Tokens.s(6)
+
+                        Txt {
+                            label: true
+                            anchors.baseline: value.baseline
+                            color: reading.handle === root.held ? Colours.bright : Colours.engraving
+                            text: reading.modelData[0]
+                        }
+                        Txt {
+                            id: value
+
+                            text: root.ready ? Instruments.clock(reading.modelData[1]) : "--:--.-"
+                            color: reading.handle === "in" || reading.handle === "out" ? Colours.coolant : Colours.text
+                            font.family: Tokens.font.mono
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: reading.handle === "in" || reading.handle === "out"
+                                onClicked: root.held = reading.handle
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- the keys ----------------------------------------------
+            Flow {
+                width: parent.width
+                spacing: Tokens.s(8)
+
+                Key {
+                    enabled: root.ready && root.canPlay
+                    icon: root.playing ? "stop" : "play_arrow"
+                    text: root.playing ? "STOP" : "PLAY"
+                    onClicked: root.toggle()
+                }
+                Key {
+                    latch: true
+                    led: true
+                    lit: root.fade
+                    lamp: Colours.coolant
+                    text: "FADE"
+                    onClicked: root.fade = !root.fade
+                }
+                Key {
+                    enabled: root.trimmed
+                    text: "RESET"
+                    onClicked: root.reset()
+                }
+                Key {
+                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy && !root.clash
+                    lamp: Colours.coolant
+                    text: Instruments.soundTrimBusy ? "SAVING" : "SAVE"
+                    onClicked: root.save("ask")
+                }
+                Key {
+                    visible: !!root.clash
+                    lamp: Colours.hazard
+                    text: "REPLACE IT"
+                    onClicked: root.save("over")
+                }
+                Key {
+                    visible: !!root.clash
+                    text: "KEEP BOTH"
+                    onClicked: root.save("next")
+                }
+                Key {
+                    visible: !!root.clash
+                    text: "CANCEL"
+                    onClicked: root.clash = ""
+                }
+                Key {
+                    visible: !root.clash
+                    text: "OTHER FILE"
+                    onClicked: root.picking()
+                }
+            }
+
+            Txt {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                label: true
+                color: root.clash ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
+                text: root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.canPlay && player.item.fault ? "CAN'T PLAY: " + player.item.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · CTRL+S SAVES"
+            }
+        }
+    }
+}

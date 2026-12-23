@@ -1,0 +1,210 @@
+// modules/tools/MediaPicker.qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+import qs.services
+import qs.components
+
+// The trimmers' list of files (TrimWindow, SoundTrimWindow): the files of
+// some kinds found in some places, newest first, under a line that takes
+// a path typed or pasted in. Enter or a second click opens one (opened);
+// the arrows pick in the list while the line has the keys, and Escape
+// empties the line.
+//
+// A place is "<depth>:<directory>": how deep to look, and where. The
+// directory may start with ~, or be @NAME for an XDG user directory
+// (@MUSIC, @VIDEOS/Recordings); one that is "" is left out.
+Column {
+    id: root
+
+    // the ends of the names looked for ("mp4", "wav")
+    property var kinds: []
+    property var places: []
+    property string icon
+    property color accent: Colours.uranium
+    // the line's hint, and the list's when nothing is found
+    property string hint
+    property string none
+    // [{ path, name, dir, size, time }]
+    property var files: []
+    property int picked: 0
+    readonly property bool busy: lister.running
+    // what the list takes of the height
+    property real listHeight: Tokens.s(200)
+
+    signal opened(string path)
+
+    function reload(): void {
+        lister.running = false;
+        lister.running = true;
+    }
+
+    function open(): void {
+        if (pathField.text.trim())
+            opened(pathField.text);
+        else if (files[picked])
+            opened(files[picked].path);
+    }
+
+    spacing: Tokens.s(10)
+
+    Process {
+        id: lister
+
+        command: ["sh", "-c", `
+exts=$1
+shift
+for spec; do
+    depth=\${spec%%:*} d=\${spec#*:}
+    case $d in
+    "") continue ;;
+    @*)
+        name=\${d#@} rest=
+        case $name in */*) rest=/\${name#*/} name=\${name%%/*} ;; esac
+        base=$(xdg-user-dir "$name" 2>/dev/null)
+        if [ -z "$base" ] || [ "$base" = "$HOME" ]; then
+            case $name in
+            MUSIC) base=$HOME/Music ;;
+            VIDEOS) base=$HOME/Videos ;;
+            DOWNLOAD) base=$HOME/Downloads ;;
+            *) continue ;;
+            esac
+        fi
+        d=$base$rest
+        ;;
+    "~") d=$HOME ;;
+    "~/"*) d=$HOME/\${d#"~/"} ;;
+    esac
+    [ -d "$d" ] && find "$d" -mindepth 1 -maxdepth "$depth" -name '.*' -prune -o -type f -regextype posix-extended -iregex ".*\\.($exts)" -printf '%T@\\t%s\\t%p\\n' 2>/dev/null
+done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "media-list", root.kinds.join("|")].concat(root.places)
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.files = text.split("\n").filter(l => l).map(l => {
+                    const [t, s, ...p] = l.split("\t");
+                    const path = p.join("\t");
+                    const cut = path.lastIndexOf("/");
+                    return {
+                        path: path,
+                        name: path.slice(cut + 1),
+                        dir: path.slice(0, cut),
+                        size: Number(s),
+                        time: new Date(Number(t) * 1000)
+                    };
+                });
+                root.picked = 0;
+            }
+        }
+    }
+
+    Row {
+        id: pathRow
+
+        width: parent.width
+        spacing: Tokens.s(8)
+
+        Rectangle {
+            width: parent.width - openKey.width - reloadKey.width - Tokens.s(8) * 2
+            height: openKey.height
+            color: Colours.crust
+            border.color: pathField.activeFocus ? Colours.alpha(root.accent, 0.6) : Colours.edgeStrong
+
+            Txt {
+                visible: !pathField.text
+                x: Tokens.s(10)
+                anchors.verticalCenter: parent.verticalCenter
+                label: true
+                text: root.hint
+            }
+            TextInput {
+                id: pathField
+
+                TextScroll {}
+
+                anchors.fill: parent
+                anchors.leftMargin: Tokens.s(10)
+                anchors.rightMargin: Tokens.s(10)
+                verticalAlignment: TextInput.AlignVCenter
+                color: Colours.bright
+                selectionColor: Colours.alpha(root.accent, 0.4)
+                selectedTextColor: Colours.bright
+                font.family: Tokens.font.mono
+                font.pixelSize: Tokens.font.body
+                clip: true
+                focus: root.visible
+
+                Keys.onPressed: event => {
+                    const k = event.key;
+                    if (k === Qt.Key_Return || k === Qt.Key_Enter)
+                        root.open();
+                    else if (k === Qt.Key_Down)
+                        root.picked = Math.min(root.files.length - 1, root.picked + 1);
+                    else if (k === Qt.Key_Up)
+                        root.picked = Math.max(0, root.picked - 1);
+                    else if (k === Qt.Key_Escape && text)
+                        text = "";
+                    else
+                        return;
+                    event.accepted = true;
+                    list.positionViewAtIndex(root.picked, ListView.Contain);
+                }
+            }
+        }
+        Key {
+            id: openKey
+
+            enabled: pathField.text.trim().length > 0 || !!root.files[root.picked]
+            text: "OPEN"
+            onClicked: root.open()
+        }
+        Key {
+            id: reloadKey
+
+            text: "RELOAD"
+            onClicked: root.reload()
+        }
+    }
+
+    ListView {
+        id: list
+
+        Coast {
+            target: list
+        }
+
+        width: parent.width
+        height: root.listHeight - pathRow.height - root.spacing
+        clip: true
+        model: root.files
+        boundsBehavior: Flickable.StopAtBounds
+        spacing: 2
+
+        delegate: ListRow {
+            required property var modelData
+            required property int index
+
+            width: list.width
+            icon: root.icon
+            accent: root.accent
+            active: root.picked === index
+            text: modelData.name
+            detail: modelData.dir
+            trailing: Qt.formatDateTime(modelData.time, "yyyy-MM-dd hh:mm") + " · " + Instruments.humanSize(modelData.size)
+            onClicked: {
+                if (root.picked === index)
+                    root.opened(modelData.path);
+                else
+                    root.picked = index;
+            }
+        }
+
+        Txt {
+            anchors.centerIn: parent
+            visible: !root.files.length && !lister.running
+            label: true
+            text: root.none
+        }
+    }
+}

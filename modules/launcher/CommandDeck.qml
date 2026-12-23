@@ -35,7 +35,7 @@ import qs.components
 //                         orders that hold them, Enter shows the card
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
 //   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive :trim
-//                         the tool rack's instruments, each by itself
+//   :soundtrim            the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
 //   :settings :network :bluetooth :alarms
 //                         the settings, network, Bluetooth and alarm
