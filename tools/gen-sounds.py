@@ -659,20 +659,6 @@ def _(rng):
     return x
 
 
-@sound("charger-in", "the charger connected (on grid): a contactor, and the hum arriving", 0.38)
-def _(rng):
-    x = canvas(0.5)
-    put(x, knock(rng, 0.7, 0.16), 0.0)
-    put(x, fade(hum(rng, 0.4, 0.2) * np.exp(-tt(0.4) / 0.14), 0.01, 0.1), 0.03, 0.5)
-    return x
-
-
-@sound("charger-out", "the charger pulled (on battery): the contactor drops out", 0.36)
-def _(rng):
-    x = canvas(0.22)
-    put(x, 0.8 * snap(rng, 2400, 640))
-    put(x, knock(rng, 0.5, 0.14), 0.03, 0.8)
-    return x
 
 
 def chirp(dur, f0, f1):

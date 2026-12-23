@@ -182,17 +182,22 @@ Singleton {
                     Sounds.over(UPower.onBattery ? "charger-out" : "charger-in");
             }
             const p = PowerProfiles.profile;
-            if (p === PowerProfile.PowerSaver)
+            // each mode has a recorded sound of its own (power-saver, peaking-boost,
+            // power-balanced), in place of the toast's note (unless the charger's is sounding)
+            const quiet = !Config.toasts.enabled || Date.now() < Sounds.toastQuietUntil;
+            if (p === PowerProfile.PowerSaver) {
+                if (!quiet)
+                    Sounds.over("power-saver");
                 Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1);
-            else if (p === PowerProfile.Performance) {
-                // peaking has a sound of its own (peaking-boost.wav, recorded, not generated), in place of the
-                // warning toast's note (unless the charger's is sounding)
-                if (Config.toasts.enabled && Date.now() >= Sounds.toastQuietUntil)
+            } else if (p === PowerProfile.Performance) {
+                if (!quiet)
                     Sounds.over("peaking-boost");
                 Toasts.show("Power mode", "Peaking · boost", "bolt", "warn", -1);
-            }
-            else
+            } else {
+                if (!quiet)
+                    Sounds.over("power-balanced");
                 Toasts.show("Power mode", "Load follow · balanced", "balance", "info", -1);
+            }
         }
     }
 }
