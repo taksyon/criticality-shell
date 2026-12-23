@@ -614,8 +614,8 @@ QtObject {
                         {
                             title: "Calendar",
                             fields: [
-                                sw("calendar.enabled", true, "Full calendar", "A plate that grows out of the dashboard's month, with entries and their reminders."),
-                                sl("calendar.size", 0.5, "Size", "The share of the screen's area it takes.", 0.2, 0.9, 0.05, true),
+                                sw("calendar.enabled", true, "Full calendar", "A window of its own, opened from the dashboard's month, with entries and their reminders."),
+                                sl("calendar.size", 0.5, "Size", "The share of the screen's area its window opens at, until you resize it.", 0.2, 0.9, 0.05, true),
                                 ck("calendar.reminders", true, "Reminders", "Notify when an entry's reminder falls due."),
                                 f("records", "calendar.subscriptions", [], "Subscriptions", "Read-only ICS feeds shown beside your own entries: a name, the feed's URL and the colour its entries take. webcal:// is read as https://; CalDAV through its ICS export URL.", {
                                     columns: [

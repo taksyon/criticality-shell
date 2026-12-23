@@ -160,8 +160,18 @@ Singleton {
             about: "Month view, agenda and upcoming events"
             lamp: Colours.sapphire
             on: Config.calendar.enabled
-            opens: () => ShellState.calendarRequested(false, "")
-            plate: true
+            holder: Agenda
+            flag: "windowOpen"
+            isOpen: Agenda.windowOpen && Config.calendar.enabled
+            opens: () => Agenda.show("")
+            // (opened from the month on the dashboard or the bar clock's
+            // panel, which hold the keyboard)
+            grabs: true
+            window: "qs.modules.planner.PlannerWindow"
+            title: "Shift calendar"
+            command: "calendar"
+            commandIcon: "calendar_month"
+            detail: "Shift calendar: the month, its entries and other calendars"
         },
         ShellApp {
             key: "timer"

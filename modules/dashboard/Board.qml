@@ -82,8 +82,6 @@ Item {
     }
     readonly property int pageGap: Tokens.s(40)
     readonly property Item currentPage: strip.children[tab] ?? null
-    // the month on the first page: the full calendar grows out of it
-    readonly property Item calendarPanel: overview.calendarPanel
 
     signal tabRequested(int tab)
     signal lockRequested(bool on)

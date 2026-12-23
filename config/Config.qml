@@ -814,8 +814,6 @@ Singleton {
                 property list<int> presets: [1, 5, 10, 25]
             }
 
-            // the full calendar: a plate that grows out of the dashboard's
-            // month, with entries and their reminders
             // the screen warmed for the evening (hyprsunset): from the
             // control panel, or crit-shell ipc call nightlight ...
             property JsonObject nightLight: JsonObject {
@@ -860,9 +858,12 @@ Singleton {
                 property int keepDays: 14
             }
 
+            // the full calendar: a window of its own, with entries and
+            // their reminders
             property JsonObject calendar: JsonObject {
                 property bool enabled: true
-                // the share of the screen's area it takes, 0.2 to 0.9
+                // the share of the screen's area its window opens at, 0.2
+                // to 0.9, until you give it a size of your own
                 property real size: 0.5
                 // notify when an entry's reminder falls due
                 property bool reminders: true

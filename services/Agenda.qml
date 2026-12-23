@@ -25,11 +25,40 @@ import qs.config
 // entry's day with the entry lit. One that fell due while the shell was
 // down or the machine asleep is sent when it's back, if that is within
 // twelve hours. Entries written for a time already gone don't remind.
+//
+// The full calendar is a window of its own (modules/planner), opened on a
+// day by show(day) and through its entry in ShellApps ("calendar").
 Singleton {
     id: root
 
     property var entries: []
     property bool loaded: false
+
+    // ---- the window ----------------------------------------------------
+    // open (its entry's flag: set by the entry and its keeper, never here)
+    property bool windowOpen: false
+    // the day it was last asked to open on ("" for none: it opens on
+    // today, or stays on the day it was on)
+    property string asked: ""
+    // asked for on a day while it is open: it goes there
+    signal dayAsked(string day)
+    // what the window shows (modules/planner/PlannerPane.qml), while open
+    property var pane: null
+
+    onWindowOpenChanged: if (!windowOpen)
+        asked = ""
+
+    // Open the window (or bring it to you), on a day "2026-12-18" if one
+    // is given. Nothing while the calendar is turned off.
+    function show(day: string): void {
+        if (!Config.calendar.enabled)
+            return;
+        asked = validDay(day ?? "") ? day : "";
+        // (through its keeper: open elsewhere, it comes to you)
+        Windows.summon("calendar", false);
+        if (asked)
+            dayAsked(asked);
+    }
 
     readonly property var repeats: [
         { key: "none", name: "Once" },
@@ -328,7 +357,7 @@ Singleton {
     function point(id: string, day: string): void {
         pointed = id;
         unpoint.restart();
-        ShellState.calendarRequested(false, day);
+        show(day);
     }
     Timer {
         id: unpoint

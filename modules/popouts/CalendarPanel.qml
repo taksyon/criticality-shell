@@ -12,7 +12,7 @@ import qs.modules.chrono
 // SHIFT CALENDAR: the full shift clock on top (as on the SDDM console),
 // then a month grid. Scroll or use the arrows to change month; click the
 // month name to come back to today. Days with something logged are marked;
-// the key in the header (or a click on a day) opens the full calendar.
+// the key in the header (or a click on a day) opens the calendar's window.
 Panel {
     id: root
 
@@ -30,7 +30,7 @@ Panel {
     tag: "WEEK " + isoWeek(today)
     accent: Colours.hazard
     action: Config.calendar.enabled ? "open_in_full" : ""
-    onActionRequested: ShellState.calendarRequested(false, Agenda.todayKey)
+    onActionRequested: Agenda.show(Agenda.todayKey)
 
     function isoWeek(d: date): int {
         const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -111,6 +111,8 @@ Panel {
         }
 
         GridLayout {
+            // (the rig finds the days by it)
+            objectName: "clockMonth"
             Layout.fillWidth: true
             columns: 7
             columnSpacing: 2
@@ -202,7 +204,7 @@ Panel {
                             if (m.button === Qt.RightButton || !Config.calendar.enabled || ((root.logMarks[cell.day] ?? 0) > 0 && (root.marks[cell.day] ?? 0) === 0))
                                 ShiftLog.show(k);
                             else
-                                ShellState.calendarRequested(false, k);
+                                Agenda.show(k);
                         }
                     }
                 }

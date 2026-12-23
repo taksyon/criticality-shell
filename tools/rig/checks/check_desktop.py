@@ -465,9 +465,10 @@ def _bring(rig, address, ws):
     return ["movetoworkspacesilent %s,address:%s" % (ws, address), "focuswindow address:%s" % address]
 
 
-def _follows(rig, title, state, open_, toggle, close):
+def _follows(rig, title, state, open_, toggle, close, grabs=False):
     """A window of an app follows you: `open_` and `toggle` are IPC calls
-    that ask for it and toggle it."""
+    that ask for it and toggle it. One that `grabs` takes the keyboard
+    once Hyprland lists it (it may be opened from a plate that holds it)."""
     address = None
     _go(rig, 3)
     rig.ipc(*close)
@@ -480,6 +481,8 @@ def _follows(rig, title, state, open_, toggle, close):
         rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == title], 15, what="the window")
         _none_sent(rig, n)
         address = _stand_in(rig, title, 3)
+        if grabs:
+            assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
         # open on the workspace in front: asked for, it gets the keyboard
         n = len(rig.dispatches())
         rig.ipc(*open_)
@@ -525,13 +528,15 @@ def check_any_window_follows(rig):
     asked for from another workspace it is brought there, here it gets
     the keyboard, and its toggle closes it only once it is here. By an
     app's plain IPC target, by the tool rack's `run`, and by the targets
-    the services have of their own."""
+    the services have of their own. The calendar's also takes the
+    keyboard as Hyprland first lists it (`grabs`)."""
     mark = rig.mark()
     _follows(rig, "Spent fuel pool", "Storage.open", ("storage", "open", ""), ("storage", "toggle"), ("storage", "close"))
     _follows(rig, "Processes", "Processes.windowOpen", ("processes", "open"), ("processes", "toggle"), ("processes", "close"))
     _follows(rig, "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("shiftlog", "toggle"), ("shiftlog", "close"))
     _follows(rig, "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "toggle"), ("plant-room", "close"))
     _follows(rig, "Alarm history", "ShellState.alarmHistoryOpen", ("tools", "run", "alarms"), ("alarm-history", "toggle"), ("alarm-history", "close"))
+    _follows(rig, "Shift calendar", "Agenda.windowOpen", ("calendar", "open"), ("calendar", "toggle"), ("calendar", "close"), grabs=True)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 

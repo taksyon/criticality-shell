@@ -278,6 +278,7 @@ _window("shiftlog", "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("
 _window("files", "Fuel handling", "Files.windowOpen", ("files", "open", ""), ("files", "close"), ("files", "toggle"))
 _window("editor", "Procedures", "Procedures.windowOpen", ("editor", "open", ""), ("editor", "close"), ("editor", "toggle"))
 _window("assistant", "Assistant", "Assistant.windowOpen", ("assistant-window", "open"), ("assistant-window", "close"), ("assistant-window", "toggle"))
+_window("calendar", "Shift calendar", "Agenda.windowOpen", ("calendar", "open"), ("calendar", "close"), ("calendar", "toggle"))
 
 
 def check_editor_window_seat(rig):
@@ -419,6 +420,7 @@ _escape_leaves("shiftlog", "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "ope
 _escape_leaves("files", "Fuel handling", "Files.windowOpen", ("files", "open", ""), ("files", "close"))
 _escape_leaves("editor", "Procedures", "Procedures.windowOpen", ("editor", "open", ""), ("editor", "close"))
 _escape_leaves("assistant", "Assistant", "Assistant.windowOpen", ("assistant-window", "open"), ("assistant-window", "close"))
+_escape_leaves("calendar", "Shift calendar", "Agenda.windowOpen", ("calendar", "open"), ("calendar", "close"))
 _escape_leaves("hash", "Checksum", "Instruments.hashOpen", ("instruments", "hash"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
 _escape_leaves("scratch", "Scratch pad", "Instruments.scratchOpen", ("instruments", "scratch"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
 _escape_leaves("regex", "Regex", "Instruments.regexOpen", ("instruments", "regex"), ("instruments", "close"), bug=BUG_PANEL_LOOP)
@@ -1085,7 +1087,6 @@ _plate("assistant", "assistant", ("assistant", "open"), ("assistant", "close"), 
 _plate("timer", "chrono", ("timer", "open"), ("timer", "close"), ("timer", "toggle"))
 _plate("stopwatch", "chrono", ("stopwatch", "open"), ("timer", "close"), ("stopwatch", "toggle"))
 _plate("tools", "tools", ("tools", "open"), ("tools", "close"), ("tools", "toggle"))
-_plate("calendar", "planner", ("calendar", "open"), ("calendar", "close"), ("calendar", "toggle"))
 
 # The bar's panels (docs/crit-shell.txt, "bar open <panel>"). Asked for
 # while it is out, a panel goes back (Popouts.openPinned, as a second

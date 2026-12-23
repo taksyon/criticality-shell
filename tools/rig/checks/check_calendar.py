@@ -1,0 +1,378 @@
+# tools/rig/checks/check_calendar.py
+"""The shift calendar in its window (modules/planner): it opens from the
+rack, the launcher and its IPC target, on the day it is asked for from
+the dashboard's month, the bar clock's panel, the shift log and a
+reminder; it opens at calendar.size of the screen and then at the size
+you gave it; Escape backs out of its form and its subscribed calendars
+and never shuts it; an entry made in it is saved; turned off, it does
+not open. Its toggle and its Escape are in check_windows.py beside the
+other windows', and how it follows you in check_desktop.py."""
+
+import re
+
+from rig import RigError
+
+# a rig of this file's own, the window floated at the size it asks for
+# (and sway holds no floating window to the screen's size)
+TITLE = "Shift calendar"
+RIG = {"group": "calendar", "timeout": 180,
+       "sway_config": ['for_window [title="^%s$"] floating enable, border none' % TITLE, "floating_maximum_size -1 x -1"]}
+
+STATE = "Agenda.windowOpen"
+SEL = "Agenda.pane?.selKey ?? null"
+# the launcher's command line (as in check_desktop.py)
+LAUNCHER_LINE = (900, 728)
+REST = (900, 400)
+
+
+def _titled(rig, title=TITLE):
+    return [w for w in rig.windows() if w["title"] == title]
+
+
+def _up(rig):
+    """The one calendar window, its flag set and its pane made."""
+    wins = rig.wait_for(lambda: _titled(rig), 15, what='the "%s" window' % TITLE)
+    assert len(wins) == 1, wins
+    assert wins[0]["pid"] == rig.shell_pid(), wins
+    rig.wait_probe(STATE, True, 5)
+    rig.wait_probe("Agenda.pane !== null", True, 5)
+    return wins[0]
+
+
+def _shut(rig):
+    rig.ipc("calendar", "close")
+    rig.wait_for(lambda: not _titled(rig), 15, what="the calendar window to go")
+    rig.wait_probe(STATE, False, 5)
+
+
+def _empty(rig):
+    """No window, no plate out."""
+    rig.ipc("calendar", "close")
+    rig.ipc("shiftlog", "close")
+    n = 0
+    while rig.ipc("panels", "dismiss") == "closed":
+        n += 1
+        assert n < 6, "panels dismiss keeps saying closed"
+    rig.wait_for(lambda: rig.windows() == [], 15, what="no window to be left")
+    rig.move(*REST)
+
+
+def _a_day(rig):
+    """A day of this month that is not today: (its number, its key)."""
+    today = rig.probe("Agenda.todayKey")
+    d = 10 if not today.endswith("-10") else 11
+    return d, today[:8] + "%02d" % d
+
+
+def _keys(rig):
+    """Give the window the keyboard (sway does on a click): a click on its
+    header, where nothing is to be clicked."""
+    x, y, w, _h = _titled(rig)[0]["rect"]
+    rig.settle(0.6)
+    rig.click(x + w // 2, y + 24)
+    rig.settle(0.3)
+
+
+def _errors(rig, mark):
+    lines = rig.log_errors(since=mark)
+    assert not lines, "%d error lines:\n%s" % (len(lines), "\n".join(lines[:12]))
+
+
+def check_opens_from_the_rack_and_the_launcher(rig):
+    """`tools run calendar` (what the rack's key does) and `:calendar` in
+    the launcher open the window, on today; the rack's key is no plate."""
+    _empty(rig)
+    mark = rig.mark()
+    today = rig.probe("Agenda.todayKey")
+    assert rig.probe("ShellApps.find('calendar').plate") is False
+    try:
+        rig.ipc("tools", "run", "calendar")
+        _up(rig)
+        rig.wait_probe(SEL, today)
+        assert not any(v is True for v in rig.plates().values()), rig.plates()
+        _shut(rig)
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        rig.click(*LAUNCHER_LINE)
+        rig.type(":calendar")
+        rig.settle(0.3)
+        assert rig.probe(STATE) is False
+        rig.key("Return")
+        _up(rig)
+        rig.wait_probe("ShellState.launcherOpen", False)
+        rig.wait_probe(SEL, today)
+    finally:
+        rig.ipc("launcher", "close")
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_opens_on_the_day_it_is_asked_for(rig):
+    """Asked for on a day, it opens on it; asked for on another while it
+    is open, it goes there, still the one window; asked for with no day,
+    it stays where it was, and shut and opened again it is on today. A
+    reminder clicked (Agenda.point) opens it on its day with its entry
+    lit."""
+    _empty(rig)
+    mark = rig.mark()
+    today = rig.probe("Agenda.todayKey")
+    try:
+        rig.probe("Agenda.show('2027-03-14')")
+        _up(rig)
+        rig.wait_probe(SEL, "2027-03-14")
+        assert rig.probe("[Agenda.pane.year, Agenda.pane.month]") == [2027, 2]
+        rig.probe("Agenda.show('2027-04-02')")
+        rig.wait_probe(SEL, "2027-04-02")
+        rig.ipc("calendar", "open")
+        rig.settle(0.5)
+        assert rig.probe(SEL) == "2027-04-02"
+        assert len(_titled(rig)) == 1 and len(rig.windows()) == 1, rig.windows()
+        # not a day: as with none
+        rig.probe("Agenda.show('2027-02-30')")
+        rig.settle(0.3)
+        assert rig.probe(SEL) == "2027-04-02"
+        _shut(rig)
+        rig.ipc("calendar", "open")
+        _up(rig)
+        rig.wait_probe(SEL, today)
+        _shut(rig)
+        rig.probe("Agenda.point('a-reminder', '2027-05-06')")
+        _up(rig)
+        rig.wait_probe(SEL, "2027-05-06")
+        assert rig.probe("Agenda.pointed") == "a-reminder"
+    finally:
+        rig.probe("Agenda.pointed = ''")
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def _click_in(rig, top, key, value, what):
+    at = rig.wait_for(lambda: rig.spot(key, value, top=top), 10, what=what)
+    rig.settle(0.3)
+    at = rig.spot(key, value, top=top)
+    rig.click(round(at[0]), round(at[1]))
+
+
+def check_month_panels_open_it_on_a_day(rig):
+    """A day clicked on the dashboard's month, or on the bar clock's
+    panel, opens the window on that day, and the key in their header on
+    today; the plate it was opened from goes."""
+    _empty(rig)
+    mark = rig.mark()
+    today = rig.probe("Agenda.todayKey")
+    d, key = _a_day(rig)
+    month = "root.find(null, 'objectName', 'dashMonth')"
+    clock = "root.find(null, 'objectName', 'clockMonth')"
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_probe("ShellState.dashboardOpen", True)
+        rig.settle(1.0)
+        _click_in(rig, month, "text", str(d), "the day on the dashboard's month")
+        _up(rig)
+        rig.wait_probe(SEL, key)
+        rig.wait_probe("ShellState.dashboardOpen", False)
+        _shut(rig)
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_probe("ShellState.dashboardOpen", True)
+        rig.settle(1.0)
+        # (the key in the month panel's header: the grid's panel's)
+        _click_in(rig, month + ".parent.parent", "icon", "open_in_full", "the month panel's key")
+        _up(rig)
+        rig.wait_probe(SEL, today)
+        rig.wait_probe("ShellState.dashboardOpen", False)
+        _shut(rig)
+        rig.move(*REST)
+        rig.ipc("bar", "open", "clock")
+        rig.wait_for(lambda: rig.plates()["current"] == "clock", 10, what="the clock's panel")
+        rig.settle(0.8)
+        _click_in(rig, clock, "text", str(d), "the day on the clock's month")
+        _up(rig)
+        rig.wait_probe(SEL, key)
+        rig.wait_for(lambda: rig.plates()["current"] == "", 10, what="the clock's panel to go")
+        _shut(rig)
+        rig.move(*REST)
+        rig.ipc("bar", "open", "clock")
+        rig.wait_for(lambda: rig.plates()["current"] == "clock", 10, what="the clock's panel")
+        rig.settle(0.8)
+        _click_in(rig, "root.panel('popouts', '')", "icon", "open_in_full", "the clock panel's key")
+        _up(rig)
+        rig.wait_probe(SEL, today)
+        rig.wait_for(lambda: rig.plates()["current"] == "", 10, what="the clock's panel to go")
+    finally:
+        _shut(rig)
+        rig.ipc("dashboard", "close")
+        rig.ipc("bar", "close")
+        rig.move(*REST)
+    _errors(rig, mark)
+
+
+def check_shift_log_opens_it_on_its_page(rig):
+    """The shift log's CALENDAR key opens the calendar on the log's page."""
+    _empty(rig)
+    mark = rig.mark()
+    try:
+        # (as `shiftlog show <day>` would: Quickshell's command line takes
+        # that "show" for its own `ipc show`)
+        rig.probe("ShiftLog.show('2027-01-05')")
+        log = rig.wait_for(lambda: _titled(rig, "Shift Log"), 15, what="the shift log")[0]
+        rig.wait_probe("ShiftLog.pane !== null && ShiftLog.page === '2027-01-05'", True)
+        rig.settle(0.8)
+        log = _titled(rig, "Shift Log")[0]
+        at = rig.wait_for(lambda: rig.spot("text", "CALENDAR", top="ShiftLog.pane"), 10, what="the CALENDAR key")
+        rig.click(round(log["rect"][0] + at[0]), round(log["rect"][1] + at[1]))
+        _up(rig)
+        rig.wait_probe(SEL, "2027-01-05")
+    finally:
+        _shut(rig)
+        rig.ipc("shiftlog", "close")
+    rig.wait_for(lambda: not _titled(rig, "Shift Log"), 10, what="the shift log to go")
+    _errors(rig, mark)
+
+
+def _size_is(rig, want, what):
+    return rig.wait_for(lambda: [tuple(w["rect"][2:]) for w in _titled(rig) if abs(w["rect"][2] - want[0]) <= 1 and abs(w["rect"][3] - want[1]) <= 1], 8,
+                        what="the window to be %dx%d %s (it is %r)" % (want[0], want[1], what, [w["rect"] for w in _titled(rig)]))
+
+
+def check_opens_at_calendar_size_and_keeps_yours(rig):
+    """With no size kept it opens at calendar.size of the screen's area,
+    in the screen's shape, and follows that setting; resized, it opens at
+    your size from then on (kept in windows.json)."""
+    _empty(rig)
+    keeper = "Windows.keeper('calendar')"
+    kept = "[%s.openW, %s.openH]" % (keeper, keeper)
+    rig.probe("Windows.forget('calendar')")
+    screen = rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]")
+    rnd = lambda v: int(v + 0.5)
+    was = rig.probe("Config.calendar.size")
+    mark = rig.mark()
+    try:
+        for size in (was, 0.3):
+            if size != was:
+                rig.write_config({"calendar": {"size": size}})
+                rig.wait_probe("Config.calendar.size", size, 10)
+            part = max(0.2, min(0.9, size)) ** 0.5
+            want = (rnd(screen[0] * part), rnd(screen[1] * part))
+            rig.ipc("calendar", "open")
+            assert _up(rig)["floating"], _titled(rig)
+            first = _size_is(rig, want, "at calendar.size %s" % size)[0]
+            rig.settle(0.5)
+            _shut(rig)
+            rig.settle(0.5)
+            assert rig.probe(kept) == [0, 0], rig.probe(kept)
+        give = (first[0] + 140, first[1] + 70)
+        rig.ipc("calendar", "open")
+        _up(rig)
+        _size_is(rig, first, "as it comes up")
+        # (for a moment the size it has is still the one it came up at)
+        rig.settle(1.0)
+        rig.swaymsg('[title="^%s$"] resize set %d %d' % (re.escape(TITLE), give[0], give[1]))
+        _size_is(rig, give, "resized")
+        rig.wait_probe(keeper + ".place?.w ?? 0", give[0], 5)
+        _shut(rig)
+        rig.wait_probe(kept, list(give), 5)
+        rig.wait_for(lambda: (rig.read_state("windows.json") or {}).get("calendar") == list(give), what="the size in windows.json")
+        rig.ipc("calendar", "open")
+        _up(rig)
+        _size_is(rig, give, "as it opens again")
+    finally:
+        _shut(rig)
+        rig.write_config({"calendar": {"size": was}})
+        rig.wait_probe("Config.calendar.size", was, 10)
+        rig.probe("Windows.forget('calendar')")
+    _errors(rig, mark)
+
+
+def check_escape_backs_out_and_leaves_it(rig):
+    """Escape puts away the entry form, and the subscribed calendars, as
+    it did; with nothing of the kind left it does nothing, and the window
+    stays open and on show."""
+    _empty(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("calendar", "open")
+        _up(rig)
+        _keys(rig)
+        rig.key_until("n", lambda: rig.probe("Agenda.pane.editing") == "new", what="the form for a new entry")
+        rig.key_until("Escape", lambda: rig.probe("Agenda.pane.editing") == "", what="the form put away")
+        assert len(_titled(rig)) == 1 and rig.probe(STATE) is True
+        rig.key_until("i", lambda: rig.probe("Agenda.pane.importing") is True, what="the subscribed calendars")
+        rig.key_until("Escape", lambda: rig.probe("Agenda.pane.importing") is False, what="back to the day")
+        for _ in range(2):
+            rig.key("Escape")
+            rig.settle(0.5)
+            wins = _titled(rig)
+            assert len(wins) == 1 and wins[0]["visible"], "Escape put the window away: %r" % (wins,)
+            assert rig.probe(STATE) is True
+        # its own keys still work after it
+        rig.key_until("Right", lambda: rig.probe(SEL) != rig.probe("Agenda.todayKey"), what="the next day picked")
+    finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_an_entry_added_is_saved(rig):
+    """An entry made in the window with its keys (N, a title, Tab, a time,
+    Enter) is in the calendar and in calendar.json, on the day picked;
+    struck in the window, it goes from both."""
+    _empty(rig)
+    rig.wait_probe("Agenda.loaded", True)
+    mark = rig.mark()
+    title = "Rig dentist"
+    mine = "Agenda.entries.filter(e => e.title === %r).map(e => [e.date, e.time])" % title
+    saved = lambda: [[e["date"], e["time"]] for e in (rig.read_state("calendar.json") or {}).get("entries", []) if e["title"] == title]
+    try:
+        rig.probe("Agenda.show('2027-06-09')")
+        _up(rig)
+        rig.wait_probe(SEL, "2027-06-09")
+        _keys(rig)
+        rig.key_until("n", lambda: rig.probe("Agenda.pane.editing") == "new", what="the form for a new entry")
+        # (over anything a second N put in the title)
+        rig.key("ctrl+a")
+        rig.type(title)
+        rig.key("Tab")
+        rig.type("2:30 pm")
+        rig.key("Return")
+        rig.wait_probe(mine, [["2027-06-09", "14:30"]])
+        rig.wait_for(lambda: saved() == [["2027-06-09", "14:30"]], 10, what="the entry in calendar.json")
+        assert rig.probe("Agenda.pane.editing") == ""
+        # shown on its day, and struck from it
+        assert rig.probe("Agenda.pane.dayEntries.map(e => e.title)") == [title]
+        rig.probe("Agenda.pane.strike(Agenda.pane.dayEntries[0].id)")
+        rig.wait_probe(mine, [])
+        rig.wait_for(lambda: saved() == [], 10, what="the entry gone from calendar.json")
+    finally:
+        try:
+            rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
+        except RigError:
+            pass
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_turned_off_it_does_not_open(rig):
+    """calendar.enabled false: no key on the rack, no command, and its IPC
+    and the callers open nothing; on again, it opens."""
+    _empty(rig)
+    mark = rig.mark()
+    try:
+        rig.write_config({"calendar": {"enabled": False}})
+        rig.wait_probe("Config.calendar.enabled", False, 10)
+        assert "calendar" not in rig.probe("root.panel('apps', '').rack.available.map(a => a.key)")
+        rig.ipc("calendar", "open")
+        rig.ipc("calendar", "toggle")
+        rig.ipc("tools", "run", "calendar")
+        rig.probe("Agenda.show('2027-03-14')")
+        rig.settle(1.0)
+        assert rig.probe(STATE) is False and not _titled(rig), rig.windows()
+        rig.write_config({"calendar": {"enabled": True}})
+        rig.wait_probe("Config.calendar.enabled", True, 10)
+        rig.settle(0.5)
+        assert not _titled(rig), rig.windows()
+        rig.ipc("calendar", "toggle")
+        _up(rig)
+    finally:
+        rig.write_config({"calendar": {"enabled": True}})
+        _shut(rig)
+    _errors(rig, mark)

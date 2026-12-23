@@ -13,16 +13,13 @@ import qs.components
 // DASHBOARD: the shift at a glance. Shift clock and operator, the month,
 // the core, what's on the audio feed, and conditions outside. The core and
 // weather panels open their full pages; the month's key (or a click on a
-// day) brings the full calendar out of it (modules/planner), and its days
-// are marked where something is logged.
+// day) opens the calendar's window (modules/planner) on that day, and its
+// days are marked where something is logged.
 Item {
     id: root
 
     property bool live: false
     readonly property string user: (Quickshell.env("USER") ?? "").toUpperCase()
-
-    // the full calendar grows out of this
-    readonly property alias calendarPanel: cal
 
     signal openPage(int tab)
 
@@ -161,11 +158,13 @@ Item {
                 tag: String(today.getFullYear())
                 accent: Colours.hazard
                 action: Config.calendar.enabled ? "open_in_full" : ""
-                onActionRequested: ShellState.calendarRequested(false, Agenda.todayKey)
+                onActionRequested: Agenda.show(Agenda.todayKey)
 
                 Grid {
                     id: calGrid
 
+                    // (the rig finds the days by it)
+                    objectName: "dashMonth"
                     columns: 7
                     columnSpacing: 2
                     rowSpacing: 2
@@ -243,7 +242,7 @@ Item {
                                 hoverEnabled: true
                                 enabled: cell.inMonth && Config.calendar.enabled
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ShellState.calendarRequested(false, Agenda.key(new Date(cal.today.getFullYear(), cal.today.getMonth(), cell.day)))
+                                onClicked: Agenda.show(Agenda.key(new Date(cal.today.getFullYear(), cal.today.getMonth(), cell.day)))
                             }
                         }
                     }

@@ -47,7 +47,7 @@ Scope {
 
     // a plate of the frame by its name in services/Stacking.qml
     // ("popouts", "dashboard", "launcher", "controls", "apps", "emoji",
-    // "log", "calc", "chrono", "assistant", "levels", "planner", "tools")
+    // "log", "calc", "chrono", "assistant", "levels", "tools")
     function panel(name: string, screen: string): var {
         return root.frame(screen)?.panels[name] ?? null;
     }

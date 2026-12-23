@@ -217,6 +217,12 @@ COMMANDS
     units unit <unit>           open it on a unit ("nginx" means
                                 nginx.service; "user:foo.service" for a
                                 user unit, "system:..." for the system's)
+    calendar toggle|open|close  the shift calendar's window: the month,
+                                its entries and the subscribed calendars
+    calendar add <day> <time> <title>
+                                log an entry: day 2026-12-18, today or
+                                tomorrow; time 14:30, 2pm, or "" for all
+                                day; reminded ten minutes ahead
     storage toggle|close        the spent fuel pool window: what fills a
                                 filesystem, as a du treemap of a mount
     storage open [mount-or-dir] open it, straight to that path
@@ -357,9 +363,9 @@ QUICKSHELL'S OWN OPTIONS
 
 WINDOWS
     The apps that stand in a window of their own (settings, files, the
-    editor, the assistant, the grapher, the shift log, the alarm history,
-    processes, the effluent monitor, units, storage, displays, network,
-    Bluetooth, the plant room) follow you. "open" on a window that is
+    editor, the assistant, the grapher, the calendar, the shift log, the
+    alarm history, processes, the effluent monitor, units, storage,
+    displays, network, Bluetooth, the plant room) follow you. "open" on a window that is
     open on another workspace brings it to yours and gives it the
     keyboard; on yours already, it gives it the keyboard. "toggle" brings
     it the first time and closes it only once it is in front of you.

@@ -266,7 +266,7 @@ Item {
                     text: "CALENDAR"
                     visible: Config.calendar.enabled
                     tone: Colours.hazard
-                    onClicked: ShellState.calendarRequested(false, ShiftLog.page)
+                    onClicked: Agenda.show(ShiftLog.page)
                 }
             }
         }

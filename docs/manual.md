@@ -733,8 +733,8 @@ is the whole file at its defaults, to copy and start from (it is made from
     "presets": [1, 5, 10, 25]   // the preset keys, in minutes
   },
   "calendar": {
-    "enabled": true,            // the full calendar, out of the dashboard's month
-    "size": 0.5,                // the share of the screen's area it takes
+    "enabled": true,            // the full calendar, a window of its own
+    "size": 0.5,                // the share of the screen's area its window opens at
     "reminders": true,          // notify when an entry's reminder falls due
     "subscriptions": [],        // read-only calendars: [{ "name": "Work", "url": "https://…/basic.ics", "colour": "#4fd8c4" }]; webcal:// and an .ics file's path work
     "refresh": 30               // minutes between fetches of the subscriptions
@@ -1010,11 +1010,9 @@ partly under another, brings it up instead of putting it away; pressed
 again, it goes. A click anywhere on a plate, or on a tray it puts out
 (the dashboard's terminal and fuel channels, a bar panel's tray menu),
 brings it up too, as a click does a window. The level gauges come up on
-top each time they come out or a level changes, and the full calendar
-always lies just over the dashboard it comes out of (it doesn't count as
-covering it: the dashboard's shortcut still puts the dashboard away). The
-bar and the frame stay under every plate, and the service bay's rail,
-toasts and notification cards over every one. The shell's screen-wide layers (the
+top each time they come out or a level changes. The bar and the frame
+stay under every plate, and the service bay's rail, toasts and
+notification cards over every one. The shell's screen-wide layers (the
 window switcher, mimic panel, fuel map, cheatsheet, SCRAM confirm and
 two-key authorisation) and the on-screen keyboard are always over all of
 them.
@@ -1296,7 +1294,7 @@ next time, whichever page it was left on:
 
 | Page | What's on it |
 |---|---|
-| **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages, and the month the full [calendar](#calendar). |
+| **Dashboard** | Shift clock and operator, the month, the core (k<sub>eff</sub>, power, outlet), the audio feed with transport keys, and the weather outside. The core and weather panels open their pages, and the month the [calendar's window](#calendar). |
 | **Media** | A tape deck: cover art in a scanline window (a local file, or fetched from the web address the player gives, as Cider, Spotify and web players do), reels that turn at tape speed and wind from one to the other as the track plays, and a pinch roller that presses the tape to the capstan while it plays. A VU meter per channel reads what's actually coming out of your speakers, with true VU ballistics and a peak lamp; the head shows its spectrum and the bridge the strongest tone, in Hz. These come from a PipeWire capture of the default output, made only while the page is open, which never keeps an idle output awake. Then a seven-segment counter, seek bar, transport keys and shuffle. The chevrons beside them step through the players (MPRIS), and the SOURCE key lists every source: the players running, each with its state and track, and the music apps installed but not running (Cider, Spotify, Tidal, Strawberry and the like, or `dashboard.media.apps`). A click puts a player on the deck, or starts the app and puts it on once its player appears. The pick is kept across restarts; with none, the first of `dashboard.media.preferred` that is playing takes the deck, else whatever plays. `dashboard.media.hidden` leaves players off altogether (a browser's tabs). An app the SOURCE list starts opens on a special workspace of its own under Hyprland (`dashboard.media.workspace`, "music"), not on the one you are on, and the view goes to it once its window is up; a click on any ordinary workspace's cell on the bar puts a special workspace away again. The key beside SOURCE lists the playlists of the source on the deck, and a click plays one: any player with the standard MPRIS playlists interface (Strawberry, Rhythmbox), and Cider through its own local API. Cider wants an app token for that: make one in Cider under Settings > Connectivity > Manage External Application Access, once on each machine. The shell reads it from Cider's own settings file, so there is nothing more to do; a token saved alone in the file `dashboard.media.ciderToken` names (`~/.config/criticality/cider-token`; keep it out of any repository) is used first. `crit-shell ipc call media playlists` and `media playlist <name>` do the same from a script. A second row of keys under the transport has the order of play and the track itself: shuffle and repeat (off, the list, the one track) for any player that offers them; with Cider on the deck, autoplay, a heart that puts the track in your favourites (lit while it is there) and a key that adds it to your library, all through Cider's API with the same token; and SHOW, which brings the source's own window into view wherever it is, special workspace and all. A source that gives no timecode (Firefox, for many sites) gets the shell's own count of how long the track has played, `--:--` for the length, and no seeking. Web players whose clock runs on across tracks (Apple Music's site) are counted from the start of each track. |
 | **Performance** | Six dials, each tagged with what it reads (CPU load and temperature, RAM, swap, GPU load and temperature), a recorder channel per core (up to 12 cores; more get a row of rods), the CPU flux recorder, network in and out with the link (its name, signal, the traffic since boot and the peak), storage per volume, the battery (charge, time left or to full, energy held) over a recorder of what the machine draws, and the GPUs in two bays, PRIMARY and SECONDARY, with VRAM and a load recorder: a dedicated card takes the first bay and the integrated one the second, and with a single GPU the second bay is marked OFFLINE. Every system keeps one colour across its instruments: CPU teal, memory violet, GPU amber, network blue and peach, storage white, and each section's title is in its colour. Temperatures are always °C. A GPU that's runtime-suspended shows STANDBY and isn't woken to read it. NVIDIA is read with `nvidia-smi`, at most every 10 s. An Intel (xe) GPU's load is the share of the time its busiest GT was awake, from its idle time in sysfs (no privilege; reading it never wakes the GPU; awake isn't quite working, so it reads a little high). With the GPU sampler installed ([above](#nixos-with-home-manager)) its bay also shows render, video and compute each, its clock, and the chip's power less its cores and memory (the GPU with the rest of the chip; there is no GPU power counter on these chips). The engine counters hold the GPU awake while open, so the sampler leaves a sleeping GT alone and gives an awake one a 100 ms glance per sample. The dials follow the first bay that reads, so a dedicated card's load wins over the integrated one. |
 | **Weather** | Current conditions, a wind vane, humidity, barometer, a daylight track, a 24 hour temperature and precipitation recorder, and five days ahead. |
@@ -1321,13 +1319,19 @@ default, since Hyprland doesn't tell the shell.
 ### Calendar
 
 The month on the dashboard's first page marks the days that have something
-logged, and names the next entry due under it. The key in its header (or a
-click on a day) brings the full calendar out of it: the panel grows off the
-dashboard to a plate in the middle of the screen, half the screen's area
-(`calendar.size`), and goes back into it when it's put away. The global
-shortcut `criticality:calendar`, `crit-shell ipc call calendar toggle` and
-the key on the bar clock's panel open it too; with the dashboard up, it
-comes out of the top of the frame.
+logged, and names the next entry due under it. The full calendar is a
+window of its own, the shift calendar. A click on a day of that month opens
+it on that day, and the key in the month's header opens it on today; the
+dashboard goes as it opens (a locked one stays). The bar clock's panel does
+the same with its month and its key, the shift log's CALENDAR key opens it
+on the log's page, and a reminder clicked opens it on its day. It is on the
+[apparatus rack](#apparatus-rack) too, `:calendar` in the launcher, the
+global shortcut `criticality:calendar` (Super+Shift+K) and
+`crit-shell ipc call calendar toggle` (or `open`, `close`). Asked for on
+another day while it is open, it goes to that day. It is one of the
+[windows of the apps](#windows-of-the-apps): it follows you, and it opens
+at the size you last gave it, or at `calendar.size` of the screen's area
+(half) until you resize it.
 
 The month is on the left, each day listing what's on it; the picked day's
 entries and the entry form are on the right. Click a day to pick it,
@@ -1336,8 +1340,10 @@ to change it; with the form open, a click on another day moves the entry
 there. An entry has a title, a time (`14:30`, `2pm`; none for all day), a
 repeat (once, daily, weekly, monthly, yearly) and a reminder (on time, 10
 minutes, an hour or a day ahead, or none). Arrows move the day, PgUp/PgDn
-or the wheel the month, T comes back to today, Escape puts away the form,
-then the calendar. I turns the right side to the subscribed calendars
+or the wheel the month, T comes back to today, Escape puts away the form
+(or the subscribed calendars) and leaves the window open: close it with
+your close-window key, its shortcut or `calendar close`. I turns the right
+side to the subscribed calendars
 ([below](#other-calendars-a-url-or-an-ics-file)).
 
 A reminder is a desktop notification, so it pops up and stays in the event
@@ -1580,11 +1586,11 @@ on the rack (always as a grid).
 
 ### Windows of the apps
 
-Fifteen of the apps stand in a normal window, which `hypr/criticality.lua`
+Sixteen of the apps stand in a normal window, which `hypr/criticality.lua`
 floats: Fuel handling, Procedures, the assistant, settings, the graphing
-calculator, the shift log, the alarm history, processes, the effluent
-monitor, units, the spent fuel pool, displays, network, Bluetooth and the
-plant room. They share one frame, so they behave alike:
+calculator, the shift calendar, the shift log, the alarm history,
+processes, the effluent monitor, units, the spent fuel pool, displays,
+network, Bluetooth and the plant room. They share one frame, so they behave alike:
 
 - **There is one of each, and it follows you.** Asked for while it is open
   on another workspace (or another screen), it moves to the workspace in
@@ -1594,8 +1600,8 @@ plant room. They share one frame, so they behave alike:
   once it is in front of you. This holds however it is asked for: the
   rack, the launcher, `tools run <key>`, its IPC target, a key on a
   panel (the alarm panel's HISTORY, the calculator's grapher key, the
-  FUEL CHANNELS panel's processes key and the like) or an alarm's
-  report. With a scratchpad (a special workspace) open, it comes into
+  FUEL CHANNELS panel's processes key, a day on a month and the like) or
+  an alarm's report. With a scratchpad (a special workspace) open, it comes into
   the scratchpad. Off Hyprland there is nothing to follow with: `open`
   on an open window does nothing and `toggle` closes it.
 - **It opens at the size you last gave it.** Resize a window and it opens
@@ -2902,8 +2908,8 @@ out. On a bar on the right it comes from the left frame, mirrored like
 the plate. It needs the assistant (`assistant.enabled`): with that off,
 the shortcut and `editor bench` use the window instead. It goes back in
 when the launcher, the emoji picker, the dashboard, the control panel, the
-apparatus rack, the calendar or a bar panel opened with a click comes out,
-and puts those away when it comes out.
+apparatus rack or a bar panel opened with a click comes out, and puts
+those away when it comes out.
 
 There is one editor, so the window and the bench share it: whichever
 opened last has it, and the other shows PROCEDURES ARE ON THE BENCH (or IN
@@ -2915,7 +2921,7 @@ open window by itself.
 
 It goes back in with the assistant plate (Escape there, a click elsewhere,
 the plate's slot), with its own key, slot or shortcut, and when the dashboard,
-the control panel, the apparatus rack, the calendar or a bar panel opened
+the control panel, the apparatus rack or a bar panel opened
 with a click comes out over it; it puts those away as it comes out. A
 locked plate stays out through a click elsewhere, and the bench with it;
 the click only takes the keyboard away. Nothing in it is lost: the editor
@@ -4030,6 +4036,7 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:settings` | The [settings window](#settings). |
 | `:network` `:bluetooth` | The [network](#network-settings) and [Bluetooth](#bluetooth) settings windows. |
 | `:alarms` | The [alarm history](#annunciator). |
+| `:calendar` | The [shift calendar](#calendar)'s window. |
 | `:term` | The dashboard's [terminal tray](#terminal-tray). |
 | `:edit` | [Procedures](#procedures-text-editor), the text editor. |
 | `:assistant` | The [assistant](#in-a-window-of-its-own) (Claude) in its window. |
@@ -4428,8 +4435,8 @@ crit-shell ipc call editor toggle       # the text editor's window; or close, op
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
-crit-shell ipc call calendar toggle     # the full calendar; or open, close, add <day> <time> <title>
-crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then calendar, then panels, tool rack, screenshot preview); says closed or none
+crit-shell ipc call calendar toggle     # the calendar's window; or open, close, add <day> <time> <title>
+crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then panels, tool rack, screenshot preview); says closed or none
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close

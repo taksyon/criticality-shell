@@ -137,11 +137,10 @@ Singleton {
     signal openRequested(string name)
     signal closeRequested
     // Put away whatever is out and has the keyboard: the cheatsheet alone
-    // if it is up (it lies over the rest), then the calendar alone if it
-    // is (the dashboard stays), else the panels, the tool rack, an armed
-    // shutter (the preview is a window, closed as one). Whoever closes
-    // something counts it in `dismissed`, so dismiss() can say whether
-    // anything was.
+    // if it is up (it lies over the rest), else the panels, the tool rack,
+    // an armed shutter (the preview is a window, closed as one). Whoever
+    // closes something counts it in `dismissed`, so dismiss() can say
+    // whether anything was.
     signal dismissRequested
     property int dismissed: 0
 
@@ -189,10 +188,6 @@ Singleton {
     // the dashboard's terminal tray, on the focused monitor
     signal terminalRequested(bool toggle)
     signal terminalCloseRequested
-    // the full calendar on the focused monitor; day "2026-12-18" to open
-    // on, or "" for the one it was on
-    signal calendarRequested(bool toggle, string day)
-    signal calendarCloseRequested
     // the launcher on the focused monitor listens for these
     signal launcherRequested(bool toggle)
     signal launcherCloseRequested
@@ -434,13 +429,13 @@ Singleton {
         target: "calendar"
 
         function toggle(): void {
-            root.calendarRequested(true, "");
+            ShellApps.find("calendar").toggle();
         }
         function open(): void {
-            root.calendarRequested(false, "");
+            ShellApps.find("calendar").open();
         }
         function close(): void {
-            root.calendarCloseRequested();
+            ShellApps.find("calendar").close();
         }
         // day: 2026-12-18, today or tomorrow; time: 14:30, 2pm, or "" for
         // all day. Reminded ten minutes ahead.
@@ -468,8 +463,8 @@ Singleton {
     GlobalShortcut {
         appid: "criticality"
         name: "calendar"
-        description: "Toggle the full calendar"
-        onPressed: root.calendarRequested(true, "")
+        description: "Toggle the calendar's window"
+        onPressed: ShellApps.find("calendar").toggle()
     }
 
     // criticality-shell ipc call calc toggle | open | close

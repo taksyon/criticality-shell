@@ -17,7 +17,6 @@ import qs.modules.chrono
 import qs.modules.popouts
 import qs.modules.dashboard
 import qs.modules.osd
-import qs.modules.planner
 import qs.modules.launcher
 import qs.modules.controls
 import qs.modules.apps
@@ -38,9 +37,8 @@ import qs.modules.tools
 // (services/Stacking): each takes its z from there, between the frame
 // and bar under them all (z -2) and what stays over them all at z 0,
 // declared after them: the service bay's rail, the toasts, the
-// notification popups, the touch zones and the carried bar. The calendar
-// comes off the dashboard and stays just over it. A panel's own trays and
-// tags are its children, so they go with it.
+// notification popups, the touch zones and the carried bar. A panel's own
+// trays and tags are its children, so they go with it.
 PanelWindow {
     id: win
 
@@ -189,7 +187,7 @@ PanelWindow {
     // the moment it opened. The grab below moves the keyboard here anyway.
     // (A touch on the bar lets go of its popout's pin while the finger is
     // down; the keyboard and the focus grab are kept through it.)
-    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || assistant.wantsKeyboard || planner.wantsKeyboard || bench.wantsKeyboard
+    readonly property bool wantsKeyboard: (popouts.pinned && !popouts.locked) || (barTouch.touching && barTouch.wasPinned) || dash.wantsKeyboard || launcher.wantsKeyboard || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.wantsKeyboard || chrono.wantsKeyboard || assistant.wantsKeyboard || bench.wantsKeyboard
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
@@ -316,9 +314,6 @@ PanelWindow {
             item: tools.hitbox
         }
         Region {
-            item: planner.hitbox
-        }
-        Region {
             item: specialSign.hitbox
         }
         Region {
@@ -346,7 +341,6 @@ PanelWindow {
             chrono.close(true);
             assistant.close(true);
             bay.hide();
-            planner.close();
         }
     }
 
@@ -369,9 +363,6 @@ PanelWindow {
         onCleared: {
             popouts.close();
             dash.close();
-            // (after the dashboard, so it goes back into the frame with it
-            // and not into a panel that is leaving)
-            planner.close();
             launcher.close();
             controls.close();
             apps.close();
@@ -408,7 +399,6 @@ PanelWindow {
             chrono: chrono,
             assistant: assistant,
             levels: osd,
-            planner: planner,
             tools: tools
         })
 
@@ -418,12 +408,6 @@ PanelWindow {
     readonly property var trays: ({
             dashboard: [dash.trayHitbox, dash.channelsHitbox],
             popouts: [popouts.overhangHitbox]
-        })
-    // panels kept just over another, which never cover that one: the full
-    // calendar over the dashboard it comes out of (so the dashboard's
-    // toggle still puts it away while the calendar is out)
-    readonly property var riders: ({
-            planner: "dashboard"
         })
 
     // a panel's z: from -1 (never actuated) up to just under 0
@@ -452,7 +436,7 @@ PanelWindow {
         const mine = plateRects(name);
         for (const k in panels) {
             const q = panels[k];
-            if (q === p || q.z <= p.z || riders[k] === name)
+            if (q === p || q.z <= p.z)
                 continue;
             for (const s of plateRects(k))
                 for (const r of mine)
@@ -474,6 +458,21 @@ PanelWindow {
         return toggle;
     }
 
+    // The calendar's window takes over from the month it was opened from
+    // (the dashboard's, the bar clock's panel), which would lie over it:
+    // they go, but for a locked one. The window comes up in front of you,
+    // so only on the focused screen.
+    Connections {
+        target: Agenda
+
+        function onWindowOpenChanged(): void {
+            if (!Agenda.windowOpen || !win.focused)
+                return;
+            if (popouts.current === "clock")
+                popouts.close();
+            dash.close();
+        }
+    }
     Connections {
         target: ShellState
 
@@ -654,11 +653,6 @@ PanelWindow {
         function onDismissRequested(): void {
             if (!win.focused)
                 return;
-            if (planner.isOpen) {
-                planner.close();
-                ShellState.dismissed++;
-                return;
-            }
             if (!(popouts.pinned || (dash.isOpen && (dash.pinned || dash.locked)) || launcher.isOpen || controls.pinned || apps.pinned || emoji.isOpen || log.isOpen || tools.isOpen || calc.isOpen || chrono.isOpen || assistant.isOpen))
                 return;
             popouts.close(true);
@@ -673,26 +667,6 @@ PanelWindow {
             chrono.close(true);
             assistant.close(true);
             ShellState.dismissed++;
-        }
-
-        function onCalendarRequested(toggle: bool, day: string): void {
-            if (!win.focused || win.fullscreen) {
-                planner.close();
-                return;
-            }
-            const up = win.surface("planner", toggle);
-            popouts.close();
-            launcher.close();
-            emoji.close();
-            tools.close();
-            if (toggle && !up)
-                planner.toggle(day);
-            else
-                planner.open(day);
-        }
-
-        function onCalendarCloseRequested(): void {
-            planner.close();
         }
 
         function onCalcRequested(toggle: bool): void {
@@ -1279,7 +1253,6 @@ PanelWindow {
             if (isOpen)
                 win.dropWindowPanel();
         }
-        held: planner.isOpen
 
         Raise {
             name: "dashboard"
@@ -1474,9 +1447,9 @@ PanelWindow {
     // and mirrored as the plate is, and declared just before it, so it
     // lies under the plate and over what came before (with the plate's
     // own z). It lies over the dashboard, the bar's panels, the control
-    // panel, the rack, the calendar, the launcher and the emoji picker, so
-    // it puts them away as it comes out, and goes back in when one of them
-    // comes out over it.
+    // panel, the rack, the launcher and the emoji picker, so it puts them
+    // away as it comes out, and goes back in when one of them comes out
+    // over it.
     EditorBench {
         id: bench
 
@@ -1498,7 +1471,6 @@ PanelWindow {
             dash.close(true);
             controls.close();
             apps.close(true);
-            planner.close();
             launcher.close(true);
             emoji.close();
         }
@@ -1542,14 +1514,6 @@ PanelWindow {
 
         function onIsOpenChanged(): void {
             if (apps.isOpen)
-                assistant.benchOut = false;
-        }
-    }
-    Connections {
-        target: planner
-
-        function onIsOpenChanged(): void {
-            if (planner.isOpen)
                 assistant.benchOut = false;
         }
     }
@@ -1800,26 +1764,6 @@ PanelWindow {
             direction: win.barRight ? "left" : "right"
             distance: Tokens.s(48)
             onSwiped: bay.hide()
-        }
-    }
-
-    // it comes off the dashboard: always just over it, wherever that is
-    // in the stack (the dashboard actuated again brings it up too)
-    Planner {
-        id: planner
-
-        anchors.fill: parent
-        z: Math.max(win.layer("planner"), win.layer("dashboard") + 0.005)
-        anchors.rightMargin: win.rightInset
-        anchors.topMargin: win.topInset
-        anchors.bottomMargin: win.bottomInset
-        leftEdge: win.leftEdge
-        thickness: win.thickness
-        available: Config.calendar.enabled && !win.fullscreen
-        originItem: dash.calendarPanel
-
-        Raise {
-            name: "planner"
         }
     }
 

@@ -44,7 +44,6 @@ IPC_UNDOCUMENTED = {
     # in docs/manual.md only
     "perimeter": None,
     "panels": None,
-    "calendar": None,
     "bay": None,
     "scroll": ["refresh"],
 }

@@ -22,6 +22,7 @@ import qs.modules.files
 import qs.modules.grapher
 import qs.modules.mimic
 import qs.modules.netmon
+import qs.modules.planner
 import qs.modules.plantroom
 import qs.modules.processes
 import qs.modules.radios

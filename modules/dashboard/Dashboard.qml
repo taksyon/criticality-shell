@@ -46,11 +46,6 @@ Item {
     property bool pinned: false
     property bool locked: false
     property int tab: 0
-    // kept down while something that came off it is out (the full
-    // calendar), wherever the pointer goes
-    property bool held: false
-    // the month panel, while it's there to be seen
-    readonly property Item calendarPanel: isOpen && tab === 0 && reveal > 0.99 ? board.calendarPanel : null
 
     // the terminal tray: out, and holding the keyboard (a locked plate
     // lets go of it on a click elsewhere, and takes it back on a click in
@@ -77,8 +72,8 @@ Item {
     readonly property alias trigger: trigger
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
-    // the middle of the screen, as the launcher and the calendar are (and
-    // clear of the bar on a screen too narrow for that)
+    // the middle of the screen, as the launcher is (and clear of the bar
+    // on a screen too narrow for that)
     readonly property real centreX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - Tokens.s(8)), leftEdge + bodyWidth / 2 + gusset + Tokens.s(8)))
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
@@ -184,19 +179,6 @@ Item {
             Sounds.play("tab");
         if (tab !== 2)
             channelsOpen = false;
-    }
-
-    onHeldChanged: {
-        if (held) {
-            closeTimer.stop();
-        } else if (isOpen) {
-            // it stays down, with the keyboard, until Escape or a click
-            // elsewhere (a locked one stays anyway)
-            if (!locked)
-                pinned = true;
-            if (pinned && !(termOpen && termFocus))
-                keys.forceActiveFocus();
-        }
     }
 
     onAvailableChanged: if (!available)
@@ -308,7 +290,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !root.held && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered && !chanHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered && !chanHover.hovered)
             root.isOpen = false
     }
 

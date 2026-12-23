@@ -442,15 +442,18 @@ def check_order_search_key(rig):
 
 
 def check_calendar_shows_the_days_notes(rig):
-    """The shift calendar lists the picked day's log notes under its entries."""
+    """The shift calendar's window lists the picked day's log notes under
+    its entries."""
     today = rig.probe("ShiftLog.todayKey()")
     _fresh(rig, log={today: [{"id": "n1", "at": "06:40", "text": "pump started"}]})
     try:
         rig.ipc("calendar", "open")
-        rig.wait_for(lambda: rig.spot("text", "pump started"), 10, what="the note in the calendar")
-        assert rig.spot("text", "SHIFT LOG") is not None
+        rig.wait_probe("Agenda.pane !== null", True)
+        rig.wait_for(lambda: rig.spot("text", "pump started", top="Agenda.pane"), 10, what="the note in the calendar")
+        assert rig.spot("text", "SHIFT LOG", top="Agenda.pane") is not None
     finally:
         rig.ipc("calendar", "close")
+        rig.wait_probe("Agenda.windowOpen", False)
         rig.move(*REST)
 
 
