@@ -9,8 +9,10 @@
 // `lang` is the fence's info string ("```rust"), any case. ```text (and
 // txt, plain, plaintext, output, log) is shown as written, uncoloured: it is
 // prose or a program's output, and the generic rules read its apostrophes
-// as strings and its words as keywords. An unknown or missing one gets the
-// generic rules (strings, numbers, the commonest
+// as strings, its words as keywords and a path's "/*" as a comment that
+// runs to the end. A bare ``` with no name is shown the same way: it is
+// most often a note or output, and code comes with its language named. An
+// unknown name gets the generic rules (strings, numbers, the commonest
 // keywords and C-style comments). `ink` is {text, keyword, string, number,
 // comment, fn, type, key, add, del, meta} as "#rrggbb" strings.
 //
@@ -133,7 +135,8 @@ function keyword(f, w) {
 }
 
 function html(code, lang, ink) {
-    if (ALIASES[String(lang || "").trim().split(/[\s{,]/)[0].toLowerCase()] === "plain")
+    const name = String(lang || "").trim().split(/[\s{,]/)[0].toLowerCase();
+    if (name === "" || ALIASES[name] === "plain")
         return "<div style=\"white-space:pre-wrap\">" + esc(code) + "</div>";
     const f = family(lang);
     const re = f.re;

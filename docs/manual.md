@@ -2550,8 +2550,9 @@ out as it comes, code on glass with a key to copy it (coloured by the
 language its fence names: Rust, Python, JavaScript and TypeScript, QML,
 C and C++, Go, Java and its kin, Lua, Nix, shell, SQL, JSON, YAML, TOML,
 HTML and XML, CSS and diffs; a `text` block, or `txt`, `plain`,
-`plaintext`, `output` or `log`, is shown as written, uncoloured; anything
-else gets strings, numbers, comments and the common keywords), and a key on each
+`plaintext`, `output` or `log`, or one whose fence names no language, is
+shown as written, uncoloured; any other name gets strings, numbers, comments
+and the common keywords), and a key on each
 message (under the pointer) copies the whole of it. Links open in the
 browser; pictures in a reply are shown as links and never fetched.
 
