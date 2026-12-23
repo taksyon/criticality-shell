@@ -3539,8 +3539,9 @@ hand, and it stays open when the fingers lift. Escape or a click off the
 cards zooms back into the workspace you were on; going to a workspace on
 another screen fades the map out instead of zooming into a card that
 isn't on this one. The cards lie on the bare wallpaper, lightly dimmed,
-not on your windows: it goes behind them as the map comes and stays to
-its last frame. The card it zooms into comes up solid, its windows
+not on your windows: it goes behind them as the map comes (held ready
+while the fuel map is on, so a large picture shows at once) and stays
+to its last frame. The card it zooms into comes up solid, its windows
 whole on the wallpaper, until it is the screen. The map follows windows opening, closing and moving
 while it's up.
 

@@ -256,4 +256,28 @@ Singleton {
             root.close();
         }
     }
+
+    // The wallpaper as the map draws it behind the cards, decoded ahead
+    // and held, one per screen at that screen's size: the map's own image
+    // (the same file at the same size) then comes out of the image cache
+    // on its first frame instead of being decoded as it opens.
+    readonly property string wallpaperSource: enabled && !Config.wallpaper.live && !Wallpapers.solid && Wallpapers.current !== "" ? "file://" + Wallpapers.current : ""
+    readonly property bool wallpaperHeld: wallpaperSource !== "" && held.instances.length > 0 && held.instances.every(i => i.status === Image.Ready)
+
+    Variants {
+        id: held
+
+        model: root.wallpaperSource !== "" ? Quickshell.screens : []
+
+        Image {
+            required property var modelData
+
+            visible: false
+            source: root.wallpaperSource
+            asynchronous: true
+            cache: true
+            sourceSize.width: modelData.width
+            sourceSize.height: modelData.height
+        }
+    }
 }
