@@ -659,22 +659,14 @@ PanelWindow {
         // out and doesn't count, so with only locked ones out the key goes
         // on to close the window; the soft closes below only take the
         // keyboard from a locked one.
+        // (What counts is each entry's `dismissable` in
+        // services/ShellPlates.qml, and the closes are their `dismiss`.)
         function onDismissRequested(): void {
             if (!win.focused)
                 return;
-            if (!((popouts.pinned && !popouts.locked) || (dash.isOpen && dash.pinned && !dash.locked) || (launcher.isOpen && !launcher.locked) || controls.pinned || (apps.pinned && !apps.locked) || emoji.isOpen || log.isOpen || tools.isOpen || (calc.isOpen && !calc.locked) || (chrono.isOpen && !chrono.locked) || (assistant.isOpen && !assistant.locked)))
+            if (!win.anyPlate("dismissable"))
                 return;
-            popouts.close();
-            dash.close(false);
-            launcher.close();
-            controls.close();
-            apps.close();
-            emoji.close();
-            log.close();
-            tools.close();
-            calc.close();
-            chrono.close();
-            assistant.close();
+            win.everyPlate("dismiss");
             ShellState.dismissed++;
         }
 
