@@ -365,8 +365,11 @@ Input and pictures:
   units and journal), and its alarms and toasts would come and go under
   a check. So a rig starts with those windows off (`alarms.disabled`,
   the list `ALARM_BOARD` in rig.py). A window a script raises still
-  works. `"alarms": True` in `RIG` leaves the board as the defaults
-  have it.
+  works. The same goes for `battery.followPlatformProfile`: the shell
+  would follow the machine's firmware power profile and ask the rig's
+  missing power-profiles daemon to change, which logs an error.
+  `"alarms": True` in `RIG` leaves the board and that key as the
+  defaults have them.
 - `ipc call` exits with 0 whatever happened; the rig tells a failed call
   by its words.
 - `rig.stop_shell("TERM")` returns -15: the shell dies of the signal and

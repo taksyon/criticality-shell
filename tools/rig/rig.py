@@ -97,6 +97,9 @@ SWAY_REFUSED = re.compile(r"(^|[\s;,])(exec|exec_always|include|output|xwayland)
 # load, disks, battery, units and journal). A rig starts with them off
 # (alarms.disabled), so no alarm or toast of the machine's comes up under
 # a check; Rig(alarms=True) leaves the board as the defaults have it.
+# battery.followPlatformProfile goes off with them: the machine's firmware
+# profile changing under a check would have the shell ask the rig's absent
+# power-profiles daemon to follow, and log an error.
 ALARM_BOARD = ["outlet", "pressure", "load", "battery", "charger", "dispatch", "units", "userUnits", "journal", "trip",
                "volume", "drive", "burnup", "restart", "vpn", "netmon", "ids", "firewall"]
 
@@ -764,7 +767,8 @@ class Rig:
                network namespace with no interface, and curl and wget are
                stand-ins
     alarms     True leaves the annunciator's board reading the real
-               machine; by default those windows are off (ALARM_BOARD)
+               machine; by default those windows are off (ALARM_BOARD),
+               and so is battery.followPlatformProfile
     files      {path under the scratch dir: text} written before the shell
                first starts ({"data/applications/x.desktop": "..."})
     system_bus True lets the shell reach the real system bus (UPower,
@@ -1407,7 +1411,7 @@ class Rig:
                 base = json.load(f)
             base = deep_merge(base, {"assistant": {"command": "claude", "directory": self.work_dir}})
             if not self.alarms:
-                base = deep_merge(base, {"alarms": {"disabled": list(ALARM_BOARD)}})
+                base = deep_merge(base, {"alarms": {"disabled": list(ALARM_BOARD)}, "battery": {"followPlatformProfile": False}})
         else:
             base = self.read_config()
         conf = deep_merge(deep_merge(base, overrides), SAFETY)
