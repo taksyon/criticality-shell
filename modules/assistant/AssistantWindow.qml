@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import qs.config
 import qs.services
+import qs.components
 
 // THE ASSISTANT in a window of its own (AssistantPane.qml is what it shows,
 // as the plate out of the frame does): Claude where a window can go, on
@@ -14,11 +15,10 @@ import qs.services
 // It follows you as the settings window does (Assistant.summonWindow), and
 // one left open when the shell restarts is put up again where it was
 // (Assistant.windowWas): its size here, its place through Hyprland.
-FloatingWindow {
+AppWindow {
     id: win
 
-    title: Assistant.windowTitle
-    color: Colours.base
+    app: "assistant"
     // the size it had last (Assistant keeps it; it only changes while the
     // window is shut), else a column: most of the screen's height, under
     // half its width
@@ -26,10 +26,6 @@ FloatingWindow {
     implicitHeight: Math.max(minimumSize.height, Assistant.windowH > 0 ? Assistant.windowH : Math.round((screen?.height ?? Tokens.t(1000)) * 0.8))
     minimumSize: Qt.size(Tokens.s(360), Tokens.s(340))
 
-    // (not while the shell itself is going: a window that shuts then was
-    // not shut by you, and is to come back)
-    onClosed: if (!Assistant.leaving)
-        Assistant.windowOpen = false
     onWidthChanged: Assistant.sizeWindow(width, height)
     onHeightChanged: Assistant.sizeWindow(width, height)
     // up: the keys go to the box to type in
