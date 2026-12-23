@@ -1588,7 +1588,11 @@ counts start again from nought when it stops. `crit-shell ipc call idle
 status` says what is holding it. Turn
 hypridle's own timeouts off when turning this on, or both act. The dimming
 and the brightness coming back are the shell's own doing, so the level panel
-stays in for them.
+stays in for them. Where wluma (automatic brightness) runs as the user unit
+`wluma.service`, the dimmer stops it first and starts it again a moment
+after the brightness is back, since wluma takes any change it did not make
+for one of yours and would learn the dimming. A shell that goes while
+dimmed starts wluma again when it next starts.
 
 One shell.json can serve several machines: `idle.hosts` names a host and
 the keys that differ there, and the rest stay as written above it.

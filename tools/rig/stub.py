@@ -33,6 +33,20 @@ def verb(args):
     return ""
 
 
+def active(name, args):
+    """A user unit a check has said runs (a line of active-units beside the
+    stand-in): `systemctl is-active` says yes for it here, as the rig's
+    shell has no user manager to ask."""
+    if name != "systemctl" or verb(args) != "is-active":
+        return False
+    try:
+        with open(os.path.join(HERE, "active-units")) as f:
+            units = {line.strip() for line in f if line.strip()}
+    except OSError:
+        return False
+    return any(a in units for a in args)
+
+
 def reads(name, args):
     """True when the call changes nothing and may reach the real command."""
     if name == "systemctl":
@@ -77,12 +91,14 @@ NETWORK = ("curl", "wget")
 def main():
     name = os.path.basename(sys.argv[0])
     args = sys.argv[1:]
-    passed = reads(name, args)
+    passed = reads(name, args) and not active(name, args)
     try:
         with open(os.path.join(HERE, "stubs.log"), "a") as log:
             log.write(json.dumps({"cmd": name, "args": args, "passed": passed}) + "\n")
     except OSError:
         pass
+    if active(name, args):
+        return 0
     if passed:
         mine = os.path.join(HERE, "bin")
         for d in os.environ.get("PATH", "").split(":"):

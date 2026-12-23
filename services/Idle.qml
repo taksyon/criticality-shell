@@ -17,7 +17,7 @@ import qs.config
 // video, a fullscreen window with Hyprland's idle_inhibit.
 //
 //   dim        the backlight down to idle.dimLevel %; back as it was on
-//              any input
+//              any input. wluma, if it runs, is stopped meanwhile
 //   lock       idle.warning seconds before it, the vigilance plate comes
 //              down with a countdown: any input acknowledges it and the
 //              count starts again. At nought, the session locks
@@ -197,18 +197,90 @@ Singleton {
         timeout: Math.max(1, root.dimAt)
         respectInhibitors: true
         onIsIdleChanged: {
-            if (isIdle) {
-                root.undim = Brightness.value;
-                const to = Math.max(0.01, root.dimLevel / 100);
-                if (Brightness.value > to)
-                    Brightness.setQuietly(to);
-            } else if (root.undim >= 0) {
-                // put back, unless someone moved it meanwhile
-                Brightness.setQuietly(root.undim);
-                root.undim = -1;
+            if (isIdle)
+                root.dim();
+            else if (root.undim >= 0)
+                root.undo();
+        }
+    }
+
+    readonly property real dimTo: Math.max(0.01, dimLevel / 100)
+    // dimming, as the timeout asks it or a check does
+    property bool dimming: false
+
+    function dim(): void {
+        undim = Brightness.value;
+        dimming = true;
+        if (Brightness.value <= dimTo)
+            return;
+        wlumaBack.stop();
+        if (wlumaPaused)
+            Brightness.setQuietly(dimTo);
+        else
+            wlumaPause.running = true; // it dims once wluma is stopped
+    }
+
+    // put the backlight back, unless someone moved it meanwhile, and wluma
+    // with it
+    function undo(): void {
+        Brightness.setQuietly(undim);
+        undim = -1;
+        dimming = false;
+        if (wlumaPaused)
+            wlumaBack.restart();
+    }
+
+    // wluma (automatic brightness), where it runs as the user unit
+    // wluma.service, is stopped while the backlight is dimmed and started
+    // again after it is put back: it takes any change it did not make for
+    // one of yours and learns from it, so it would learn the dimming. The
+    // file says the stop was the shell's, so a shell that went while dimmed
+    // starts it again when it next starts.
+    readonly property string wlumaMark: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/wluma-paused"
+    property bool wlumaPaused: false
+
+    Process {
+        id: wlumaPause
+
+        command: ["sh", "-c", 'if systemctl --user is-active --quiet wluma.service; then mkdir -p "${1%/*}" && : > "$1"; systemctl --user stop wluma.service; echo paused; fi', "sh", root.wlumaMark]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim() === "paused") {
+                    root.wlumaPaused = true;
+                    Logger.info("idle", "wluma stopped while dimmed");
+                }
+                // dimmed now, if still idle
+                if (root.dimming)
+                    Brightness.setQuietly(root.dimTo);
+                else if (root.wlumaPaused)
+                    wlumaBack.restart();
             }
         }
     }
+
+    // a moment after the backlight is put back, so that wluma finds it as
+    // it was and not the dimmed level
+    Timer {
+        id: wlumaBack
+
+        interval: 1500
+        onTriggered: {
+            if (!root.wlumaPaused || root.dimming)
+                return;
+            root.wlumaPaused = false;
+            wlumaStart.running = true;
+            Logger.info("idle", "wluma started again");
+        }
+    }
+
+    Process {
+        id: wlumaStart
+
+        command: ["sh", "-c", 'if [ -e "$1" ]; then rm -f "$1"; systemctl --user start wluma.service; fi', "sh", root.wlumaMark]
+    }
+
+    // left stopped by a shell that went while dimmed
+    Component.onCompleted: wlumaStart.running = true
 
     IdleMonitor {
         enabled: root.enabled && root.screenOffAt > 0
@@ -236,10 +308,8 @@ Singleton {
     // turned off (or kept awake) half way: undo what was done
     onEnabledChanged: if (!enabled) {
         counting = false;
-        if (undim >= 0) {
-            Brightness.setQuietly(undim);
-            undim = -1;
-        }
+        if (undim >= 0)
+            undo();
         setScreens(true);
     }
 

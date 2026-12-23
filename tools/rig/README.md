@@ -227,6 +227,9 @@ The fake Hyprland and the stand-ins:
   `chain`, `big`, `spawn`, `asks`, `flood`, `where`, `idle`, `deaf` and
   `exit` are other turns, listed at the top of that file).
 - `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
+  A user unit named on a line of `active-units` in the rig's dir is one
+  `systemctl is-active` says runs (the rig's shell has no user manager);
+  `check_idle.py` uses it for wluma.
 - `rig.notify(summary, body, urgency=None)`: a desktop notification on
   the rig's own bus; returns its id.
 
