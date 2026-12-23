@@ -1107,8 +1107,8 @@ passes such a change on to the daemon (`battery.followPlatformProfile`), so
 the key and the panel set the same thing, and a toast names the mode
 whenever it changes (`toasts.powerProfile`). When it changes because the
 charger went in or out (TLP switches it), that toast sounds the charger's
-sound instead of its own. Peaking otherwise sounds a drive spooling up
-(`spool-up`), not the warning toast's note. The panel lights the mode as
+sound instead of its own. Peaking otherwise sounds its own boost sound
+(`peaking-boost`), not the warning toast's note. The panel lights the mode as
 soon as it is asked for. The daemon gets three tries to take it: after
 that the panel goes back to the mode the daemon has, a toast says so, and
 if it was the key's change the annunciator lights LOAD DISPATCH MISMATCH

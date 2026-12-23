@@ -185,10 +185,10 @@ Singleton {
             if (p === PowerProfile.PowerSaver)
                 Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1);
             else if (p === PowerProfile.Performance) {
-                // peaking has a sound of its own, a drive spooling up, in place of the
+                // peaking has a sound of its own (peaking-boost.wav, recorded, not generated), in place of the
                 // warning toast's note (unless the charger's is sounding)
                 if (Config.toasts.enabled && Date.now() >= Sounds.toastQuietUntil)
-                    Sounds.over("spool-up");
+                    Sounds.over("peaking-boost");
                 Toasts.show("Power mode", "Peaking · boost", "bolt", "warn", -1);
             }
             else
