@@ -361,23 +361,9 @@ PanelWindow {
     HyprlandFocusGrab {
         active: win.wantsKeyboard || bay.held
         windows: [win, Osk.window, ShellState.cheatsheetWindow].filter(w => w)
-        onCleared: {
-            popouts.close();
-            dash.close();
-            launcher.close();
-            controls.close();
-            apps.close();
-            emoji.close();
-            log.close();
-            tools.close();
-            calc.close();
-            chrono.close();
-            // (the bench lets go of the keyboard; unlocked, it goes back
-            // in with the plate)
-            bench.disengage();
-            assistant.close();
-            bay.hide();
-        }
+        // (each plate as its entry's `clickedAway` says: the bench lets
+        // go of the keyboard)
+        onCleared: win.everyPlate("clickedAway")
     }
 
     // keep awake (the control panel): hypridle holds off while it's on
