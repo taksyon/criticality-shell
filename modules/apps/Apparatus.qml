@@ -101,6 +101,14 @@ Item {
 
     property bool isOpen: false
     property bool pinned: false
+    // Held out while the pointer is on what lies over its side frame
+    // beside the plate (the service bay's edge, and its rail once out:
+    // ContentWindow), as it is on its own corner: the bay's rail comes out
+    // over the plate and the plate stays. Leaving that, it goes as from
+    // its corner.
+    property bool edgeHeld: false
+    onEdgeHeldChanged: if (!edgeHeld && isOpen && !pinned)
+        closeTimer.restart()
     // held out by the lock key
     property bool locked: false
     readonly property alias hitbox: clipper
@@ -213,7 +221,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !corner.hovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !root.edgeHeld && !corner.hovered && !plateHover.hovered)
             root.close()
     }
 

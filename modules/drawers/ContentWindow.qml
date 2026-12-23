@@ -1332,11 +1332,23 @@ PanelWindow {
     // bar (top right under a bottom bar, bottom right under a top one), the
     // rack in the bottom corner on the same side (top left under a bottom
     // bar, bottom left under a top one).
+    // the pointer on the service bay's edge or rail where that stretch of
+    // frame lies beside a corner panel's plate (same side, overlapping):
+    // the panel stays out under the rail
+    function bayBeside(p: var): bool {
+        if (!bay.hot || p.reveal <= 0 || p.atRight === win.barRight)
+            return false;
+        const top = p.y + p.hitbox.y;
+        const stretch = bay.y + bay.bodyTop;
+        return stretch < top + p.hitbox.height && stretch + bay.along > top;
+    }
+
     Controls {
         id: controls
 
         anchors.fill: parent
         z: win.layer("controls")
+        edgeHeld: win.bayBeside(controls)
         fromTop: win.barSide !== "top"
         atRight: win.barSide !== "right"
         anchors.leftMargin: win.leftEdge - win.thickness
@@ -1355,6 +1367,7 @@ PanelWindow {
 
         anchors.fill: parent
         z: win.layer("apps")
+        edgeHeld: win.bayBeside(apps)
         fromTop: win.barSide === "bottom"
         atRight: win.barSide === "left"
         anchors.leftMargin: win.leftEdge - win.thickness

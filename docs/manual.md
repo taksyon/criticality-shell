@@ -900,6 +900,12 @@ there while they are put away:
   it, so the rail waits for a tap on a key or elsewhere) and
   `crit-shell ipc call bay toggle` (`open`, `close`).
 
+  The control panel or the apparatus rack out of a corner on the same
+  edge (the control panel's bottom right under a top bar) stays out while
+  the pointer runs up the frame beside it into the bay's stretch: the
+  rail comes out over the plate, and the plate goes only once the
+  pointer is off both.
+
   A tool that wants looking at puts a flag out of the frame at its key's
   place: steady amber for Claude waiting for leave, steady orange for a
   reply of Claude's that finished while you weren't looking (the CLAUDE
