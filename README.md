@@ -8,72 +8,73 @@
 [![Qt 6](https://img.shields.io/badge/Qt-6.5%2B-41cd52)](https://www.qt.io)
 [![Hyprland](https://img.shields.io/badge/for-Hyprland-58e1ff)](https://hyprland.org)
 
-![The control room: a vertical bar on a live reactor-core wallpaper](docs/screenshots/desktop-live-core.png)
+![The desktop, with the auxiliary console lowered over the live reactor-core wallpaper, in each of the eighteen bundled colour schemes: the nine dark ones on top, the nine light ones below](docs/screenshots/hero-schemes.png)
 
-## What it is
+A complete desktop shell for [Hyprland](https://hyprland.org), written in
+QML on [Quickshell](https://quickshell.org) with a C++/Qt plugin: bar,
+panels, launcher, notifications, lock screen, polkit agent, on-screen
+keyboard and some thirty apps, all built in and all in the same costume.
+CPU load is thermal power, the battery is a fuel rod, workspaces are fuel
+assemblies, and every gauge reads something real
+([the reactor metaphor](docs/manual.md#the-reactor-metaphor)). It is the
+desktop half of the
+[Criticality boot theme](https://github.com/taksyon/criticality-boot-theme),
+with a layout after [Caelestia's shell](https://github.com/caelestia-dots/shell).
 
-Criticality is a complete desktop shell for [Hyprland](https://hyprland.org),
-written in QML on [Quickshell](https://quickshell.org) with a C++/Qt plugin
-for the parts QML is slow at. The bar, panels, launcher, notifications, lock
-screen, polkit agent, on-screen keyboard and some thirty apps are all built
-in: you don't stitch it together from waybar, rofi, mako, swaylock and
-friends.
-
-Everything wears the same costume. CPU load is thermal power, the battery is
-a fuel rod, workspaces are fuel assemblies, alarms go up on an ISA 18.1
-annunciator board, and shutting down means lifting the glass guard off a
-SCRAM button. The metaphor is laid on lightly: every gauge reads something
-real, and the [manual](docs/manual.md#the-reactor-metaphor) says what.
-
-It's the desktop half of the
-[Criticality boot theme](https://github.com/taksyon/criticality-boot-theme)
-(GRUB, Plymouth, SDDM). The layout follows
-[Caelestia's shell](https://github.com/caelestia-dots/shell): a vertical bar,
-a thin frame round the screen, and panels that slide out of the frame.
+- **[Manual](docs/manual.md)**: every feature, install and keybinds
+- **[Configuration](docs/config.md)**: every `shell.json` key
+- **[Command line](docs/crit-shell.txt)**: every IPC call (`crit-shell help`)
 
 ## Gallery
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/narrow-bar-core-monitor.png" alt="The narrow bar with the Core Monitor open"><br><sub>The narrow bar, with the Core Monitor open</sub></td>
-<td width="50%"><img src="docs/screenshots/core-monitor.png" alt="Core Monitor popout: k-eff, gauges, neutron flux, radiation monitor"><br><sub>Core Monitor: system load shown as reactor instruments</sub></td>
+<td width="50%"><img src="docs/screenshots/core-monitor.png" alt="Core Monitor: k-eff, gauges, neutron flux and the radiation monitor"><br><sub>Core Monitor</sub></td>
+<td width="50%"><img src="docs/screenshots/annunciator-alarms.png" alt="Annunciator board with COOLANT FLOW LO tripped first-out"><br><sub>Annunciator board (ISA 18.1)</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/shift-clock-calendar.png" alt="Seven-segment shift clock with month calendar, world clocks and wake alarms"><br><sub>Shift clock and calendar</sub></td>
-<td><img src="docs/screenshots/annunciator-alarms.png" alt="Annunciator alarm board with COOLANT FLOW LO tripped first-out"><br><sub>Annunciator board (ISA 18.1) with an alarm tripped</sub></td>
+<td><img src="docs/screenshots/dashboard-overview.png" alt="Auxiliary console overview: shift clock, month, core, audio feed"><br><sub>Auxiliary console</sub></td>
+<td><img src="docs/screenshots/dashboard-performance.png" alt="Performance board: gauges, per-core fuel assemblies, flux, network, storage, GPU"><br><sub>Performance instrumentation</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/plant-power-control.png" alt="Session panel with days-without-shutdown sign and SCRAM, restart, standby, lock and logout"><br><sub>Plant power control</sub></td>
-<td><img src="docs/screenshots/control-panel.png" alt="Control panel with toggle levers, recording, keep-awake and sliders"><br><sub>Control panel</sub></td>
+<td><img src="docs/screenshots/shift-clock.png" alt="Shift clock panel with the month and wake alarms"><br><sub>Shift clock and calendar</sub></td>
+<td><img src="docs/screenshots/plant-power-control.png" alt="Plant power control: days without an unplanned shutdown, SCRAM, restart, standby, lock, log out"><br><sub>Plant power control</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/dashboard-overview.png" alt="Auxiliary console overview: shift clock, month, core, audio feed"><br><sub>Auxiliary console: overview</sub></td>
-<td><img src="docs/screenshots/dashboard-performance.png" alt="Performance board: gauges, per-core fuel channels, network, storage, GPU"><br><sub>Performance instrumentation</sub></td>
+<td><img src="docs/screenshots/control-panel.png" alt="Control panel: levers for Wi-Fi, VPN, Bluetooth, mic and airplane mode, recording, keep-awake, night light"><br><sub>Control panel</sub></td>
+<td><img src="docs/screenshots/power-supply.png" alt="Power supply: gross output in MWe, a wattmeter and load dispatch"><br><sub>Power supply</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/training-simulator.png" alt="Reactor training simulator with a ROD STUCK fault lit"><br><sub>Reactor training simulator, mid-fault</sub></td>
-<td><img src="docs/screenshots/apparatus-rack.png" alt="Apparatus rack app drawer with a search line and app keys"><br><sub>Apparatus rack (Super+A)</sub></td>
+<td><img src="docs/screenshots/assistant.png" alt="Assistant plate with a short conversation and a code block"><br><sub>Assistant (Claude)</sub></td>
+<td><img src="docs/screenshots/notifications.png" alt="Event log with three notifications"><br><sub>Event log</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/graphing-calculator.png" alt="Grapher with three typeset equations plotted"><br><sub>Graphing calculator</sub></td>
-<td><img src="docs/screenshots/shift-calendar.png" alt="Shift calendar month view with demo events"><br><sub>Shift calendar</sub></td>
+<td><img src="docs/screenshots/apparatus-rack.png" alt="Apparatus rack as a list of the shell's apps"><br><sub>Apparatus rack (Super+A)</sub></td>
+<td><img src="docs/screenshots/launcher-colour-schemes.png" alt="Launcher command deck listing colour schemes"><br><sub>Launcher: <code>:scheme</code></sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/shift-log-work-orders.png" alt="Shift log with entries and two danger-tag work orders"><br><sub>Shift log and work orders</sub></td>
-<td><img src="docs/screenshots/tool-rack.png" alt="Tool rack: screenshot, OCR, colour pick, emoji, clipboard, QR, ruler, magnifier"><br><sub>Tool rack</sub></td>
+<td><img src="docs/screenshots/tool-rack.png" alt="Tool rack: screenshot, text grab, colour pick, emoji, clipboard, QR, ruler, magnifier and more"><br><sub>Tool rack (Super+G)</sub></td>
+<td><img src="docs/screenshots/training-simulator.png" alt="Reactor training simulator"><br><sub>Reactor training simulator</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/launcher-colour-schemes.png" alt="Launcher command deck listing colour schemes"><br><sub>Launcher command deck: colour schemes</sub></td>
+<td><img src="docs/screenshots/shift-log-work-orders.png" alt="Shift log with the day's notes and four danger-tag work orders"><br><sub>Shift log and work orders</sub></td>
 <td><img src="docs/screenshots/fuel-handling-file-manager.png" alt="Dual-pane file manager on a demo folder"><br><sub>Fuel handling (file manager)</sub></td>
 </tr>
 <tr>
+<td><img src="docs/screenshots/procedures-editor.png" alt="Procedures text editor with a file tree and a Python file"><br><sub>Procedures (text editor)</sub></td>
+<td><img src="docs/screenshots/graphing-calculator.png" alt="Graphing calculator with typeset equations plotted"><br><sub>Graphing calculator</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/plant-room.png" alt="Plant room: NixOS generations, flake inputs and garbage collection"><br><sub>Plant room (NixOS generations)</sub></td>
 <td><img src="docs/screenshots/settings-window.png" alt="Settings window, Appearance page"><br><sub>Settings window</sub></td>
-<td><img src="docs/screenshots/lock-screen.png" alt="Seal-containment lock screen with blast-door stripe and operator console"><br><sub>Lock screen</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/lock-screen.png" alt="Seal-containment lock screen with the core monitor and operator console"><br><sub>Lock screen</sub></td>
 </tr>
 </table>
 
-The screenshots were taken in a sandbox with demo data. The weather tile on
-the overview reads LOCATION NOT FOUND there for that reason.
+All in GitHub Dark, taken in the [test rig](docs/manual.md#the-test-rig)
+with demo data (so no weather or media there).
 
 ## Features
 
@@ -405,14 +406,9 @@ one out.
 
 ## Install
 
-The shell needs Hyprland. The bundled Lua module wants Hyprland 0.57 or
-newer; with a `hyprland.conf` you bind the shortcuts yourself.
+The shell needs Hyprland; the bundled Lua module wants 0.57 or newer.
 
-### NixOS and Home Manager
-
-The flake (`x86_64-linux`, `aarch64-linux`) provides
-`packages.<system>.default`, `homeManagerModules.default`,
-`nixosModules.default` and `devShells.default`.
+**NixOS and Home Manager:**
 
 ```nix
 # flake.nix
@@ -420,234 +416,38 @@ inputs.criticality-shell = {
   url = "github:taksyon/criticality-shell";
   inputs.nixpkgs.follows = "nixpkgs";
 };
-```
 
-```nix
 # home.nix
 imports = [ inputs.criticality-shell.homeManagerModules.default ];
-
 programs.criticality-shell = {
   enable = true;
   hyprland.enable = true;   # links criticality.lua into ~/.config/hypr
-  # optional: written to ~/.config/criticality/shell.json
-  settings = {
-    bar.workspaces.shown = 8;
-    plant.unitName = "UNIT 02";
-  };
 };
 ```
 
-Home Manager options:
+Then `require("criticality").setup({})` in your `hyprland.lua`. The
+package brings Quickshell, the fonts and every helper it runs.
 
-| Option | Default | What it does |
-|---|---|---|
-| `enable` | `false` | Installs the package. |
-| `package` | the flake's | The package to use. |
-| `settings` | `{}` | Written to `$XDG_CONFIG_HOME/criticality/shell.json`, only when non-empty. |
-| `hyprland.enable` | `false` | Links `share/criticality-shell/hypr/criticality.lua` to `~/.config/hypr/criticality.lua`. |
-| `systemd.enable` | `true` | A user service, `criticality-shell`, that starts the shell (`Restart=on-failure`). |
-| `systemd.target` | `config.wayland.systemd.target` | The target it's part of and wanted by. |
+**Arch Linux:** `cd packaging/arch && makepkg -si`.
 
-The NixOS module (in the system configuration) adds what needs root:
+**Elsewhere:** build with CMake against Qt 6.5+ and Quickshell 0.3+.
 
-```nix
-imports = [ inputs.criticality-shell.nixosModules.default ];
-programs.criticality-shell = {
-  gpuSampler.enable = true;   # Intel GPU engine load and power (CAP_PERFMON)
-  chargeLimit.enable = true;  # let the group write the battery's charge limit
-  ddc.enable = true;          # external monitor brightness over DDC/CI
-};
-```
-
-| Option | What it does |
-|---|---|
-| `gpuSampler.enable`, `.package`, `.group` (default `"users"`) | A `crit-gpu-sampler` security wrapper with `CAP_PERFMON`, run only while the performance page is open. |
-| `chargeLimit.enable`, `.group` | Lets that group write the battery's charge sysfs files. |
-| `ddc.enable` | Turns on `hardware.i2c`; add your user to the `i2c` group. |
-
-Without Home Manager, `nix run github:taksyon/criticality-shell` or
-`nix profile install github:taksyon/criticality-shell` gives you the
-`crit-shell` command.
-
-The package brings everything it runs: Quickshell, the fonts (Material
-Symbols, Hack Nerd Font, DejaVu, STIX Two, Noto emoji) and the helpers
-(`brightnessctl`, `bc`, `wl-clipboard`, `libnotify`, `cliphist`,
-`hyprpicker`, `hyprsunset`, `tesseract`, `wf-recorder`, `slurp`, `grim`,
-`zbar`, `qrencode`, `curl`, `ddcutil`, `udisks`, `pulseaudio` tools and the
-like).
-
-### Hyprland
-
-The shell answers Hyprland's global shortcuts (`criticality:<name>`), and
-its layers want their own animations. `hypr/criticality.lua` binds them,
-sets the animations, floats the shell's windows and starts the shell. With
-`hyprland.enable` it is linked for you; otherwise copy it from the
-package's `share/criticality-shell/hypr/`. Then in `hyprland.lua`:
-
-```lua
-local crit = require("criticality")
-crit.setup({
-    -- each overrides a default key; a list for several, false for none
-    keys = { dashboard = "SUPER + D" },
-    -- false when the systemd service starts the shell
-    autostart = true,
-    command = "crit-shell -d",
-})
-```
-
-With a `hyprland.conf`, bind the same `criticality:<name>` shortcuts
-yourself; the [manual](docs/manual.md#keybinds-ipc) lists them.
-
-### Arch Linux
-
-```bash
-cd packaging/arch && makepkg -si
-```
-
-That is the tip of `main` (`criticality-shell-git`);
-`packaging/arch/release` builds the tagged release (`criticality-shell`).
-
-A `criticality-shell-git` package with the `crit-shell` command; see the
-[manual](docs/manual.md#arch-linux) for what differs from the Nix package.
-
-### Other distributions
-
-Build the plugin and install the shell with CMake (3.21+). You need Qt 6.5+
-(Quick, DBus, Wayland client), Quickshell 0.3+, PipeWire, wayland,
-libxkbcommon, libvterm 0.3 and KDE's KSyntaxHighlighting 6 (the text
-editor's colours) with their headers, wayland-scanner, Ninja and
-pkg-config, plus the fonts above. The helpers are optional: each
-feature that uses one says so in the [manual](docs/manual.md#other-distributions).
-
-```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-cmake --build build
-sudo cmake --install build
-quickshell -c criticality
-```
-
-That installs the QML plugin to `lib/qt6/qml` (`-DINSTALL_QMLDIR=…` if your
-distribution keeps QML modules elsewhere; `qtpaths6 --query
-QT_INSTALL_QML` says where), the shell to `etc/xdg/quickshell/criticality`,
-and `crit-gpu-sampler` to `libexec` (give it `setcap cap_perfmon+ep` by
-hand for Intel GPU load).
-
-### First run
-
-- Start Hyprland. The shell comes up from the systemd service or from
-  `criticality.lua`'s autostart (not both).
-- Tap Super for the launcher, press Super+/ for the cheatsheet, and Super+A
-  for the apparatus rack, where every app is a key.
-- Open settings from the rack or with `:settings` in the launcher.
-- `crit-shell help` prints the command-line manual.
-
-### Updating
-
-- Flake: `nix flake update criticality-shell`, then rebuild. The service
-  restarts with the new build; `criticality.lua` binds Ctrl+Super+Alt+R to
-  restart the shell by hand.
-- CMake: pull, rebuild and install again, then restart the shell.
-
-### Hacking on it
-
-```bash
-nix develop
-cmake -B build -G Ninja && cmake --build build
-QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
-```
-
-Quickshell reloads QML when you save; only changes to `plugin/` need a
-rebuild.
-
-`tools/rig/run` runs scripted checks against the shell from the working
-tree, on a private headless desktop that cannot touch your session (a
-headless sway, the fake Hyprland, its own D-Bus and scratch directories,
-no network): see [The test rig](docs/manual.md#the-test-rig) in the
-manual and [`tools/rig/README.md`](tools/rig/README.md).
-
-A new app of the shell's own is one entry in `services/ShellApps.qml`
-(the rack, the launcher, its window and IPC target) and its window's
-file, which starts at the shared frame (`components/AppWindow.qml`) and
-so follows you and keeps its size with no code of its own: see
-[Adding an app](docs/manual.md#adding-an-app).
+The manual has the rest: [Home Manager and NixOS options](docs/manual.md#nixos-with-home-manager),
+[Hyprland and the default keys](docs/manual.md#hyprland),
+[Arch](docs/manual.md#arch-linux),
+[other distributions](docs/manual.md#other-distributions),
+[first run](docs/manual.md#first-run), [updating](docs/manual.md#updating)
+and [hacking on it](docs/manual.md#hacking-on-it) (with the
+[test rig](docs/manual.md#the-test-rig) and
+[adding an app](docs/manual.md#adding-an-app)).
 
 ## Configuration
 
-Every option lives in `~/.config/criticality/shell.json`, and the shell
-rereads it when the file is saved. Anything you leave out keeps its
-default ([assets/shell.default.json](assets/shell.default.json)).
-[docs/config.md](docs/config.md) describes every key.
-
-The **settings window** edits the same file with tabs built from a schema:
-knobs, sliders, list, map and record editors, a colour scheme editor, a
-help column and Ctrl+Z. Calendar subscriptions get name, URL and colour
-fields.
-
-Some sections take **per-host overrides**, so one `shell.json` can serve
-several machines; `idle.hosts`, for example, gives each machine its own
-timeouts.
-
-### Default keys
-
-From `M.keys` in [hypr/criticality.lua](hypr/criticality.lua). Override
-any in `setup({ keys = { … } })`.
-
-| Key | Does |
-|---|---|
-| Super (tap) | Launcher |
-| Super+A | Apparatus rack |
-| Super+K | Dashboard |
-| Super+Shift+K | Shift calendar |
-| Super+N | Notification log |
-| Ctrl+Alt+C | Clear notifications |
-| Super+Tab | Mimic panel (workspace overview) |
-| Alt+Tab / Alt+Shift+Tab | Window switcher |
-| Super+G | Tool rack |
-| Super+V | Clipboard history |
-| Super+. / Super+Shift+. | Emoji / symbols |
-| Super+/ | Cheatsheet |
-| XF86Calculator | Calculator |
-| Print, Super+Shift+Alt+S | Freeze-frame screenshot |
-| Super+Print / Super+Shift+S | Screenshot of the screen / window |
-| Ctrl+Alt+R / Super+Alt+R / Super+Shift+Alt+R | Record / with sound / a region |
-| Super+L | Lock |
-| Super+Alt+L | Restart the shell if it died, then lock |
-| Ctrl+Alt+Delete | Plant power control |
-| Ctrl+Super+Space, =, -, Backspace (and media keys) | Play/pause, next, previous, stop |
-| Brightness keys | Backlight |
-| Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
-
-The control panel, settings, timer, stopwatch, terminal and a few others
-have shortcuts with no key by default.
-
-### IPC
-
-```bash
-crit-shell ipc show                      # every target and function
-crit-shell ipc call bar open session     # open a panel
-crit-shell ipc call apps toggle          # the apparatus rack
-crit-shell ipc call alarms trip backup "BACKUP|OVERDUE" "No snapshot for 3 days"
-crit-shell help                          # the full manual page
-```
-
-[docs/crit-shell.txt](docs/crit-shell.txt) lists every call, and the
-[manual](docs/manual.md#keybinds-ipc) explains them.
-
-### Touch and tablet
-
-On a touchscreen, swipes from the frame edges open the panels, and the
-on-screen keyboard rises when a text field takes focus. In tablet mode the
-screen follows the accelerometer, with a rotation lock. A hand resting on
-the screen, or the pen hand, is told from a finger. See
-[Tablet](docs/manual.md#tablet),
-[Palm rejection](docs/manual.md#palm-rejection) and
-[On-screen keyboard](docs/manual.md#on-screen-keyboard).
-
-### Logs
-
-The shell keeps a rotating log at `~/.local/state/criticality/shell.log`
-with heartbeat lines and a watchdog for stalls. `crit-shell ipc call log
-tail 40` shows its end. See [Logs](docs/manual.md#logs).
+Every option lives in `~/.config/criticality/shell.json`, reread when the
+file is saved; anything left out keeps its default
+([assets/shell.default.json](assets/shell.default.json)). The settings
+window edits the same file. [docs/config.md](docs/config.md) describes
+every key.
 
 ## Credits
 

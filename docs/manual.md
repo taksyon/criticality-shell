@@ -177,6 +177,29 @@ page is open. Elsewhere `setcap cap_perfmon+ep` on
 To launch it from Hyprland instead, set `systemd.enable = false` and add
 `crit-shell` to your autostart, or let `criticality.lua` do it (below).
 
+The flake (`x86_64-linux`, `aarch64-linux`) provides
+`packages.<system>.default`, `homeManagerModules.default`,
+`nixosModules.default` and `devShells.default`.
+
+Home Manager options:
+
+| Option | Default | What it does |
+|---|---|---|
+| `enable` | `false` | Installs the package. |
+| `package` | the flake's | The package to use. |
+| `settings` | `{}` | Written to `$XDG_CONFIG_HOME/criticality/shell.json`, only when non-empty. |
+| `hyprland.enable` | `false` | Links `share/criticality-shell/hypr/criticality.lua` to `~/.config/hypr/criticality.lua`. |
+| `systemd.enable` | `true` | A user service, `criticality-shell`, that starts the shell (`Restart=on-failure`). |
+| `systemd.target` | `config.wayland.systemd.target` | The target it's part of and wanted by. |
+
+The NixOS module (in the system configuration) adds what needs root:
+
+| Option | What it does |
+|---|---|
+| `gpuSampler.enable`, `.package`, `.group` (default `"users"`) | A `crit-gpu-sampler` security wrapper with `CAP_PERFMON`, run only while the performance page is open. |
+| `chargeLimit.enable`, `.group` | Lets that group write the battery's charge sysfs files ([Charge limit](#charge-limit-and-history)). |
+| `ddc.enable` | Turns on `hardware.i2c`; add your user to the `i2c` group ([Displays](#displays)). |
+
 ### Hyprland
 
 The shell answers Hyprland's global shortcuts (`criticality:<name>`), so
@@ -199,6 +222,37 @@ The defaults are the table at the top of the file: Super tapped on its
 own for the launcher, Super+L to lock, Alt+Tab for the window switcher,
 Print for the shutter, the media and brightness keys, and so on. With a `hyprland.conf`, bind the same
 shortcuts yourself ([Keybinds](#keybinds-ipc)).
+
+The default keys (`M.keys` in `hypr/criticality.lua`; override any in
+`setup({ keys = { … } })`):
+
+| Key | Does |
+|---|---|
+| Super (tap) | Launcher |
+| Super+A | Apparatus rack |
+| Super+K | Dashboard |
+| Super+Shift+K | Shift calendar |
+| Super+N | Notification log |
+| Ctrl+Alt+C | Clear notifications |
+| Super+Tab | Mimic panel (workspace overview) |
+| Alt+Tab / Alt+Shift+Tab | Window switcher |
+| Super+G | Tool rack |
+| Super+V | Clipboard history |
+| Super+. / Super+Shift+. | Emoji / symbols |
+| Super+/ | Cheatsheet |
+| XF86Calculator | Calculator |
+| Print, Super+Shift+Alt+S | Freeze-frame screenshot |
+| Super+Print / Super+Shift+S | Screenshot of the screen / window |
+| Ctrl+Alt+R / Super+Alt+R / Super+Shift+Alt+R | Record / with sound / a region |
+| Super+L | Lock |
+| Super+Alt+L | Restart the shell if it died, then lock |
+| Ctrl+Alt+Delete | Plant power control |
+| Ctrl+Super+Space, =, -, Backspace (and media keys) | Play/pause, next, previous, stop |
+| Brightness keys | Backlight |
+| Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
+
+The control panel, settings, timer, stopwatch, terminal and a few others
+have shortcuts with no key by default.
 
 The SCRAM close ([SCRAM close](#scram-close)) is a Hyprland plugin that
 comes with the shell. `programs.criticality-shell.hyprland.plugin.enable =
@@ -306,6 +360,23 @@ That installs the plugin to `/usr/lib/qt6/qml/Criticality` and the shell to
 `/etc/xdg/quickshell/criticality`. If your distribution keeps QML modules
 elsewhere (`qtpaths6 --query QT_INSTALL_QML` says where), pass
 `-DINSTALL_QMLDIR=…` to match.
+
+### First run
+
+- Start Hyprland. The shell comes up from the systemd service or from
+  `criticality.lua`'s autostart (not both).
+- Tap Super for the launcher, press Super+/ for the cheatsheet, and Super+A
+  for the apparatus rack, where every app is a key.
+- Open settings from the rack or with `:settings` in the launcher.
+- `crit-shell help` prints the command-line manual.
+
+### Updating
+
+- Flake: `nix flake update criticality-shell`, then rebuild. The service
+  restarts with the new build; `criticality.lua` binds Ctrl+Super+Alt+R to
+  restart the shell by hand.
+- Arch: `makepkg -si` again in `packaging/arch`.
+- CMake: pull, rebuild and install again, then restart the shell.
 
 ### Hacking on it
 
