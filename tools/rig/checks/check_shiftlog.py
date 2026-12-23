@@ -44,25 +44,64 @@ def _fresh(rig, orders=(), log=None):
 
     rig.wait_for(taken, 20, what="the shell to read the log's file")
     rig.probe("ShiftLog.leaf = 'log'")
+    # (a picture's error line from an earlier check would go away on its
+    # own timer in the middle of this one, and move the cards up)
+    rig.probe("ShiftLog.shotError = ''")
     return made
+
+
+def _still(rig, read, what, timeout=10, hold=0.25):
+    """read() once it gives the same thing twice, `hold` seconds apart.
+    A place read while something is still moving is wrong by the time it
+    is clicked."""
+    seen = [None]
+
+    def same():
+        now = read()
+        if now is None:
+            seen[0] = None
+            return None
+        was, seen[0] = seen[0], now
+        if was != now:
+            time.sleep(hold)
+            return None
+        return now
+
+    return rig.wait_for(same, timeout, interval=0.05, what="%s to hold still" % what)
+
+
+def _rect(rig):
+    """The window's rect, once sway has settled it: a new window is first
+    listed without its title bar (25 px higher, for about 50 ms), and a
+    click placed by that lands on the key above the one meant (PASTE SHOT
+    over the pencil and SCRAP)."""
+    def read():
+        found = [w["rect"] for w in rig.windows() if w["title"] == "Shift Log"]
+        return found[0] if found else None
+
+    return _still(rig, read, "the window")
 
 
 def _open(rig):
     rig.ipc("shiftlog", "open")
     rig.wait_probe(PANE + " !== null", True)
-    win = rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Shift Log"], 10, what="the window")[0]
+    win = {"rect": _rect(rig)}
     # (sway gives a window the pointer's clicks after the first: one on
     # a quiet spot of the header)
     rig.settle(1.0)
-    rig.click(win["rect"][0] + win["rect"][2] // 2, win["rect"][1] + 40)
+    rect = _rect(rig)
+    rig.click(rect[0] + rect[2] // 2, rect[1] + 40)
     rig.settle(0.3)
     return win
 
 
 def _at(rig, win, name, top=PANE):
-    """Where on the screen the item called `name` is."""
-    at = rig.wait_for(lambda: rig.spot("objectName", name, top=top), 10, what=name)
-    return (win["rect"][0] + at[0], win["rect"][1] + at[1])
+    """Where on the screen the item called `name` is: the window's rect
+    and the item's place in it both read again, and both still."""
+    at = _still(rig, lambda: rig.spot("objectName", name, top=top), name)
+    rect = _rect(rig)
+    win["rect"] = rect
+    return (rect[0] + at[0], rect[1] + at[1])
 
 
 def _shut(rig):
