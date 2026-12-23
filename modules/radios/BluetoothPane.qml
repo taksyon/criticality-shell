@@ -197,9 +197,10 @@ Item {
                             spacing: Tokens.t(8)
 
                             Line {
+                                room: ad.availableWidth
                                 text: "Name"
                                 SetField {
-                                    width: Math.max(Tokens.t(120), ad.availableWidth - Tokens.t(150))
+                                    width: parent.width
                                     value: ad.modelData.name
                                     onPicked: t => {
                                         rename.path = ad.modelData.dbusPath;
@@ -209,6 +210,7 @@ Item {
                                 }
                             }
                             Line {
+                                room: ad.availableWidth
                                 text: "Power"
                                 SetSwitch {
                                     tone: Colours.blue
@@ -222,6 +224,7 @@ Item {
                                 }
                             }
                             Line {
+                                room: ad.availableWidth
                                 text: "Visible to others"
                                 SetSwitch {
                                     tone: Colours.blue
@@ -231,8 +234,10 @@ Item {
                                 }
                             }
                             Line {
+                                room: ad.availableWidth
                                 text: "…for"
                                 SetSpin {
+                                    width: Math.min(implicitWidth, parent.width)
                                     min: 0
                                     max: 3600
                                     step: 30
@@ -242,6 +247,7 @@ Item {
                                 }
                             }
                             Line {
+                                room: ad.availableWidth
                                 text: "Pairable"
                                 SetSwitch {
                                     tone: Colours.blue
@@ -251,8 +257,10 @@ Item {
                                 }
                             }
                             Line {
+                                room: ad.availableWidth
                                 text: "…for"
                                 SetSpin {
+                                    width: Math.min(implicitWidth, parent.width)
                                     min: 0
                                     max: 3600
                                     step: 30
@@ -262,6 +270,8 @@ Item {
                                 }
                             }
                             Txt {
+                                width: ad.availableWidth
+                                wrapMode: Text.WordWrap
                                 text: "0 s: for as long as it is switched on"
                                 color: Colours.engraving
                                 font.pixelSize: Tokens.font.tiny
@@ -523,18 +533,28 @@ Item {
         onTriggered: win.forgetArmed = ""
     }
 
-    // a setting's row: its name, then its control
-    component Line: Row {
+    // a setting's row: its name, then its control. Given `room` (the width
+    // it may take), the control has the rest of the row, and where the name
+    // and a control of the usual size don't fit side by side the name goes
+    // above it; without it the row is as wide as the two
+    component Line: Item {
+        id: line
+
         property alias text: name.text
         default property alias control: holder.data
+        property real room: 0
+        readonly property real nameWidth: Tokens.t(150)
+        readonly property real gap: Tokens.t(12)
+        readonly property bool stacked: room > 0 && room < nameWidth + gap + Tokens.t(132)
 
-        spacing: Tokens.t(12)
+        width: room > 0 ? room : nameWidth + gap + holder.width
+        implicitHeight: stacked ? name.height + Tokens.t(4) + holder.height : Math.max(name.height, holder.height)
 
         Txt {
             id: name
 
-            width: Tokens.t(150)
-            anchors.verticalCenter: parent.verticalCenter
+            width: line.stacked ? line.room : line.nameWidth
+            y: line.stacked ? 0 : Math.round((line.height - height) / 2)
             color: Colours.text
             font.pixelSize: Tokens.font.small
             elide: Text.ElideRight
@@ -542,9 +562,11 @@ Item {
         Item {
             id: holder
 
+            x: line.stacked ? 0 : line.nameWidth + line.gap
+            y: line.stacked ? name.height + Tokens.t(4) : Math.round((line.height - height) / 2)
             implicitWidth: childrenRect.width
             implicitHeight: Math.max(Tokens.t(26), childrenRect.height)
-            width: implicitWidth
+            width: line.room > 0 ? line.room - x : implicitWidth
             height: implicitHeight
         }
     }
