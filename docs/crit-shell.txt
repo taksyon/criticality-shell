@@ -37,56 +37,73 @@ STARTING AND STOPPING
         "crit-shell kill --pid <id>".
 
 COMMANDS
-    Each is "crit-shell ipc call" and then one of these lines.
-    "crit-shell ipc show" prints the list from the running shell itself.
+    Each is "crit-shell ipc call" and then one of these lines. Every
+    argument must be given, as one word or in quotes ("" for none).
+    Quickshell takes a function named show for its own "ipc show": put
+    -- before the target to reach it ("crit-shell ipc call -- shiftlog
+    show 2026-12-18"). "crit-shell ipc show" prints the list from the
+    running shell itself. These lines are made from the shell's QML
+    (tools/check-ipc.py in its source).
 
   Panels
     bar toggle                  hide or show the bar
     bar open <panel>            open one of the bar's panels: core,
-                                channels, alarms, audio, network,
-                                bluetooth, battery, notifs, clock,
-                                session, window, kblayout, updates,
-                                drives
+                                channels, alarms, audio, network, bluetooth,
+                                battery, notifs, clock, session, window,
+                                kblayout, updates, drives
     bar close                   close the open panel
     dashboard toggle|close      the dashboard
-    dashboard open <tab>        dashboard, media, performance, weather,
-                                operator, simulator (or 0-5)
+    dashboard open <tab>        open it on a tab: dashboard, media,
+                                performance, weather, operator, simulator
+                                (or 0-5)
     dashboard next|prev         the next or previous tab
     terminal toggle|open|close  the dashboard's terminal tray
     controls toggle|open|close  the control panel
     apps toggle|open|close      the apparatus rack: the shell's own apps
-    apps view grid|list         its keys as a grid or a list
-    apps sort rack|az|za|used|recent   the order its keys stand in
+    apps view <view>            its keys as a grid or a list: grid or list
+    apps sort <order>           the order its keys stand in: rack, az, za,
+                                used or recent
     notifs toggle|open|close    the event log
     notifs clear                dismiss every notification
     notifs silence              hold popups, or let them through again
     osd open                    the level gauges (volume, backlight)
-    media sources               the tape deck's sources, the one on the
-                                deck marked *
-    media source <name>         put a player on the deck, or start the
-                                app and put it on
+    media sources               the tape deck's sources, the one on the deck
+                                marked *
+    media source <name>         put a player on the deck, or start the app
+                                and put it on
     media playlists             the playlists of the source on the deck
-    media playlist <name>       play one of them
+    media playlist <name>       play one of them, by its name
     media next|prev             the next or previous source
     media toggle                play or pause what's on the deck
+    panels dismiss              put away what is out: the window switcher
+                                first, then the cheatsheet, else the panels
+                                out on the focused screen (the bar's, the
+                                dashboard, the launcher, the tool rack and
+                                the like) and the screenshot picker; says
+                                closed, or none when nothing was out
 
   Launcher and tools
     launcher toggle|open|close  the launcher
     launcher command <text>     open it with that text typed, such as
-                                ":term" or ":scheme"; "wallpaper colour"
-                                is the wallpaper's colour selector,
-                                "nix ripgrep" searches nixpkgs and
-                                "pass" lists your passwords
+                                ":term" or ":scheme" (the colon may be left
+                                off); "wallpaper colour" is the wallpaper's
+                                colour selector, "nix ripgrep" searches
+                                nixpkgs and "pass" lists your passwords
     tools toggle|open|close     the tool rack
-    tools clipboard             the clipboard history
+    tools clipboard             the clipboard history; again to close it
     tools run <key>             one tool by itself: shot, text, colour,
-                                emoji, clipboard, cheatsheet, calc,
-                                timer, stopwatch, keys; or any app of
-                                the apparatus rack by its key: files,
-                                settings, grapher, units, term, ...
+                                emoji, clipboard, cheatsheet, calc, timer,
+                                stopwatch, keys; term, the dashboard's
+                                terminal; or any app of the apparatus rack
+                                by its key: files, settings, grapher, units,
+                                ...
+    bay toggle|open|close       the service bay's rail on the focused screen
+                                (border.tools "bay")
     emoji toggle|open|close     the emoji picker
-    emoji symbols               the picker, on the Unicode symbols
-    emoji nerd                  the picker, on the Nerd Fonts glyphs
+    emoji symbols               the picker, on the Unicode symbols; again to
+                                close it
+    emoji nerd                  the picker, on the Nerd Fonts glyphs; again
+                                to close it
     calc toggle|open|close      the calculator
     assistant toggle|open|close the assistant (Claude) on its plate, on
                                 the tab that wants you
@@ -112,14 +129,20 @@ COMMANDS
                                 yours)
     assistant-window chat|code  the window, on that tab
     timer toggle|open|close     the timer and stopwatch plate, on the timer
-    timer start [duration]      set it and start it: 90s, 5m, 1h30m, 1:30,
-                                or minutes; with none, start it as set
+    timer start <duration>      set it and start it: 90s, 5m, 1h30m, 1:30,
+                                or minutes; "" starts it as set
     timer pause|resume|reset    as its keys do
-    timer stop                  stop the bell (and the timer)
-    timer status                running, paused or ringing, and how long
+    timer stop                  stop the bell, and hold the timer where it
+                                is
+    timer status                running, paused, stopped or ringing, and how
+                                long is left of how long
     stopwatch toggle|open       the plate, on the stopwatch
     stopwatch start|stop|lap|reset|status
-    cheatsheet toggle|open|close  the keybind cheatsheet
+                                as its keys do; lap says the lap and its
+                                split, status whether it runs, the time and
+                                how many laps
+    cheatsheet toggle|open|close
+                                the keybind cheatsheet
     switcher toggle|open|close  the window switcher (Alt+Tab)
     switcher next|prev          open it, or step on or back in it
     fuelmap toggle|open|close   the fuel map: the line of workspaces
@@ -127,222 +150,277 @@ COMMANDS
                                 workspace: brought to yours)
     settings section <id>       open it on a tab: appearance, bar, plant,
                                 alarms, sounds, panels, launcher, fuelmap,
-                                terminal, editor, lock, capture,
-                                screens, network, bluetooth, osk, logging,
-                                nixos (the plant room), all
-    network-window toggle|open|close    network settings
-    bluetooth-window toggle|open|close  Bluetooth settings
-    alarm-history toggle|open|close     the alarm history: the
-                                annunciator's record, the journal's
-                                errors and the shell's log
+                                terminal, editor, lock, capture, screens,
+                                network, bluetooth, osk, logging, nixos (the
+                                plant room), all
+    network-window toggle|open|close
+                                network settings
+    bluetooth-window toggle|open|close
+                                Bluetooth settings
+    alarm-history toggle|open|close
+                                the alarm history: the annunciator's record,
+                                the journal's errors and the shell's log
     grapher toggle|open|close   the graphing calculator
     osk toggle|open|close       the on-screen keyboard
-    osk input touch|keys        say what is typing, so it shows itself
-                                for touch and stays away for keys
-    osk state                   whether it is up
+    osk input <kind>            say what is typing, touch or keys, so it
+                                shows itself for touch and stays away for
+                                keys
+    osk state                   whether it is up, and why, as JSON
 
   Screen
-    screenshot freeze           freeze the screen and pick a region or
-                                a window; then the preview
-    screenshot screen           the focused screen
-    screenshot window           the active window
+    screenshot freeze           freeze the screen and pick a region or a
+                                window; then the preview
+    screenshot screen           the focused screen, then the preview
+    screenshot window           the active window, then the preview
     screenshot clip             pick, straight to the clipboard
     screenshot text             pick, and read the text in it (OCR)
-    screenshot close            put the picker away
-    screenshot open FILE        hold a picture up in the preview, to mark up
+    screenshot close            put the picker and the preview away
+    screenshot open <file>      hold a picture file up in the preview, to
+                                mark it up; the file is left where it is
     record toggle|start|stop    a screen recording
     brightness up|down          a step of backlight
-    brightness set <percent>    0-100, or a step: +5, -3
-    wallpaper get               the wallpaper's path, or its colour
-    wallpaper set <path>        change it
-    wallpaper colour <hex>      one flat colour instead: '#1a1b26', or
+    brightness set <percent>    the backlight, 0-100
+    wallpaper get               the wallpaper's path, or its colour when it
+                                is one
+    wallpaper set <path>        change it to that picture
+    wallpaper colour <colour>   one flat colour instead: "#1a1b26", or
                                 scheme for the scheme's background
 
   Session
     lock lock                   lock the screen
     lock isLocked               true or false
-    keepAwake set <minutes>     hold off the idle timeouts; -1 until
-                                turned off, 0 off
-    keepAwake off
+    keepAwake set <minutes>     hold off the idle timeouts for that many
+                                minutes; -1 until turned off, 0 off
+    keepAwake off               let them run again (as set 0)
     idle status                 the shell's idle timeouts (idle.enabled):
                                 what is armed, and when
-    idle test                   the VIGILANCE count, with no lock at the
-                                end
+    idle test                   the VIGILANCE count, with no lock at the end
     idle cancel                 stop the count
-    nightlight status           the night light: its mode, the
-                                temperature, the sun's times
+    nightlight status           the night light: its mode, the temperature,
+                                the sun's times
     nightlight on|off|auto|toggle
-                                hold it warm or neutral until the sun
-                                next turns, or follow the schedule
-    nightlight warmth <K>       the night's colour temperature
-    updates status              NixOS: whether a rebuild is pending,
-                                and the flake's inputs' ages
+                                hold it warm (on) or neutral (off) until the
+                                sun next turns, follow the schedule again
+                                (auto), or swap (toggle)
+    nightlight warmth <kelvin>  the night's colour temperature, in kelvin
+                                (from 1500 up to the day's, in steps of 50)
+    updates status              NixOS: whether a rebuild is pending, and the
+                                flake's inputs' ages
     updates check|rebuild|update
                                 check again, or open a terminal on the
                                 rebuild or the flake update
     plant-room toggle|open|close
-                                the plant room: generations, flake
-                                inputs, garbage collection
-    nix generations             the system's generations, * running,
-                                b booted
+                                the plant room: generations, flake inputs,
+                                garbage collection
+    nix generations             the system's generations: * the one running,
+                                b the one booted
     nix survey                  what a garbage collection would free
-    nix diff <from> <to>        compare two generations (in the plant
-                                room)
+    nix diff <from> <to>        compare two generations (in the plant room)
     nix search <words>          search nixpkgs (for :nix)
     drives list                 removable drives and their volumes
     drives mount|unmount <device>
-                                as /dev/sdb1 or sdb1
+                                mount or unmount a volume, as /dev/sdb1 or
+                                sdb1
     drives eject <device>       a drive, by it or one of its volumes
     drives refresh              read the drives again
-    polkit status               whether the shell is the polkit agent,
-                                and what is asking
+    polkit status               whether the shell is the polkit agent, and
+                                what is asking
     polkit cancel               refuse what is asking
-    scroll status               Hyprland's touchpad scroll factors, as
-                                the shell reads and undoes them
+    scroll status               Hyprland's touchpad scroll factors, as the
+                                shell reads and undoes them
+    scroll refresh              read the factors from Hyprland again
 
   Screens and power
     displays toggle|open|close  the displays window
-    displays list               each screen: mode, place, scale,
-                                rotation, and whether a layout is kept
+    displays list               each screen, a line apiece: its name, mode,
+                                place, scale, rotation, what it mirrors, and
+                                whether a layout is kept for it
     displays set <output> <field> <value>
-                                change one thing about a screen: mode,
-                                position, scale, transform, vrr, mirror
-                                or disabled; it waits to be kept
+                                change one thing about a screen, as the
+                                window would: mode (2560x1440@144), position
+                                (1920x0), scale, transform (0-7), vrr (0-2),
+                                mirror (another output, or "" for none) or
+                                disabled (true or false). It waits to be
+                                kept like any change: the window opens with
+                                the strip that asks, and displays keep
+                                answers it
     displays keep|revert        keep the change, or put it back
-    displays reset              forget the kept layouts and reload
-                                Hyprland's config
-    units toggle|open|close     the units window: systemd units, system
-                                and user, failed first; status, journal,
+    displays reset              forget the kept layouts: the config's
+                                monitor rules again
+    units toggle|open|close     the units window: systemd units, system and
+                                user, failed first; status, journal,
                                 restart, stop, start, reset-failed
     units unit <unit>           open it on a unit ("nginx" means
-                                nginx.service; "user:foo.service" for a
-                                user unit, "system:..." for the system's)
-    calendar toggle|open|close  the shift calendar's window: the month,
-                                its entries and the subscribed calendars
+                                nginx.service; "user:foo.service" for a user
+                                unit, "system:..." for the system's)
+    calendar toggle|open|close  the shift calendar's window: the month, its
+                                entries and the subscribed calendars
     calendar add <day> <time> <title>
                                 log an entry: day 2026-12-18, today or
                                 tomorrow; time 14:30, 2pm, or "" for all
                                 day; reminded ten minutes ahead
     storage toggle|close        the spent fuel pool window: what fills a
                                 filesystem, as a du treemap of a mount
-    storage open [mount-or-dir] open it, straight to that path
-    processes toggle|open|close the processes window: search, sort by
-                                CPU, memory, name or PID, tree by parent,
-                                signals to your own processes (KILL is
-                                held); also the FUEL CHANNELS panel's key
-    netmon toggle|open|close    the effluent monitor: connections, ports
-                                and programs on the network, with marks
-                                on suspicious traffic and why
-    netmon status               the counts and every mark, red first
+    storage open <path>         open it, straight to a mount or a directory
+                                ("" as it was)
+    processes toggle|open|close
+                                the processes window: search, sort by CPU,
+                                memory, name or PID, tree by parent, signals
+                                to your own processes (KILL is held); also
+                                the FUEL CHANNELS panel's key
+    netmon toggle|open|close    the effluent monitor: connections, ports and
+                                programs on the network, with marks on
+                                suspicious traffic and why
+    netmon status               the counts and every mark, red first, a line
+                                apiece
+    perimeter status            the effluent monitor's perimeter feeds, the
+                                intrusion detector and the firewall's log:
+                                their state, and what is ringing on each
     shiftlog toggle|open|close  the shift log window (today's page)
-    shiftlog today|show <day>   open it on today, or on a YYYY-MM-DD
+    shiftlog today              open it on today's page
+    shiftlog day <day>          open it on a day, as YYYY-MM-DD
+    shiftlog show <day>         the same as day: Quickshell takes a bare
+                                "show" for its own ipc show, so this one is
+                                crit-shell ipc call -- shiftlog show <day>
     shiftlog notes              open it on the free-form notes page
     shiftlog add <text>         a note on today's page, stamped now
     shiftlog wo <text>          hang a work order: routine, or with --low,
                                 --routine, --priority or --urgent as its
-                                last word: wo "replace the fan --urgent"
-                                (! priority, !! urgent); what follows
-                                --desc or -d is its description:
-                                wo "fan rattles -d only under load"
+                                last word (or a leading ! for priority, !!
+                                for urgent): wo "replace the fan --urgent".
+                                What follows --desc or -d is its
+                                description: wo "fan rattles -d only under
+                                load"
     shiftlog orders             the open work orders: id, priority, title
     shiftlog search <words>     the open orders whose title or description
                                 holds every word
     shiftlog clear <which>      clear an open order's tag, named by its id,
                                 its title, or words only one title holds
     shiftlog retitle <which> <title>
+                                give an open order a new title
     shiftlog describe <which> <text>
-                                an open order's title, and its description
-                                ("" takes it off)
+                                an open order's description ("" takes it
+                                off)
     shiftlog estimate <which> <time>
-                                how long an open order should take, as
-                                free text ("2 h", "half a day"; "" takes
-                                it off), shown on its card
+                                how long an open order should take, as free
+                                text ("2 h", "half a day"; "" takes it off),
+                                shown on its card
     shiftlog priority <which> <level>
-                                low, routine, priority or urgent
+                                an open order's priority: low, routine,
+                                priority or urgent
     shiftlog scrap <which>      an open order gone for good
     shiftlog attach <which> <file>
-                                a picture file (png, jpg, webp, gif) onto
-                                an open order
+                                a picture file (png, jpg, webp, gif) onto an
+                                open order
     shiftlog shots <which>      an order's pictures, a path to a line
     files toggle|close          the Fuel handling file manager
-    files open [dir]            open it, on that directory
+    files open <path>           open it, on that directory ("" as it opens
+                                by itself)
     editor toggle|close         PROCEDURES, the text editor, in its window
-    editor open <path>          open it, on a folder (the tree's root) or
-                                a file ("" as it was)
-    editor openAt <path> <line> open a file at a line (from 1)
+    editor open <path>          open it, on a folder (the tree's root) or a
+                                file ("" as it was). For open, openAt and
+                                bench a path starts from / or ~ ("$PWD/x"
+                                for here)
+    editor openAt <path> <line>
+                                open a file at a line (from 1)
     editor bench <path>         the editor on the bench out of the assistant
-                                plate (the plate comes out too), on that file
-                                or folder; "" brings it out or puts it back
-                                (the window, with assistant.enabled off).
-                                Paths start from / or ~ ("$PWD/x" for here)
+                                plate on the focused screen (the plate comes
+                                out too), on that file or folder; "" brings
+                                it out or puts it back (the window, with
+                                assistant.enabled off)
     editor unsaved              paths with unsaved edits, one per line
     mimic toggle|open|close     the mimic panel: every workspace at once
-    instruments <name>          qrread, qrmake, ruler, magnifier, archive,
-                                hash, scratch, regex, trim, soundtrim (the
-                                tool rack's later rows), or close
+    instruments qrread          pick a region of the screen and read the QR
+                                code in it, onto the clipboard
+    instruments qrmake          a QR code of the text on the clipboard
+    instruments ruler           the ruler, on or off
+    instruments magnifier       the magnifier, on or off
+    instruments archive         the archive window, open or shut
+    instruments hash            the checksum window, open or shut
+    instruments hashfile <path>
+                                the checksum window, on that file. A path
+                                starts from / or ~, and a relative one from
+                                ~ ("$PWD/x" for here)
+    instruments hashtext <text>
+                                the same, on a text
+    instruments sums            the sums worked out, a line each ("sha256
+                                <sum>"), or why not
+    instruments scratch         the scratch pad, open or shut
     instruments convert <op> <text>
-                                b64enc, b64dec, urlenc, urldec, pretty,
-                                minify: the scratch pad's turns, printed
-    instruments hashfile <path> the checksum window, on that file
-    instruments hashtext <text> the same, on a text; `instruments sums`
-                                prints the sums worked out
-    instruments trimfile <path> the trimmer, on that video
+                                b64enc, b64dec, urlenc, urldec, pretty or
+                                minify: the scratch pad's turns, on that
+                                text, printed
+    instruments regex           the regex tester, open or shut
+    instruments trim            the video trimmer, open or shut
+    instruments trimfile <path>
+                                the trimmer, on that video. A path starts
+                                from / or ~, and a relative one from ~
+                                ("$PWD/x" for here)
+    instruments soundtrim       the sound trimmer, open or shut
     instruments soundtrimfile <path>
-                                the sound trimmer, on that sound file (or
-                                a video's sound). For hashfile, trimfile and
-                                soundtrimfile a path starts from / or ~, and
-                                a relative one from ~ ("$PWD/x" for here)
-    alarm add <HH:MM> <days> <label>
-                                a wake alarm (days: mon-fri, sat,sun,
-                                weekdays, weekends, daily)
-    alarm list|stop|snooze      the wake alarms; stop or snooze a ringing one
-    alarm remove|enable|disable <id|HH:MM>
+                                the sound trimmer, on that sound file (or a
+                                video's sound). A path starts from / or ~,
+                                and a relative one from ~ ("$PWD/x" for
+                                here)
+    instruments close           put every instrument (the tool rack's later
+                                rows) away
+    alarm add <time> <days> <label>
+                                a wake alarm at HH:MM, on days mon-fri,
+                                sat,sun, weekdays, weekends or daily ("" for
+                                every day; a word that is no days starts the
+                                label)
+    alarm list|stop|snooze      the wake alarms; stop or snooze a ringing
+                                one
+    alarm remove|enable|disable <which>
+                                one of them, by its id or its HH:MM
     session scramTest           the SCRAM sequence (trip alarm, doors)
-                                without powering off; the doors open
-                                again after about 1.5 s
-    vpn up [uuid|name]          bring up that VPN profile (or the picked,
-                                else the last used one)
+                                without powering off; the doors open again
+                                after about 1.5 s
+    vpn up <which>              bring up a VPN profile, by its uuid or its
+                                name ("" for the one picked last, else the
+                                one used last)
     vpn down                    take the VPN that is up down
     vpn toggle                  up or down
-    vpn status                  the VPN profiles: state, type, device,
-                                name
-    tablet status               tablet mode, the sensor's orientation,
-                                the rotation lock
+    vpn status                  the VPN profiles: state, type, device, name
+    tablet status               tablet mode, the sensor's orientation, the
+                                rotation lock
     tablet lock|unlock          the rotation lock
-    tablet mode on|off          pretend the hinge moved
-    tablet rotate left|right|normal
-                                turn the built-in screen by hand
+    tablet rotate <to>          turn the built-in screen by hand: left,
+                                right, normal, or 0-3
+    tablet mode <state>         pretend the hinge moved: on or off (for a
+                                machine with no switch to try it with)
     charge status               the charge limit and what sets it
-    charge conservation on|off  Lenovo's conservation mode
+    charge conservation <state>
+                                Lenovo's conservation mode: on or off
     charge limit <percent>      the battery's end threshold (20-100)
 
   Alarms, messages and sounds
     alarms list                 every annunciator window and its state
     alarms ack                  acknowledge what is flashing
-    alarms reset                clear what has been acknowledged and is
-                                over
+    alarms reset                clear what has been acknowledged and is over
     alarms test                 the lamp test
-    alarms history <count>      the last turns of the windows (trips,
-                                ACK, clears, RESET), oldest first
+    alarms history <count>      the last turns of the windows (trips, ACK,
+                                clears, RESET), oldest first
     alarms trip <key> <legend> <text>
-                                light a spare window for a script: key
-                                its own name, legend's lines split at |
+                                light a spare window for a script: key its
+                                own name, legend's two lines split at |
+                                ("BACKUP|FAILED"), text what it says
     alarms warn <key> <legend> <text>
                                 the same, amber
     alarms clear <key>          the script's cause is gone
     lamps set <key> <icon> <level> <text>
-                                light a lamp on the bar for a script;
-                                level info, ok, warn or error
+                                light a lamp on the bar for a script; icon a
+                                Material Symbols name, level info, ok, warn
+                                or error
     lamps clear <key>           put it out
     lamps list                  the lamps lit
     toast post <title> <message> <icon> <level>
-                                raise a toast; icon is a Material
-                                Symbols name, level one of info, ok,
-                                warn, error
+                                raise a toast; icon is a Material Symbols
+                                name, level one of info, ok, warn, error
     toast clear                 put every toast away
     sounds recent               the last 30 sounds and when each was (keys
-                                and panel strokes left out); kept through
-                                a restart of the shell
+                                and panel strokes left out); kept through a
+                                restart of the shell
     sounds last <count>         the same, as many as you ask for (up to 80)
 
   The log

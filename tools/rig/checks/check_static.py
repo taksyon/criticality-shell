@@ -30,6 +30,14 @@ def check_settings_script():
     assert r.returncode == 0, "check-settings.py failed (%d):\n%s" % (r.returncode, r.stdout[-3000:])
 
 
+def check_ipc_script():
+    """tools/check-ipc.py passes: docs/crit-shell.txt's list of IPC calls is
+    made from the IpcHandlers as they are."""
+    r = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "check-ipc.py")], cwd=REPO,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=110)
+    assert r.returncode == 0, "check-ipc.py failed (%d):\n%s" % (r.returncode, r.stdout[-3000:])
+
+
 def check_qml_syntax():
     """qmllint finds no syntax error in any .qml of the tree."""
     try:

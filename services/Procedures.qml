@@ -277,8 +277,8 @@ Singleton {
         function close(): void {
             proc.close();
         }
-        // open it, on a folder (the tree's root) or a file ("" as it was). Its
-        // paths start from / or ~ ("$PWD/x" for here)
+        // open it, on a folder (the tree's root) or a file ("" as it was). For
+        // open, openAt and bench a path starts from / or ~ ("$PWD/x" for here)
         function open(path: string): string {
             const why = proc.unplaced(path);
             if (why === "")

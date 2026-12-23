@@ -137,6 +137,7 @@ RULES = [
     # what no rig check runs
     ("tools/gen-*.py", NAMED, "a generator, run by hand"),
     ("tools/check-settings.py", NAMED, "a static check's script"),
+    ("tools/check-ipc.py", NAMED, "a static check's script"),
     ("docs/*", NAMED, "docs"),
     ("README.md", NAMED, "docs"),
     ("LICENSE", NAMED, "the licence"),

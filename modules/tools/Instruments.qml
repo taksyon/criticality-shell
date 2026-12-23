@@ -848,7 +848,7 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function soundtrimfile(path: string): void {
             root.openSoundTrim(path);
         }
-        // put every instrument away
+        // put every instrument (the tool rack's later rows) away
         function close(): void {
             root.lens = "";
             root.archiveOpen = false;

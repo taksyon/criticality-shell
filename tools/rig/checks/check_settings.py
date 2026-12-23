@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from rig import REPO, SAFETY, KnownBug, RigError, Skip, known_bug, static
+from rig import REPO, SAFETY, RigError, Skip, static
 
 # A rig of its own (`group`): these checks rewrite shell.json whole, make
 # it read-only and break it, and no other suite should meet that on a
@@ -35,21 +35,9 @@ UNDO_BUTTON = (24, 44)
 # the bar section's first page: the switch of "Click to open panels"
 CLICK_TO_OPEN_SWITCH = (463, 265)
 
-# ---- known gaps (each is reported as a shell defect; take a line out
-# ---- when it is mended, and the check says so when it is stale) --------
-
-# IPC targets and functions of the QML that docs/crit-shell.txt does not
-# list. None for the functions means the whole target.
-IPC_UNDOCUMENTED = {
-    # the rig's own probe (modules/rig/RigProbe.qml): not in a normal
-    # session, so not on the page. This one stays.
-    "rig": None,
-    # in docs/manual.md only
-    "perimeter": None,
-    "panels": None,
-    "bay": None,
-    "scroll": ["refresh"],
-}
+# IPC targets of the QML that docs/crit-shell.txt does not list: the rig's
+# own probe (modules/rig/RigProbe.qml), not in a normal session. The page's
+# list is made by tools/check-ipc.py, which keeps the same out (OFF_PAGE).
 IPC_PERMANENT = ("rig",)
 
 # Files whose first line (after a shebang) is not the comment with their
@@ -846,6 +834,8 @@ def documented_commands():
         text = f.read()
     body = text.split("\nCOMMANDS\n", 1)[1]
     body = re.split(r"\n[A-Z][A-Z ]+\n", body, maxsplit=1)[0]
+    # (after the first paragraph, which is prose)
+    body = body.split("\n\n", 1)[1]
     found, target = {}, None
     for line in body.splitlines():
         m = re.match(r"^    ([a-z][\w-]*) (.*)$", line)
@@ -863,7 +853,8 @@ def documented_commands():
 
 def ipc_gaps():
     """What the QML has and the page does not: (targets, [(target,
-    function)]), the known gaps included."""
+    function)]). Read with parsers of this file's own, apart from
+    tools/check-ipc.py's, so that each checks the other."""
     handlers = ipc_handlers()
     assert len(handlers) > 40, "only %d IpcHandler targets found" % len(handlers)
     assert sum(len(h["functions"]) for h in handlers.values()) > 200, "too few IPC functions found"
@@ -881,37 +872,17 @@ def ipc_gaps():
 @static
 def check_ipc_is_documented():
     """Every IpcHandler target and function of the QML is in
-    docs/crit-shell.txt, but for the known gaps (IPC_UNDOCUMENTED), and
-    the page names no target the QML lacks."""
+    docs/crit-shell.txt (but the rig's own, IPC_PERMANENT), and the page
+    names no target the QML lacks."""
     handlers, docs, targets, functions = ipc_gaps()
-    new_targets = ["%s (%s)" % (t, handlers[t]["file"]) for t in targets if not (t in IPC_UNDOCUMENTED and IPC_UNDOCUMENTED[t] is None)]
+    new_targets = ["%s (%s)" % (t, handlers[t]["file"]) for t in targets if t not in IPC_PERMANENT]
     assert not new_targets, "IPC targets missing from docs/crit-shell.txt: " + ", ".join(new_targets)
-    new_functions = ["%s %s (%s)" % (t, fn, handlers[t]["file"]) for t, fn in functions if fn not in (IPC_UNDOCUMENTED.get(t) or [])]
+    new_functions = ["%s %s (%s)" % (t, fn, handlers[t]["file"]) for t, fn in functions]
     assert not new_functions, "IPC functions missing from docs/crit-shell.txt: " + ", ".join(new_functions)
     gone = sorted(t for t in docs if t not in handlers)
     assert not gone, "docs/crit-shell.txt lists targets the QML does not have: " + ", ".join(gone)
-    # the allow-list holds nothing that is documented by now, or gone
-    stale = []
-    for target, fns in IPC_UNDOCUMENTED.items():
-        if target not in handlers:
-            stale.append(target + " (no such target)")
-        elif fns is None:
-            if target not in targets:
-                stale.append(target)
-        else:
-            stale += ["%s %s" % (target, fn) for fn in fns if (target, fn) not in functions]
-    assert not stale, "IPC_UNDOCUMENTED is out of date, take out: " + ", ".join(stale)
-
-
-@static
-@known_bug("docs/crit-shell.txt does not list every IPC target and function of the QML (IPC_UNDOCUMENTED)")
-def check_ipc_docs_have_no_known_gap():
-    """docs/crit-shell.txt lacks nothing at all: an expected failure, with
-    the list, while the known gaps are there."""
-    _handlers, _docs, targets, functions = ipc_gaps()
-    gaps = [t + " (all of it)" for t in targets if t not in IPC_PERMANENT] + ["%s %s" % pair for pair in functions]
-    if gaps:
-        raise KnownBug("docs/crit-shell.txt does not list " + ", ".join(gaps))
+    shown = sorted(t for t in IPC_PERMANENT if t in docs)
+    assert not shown, "docs/crit-shell.txt lists the rig's own target: " + ", ".join(shown)
 
 
 def config_doc_rows():
@@ -1178,3 +1149,135 @@ def check_one_source_makes_the_rest():
         assert status == 1, out
         assert "a table of keys outside the <!-- keys ... --> marks" in out, out
         assert "<!-- /keys --> with no <!-- keys ... --> mark before it" in out, out
+
+
+# ---- the IPC page from one source (tools/check-ipc.py) -----------------------
+
+# what tools/check-ipc.py reads and writes, copied for a check to change
+# (and every .qml file under IPC_SOURCES)
+IPC_ONE_SOURCE = ("tools/check-ipc.py", "docs/crit-shell.txt")
+IPC_SOURCES = ("shell.qml", "services", "modules", "components", "config")
+
+
+def ipc_tree(tmp):
+    """A copy of IPC_ONE_SOURCE and the QML under tmp, and a way to run its
+    check-ipc there: run(*args) gives (exit status, output)."""
+    for rel in IPC_ONE_SOURCE:
+        os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+        shutil.copy(os.path.join(REPO, rel), os.path.join(tmp, rel))
+    for top in IPC_SOURCES:
+        src = os.path.join(REPO, top)
+        if os.path.isfile(src):
+            shutil.copy(src, os.path.join(tmp, top))
+            continue
+        for d, _, fs in os.walk(src):
+            for f in fs:
+                if f.endswith(".qml"):
+                    rel = os.path.relpath(os.path.join(d, f), REPO)
+                    os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+                    shutil.copy(os.path.join(d, f), os.path.join(tmp, rel))
+
+    def run(*args):
+        r = subprocess.run([sys.executable, "-B", os.path.join(tmp, "tools", "check-ipc.py")] + list(args), cwd=tmp,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        return r.returncode, r.stdout
+    return run
+
+
+@static
+def check_ipc_one_source_makes_the_page():
+    """docs/crit-shell.txt's COMMANDS list is made from the IpcHandlers'
+    comments: a comment changed leaves the page stale until --write puts
+    it on its line; a function or a handler with nothing to go on the
+    page, a target in no group, a function named like one of Quickshell's
+    own words, a line too long and a call in the docs that does not exist
+    fail; a line edited by hand is made again, while the prose round the
+    list stays as written; the assistant's hand-kept lines stay, and must
+    name every function; the rig's target is never on the page."""
+    page = "docs/crit-shell.txt"
+    mimic = "services/Mimic.qml"
+    close = "        function close(): void {\n            root.open = false;\n        }\n    }\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        run = ipc_tree(tmp)
+        status, out = run()
+        assert status == 0, "check-ipc fails on the tree as it is:\n" + out
+        made = read(tmp, page)
+        assert "\n    rig " not in made and "rig probe" not in made, "the rig's target is on the page"
+        assistant = [line for line in made.split("\n") if line.startswith("    assistant")]
+        assert len(assistant) >= 8, assistant
+
+        # a function's comment changed: stale, and --write puts it on its line
+        edit(tmp, mimic, "        // the mimic panel: every workspace at once\n",
+             "        // A test: the\n        // mimic panel\n")
+        status, out = run()
+        assert status == 1 and page + " is not made from the QML's IpcHandlers" in out, out
+        status, out = run("--write")
+        assert status == 0, out
+        assert "    mimic toggle|open|close     A test: the mimic panel\n" in read(tmp, page), out
+
+        # a function with no comment and other arguments than the one above
+        edit(tmp, mimic, close, close[:-6] + "        function zzOther(x: string): void {\n        }\n    }\n")
+        status, out = run("--write")
+        assert status == 1 and "mimic zzOther has no comment, so it shares the line of close" in out, out
+        edit(tmp, mimic, "        function zzOther(x: string): void {\n        }\n", "")
+
+        # a new handler whose first function has no comment, in no group
+        edit(tmp, mimic, close, close + "\n    IpcHandler {\n        target: \"zzNew\"\n\n"
+             "        function first(): void {\n        }\n    }\n")
+        status, out = run("--write")
+        assert status == 1, out
+        assert "zzNew first is its handler's first function and has no comment over it" in out, out
+        assert "the IPC target zzNew is in no group" in out, out
+        edit(tmp, mimic, "        function first(): void {\n", "        // a test\n        function first(): void {\n")
+        status, out = run("--write")
+        assert status == 1 and "the IPC target zzNew is in no group" in out, out
+        edit(tmp, mimic, close + "\n    IpcHandler {\n        target: \"zzNew\"\n\n"
+             "        // a test\n        function first(): void {\n        }\n    }\n", close)
+
+        # a function named like one of Quickshell's own words
+        edit(tmp, mimic, close, close[:-6] + "        // a test\n        function show(x: string): void {\n        }\n    }\n")
+        status, out = run("--write")
+        assert status == 1 and "mimic show: Quickshell's command line takes \"show\" for its own" in out, out
+        edit(tmp, mimic, "        // a test\n        function show(", "        // a test: ipc call -- mimic show <x>\n        function show(")
+        status, out = run("--write")
+        assert status == 0 and "    mimic show <x>              a test: ipc call -- mimic show <x>\n" in read(tmp, page), out
+        # and a call written in the docs: with --, or not at all
+        edit(tmp, page, "EXAMPLES\n", "EXAMPLES\n    crit-shell ipc call mimic show x\n")
+        status, out = run()
+        assert status == 1 and "write ipc call -- mimic show" in out, out
+        edit(tmp, page, "    crit-shell ipc call mimic show x\n", "    crit-shell ipc call mimic zzGone\n")
+        status, out = run()
+        assert status == 1 and "mimic has no function zzGone" in out, out
+        edit(tmp, page, "    crit-shell ipc call mimic zzGone\n", "")
+
+        # a call too long for a line
+        edit(tmp, mimic, "        // a test: ipc call -- mimic show <x>\n        function show(x: string)",
+             "        // a test\n        function zzLong(aaaaaaaaaaaaaaaaaaaa: string, bbbbbbbbbbbbbbbbbbbbbbbbb: string, ccccccccccc: string)")
+        status, out = run("--write")
+        assert status == 1 and "is longer than a line" in out, out
+        edit(tmp, mimic, "        // a test\n        function zzLong(aaaaaaaaaaaaaaaaaaaa: string, bbbbbbbbbbbbbbbbbbbbbbbbb: string, "
+             "ccccccccccc: string): void {\n        }\n", "")
+        status, out = run("--write")
+        assert status == 0, out
+
+        # a line of the list edited by hand is made again, and the prose
+        # round the list (COMMANDS's first paragraph, KEYS) stays as written
+        edit(tmp, page, "    mimic toggle|open|close     A test: the mimic panel\n", "    mimic toggle|open|close     By hand: the mimic panel\n")
+        edit(tmp, page, "    Each is \"crit-shell ipc call\"", "    Each one is \"crit-shell ipc call\"")
+        edit(tmp, page, "    On Hyprland the shell also answers", "    On Hyprland, the shell also answers")
+        status, out = run()
+        assert status == 1 and page + " is not made from the QML's IpcHandlers" in out, out
+        status, out = run("--write")
+        assert status == 0, out
+        text = read(tmp, page)
+        assert "A test: the mimic panel\n" in text and "By hand" not in text, out
+        assert "    Each one is \"crit-shell ipc call\"" in text and "    On Hyprland, the shell also answers" in text, out
+
+        # the assistant's lines are kept by hand (HAND_KEPT): through
+        # --write as they are, and a function they do not name fails
+        assert [line for line in text.split("\n") if line.startswith("    assistant")] == assistant
+        edit(tmp, "services/ShellState.qml", "        function stopJob(which: string): string {\n            return Assistant.stopJob(which);\n        }\n",
+             "        function stopJob(which: string): string {\n            return Assistant.stopJob(which);\n        }\n"
+             "        // a test\n        function zzAsk(): void {\n        }\n")
+        status, out = run()
+        assert status == 1 and "assistant zzAsk is not on its hand-kept lines" in out, out

@@ -46,6 +46,8 @@ def documented_targets():
         text = f.read()
     body = text.split("\nCOMMANDS\n", 1)[1]
     body = re.split(r"\n[A-Z][A-Z ]+\n", body, 1)[0]
+    # (after the first paragraph, which is prose)
+    body = body.split("\n\n", 1)[1]
     # a command line is indented by four spaces and starts in lower case:
     # "    bar toggle   hide or show the bar"
     return set(re.findall(r"^    ([a-z][\w-]*) ", body, re.M))
