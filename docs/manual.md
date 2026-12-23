@@ -2204,6 +2204,26 @@ Under the conversation is a row of keys:
   `~/.local/share/whisper/ggml-base.en.bin`, which you fetch yourself
   (`whisper-cpp-download-ggml-model base.en`); nothing is sent anywhere.
 
+A workflow at work has a line of its own under the status line, on the
+plate and in the window alike (three at most, then +2 MORE · AGENTS for the rest): its
+name and the phase it is in, a rod that fills as its phases go by, and
+about how long it has left, ABOUT 4 MIN LEFT or UNDER A MINUTE LEFT. Claude
+Code says how far a workflow has got, but not how long it will take, so
+the time is the panel's own guess: the time so far, spread over the share
+done, as if the rest goes at the same pace. It reads ESTIMATING until an
+agent is through and five seconds have gone; between steps it counts
+down, and at each step it moves only half way to the new figure, so one
+quick or slow agent does not throw it about. Take it as rough: each phase
+counts the same however long it takes, a phase's agents are only known
+once it begins, and an agent can work for minutes without a word. A
+workflow whose script declares no phases (or a long run the CLI no
+longer lists in full) gets no rod and no time: a light sweeps along the
+track, beside how many of its agents so far are through (2/3 AGENTS DONE);
+with animation off (`appearance.animationSpeed` 0) the track stands
+dimly lit instead. The line goes when the workflow is done, fails or is
+stopped. In the agents list a workflow's row also has the phase it is
+in while it runs, and how many of its agents are through.
+
 In the header, the clock key (Ctrl+H) lists the tab's past conversations:
 starting a new one (the key beside it, Ctrl+N) puts the one on the plate
 away there, picking one brings it back to carry on, and the bin on a row

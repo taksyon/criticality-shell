@@ -36,7 +36,9 @@ import "Highlight.js" as Highlight
 // new one, the key that sends the assistant to its other place (`place`:
 // off the plate into the window, out of the window back onto the plate)
 // and, on the plate, the lock. Lists (files, commands, agents, models,
-// history) are shown in the conversation's place: `sheet`.
+// history) are shown in the conversation's place: `sheet`. A workflow at
+// work has a line of its own under the status line: a rod of how far it
+// has got and about how long it has left (`workflows`).
 //
 // A reply finished on the other tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the pane is in view on its tab
@@ -50,7 +52,8 @@ import "Highlight.js" as Highlight
 // What is read here can be selected with the mouse and copied (Ctrl+C):
 // messages and code in themselves (a TextEdit that can't be typed in), the
 // rest (times, a tool's row, the panel's notes, what leave is asked for,
-// the status line, queued messages, an agent's line) through `Pick`. Not
+// the status line, queued messages, an agent's line, a workflow's) through
+// `Pick`. Not
 // the legends: the header, the keys, the lists you pick from. A file or a
 // picture dragged onto the pane is attached to the next message, and an
 // attachment's name is changed by a click on it. The pane opens on the tab
@@ -243,11 +246,41 @@ Item {
         engage();
     }
 
+    // (and for the workflows' lines in the foot, while the pane is up)
     Timer {
-        running: root.sheet === "agents" && root.talk.agentsRunning > 0
+        running: root.talk.agentsRunning > 0 && (root.sheet === "agents" || (root.shown && root.workflows.length > 0))
         interval: 1000
         repeat: true
         onTriggered: root.now = Date.now()
+    }
+
+    // the workflows at work on this tab, oldest first: a line each in the
+    // foot, with how far it has got and about how long it has left
+    readonly property var workflows: root.talk.workflowsRunning
+    onWorkflowsChanged: now = Date.now()
+
+    // a workflow, as its line names it: the script's name (or what it is
+    // for) and the phase it is in
+    function workflowName(a: var): string {
+        const name = a.type || a.description || "workflow";
+        return name + (a.phaseTitle !== "" ? " · " + a.phaseTitle : "");
+    }
+
+    // what a workflow's line says of its time at `t`: ESTIMATING until
+    // there is an estimate, then ABOUT 4 MIN LEFT, ABOUT 1 H 05 MIN LEFT,
+    // UNDER A MINUTE LEFT (never none while it is at work); with no share
+    // to go by, how many of its agents so far are through, or how long it
+    // has run
+    function workflowWords(a: var, t: real): string {
+        if (!(a.share >= 0))
+            return a.units > 0 ? a.unitsDone + "/" + a.units + " AGENTS DONE" : "RUNNING " + root.clock(t - a.started);
+        const left = Assistant.workflowLeft(a, t);
+        if (left < 0)
+            return "ESTIMATING";
+        if (left < 60000)
+            return "UNDER A MINUTE LEFT";
+        const m = Math.round(left / 60000);
+        return m < 60 ? "ABOUT " + m + " MIN LEFT" : "ABOUT " + Math.floor(m / 60) + " H " + String(m % 60).padStart(2, "0") + " MIN LEFT";
     }
 
     // when a message was said: the time, with the day before it when that
@@ -308,6 +341,10 @@ Item {
             said.push(a.tools + (a.tools === 1 ? " tool" : " tools"));
         if (a.tokens >= 0)
             said.push((a.tokens >= 1000 ? (a.tokens / 1000).toFixed(1) + "k" : a.tokens) + " tokens");
+        if (a.kind === "workflow" && a.status === "run" && a.phases > 0)
+            said.push("phase " + Math.max(1, a.phase) + " of " + a.phases);
+        if (a.kind === "workflow" && a.units > 0)
+            said.push(a.unitsDone + " of " + a.units + " agents through");
         if (a.status === "run" && a.last !== "")
             said.push(a.last + (a.doing !== "" ? ": " + a.doing : ""));
         else if (a.status !== "run" && a.summary !== "")
@@ -663,6 +700,45 @@ Item {
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.small
+        }
+    }
+
+    // A rod with no level to show (a workflow that does not say how far it
+    // has got): a few lit cells go along it a step at a time, drawn as
+    // RodBar draws (no fades: each step is a frame of the window it is
+    // in, about eight a second). With animation off
+    // (appearance.animationSpeed 0) it stands still, dimly lit all along.
+    component Sweep: Item {
+        id: sweep
+
+        property int cells: 20
+        property int lit: 4
+        property bool running: true
+        property color colour: Colours.hazard
+        property color offColour: Colours.surface0
+        property real gap: 2
+        property int at: 0
+        readonly property bool moving: Tokens.anim.speed > 0
+
+        Timer {
+            running: sweep.running && sweep.visible && sweep.moving
+            interval: Math.max(60, 120 * Tokens.anim.speed)
+            repeat: true
+            onTriggered: sweep.at = (sweep.at + 1) % (sweep.cells + sweep.lit)
+        }
+        Repeater {
+            model: sweep.cells
+
+            Rectangle {
+                required property int index
+                readonly property real cellSize: (sweep.width - sweep.gap * (sweep.cells - 1)) / sweep.cells
+                readonly property bool on: sweep.moving && index < sweep.at && index >= sweep.at - sweep.lit
+
+                x: index * (cellSize + sweep.gap)
+                width: cellSize
+                height: sweep.height
+                color: on ? sweep.colour : sweep.moving ? sweep.offColour : Colours.alpha(sweep.colour, 0.3)
+            }
         }
     }
 
@@ -1685,6 +1761,113 @@ Item {
                 text: root.talk.busy || root.talk.lingering ? "↵ QUEUE · ^C STOP" : "↵ SEND · ⇧↵ LINE"
                 label: true
                 color: Colours.surface2
+                font.pixelSize: Tokens.font.tiny
+            }
+        }
+
+        // the workflows at work: a line each (three at most, then how many
+        // more), its rod filling as its phases go by, about how long it
+        // has left beside it (Assistant.workflowStep); a sweep along the
+        // rod for one that says nothing of how far it has got
+        Column {
+            objectName: "workflowBar"
+            width: parent.width
+            spacing: Tokens.s(3)
+            visible: root.workflows.length > 0
+
+            Repeater {
+                model: root.workflows.slice(0, 3)
+
+                Item {
+                    id: flow
+
+                    required property var modelData
+                    readonly property bool known: flow.modelData.share >= 0
+
+                    objectName: "workflowRow"
+                    width: parent.width
+                    height: Tokens.s(16)
+
+                    Icon {
+                        id: flowIcon
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "account_tree"
+                        size: 12
+                        color: Colours.hazard
+                    }
+                    Txt {
+                        id: flowName
+
+                        objectName: "workflowName"
+                        x: flowIcon.width + Tokens.s(6)
+                        width: Math.round((parent.width - x) * 0.34)
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        text: root.workflowName(flow.modelData)
+                        color: Colours.label
+                        font.family: root.summaryFace
+                        font.pixelSize: root.summaryPx
+
+                        Pick {}
+                    }
+                    RodBar {
+                        objectName: "workflowRod"
+                        visible: flow.known
+                        x: flowName.x + flowName.width + Tokens.s(8)
+                        width: Math.max(0, flowLeft.x - x - Tokens.s(8))
+                        height: Tokens.s(5)
+                        anchors.verticalCenter: parent.verticalCenter
+                        cells: 20
+                        value: Math.max(0, flow.modelData.share)
+                        colour: Colours.hazard
+                        offColour: Colours.surface0
+                        // (stepped by the stream, not faded: a fade would be
+                        // a run of frames of the whole window)
+                        animate: false
+                    }
+                    Sweep {
+                        objectName: "workflowSweep"
+                        visible: !flow.known
+                        running: root.shown
+                        x: flowName.x + flowName.width + Tokens.s(8)
+                        width: Math.max(0, flowLeft.x - x - Tokens.s(8))
+                        height: Tokens.s(5)
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Txt {
+                        id: flowLeft
+
+                        objectName: "workflowLeft"
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        // (as wide as its longest words, so the rod keeps
+                        // its length as they change)
+                        width: Math.max(implicitWidth, widest.width)
+                        horizontalAlignment: Text.AlignRight
+                        text: root.workflowWords(flow.modelData, root.now)
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+
+                        TextMetrics {
+                            id: widest
+
+                            font: flowLeft.font
+                            text: "UNDER A MINUTE LEFT"
+                        }
+                        Pick {}
+                    }
+                }
+            }
+            Txt {
+                visible: root.workflows.length > 3
+                width: parent.width
+                text: "+" + (root.workflows.length - 3) + " MORE · AGENTS"
+                label: true
+                elide: Text.ElideRight
+                color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
             }
         }
