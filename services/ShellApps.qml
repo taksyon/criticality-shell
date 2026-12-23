@@ -16,7 +16,8 @@ import qs.config
 // keeper for it (services/Windows.qml, WindowKeep.qml): the window follows
 // you, opens at the size you gave it and, if its entry says so, comes
 // back after a restart. So a window is opened through its entry (open(),
-// toggle()) or Windows.summon(key, toggle), never by its flag.
+// toggle()), never by its flag. Windows.summon(key, toggle) sets the flag
+// alone, skipping `opens`: it is for a service's own show() and toggle.
 //
 // Not here: the global shortcuts (ShellState and the services; their names
 // are hypr/criticality.lua's M.keys, which tools/rig/checks/check_apps.py

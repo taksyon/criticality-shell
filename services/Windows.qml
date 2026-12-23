@@ -77,6 +77,8 @@ Singleton {
         onTriggered: Hyprland.refreshToplevels()
     }
 
+    // the most a side of a kept size can be
+    readonly property int most: 16384
     property bool begun: false
     // a size was taken (seed) before the file of sizes was read
     property bool seeded: false
@@ -90,25 +92,56 @@ Singleton {
         } catch (err) {}
         for (const k of keepers.instances) {
             const s = sizes[k.app.key];
-            if (k.app.keepsSize && Array.isArray(s) && s[0] > 0 && s[1] > 0) {
-                k.openW = Number(s[0]);
-                k.openH = Number(s[1]);
+            const w = Array.isArray(s) ? Number(s[0]) : 0;
+            const h = Array.isArray(s) ? Number(s[1]) : 0;
+            // (a size no screen has was not given by you)
+            if (k.app.keepsSize && w >= 1 && h >= 1 && w <= most && h <= most) {
+                k.openW = Math.round(w);
+                k.openH = Math.round(h);
             }
         }
         begun = true;
         if (seeded)
             saveSizes();
+        else
+            saved = sizesText();
         for (const k of keepers.instances)
             k.resume();
     }
+    // The sizes as the file has them: for an open window the size it
+    // would keep were it shut now (the size it opens at is not changed
+    // under it).
+    function sizesText(): string {
+        const out = {};
+        for (const k of keepers.instances) {
+            const s = (k.up ? k.yours() : null) ?? [k.openW, k.openH];
+            if (s[0] > 0 && s[1] > 0)
+                out[k.app.key] = s;
+        }
+        return JSON.stringify(out);
+    }
+    // what the file was last given
+    property string saved: ""
     function saveSizes(): void {
         if (!begun)
             return;
-        const out = {};
-        for (const k of keepers.instances)
-            if (k.openW > 0 && k.openH > 0)
-                out[k.app.key] = [k.openW, k.openH];
-        sizeFile.setText(JSON.stringify(out));
+        const text = sizesText();
+        if (text === saved)
+            return;
+        saved = text;
+        sizeFile.setText(text);
+    }
+    // An open window has another size: written down a moment later, so
+    // that a shell that goes with the window still open (a restart, the
+    // end of the session) has the size you gave it.
+    function note(): void {
+        sizesLater.restart();
+    }
+    Timer {
+        id: sizesLater
+
+        interval: 1000
+        onTriggered: root.saveSizes()
     }
     // A size for an app with none kept: the assistant's, which was kept
     // with its conversations once.

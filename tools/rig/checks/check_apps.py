@@ -209,7 +209,7 @@ def check_windows_open_through_their_entry():
             flags.add(_text(a["flag"]))
     assert len(flags) >= 9, flags
     # (`open` is the storage window's, and too plain a word to look for
-    # anywhere but in its own service)
+    # anywhere but in its own service, or as Storage.open)
     named = "|".join(sorted(flags - {"open"}))
     found = []
     for top in ("shell.qml", "services", "modules", "components", "config"):
@@ -220,7 +220,8 @@ def check_windows_open_through_their_entry():
             with open(f) as fh:
                 lines = fh.read().split("\n")
             for n, line in enumerate(lines, 1):
-                if re.search(r"\b(%s)\s*=\s*(true\b|!)" % named, line) or (name == "services/Storage.qml" and re.search(r"(^\s*|\broot\.)open\s*=\s*(true\b|!)", line)):
+                if (re.search(r"\b(%s)\s*=\s*(true\b|!)" % named, line) or re.search(r"\bStorage\.open\s*=\s*(true\b|!)", line)
+                        or (name == "services/Storage.qml" and re.search(r"(^\s*|\broot\.)open\s*=\s*(true\b|!)", line))):
                     found.append("%s:%d: %s" % (name, n, line.strip()))
     assert not found, "a window's flag set by hand:\n" + "\n".join(found)
 

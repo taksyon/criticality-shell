@@ -690,9 +690,12 @@ def check_window_qr(rig):
 # sway tiles a new window over the whole screen; floated, it keeps the
 # size it asks for
 _FLOATED = ("Spent fuel pool", "Fuel handling", "Checksum")
+# (and sway holds no floating window to the screen's size, so a check
+# sees the size a window really asks for)
+_FLOAT = ['for_window [title="^%s$"] floating enable, border none' % t for t in _FLOATED] + ["floating_maximum_size -1 x -1"]
 
 
-@on_rig(sway_config=['for_window [title="^%s$"] floating enable, border none' % t for t in _FLOATED])
+@on_rig(sway_config=_FLOAT)
 def check_window_opens_at_its_size(rig):
     """A window opens at the size it asks for: settings.size of the
     screen's area in the screen's shape (the storage window), the file
@@ -767,7 +770,7 @@ def _size_of(rig, title, want, what):
                         what='"%s" to be %dx%d %s (it is %r)' % (title, want[0], want[1], what, [w["rect"] for w in _titled(rig, title)]))
 
 
-@on_rig(sway_config=['for_window [title="^%s$"] floating enable, border none' % t for t in _FLOATED])
+@on_rig(sway_config=_FLOAT)
 def check_window_keeps_the_size_you_gave(rig):
     """A window of an app opens at the size you last gave it, after a
     restart of the shell too (windows.json in the state directory); one
@@ -847,6 +850,142 @@ def check_window_keeps_the_size_you_gave(rig):
         rig.probe("Windows.forget('')")
     lines = [line for line in rig.log_errors(since=mark) if not re.search(BUG_PANEL_LOOP[0], line)]
     assert not lines, lines
+
+
+def _storage_resized(rig, give):
+    """The storage window open, floated, and resized by you to `give`
+    once the size it came up at is settled."""
+    title, keeper = "Spent fuel pool", "Windows.keeper('storage')"
+    rig.ipc("storage", "open", "")
+    _one_window(rig, title, "Storage.open")
+    rig.settle(1.0)
+    rig.swaymsg('[title="^%s$"] resize set %d %d' % (re.escape(title), give[0], give[1]))
+    _size_of(rig, title, give, "resized")
+    rig.wait_probe("[%s.place?.w ?? 0, %s.place?.h ?? 0]" % (keeper, keeper), list(give), 5)
+
+
+@on_rig(sway_config=_FLOAT)
+def check_window_fullscreen_is_no_size_you_gave(rig):
+    """A window made fullscreen has the screen's size, which is not a
+    size you gave it: closed so, one untouched keeps none, and one you
+    resized first keeps the size you gave."""
+    title, keeper = "Spent fuel pool", "Windows.keeper('storage')"
+    kept = "[%s.openW, %s.openH]" % (keeper, keeper)
+    file_ = lambda: (rig.read_state("windows.json") or {}).get("storage")
+    screen = tuple(rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]"))
+    full = lambda on: rig.swaymsg('[title="^%s$"] fullscreen %s' % (re.escape(title), "enable" if on else "disable"))
+    _empty(rig)
+    rig.probe("Windows.forget('')")
+    rig.wait_for(lambda: file_() is None, what="no size in windows.json")
+    mark = rig.mark()
+    try:
+        rig.ipc("storage", "open", "")
+        first = tuple(_one_window(rig, title, "Storage.open")["rect"][2:])
+        rig.settle(1.0)
+        first = tuple(_titled(rig, title)[0]["rect"][2:])
+        assert first != screen, first
+        full(True)
+        _size_of(rig, title, screen, "fullscreen")
+        rig.settle(0.8)
+        rig.ipc("storage", "close")
+        _no_window(rig, title, "Storage.open")
+        rig.settle(0.5)
+        assert rig.probe(kept) == [0, 0], rig.probe(kept)
+        assert file_() is None, rig.read_state("windows.json")
+        # resized, then fullscreen, then back: the size you gave is known
+        # all the while, and is the one kept
+        give = (first[0] + 100, first[1] + 80)
+        _storage_resized(rig, give)
+        full(True)
+        _size_of(rig, title, screen, "fullscreen")
+        rig.settle(0.8)
+        assert rig.probe("[%s.place.w, %s.place.h]" % (keeper, keeper)) == list(give)
+        rig.ipc("storage", "close")
+        _no_window(rig, title, "Storage.open")
+        rig.wait_probe(kept, list(give), 5)
+        rig.wait_for(lambda: file_() == list(give), what="the size in windows.json (%r)" % (rig.read_state("windows.json"),))
+    finally:
+        rig.ipc("storage", "close")
+        _no_window(rig, title, None)
+        rig.probe("Windows.forget('')")
+    _errors(rig, mark)
+
+
+@on_rig(sway_config=_FLOAT)
+def check_window_left_open_keeps_its_size(rig):
+    """The shell stopped with a window still open (a restart, the end of
+    the session; here SIGTERM, which the shell dies of at once): the size
+    you gave that window was written down a moment after you gave it, and
+    is kept as if you had shut it; one left open untouched keeps none."""
+    title, keeper = "Spent fuel pool", "Windows.keeper('storage')"
+    kept = "[%s.openW, %s.openH]" % (keeper, keeper)
+    file_ = lambda: (rig.read_state("windows.json") or {}).get("storage")
+    _empty(rig)
+    rig.probe("Windows.forget('')")
+    rig.wait_for(lambda: file_() is None, what="no size in windows.json")
+    try:
+        rig.ipc("storage", "open", "")
+        first = tuple(_one_window(rig, title, "Storage.open")["rect"][2:])
+        rig.settle(1.2)
+        first = tuple(_titled(rig, title)[0]["rect"][2:])
+        rig.settle(1.5)
+        rig.restart_shell()
+        assert rig.probe("Storage.open") is False
+        assert rig.probe(kept) == [0, 0] and file_() is None, (rig.probe(kept), rig.read_state("windows.json"))
+        give = (first[0] + 100, first[1] + 80)
+        _storage_resized(rig, give)
+        rig.wait_for(lambda: file_() == list(give), 5, what="the size in windows.json while the window is open (%r)" % (rig.read_state("windows.json"),))
+        assert rig.probe(kept) == [0, 0], "the size it opens at changed under the open window"
+        rig.restart_shell()
+        assert rig.probe("Storage.open") is False
+        mark = rig.mark()
+        rig.wait_probe(kept, list(give), 10)
+        assert file_() == list(give), rig.read_state("windows.json")
+        rig.ipc("storage", "open", "")
+        _one_window(rig, title, "Storage.open")
+        _size_of(rig, title, give, "after the restart")
+        rig.ipc("storage", "close")
+        _no_window(rig, title, "Storage.open")
+    finally:
+        rig.ipc("storage", "close")
+        _no_window(rig, title, None)
+        rig.probe("Windows.forget('')")
+    _errors(rig, mark)
+
+
+@on_rig(sway_config=_FLOAT)
+def check_window_kept_size_is_held_to_the_screen(rig):
+    """A size kept on a larger screen is held to the screen the window
+    opens on (and stays kept as it was); a size in windows.json that is
+    no size at all is not taken."""
+    title, keeper = "Spent fuel pool", "Windows.keeper('storage')"
+    sizes = "['storage', 'units', 'files', 'netmon'].map(k => [Windows.keeper(k).openW, Windows.keeper(k).openH])"
+    screen = tuple(rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]"))
+    _empty(rig)
+    rig.probe("Windows.forget('')")
+    mark = None
+    try:
+        rig.stop_shell()
+        big = [screen[0] + 900, screen[1] + 700]
+        rig.write_state("windows.json", {"storage": big, "units": [1e9, 5], "files": ["800", "600"], "netmon": [700, "wide"]})
+        rig.start_shell()
+        mark = rig.mark()
+        assert rig.probe(sizes) == [big, [0, 0], [800, 600], [0, 0]], rig.probe(sizes)
+        rig.ipc("storage", "open", "")
+        _one_window(rig, title, "Storage.open")
+        _size_of(rig, title, screen, "held to the screen")
+        rig.settle(1.0)
+        rig.ipc("storage", "close")
+        _no_window(rig, title, "Storage.open")
+        rig.settle(0.5)
+        assert rig.probe("[%s.openW, %s.openH]" % (keeper, keeper)) == big
+    finally:
+        if not rig.shell_pid():
+            rig.start_shell()
+        rig.ipc("storage", "close")
+        _no_window(rig, title, None)
+        rig.probe("Windows.forget('')")
+    _errors(rig, mark or 0)
 
 
 # ---- the frame's plates ------------------------------------------------

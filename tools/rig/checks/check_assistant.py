@@ -829,6 +829,34 @@ def check_restart_restores_a_shut_assistant_shut(rig):
         assert rig.probe("[Assistant.lastTab, Assistant.windowTab]") == ["code", "code"]
 
 
+def check_turned_off_while_open_still_comes_back(rig):
+    """The assistant turned off with its window open: the window goes, but its file stays as it was, so a shell started with the assistant on again puts the window back."""
+    with scene(rig):
+        try:
+            open_window(rig, "code", 2)
+            rig.wait_for(lambda: (runtime_json(rig, WINDOW_FILE) or {}).get("ws") == "2", 10, what="the window's place in its file")
+            before = runtime_json(rig, WINDOW_FILE)
+            assert before["open"] is True and before["tab"] == "code", before
+            rig.write_config({"assistant": {"enabled": False}})
+            rig.wait_probe("ShellApps.find('assistant').isOpen", False, 10)
+            rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+            rig.settle(0.8)
+            assert rig.probe("Assistant.windowOpen") is True
+            assert runtime_json(rig, WINDOW_FILE) == before, runtime_json(rig, WINDOW_FILE)
+            rig.stop_shell("TERM")
+            assert runtime_json(rig, WINDOW_FILE) == before, runtime_json(rig, WINDOW_FILE)
+            rig.write_config({"assistant": {"enabled": True}})
+            rig.start_shell()
+            rig.wait_probe("Assistant.windowOpen", True, 10)
+            assert rig.probe("Assistant.windowTab") == "code"
+            rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window after the restart")
+        finally:
+            rig.write_config({"assistant": {"enabled": True}})
+            if not rig.shell_pid():
+                rig.start_shell()
+            rig.wait_probe("Config.assistant.enabled", True, 10)
+
+
 def check_only_the_assistant_comes_back(rig):
     """Another app's window left open at a restart is not put up again, and no file is kept for it."""
     with scene(rig):

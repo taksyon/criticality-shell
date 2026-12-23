@@ -112,6 +112,8 @@ Scope {
         });
         keep();
         hub.ask();
+        if (app.keepsSize)
+            hub.note();
     }
     Timer {
         id: settling
@@ -129,19 +131,38 @@ Scope {
         const p = {
             x: n[0],
             y: n[1],
-            w: n[2],
-            h: n[3],
             ws: String(o.workspace?.name ?? ""),
             wsId: Number(o.workspace?.id ?? 0),
             floating: o.floating === true,
             pinned: o.pinned === true
         };
-        if (p.floating) {
-            p.fw = p.w;
-            p.fh = p.h;
+        // (fullscreen or maximised it has the screen's size, which is
+        // not its own: the size it had before stays)
+        if (!(Number(o.fullscreen) > 0)) {
+            p.w = n[2];
+            p.h = n[3];
+            if (p.floating) {
+                p.fw = p.w;
+                p.fh = p.h;
+            }
         }
         place = Object.assign({}, place ?? {}, p);
         keep();
+        if (app.keepsSize)
+            hub.note();
+    }
+    // The size to keep for it, were it shut now: [w, h], or null. Only
+    // a size you gave it (or one it came back with): one left as it came
+    // up stays the window's own choice, so settings.size still sizes it.
+    // Where Hyprland has said how the window stands, the size is the one
+    // it last floated at by Hyprland's word: the window's own latest may
+    // be that of a tile it was put among a moment ago.
+    function yours(): var {
+        const s = hub.floatSize(place?.floating === undefined ? place : Object.assign({}, place, {
+            floating: false
+        }));
+        const other = s && came && (Math.abs(s[0] - came[0]) > 1 || Math.abs(s[1] - came[1]) > 1);
+        return app.keepsSize && s && (given || other) ? s : null;
     }
     onUpChanged: {
         fresh = up;
@@ -149,12 +170,8 @@ Scope {
             keep();
             return;
         }
-        const s = hub.floatSize(place);
-        // only a size you gave it (or one it came back with): one left
-        // as it came up stays the window's own choice, so settings.size
-        // still sizes it
-        const yours = s && came && (Math.abs(s[0] - came[0]) > 1 || Math.abs(s[1] - came[1]) > 1);
-        if (app.keepsSize && s && (given || yours)) {
+        const s = yours();
+        if (s) {
             openW = s[0];
             openH = s[1];
             hub.saveSizes();
@@ -228,6 +245,10 @@ Scope {
 
     function keep(): void {
         if (!ready || !app.comesBack || ShellApps.leaving)
+            return;
+        // (its app turned off with the window open: the file stays as it
+        // is, so a shell that starts with the app on again puts it back)
+        if (!app.on && app.holder && app.flag && app.holder[app.flag] === true)
             return;
         const text = JSON.stringify(up ? Object.assign({}, place ?? {}, {
             open: true

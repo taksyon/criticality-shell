@@ -1464,58 +1464,6 @@ The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
 is a tab of the dashboard.
 
-### Windows of the apps
-
-Fifteen of the apps stand in a normal window, which `hypr/criticality.lua`
-floats: Fuel handling, Procedures, the assistant, settings, the graphing
-calculator, the shift log, the alarm history, processes, the effluent
-monitor, units, the spent fuel pool, displays, network, Bluetooth and the
-plant room. They share one frame, so they behave alike:
-
-- **There is one of each, and it follows you.** Asked for while it is open
-  on another workspace (or another screen), it moves to the workspace in
-  front of you and takes the keyboard, rather than sending you to it.
-  Open on this workspace already, `open` gives it the keyboard. Its key,
-  its shortcut and `toggle` bring it the first time and put it away only
-  once it is in front of you. This holds however it is asked for: the
-  rack, the launcher, `tools run <key>`, its IPC target, a key on a
-  panel (the alarm panel's HISTORY, the calculator's grapher key, the
-  FUEL CHANNELS panel's processes key and the like) or an alarm's
-  report. With a scratchpad (a special workspace) open, it comes into
-  the scratchpad. Off Hyprland there is nothing to follow with: `open`
-  on an open window does nothing and `toggle` closes it.
-- **It opens at the size you last gave it.** Resize a window and it opens
-  at that size from then on, after a restart of the shell or of the
-  machine too (the sizes are in
-  `$XDG_STATE_HOME/criticality/windows.json`, written as a resized window
-  shuts). A window you never resized keeps none: it opens at its own
-  size, which for most is `settings.size` of the screen, and goes on
-  following that setting and the screen. A size the compositor put it up
-  at (among the tiles, by a window rule of yours) is not one you gave,
-  and a tiled window keeps the size it last floated at. To give a window
-  its own size back, take its line out of `windows.json` while the shell
-  is not running.
-- **Escape never closes or hides it.** A window is closed with your
-  close-window key, by its key or shortcut again, or over IPC (`close`,
-  or `toggle` once it is in front of you). Escape is left for what is
-  inside the window: it clears or leaves a search, shuts a menu, a
-  question or a sheet, cancels an edit, and with nothing of the kind to
-  do it does nothing. That keeps the key free for the text boxes, where
-  it is to mean what it means in Vim. (Before, Escape hid some of these
-  windows without closing them, so they stayed open out of sight and
-  their key had to be pressed twice.) A close key of a window's own
-  stays: Ctrl+W in Fuel handling and in settings.
-- **Only the assistant's comes back.** Left open when the shell restarts,
-  the [assistant's window](#in-a-window-of-its-own) is put up again
-  where it was. The others start shut.
-
-The six windows of the [tool rack](#tool-rack) (the archive, the trimmer,
-the checksum, QR, regex and scratch pad windows) stand on the same frame
-and keep to the Escape rule, but they do not follow you and keep no size:
-each opens where you are, at its own size.
-The plates of the frame, the fuel map and the screenshot preview are not
-such windows, and keep their own keys.
-
 What you type puts the best answers first, and Enter starts the first:
 a key whose name is what you typed, then names that start with it, then
 names with a word that starts with it, then initials (`sl` finds SHIFT
@@ -1558,6 +1506,66 @@ crit-shell ipc call apps sort az       # rack, az, za, used, recent
 
 The same keys are the launcher's APPARATUS tab too, in the order chosen
 on the rack (always as a grid).
+
+### Windows of the apps
+
+Fifteen of the apps stand in a normal window, which `hypr/criticality.lua`
+floats: Fuel handling, Procedures, the assistant, settings, the graphing
+calculator, the shift log, the alarm history, processes, the effluent
+monitor, units, the spent fuel pool, displays, network, Bluetooth and the
+plant room. They share one frame, so they behave alike:
+
+- **There is one of each, and it follows you.** Asked for while it is open
+  on another workspace (or another screen), it moves to the workspace in
+  front of you and takes the keyboard, rather than sending you to it.
+  Open on this workspace already, `open` gives it the keyboard. Its key,
+  its shortcut and `toggle` bring it the first time and put it away only
+  once it is in front of you. This holds however it is asked for: the
+  rack, the launcher, `tools run <key>`, its IPC target, a key on a
+  panel (the alarm panel's HISTORY, the calculator's grapher key, the
+  FUEL CHANNELS panel's processes key and the like) or an alarm's
+  report. With a scratchpad (a special workspace) open, it comes into
+  the scratchpad. Off Hyprland there is nothing to follow with: `open`
+  on an open window does nothing and `toggle` closes it.
+- **It opens at the size you last gave it.** Resize a window and it opens
+  at that size from then on, after a restart of the shell or of the
+  machine too. The sizes are in
+  `$XDG_STATE_HOME/criticality/windows.json`. A size is written there
+  a moment after you resize the window and again as it shuts, so it is
+  kept too when the shell or the session ends with the window still
+  open. A window you never resized
+  keeps none: it opens at its own
+  size, which for most is `settings.size` of the screen, and goes on
+  following that setting and the screen. A size the compositor put it up
+  at (among the tiles, by a window rule of yours) is not one you gave,
+  and neither is the screen's size while the window is fullscreen or
+  maximised. A tiled window keeps the size it last floated at. The size
+  a window has in its first half second counts as the size it came up
+  at, so a size set that early (by a key or a script, as it opens) is
+  not kept. A size kept on a larger screen is held to the screen the
+  window opens on, and stays as it was for the larger one. To give a
+  window its own size back, take its line out of `windows.json` while
+  the shell is not running.
+- **Escape never closes or hides it.** A window is closed with your
+  close-window key, by its key or shortcut again, or over IPC (`close`,
+  or `toggle` once it is in front of you). Escape is left for what is
+  inside the window: it clears or leaves a search, shuts a menu, a
+  question or a sheet, cancels an edit, and with nothing of the kind to
+  do it does nothing. That keeps the key free for the text boxes, where
+  it is to mean what it means in Vim. (Before, Escape hid some of these
+  windows without closing them, so they stayed open out of sight and
+  their key had to be pressed twice.) A close key of a window's own
+  stays: Ctrl+W in Fuel handling and in settings.
+- **Only the assistant's comes back.** Left open when the shell restarts,
+  the [assistant's window](#in-a-window-of-its-own) is put up again
+  where it was. The others start shut.
+
+The six windows of the [tool rack](#tool-rack) (the archive, the trimmer,
+the checksum, QR, regex and scratch pad windows) stand on the same frame
+and keep to the Escape rule, but they do not follow you and keep no size:
+each opens where you are, at its own size.
+The plates of the frame, the fuel map and the screenshot preview are not
+such windows, and keep their own keys.
 
 
 ### Vigilance device
@@ -4549,6 +4557,11 @@ What is checked of the apps' windows, and where:
 | `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |
 | `check_windows.check_window_keeps_the_size_you_gave` | a resized window opens at that size, after a restart too |
 | `check_windows.check_window_put_up_at_another_size_keeps_none` | a size the compositor gave is not kept |
+| `check_windows.check_window_fullscreen_is_no_size_you_gave` | closed while fullscreen, a window keeps the size you gave it or none, never the screen's |
+| `check_windows.check_window_left_open_keeps_its_size` | the size you gave is written down while the window is open, so a shell that goes with it open has it |
+| `check_windows.check_window_kept_size_is_held_to_the_screen` | a size kept on a larger screen is held to this one; a size in the file that is none is not taken |
+| `check_desktop.check_window_size_is_hyprlands_word` | on Hyprland the size kept is the one it last said the window floats at: not a fullscreen's, not a tile's |
+| `check_assistant.check_turned_off_while_open_still_comes_back` | the assistant turned off with its window open comes back with it once it is on again |
 | `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
 | `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
@@ -4655,13 +4668,18 @@ What outlives the window is kept by the app's keeper
 entry with a `title`), so a new app's window has all of
 [this](#windows-of-the-apps) with no code of its own: it follows you,
 and it opens at the size you gave it. To open an app's window from
-code, ask its entry or its keeper, and never set its flag:
+code, ask its entry, and never set its flag:
 
 ```qml
 ShellApps.find("logbook").open()    // open it, or bring it to you
 ShellApps.find("logbook").toggle()  // a key that also puts it away
-Windows.summon("logbook", false)    // the same as open(), by key
 ```
+
+`Windows.summon(key, toggle)` is not the same: it sets the flag alone
+and skips what the entry's `opens` does first (the folder the file
+manager starts in, the page of the shift log). It is for the app's own
+service, in the `show()` and `toggle` that `opens` calls, in place of
+setting the flag there.
 
 `check_apps.py` fails on a file that sets a window's flag by hand. A
 service may name `Windows` only inside a function or a handler, never
@@ -4670,7 +4688,8 @@ in a binding or in `Component.onCompleted`: making `Windows` makes
 
 The keepers have two kinds of file. The sizes you gave are in
 `$XDG_STATE_HOME/criticality/windows.json` (`{"logbook": [1200, 800]}`),
-read as the shell starts and written as a resized window shuts. The
+read as the shell starts and written a moment after a window is
+resized and as it shuts. The
 place of a window that is to come back after a restart is in
 `$XDG_RUNTIME_DIR/criticality-window-<key>` (the assistant's is
 `criticality-assistant-window`), written as it changes and `{}` while

@@ -429,6 +429,9 @@ def _follow_me(rig):
         if address:
             # out of the way, on a workspace that has a window already
             _park(rig, address, 5)
+        # (shut with a stand-in listed, the fake Hyprland's size for the
+        # stand-in was kept as one you gave)
+        rig.probe("Windows.forget('')")
         _go(rig, 1)
 
 
@@ -511,6 +514,9 @@ def _follows(rig, title, state, open_, toggle, close):
         rig.wait_probe(state, False)
         if address:
             _retire(rig, address, title)
+        # (shut with a stand-in listed, the fake Hyprland's size for the
+        # stand-in was kept as one you gave)
+        rig.probe("Windows.forget('')")
         _go(rig, 1)
 
 
@@ -526,6 +532,53 @@ def check_any_window_follows(rig):
     _follows(rig, "Shift Log", "ShiftLog.windowOpen", ("shiftlog", "open"), ("shiftlog", "toggle"), ("shiftlog", "close"))
     _follows(rig, "Plant room", "ShellState.plantRoomOpen", ("plant-room", "open"), ("plant-room", "toggle"), ("plant-room", "close"))
     _follows(rig, "Alarm history", "ShellState.alarmHistoryOpen", ("tools", "run", "alarms"), ("alarm-history", "toggle"), ("alarm-history", "close"))
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_window_size_is_hyprlands_word(rig):
+    """Where Hyprland lists the window, the size kept for it is the one
+    Hyprland last said it floats at: not the screen's while it is
+    fullscreen there, and not the window's own latest, which may be that
+    of a tile it was put among a moment before it was shut."""
+    title, keeper = "Spent fuel pool", "Windows.keeper('storage')"
+    floats = "[%s.place?.fw ?? 0, %s.place?.fh ?? 0]" % (keeper, keeper)
+    listed = "[%s.toplevel?.lastIpcObject?.size?.[0] ?? 0, %s.toplevel?.lastIpcObject?.fullscreen ?? -1]" % (keeper, keeper)
+    address = None
+    _go(rig, 1)
+    rig.ipc("storage", "close")
+    rig.wait_probe("Storage.open", False)
+    rig.probe("Windows.forget('')")
+    mark = rig.mark()
+    try:
+        rig.ipc("storage", "open", "")
+        rig.wait_probe("Storage.open", True)
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == title], 15, what="the window")
+        rig.settle(1.0)
+        address = _stand_in(rig, title, 1)
+        rig.wait_probe(floats, [1200, 800], 10)
+        # fullscreen on Hyprland: it has the monitor's size, floating still
+        rig.ctl("fullscreen", 1, address)
+        rig.ctl("place", address, 0, 0, 2000, 1250)
+        rig.probe("Hyprland.refreshToplevels()")
+        rig.wait_probe(listed, [2000, 2], 10)
+        rig.settle(0.4)
+        assert rig.probe(floats) == [1200, 800], rig.probe(keeper + ".place")
+        rig.ctl("fullscreen", 0)
+        rig.ctl("place", address, 60, 20, 1200, 800)
+        rig.probe("Hyprland.refreshToplevels()")
+        rig.wait_probe(listed, [1200, 0], 10)
+        # the window says a new size (a tile's) and is shut before
+        # Hyprland has been asked how it stands
+        got = rig.probe("(function(k) { k.sized(701, 503); ShellApps.find('storage').close(); return [k.openW, k.openH]; })(%s)" % keeper)
+        assert got == [1200, 800], got
+    finally:
+        rig.ctl("fullscreen", 0)
+        rig.ipc("storage", "close")
+        rig.wait_probe("Storage.open", False)
+        if address:
+            _retire(rig, address, title)
+        rig.probe("Windows.forget('')")
+        _go(rig, 1)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 

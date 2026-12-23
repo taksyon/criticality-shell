@@ -34,8 +34,9 @@ FloatingWindow {
 
     title: entry?.title ?? ""
     color: Colours.base
-    implicitWidth: Math.max(minimumSize.width, resized ? keeper.openW : firstWidth)
-    implicitHeight: Math.max(minimumSize.height, resized ? keeper.openH : firstHeight)
+    // (a size kept on a larger screen is held to the one it opens on)
+    implicitWidth: Math.max(minimumSize.width, resized ? Math.min(keeper.openW, screen?.width ?? keeper.openW) : firstWidth)
+    implicitHeight: Math.max(minimumSize.height, resized ? Math.min(keeper.openH, screen?.height ?? keeper.openH) : firstHeight)
 
     // Shut from inside, by a close key of its own (never Escape, which
     // is for what the window holds): the same as closed by you, so
@@ -44,9 +45,15 @@ FloatingWindow {
     function dismiss(): void {
         closed();
     }
-    // the window's size, as it changes: its keeper's to know
+    // The window's size, as it changes: its keeper's to know. Not the
+    // whole screen's while it is fullscreen or maximised, which is no
+    // size you gave it (said a moment later: the size changes before
+    // the window knows it is fullscreen).
     function report(): void {
-        if (backingWindowVisible)
+        Qt.callLater(tell);
+    }
+    function tell(): void {
+        if (backingWindowVisible && !fullscreen && !maximized)
             keeper?.sized(width, height);
     }
 
