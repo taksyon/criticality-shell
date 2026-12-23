@@ -328,21 +328,11 @@ PanelWindow {
     Behavior on barReveal {
         Anim { duration: Tokens.anim.spatial }
     }
-    // nothing stays open over a fullscreen window
+    // nothing stays open over a fullscreen window (each plate as its
+    // entry's `fullscreenAway` says; the dashboard goes by its `available`)
     onFullscreenChanged: {
-        if (fullscreen) {
-            popouts.close(true);
-            launcher.close(true);
-            controls.close();
-            apps.close(true);
-            emoji.close();
-            log.close();
-            tools.close();
-            calc.close(true);
-            chrono.close(true);
-            assistant.close(true);
-            bay.hide();
-        }
+        if (fullscreen)
+            everyPlate("fullscreenAway");
     }
 
     Behavior on frameReveal {
