@@ -26,7 +26,9 @@ import qs.modules.settings
 //     title and, under it, a description if it was given one; its pencil
 //     key (or a click on the title) opens it to change the two and its
 //     priority: Enter in the title or Ctrl+Enter in the description
-//     saves, Escape leaves it as it was. CLEAR TAG closes one and stamps
+//     saves, Escape leaves it as it was. A new one is hung from the title
+//     box over the cards (Enter), with the description box under it
+//     (Ctrl+Enter there hangs it too; Tab goes between them). CLEAR TAG closes one and stamps
 //     when; a cleared card can be hung again, or held to scrap it for
 //     good. A hanging card has a small SCRAP of its own, held too, for
 //     one hung by mistake.
@@ -58,6 +60,17 @@ Item {
             const hay = (o.title + "\n" + (o.description ?? "")).toLowerCase();
             return want.every(w => hay.includes(w));
         });
+    }
+    // a new order from the entry: its title, and the description under it;
+    // both are kept when there is no title to hang it by
+    function hang(): void {
+        const t = order.text;
+        if (ShiftLog.offered !== "" ? ShiftLog.addOrderWithOffered(t, win.priority, orderDesc.text) : ShiftLog.addOrder(t, win.priority, orderDesc.text)) {
+            Sounds.play("lever-on");
+            order.text = "";
+            orderDesc.text = "";
+            order.forceActiveFocus();
+        }
     }
     // the orders' search (the magnifying glass beside the entry): the rack
     // holds only the cards, hanging or cleared, whose title or description
@@ -608,17 +621,59 @@ Item {
                 width: parent.width - searchKey.width - Tokens.t(6)
                 scratch: true
                 hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
-                onAccepted: {
-                    if (ShiftLog.offered !== "" ? ShiftLog.addOrderWithOffered(text, win.priority) : ShiftLog.addOrder(text, win.priority))
-                        Sounds.play("lever-on");
-                    text = "";
+                onAccepted: win.hang()
+                Keys.onTabPressed: orderDesc.forceActiveFocus()
+            }
+            // the new order's description, if it needs one
+            Rectangle {
+                id: orderDescBox
+
+                y: order.y + order.height + Tokens.t(6)
+                width: parent.width
+                height: Math.max(Tokens.t(48), orderDesc.implicitHeight)
+                color: Colours.display
+                border.width: 1
+                border.color: orderDesc.activeFocus ? Colours.coolant : Colours.displayEdge
+
+                TextEdit {
+                    id: orderDesc
+
+                    objectName: "orderDescription"
+                    anchors.fill: parent
+                    padding: Tokens.t(8)
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.PlainText
+                    color: Colours.displayText
+                    selectionColor: Colours.coolant
+                    selectedTextColor: Colours.crust
+                    selectByMouse: true
+                    font.family: Tokens.font.mono
+                    font.pixelSize: Tokens.font.small
+                    Keys.onTabPressed: order.forceActiveFocus()
+                    Keys.onPressed: event => {
+                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                            win.hang();
+                            event.accepted = true;
+                        }
+                    }
+                }
+                Txt {
+                    x: orderDesc.padding
+                    y: orderDesc.padding
+                    width: parent.width - x * 2
+                    visible: orderDesc.text === "" && orderDesc.preeditText === ""
+                    text: "A description, if it needs one (Ctrl+Enter hangs it)"
+                    elide: Text.ElideRight
+                    color: Colours.displayLabel
+                    font.pixelSize: Tokens.font.small
+                    font.italic: true
                 }
             }
             // wraps onto a second line when the column is narrow
             Flow {
                 id: prios
 
-                y: order.y + order.height + Tokens.t(6)
+                y: orderDescBox.y + orderDescBox.height + Tokens.t(6)
                 width: parent.width
                 spacing: Tokens.t(6)
 

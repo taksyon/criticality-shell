@@ -225,7 +225,7 @@ Singleton {
         };
     }
     // `priority` "" reads it from the title, as above
-    function addOrder(title: string, priority: string): bool {
+    function addOrder(title: string, priority: string, description = ""): bool {
         let t = (title ?? "").trim();
         let p = priority;
         if (!p) {
@@ -238,7 +238,7 @@ Singleton {
         const o = {
             id: newId(),
             title: t,
-            description: "",
+            description: String(description ?? "").trim(),
             priority: priorities.some(x => x.key === p) ? p : "normal",
             open: true,
             created: Date.now(),
@@ -410,9 +410,9 @@ Singleton {
         offered = "";
     }
     // a new order with the picture in hand on it
-    function addOrderWithOffered(title: string, priority: string): bool {
+    function addOrderWithOffered(title: string, priority: string, description = ""): bool {
         const before = orders.map(o => o.id);
-        if (!addOrder(title, priority))
+        if (!addOrder(title, priority, description))
             return false;
         const made = orders.find(o => !before.includes(o.id));
         if (made)

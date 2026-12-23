@@ -1886,7 +1886,10 @@ ringing.
   window on it.
 
   A work order has a title and, if it needs one, a **description** under
-  it. The pencil key on a hanging card (or a click on its title) opens the
+  it. Over the cards, the title box hangs a new one (Enter) and the box
+  under it is its description, given as it is hung: Tab goes between
+  them, Enter there starts a new line and Ctrl+Enter hangs the order.
+  With no title nothing is hung, and what was written waits. The pencil key on a hanging card (or a click on its title) opens the
   card: change the title, write the description (several lines if you
   like), pick another priority, then **SAVE** (Enter in the title,
   Ctrl+Enter in the description); **CANCEL** or Escape leaves the card as
@@ -2546,8 +2549,9 @@ tab's own: go to the other tab and it waits where you left it. The reply is writ
 out as it comes, code on glass with a key to copy it (coloured by the
 language its fence names: Rust, Python, JavaScript and TypeScript, QML,
 C and C++, Go, Java and its kin, Lua, Nix, shell, SQL, JSON, YAML, TOML,
-HTML and XML, CSS and diffs; anything else gets strings, numbers, comments
-and the common keywords), and a key on each
+HTML and XML, CSS and diffs; a `text` block, or `txt`, `plain`,
+`plaintext`, `output` or `log`, is shown as written, uncoloured; anything
+else gets strings, numbers, comments and the common keywords), and a key on each
 message (under the pointer) copies the whole of it. Links open in the
 browser; pictures in a reply are shown as links and never fetched.
 

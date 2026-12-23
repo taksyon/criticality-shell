@@ -171,6 +171,51 @@ def check_order_edit(rig):
         _shut(rig)
 
 
+def check_order_hung_with_description(rig):
+    """The description box under the title box: Tab goes to it, Enter is a
+    new line there, Ctrl+Enter hangs the order with both; with no title
+    nothing is hung and the description waits; Enter in the title alone
+    hangs one with none."""
+    _fresh(rig)
+    mark = rig.mark()
+    desc = "root.find(%s, 'objectName', 'orderDescription')" % PANE
+    entry = "root.find(%s, 'objectName', 'orderEntry')" % PANE
+    try:
+        win = _open(rig)
+        rig.click(*_at(rig, win, "orderEntry"))
+        rig.settle(0.3)
+        rig.type("Replace the fan")
+        rig.key("Tab")
+        rig.settle(0.3)
+        rig.type("the bearing is gone")
+        rig.key("Return")
+        rig.type("order a new one")
+        rig.wait_probe(desc + ".text", "the bearing is gone\norder a new one")
+        rig.key("ctrl+Return")
+        rig.wait_probe("ShiftLog.orders.length", 1)
+        got = _orders(rig)[0]
+        assert (got["title"], got["description"], got["open"]) == ("Replace the fan", "the bearing is gone\norder a new one", True), got
+        assert rig.probe("[%s.text, %s.text]" % (entry, desc)) == ["", ""], "the boxes kept what was hung"
+        # no title: nothing hung, the description kept
+        rig.click(*_at(rig, win, "orderDescription"))
+        rig.settle(0.3)
+        rig.type("no title yet")
+        rig.key("ctrl+Return")
+        rig.settle(0.5)
+        assert rig.probe("ShiftLog.orders.length") == 1, _orders(rig)
+        assert rig.probe(desc + ".text") == "no title yet"
+        rig.probe(desc + ".text = ''")
+        # Enter in the title alone: an order with no description
+        rig.click(*_at(rig, win, "orderEntry"))
+        rig.settle(0.3)
+        rig.type("Oil the door", enter=True)
+        rig.wait_probe("ShiftLog.orders.length", 2)
+        assert [o["description"] for o in _orders(rig) if o["title"] == "Oil the door"] == [""], _orders(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 def check_order_scrap_held(rig):
     """A hanging card's SCRAP takes the order away when held, not on a click."""
     _fresh(rig, [{"title": "Hung by mistake"}, {"title": "Stays"}])
