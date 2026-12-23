@@ -28,6 +28,7 @@ run("pass", sec_pass)
 run("life", sec_life)
 run("darkroom", sec_darkroom)
 run("show", sec_show)
+run("scram", sec_scram)
 # these two close every window first, and hostile restarts Hyprland: last
 run("fadelife", sec_fadelife)
 run("hostile", sec_hostile)

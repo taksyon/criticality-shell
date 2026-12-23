@@ -2,7 +2,8 @@
 # The pixel checks of pix.py tried on synthetic pictures: each check passes
 # a picture that is right and fails one with the fault it is there to find
 # (a soft border row, a hollow shadow, a shadow under the window, a corner
-# rounded the wrong way). No VM, no compositor:
+# rounded the wrong way; for the SCRAM close a 0.92 dark box, opaque
+# corners, a border ring left). No VM, no compositor:
 #   python3 pix_selftest.py [DIR]     (Pillow and numpy; DIR: keep the pictures)
 # Exit status 1 if a check misjudges. shapes-test.py runs the same cases
 # first thing inside the VM run.
@@ -290,8 +291,262 @@ def case_sdf():
     return worst < 1e-9, f"largest difference at 7 points {worst:.2e}", None
 
 
+# ---------------------------------------------------------------- SCRAM
+SC_BEHIND = (58, 90, 138)  # the solid window behind half of the box
+SC_WIN = (36, 36, 36)      # the closing window's own colour
+SC_SHADOW = (0, 0, 255)
+AMBER = (255, 255, 114)    # min(col.glow * 1.6, 1)
+
+
+def _rr(X, Y, x0, y0, x1, y1, r):
+    """signed distance to a rounded rectangle"""
+    cx, cy, hw, hh = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    qx, qy = np.abs(X - cx) - (hw - r), np.abs(Y - cy) - (hh - r)
+    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+
+
+def _scram_scene():
+    """A synthetic close, device px: B0 (grey, a solid window behind the
+    right half) and W0 (the closing window over it: dark, a 5 px green
+    border, 32 px rounded corners that show what is behind, a blue shadow
+    offset (16, 22)), as float arrays; and the geometry."""
+    H, W = 700, 900
+    X, Y = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
+    b0 = np.full((H, W, 3), 128.0)
+    b0[100:600, 450:800] = SC_BEHIND
+    surf, wb = (200, 200, 600, 456), (195, 195, 605, 461)
+    sh = _rr(X, Y, wb[0] + 16, wb[1] + 22, wb[2] + 16, wb[3] + 22, 37)
+    a_sh = (0.6 * np.clip(1 - np.maximum(sh, 0) / 32, 0, 1))[..., None]
+    cov = np.clip(0.5 - _rr(X, Y, *wb, 37), 0, 1)[..., None]
+    inner = np.clip(0.5 - _rr(X, Y, *surf, 32), 0, 1)[..., None]
+    w0 = b0 * (1 - a_sh) + np.array(SC_SHADOW, float) * a_sh
+    w0 = w0 * (1 - cov) + np.array(SC_WIN, float) * inner + np.array(GREEN, float) * (cov - inner)
+    corners = (cov[..., 0] == 0) & (X > wb[0]) & (X < wb[2]) & (Y > wb[1]) & (Y < wb[3])
+    ring = (cov[..., 0] - inner[..., 0]) > 0.5
+    drawn = (wb[0], wb[1], wb[2] + 16 + 32, wb[3] + 22 + 32)
+    return {"b0": b0, "w0": w0, "surf": surf, "wb": wb, "corners": corners, "ring": ring, "drawn": drawn, "X": X, "Y": Y,
+            "centre": ((wb[0] + wb[2]) / 2, (wb[1] + wb[3]) / 2)}
+
+
+def _img(a):
+    return Image.fromarray(np.clip(np.rint(a), 0, 255).astype(np.uint8))
+
+
+def _glow(a, g):
+    return a * (1 - g[..., None]) + np.array(AMBER, float) * g[..., None]
+
+
+def _sc_collapse(sc, half=3):
+    """B0 with the band (burnt picture, rows centre +- half, the drawn box's
+    width) and the trace's glow round it"""
+    cx, cy = sc["centre"]
+    a = sc["b0"].copy()
+    d = np.abs(sc["Y"] - cy)
+    x0, x1 = sc["drawn"][0], sc["drawn"][2]
+    inx = (sc["X"] > x0) & (sc["X"] < x1)
+    a = _glow(a, np.where(inx & (d > half), np.exp(-(d - half) / 3) * 0.8, 0))
+    a[inx & (d <= half)] = (196, 152, 89)
+    return a
+
+
+def _sc_dot(sc, core=True, at=None):
+    cx, cy = at or sc["centre"]
+    r = np.hypot(sc["X"] - cx, sc["Y"] - cy)
+    a = _glow(sc["b0"].copy(), np.clip(np.exp(-r / 13), 0, 1))
+    if core:
+        a[(np.abs(sc["X"] - cx) < 2) & (np.abs(sc["Y"] - cy) < 2)] = (196, 152, 89)
+    return a
+
+
+def _sc_fault(sc, a, fault, keep_band=None):
+    a = a.copy()
+    x0, y0, x1, y1 = sc["wb"]
+    box = (sc["X"] > x0) & (sc["X"] < x1) & (sc["Y"] > y0) & (sc["Y"] < y1)
+    if keep_band is not None:
+        box &= np.abs(sc["Y"] - sc["centre"][1]) > keep_band
+    if fault == "dark-box":
+        a[box] = a[box] * 0.08 + 0.92 * np.array((3, 3, 3), float)
+    elif fault == "opaque-corners":
+        a[sc["corners"]] = (0, 0, 0)
+    elif fault == "ring-left":
+        a[sc["ring"]] = GREEN
+    elif fault == "ring-gone":
+        a[sc["ring"]] = sc["b0"][sc["ring"]]
+    elif fault == "magenta-box":
+        a[box] = a[box] * 0.08 + 0.92 * np.array((255, 0, 255), float)
+    return a
+
+
+def case_scram_warm():
+    """warm_mask: amber glow from 3 % to full over the grey and over the
+    window behind is warm; a 0.92 dark box, a green border ring, a magenta
+    backdrop, static (lighter grey) and a red fringe are not."""
+    out, ok = [], True
+    for bg in ((128, 128, 128), SC_BEHIND):
+        b = np.full((1, 1, 3), bg, float)
+        for g in (0.03, 0.1, 0.3, 0.6, 1.0):
+            s = np.rint(_glow(b, np.full((1, 1), g)))
+            w = bool(pix.warm_mask(s.astype(int), b.astype(int))[0, 0])
+            ok = ok and w
+            out.append((bg, g, "warm" if w else "MISSED"))
+        for name, col, al in (("dark-box", (3, 3, 3), 0.92), ("ring", GREEN, 1.0), ("magenta", (255, 0, 255), 0.92), ("static", (255, 255, 255), 0.4), ("fringe", (255, 71, 77), 1.0)):
+            s = np.rint(b * (1 - al) + np.array(col, float) * al)
+            w = bool(pix.warm_mask(s.astype(int), b.astype(int))[0, 0])
+            ok = ok and not w
+            out.append((bg, name, "caught" if not w else "TAKEN FOR GLOW"))
+    return ok, f"{out}", None
+
+
+def case_scram_burst():
+    """same_as against W0, the burst of a calm close: W0 itself passes; a
+    0.92 dark box, opaque corners, and the border ring gone (a picture
+    inside the border only, the window already unmapped) fail."""
+    sc = _scram_scene()
+    B0, W0 = _img(sc["b0"]), _img(sc["w0"])
+    reg = pix.drawn_box(B0, W0)
+    reg = (reg[0] - 8, reg[1] - 8, reg[2] + 8, reg[3] + 8)
+    r = pix.same_as(W0, W0, reg)
+    out, ok = [("right", r["n"])], r["n"] == 0
+    keep = None
+    for fault in ("dark-box", "opaque-corners", "ring-gone"):
+        img = _img(_sc_fault(sc, sc["w0"], fault))
+        q = pix.same_as(img, W0, reg)
+        ok = ok and q["n"] > 50
+        out.append((fault, "caught" if q["n"] > 50 else "MISSED", q["n"]))
+        keep = keep or (img if fault == "opaque-corners" else None)
+    return ok, f"drawn box {reg}; {out}", keep
+
+
+def case_scram_collapse():
+    """judge_collapse (scram_frame, scram_phase, band_of, outside_band) on a
+    shot of the collapse: a band centred on the window, as tall as the fold
+    makes it, with only warm glow round it passes; a 0.92 dark box round the
+    band, opaque corners, a border ring left, and the band off the window's
+    centre fail."""
+    sc = _scram_scene()
+    B0, W0 = _img(sc["b0"]), _img(sc["w0"])
+    reg = pix.drawn_box(B0, W0)
+    reg = (reg[0] - 8, reg[1] - 8, reg[2] + 8, reg[3] + 8)
+    dh, ww = reg[3] - reg[1] - 16, sc["wb"][2] - sc["wb"][0]
+
+    def judge(a):
+        fr = pix.scram_frame(_img(a), B0, reg)
+        ph = pix.scram_phase(fr, dh, ww)
+        good, d = pix.judge_collapse(fr, ww, (sc["centre"][1], sc["centre"][1]), (4, 12))
+        return good and ph == "collapse", (ph, d)
+
+    right = _sc_collapse(sc)
+    g, why = judge(right)
+    out, ok = [("right", g, why)], g
+    keep = None
+    for fault in ("dark-box", "opaque-corners", "ring-left"):
+        a = _sc_fault(sc, right, fault, keep_band=12)
+        g, why = judge(a)
+        ok = ok and not g
+        out.append((fault, "caught" if not g else "MISSED", why))
+        keep = keep or (_img(a) if fault == "ring-left" else None)
+    sc2 = dict(sc, centre=(sc["centre"][0], sc["centre"][1] + 14))
+    g, why = judge(_sc_collapse(sc2))
+    ok = ok and not g
+    out.append(("band off the window's centre", "caught" if not g else "MISSED", why))
+    return ok, f"{out}", keep
+
+
+def case_scram_phases():
+    """scram_phase by geometry: W0, the band, the dot, the afterglow and B0
+    are burst, collapse, dot, afterglow and gone; a 0.92 dark box at the dot
+    is not a dot; a dark dot left after the glow is not gone; warm_centre
+    finds the dot on the window's centre and one 20 px off as off;
+    judge_dot passes the dot and fails it off centre, with opaque corners
+    and with a border ring left."""
+    sc = _scram_scene()
+    B0, W0 = _img(sc["b0"]), _img(sc["w0"])
+    reg = pix.drawn_box(B0, W0)
+    reg = (reg[0] - 8, reg[1] - 8, reg[2] + 8, reg[3] + 8)
+    dh, ww = reg[3] - reg[1] - 16, sc["wb"][2] - sc["wb"][0]
+    ph = lambda a: pix.scram_phase(pix.scram_frame(_img(a), B0, reg), dh, ww)
+    want = [("W0", sc["w0"], "burst"), ("band", _sc_collapse(sc), "collapse"), ("dot", _sc_dot(sc), "dot"),
+            ("afterglow", _sc_dot(sc, core=False), "afterglow"), ("B0", sc["b0"], "gone")]
+    out, ok = [], True
+    for name, a, w in want:
+        got = ph(a)
+        ok = ok and got == w
+        out.append((name, got, "ok" if got == w else f"WRONG, want {w}"))
+    got = ph(_sc_fault(sc, _sc_dot(sc), "dark-box", keep_band=6))
+    ok = ok and got not in ("dot", "afterglow")
+    out.append(("dark box at the dot", got, "caught" if got not in ("dot", "afterglow") else "MISSED"))
+    for name, a, want_ok in (("judge_dot: the dot", _sc_dot(sc), True), ("judge_dot: the dot 20 px off", _sc_dot(sc, at=(sc["centre"][0] + 20, sc["centre"][1])), False),
+                             ("judge_dot: opaque corners with it", _sc_fault(sc, _sc_dot(sc), "opaque-corners"), False),
+                             ("judge_dot: a border ring left", _sc_fault(sc, _sc_dot(sc), "ring-left"), False)):
+        g, d = pix.judge_dot(pix.scram_frame(_img(a), B0, reg), sc["centre"])
+        ok = ok and g == want_ok
+        out.append((name, "ok" if g == want_ok else "WRONG", d["why"]))
+    left = sc["b0"].copy()
+    cx, cy = sc["centre"]
+    left[int(cy) - 1:int(cy) + 2, int(cx) - 1:int(cx) + 1] = (3, 3, 3)
+    got = ph(left)
+    ok = ok and got != "gone"
+    out.append(("a dark dot left", got, "caught" if got != "gone" else "MISSED"))
+    c0 = pix.warm_centre(pix.scram_frame(_img(_sc_dot(sc)), B0, reg))
+    c1 = pix.warm_centre(pix.scram_frame(_img(_sc_dot(sc, at=(cx + 20, cy))), B0, reg))
+    good = c0 and abs(c0[0] - cx) <= 1 and abs(c0[1] - cy) <= 1 and c1 and abs(c1[0] - cx) > 15
+    ok = ok and bool(good)
+    out.append(("warm_centre", c0, c1, "ok" if good else "WRONG"))
+    return ok, f"{out}", None
+
+
+def case_scram_backdrop():
+    """backdrop_px: the band with red and teal fringes and the warm glow has
+    no magenta and no dark px; a 0.92 magenta backdrop and a 0.92 dark box
+    round the band are found."""
+    sc = _scram_scene()
+    B0 = _img(sc["b0"])
+    a = _sc_collapse(sc)
+    cy = int(sc["centre"][1])
+    a[cy - 3:cy + 4, 190:194] = (255, 71, 77)
+    a[cy - 3:cy + 4, 622:626] = (79, 217, 196)
+    reg = (150, 150, 700, 560)
+    r = pix.backdrop_px(_img(a), B0, reg)
+    out, ok = [("right", r["magenta"], r["dark"])], r["magenta"] == 0 and r["dark"] == 0
+    for fault, key in (("magenta-box", "magenta"), ("dark-box", "dark")):
+        q = pix.backdrop_px(_img(_sc_fault(sc, a, fault, keep_band=6)), B0, reg)
+        ok = ok and q[key] > 1000
+        out.append((fault, "caught" if q[key] > 1000 else "MISSED", q["magenta"], q["dark"]))
+    return ok, f"{out}", None
+
+
+def case_scram_plate():
+    """plate_of: the caption plate centred on the window in a calm burst
+    passes; one off centre, a bar wider than the window, and a plate over
+    opaque corners fail."""
+    sc = _scram_scene()
+    W0 = _img(sc["w0"])
+    reg = (150, 150, 700, 560)
+    cx, cy = sc["centre"]
+
+    def with_plate(a, x0, y0, x1, y1):
+        a = a.copy()
+        a[y0:y1, x0:x1] = a[y0:y1, x0:x1] * 0.1 + 0.9 * np.array((204, 59, 61), float)
+        a[y0 + 10:y1 - 10, x0 + 20:x1 - 20:7] = (250, 250, 247)  # the word
+        return a
+
+    w, h = 160, 50
+    right = with_plate(sc["w0"], int(cx - w / 2), int(cy - h / 2), int(cx + w / 2), int(cy + h / 2))
+    p = pix.plate_of(_img(right), W0, reg, sc["wb"])
+    out, ok = [("right", pix.plate_ok(p), p)], pix.plate_ok(p)
+    for name, a in (("off centre", with_plate(sc["w0"], int(cx - w / 2) + 40, int(cy - h / 2), int(cx + w / 2) + 40, int(cy + h / 2))),
+                    ("a bar wider than the window", with_plate(sc["w0"], 160, int(cy - h / 2), 650, int(cy + h / 2))),
+                    ("over opaque corners", _sc_fault(sc, right, "opaque-corners"))):
+        q = pix.plate_of(_img(a), W0, reg, sc["wb"])
+        caught = not pix.plate_ok(q)
+        ok = ok and caught
+        out.append((name, "caught" if caught else "MISSED", q))
+    return ok, f"{out}", _img(right)
+
+
 CASES = (("outline", case_outline), ("borders-exact", case_borders), ("shadow-of-shape", case_shadow), ("shadow-colour", case_shadow_colour), ("shadow-vs-hyprland", case_shadow_vs_hyprland),
-         ("round-corners", case_round_corners), ("sdf", case_sdf))
+         ("round-corners", case_round_corners), ("sdf", case_sdf), ("scram-warm", case_scram_warm), ("scram-burst", case_scram_burst),
+         ("scram-collapse", case_scram_collapse), ("scram-phases", case_scram_phases), ("scram-backdrop", case_scram_backdrop), ("scram-plate", case_scram_plate))
 
 
 def run(save_dir=None):

@@ -23,7 +23,7 @@
 #                 results.json in $out has them all.
 # sections        which sections run: "all" or a comma list (selftest, load,
 #                 outlines, redraw, frac, curves, polyround, shadow, pass,
-#                 life, darkroom, show, fadelife, hostile).
+#                 life, darkroom, show, scram, fadelife, hostile).
 # nonce           any string: a different one makes Nix run the suite again
 #                 on an unchanged tree.
 {
@@ -86,6 +86,7 @@ let
     hl.window_rule({ match = { title = "^(Region)$" }, float = true })
     hl.window_rule({ match = { title = "^(Glass [AB])$" }, float = true })
     crit.shaped_rule({ title = "^(Glass [AB])$" }, "rect")
+    hl.window_rule({ match = { class = "^(scram.*)$" }, float = true })
   '';
   rigConfig = pkgs.writeText "rig.lua" (rigBase + rigPlugin);
   # the same Hyprland without the plugin: what Hyprland does by itself
@@ -233,6 +234,7 @@ let
     "shapes-test.py"
     "fadelife.py"
     "hostile.py"
+    "scram.py"
     "main.py"
   ];
 
