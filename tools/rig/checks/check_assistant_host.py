@@ -898,6 +898,20 @@ def asks(rig):
     return rig.probe("Notifs.list.filter(e => /asks leave$/.test(e.summary)).length")
 
 
+def posted(rig, count, want):
+    """count(rig) once `want` notifications are in the shell's list, and a
+    moment more, so that one too many would be seen as well. The notice
+    is set as notify-send starts, and the notification reaches the list a
+    little later (a process of its own, then D-Bus): read at once, the
+    count could still be one short."""
+    try:
+        rig.wait_for(lambda: count(rig) >= want, 5, what="%d notifications in the shell's list" % want)
+    except rigmod.RigError:
+        pass
+    time.sleep(0.5)
+    return count(rig)
+
+
 @contextlib.contextmanager
 def scene(rig):
     """A check's frame: nothing said and no job before, and after it no
@@ -960,7 +974,8 @@ def killed_mid_turn(rig, sig):
         # the reply came with nobody looking: new, and said so once
         rig.wait_for(lambda: state(rig, "chat")["notice"] == "reply", 5, what="the notification")
         s = state(rig, "chat")
-        assert s["unseen"] and s["job"] is None and replies(rig) == 1, (s, replies(rig))
+        n = posted(rig, replies, 1)
+        assert s["unseen"] and s["job"] is None and n == 1, (s, n)
         # kept: a shell that starts now has it all, and no job to look for
         rig.wait_for(lambda: len(rig.read_state("assistant.json")["chat"]["log"]) == len(before) + 42, 5, what="the conversation kept")
         rig.wait_for(lambda: carried(rig, "chat") == {"job": None, "unseen": True}, 5, what="no job kept, and the reply unread: %s" % carried(rig, "chat"))
@@ -1035,7 +1050,8 @@ def check_leave_asked_outlives_the_shell(rig):
         # the notification the shell before this one posted went with it:
         # one of this shell's own
         rig.wait_for(lambda: state(rig, "code")["notice"] == "ask", 5, what="the notification of leave still asked")
-        assert asks(rig) == 1 and answers() == [], (asks(rig), answers())
+        n = posted(rig, asks, 1)
+        assert n == 1 and answers() == [], (n, answers())
         rig.probe("Assistant.code.respond(true)")
         rig.wait_for(lambda: answers() == ["allow"], 10, what="the leave at claude")
         # given: a shell that comes back now does not ask
@@ -1108,7 +1124,7 @@ def check_reply_finished_while_the_shell_was_down(rig):
         assert s["unseen"] and not s["busy"] and s["job"] is None, s
         assert rig.probe("[Assistant.unseen, Assistant.wanted]") == [True, "chat"]
         rig.wait_for(lambda: state(rig, "chat")["notice"] == "reply", 5, what="the notification")
-        assert replies(rig) == 1
+        assert posted(rig, replies, 1) == 1
         rig.wait_for(lambda: rigmod.start_time(job["claude"]) is None, 10, what="claude let go")
 
         # (the rig's plain fake claude leaves by itself ten seconds after
@@ -1141,7 +1157,7 @@ def check_agents_in_the_background_outlive_the_shell(rig):
         send(rig, "code", "agents 12 go")
         rig.wait_for(lambda: state(rig, "code")["lingering"], 10, what="the reply, and the agent still at work")
         rig.wait_for(lambda: state(rig, "code")["notice"] == "reply", 5, what="the notification")
-        assert replies(rig) == 1
+        assert posted(rig, replies, 1) == 1
         # looked at, as the plate does
         rig.probe("Assistant.code.unseen = false")
         rig.wait_for(lambda: state(rig, "code")["notice"] == "", 5, what="the notification taken back")
@@ -1160,7 +1176,8 @@ def check_agents_in_the_background_outlive_the_shell(rig):
         s = state(rig, "code")
         assert s["agents"] == ["done"] and s["unseen"], s
         rig.wait_for(lambda: state(rig, "code")["notice"] == "reply", 5, what="the report's notification")
-        assert replies(rig) == before + 1, (before, replies(rig))
+        n = posted(rig, replies, before + 1)
+        assert n == before + 1, (before, n)
 
 
 def check_stop_ends_the_job(rig):
@@ -1280,7 +1297,8 @@ def check_what_is_pending_is_notified_again(rig):
         rig.wait_probe("Assistant.loaded && !Assistant.code.proc.attaching && !Assistant.code.replaying && Assistant.code.lingering", True, 20)
         assert state(rig, "code")["unseen"], state(rig, "code")
         rig.wait_for(lambda: state(rig, "code")["notice"] == "reply", 5, what="the unread reply notified by the new shell")
-        assert replies(rig) == 1, replies(rig)
+        n = posted(rig, replies, 1)
+        assert n == 1, n
         rig.probe("Assistant.code.stop()")
         rig.wait_for(lambda: not strays(rig) and not job_files(rig), 10, what="the job stopped")
 
@@ -1293,7 +1311,8 @@ def check_what_is_pending_is_notified_again(rig):
         rig.wait_for(lambda: [pid for pid, cmd in strays(rig) if "assistant-host.py attach " in cmd], 10, what="another relay")
         rig.wait_probe("!Assistant.code.replaying && Assistant.code.ask?.id === 'r1'", True, 10)
         rig.wait_for(lambda: state(rig, "code")["notice"] == "ask", 5, what="leave still asked notified again")
-        assert asks(rig) == 1, asks(rig)
+        n = posted(rig, asks, 1)
+        assert n == 1, n
         rig.probe("Assistant.code.respond(true)")
         rig.wait_for(lambda: not state(rig, "code")["busy"], 20, what="the turn's end")
         assert rows(rig, "code")[-2:] == [["you", "ask slow for leave"], ["claude", "Ran it: hi"]], rows(rig, "code")
@@ -1312,7 +1331,8 @@ def check_unread_reply_is_unread_after_a_restart(rig):
         rig.wait_probe("Assistant.loaded", True, 20)
         assert state(rig, "chat")["unseen"] and rig.probe("[Assistant.unseen, Assistant.wanted]") == [True, "chat"], state(rig, "chat")
         rig.wait_for(lambda: state(rig, "chat")["notice"] == "reply", 5, what="the unread reply notified by the new shell")
-        assert replies(rig) == 1, replies(rig)
+        n = posted(rig, replies, 1)
+        assert n == 1, n
         # looked at, as the plate does
         rig.probe("Assistant.chat.unseen = false")
         rig.wait_for(lambda: carried(rig, "chat").get("unseen") is False, 5, what="that kept")
