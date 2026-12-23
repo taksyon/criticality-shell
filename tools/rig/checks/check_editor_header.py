@@ -36,7 +36,8 @@ def _open(rig):
 
 
 def _menu_shown(rig, i):
-    return rig.probe("!!%s.menuAt(%d)?.visible" % (BAR, i))
+    # (the bar is unloaded once it has gone in, and its menus with it)
+    return rig.probe("!!%s?.menuAt(%d)?.visible" % (BAR, i))
 
 
 def check_menu_key_slides_the_bar_out(rig):
