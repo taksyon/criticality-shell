@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 import qs.config
 import qs.services
 import qs.components
+import Criticality
 
 // FUEL MAP: the workspaces zoomed out to a line of cards on the screen it
 // was opened on, as the bar's fuel cells are a line of them. Each card is
@@ -108,9 +109,10 @@ PanelWindow {
 
     // the line at that card: 0 the screen itself, 1 zoomed out to the line
     property real zoom: 0
-    // the screen's picture is on the card you were on: the wallpaper can
-    // go behind the cards without a flash of it over the real windows
+    // every window on the card you were on has its picture in
     property bool homeSeen: false
+    // when it came, for the log (how long the pictures take)
+    readonly property real cameAt: Date.now()
     // the fingers' height, which the zoom follows a frame behind
     property real fingerZoom: 0
     // on the way out: the line glides to `target` (`pos`) as it zooms in
@@ -565,18 +567,18 @@ PanelWindow {
     }
 
     // The work area behind the cards: the wallpaper alone, solid from the
-    // moment the screen's picture is on the card you were on (it hides
-    // the real windows from then on) to the last frame, so the cards are
-    // laid out on a bare desktop and no window shows round the card it
-    // zooms into. Lightly dimmed as it zooms out. Gone with the map, at
-    // once; faded only with the map itself (a workspace on another screen).
+    // first step of the zoom (before it, nothing has moved and the real
+    // screen is what it shows) to the last frame, so the cards are laid
+    // out on a bare desktop and no window shows round the card it zooms
+    // into. Lightly dimmed as it zooms out. Gone with the map, at once;
+    // faded only with the map itself (a workspace on another screen).
     Item {
         x: root.res[0]
         y: root.res[1]
         width: root.workW
         height: root.workH
         clip: true
-        visible: root.homeSeen || root.zoom >= 0.5
+        visible: root.homeSeen || root.zoom > 0.02
         opacity: root.fade
 
         Rectangle {
@@ -768,29 +770,37 @@ PanelWindow {
                     Rectangle {
                         id: face
 
-                        readonly property bool still: homeShot.item?.hasContent ?? false
-                        onStillChanged: if (still && slot.current)
-                            root.homeSeen = true
+                        // the card you were on, every window's picture in
+                        readonly property bool still: slot.current && Array.from({
+                            length: winRows.count
+                        }, (_, i) => winRows.itemAt(i)).every(w => !!w?.hasShot)
+                        onStillChanged: if (still && !root.homeSeen) {
+                            root.homeSeen = true;
+                            Logger.info("fuelmap", `the windows' pictures in after ${Date.now() - root.cameAt} ms`);
+                        }
 
                         anchors.fill: parent
-                        // out of the screen and back into it (the card you
-                        // were on is the screen's own picture, whole at once).
-                        // The card it zooms into on the way out stays solid
-                        // all the way to the screen, where the workspace is
-                        // the same picture: faded as it came, it showed the
-                        // real windows through it at another size, a smear.
-                        opacity: still || (root.leaving && slot.index === root.target) ? 1 : Math.min(1, root.zoom * 2)
+                        // out of the screen and back into it. The card you
+                        // were on is solid from the first step out (the
+                        // wallpaper and its windows' own pictures, a tinted
+                        // box for one whose picture isn't in yet), as the
+                        // wallpaper behind is. The card it zooms into on the
+                        // way out stays solid all the way to the screen,
+                        // where the workspace is the same picture: faded as
+                        // it came, it showed the real windows through it at
+                        // another size, a smear.
+                        opacity: still || (slot.current && root.zoom > 0.02) || (root.leaving && slot.index === root.target) ? 1 : Math.min(1, root.zoom * 2)
                         color: slot.wins.length === 0 ? "transparent" : Colours.surface0
                         clip: true
 
-                        // the other cards: the wallpaper under their
-                        // windows, laid as the screen lays it, so the card
-                        // it zooms into comes up as that workspace will
-                        // look and not as a dark card. A plain colour for
-                        // the live core; decoded once at the screen's size
-                        // and shared by every card.
+                        // the wallpaper under the windows, laid as the screen
+                        // lays it, so a card is its workspace as it looks
+                        // (and a see-through window shows the wallpaper, not
+                        // the windows behind it). A plain colour for the live
+                        // core; decoded once at the screen's size and shared
+                        // by every card (services/FuelMap holds it ready).
                         Loader {
-                            active: !slot.current && (slot.wins.length > 0 || (root.leaving && slot.index === root.target))
+                            active: slot.current || slot.wins.length > 0 || (root.leaving && slot.index === root.target)
                             x: -root.res[0] * face.width / root.workW
                             y: -root.res[1] * face.height / root.workH
                             width: face.width * root.width / root.workW
@@ -811,26 +821,9 @@ PanelWindow {
                                 }
                             }
                         }
-                        // the card you were on: the screen as it was when
-                        // the map came, under its windows, so it is the
-                        // screen at every step out of it
-                        Loader {
-                            id: homeShot
-
-                            active: slot.current
-                            x: -root.res[0] * face.width / root.workW
-                            y: -root.res[1] * face.height / root.workH
-                            width: face.width * root.width / root.workW
-                            height: face.height * root.height / root.workH
-
-                            sourceComponent: ScreencopyView {
-                                captureSource: root.screen
-                                live: false
-                                paintCursor: false
-                            }
-                        }
-
                         Repeater {
+                            id: winRows
+
                             model: slot.fullOne ? [slot.fullOne] : slot.wins
 
                             Item {
@@ -851,7 +844,7 @@ PanelWindow {
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    visible: !face.still || !win.hasShot
+                                    visible: !win.hasShot
                                     color: Qt.tint(Colours.surface0, Colours.alpha(win.tone, 0.12))
                                 }
 

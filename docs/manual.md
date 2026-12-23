@@ -3541,8 +3541,11 @@ another screen fades the map out instead of zooming into a card that
 isn't on this one. The cards lie on the bare wallpaper, lightly dimmed,
 not on your windows: it goes behind them as the map comes (held ready
 while the fuel map is on, so a large picture shows at once) and stays
-to its last frame. The card it zooms into comes up solid, its windows
-whole on the wallpaper, until it is the screen. The map follows windows opening, closing and moving
+to its last frame. Every card, the one you were on too, is the
+wallpaper with each window's own picture on it (a see-through terminal
+shows the wallpaper through it; a window whose picture isn't in yet is
+a tinted box with its icon). The card it zooms into comes up solid, its
+windows whole on the wallpaper, until it is the screen. The map follows windows opening, closing and moving
 while it's up.
 
 The swipe comes from Hyprland, which writes it to
