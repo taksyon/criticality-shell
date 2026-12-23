@@ -512,8 +512,18 @@ def sec_scram():
             rec(f"10.{tag}.exception", False, f"{e!r}")
             ensure_up(f"10.{tag}")
     try:
-        rec("10.close-blur.config", cfg(SC_BLUR_ON) == "ok", "blur on")
+        ce = cfg(SC_BLUR_ON)
+        bo = {k: opt(f"decoration:blur:{k}") for k in ("enabled", "size", "passes", "new_optimizations", "xray", "ignore_opacity")}
+        rec("10.close-blur.config", ce == "ok", f"blur on: {ce}; {bo}")
         sc_close_case("close-blur", "close", "-o colors-dark.alpha=0.5")
+        # the case means something only if the window is blurred in W0:
+        # it must differ from the same window unblurred (close-translucent's)
+        wb, wt = OUT / f"{fname('10-close-blur-W0')}.png", OUT / f"{fname('10-close-translucent-W0')}.png"
+        if wb.exists() and wt.exists():
+            r = pix.same_as(Image.open(wb).convert("RGB"), Image.open(wt).convert("RGB"), (0, 0, 10000, 10000))
+            rec("10.close-blur.blurred", r["n"] > 500, f"{r['n']} px of W0 differ from the unblurred W0 (close-translucent's), in {r['box']} {r['examples'][:3]}")
+        else:
+            rec("10.close-blur.blurred", "NOT TESTED", "no W0 of close-blur or close-translucent")
     except Exception as e:
         print(tb())
         rec("10.close-blur.exception", False, f"{e!r}")
