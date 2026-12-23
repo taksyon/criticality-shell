@@ -1243,6 +1243,7 @@ Item {
             spacing: Tokens.t(6)
 
             SetButton {
+                objectName: "cardSave"
                 width: parent.width
                 text: "SAVE"
                 glyph: "check"
@@ -1250,6 +1251,7 @@ Item {
                 onClicked: win.endOrder(true)
             }
             SetButton {
+                objectName: "cardCancel"
                 width: parent.width
                 text: "CANCEL"
                 glyph: "close"

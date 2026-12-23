@@ -3,6 +3,7 @@
 orders with a description that can be changed and scrapped while they
 hang, the launcher's search of them, and the day's notes in the calendar."""
 
+import json
 import time
 
 from rig import RigError
@@ -171,6 +172,39 @@ def check_order_edit(rig):
         _shut(rig)
 
 
+def check_order_keys_take_their_whole_face(rig):
+    """An open card's SAVE and CANCEL take a click anywhere on them, not
+    only in the middle: the card's other keys, put out of sight while it is
+    open, lay over them and took the rest."""
+    _fresh(rig, [{"title": "Replace the fan"}])
+    mark = rig.mark()
+    try:
+        win = _open(rig)
+        # CANCEL near its foot
+        rig.click(*_at(rig, win, "cardEdit"))
+        rig.wait_probe(PANE + ".changing", "o0")
+        rig.settle(0.3)
+        rig.type("zzz")
+        x, y = _at(rig, win, "cardCancel")
+        rig.click(x - 20, y + 8)
+        rig.wait_probe(PANE + ".changing", "", 3)
+        assert _orders(rig)[0]["title"] == "Replace the fan", _orders(rig)
+        # SAVE near its top
+        rig.click(*_at(rig, win, "cardEdit"))
+        rig.wait_probe(PANE + ".changing", "o0")
+        rig.settle(0.3)
+        rig.key("ctrl+a")
+        rig.type("Replace both fans")
+        rig.wait_probe(PANE + ".draftTitle", "Replace both fans")
+        x, y = _at(rig, win, "cardSave")
+        rig.click(x + 20, y - 8)
+        rig.wait_probe(PANE + ".changing", "", 3)
+        assert _orders(rig)[0]["title"] == "Replace both fans", _orders(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 def check_order_hung_with_description(rig):
     """The description box under the title box: Tab goes to it, Enter is a
     new line there, Ctrl+Enter hangs the order with both; with no title
@@ -326,6 +360,47 @@ def check_launcher_search(rig):
         rig.settle(0.5)
         assert len(_orders(rig)) == 3, _orders(rig)
         assert rig.probe("ShiftLog.windowOpen") is False
+    finally:
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _shut(rig)
+
+
+def check_order_description_flag(rig):
+    """`--desc` or `-d` in `:wo` and the IPC call: what follows is the
+    description, what comes before the title, less the priority flag."""
+    cases = [
+        ("--urgent fan rattles -d only under load", ["fan rattles", "urgent", "only under load"]),
+        ("fan rattles --priority --desc only under load", ["fan rattles", "high", "only under load"]),
+        ("fan rattles -d only under load --low", ["fan rattles", "low", "only under load"]),
+        ("!fan rattles -D", ["fan rattles", "high", ""]),
+        ("set -dx in the script", ["set -dx in the script", "normal", ""]),
+        ("-d no title", ["", "normal", "no title"]),
+    ]
+    for text, want in cases:
+        got = rig.probe("(o => [o.title, o.priority, o.description])(ShiftLog.parseOrder(%s))" % json.dumps(text))
+        assert got == want, (text, got)
+    _fresh(rig, [])
+    mark = rig.mark()
+    try:
+        assert "hung" in rig.ipc("shiftlog", "wo", "oil the door -d the top hinge squeaks --urgent")
+        rig.wait_for(lambda: len(_orders(rig)) == 1, what="the order from the IPC call")
+        o = _orders(rig)[0]
+        assert (o["title"], o["priority"], o["description"]) == ("oil the door", "urgent", "the top hinge squeaks"), o
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        rig.click(*LAUNCHER_LINE)
+        rig.type(":wo --urgent fan rattles -d only under load")
+        rig.settle(0.4)
+        row = rig.probe("ShellState.launcherOpen") and rig.spot("text", "Hang this work order: URGENT · only under load")
+        rig.key("Return")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        rig.wait_for(lambda: len(_orders(rig)) == 2, what="the order from the launcher")
+        o = _orders(rig)[0]
+        assert (o["title"], o["priority"], o["description"]) == ("fan rattles", "urgent", "only under load"), o
+        assert row is not None, "the launcher's row didn't show the description"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("launcher", "close")
         rig.wait_probe("ShellState.launcherOpen", False)

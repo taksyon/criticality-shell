@@ -1867,7 +1867,10 @@ ringing.
   fan` (`--low`, `--routine`, `--priority`, `--urgent`; a leading `!` is
   priority too, `!!` urgent). From a terminal put the word last
   (`shiftlog wo "replace the fan --urgent"`): the command line takes a
-  leading `--urgent` for an option of its own. `orders` lists the open
+  leading `--urgent` for an option of its own. What follows `--desc` (or
+  `-d`) is the order's description, and the words before it its title:
+  `:wo --urgent fan rattles -d only under load` (the priority may then be
+  the title's last word, or the description's). `orders` lists the open
   ones with their ids, and `clear` clears the tag of the one you name, by
   its id, its title, or words that only one open title holds.
 

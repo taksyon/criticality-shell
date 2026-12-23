@@ -47,7 +47,9 @@ import qs.config
 //                                              its first too, after a `--`:
 //                                              the command line takes a
 //                                              leading one for its own); a
-//                                              leading ! is priority, !! urgent
+//                                              leading ! is priority, !! urgent;
+//                                              what follows --desc (or -d) is
+//                                              its description
 //   crit-shell ipc call shiftlog orders        the open orders, a line each:
 //                                              id, priority, title
 //   crit-shell ipc call shiftlog clear <which> clear an open order's tag:
@@ -192,7 +194,10 @@ Singleton {
     // --routine, --priority, --urgent; --normal and --high, the keys in the
     // file, too), "!fix the fan" a priority one, "!!fix the fan" urgent.
     // With none of them it is routine. Only a whole first or last word
-    // counts, so a title may hold "--low" further in.
+    // counts, so a title may hold "--low" further in. A --desc (or -d)
+    // word puts what follows it in the description: "--urgent fan rattles
+    // -d only under load"; the flag may then be the title's last word, or
+    // the description's.
     readonly property var priorityFlags: ({
             "--low": "low",
             "--routine": "normal",
@@ -203,15 +208,25 @@ Singleton {
         })
     function parseOrder(text: string): var {
         let t = (text ?? "").trim();
+        let d = "";
+        const desc = /(?:^|\s)(?:--desc|-d)(?:\s+|$)/i.exec(t);
+        if (desc) {
+            d = t.slice(desc.index + desc[0].length).trim();
+            t = t.slice(0, desc.index).trim();
+        }
         let p = "";
         const first = /^(--[a-z]+)(?:\s+|$)/i.exec(t);
         const last = /(?:^|\s+)(--[a-z]+)$/i.exec(t);
+        const dlast = /(?:^|\s+)(--[a-z]+)$/i.exec(d);
         if (first && priorityFlags[first[1].toLowerCase()]) {
             p = priorityFlags[first[1].toLowerCase()];
             t = t.slice(first[0].length);
         } else if (last && priorityFlags[last[1].toLowerCase()]) {
             p = priorityFlags[last[1].toLowerCase()];
             t = t.slice(0, t.length - last[0].length);
+        } else if (dlast && priorityFlags[dlast[1].toLowerCase()]) {
+            p = priorityFlags[dlast[1].toLowerCase()];
+            d = d.slice(0, d.length - dlast[0].length).trim();
         }
         const bangs = /^!+/.exec(t);
         if (bangs) {
@@ -221,10 +236,12 @@ Singleton {
         }
         return {
             title: t.trim(),
-            priority: p || "normal"
+            priority: p || "normal",
+            description: d
         };
     }
-    // `priority` "" reads it from the title, as above
+    // `priority` "" reads it from the title, as above, and a --desc there
+    // too when no description is given
     function addOrder(title: string, priority: string, description = ""): bool {
         let t = (title ?? "").trim();
         let p = priority;
@@ -232,6 +249,8 @@ Singleton {
             const parsed = parseOrder(t);
             t = parsed.title;
             p = parsed.priority;
+            if (String(description ?? "").trim() === "")
+                description = parsed.description;
         }
         if (t === "")
             return false;

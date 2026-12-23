@@ -30,6 +30,7 @@ import qs.components
 //                         alone opens the log
 //   :wo <text>            hang a work order: routine, or `:wo --urgent
 //                         <text>` (--low, --routine, --priority, --urgent);
+//                         what follows --desc (or -d) is its description;
 //                         `:wo --search <words>` (or -s) lists the open
 //                         orders that hold them, Enter shows the card
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
@@ -89,7 +90,7 @@ Item {
         {
             name: "wo",
             icon: "label",
-            detail: "Work order: hang a tag-out card (--low, --priority, --urgent), or --search the open ones"
+            detail: "Work order: hang a tag-out card (--low, --priority, --urgent; -d a description), or --search the open ones"
         }
     ].concat(ShellApps.commands.map(a => ({
                 name: a.command,
@@ -223,7 +224,7 @@ Item {
             return order.title ? [{
                     name: "wo " + order.title,
                     icon: "label",
-                    detail: "Hang this work order: " + (ShiftLog.priorities.find(p => p.key === order.priority)?.name ?? "ROUTINE")
+                    detail: "Hang this work order: " + (ShiftLog.priorities.find(p => p.key === order.priority)?.name ?? "ROUTINE") + (order.description ? " · " + order.description : "")
                 }] : [];
         }
         // (an app's only while its part of the shell is on)
