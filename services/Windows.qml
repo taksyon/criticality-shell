@@ -32,8 +32,8 @@ Singleton {
         return keepers.instances.find(k => k.app.key === key) ?? null;
     }
     // ask for an app's window: ShellApp.summon
-    function summon(key: string, toggle: bool): void {
-        ShellApps.find(key)?.summon(toggle);
+    function summon(key: string, toggle: bool, over = false): void {
+        ShellApps.find(key)?.summon(toggle, over);
     }
 
     // the size a window at `place` would float at: [w, h], or null (a

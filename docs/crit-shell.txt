@@ -479,6 +479,7 @@ WINDOWS
     displays, network, Bluetooth, the plant room) follow you. "open" on
     a window that is open on another workspace brings it to yours and
     gives it the keyboard; on yours already, it gives it the keyboard.
+    Either way it is raised over the other floating windows.
     "toggle" brings it the first time and closes it only once it is in
     front of you. "close" always closes. Off Hyprland "open" on an open
     window does nothing and "toggle" closes it.

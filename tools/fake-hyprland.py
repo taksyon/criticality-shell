@@ -20,14 +20,18 @@ Drive it from another shell:
     ./fake-hyprland.py ctl title "new title"
     ./fake-hyprland.py ctl fullscreen 1    (0: none; 1 ADDRESS: that window alone)
     ./fake-hyprland.py ctl submap MODE     (reset: no submap)
-    ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID
-                                           (a window more; prints its address)
+    ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID [tiled]
+                                           (a window more, on top; prints its
+                                           address)
     ./fake-hyprland.py ctl where ADDRESS   (prints the window's workspace)
     ./fake-hyprland.py ctl place ADDRESS X Y [W H]
                                            (a floating window dragged there)
     ./fake-hyprland.py ctl float ADDRESS on | off | toggle
     ./fake-hyprland.py ctl pin ADDRESS on | off | toggle
-    ./fake-hyprland.py ctl focus ADDRESS   (the window clicked)
+    ./fake-hyprland.py ctl focus ADDRESS   (the window clicked: raised too)
+    ./fake-hyprland.py ctl stack           (the windows on view as Hyprland
+                                           draws them, the front one last,
+                                           as JSON)
     ./fake-hyprland.py ctl rule            (the shell's coming-back rule and
                                            every eval that named it, as JSON)
     ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
@@ -45,8 +49,19 @@ floats (`window.move` with `x` and `y`, `window.resize`, or
 (`window.float` with an `action`, or `setfloating` / `settiled` /
 `togglefloating`), pinned (`window.pin`, or `pin`) and given the keyboard
 (`hl.dsp.focus({ window = ... })`, or `focuswindow`: its workspace comes to
-the front). A window added over ctl floats; `clients` gives each its place,
-size, floating and pin.
+the front) and raised (`window.alter_zorder` with a `mode`, or `alterzorder
+top|bottom`; `window.bring_to_top()` and `bringactivetotop` raise the
+focused one). A window added over ctl floats (unless `tiled`); `clients`
+gives each its place, size, floating and pin.
+
+The z order is Hyprland 0.57's: one list of windows, a new one on top of
+it, and raised by `alter_zorder`, by being floated and by a click (`ctl
+focus`), never by a focus dispatch (Hyprland's Actions::focus gives the
+keyboard and leaves the order). `ctl stack` draws it as Hyprland's
+renderer does (IHyprRenderer::renderWorkspaceWindows): the workspace in
+front, the tiled windows first (the focused one last of them), then the
+floating ones in z order; then the special workspace open over it, the
+same way; pinned windows last.
 
 `hyprctl eval` is refused ("unknown request") but for the one rule the
 shell makes over it to put a window back as it maps, after a restart
@@ -117,6 +132,8 @@ class Desktop:
             (-97, "foot", "btop", False),
         ]
         self.focus_addr = 1
+        # the z order, bottom first: places in clients (1-based)
+        self.stack = list(range(1, len(self.clients) + 1))
         # pids of windows added over ctl, by their place in clients (1-based)
         self.pids = {}
         # where each window is, by the same: see place()
@@ -283,6 +300,30 @@ def switched(now, action):
     return True if action in ("enable", "on") else False if action in ("disable", "off") else not now
 
 
+def raise_window(i, top=True):
+    """Window i to the top (or the bottom) of the z order."""
+    if i in D.stack:
+        D.stack.remove(i)
+        if top:
+            D.stack.append(i)
+        else:
+            D.stack.insert(0, i)
+
+
+def drawn():
+    """The windows on view, in the order Hyprland draws them: the front one last."""
+    def on(wid):
+        ws = [i for i in D.stack if D.clients[i - 1][0] == wid and not D.place(i)["pinned"]]
+        tiled = [i for i in ws if not D.place(i)["floating"]]
+        # (the focused tile is drawn last of the tiles)
+        tiled.sort(key=lambda i: i == D.focus_addr)
+        return tiled + [i for i in ws if D.place(i)["floating"]]
+    out = on(D.active)
+    if D.special:
+        out += on(D.special_id(D.special))
+    return out + [i for i in D.stack if D.place(i)["pinned"]]
+
+
 def float_window(address, action):
     i = window_index(address)
     if not i:
@@ -292,6 +333,9 @@ def float_window(address, action):
     if floating == at["floating"]:
         return
     at["floating"] = floating
+    # (Hyprland raises a window it floats)
+    if floating:
+        raise_window(i)
     emit(f"changefloatingmode>>{address[2:]},{int(floating)}")
     # (a window among the tiles is not pinned)
     if not floating and at["pinned"]:
@@ -365,7 +409,7 @@ def dispatch(arg):
     import re
     # what is done to a window named by address, in the Lua form: every
     # step in order (a function may move it, place it and go on to focus it)
-    steps = re.findall(r'hl\.dsp\.(?:window\.)?(move|resize|float|pin|focus)\(\{(.*?)\}\)', arg)
+    steps = re.findall(r'hl\.dsp\.(?:window\.)?(move|resize|float|pin|focus|alter_zorder|bring_to_top)\((?:\{(.*?)\})?\)', arg)
     if steps:
         def field(body, key):
             m = re.search(r'\b' + key + r'\s*=\s*(?:"([^"]*)"|(-?\d+(?:\.\d+)?))', body)
@@ -375,6 +419,10 @@ def dispatch(arg):
             if what == "focus" and window is None:
                 if isinstance(field(body, "workspace"), str):
                     go_workspace(field(body, "workspace"))
+                continue
+            if what in ("alter_zorder", "bring_to_top") and window is None:
+                # (the focused window)
+                raise_window(D.focus_addr, what == "bring_to_top" or field(body, "mode") == "top")
                 continue
             if not isinstance(window, str) or not window.startswith("address:"):
                 continue
@@ -393,11 +441,20 @@ def dispatch(arg):
                 pin_window(a, field(body, "action"))
             elif what == "focus":
                 focus_window(a)
+            elif what == "alter_zorder" and field(body, "mode") in ("top", "bottom"):
+                raise_window(window_index(a), field(body, "mode") == "top")
         return
     # the same in the classic one
     m = re.match(r'movetoworkspace(?:silent)?\s+([^,]+),address:(0x[0-9a-f]+)', arg)
     if m:
         move_window(m.group(2), m.group(1))
+        return
+    m = re.match(r'alterzorder\s+(top|bottom)(?:\s*,\s*address:(0x[0-9a-f]+))?', arg)
+    if m:
+        raise_window(window_index(m.group(2)) if m.group(2) else D.focus_addr, m.group(1) == "top")
+        return
+    if arg.strip() == "bringactivetotop":
+        raise_window(D.focus_addr)
         return
     m = re.match(r'(movewindowpixel|resizewindowpixel)\s+exact\s+(-?\d+)\s+(-?\d+),address:(0x[0-9a-f]+)', arg)
     if m:
@@ -631,8 +688,11 @@ def serve_control():
             elif what == "client":
                 D.clients.append((int(args[1]), args[2], args[3], False))
                 i = len(D.clients)
+                D.stack.append(i)
                 if len(args) > 4:
                     D.pids[i] = int(args[4])
+                if len(args) > 5 and args[5] == "tiled":
+                    D.place(i)["floating"] = False
                 come_back(i, args[2], args[3])
                 emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(D.clients[i - 1][0])},{args[2]},{args[3]}")
                 c.sendall(addr(i).encode())
@@ -654,7 +714,14 @@ def serve_control():
             elif what == "pin":
                 pin_window(args[1], args[2])
             elif what == "focus":
+                # (a click raises the window too)
                 focus_window(args[1])
+                if window_index(args[1]):
+                    raise_window(window_index(args[1]))
+            elif what == "stack":
+                c.sendall(json.dumps([addr(i) for i in drawn()]).encode())
+                c.close()
+                continue
             elif what == "evaldelay":
                 D.eval_delay = float(args[1])
             elif what == "evalhold":

@@ -1170,7 +1170,10 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
 - **There is one of each, and it follows you.** Asked for while it is open
   on another workspace (or another screen), it moves to the workspace in
   front of you and takes the keyboard, rather than sending you to it.
-  Open on this workspace already, `open` gives it the keyboard. Its key,
+  Open on this workspace already, `open` gives it the keyboard. Either
+  way it comes up on top of the other floating windows (Hyprland's own
+  focus would leave it under one that opened after it). A window you
+  tiled stays among the tiles, and so under every floating window. Its key,
   its shortcut and `toggle` bring it the first time and put it away only
   once it is in front of you. This holds however it is asked for: the
   rack, the launcher, `tools run <key>`, its IPC target, a key on a
@@ -1598,7 +1601,12 @@ ringing.
   the shot to the log in hand: it shows over the cards (its banner says
   how) until a card's picture key, amber while a shot is in hand (its
   tip says ATTACH SHOT), takes it, or you type a title and hang a new
-  order with it (DISCARD drops it). The preview stays open behind the
+  order with it (DISCARD drops it). The log comes up in front of the
+  preview with the keyboard, wherever it was: shut, open on this
+  workspace, on another workspace or screen, or in a scratchpad. A log
+  you had tiled is floated for this (Hyprland draws every tile under
+  every floating window, and the preview is one); toggling it floating
+  again puts it back among the tiles. The preview stays open behind the
   log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
   attaches a picture file from a terminal and `shiftlog shots <which>`
   lists an order's pictures. On a card a click opens a picture; the mark
@@ -3980,9 +3988,10 @@ The shot is cut from the frozen copy at full resolution and held up in the
 preview: **C** copies it (wl-copy), **S** saves it to `screenshot.directory`
 as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
 **Shift+W** (the WORK ORDER key) hands it, marks and all, to the shift log to
-go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel));
-the preview stays open, its key lit while the shot as it stands is the one
-that went. Enter copies and closes, Esc closes. The preview is a window like the
+go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel)),
+which comes up in front of the preview with the keyboard (floated if you
+had tiled it); the preview stays open, its key lit while the shot as it
+stands is the one that went. Enter copies and closes, Esc closes. The preview is a window like the
 shell's others: it floats, centred, on the workspace the shot was taken on
 and stays there when you switch away; your close-window key closes it too.
 It stays up while another shot is taken, and can be in that shot: a shot for
@@ -4449,7 +4458,8 @@ What is checked of the apps' windows, and where:
 | `check_windows.check_escape_leaves_*` | Escape leaves each of the 21 windows open, shown and its flag true |
 | `check_windows.check_escape_keeps_its_own_jobs` | Escape still does its job inside a window |
 | `check_windows.check_window_*_closed_by_you` | a window closed through the compositor is closed for the shell |
-| `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows) |
+| `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows), and is raised to the top of the z order as it gets the keyboard |
+| `check_shiftlog.check_work_order_comes_over_the_preview` | the preview's WORK ORDER brings the shift log in front of the preview with the keyboard, from wherever it was (shut, under the preview, tiled, on another workspace, in a scratchpad), by the fake Hyprland's z order |
 | `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |
 | `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |
 | `check_windows.check_window_keeps_the_size_you_gave` | a resized window opens at that size, after a restart too |

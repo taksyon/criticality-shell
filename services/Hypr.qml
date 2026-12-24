@@ -346,33 +346,66 @@ Singleton {
     }
 
     // The dispatch that brings a window (`address` as Hyprland gives it)
-    // to workspace `ws` and gives it the keyboard. With a Lua config it is
-    // one Lua function, so the three steps can't arrive out of order: a
+    // to workspace `ws` and puts it in front of you. With a Lua config it
+    // is one Lua function, so the steps can't arrive out of order: a
     // silent move (a following one would close a special workspace the
-    // window leaves), a recentre when it changes monitor (`recentre`; a
-    // floating window keeps its offset from the monitor's corner, which
-    // on a smaller screen can be off it), then a focus, which on the
-    // workspace in front of you switches nothing. Without `luaSyntax`
-    // (a Hyprland from before the Lua config) it is the same three steps
-    // in the old syntax, as one `hyprctl --batch` line so they keep their
-    // order; `centerwindow` there acts on the focused window, so it comes
-    // last.
-    function bringRequest(address: string, ws: var, recentre: bool, luaSyntax: bool): string {
+    // window leaves), floated with `lift`, a recentre when it changes
+    // monitor (`recentre`; a floating window keeps its offset from the
+    // monitor's corner, which on a smaller screen can be off it), then the
+    // keyboard and the top of the z order as frontRequest gives them; the
+    // focus on the workspace in front of you switches nothing. Without
+    // `luaSyntax` (a Hyprland from before the Lua config) it is the same
+    // steps in the old syntax, as one `hyprctl --batch` line so they keep
+    // their order; `centerwindow` there acts on the focused window, so it
+    // comes last.
+    function bringRequest(address: string, ws: var, recentre: bool, luaSyntax: bool, lift: bool): string {
         const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
         const name = String(ws.name);
         const sel = name.startsWith("special:") ? name : ws.id > 0 ? String(ws.id) : "name:" + name;
         if (!luaSyntax)
-            return `dispatch movetoworkspacesilent ${sel},${a}; dispatch focuswindow ${a}` + (recentre ? "; dispatch centerwindow" : "");
+            return `dispatch movetoworkspacesilent ${sel},${a}; ` + frontSteps(a, lift, false).join("; ") + (recentre ? "; dispatch centerwindow" : "");
         const w = lua(a);
-        return `function() hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${lua(sel)}, follow = false })); `
-            + (recentre ? `hl.dispatch(hl.dsp.window.center({ window = ${w} })); ` : "")
-            + `hl.dispatch(hl.dsp.focus({ window = ${w} })) end`;
+        const steps = frontSteps(a, lift, true);
+        if (recentre)
+            steps.splice(lift ? 1 : 0, 0, `hl.dispatch(hl.dsp.window.center({ window = ${w} }))`);
+        return `function() hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${lua(sel)}, follow = false })); ${steps.join("; ")} end`;
     }
 
-    function bringWindow(t: HyprlandToplevel, ws: HyprlandWorkspace): void {
+    function bringWindow(t: HyprlandToplevel, ws: HyprlandWorkspace, lift: bool): void {
         if (!t || !ws)
             return;
-        const req = bringRequest(t.address, ws, (t.monitor?.name ?? "") !== (ws.monitor?.name ?? ""), Hyprland.usingLua);
+        const req = bringRequest(t.address, ws, (t.monitor?.name ?? "") !== (ws.monitor?.name ?? ""), Hyprland.usingLua, lift);
+        if (Hyprland.usingLua)
+            dispatch(req);
+        else
+            Quickshell.execDetached(["hyprctl", "--batch", req]);
+    }
+
+    // The dispatch that puts a window on the workspace in front of you in
+    // front of you: the keyboard, and the top of the z order. Hyprland
+    // 0.57's focus leaves the z order as it was (Actions::focus): a
+    // floating window focused under another (the darkroom's, which opened
+    // after it) takes the keys and stays out of sight. With `lift` it is
+    // floated first: Hyprland draws every tiled window under every
+    // floating one, whatever their z order, and floating a window raises
+    // it (one floating already is left as it is). One Lua function, or
+    // without `luaSyntax` one `hyprctl --batch` line.
+    function frontRequest(address: string, lift: bool, luaSyntax: bool): string {
+        const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
+        const steps = frontSteps(a, lift, luaSyntax);
+        return luaSyntax ? `function() ${steps.join("; ")} end` : steps.join("; ");
+    }
+    function frontSteps(a: string, lift: bool, luaSyntax: bool): var {
+        if (!luaSyntax)
+            return (lift ? [`dispatch setfloating ${a}`] : []).concat([`dispatch focuswindow ${a}`, `dispatch alterzorder top,${a}`]);
+        const w = lua(a);
+        return (lift ? [`hl.dispatch(hl.dsp.window.float({ window = ${w}, action = "enable" }))`] : []).concat([`hl.dispatch(hl.dsp.focus({ window = ${w} }))`, `hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = ${w} }))`]);
+    }
+
+    function frontWindow(t: HyprlandToplevel, lift: bool): void {
+        if (!t)
+            return;
+        const req = frontRequest(t.address, lift, Hyprland.usingLua);
         if (Hyprland.usingLua)
             dispatch(req);
         else

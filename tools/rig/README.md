@@ -295,7 +295,12 @@ The fake Hyprland and the stand-ins:
 - `rig.ctl("workspace", 3)`: `fake-hyprland.py ctl ...`; `rig.hyprctl(...)`.
   The fake Hyprland does not see sway's windows: a check that needs the
   shell's window in Hyprland's list adds it with `rig.ctl("client", ws,
-  class, title, pid)`. It has no ctl to close one. With a Lua config it
+  class, title, pid)` (it floats; `"tiled"` after the pid tiles it),
+  on top of the z order. It has no ctl to close one. `rig.ctl("focus",
+  address)` is a click on a window: the keyboard, and raised. `rig.ctl(
+  "stack")` is the windows on view as Hyprland draws them, the one in
+  front last: the tiles under the floating windows, these in z order,
+  a scratchpad open over the workspace after it. With a Lua config it
   takes the one window rule the shell makes over `hyprctl eval` (to put
   its window back as it maps after a restart) and applies it to a window
   added so; `rig.ctl("rule")` prints that rule as JSON, and
@@ -512,8 +517,9 @@ What still reaches the machine:
 ## What it cannot test
 
 - A real Hyprland. The fake one answers the IPC the shell uses and
-  carries out the dispatches that move, float, pin and focus a window;
-  it has no layout, no animations, no real windows (it does not see
+  carries out the dispatches that move, float, pin, focus and raise a
+  window; its z order is Hyprland 0.57's (a focus does not raise), but
+  it has one monitor, no layout, no animations, no real windows (it does not see
   sway's), no `closewindow`, and it follows `submap` only in the Lua
   form. Global shortcuts and Hyprland's own protocols are not there.
 - Touchpad and touchscreen gestures: the rig has a mouse and a keyboard.

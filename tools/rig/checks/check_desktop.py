@@ -51,6 +51,20 @@ def _focus_window(rig, address):
     return 'hl.dsp.focus({ window = "address:%s" })' % address if rig.lua else "focuswindow address:%s" % address
 
 
+def _front_steps(rig, address):
+    """The keyboard and the top of the z order (Hypr.frontRequest, no lift)."""
+    if rig.lua:
+        w = '"address:%s"' % address
+        return ["hl.dispatch(hl.dsp.focus({ window = %s }))" % w, 'hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = %s }))' % w]
+    return ["focuswindow address:%s" % address, "alterzorder top,address:%s" % address]
+
+
+def _front(rig, address):
+    """The dispatches that put a window here in front of you."""
+    steps = _front_steps(rig, address)
+    return ["function() %s end" % "; ".join(steps)] if rig.lua else steps
+
+
 def _go(rig, ws):
     """Workspace `ws` in front, and no special workspace over it."""
     rig.ctl("special", "off")
@@ -335,21 +349,38 @@ def check_summon_plan(rig):
     for is_open, toggle, at, here, want in table:
         got = rig.probe(plan % (is_open, toggle, at, here))
         assert got == want, (is_open, toggle, at, here, got, want)
-    # Lua: one function, a silent move and then a focus; a recentre
-    # between them when the monitor changes
-    lua = rig.probe("Hypr.bringRequest('abc', { name: '3', id: 3 }, false, true)")
-    assert lua == ('function() hl.dispatch(hl.dsp.window.move({ window = "address:0xabc", workspace = "3", follow = false })); '
-                   'hl.dispatch(hl.dsp.focus({ window = "address:0xabc" })) end'), lua
-    lua = rig.probe("Hypr.bringRequest('0xabc', { name: 'special:x', id: -5 }, true, true)")
-    assert lua == ('function() hl.dispatch(hl.dsp.window.move({ window = "address:0xabc", workspace = "special:x", follow = false })); '
-                   'hl.dispatch(hl.dsp.window.center({ window = "address:0xabc" })); '
-                   'hl.dispatch(hl.dsp.focus({ window = "address:0xabc" })) end'), lua
+    # Lua: one function, a silent move, then the keyboard and the top of
+    # the z order (Hyprland 0.57's focus does not raise); a recentre
+    # before them when the monitor changes
+    w = 'window = "address:0xabc"'
+    move = 'hl.dispatch(hl.dsp.window.move({ %s, workspace = "%%s", follow = false })); ' % w
+    lift = 'hl.dispatch(hl.dsp.window.float({ %s, action = "enable" })); ' % w
+    center = "hl.dispatch(hl.dsp.window.center({ %s })); " % w
+    front = 'hl.dispatch(hl.dsp.focus({ %s })); hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", %s }))' % (w, w)
+    lua = rig.probe("Hypr.bringRequest('abc', { name: '3', id: 3 }, false, true, false)")
+    assert lua == "function() " + move % "3" + front + " end", lua
+    lua = rig.probe("Hypr.bringRequest('0xabc', { name: 'special:x', id: -5 }, true, true, false)")
+    assert lua == "function() " + move % "special:x" + center + front + " end", lua
+    # lifted (the shift log over the darkroom): floated first, then recentred
+    lua = rig.probe("Hypr.bringRequest('0xabc', { name: '3', id: 3 }, true, true, true)")
+    assert lua == "function() " + move % "3" + lift + center + front + " end", lua
+    # here already: the keyboard and the top, floated first if lifted
+    lua = rig.probe("Hypr.frontRequest('abc', false, true)")
+    assert lua == "function() " + front + " end", lua
+    lua = rig.probe("Hypr.frontRequest('0xabc', true, true)")
+    assert lua == "function() " + lift + front + " end", lua
     # classic: the same steps as one batch line, the recentre last
-    old = rig.probe("Hypr.bringRequest('0xabc', { name: '3', id: 3 }, true, false)")
-    assert old == "dispatch movetoworkspacesilent 3,address:0xabc; dispatch focuswindow address:0xabc; dispatch centerwindow", old
+    a = "address:0xabc"
+    old_front = "dispatch focuswindow %s; dispatch alterzorder top,%s" % (a, a)
+    old = rig.probe("Hypr.bringRequest('0xabc', { name: '3', id: 3 }, true, false, false)")
+    assert old == "dispatch movetoworkspacesilent 3,%s; %s; dispatch centerwindow" % (a, old_front), old
+    old = rig.probe("Hypr.bringRequest('0xabc', { name: '3', id: 3 }, false, false, true)")
+    assert old == "dispatch movetoworkspacesilent 3,%s; dispatch setfloating %s; %s" % (a, a, old_front), old
     # a named workspace (no positive id) goes by its name
-    old = rig.probe("Hypr.bringRequest('0xabc', { name: 'mail', id: -1337 }, false, false)")
-    assert old == "dispatch movetoworkspacesilent name:mail,address:0xabc; dispatch focuswindow address:0xabc", old
+    old = rig.probe("Hypr.bringRequest('0xabc', { name: 'mail', id: -1337 }, false, false, false)")
+    assert old == "dispatch movetoworkspacesilent name:mail,%s; %s" % (a, old_front), old
+    old = rig.probe("Hypr.frontRequest('abc', true, false)")
+    assert old == "dispatch setfloating %s; %s" % (a, old_front), old
 
 
 def _settings_client(rig, ws):
@@ -388,20 +419,17 @@ def _follow_me(rig):
         rig.wait_probe("ShellState.settingsOpen", True)
         address = _settings_client(rig, 3)
         n = len(rig.dispatches())
-        # open on the workspace in front: `open` gives it the keyboard
+        # open on the workspace in front: `open` puts it in front, with the keyboard
         rig.ipc("settings", "open")
-        assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
+        want = _front(rig, address)
+        assert _sent(rig, n, len(want)) == want, rig.dispatches(n)
         assert rig.probe("ShellState.settingsOpen") is True
         # open on another workspace: its key (toggle) brings it here, and
         # does not close it
         _go(rig, 1)
         n = len(rig.dispatches())
         rig.ipc("settings", "toggle")
-        if rig.lua:
-            want = [('function() hl.dispatch(hl.dsp.window.move({ window = "address:%s", workspace = "1", follow = false })); '
-                     'hl.dispatch(hl.dsp.focus({ window = "address:%s" })) end') % (address, address)]
-        else:
-            want = ["movetoworkspacesilent 1,address:%s" % address, "focuswindow address:%s" % address]
+        want = _bring(rig, address, 1)
         assert _sent(rig, n, len(want)) == want, rig.dispatches(n)
         assert rig.ctl("where", address) == "1"
         rig.wait_probe(here, "1")
@@ -413,7 +441,7 @@ def _follow_me(rig):
         rig.wait_probe(SPECIAL, "special:scratch")
         n = len(rig.dispatches())
         rig.ipc("settings", "open")
-        sent = _sent(rig, n, 1 if rig.lua else 2)
+        sent = _sent(rig, n, 1 if rig.lua else 3)
         assert 'workspace = "special:scratch", follow = false' in sent[0] if rig.lua else sent[0] == "movetoworkspacesilent special:scratch,address:%s" % address, sent
         assert rig.ctl("where", address) == "special:scratch"
         rig.wait_probe(here, "special:scratch")
@@ -460,9 +488,9 @@ def _retire(rig, address, title):
 
 def _bring(rig, address, ws):
     if rig.lua:
-        return [('function() hl.dispatch(hl.dsp.window.move({ window = "address:%s", workspace = "%s", follow = false })); '
-                 'hl.dispatch(hl.dsp.focus({ window = "address:%s" })) end') % (address, ws, address)]
-    return ["movetoworkspacesilent %s,address:%s" % (ws, address), "focuswindow address:%s" % address]
+        return [('function() hl.dispatch(hl.dsp.window.move({ window = "address:%s", workspace = "%s", follow = false })); %s end')
+                % (address, ws, "; ".join(_front_steps(rig, address)))]
+    return ["movetoworkspacesilent %s,address:%s" % (ws, address)] + _front_steps(rig, address)
 
 
 def _follows(rig, title, state, open_, toggle, close, grabs=False):
@@ -483,10 +511,12 @@ def _follows(rig, title, state, open_, toggle, close, grabs=False):
         address = _stand_in(rig, title, 3)
         if grabs:
             assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
-        # open on the workspace in front: asked for, it gets the keyboard
+        # open on the workspace in front: asked for, it comes to the front
+        # with the keyboard
         n = len(rig.dispatches())
         rig.ipc(*open_)
-        assert _sent(rig, n) == [_focus_window(rig, address)], rig.dispatches(n)
+        want = _front(rig, address)
+        assert _sent(rig, n, len(want)) == want, rig.dispatches(n)
         assert rig.probe(state) is True
         # open on another workspace: asked for, it comes here
         _go(rig, 1)

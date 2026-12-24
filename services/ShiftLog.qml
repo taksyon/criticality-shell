@@ -449,7 +449,9 @@ Singleton {
         offered = name;
         shotError = "";
         side = "orders";
-        show(todayKey());
+        page = todayKey();
+        // (over the darkroom: floated if it is tiled)
+        Windows.summon("shiftlog", false, true);
     }
     function takeOffered(id: string): bool {
         if (offered === "" || !addShot(id, offered))

@@ -665,23 +665,31 @@ def check_window_ipc(rig):
         assert runtime_json(rig, WINDOW_FILE) == {}
 
 
-def bring(rig, address, workspace):
-    """The dispatches that bring the window to a workspace and focus it."""
+def front_steps(rig, address):
+    """The keyboard and the top of the z order (Hypr.frontRequest)."""
     if rig.lua:
         w = '"address:%s"' % address
-        return ['function() hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "%s", follow = false })); hl.dispatch(hl.dsp.focus({ window = %s })) end' % (w, workspace, w)]
-    return ["movetoworkspacesilent %s,address:%s" % (workspace, address), "focuswindow address:%s" % address]
+        return ["hl.dispatch(hl.dsp.focus({ window = %s }))" % w, 'hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = %s }))' % w]
+    return ["focuswindow address:%s" % address, "alterzorder top,address:%s" % address]
+
+
+def bring(rig, address, workspace):
+    """The dispatches that bring the window to a workspace and put it in front."""
+    if rig.lua:
+        w = '"address:%s"' % address
+        return ['function() hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "%s", follow = false })); %s end' % (w, workspace, "; ".join(front_steps(rig, address)))]
+    return ["movetoworkspacesilent %s,address:%s" % (workspace, address)] + front_steps(rig, address)
 
 
 def check_window_follows_to_the_workspace(rig):
     """Asked for from another workspace, the window comes to it; asked for where it is, it gets the keyboard."""
     with scene(rig):
         address = open_window(rig, "chat", 2)
-        # on its own workspace: the keyboard, nothing moved
+        # on its own workspace: in front with the keyboard, nothing moved
         n = len(rig.dispatches())
         rig.ipc("assistant-window", "open")
         sent = rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
-        assert sent == ['hl.dsp.focus({ window = "address:%s" })' % address], sent
+        assert sent == ["function() %s end" % "; ".join(front_steps(rig, address))], sent
         # from workspace 3: brought there, not you sent to it
         rig.ctl("workspace", 3)
         rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)

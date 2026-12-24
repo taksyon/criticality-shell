@@ -31,14 +31,22 @@ Scope {
     property HyprlandToplevel summoned: null
     // "bring", "focus" or "take" (the keyboard, if it has not got it)
     property string errand: ""
+    // and floated if it is tiled (summon's `over`)
+    property bool lifting: false
 
     // Open the window, or follow you with it: open on another workspace
     // (another monitor's too) it moves to the one in front of you
-    // (Hypr.hereWorkspace) and takes the keyboard; open on this one it
-    // takes the keyboard, or with `toggle` (its key, ipc toggle) closes.
-    // So its key brings it from elsewhere and only a second press puts it
-    // away. Off Hyprland it opens and closes as ever.
-    function summon(toggle: bool): void {
+    // (Hypr.hereWorkspace) and comes to the front with the keyboard; open
+    // on this one it comes to the front with the keyboard, or with
+    // `toggle` (its key, ipc toggle) closes. So its key brings it from
+    // elsewhere and only a second press puts it away. In front means on
+    // top of the other floating windows: a tiled window stays under them
+    // (Hyprland draws the tiles first), unless `over` floats it, for a
+    // window that must come over one (the shift log over the darkroom
+    // that hands it a shot). Shut, it opens, and Hyprland puts a new
+    // window up on top with the keyboard by itself. Off Hyprland it opens
+    // and closes as ever.
+    function summon(toggle: bool, over = false): void {
         const t = up ? Hypr.shellToplevel(app.title) : null;
         const plan = Hypr.summonPlan(up, toggle, app.follows ? t?.workspace ?? null : null, Hypr.hereWorkspace());
         if (plan === "open")
@@ -48,6 +56,7 @@ Scope {
         else if (t) {
             summoned = t;
             errand = plan;
+            lifting = over;
             later.restart();
         }
     }
@@ -68,7 +77,9 @@ Scope {
             if (root.errand === "take" && (t.activated || root.toplevel !== t))
                 return;
             if (root.errand === "bring")
-                Hypr.bringWindow(t, Hypr.hereWorkspace());
+                Hypr.bringWindow(t, Hypr.hereWorkspace(), root.lifting);
+            else if (root.errand === "focus")
+                Hypr.frontWindow(t, root.lifting);
             else
                 Hypr.focusWindow(t.address);
         }
@@ -206,6 +217,7 @@ Scope {
         if (app.grabs && !summoned) {
             summoned = toplevel;
             errand = "take";
+            lifting = false;
             later.restart();
         }
     }

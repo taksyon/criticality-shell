@@ -98,12 +98,13 @@ QtObject {
     }
 
     // Open it, bring it here or give it the keyboard; with `toggle`,
-    // shut it once it is here (its keeper, services/WindowKeep.qml). An
-    // app with no title opens and shuts.
-    function summon(toggle: bool): void {
+    // shut it once it is here; with `over`, float it if it is tiled, so
+    // that it comes over the floating windows (its keeper,
+    // services/WindowKeep.qml). An app with no title opens and shuts.
+    function summon(toggle: bool, over = false): void {
         const k = title ? Windows.keeper(key) : null;
         if (k)
-            k.summon(toggle);
+            k.summon(toggle, over);
         else if (!isOpen)
             raise();
         else if (toggle)

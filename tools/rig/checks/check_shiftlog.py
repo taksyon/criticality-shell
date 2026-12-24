@@ -1,7 +1,9 @@
 # tools/rig/checks/check_shiftlog.py
 """The shift log: notes and their times, the free-form notes page, work
 orders with a description that can be changed and scrapped while they
-hang, the launcher's search of them, and the day's notes in the calendar."""
+hang, the launcher's search of them, the day's notes in the calendar,
+and a shot from the darkroom handed over with the log brought in front
+of it."""
 
 import json
 import os
@@ -794,3 +796,175 @@ def check_card_keys_lit_all_over(rig):
         rig.wait_probe("Config.appearance.fontScale", 1, 15)
         rig.probe("Windows.forget('shiftlog')")
         rig.move(*REST)
+
+
+# ---- a shot onto a work order: the log over the darkroom ----------------
+
+ACTIVE_WINDOW = "Hypr.activeToplevel?.address ?? null"
+
+
+def _front_steps(address, lift):
+    """What puts a window in front in the Lua syntax (Hypr.frontRequest):
+    floated with `lift`, the keyboard, the top of the z order."""
+    w = '"address:%s"' % address
+    return (['hl.dispatch(hl.dsp.window.float({ window = %s, action = "enable" }))' % w] if lift else []) + [
+        "hl.dispatch(hl.dsp.focus({ window = %s }))" % w,
+        'hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = %s }))' % w]
+
+
+def _front(address, lift):
+    return "function() %s end" % "; ".join(_front_steps(address, lift))
+
+
+def _bring(address, ws, lift):
+    return 'function() hl.dispatch(hl.dsp.window.move({ window = "address:%s", workspace = "%s", follow = false })); %s end' % (
+        address, ws, "; ".join(_front_steps(address, lift)))
+
+
+def _sent(rig, since, count=1):
+    """The dispatches after `since`, once there are `count` of them and
+    no more are coming."""
+    rig.wait_for(lambda: len(rig.dispatches(since)) >= count, 8, what="%d dispatch(es)" % count)
+    rig.settle(0.4)
+    return rig.dispatches(since)
+
+
+def _drawn(rig):
+    """The fake Hyprland's windows on view as Hyprland draws them: the one
+    in front last."""
+    return json.loads(rig.ctl("stack"))
+
+
+def _client(rig, address):
+    return next(c for c in json.loads(rig.hyprctl("clients", "-j")) if c["address"] == address)
+
+
+def _park(rig, address, ws, floating=True):
+    """A window of the fake Hyprland put on a workspace, floating or tiled,
+    behind the shell's back, and the shell sure of it."""
+    rig.hyprctl("dispatch", 'hl.dsp.window.move({ window = "address:%s", workspace = "%s" })' % (address, ws))
+    rig.ctl("float", address, "on" if floating else "off")
+    assert rig.ctl("where", address) == str(ws)
+    rig.probe("Hyprland.refreshToplevels()")
+    rig.wait_probe('[Hypr.shellToplevel("Shift Log")?.workspace?.name ?? null, Hypr.shellToplevel("Shift Log")?.lastIpcObject?.floating ?? null]', [str(ws), floating])
+
+
+def check_work_order_comes_over_the_preview(rig):
+    """WORK ORDER (Shift+W, the key's own) in the darkroom hands the shot
+    to the shift log, which comes up on the orders in front of the
+    darkroom with the keyboard, wherever it was: shut (Hyprland puts a
+    new window up on top, with the keyboard: nothing to send), open here
+    under the darkroom (Hyprland 0.57's focus dispatch leaves the z order
+    as it is: it is raised as well), tiled here (floated: Hyprland draws
+    every tile under every floating window), on another workspace, tiled
+    there, on a special workspace. The darkroom stays open. A plain ask
+    for a tiled log (`shiftlog open`) raises it but leaves it tiled, so
+    under the darkroom. The fake Hyprland has one monitor: bringing from
+    another one (a recentre) is in check_desktop.check_summon_plan."""
+    pid = rig.probe("Quickshell.processId")
+    _fresh(rig)
+    rig.ctl("special", "off")
+    rig.ctl("workspace", 1)
+    rig.wait_probe("Hyprland.focusedWorkspace?.id ?? null", 1)
+    picture = rig.shot("work-order-preview")
+    mark = rig.mark()
+    stand_ins = []
+    try:
+        rig.ipc("screenshot", "open", picture)
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Exposure"], 15, what="the darkroom")
+        # the darkroom as Hyprland lists it: floating, on top
+        exposure = rig.ctl("client", 1, "org.quickshell", "Exposure", pid)
+        stand_ins.append((exposure, "Exposure"))
+        rig.wait_probe('Hypr.shellToplevel("Exposure")?.address ?? null', exposure[2:])
+
+        def order():
+            """The darkroom clicked (the keyboard, and on top), then Shift+W:
+            the count of dispatches before."""
+            rig.swaymsg('[title="^Exposure$"] focus')
+            rig.ctl("focus", exposure)
+            rig.wait_probe(ACTIVE_WINDOW, exposure[2:])
+            assert _drawn(rig)[-1] == exposure, _drawn(rig)
+            n = len(rig.dispatches())
+            offered = rig.probe("ShiftLog.offered")
+            rig.key("shift+w")
+            rig.wait_probe("ShiftLog.offered !== '' && ShiftLog.offered !== %s" % json.dumps(offered), True)
+            return n
+
+        def in_front(address):
+            rig.wait_probe(ACTIVE_WINDOW, address[2:])
+            assert _drawn(rig)[-1] == address, ("not in front", _drawn(rig))
+            assert _client(rig, address)["floating"] is True, _client(rig, address)
+            assert rig.probe("[ShiftLog.windowOpen, ShiftLog.side]") == [True, "orders"]
+            assert [w for w in rig.windows() if w["title"] == "Exposure"], "the darkroom went"
+
+        # shut: it opens on the orders, the shot in hand; Hyprland puts the
+        # new window up on top of the others and gives it the keyboard
+        n = order()
+        rig.wait_probe("ShiftLog.windowOpen", True)
+        assert rig.probe("ShiftLog.side") == "orders"
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Shift Log"], 15, what="the shift log")
+        log = rig.ctl("client", 1, "org.quickshell", "Shift Log", pid)
+        stand_ins.append((log, "Shift Log"))
+        rig.wait_probe('Hypr.shellToplevel("Shift Log")?.address ?? null', log[2:])
+        rig.settle(0.7)
+        assert rig.dispatches(n) == [], rig.dispatches(n)
+        assert _drawn(rig)[-1] == log, _drawn(rig)
+
+        # open here, floating, under the darkroom: raised over it
+        n = order()
+        sent = _sent(rig, n)
+        in_front(log)
+        assert sent == [_front(log, True)], sent
+
+        # tiled here: floated, which raises it
+        _park(rig, log, 1, floating=False)
+        n = order()
+        sent = _sent(rig, n)
+        in_front(log)
+        assert sent == [_front(log, True)], sent
+
+        # on another workspace, floating and then tiled: brought here
+        for floating in (True, False):
+            _park(rig, log, 3, floating)
+            n = order()
+            sent = _sent(rig, n)
+            assert rig.ctl("where", log) == "1"
+            in_front(log)
+            assert sent == [_bring(log, 1, True)], sent
+
+        # on a special workspace that is shut: brought here too
+        _park(rig, log, "special:scratch")
+        n = order()
+        sent = _sent(rig, n)
+        assert rig.ctl("where", log) == "1"
+        in_front(log)
+        assert sent == [_bring(log, 1, True)], sent
+
+        # a plain ask for it, tiled here: the keyboard and the top of the z
+        # order, but not floated, so still under the darkroom
+        _park(rig, log, 1, floating=False)
+        rig.ctl("focus", exposure)
+        n = len(rig.dispatches())
+        rig.ipc("shiftlog", "open")
+        assert _sent(rig, n) == [_front(log, False)], rig.dispatches(n)
+        rig.wait_probe(ACTIVE_WINDOW, log[2:])
+        assert _client(rig, log)["floating"] is False
+        assert _drawn(rig)[-1] == exposure, _drawn(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("ShiftLog.dropOffered()")
+        rig.ipc("screenshot", "close")
+        rig.ipc("shiftlog", "close")
+        rig.wait_probe("ShiftLog.windowOpen", False)
+        # (the fake cannot take a window away: each is put out of the way
+        # and given another title, so the shell no longer takes it for its own)
+        for address, title in stand_ins:
+            rig.hyprctl("dispatch", 'hl.dsp.window.move({ window = "address:%s", workspace = "5" })' % address)
+            rig.ctl("focus", address)
+            rig.ctl("title", "was " + title)
+        rig.wait_probe('Hypr.shellToplevel("Shift Log") === null && Hypr.shellToplevel("Exposure") === null', True)
+        rig.probe("Windows.forget('')")
+        rig.ctl("workspace", 1)
+        rig.move(*REST)
+        if os.path.exists(picture):
+            os.remove(picture)
