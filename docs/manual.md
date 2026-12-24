@@ -1620,7 +1620,8 @@ ringing.
   ID is found there too, marked CLEARED (and Enter shows its grey card
   among the cleared ones). `shiftlog clear` and the other commands that
   name an open order take an ID's start the same way, when only one open
-  order's ID starts with it.
+  order's ID starts with it (an open order's whole title, if it is the
+  same as what you typed, is taken first).
 
   A work order carries pictures. A card's picture key (the clipboard in
   its row of keys; its tip says PASTE SHOT) puts the clipboard's picture

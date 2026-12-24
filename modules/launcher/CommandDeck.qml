@@ -92,7 +92,7 @@ Item {
         {
             name: "wo",
             icon: "label",
-            detail: "Work order: hang a tag-out card (--low, --priority, --urgent; -d a description), or --search the open ones"
+            detail: "Work order: hang a tag-out card (--low, --priority, --urgent; -d a description), or --search them by words or an id"
         }
     ].concat(ShellApps.commands.map(a => ({
                 name: a.command,

@@ -373,9 +373,9 @@ Singleton {
         sought = id;
         show(todayKey());
     }
-    // The open order `which` names (case ignored): by its id, else by the
-    // start of an id (idStart characters or more), else by its whole
-    // title, else by words that only one open title holds. Gives
+    // The open order `which` names (case ignored): by its id, else by its
+    // whole title, else by the start of an id (idStart characters or
+    // more), else by words that only one open title holds. Gives
     // { order, error }: one of the two is empty.
     function findOpen(which: string): var {
         const w = (which ?? "").trim().toLowerCase();
@@ -387,14 +387,14 @@ Singleton {
         const open = orders.filter(o => o.open);
         let hits = open.filter(o => o.id.toLowerCase() === w);
         if (hits.length === 0)
+            hits = open.filter(o => o.title.toLowerCase() === w);
+        if (hits.length === 0)
             hits = open.filter(o => idHolds(o, w));
         if (hits.length > 1)
             return {
                 order: null,
                 error: `${hits.length} open work orders match: their ids start the same, give more of the id`
             };
-        if (hits.length === 0)
-            hits = open.filter(o => o.title.toLowerCase() === w);
         if (hits.length === 0)
             hits = open.filter(o => o.title.toLowerCase().includes(w));
         if (hits.length === 1)

@@ -570,6 +570,27 @@ def check_order_search_by_id(rig):
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
+def check_order_title_before_id_start(rig):
+    """An open order's whole title names it before the start of an id
+    does, even a title that is the start of two open ids; a unique id
+    start still names its order."""
+    _fresh(rig, BY_ID[:2] + [{"id": "my2a000000000", "title": "my0h9"}])
+    mark = rig.mark()
+    assert "URGENT" in rig.ipc("shiftlog", "priority", "my0h9", "urgent")
+    got = {o["id"]: o for o in _orders(rig)}
+    assert got["my2a000000000"]["priority"] == "urgent", got
+    assert got["my0h9b8zq05oj"]["priority"] == "normal" and got["my0h9c1aa1234"]["priority"] == "normal", got
+    assert "cleared" in rig.ipc("shiftlog", "clear", "my0h9")
+    got = {o["id"]: o for o in _orders(rig)}
+    assert got["my2a000000000"]["open"] is False, got
+    # with the titled one cleared, my0h9 is two open ids' start again
+    assert "ids start the same" in rig.ipc("shiftlog", "clear", "my0h9")
+    assert "cleared" in rig.ipc("shiftlog", "clear", "my0h9c")
+    got = {o["id"]: o for o in _orders(rig)}
+    assert got["my0h9c1aa1234"]["open"] is False and got["my0h9b8zq05oj"]["open"] is True, got
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
 def check_order_search_key_by_id(rig):
     """The log's search line finds cards by an id's start as well as by
     words, and an order the launcher asks for comes into view through a
