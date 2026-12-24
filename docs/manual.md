@@ -4766,8 +4766,10 @@ Besides the entry, in the frame:
    those. The hitbox and trays hold all it draws: the frame's
    `coveredAt` takes them for where it lies over another plate, which
    puts the dashboard's core back into the frame from its small window
-   while a plate lies over it (anything new drawn over every plate, as
-   the toasts are, goes into `coveredAt` by hand).
+   while a plate lies over it. Anything new drawn over every plate goes
+   into `coveredAt` by hand, by what it draws: the toasts and the
+   notification popups go in card by card, since a card going away
+   slides on out after its list's box has let go of it.
 3. `Stacking.raise("logbook")` in its `open()`.
 4. A pair of signals in `ShellState` (`logbookRequested(bool toggle)`,
    `logbookCloseRequested`), its `IpcHandler` and `GlobalShortcut` there,

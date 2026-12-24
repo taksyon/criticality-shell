@@ -210,6 +210,9 @@ Item {
 
             over: root.win
             rect: root.frameRect
+            // shown at once, not faded in: the core goes into it as soon
+            // as it is up
+            namespace: "criticality-core"
 
             // at the display's rate (see CoreView): this window is small
             CoreView {

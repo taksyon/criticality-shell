@@ -465,7 +465,19 @@ PanelWindow {
         if (barLanding.visible || barGhost.visible || barDropping)
             return true;
         const mine = plateItems[name];
-        const boxes = (trays[name] ?? []).concat([toastStack.hitbox, notifPopups.hitbox]);
+        const boxes = (trays[name] ?? []).slice();
+        // The toasts and the popups card by card, as each is drawn: a card
+        // going away slides on out (the toasts' down, by their `lift`) after
+        // the list has let go of it, and its box has shrunk at once.
+        for (const list of [toastStack.hitbox, notifPopups.hitbox]) {
+            const cards = list.contentItem.children;
+            for (let i = 0; i < cards.length; i++) {
+                const card = cards[i];
+                card.lift;
+                if (card.opacity > 0)
+                    boxes.push(card);
+            }
+        }
         for (const k in plateItems) {
             const q = plateItems[k];
             // (a tie in z is drawn in the order they are declared: counted

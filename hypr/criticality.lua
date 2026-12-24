@@ -305,9 +305,12 @@ function M.setup(opts)
     -- there at once; the exclusion zones are 1 px and never seen; the
     -- on-screen keyboard rises by itself, the doors of a shutdown or a
     -- logout shut by themselves, and the fuel map zooms out of the screen
-    -- under the fingers, so a fade would only show it late.
+    -- under the fingers, so a fade would only show it late. The dashboard's
+    -- core is moved into a small window of its own (components/
+    -- AmbientWindow.qml) made each time the dashboard comes down, as soon as
+    -- it is up: faded in, the core would be dim and brighten again.
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher|polkit)$" }, animation = "fade" })
-    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors|fuelmap)$" }, no_anim = true })
+    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors|fuelmap|core)$" }, no_anim = true })
 
     -- The shell's windows (settings, the apps) are windows like any other:
     -- they float, at the size they ask for, instead of taking a tile. By

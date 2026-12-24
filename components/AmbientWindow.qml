@@ -24,6 +24,13 @@ PanelWindow {
     property rect rect
     // the frame window this lies over
     property var over: null
+    // Its layer's name, which Hyprland's layer rules go by
+    // (hypr/criticality.lua). "criticality-ambient" fades in with the
+    // frame, as the bar's core comes up. One made while the frame is
+    // already up, to take over something it shows (the dashboard's core),
+    // is "criticality-core", which comes up at once: a fade would show
+    // what it takes over dim for a moment.
+    property string namespace: "criticality-ambient"
 
     screen: over?.screen ?? null
     visible: over?.backingWindowVisible ?? false
@@ -39,6 +46,6 @@ PanelWindow {
     implicitWidth: Math.max(1, Math.round(rect.width))
     implicitHeight: Math.max(1, Math.round(rect.height))
 
-    WlrLayershell.namespace: "criticality-ambient"
+    WlrLayershell.namespace: root.namespace
     WlrLayershell.layer: WlrLayer.Top
 }

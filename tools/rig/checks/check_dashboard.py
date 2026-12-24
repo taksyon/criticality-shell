@@ -14,9 +14,11 @@ lies over it. Each hands the other its angle as they change over.
 It turns there with appearance.animateCore off (the bar's core still),
 as the rig has it: dashboard.spinCore is its own key."""
 
+import os
+import re
 import time
 
-from rig import on_rig
+from rig import REPO, on_rig
 
 # a rig of its own, so the first check meets a dashboard never opened
 RIG = {"group": "dashboard", "config": {"appearance": {"animateCore": False}}}
@@ -68,7 +70,7 @@ CORE = """(function () {
         window: null
     };
     if (w) {
-        out.window = {visible: w.visible, shown: w.backingWindowVisible, rect: [w.margins.left, w.margins.top, w.implicitWidth, w.implicitHeight]};
+        out.window = {visible: w.visible, shown: w.backingWindowVisible, namespace: w.namespace, rect: [w.margins.left, w.margins.top, w.implicitWidth, w.implicitHeight]};
         out.live.at = [w.margins.left + c.liveCore.x, w.margins.top + c.liveCore.y, c.liveCore.width, c.liveCore.height];
     }
     return out;
@@ -234,11 +236,10 @@ def _in_place(c, what):
 
 def _swap_picture(rig, tolerance):
     """The core in the frame and in its window at the same angle look the
-    same: a picture of each, held still. Returns how many pixels differ."""
-    c = _core(rig)
-    sx, sy, sw, sh = c["slot"]
-    m = 10
-    region = (sx - m, sy - m, sw + 2 * m, sh + 2 * m)
+    same: a picture of all the window's rect, the core with its glow over
+    the card and the text beside it, of each held still. Returns how many
+    pixels differ."""
+    region = tuple(_core(rig)["window"]["rect"])
     # in the frame, held still: the screens "off" (the rig's screen stays
     # on), the window's copy hands its state back and hides
     rig.probe("Idle.screensOff = true")
@@ -259,6 +260,31 @@ def _swap_picture(rig, tolerance):
     return framed.diff(windowed, tolerance), framed.width * framed.height
 
 
+def _layer_rules():
+    """The namespaces hypr/criticality.lua has Hyprland fade in, and those
+    it shows at once: {"animation": regex, "no_anim": regex}."""
+    rules = {}
+    with open(os.path.join(REPO, "hypr", "criticality.lua")) as f:
+        for line in f:
+            m = re.search(r'hl\.layer_rule\(\{ match = \{ namespace = "([^"]+)" \}, (\w+)', line)
+            if m:
+                rules[m.group(2)] = m.group(1)
+    assert set(rules) >= {"animation", "no_anim"}, ("the layer rules not found in hypr/criticality.lua", rules)
+    return rules
+
+
+def _comes_up_at_once(c):
+    """The core's window is made again each time the dashboard comes down,
+    and the core goes into it as soon as it is up. Hyprland's fade of a
+    new layer (half a second) would show the core dim and brighten again
+    (sway, the rig's compositor, has none to see): its namespace is one
+    hypr/criticality.lua shows at once."""
+    ns = c["window"]["namespace"]
+    rules = _layer_rules()
+    assert ns and re.match(rules["no_anim"], ns), ("the core's window is faded in", ns, rules)
+    assert not re.match(rules["animation"], ns), ("the core's window is faded in", ns, rules)
+
+
 def _window_matches(rig, scale):
     mark = rig.mark()
     try:
@@ -266,6 +292,7 @@ def _window_matches(rig, scale):
         rig.wait_plate("dashboard", True, 5)
         c = _turning(rig, "at scale %s" % scale)
         _in_place(c, "at scale %s" % scale)
+        _comes_up_at_once(c)
         n, of = _swap_picture(rig, 8)
         print("scale %s: %d of %d px differ by more than 8 between the two copies" % (scale, n, of))
         assert n <= of // 400, ("the core looks different in its window", n, of)
@@ -363,6 +390,96 @@ def check_core_back_in_frame_when_covered(rig):
         _turning(rig, "with the tool rack gone")
     finally:
         rig.ipc("tools", "close")
+        _close(rig)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+# A plate of the frame's lies across the core's window: its hitbox or a
+# tray of it, on the screen.
+CROSSES = """(function () {
+    const c = %s;
+    const f = root.frame("");
+    const w = c.frameRect;
+    const boxes = [f.plateItems["%%s"].hitbox].concat(f.trays["%%s"] || []);
+    for (const b of boxes) {
+        if (!b || !b.visible || b.width <= 0 || b.height <= 0)
+            continue;
+        const r = b.mapToItem(null, 0, 0, b.width, b.height);
+        if (r.x < w.x + w.width && w.x < r.x + r.width && r.y < w.y + w.height && w.y < r.y + r.height)
+            return true;
+    }
+    return false;
+})()""" % FIND
+
+# The notification popups' cards as they are drawn (a card on its way
+# out slides on past the list's own box, which lets go of it at once),
+# those that lie across the core's window, with whether the core is in
+# it: in one go, so they are seen at the same moment.
+CARDS = """(function () {
+    const c = %s;
+    const f = root.frame("");
+    let list = null;
+    for (let i = 0; i < f.data.length; i++)
+        if (f.data[i] && f.data[i].cardWidth !== undefined && f.data[i].hitbox)
+            list = f.data[i].hitbox;
+    const w = c.frameRect;
+    const over = [];
+    const kids = list.contentItem.children;
+    for (let i = 0; i < kids.length; i++) {
+        const k = kids[i];
+        if (!k.visible || k.width <= 0 || k.height <= 0)
+            continue;
+        const r = k.mapToItem(null, 0, 0, k.width, k.height);
+        if (r.x < w.x + w.width && w.x < r.x + r.width && r.y < w.y + w.height && w.y < r.y + r.height)
+            over.push([r.x, r.y, r.width, r.height]);
+    }
+    return {afloat: c.afloat, covered: c.covered, over: over, count: list.count};
+})()""" % FIND
+
+
+@on_rig(size=(1280, 800))
+def check_core_back_in_frame_when_covered_small(rig):
+    """On a smaller screen the panels that come out over an open dashboard
+    (the control panel, the event log) and the notification popups lie
+    across the core: each has it back in the frame while it is there, the
+    dashboard staying down, and in its window again once it has gone. A
+    popup's card going away slides on out after the list has let go of
+    it: the core stays in the frame until the card is past."""
+    mark = rig.mark()
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_plate("dashboard", True, 5)
+        _turning(rig, "on the small screen")
+        for plate, target in (("controls", "controls"), ("log", "notifs")):
+            rig.ipc(target, "open")
+            rig.wait_plate(plate, True, 5)
+            assert rig.probe(CROSSES % (plate, plate)), "the %s does not lie across the core here" % plate
+            rig.wait_for(lambda: _core(rig)["covered"], 5, what="the core seen as covered by the " + plate)
+            _still(rig, "under the " + plate)
+            assert rig.probe("ShellState.dashboardOpen") is True, "the %s put the dashboard away" % plate
+            rig.ipc(target, "close")
+            rig.wait_plate(plate, False, 5)
+            _turning(rig, "with the %s gone" % plate)
+        # slowed (animationSpeed 4) so the card's slide out is sampled
+        rig.write_config({"appearance": {"animationSpeed": 4}})
+        rig.wait_probe("Tokens.anim.speed", 4, 5)
+        rig.notify("Core check", "a body long enough to wrap onto a second line of the card and then onto a third, so it reaches down", timeout=2500)
+        seen = []
+        end = time.monotonic() + 12
+        while time.monotonic() < end:
+            k = rig.probe(CARDS)
+            seen.append(k)
+            assert not (k["afloat"] and k["over"]), ("the core in its window over a notification", k)
+            if len(seen) > 5 and not k["over"] and k["count"] == 0 and any(s["over"] for s in seen):
+                break
+        assert any(s["over"] and s["count"] > 0 for s in seen), ("the popup never lay across the core", seen[-3:])
+        leaving = [s for s in seen if s["over"] and s["count"] == 0]
+        assert leaving, ("no sample of the card going away across the core", seen[-5:])
+        _turning(rig, "with the notification gone")
+    finally:
+        rig.ipc("controls", "close")
+        rig.ipc("notifs", "close")
+        rig.write_config({"appearance": {"animationSpeed": 1}})
         _close(rig)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
