@@ -48,6 +48,9 @@ What it answers depends on how the prompt starts:
     deaf ...   the same, and it does not go when asked to (SIGTERM)
     exit N ... it leaves with status N, and no result
     anything else: a short Markdown reply at once
+A word "sess NAME" anywhere in the prompt makes its session "s-NAME"
+(what system/init says, and so what the next turn resumes); without it
+the session is "s-1".
 `claude auth status` says a subscription is logged in.
 With `--output-format text` (a one-off turn, as a conversation's naming
 is) it reads the prompt from stdin and prints one line: "Fake name: "
@@ -64,6 +67,8 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+# the session system/init names: "s-1", or the prompt's "sess NAME"
+SESSION = "s-1"
 
 
 def out(message):
@@ -196,7 +201,7 @@ def workflow(text, eof):
     out({"type": "system", "subtype": "task_notification", **task, "status": end, "summary": 'Dynamic workflow "Look, build, check" ' + end,
          "usage": usage(), "workflow_progress": snapshot(), "workflow_progress_omitted": 0})
     out({"type": "system", "subtype": "background_tasks_changed", "tasks": []})
-    out({"type": "system", "subtype": "init", "session_id": "s-1"})
+    out({"type": "system", "subtype": "init", "session_id": SESSION})
     say("The workflow reports: " + ("one part failed." if fails else "all five parts done."))
     result()
     return True
@@ -240,11 +245,15 @@ def main():
         out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"), "response": {"applied": {"ultracodeAvailable": True}}}})
         return 0
     text = words_of(message)
+    global SESSION
+    words = text.split()
+    if "sess" in words[:-1]:
+        SESSION = "s-" + words[words.index("sess") + 1]
     if text.startswith("deaf"):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     with open(os.path.join(HERE, "claude.log"), "a") as log:
         log.write(json.dumps({"args": args, "text": text}) + "\n")
-    out({"type": "system", "subtype": "init", "session_id": "s-1", "slash_commands": ["compact", "review"]})
+    out({"type": "system", "subtype": "init", "session_id": SESSION, "slash_commands": ["compact", "review"]})
     time.sleep(0.2)
     if text.startswith("slow"):
         time.sleep(4)
@@ -295,7 +304,7 @@ def main():
             return 3
         out({"type": "system", "subtype": "task_notification", "task_id": "t1", "status": "completed", "summary": "looked into it"})
         out({"type": "system", "subtype": "background_tasks_changed", "tasks": []})
-        out({"type": "system", "subtype": "init", "session_id": "s-1"})
+        out({"type": "system", "subtype": "init", "session_id": SESSION})
         say("The agent reports: all is well.")
         result()
     elif text.startswith("workflow"):
@@ -322,7 +331,7 @@ def main():
             with open(os.path.join(HERE, "claude.log"), "a") as log:
                 log.write(json.dumps({"args": args, "text": words_of(more)}) + "\n")
             out({"type": "user", "isReplay": True, "uuid": more.get("uuid"), "message": more["message"]})
-            out({"type": "system", "subtype": "init", "session_id": "s-1"})
+            out({"type": "system", "subtype": "init", "session_id": SESSION})
             time.sleep(1)
             say("Chain reply to: " + words_of(more))
             result()
