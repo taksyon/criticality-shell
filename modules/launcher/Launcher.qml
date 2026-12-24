@@ -137,6 +137,14 @@ Item {
         query: root.racking ? search.text : ""
     }
 
+    // the next order round (a refused one is said by StateFile's toast)
+    function nextSort(): void {
+        const was = Apps.sort;
+        Apps.cycleSort();
+        if (Apps.sort !== was)
+            Sounds.play("tab");
+    }
+
     function setTab(t: string): void {
         if (t === tab || (t === "apparatus" && !hasRack))
             return;
@@ -800,6 +808,11 @@ Item {
             if (root.isOpen)
                 root.build(true);
         }
+        // another order: the list from its top
+        function onSortChanged(): void {
+            if (root.isOpen)
+                root.build(false);
+        }
     }
     // the files found and the exchange rates come in after the line
     Connections {
@@ -1161,6 +1174,8 @@ Item {
                     }
                     // the tabs: PROGRAMS | APPARATUS (Ctrl+Tab)
                     Row {
+                        id: tabs
+
                         anchors.left: title.right
                         anchors.leftMargin: Tokens.s(18)
                         anchors.verticalCenter: parent.verticalCenter
@@ -1231,6 +1246,8 @@ Item {
                         }
                     }
                     Txt {
+                        id: tally
+
                         anchors.right: lockKey.left
                         anchors.rightMargin: Tokens.s(10)
                         anchors.verticalCenter: parent.verticalCenter
@@ -1238,6 +1255,69 @@ Item {
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
+                    }
+                    // the order the programs stand in with nothing typed: a
+                    // click (or Ctrl+S) steps to the next. Its legend is
+                    // the order's name, its short one where the header is
+                    // full (large text), or the arrows alone
+                    Item {
+                        id: sortKey
+
+                        // what is left between the tabs and the count
+                        readonly property real room: tally.x - (tabs.visible ? tabs.x + tabs.width : title.x + title.width) - Tokens.s(10) * 2 - Tokens.s(16)
+                        readonly property string legend: sortFull.implicitWidth <= room ? sortFull.text : sortBrief.implicitWidth <= room ? sortBrief.text : "⇅"
+
+                        objectName: "launcherSort"
+                        anchors.right: tally.left
+                        anchors.rightMargin: Tokens.s(10)
+                        width: sortLegend.implicitWidth + Tokens.s(16)
+                        height: header.height
+                        visible: !root.commanding && !root.racking
+
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.s(5)
+                            br: Tokens.s(5)
+                            color: "transparent"
+                            borderColor: sortMouse.containsMouse ? Colours.edgeStrong : Colours.edge
+                        }
+                        Txt {
+                            id: sortLegend
+
+                            anchors.centerIn: parent
+                            text: sortKey.legend
+                            label: true
+                            font.pixelSize: Tokens.font.tiny
+                            color: sortMouse.containsMouse ? Colours.bright : Colours.engraving
+                        }
+                        // (never shown: the two legends, to measure)
+                        Txt {
+                            id: sortFull
+
+                            visible: false
+                            text: "⇅ " + Apps.sortName
+                            label: true
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            id: sortBrief
+
+                            visible: false
+                            text: "⇅ " + Apps.sortBrief
+                            label: true
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        MouseArea {
+                            id: sortMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.pinned = true;
+                                root.nextSort();
+                            }
+                        }
                     }
                 }
 
@@ -1315,6 +1395,12 @@ Item {
                             // the other tab
                             if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && root.hasRack && !root.commanding) {
                                 root.setTab(root.tab === "programs" ? "apparatus" : "programs");
+                                event.accepted = true;
+                                return;
+                            }
+                            // the next order of the programs
+                            if (ctrl && event.key === Qt.Key_S && !root.commanding && !root.racking) {
+                                root.nextSort();
                                 event.accepted = true;
                                 return;
                             }

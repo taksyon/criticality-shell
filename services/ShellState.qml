@@ -343,6 +343,12 @@ Singleton {
         function close(): void {
             root.launcherCloseRequested();
         }
+        // the order its programs stand in with nothing typed: used, recent, az or za
+        function sort(order: string): string {
+            if (!Apps.sorts.some(x => x.key === order))
+                return "unknown order: " + Apps.sorts.map(x => x.key).join(" | ");
+            return Apps.setSort(order) ? "ok" : Apps.refusal;
+        }
 
         // an app started outside the launcher (a key of Hyprland's, say)
         // counts toward its "most used" as a launch from it does: the

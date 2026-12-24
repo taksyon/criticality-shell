@@ -3940,7 +3940,12 @@ Enter opens one and Shift+Enter its folder; and last, the words as a **web
 search** (`launcher.webSearch`). Apps marked `Terminal=true` run
 in `launcher.terminal`. Launches are counted in
 `$XDG_STATE_HOME/criticality/launcher.json`, and the most used come first
-with nothing typed. An app started another way counts too when the shell
+with nothing typed. The key in the header beside the count of programs
+says the order they stand in then, and a click on it or Ctrl+S steps to
+the next: MOST USED, LAST USED, A TO Z, Z TO A
+(`crit-shell ipc call launcher sort used`, or `recent`, `az`, `za`; kept
+in `launcher-order.json` there, with when each was last launched). A
+typed line is ranked by how well it matches, whatever the order. An app started another way counts too when the shell
 is told (`crit-shell ipc call launcher launched <command or desktop id>`):
 the dotfiles' Hyprland app keys (terminal, browser, editor, files, audio,
 the star key) do so on the side as they start it. Apps are started by the shell, so
@@ -4343,6 +4348,7 @@ crit-shell ipc call dashboard next           # or prev
 
 ```bash
 crit-shell ipc call launcher toggle     # or open, close
+crit-shell ipc call launcher sort recent   # the order with nothing typed: used, recent, az, za
 crit-shell ipc call launcher command wallpaper   # open it on :wallpaper (or scheme)
 crit-shell ipc call launcher command 'wallpaper colour'   # the colour selector
 crit-shell ipc call wallpaper set ~/Pictures/Wallpapers/x.jpg   # or get

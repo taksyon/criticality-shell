@@ -87,6 +87,8 @@ COMMANDS
 
   Launcher and tools
     launcher toggle|open|close  the launcher
+    launcher sort <order>       the order its programs stand in with
+                                nothing typed: used, recent, az or za
     launcher launched <command> an app started outside the launcher (a
                                 key of Hyprland's, say) counts toward
                                 its "most used" as a launch from it

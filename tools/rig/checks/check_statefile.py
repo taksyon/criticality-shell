@@ -6,7 +6,8 @@ has its state back after a restart.
 
 Some files can't be written through their service in a rig: rates.json
 (the launcher's exchange rates come from the network, which a rig has
-none of), launcher.json (written when an app is launched), safety.json
+none of), launcher.json (written when an app is launched; the order
+beside it, launcher-order.json, is changed as any other), safety.json
 (written when the log says the machine went down) and inks.json (the
 screenshot preview's ink keys, which no probe reaches). Those are checked
 from their fixture only: read, left as they are, and read again after a
@@ -92,6 +93,7 @@ FORMATS = {
     "files.json": (None, False),
     "rates.json": (None, False),
     "launcher.json": (None, False),
+    "launcher-order.json": (None, False),
     "nightlight.json": (None, False),
     "inks.json": (None, False),
     "grapher.json": (None, True),
@@ -131,6 +133,7 @@ DATA = {
     "files.json": {"panes": [{"path": "/rig/fixture"}, {}], "recent": ["/rig/fixture"]},
     "rates.json": {"at": 1797600000000, "date": "2026-12-18", "rates": {"USD": 1.25, "GBP": 0.5}},
     "launcher.json": {"rig-fixture.desktop": 5},
+    "launcher-order.json": {"sort": "za", "last": {"rig-fixture.desktop": 1797600000000}},
     "nightlight.json": {"mode": "auto", "holdUntil": 0, "night": 3150, "setting": 3400, "lat": None, "lon": None},
     "inks.json": {"inks": ["#112233", "", "", "", "", ""]},
     "grapher.json": {"name": "", "rows": [{"expr": "x^2 + 7", "tone": 1}], "view": {"x": 0, "y": 0, "scale": 40}},
@@ -173,6 +176,7 @@ TAKEN = [
     ("Files.view.panes[0].path ?? null", "/rig/fixture"),
     ("Finder.rates?.USD ?? null", 1.25),
     ("Apps.counts['rig-fixture.desktop'] ?? null", 5),
+    ("[Apps.sort, Apps.last['rig-fixture.desktop'] ?? null]", ["za", 1797600000000]),
     ("[NightLight.loaded, NightLight.night]", [True, 3150]),
     ("[KeepAwake.ready, KeepAwake.minutes, KeepAwake.until]", [True, 240, DATA["keep-awake.json"]["until"]]),
 ]
@@ -267,6 +271,7 @@ def check_state_files_load_unchanged(rig):
 # file's data once the change is in).
 CHANGES = [
     ("RackState.setSort('za')", "apps.json", lambda d: d["sort"] == "za"),
+    ("Apps.setSort('recent')", "launcher-order.json", lambda d: d["sort"] == "recent"),
     (("shiftlog", "wo", "Rig format order"), "shiftlog.json", lambda d: any(o["title"] == "Rig format order" for o in d["orders"])),
     ("Windows.forget('storage')", "windows.json", lambda d: "storage" not in d),
     ("Emoji.setTone(4)", "emoji.json", lambda d: d["tone"] == 4),
@@ -330,6 +335,7 @@ def check_state_formats(rig):
 # want).
 KEPT = [
     ("RackState.setView('list')", "apps.json", lambda d: d["view"] == "list", "RackState.view", "list"),
+    ("Apps.setSort('az')", "launcher-order.json", lambda d: d["sort"] == "az", "Apps.sort", "az"),
     (("shiftlog", "wo", "Rig restart order"), "shiftlog.json", lambda d: any(o["title"] == "Rig restart order" for o in d["orders"]),
      "ShiftLog.loaded && ShiftLog.orders.some(o => o.title === 'Rig restart order')", True),
     ("Windows.seed('storage', 1010, 710)", "windows.json", lambda d: d.get("storage") == [1010, 710],

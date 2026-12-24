@@ -1003,6 +1003,70 @@ def check_alarm_window(rig):
     assert rig.probe("Alarms.tiles.filter(t => t.latched).map(t => t.key)") == []
 
 
+def check_launcher_sort(rig):
+    """With nothing typed the programs stand in the order picked: the most
+    used first, the last used, A to Z or Z to A. It is set over IPC, by the
+    key in the launcher's header and by Ctrl+S, kept in
+    launcher-order.json, and a typed line is ranked as ever."""
+    apps = os.path.join(rig.dir, "data", "applications")
+    names = ("alpha", "beta", "gamma")
+    ids = "Apps.entries.map(e => e.id).filter(i => i.startsWith('rigsort-')).sort()"
+    listed = "Apps.query('').map(e => e.id).filter(i => i.startsWith('rigsort-')).map(i => i.slice(8))"
+    shown = ("root.panel('launcher', '').results.filter(r => r.kind === 'app' && r.entry.id.startsWith('rigsort-'))"
+             ".map(r => r.entry.id.slice(8))")
+    try:
+        for name in names:
+            with open(os.path.join(apps, "rigsort-%s.desktop" % name), "w") as f:
+                f.write("[Desktop Entry]\nType=Application\nName=Rigsort %s\nExec=rigsortprog-%s\n" % (name.title(), name))
+        rig.wait_probe(ids, ["rigsort-" + n for n in names], 20)
+        assert rig.ipc("launcher", "sort", "used") == "ok"
+        # beta twice, then gamma once: gamma is the last used, beta the most
+        for name in ("beta", "beta", "gamma"):
+            assert rig.ipc("launcher", "launched", "rigsort-" + name) == "rigsort-" + name
+            rig.settle(0.05)
+        assert rig.probe(listed) == ["beta", "gamma", "alpha"], rig.probe(listed)
+        for order, want in (("recent", ["gamma", "beta", "alpha"]), ("az", ["alpha", "beta", "gamma"]),
+                            ("za", ["gamma", "beta", "alpha"]), ("used", ["beta", "gamma", "alpha"])):
+            assert rig.ipc("launcher", "sort", order) == "ok"
+            assert rig.probe(listed) == want, (order, rig.probe(listed))
+            rig.wait_for(lambda: rig.read_state("launcher-order.json", {}).get("sort") == order, 10, what="launcher-order.json")
+        assert rig.read_state("launcher-order.json", {})["last"]["rigsort-gamma"] > 0
+        assert rig.ipc("launcher", "sort", "sideways").startswith("unknown order: used | recent | az | za")
+        assert rig.probe("Apps.sort") == "used"
+        # typed, the best match and the most used lead, whatever the order
+        assert rig.ipc("launcher", "sort", "za") == "ok"
+        assert rig.probe("Apps.query('rigsort').map(e => e.id)[0]") == "rigsort-beta"
+        assert rig.ipc("launcher", "sort", "used") == "ok"
+        # the key in the header steps round, and the list on show follows
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.settle(0.8)
+        assert rig.probe(shown) == ["beta", "gamma", "alpha"], rig.probe(shown)
+        rig.click(*rig.wait_for(lambda: rig.spot("objectName", "launcherSort"), 5, what="the sort key"))
+        rig.wait_probe("Apps.sort", "recent")
+        rig.wait_probe(shown, ["gamma", "beta", "alpha"])
+        # and Ctrl+S, with the line holding the keyboard
+        rig.click(*LAUNCHER_LINE)
+        rig.key("ctrl+s")
+        rig.wait_probe("Apps.sort", "az")
+        rig.wait_probe(shown, ["alpha", "beta", "gamma"])
+        # on the other tab and among the commands there is no such key
+        rig.type(":")
+        rig.settle(0.3)
+        assert rig.spot("objectName", "launcherSort") is None
+        rig.key("ctrl+s")
+        rig.settle(0.3)
+        assert rig.probe("Apps.sort") == "az"
+    finally:
+        rig.ipc("launcher", "sort", "used")
+        for name in names:
+            p = os.path.join(apps, "rigsort-%s.desktop" % name)
+            if os.path.exists(p):
+                os.unlink(p)
+        _launcher_away(rig)
+    rig.wait_probe(ids, [], 20)
+
+
 def check_launcher_mark(rig):
     """A launcher opened with the pointer elsewhere marks no row until
     something is typed or the keys move it; the pointer on the plate marks."""

@@ -21,14 +21,73 @@ Singleton {
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
     // launches per desktop entry id
     property var counts: ({})
+    // when each was last launched, ms, by desktop entry id
+    property var last: ({})
+
+    // the orders the list can stand in with nothing typed, as the
+    // launcher's key steps round them (`brief`: its legend with no room)
+    readonly property var sorts: [
+        {
+            key: "used",
+            name: "MOST USED",
+            brief: "USED"
+        },
+        {
+            key: "recent",
+            name: "LAST USED",
+            brief: "LAST"
+        },
+        {
+            key: "az",
+            name: "A TO Z",
+            brief: "A-Z"
+        },
+        {
+            key: "za",
+            name: "Z TO A",
+            brief: "Z-A"
+        }
+    ]
+    property string sort: "used"
+    readonly property string sortName: sorts.find(s => s.key === sort)?.name ?? ""
+    readonly property string sortBrief: sorts.find(s => s.key === sort)?.brief ?? ""
+    // "", or what a refused change says: launcher-order.json can't be read
+    readonly property string refusal: order.refusal
+
+    // false: no such order, or the file can't be read (refused, as it says)
+    function setSort(s: string): bool {
+        if (!sorts.some(x => x.key === s) || !order.canChange())
+            return false;
+        if (sort !== s) {
+            sort = s;
+            saveOrder();
+        }
+        return true;
+    }
+
+    // the next order round
+    function cycleSort(): void {
+        const i = sorts.findIndex(s => s.key === sort);
+        setSort(sorts[(i + 1) % sorts.length].key);
+    }
+
+    function saveOrder(): void {
+        order.save({
+            sort: sort,
+            last: last
+        });
+    }
 
     // Entries for `text`, best first. Every word of the query has to match
     // somewhere (name, then generic name and keywords, the id, then the
     // description), and a word that starts the name or a word in it beats
     // one found inside. Apps launched more often win ties and near-ties.
-    // With no query, the most used come first.
+    // With no query, they stand in the order picked (`sort`): the most
+    // used first, the last used first, or by name either way.
     function query(text: string): var {
         const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+        if (words.length === 0)
+            return sorted();
         const scored = [];
         for (const e of entries) {
             let s = 0;
@@ -49,6 +108,18 @@ Singleton {
         }
         scored.sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name));
         return scored.map(x => x.entry);
+    }
+
+    // every entry in the order picked (`entries` is by name, A to Z); what
+    // was never launched comes after what was, by name
+    function sorted(): var {
+        const list = [...entries];
+        const by = v => (a, b) => (v[b.id] ?? 0) - (v[a.id] ?? 0) || a.name.localeCompare(b.name);
+        if (sort === "za")
+            return list.reverse();
+        if (sort === "az")
+            return list;
+        return list.sort(sort === "recent" ? by(last) : by(counts));
     }
 
     // a bonus for use: grows slowly, and stops counting past a few hundred
@@ -141,6 +212,12 @@ Singleton {
         next[e.id] = (next[e.id] ?? 0) + 1;
         counts = next;
         store.save(counts);
+        // (kept by the way: a file that can't be read only loses the save)
+        const when = Object.assign({}, last);
+        when[e.id] = Date.now();
+        last = when;
+        if (order.canWrite())
+            saveOrder();
     }
 
     // the entry a command line starts ("foot", "firefox --new-window"), or
@@ -192,6 +269,25 @@ Singleton {
         onTaken: value => {
             if (value && typeof value === "object" && !Array.isArray(value))
                 root.counts = value;
+        }
+    }
+
+    // the order picked and when each was last launched: a file of its own,
+    // so that launcher.json stays the plain list of counts it always was
+    StateFile {
+        id: order
+
+        name: "launcher-order.json"
+        tag: "apps"
+        onTaken: value => {
+            if (root.sorts.some(s => s.key === value?.sort))
+                root.sort = value.sort;
+            const when = {};
+            if (value?.last && typeof value.last === "object")
+                for (const k in value.last)
+                    if (typeof value.last[k] === "number")
+                        when[k] = value.last[k];
+            root.last = when;
         }
     }
 }
