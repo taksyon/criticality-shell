@@ -250,6 +250,17 @@ Scope {
             desk.weigh();
     }
 
+    // F and the FILL key: with a rectangle, polygon or ellipse picked up,
+    // its own fill flipped and taken into hand (the fill in hand can
+    // differ from the mark's, and flipping that alone would often leave
+    // the mark as it is); else the fill in hand flipped
+    function flipFill(): void {
+        const own = desk ? desk.markFill() : -1;
+        fill = own < 0 ? !fill : own === 0;
+        if (desk)
+            desk.refill();
+    }
+
     // the wheel turned: the colour it now stands at into hand
     function turn(h: real, s: real, v: real): void {
         hue = h;
@@ -979,13 +990,14 @@ Scope {
                         Key {
                             id: fillKey
 
+                            objectName: "fillKey"
                             width: parent.width
                             text: "FILL"
                             led: true
                             latch: true
                             lit: root.fill
                             lamp: Colours.coolant
-                            onClicked: root.fill = !root.fill
+                            onClicked: root.flipFill()
                             onHoveredChanged: win.hint(fillKey, "Shapes filled", "F", 1, hovered)
                         }
                     }
@@ -1074,7 +1086,7 @@ Scope {
                         else if ((k === Qt.Key_Delete || k === Qt.Key_Backspace) && root.desk && root.desk.selected)
                             root.desk.remove();
                         else if (k === Qt.Key_F)
-                            root.fill = !root.fill;
+                            root.flipFill();
                         else if (k === Qt.Key_G)
                             root.ruler();
                         else if (k === Qt.Key_BracketLeft)

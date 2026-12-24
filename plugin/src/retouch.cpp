@@ -594,6 +594,16 @@ void Retouch::refill()
     bump();
 }
 
+int Retouch::markFill() const
+{
+    if (m_selected < 0)
+        return -1;
+    const Mark &m = m_marks.at(m_selected);
+    if (m.kind != Rect && m.kind != Ellipse)
+        return -1;
+    return m.fill ? 1 : 0;
+}
+
 void Retouch::setWeight(int weight)
 {
     weight = std::clamp(weight, 1, 3);

@@ -4144,8 +4144,11 @@ kept colour or the wheel) recolours it: a line, an arrow, a pen
 stroke or an outline its stroke, a filled shape its fill, a text its letters,
 a number its disc, a highlight its wash. The same colour as the one in hand
 does it too. A weight key (or `[` `]`) gives it that weight, a text or a
-number that size, and `F` fills or empties a rectangle, polygon or ellipse.
-Each is one change for Ctrl+Z (a drag round the wheel is one, however many
+number that size: the weight's own size, so one resized with its handles
+goes back to it, even for the weight in hand already (Ctrl+Z gives the size
+back). `F` or FILL fills an outlined rectangle, polygon or ellipse and
+empties a filled one, whatever fill is in hand, and the fill it leaves goes
+into hand. Each is one change for Ctrl+Z (a drag round the wheel is one, however many
 colours it passes), Ctrl+Shift+Z or Ctrl+Y gives it back, the mark stays
 picked up through them, and the colour or weight stays in hand for the next
 mark. A blur, a pixelation and a spotlight have no colour or weight and are

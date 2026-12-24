@@ -8,8 +8,11 @@ out with E, and a rectangle, a text and a line drawn with the pointer.
 Picked up with the select tool, a swatch recolours the mark (also the
 colour already in hand), one change for Ctrl+Z each, which Ctrl+Shift+Z
 and Ctrl+Y put back; the mark stays picked up through it all and the
-next mark is drawn in the colour too. A weight key and F do the same
-for a mark's weight and fill. With nothing picked up a swatch is only
+next mark is drawn in the colour too. A weight key does the same for a
+mark's weight, and F or FILL flips the mark's own fill whatever fill is
+in hand. Each undo, redo and restyle is pressed once and must be one
+change (the desk's revision up by one), so a pick that made two would
+show. With nothing picked up a swatch is only
 the next mark's colour, and a blur, which has no colour, is left as it
 is. The marks are seen in the pixels of the screen; the desk's own
 state (picked up, revision, undo) through the probe."""
@@ -18,6 +21,8 @@ import os
 import struct
 import time
 import zlib
+
+from rig import RigError
 
 RIG = {"group": "darkroom"}
 
@@ -115,6 +120,29 @@ def _wait_gone(desk, box, colour, what, most=10):
     desk.rig.wait_for(lambda: desk.count(box, colour) <= most, 5, what=what)
 
 
+def _step(rig, key, predicate, what, again=True):
+    """Press the key once: it must make exactly one change (the desk's
+    revision up by one, as an undo, a redo or a restyle each do) and
+    leave the picture as predicate() wants. With again, the key is
+    pressed again only when the revision has not moved at all (a key
+    wtype dropped), never to get past a wrong picture; not for a key
+    that flips something (F), where a second press can hide a first that
+    did nothing."""
+    revision = rig.probe(DESK + ".revision")
+    for attempt in range(3 if again else 1):
+        rig.key(key)
+        try:
+            rig.wait_for(lambda: rig.probe(DESK + ".revision") != revision, 4, what="%s to make a change" % key)
+            break
+        except RigError:
+            if attempt == 2 or not again:
+                raise
+    rig.wait_for(predicate, 5, what=what)
+    rig.settle(0.2)
+    moved = rig.probe(DESK + ".revision") - revision
+    assert moved == 1, "%s: one %s made %d changes, not one" % (what, key, moved)
+
+
 # ---- the check ---------------------------------------------------------
 
 
@@ -190,12 +218,12 @@ def check_style_to_picked_mark(rig):
         assert desk.count(text, red) >= 300, "the text changed with the rectangle"
 
         # Ctrl+Z puts the red back, Ctrl+Shift+Z the blue, then Ctrl+Y
-        rig.key_until("ctrl+z", lambda: desk.count(RECT, red) >= 300, what="Ctrl+Z to put the red back")
+        _step(rig, "ctrl+z", lambda: desk.count(RECT, red) >= 300, "one Ctrl+Z to put the red back")
         assert desk.count(RECT, blue) <= 10
         assert rig.probe(DESK + ".selected") is True, "undo let the rectangle go"
-        rig.key_until("ctrl+shift+z", lambda: desk.count(RECT, blue) >= 300, what="Ctrl+Shift+Z to give the blue again")
-        rig.key_until("ctrl+z", lambda: desk.count(RECT, red) >= 300, what="Ctrl+Z again")
-        rig.key_until("ctrl+y", lambda: desk.count(RECT, blue) >= 300, what="Ctrl+Y to give the blue again")
+        _step(rig, "ctrl+shift+z", lambda: desk.count(RECT, blue) >= 300, "Ctrl+Shift+Z to give the blue again")
+        _step(rig, "ctrl+z", lambda: desk.count(RECT, red) >= 300, "Ctrl+Z again")
+        _step(rig, "ctrl+y", lambda: desk.count(RECT, blue) >= 300, "Ctrl+Y to give the blue again")
         assert rig.probe(DESK + ".selected") is True, "redo let the rectangle go"
 
         # the text picked up and given the colour already in hand (blue)
@@ -211,11 +239,11 @@ def check_style_to_picked_mark(rig):
         _wait_colour(desk, text, green, 300, "the text in green")
         desk.press("swatch5")
         _wait_colour(desk, text, blue, 300, "the text in blue again")
-        rig.key_until("ctrl+z", lambda: desk.count(text, green) >= 300, what="one Ctrl+Z to put the green back, not the red")
-        rig.key_until("ctrl+z", lambda: desk.count(text, blue) >= 300, what="a second Ctrl+Z to the blue")
-        rig.key_until("ctrl+z", lambda: desk.count(text, red) >= 300, what="a third Ctrl+Z to the red")
+        _step(rig, "ctrl+z", lambda: desk.count(text, green) >= 300, "one Ctrl+Z to put the green back, not the red")
+        _step(rig, "ctrl+z", lambda: desk.count(text, blue) >= 300, "a second Ctrl+Z to the blue")
+        _step(rig, "ctrl+z", lambda: desk.count(text, red) >= 300, "a third Ctrl+Z to the red")
         assert desk.count(RECT, blue) >= 300, "undoing the text's colours took the rectangle's"
-        rig.key_until("ctrl+y", lambda: desk.count(text, blue) >= 300, what="Ctrl+Y to the blue")
+        _step(rig, "ctrl+y", lambda: desk.count(text, blue) >= 300, "Ctrl+Y to the blue")
         rig.key("ctrl+y", "ctrl+y")
         rig.wait_for(lambda: desk.count(text, blue) >= 300 and not rig.probe(DESK + ".canRedo"), 5, what="redo to the end, the text blue")
 
@@ -225,7 +253,7 @@ def check_style_to_picked_mark(rig):
         desk.press("weight1")
         rig.wait_for(lambda: 0 < desk.count(text, blue) < heavy * 0.6, 5, what="the text set fine (%d px of it heavy)" % heavy)
         assert rig.probe(DESK + ".selected") is True
-        rig.key_until("ctrl+z", lambda: desk.count(text, blue) >= heavy * 0.9, what="Ctrl+Z to the heavy text")
+        _step(rig, "ctrl+z", lambda: desk.count(text, blue) >= heavy * 0.9, "one Ctrl+Z to the heavy text")
 
         # the rectangle heavier, and filled with F
         rig.click(*desk.at((RECT[0][0], 150)))
@@ -233,15 +261,44 @@ def check_style_to_picked_mark(rig):
         fine = desk.count(RECT, blue)
         desk.press("weight3")
         rig.wait_for(lambda: desk.count(RECT, blue) > fine * 2, 5, what="the rectangle heavy (%d px of it fine)" % fine)
-        rig.key_until("ctrl+z", lambda: desk.count(RECT, blue) < fine * 1.3, what="Ctrl+Z to the fine rectangle")
-        rig.key("f")
-        rig.wait_probe(PREVIEW + ".fill", True)
-        rig.wait_for(lambda: desk.count(RECT, blue) > 150 * 100 * 0.9, 5, what="the rectangle filled")
-        rig.key_until("ctrl+z", lambda: desk.count(RECT, blue) < fine * 1.3, what="Ctrl+Z to the outline")
+        _step(rig, "ctrl+z", lambda: desk.count(RECT, blue) < fine * 1.3, "one Ctrl+Z to the fine rectangle")
+        filled = 150 * 100 * 0.9
+        _step(rig, "f", lambda: desk.count(RECT, blue) > filled, "F to fill the rectangle", again=False)
+        assert _state(rig)["fill"] is True
+        _step(rig, "ctrl+z", lambda: desk.count(RECT, blue) < fine * 1.3, "one Ctrl+Z to the outline")
+        # F flips the mark's own fill, whatever fill is in hand: an outline
+        # with the fill on in hand is filled by one F
+        assert _state(rig)["fill"] is True
+        _step(rig, "f", lambda: desk.count(RECT, blue) > filled, "one F to fill the outline (the fill in hand on)", again=False)
+        assert _state(rig)["fill"] is True and rig.probe(DESK + ".selected") is True, _state(rig)
+        # let it go, the fill in hand off: the rectangle stays filled
+        rig.click(*desk.at((300, 40)))
+        rig.wait_probe(DESK + ".selected", False)
+        revision = _state(rig)["revision"]
         rig.key("f")
         rig.wait_probe(PREVIEW + ".fill", False)
         rig.settle(0.3)
-        assert desk.count(RECT, blue) < fine * 1.3, "F off filled what Ctrl+Z had emptied"
+        assert _state(rig)["revision"] == revision and desk.count(RECT, blue) > filled, "F with nothing picked up changed the rectangle"
+        # picked up again: a filled one with the fill off in hand is
+        # emptied by one F, and the tray's FILL key does as F does
+        rig.click(*desk.at((175, 150)))
+        rig.wait_probe(DESK + ".selected", True)
+        _step(rig, "f", lambda: desk.count(RECT, blue) < fine * 1.3, "one F to empty the rectangle (the fill in hand off)", again=False)
+        assert _state(rig)["fill"] is False, _state(rig)
+        revision = _state(rig)["revision"]
+        desk.press("fillKey")
+        rig.wait_for(lambda: desk.count(RECT, blue) > filled, 5, what="the FILL key to fill the rectangle")
+        assert _state(rig)["revision"] == revision + 1 and _state(rig)["fill"] is True, _state(rig)
+        _step(rig, "ctrl+z", lambda: desk.count(RECT, blue) < fine * 1.3, "one Ctrl+Z to the outline again")
+        # (let go, the fill in hand off again, and the outline picked up
+        # for the wheel)
+        rig.click(*desk.at((300, 40)))
+        rig.wait_probe(DESK + ".selected", False)
+        rig.key("f")
+        rig.wait_probe(PREVIEW + ".fill", False)
+        rig.click(*desk.at((RECT[0][0], 150)))
+        rig.wait_probe(DESK + ".selected", True)
+        assert desk.count(RECT, blue) < fine * 1.3
 
         # a drag round the wheel is many colours, and one change
         revision = _state(rig)["revision"]
@@ -250,7 +307,7 @@ def check_style_to_picked_mark(rig):
         rig.wait_for(lambda: desk.count(RECT, blue) <= 10, 5, what="the rectangle in the wheel's colour")
         assert _state(rig)["revision"] > revision + 3, "the wheel gave too few colours to tell: %r" % (_state(rig),)
         assert rig.probe(DESK + ".tinting") is False, "the wheel let go, the desk is still tinting"
-        rig.key_until("ctrl+z", lambda: desk.count(RECT, blue) >= 300, what="one Ctrl+Z to the blue before the wheel")
+        _step(rig, "ctrl+z", lambda: desk.count(RECT, blue) >= 300, "one Ctrl+Z to the blue before the wheel")
         assert rig.probe(DESK + ".selected") is True
 
         # a blur picked up: no colour to give it, no change to undo

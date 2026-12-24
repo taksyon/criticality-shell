@@ -130,6 +130,10 @@ public:
     Q_INVOKABLE void tint();
     Q_INVOKABLE void weigh();
     Q_INVOKABLE void refill();
+    // the picked-up mark's own fill: 1 filled, 0 outlined, -1 for none
+    // picked up or one that is never filled (so a fill key can flip the
+    // mark's fill, not the one in hand, which may differ from it)
+    Q_INVOKABLE int markFill() const;
     // a key for the text being typed; false if it isn't one
     Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
     // a placed text opened again for typing: the topmost text mark at
