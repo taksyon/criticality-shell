@@ -22,8 +22,10 @@ AppWindow {
     // With no size of yours kept, a phone's: an iPhone 16 Pro Max's
     // screen, 440 x 956 points, held to what the bar and the frame leave
     // of a shorter screen in that shape. It is the size the window first
-    // floats at in a login session (its entry says `sessionSize`).
-    readonly property size phone: fitted(Tokens.s(440), Tokens.s(956))
+    // floats at in a login session (its entry says `sessionSize`). In
+    // the screen's logical px as they are, not through Tokens.s: it is a
+    // phone's size, which does not grow with the shell's UI scale.
+    readonly property size phone: fitted(440, 956)
 
     firstWidth: phone.width
     firstHeight: phone.height

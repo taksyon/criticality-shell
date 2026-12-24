@@ -86,7 +86,10 @@ Singleton {
     // Each shell leaves its Hyprland's instance in a file in
     // $XDG_RUNTIME_DIR, which goes when the session does (it is made anew
     // as you log in; a new Hyprland is a new session too), so a restart
-    // of the shell within a session finds it and is no new session.
+    // of the shell within a session finds it and is no new session. With
+    // no such file, a window's kept file there (WindowKeep.kept: written
+    // by every shell since login, by builds before this file too) says a
+    // shell has run in this session already.
     property bool newSession: false
     readonly property string sessionId: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
     // once, from shell.qml: the sizes you gave, then the windows left open
@@ -97,7 +100,8 @@ Singleton {
         if (begun)
             return;
         take(sizeFile.value, false);
-        newSession = sessionFile.text().trim() !== sessionId;
+        const before = sessionFile.text().trim();
+        newSession = before !== sessionId && (before !== "" || !keepers.instances.some(k => k.kept()));
         sessionFile.setText(sessionId + "\n");
         begun = true;
         let dropped = false;

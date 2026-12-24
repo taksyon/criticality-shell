@@ -256,6 +256,11 @@ Scope {
     // answer changes)
     property string keptText: ""
 
+    // its file is there: a shell has run in this login session (read by
+    // Windows.begin, before resume)
+    function kept(): bool {
+        return app.comesBack && file.text() !== "";
+    }
     function keep(): void {
         if (!ready || !app.comesBack || ShellApps.leaving)
             return;
@@ -292,6 +297,16 @@ Scope {
             keep();
             return;
         }
+        // (an app whose size is for the login session only, left open by
+        // a shell of a session before, takes its place and not its size:
+        // it opens at its own first size)
+        if (app.sessionSize && hub.newSession)
+            j = Object.assign({}, j, {
+                w: 0,
+                h: 0,
+                fw: 0,
+                fh: 0
+            });
         place = j;
         was = j;
         // (one left among the tiles opens at the size it floats at,

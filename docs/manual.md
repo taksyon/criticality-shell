@@ -2483,18 +2483,20 @@ is read once you come to it.
 
 The first time in a login session the window floats (it opens
 floating), it is the size of an iPhone 16 Pro Max's screen: 440 x 956, in
-the screen's logical pixels at the shell's UI scale. On a screen too short
-for that, it is held to what the bar and the frame leave, in the same
-portrait shape. From then on it opens at the size you last gave it, as the
-other windows do: tiled and floated again, Hyprland puts it back at the
-size it last floated at, and shut while tiled it opens at that size again.
-Restarting the shell does not start a new session, so the size you gave
-holds through an update or a crash. Logging out does: in the next session
-it is a phone's size again, whatever size you left it at, while every other
-window keeps the size you gave it from one session to the next. (A session
-is told by a file in `$XDG_RUNTIME_DIR`, which the system makes anew at
-each login, holding the Hyprland instance's name, so a new Hyprland is a
-new session too.) One you never resized keeps to a phone's size, and so
+the screen's logical pixels, whatever the shell's UI scale. On a screen
+too short for that, it is held to what the bar and the frame leave, in
+the same portrait shape. From then on it opens at the size you last gave
+it, as the other windows do: tiled and floated again, Hyprland puts it
+back at the size it last floated at, and shut while tiled it opens at that
+size again. Restarting the shell does not start a new session, so the
+size you gave holds through an update or a crash. Logging out does: in
+the next session it is a phone's size again, whatever size you left it
+at, while every other window keeps the size you gave it from one session
+to the next. (A session is told by a file in `$XDG_RUNTIME_DIR`, which the
+system makes anew at each login, holding the Hyprland instance's name, so
+a new Hyprland is a new session too: the window, if it was left open
+under the Hyprland before, comes back where it was but at a phone's size.)
+One you never resized keeps to a phone's size, and so
 fits a changed screen. Open
 when the shell restarts
 (an update, a crash), it is open again at once on its tab, and on Hyprland
@@ -4497,7 +4499,9 @@ What is checked of the apps' windows, and where:
 | `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
 | `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
-| `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had; then at the size you gave it, through a tile and a restart; the storage window keeps its size across sessions |
+| `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had, at ui 1 and at ui 1.1; then at the size you gave it, through a tile, a float again where it is (the shell sends no resize) and a restart; the storage window keeps its size across sessions |
+| `check_assistant.check_window_left_open_in_a_session_before_comes_back_at_a_phone_size` | left open under another Hyprland, the window comes back at 440 x 956 and keeps nothing of the old size |
+| `check_assistant.check_window_size_holds_onto_the_first_build_with_a_session_file` | no session file but a window's kept file: the same session, and the size you gave holds |
 | `check_assistant.check_window_first_size_fits_a_short_screen` | on a short screen that first size is held to the room left, in a phone's shape |
 
 A check that opens a window and looks at its size starts with
@@ -4635,7 +4639,10 @@ and its window opens at its first size (`firstWidth`, `firstHeight`;
 leave of the screen). The session is told by
 `$XDG_RUNTIME_DIR/criticality-windows-session`, which holds the Hyprland
 instance's name: a shell that finds it with this instance's is not the
-first of its session.
+first of its session. Nor is one that finds no such file but a window's
+kept file there (`WindowKeep.kept()`), which a shell of this login session
+left (one from before the session file came in). A window such an entry
+left open in a session before comes back to its place, at its first size.
 
 Besides the entry:
 

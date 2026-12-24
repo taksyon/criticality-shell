@@ -1113,34 +1113,44 @@ def check_window_size_is_its_keepers(rig):
 
 
 # an iPhone 16 Pro Max's screen, in points: the window's first size in a
-# session, at ui 1
+# session, in the screen's logical px at every UI scale
 PHONE = (440, 956)
 # what tells one login session from the next (services/Windows.qml)
 SESSION_FILE = "criticality-windows-session"
 
 
 def phone_size(rig):
-    """The size the window first floats at: a phone's at the UI scale,
-    fitted in its shape into what the bar and the frame leave of the
-    screen (sway's workspace, which is the screen less their zones)."""
-    ui = rig.probe("Tokens.ui")
-    w, h = (PHONE[0] * ui, PHONE[1] * ui) if ui != 1 else PHONE
-    w, h = int(w + 0.5), int(h + 0.5)
+    """The size the window first floats at: a phone's, fitted in its
+    shape into what the bar and the frame leave of the screen (sway's
+    workspace, which is the screen less their zones)."""
+    w, h = PHONE
     room = rig.usable_area()[2:]
     k = min(1.0, room[0] / w, room[1] / h)
     return (int(w * k + 0.5), int(h * k + 0.5))
 
 
+def write_runtime(rig, name, text):
+    """A file of the shell's in $XDG_RUNTIME_DIR, or none (text None)."""
+    path = os.path.join(rig.run_dir, name)
+    if text is None:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+    else:
+        with open(path, "w") as f:
+            f.write(text)
+
+
 def new_session(rig, sizes):
     """The shell started as a new login session would start it (a new
-    $XDG_RUNTIME_DIR: no session file), with these sizes in windows.json
-    from the session before."""
+    $XDG_RUNTIME_DIR: no session file, and none of the files the shells
+    before kept there), with these sizes in windows.json from the
+    session before."""
     rig.stop_shell("TERM")
     rig.write_state("windows.json", sizes)
-    try:
-        os.remove(os.path.join(rig.run_dir, SESSION_FILE))
-    except FileNotFoundError:
-        pass
+    for name in (SESSION_FILE, WINDOW_FILE, PLATE_FILE):
+        write_runtime(rig, name, None)
     rig.start_shell()
 
 
@@ -1197,6 +1207,21 @@ def check_window_first_floats_at_a_phone_size(rig):
         rig.wait_probe(KEEPER + ".place?.floating", False, 5)
         rig.wait_for(lambda: tuple(sway_window(rig)["rect"][2:]) != give, 5, what="the window tiled")
         rig.wait_probe(KEEPER + ".yours()", list(give), 5)
+        # floated again where it is: Hyprland puts it back at the size it
+        # last floated at by itself, and the shell sends nothing to size
+        # it and keeps that size as yours
+        rig.ctl("float", address, "on")
+        rig.swaymsg('[title="^Assistant$"] floating enable')
+        rig.wait_probe(KEEPER + ".place?.floating", True, 5)
+        rig.settle(1.0)
+        assert rig.probe("[%s.place.fw, %s.place.fh]" % (KEEPER, KEEPER)) == list(give), rig.probe(KEEPER + ".place")
+        assert rig.probe(KEEPER + ".yours()") == list(give), rig.probe(KEEPER + ".yours()")
+        assert not [d for d in rig.dispatches(n) if "resize" in d], rig.dispatches(n)
+        # and tiled once more
+        rig.ctl("float", address, "off")
+        rig.swaymsg('[title="^Assistant$"] floating disable')
+        rig.wait_probe(KEEPER + ".place?.floating", False, 5)
+        rig.wait_probe(KEEPER + ".yours()", list(give), 5)
         # shut while tiled, it floats again at the size you gave it
         shut_window(rig)
         forget(rig)
@@ -1225,6 +1250,70 @@ def check_window_first_floats_at_a_phone_size(rig):
         shut_window(rig)
         rig.probe("Windows.forget('storage')")
         rig.wait_for(lambda: file_("storage") is None, 5, what="the storage window's size gone")
+        # at another UI scale (the plates grown past fontScale 1.1) it is
+        # a phone's size still: logical px, not the shell's own
+        try:
+            rig.write_config({"appearance": {"fontScale": 1.2}})
+            rig.wait_probe("Tokens.ui", 1.1, 15)
+            assert phone_size(rig) == PHONE, "this screen fits a phone at ui 1.1: %r" % (phone_size(rig),)
+            assert rig.probe(size) == [0, 0], rig.probe(size)
+            rig.ipc("assistant-window", "open")
+            rig.wait_probe("Assistant.windowOpen", True)
+            sway_size(rig, PHONE, "at ui 1.1")
+            shut_window(rig)
+        finally:
+            rig.write_config({"appearance": {"fontScale": 1}})
+            rig.wait_probe("Tokens.ui", 1, 15)
+
+
+def check_window_left_open_in_a_session_before_comes_back_at_a_phone_size(rig):
+    """Left open by a shell under another Hyprland whose $XDG_RUNTIME_DIR
+    is still there (a Hyprland that crashed while another login kept the
+    directory), the window comes back at a phone's size and not at the
+    size kept for the session before; shut, nothing of that size is kept."""
+    with scene(rig):
+        size = "[%s.openW, %s.openH]" % (KEEPER, KEEPER)
+        file_ = lambda key: (rig.read_state("windows.json") or {}).get(key)
+        phone = phone_size(rig)
+        rig.stop_shell("TERM")
+        rig.write_state("windows.json", {"assistant": [700, 600]})
+        write_runtime(rig, SESSION_FILE, "another-hyprland\n")
+        was = {"open": True, "tab": "chat", "x": 140, "y": 90, "w": 700, "h": 600, "ws": "3", "wsId": 3,
+               "floating": True, "pinned": False, "fw": 700, "fh": 600}
+        write_runtime(rig, WINDOW_FILE, json.dumps(was))
+        rig.start_shell()
+        assert rig.probe("Windows.newSession") is True
+        rig.wait_probe("Assistant.windowOpen", True)
+        sway_size(rig, phone, "back from a session before")
+        assert rig.probe(size) == [0, 0], rig.probe(size)
+        address = hypr_window(rig, 3)
+        rig.ctl("place", address, 140, 90, *phone)
+        rig.wait_probe(KEEPER + ".was", None, 10)
+        rig.wait_probe("[%s.place?.fw ?? 0, %s.place?.fh ?? 0]" % (KEEPER, KEEPER), list(phone), 5)
+        rig.settle(1.0)
+        shut_window(rig)
+        assert rig.probe(size) == [0, 0], rig.probe(size)
+        rig.wait_for(lambda: file_("assistant") is None, 5, what="windows.json without the assistant's size (%r)" % (rig.read_state("windows.json"),))
+
+
+def check_window_size_holds_onto_the_first_build_with_a_session_file(rig):
+    """A shell that finds no session file but a window's kept file in
+    $XDG_RUNTIME_DIR follows one of the same login session (a build from
+    before the session file): the size you gave the assistant's window
+    holds, and the file is written for the next."""
+    with scene(rig):
+        size = "[%s.openW, %s.openH]" % (KEEPER, KEEPER)
+        rig.stop_shell("TERM")
+        rig.write_state("windows.json", {"assistant": [700, 600]})
+        write_runtime(rig, SESSION_FILE, None)
+        write_runtime(rig, WINDOW_FILE, "{}")
+        rig.start_shell()
+        assert rig.probe("Windows.newSession") is False
+        assert rig.probe(size) == [700, 600], rig.probe(size)
+        assert (rig.read_state("windows.json") or {}).get("assistant") == [700, 600], rig.read_state("windows.json")
+        with open(os.path.join(rig.run_dir, SESSION_FILE)) as f:
+            assert f.read().strip() == rig.probe("Windows.sessionId")
+        rig.probe("Windows.forget('assistant')")
 
 
 @on_rig(size=(1440, 900))
