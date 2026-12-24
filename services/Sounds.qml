@@ -183,7 +183,7 @@ Singleton {
     // The keys, detents and strokes under the pointer are left out: they
     // come by the hundred and you know what made them.
     property var heard: []
-    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-"]
+    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "bay-", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-"]
 
     function note(name: string): void {
         if (unremarkable.some(u => name.startsWith(u)))

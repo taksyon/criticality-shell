@@ -106,8 +106,18 @@ Item {
         }
     }
 
-    // the timer's readout ticks while the rail can be read
-    onShownChanged: Chrono.watchers += shown ? 1 : -1
+    // the timer's readout ticks while the rail can be read; and the rail
+    // sounds its stroke, out and back (bay-out and bay-in where the sounds
+    // have them, cut to land where it does: a servo stroke, Tokens.anim
+    // fast, there at 86 ms)
+    onShownChanged: {
+        Chrono.watchers += shown ? 1 : -1;
+        if (!on)
+            return;
+        const out = Sounds.pick("bay-out", "slide"), back = Sounds.pick("bay-in", "slide");
+        Sounds.stop(shown ? back : out);
+        Sounds.move(shown ? out : back);
+    }
     Component.onDestruction: if (shown)
         Chrono.watchers--
     onOnChanged: if (!on)

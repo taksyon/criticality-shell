@@ -3382,6 +3382,8 @@ in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,
 `calculator-`, `chrono-` (the timer and stopwatch) and `osd-` (the volume
 and brightness gauges) are played in place of the shared `servo`,
 `panel-out`, `panel-in` and `drawer-in` where that directory has them.
+The service bay's rail of keys plays `bay-out` and `bay-in` from there,
+or the bundled `slide` without them.
 `sounds.muted` goes by the name played, so muting `"panel"` leaves those.
 
 `sounds.source` says whose sounds you hear. `"shell"` (the default) is the
