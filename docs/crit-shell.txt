@@ -135,7 +135,8 @@ COMMANDS
                                 assistant.directory); says set (and
                                 which tabs work there too) or why not
     assistant ask <text>        put a question to Claude (askCode: to
-                                Claude Code); says sent or busy
+                                Claude Code); says sent or busy, or no
+                                folder when a code tab's is gone
     assistant askTab <key> <text>
                                 the same, to the tab of that key
     assistant attach <path>     a file to go with the next message

@@ -229,6 +229,14 @@ Singleton {
         else
             assistantRequested(false, tab);
     }
+    // a question over IPC sent on a tab: "sent", or why not (the tab's
+    // folder gone, said there too; else a file still being read)
+    function askedOf(c: var, text: string): string {
+        if (c.send(text))
+            return "sent";
+        const lost = c.goneFolder();
+        return lost !== "" ? "no folder: " + lost + " is not there" : "busy";
+    }
     // the editor (Procedures) on the bench out of the assistant plate, on
     // the focused monitor: `toggle` puts it back if it is out; a path is
     // opened in it
@@ -558,14 +566,15 @@ Singleton {
         }
         // put a question to Claude (or to Claude Code) and bring the plate
         // out (the window, if that is open): "busy" while a file to go
-        // with it is still being read
+        // with it is still being read, "no folder: <it> is not there" for a
+        // code tab whose folder has gone
         function ask(text: string): string {
             root.assistantWanted("chat");
             return Assistant.chat.send(text) ? "sent" : "busy";
         }
         function askCode(text: string): string {
             root.assistantWanted("code");
-            return Assistant.code.send(text) ? "sent" : "busy";
+            return root.askedOf(Assistant.code, text);
         }
         // a file (a picture, a PDF, text) to go with the next message
         function attach(path: string): void {
@@ -590,7 +599,8 @@ Singleton {
         function stopJob(which: string): string {
             return Assistant.stopJob(which);
         }
-        // the tabs open, a line each: its key, its name, what it is doing
+        // the tabs open, a line each: its key, its name, what it is doing,
+        // a code tab's folder
         function tabs(): string {
             return Assistant.tabs();
         }
@@ -610,12 +620,13 @@ Singleton {
             root.assistantRequested(false, key);
             return "shown";
         }
-        // put a question to the tab of that key: sent, busy, or no such tab
+        // put a question to the tab of that key: sent, busy, no folder (its
+        // folder gone), or no such tab
         function askTab(key: string, text: string): string {
             if (!Assistant.openTabs.includes(key))
                 return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
             root.assistantWanted(key);
-            return Assistant.channel(key).send(text) ? "sent" : "busy";
+            return root.askedOf(Assistant.channel(key), text);
         }
         // close a Claude Code tab, its conversation put away in the
         // history: only while it is idle (closed, busy, kept or no such tab)

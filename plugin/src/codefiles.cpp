@@ -146,6 +146,7 @@ QVariantMap CodeFiles::probe(const QString &path) const
     out[QStringLiteral("exists")] = exists;
     out[QStringLiteral("dir")] = info.isDir();
     out[QStringLiteral("size")] = exists ? info.size() : 0;
+    out[QStringLiteral("real")] = exists ? info.canonicalFilePath() : QString();
     if (exists) {
         const QFileInfo target(info.canonicalFilePath());
         out[QStringLiteral("writable")] = target.isWritable();

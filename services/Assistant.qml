@@ -333,12 +333,14 @@ Singleton {
     }
 
     // The folder a Claude Code tab works in, from its next message: a
-    // folder that is there (a leading ~ is the home directory), or "" for
-    // assistant.directory again. Only while the tab is idle (a turn under
-    // way goes on where it began). A conversation under way goes on in a
-    // new session there (Channel.launch: a session is resumed only where
-    // it was made). Says "set", "set: <the other tabs> work there too"
-    // (one tree, one git index between them), or why not.
+    // folder that is there (a leading ~ is the home directory; one spelt
+    // with . or .. is kept as it resolves), or "" for assistant.directory
+    // again, as the setting's own folder is (the tab follows the setting).
+    // Only while the tab is idle (a turn under way goes on where it
+    // began). A conversation under way goes on in a new session there
+    // (Channel.launch: a session is resumed only where it was made). Says
+    // "set", "set: <the other tabs> work there too" (one tree, one git
+    // index between them: Channel.sharing), or why not.
     function setFolder(key: string, path: string): string {
         const c = channel(key);
         if (!pool.includes(key) || !c.opened)
@@ -353,6 +355,11 @@ Singleton {
                 return "no such folder: " + tilde(dir);
             if (!there.dir)
                 return "not a folder: " + tilde(dir);
+            if (dir.split("/").some(p => p === "." || p === ".."))
+                dir = there.real;
+            const setting = expand(String(Config.assistant.directory || "~")).replace(/\/+$/, "") || "/";
+            if (dir === setting || there.real === CodeFiles.probe(setting).real)
+                dir = "";
         }
         if (!c.idle)
             return "busy: " + c.title.toLowerCase() + " is at work; stop it first";
@@ -363,13 +370,14 @@ Singleton {
             c.add("note", "now working in " + tilde(c.directory) + (c.sessionDir === c.directory ? ", where this conversation was had: it goes on there" : ": the next message starts a new session there"));
         save();
         const others = c.sharing.map(o => o.title.toLowerCase());
-        return others.length === 0 ? "set" : "set: " + others.join(", ") + (others.length === 1 ? " works" : " work") + " there too";
+        return others.length === 0 ? "set" : "set: " + others.join(", ") + (others.length === 1 ? " works" : " work") + (c.sharesFolder ? " there too" : " in the same repository too");
     }
 
     // Words said on one tab passed on to another code tab as its next
-    // message, saying where they come from: a turn begun there, or, with
-    // that tab at work, queued as a message sent there would be. Says
-    // "sent", "queued", or why not.
+    // message, saying where they come from: a turn begun there (also with
+    // agents still at work there after its reply), or, with that tab at
+    // work, queued as a message sent there would be. Says "sent",
+    // "queued", or why not (its folder gone, among them).
     function passTo(from: string, to: string, text: string): string {
         const src = channel(from);
         const dest = channel(to);
@@ -379,11 +387,15 @@ Singleton {
             return "the same tab: " + to;
         if (text.trim() === "")
             return "nothing to pass on";
-        const at = dest.proc.running || dest.proc.attaching;
+        const lost = dest.goneFolder();
+        if (lost !== "")
+            return "the folder " + lost + " of " + dest.title.toLowerCase() + " is not there";
+        // (Channel.deliver: queued in a turn, or with the CLI on its way out)
+        const waits = dest.busy || ((dest.proc.running || dest.proc.attaching) && !dest.input);
         const said = "Passed on by the user from " + (src.tools ? "the " + src.name + " tab" : "the Claude chat tab") + ":\n\n" + text.trim();
         if (!dest.receive(said))
             return "refused: " + dest.title.toLowerCase() + " can't take a message now";
-        return at ? "queued" : "sent";
+        return waits ? "queued" : "sent";
     }
 
     // The plate that is out, for the shell coming back after a restart (an
@@ -1101,9 +1113,20 @@ Singleton {
         // Chat works in a directory of the shell's own.
         property string folder: ""
         readonly property string directory: tools ? (folder !== "" ? folder : root.expand(String(Config.assistant.directory || "~"))) : root.stateDir + "/assistant"
-        // the other code tabs open that work in the same folder: one tree
-        // and one git index between them
-        readonly property var sharing: !tools || !opened ? [] : root.channels.filter(c => c !== ch && c.tools && c.opened && c.directory === directory)
+        // the folder as it resolves (links followed), and the git tree it
+        // is in ("" for none, or for a home directory kept in git, where
+        // every folder would be in one)
+        readonly property string realDirectory: tools ? (CodeFiles.probe(directory).real || directory) : ""
+        readonly property string tree: {
+            const t = tools ? CodeFiles.projectRoot(realDirectory, [".git"]) : "";
+            return t === root.home || t === CodeFiles.probe(root.home).real ? "" : t;
+        }
+        // the other code tabs open that work in the same folder, however it
+        // is spelt, or in the same git tree: one tree and one git index
+        // between them
+        readonly property var sharing: !tools || !opened ? [] : root.channels.filter(c => c !== ch && c.tools && c.opened && (c.realDirectory === realDirectory || (tree !== "" && c.tree === tree)))
+        // (and all of them in this very folder, not only the same tree)
+        readonly property bool sharesFolder: sharing.every(c => c.realDirectory === realDirectory)
         // picked on the plate; "" leaves it to the config, then to the CLI
         property string pickModel: ""
         property string effort: ""
@@ -2218,11 +2241,22 @@ Singleton {
 
         // The folder picked for this tab is gone (moved, deleted, a drive
         // not there): a claude is not started in it, nor is one made
-        // there. Said on the conversation, once a message is tried.
-        function folderGone(): bool {
+        // there. Said on the conversation once a message is tried (once
+        // only, however many are). goneFolder: that folder as the plate
+        // spells it, or "" (none picked, it is there, a claude already up).
+        function goneFolder(): string {
             if (folder === "" || proc.running || proc.attaching || CodeFiles.probe(folder).dir)
+                return "";
+            return root.tilde(folder);
+        }
+        function folderGone(): bool {
+            const lost = goneFolder();
+            if (lost === "")
                 return false;
-            add("note", "the folder " + root.tilde(folder) + " is not there: pick another in the list of tabs");
+            const said = "the folder " + lost + " is not there: pick another in the list of tabs";
+            const last = log.count > 0 ? log.get(log.count - 1) : null;
+            if (!last || last.role !== "note" || last.body !== said)
+                add("note", said);
             return true;
         }
 

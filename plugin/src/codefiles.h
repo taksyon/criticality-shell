@@ -16,7 +16,9 @@
 //   exists, dir, size, writable (the resolved target, so a Home Manager link
 //   into the store is not), text, reason ("" or why it won't open: "large",
 //   "binary", "unreadable", "missing"), language (the syntax definition's
-//   name, "Nix") and languageId (the language server's name for it, "nix").
+//   name, "Nix"), languageId (the language server's name for it, "nix") and
+//   real (the path with links, "." and ".." resolved; "" when it is not
+//   there).
 // A file is text when its first 64 KiB hold no NUL byte and are UTF-8 or
 // MIME-typed as text (those load as Latin-1). Over maxBytes it is "large".
 //
