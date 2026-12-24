@@ -1,0 +1,154 @@
+# tools/rig/checks/check_files_header.py
+"""Fuel handling's header, as the editor's: the core and the menu key at
+the top left, the key sliding the menu bar out (FILE, EDIT, VIEW, GO,
+HELP), a menu dropping down from it, its rows doing what the file
+manager's keys do, and the keys back in the pane once it goes (or with
+the field a row opens). Escape takes a menu down and leaves the window
+up. In a narrow window the title and the keys step aside for the bar."""
+
+RIG = {"group": "files-header", "timeout": 120}
+
+PANE = "Files.pane"
+BAR = "root.find(%s, 'objectName', 'filesMenuBar')" % PANE
+TITLE = "Fuel handling"
+
+
+def _rect(rig):
+    def read():
+        found = [w["rect"] for w in rig.windows() if w["title"] == TITLE]
+        return found[0] if found else None
+
+    return rig.wait_for(read, 5, what="the file manager's window")
+
+
+def _at(rig, key, value, top=PANE):
+    at = rig.wait_for(lambda: rig.spot(key, value, top=top), 5, what=value)
+    rect = _rect(rig)
+    return (rect[0] + at[0], rect[1] + at[1])
+
+
+def _open(rig):
+    rig.ipc("files", "open", rig.home)
+    rig.wait_probe(PANE + " !== null && Files.windowOpen", True, 8)
+    rect = _rect(rig)
+    # (sway gives the window the clicks after the first: one on a quiet
+    # spot of the body)
+    rig.settle(1.0)
+    rig.click(rect[0] + rect[2] // 2, rect[1] + rect[3] * 3 // 4)
+    rig.settle(0.3)
+
+
+def _menu_shown(rig, i):
+    return rig.probe("!!%s?.menuAt(%d)?.visible" % (BAR, i))
+
+
+def check_menu_key_slides_the_bar_out(rig):
+    """The menu bar is in until the menu key is pressed, out after, and in
+    again at a second press; the old MENU key is gone, the title stays."""
+    mark = rig.mark()
+    _open(rig)
+    try:
+        assert rig.probe(PANE + ".menuOut") is False
+        assert rig.spot("objectName", "filesMenuBar", top=PANE) is None, "the menu bar shows before the key is pressed"
+        assert rig.probe("root.find(%s, 'text', 'MENU') === null" % PANE), "the old MENU key is still there"
+        rig.click(*_at(rig, "objectName", "filesMenuKey"))
+        rig.wait_probe(PANE + ".menuOut", True, 3)
+        rig.wait_for(lambda: rig.spot("objectName", "filesMenuBar", top=PANE), 3, what="the menu bar out")
+        assert rig.probe("root.find(%s, 'text', 'FUEL HANDLING') !== null" % PANE), "the title went"
+        rig.click(*_at(rig, "objectName", "filesMenuKey"))
+        rig.wait_probe(PANE + ".menuOut", False, 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("files", "close")
+
+
+def check_menu_row_takes_and_gives_the_keys_back(rig):
+    """A click on VIEW drops its menu; Down and Enter take its first row
+    (grid or list), which flips, and the menu goes with the bar; Ctrl+G
+    then works in the pane, so the keys came back to it. Escape takes an
+    open menu down and leaves the window up."""
+    mark = rig.mark()
+    _open(rig)
+    try:
+        here = PANE + ".here"
+        rig.click(*_at(rig, "objectName", "filesMenuKey"))
+        rig.wait_probe(PANE + ".menuOut", True, 3)
+        rig.settle(0.5)
+        grid = rig.probe(here + ".grid")
+        rig.click(*_at(rig, "text", "View", top=BAR))
+        rig.wait_for(lambda: _menu_shown(rig, 2), 3, what="the VIEW menu down")
+        rig.key("Down")
+        rig.key("Return")
+        rig.wait_probe(here + ".grid", not grid, 3)
+        rig.wait_probe(PANE + ".menuOut", False, 3)
+        assert not _menu_shown(rig, 2)
+        rig.settle(0.3)
+        rig.key("ctrl+g")
+        rig.wait_probe(here + ".grid", grid, 3)
+
+        # every menu has rows, and Escape takes one down, not the window
+        rig.click(*_at(rig, "objectName", "filesMenuKey"))
+        rig.wait_probe(PANE + ".menuOut", True, 3)
+        rig.settle(0.5)
+        for i in range(5):
+            assert rig.probe("%s.menuAt(%d).title" % (BAR, i)) in ("File", "Edit", "View", "Go", "Help")
+        rig.click(*_at(rig, "text", "File", top=BAR))
+        rig.wait_for(lambda: _menu_shown(rig, 0), 3, what="the FILE menu down")
+        assert rig.probe("%s.menuAt(0).count" % BAR) > 10, "the FILE menu is short"
+        rig.key("Escape")
+        rig.wait_for(lambda: not _menu_shown(rig, 0), 3, what="the FILE menu gone")
+        rig.settle(0.3)
+        assert rig.probe("Files.windowOpen") is True, "Escape closed the window"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("%s?.dismissAll()" % BAR)
+        rig.ipc("files", "close")
+
+
+def check_clicked_row_keeps_its_field(rig):
+    """FILE > New folder taken with the pointer opens the name field and
+    it stays open with the keys (the keys going back to the pane as the
+    menu shuts must not take them from it); Escape backs out of it and
+    leaves the window up."""
+    mark = rig.mark()
+    _open(rig)
+    try:
+        here = PANE + ".here"
+        rig.click(*_at(rig, "objectName", "filesMenuKey"))
+        rig.wait_probe(PANE + ".menuOut", True, 3)
+        rig.settle(0.5)
+        rig.click(*_at(rig, "text", "File", top=BAR))
+        rig.wait_for(lambda: _menu_shown(rig, 0), 3, what="the FILE menu down")
+        rig.settle(0.3)
+        rig.click(*_at(rig, "text", "New folder", top=BAR + ".menuAt(0).contentItem"))
+        rig.wait_probe(here + ".editing", "newdir", 3)
+        rig.settle(0.6)
+        assert rig.probe(here + ".editing") == "newdir", "the name field shut as the menu went"
+        rig.key("Escape")
+        rig.wait_probe(here + ".editing", "", 3)
+        assert rig.probe("Files.windowOpen") is True, "Escape closed the window"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("%s?.dismissAll()" % BAR)
+        rig.ipc("files", "close")
+
+
+def check_narrow_window_makes_room(rig):
+    """At the window's narrowest the menu bar comes out whole (GO and HELP
+    inside it), the title and the keys stepping aside; in again, they are
+    back."""
+    mark = rig.mark()
+    _open(rig)
+    try:
+        rig.probe("(function() { const p = Files.pane; p.anchors.fill = undefined; p.width = Tokens.t(560); return true; })()")
+        rig.wait_probe(PANE + ".width", rig.probe("Tokens.t(560)"), 3)
+        rig.probe(PANE + ".menuOut = true")
+        bar = "root.find(%s, 'objectName', 'filesMenuBar')" % PANE
+        rig.wait_probe("(function() { const b = %s; return !!b && b.parent.width >= b.implicitWidth - 0.5; })()" % bar, True, 3)
+        assert rig.probe("root.find(%s, 'text', 'FUEL HANDLING') === null" % PANE), "the title stayed over the bar"
+        assert rig.probe("root.find(%s, 'text', 'Help') !== null" % bar)
+        rig.probe(PANE + ".menuOut = false")
+        rig.wait_probe("root.find(%s, 'text', 'FUEL HANDLING') !== null" % PANE, True, 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("files", "close")

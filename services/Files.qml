@@ -25,6 +25,8 @@ Singleton {
 
     readonly property string home: Quickshell.env("HOME")
     property bool windowOpen: false
+    // the window's pane while it is up (modules/files/FilesPane)
+    property var pane: null
     // where the left pane goes when the window opens (then cleared)
     property string startPath: ""
 

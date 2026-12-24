@@ -17,12 +17,13 @@ import qs.modules.settings
 //   - Two DIRECTORIES side by side (FilePane.qml): Tab goes from one to
 //     the other; drag between them to copy (Shift to move), or F5 to copy
 //     and F6 to move what is picked to the other.
-//   - The KEYS along the top act on what is picked in the pane keys go to,
-//     and the line under the title is the job running: how far it is, and
-//     a key to stop it.
+//   - The header is the editor's: the core, the menu key sliding the menu
+//     bar out (FilesMenuBar.qml), the title. The KEYS at the right act on
+//     what is picked in the pane keys go to, and the line under them is
+//     the job running: how far it is, and a key to stop it.
 // Everything it can do is in FileActions.qml's table, which the keys, the
-// right-click menu (FilesMenu.qml), the buttons and the key legend (F1)
-// read. The plain keys, in a pane: arrows, Enter to open, Backspace or
+// right-click menu (FilesMenu.qml), the menu bar, the buttons and the key
+// legend (F1) read. The plain keys, in a pane: arrows, Enter to open, Backspace or
 // Alt+Up to go up, Alt+Left/Right back and forward, Space to pick, Shift
 // with the arrows for a range, Ctrl+A all, Ctrl+I the others, Ctrl+C/X/V,
 // Ctrl+Shift+C the path, F2 rename, Ctrl+N a new file, Ctrl+Shift+N a new
@@ -53,6 +54,8 @@ Item {
     readonly property var there: panes[1 - activeSide]
     readonly property alias menu: menu
     readonly property alias actions: actions
+    // the menu bar is out, beside the header's menu key
+    property bool menuOut: false
     readonly property alias placesView: placesList
     // narrow: the places as icons; narrower: one pane (two need some 430
     // of text-sized room each)
@@ -310,7 +313,10 @@ Item {
             leftPane.go(Files.startPath, false, "");
         Files.startPath = "";
         leftPane.focusView();
+        Files.pane = root;
     }
+    Component.onDestruction: if (Files.pane === root)
+        Files.pane = null
 
     Item {
         id: body
@@ -360,34 +366,98 @@ Item {
 
             readonly property var job: Files.ops.active
             readonly property bool busy: job.id !== undefined
+            // the top line: the core, the menu key and its bar, the
+            // title, the keys
+            readonly property real lineHeight: Math.max(Tokens.t(44), tools.height, titles.implicitHeight)
+            // the menu bar is out and won't fit beside the keys and the
+            // title (a narrow window): they step aside for it (all they
+            // do is in its menus)
+            readonly property bool crowded: root.menuOut && bar.x - Tokens.t(10) - tools.width - menuSlot.x - Tokens.t(130) < menuBar.implicitWidth
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: header.busy ? Colours.hazard : Colours.coolant
+            CoreView {
+                id: core
+
+                width: Tokens.t(40)
+                height: width
+                y: Math.round((header.lineHeight - height) / 2)
+                activity: Plant.activity
+                scram: Plant.overTemp
+                showGlow: false
+            }
+            Key {
+                id: menuKey
+
+                objectName: "filesMenuKey"
+                x: core.width + Tokens.t(10)
+                y: Math.round((header.lineHeight - height) / 2)
+                width: Tokens.t(34)
+                icon: "menu"
+                iconSize: 18
+                latch: true
+                lit: root.menuOut
+                lamp: Colours.coolant
+                onClicked: {
+                    root.menuOut = !root.menuOut;
+                    if (!root.menuOut)
+                        menuBar.dismissAll();
+                }
+            }
+            // the menu bar, sliding out to the right of the key (the
+            // title gives way to it, down to t(120), or all the way with
+            // the keys when crowded)
+            Item {
+                id: menuSlot
+
+                x: menuKey.x + menuKey.width + Tokens.t(6)
+                y: Math.round((header.lineHeight - height) / 2)
+                width: root.menuOut ? Math.max(0, Math.min(menuBar.implicitWidth, header.crowded ? bar.x - x - Tokens.t(10) : tools.x - x - Tokens.t(130))) : 0
+                height: menuBar.implicitHeight
+                clip: true
+                visible: width > 0
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: Tokens.anim.normal
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                FilesMenuBar {
+                    id: menuBar
+
+                    objectName: "filesMenuBar"
+                    width: implicitWidth
+                    actions: root.actions
+                    pane: root.here
+                    onTaken: root.menuOut = false
+                }
             }
             Column {
                 id: titles
 
-                x: Tokens.t(14)
-                width: tools.x - x - Tokens.t(16)
-                y: Math.max(0, Math.round((tools.height - implicitHeight) / 2))
+                x: menuSlot.x + menuSlot.width + Tokens.t(10)
+                width: Math.max(0, tools.x - x - Tokens.t(16))
+                visible: !header.crowded
+                y: Math.round((header.lineHeight - implicitHeight) / 2)
                 spacing: Tokens.t(4)
 
                 Txt {
+                    width: parent.width
                     text: "FUEL HANDLING"
+                    elide: Text.ElideRight
                     color: Colours.bright
                     font.pixelSize: Tokens.font.large
                     font.weight: Font.Bold
                     font.letterSpacing: Tokens.font.trackingWide
                 }
             }
-            // the keys a finger wants; the rest are in the menu (MENU)
+            // the keys a finger wants; the rest are in the menus
             Row {
                 id: tools
 
-                anchors.right: parent.right
-                y: 0
+                x: bar.x - Tokens.t(10) - width
+                y: Math.round((header.lineHeight - height) / 2)
+                visible: !header.crowded
                 spacing: Tokens.t(6)
                 Tool {
                     act: "copy"
@@ -420,16 +490,14 @@ Item {
                     act: "dock"
                     text: root.slim ? "" : "TERMINAL"
                 }
-                SetButton {
-                    id: menuKey
+            }
+            Rectangle {
+                id: bar
 
-                    implicitHeight: Tokens.t(30)
-                    implicitWidth: root.slim ? Tokens.t(40) : Math.max(Tokens.t(64), (contentItem.children[0]?.implicitWidth ?? 0) + Tokens.t(22))
-                    glyph: "menu"
-                    text: root.slim ? "" : "MENU"
-                    tip: "Everything for what is picked, or for the folder (Menu, Shift+F10" + (actions.vim ? ", m)" : ")")
-                    onClicked: menu.openFor(actions.context(root.here, root.here.nChosen === 0), menuKey, 0, menuKey.height, false, false)
-                }
+                x: parent.width - width
+                width: Tokens.t(4)
+                height: parent.height
+                color: header.busy ? Colours.hazard : Colours.coolant
             }
             // the job strip: what is running and how far, or what is on
             // the clipboard, or what the last job can be taken back from
@@ -439,9 +507,8 @@ Item {
             Item {
                 id: strip
 
-                x: Tokens.t(14)
-                y: Math.max(titles.implicitHeight, tools.height) + Tokens.t(6)
-                width: parent.width - x
+                y: header.lineHeight + Tokens.t(6)
+                width: bar.x - Tokens.t(10)
                 height: Math.max(status.implicitHeight, Tokens.t(26))
 
                 Txt {

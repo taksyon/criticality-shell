@@ -1752,9 +1752,19 @@ row under the cursor. The menu keeps inside the window, goes on Escape, a
 click elsewhere or a row taken, and takes the keys: Up/Down or `j`/`k`,
 Right/`l` into a submenu and Left/`h` out, Home/End or `g`/`G`, Enter, and a
 letter goes to the next row starting with it (and takes it when it is the
-only one). Opened under a finger, the finger's lifting takes no row. The
-**MENU** key in the header opens the same for what is picked, or for the
-folder.
+only one). Opened under a finger, the finger's lifting takes no row.
+
+**The header** is the editor's: the core at the top left, then the menu
+key, which slides a menu bar out beside it (and back in at a second
+press): **File**, **Edit**, **View**, **Go** and **Help**, every action of
+the window in a fixed place, each row with its key. A row acts on what is
+picked in the pane the keys are in, or on its folder (View and Go always
+on the folder); one that does nothing there is grey rather than gone, so a
+menu keeps its shape. Taking a row puts the bar away and gives the keys
+back to the pane; Escape takes an open menu down. The title gives way to
+the bar; the keys a finger wants (copy, cut, paste, folder, trash or
+restore, terminal) stay at the right, the line beside them amber while a
+job runs.
 
 **Keys.** F1 (`?` with vim keys) lists them all, for the mode you are in.
 
