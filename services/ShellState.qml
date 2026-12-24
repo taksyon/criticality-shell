@@ -336,6 +336,18 @@ Singleton {
             root.launcherCloseRequested();
         }
 
+        // an app started outside the launcher (a key of Hyprland's, say)
+        // counts toward its "most used" as a launch from it does: the
+        // command line it was started with, or its desktop id. Says the id
+        // it counted for, or "" when no installed app starts that.
+        function launched(command: string): string {
+            const e = Apps.entryFor(command);
+            if (!e)
+                return "";
+            Apps.credit(e);
+            return e.id;
+        }
+
         // open it with that text typed, such as ":term" or ":scheme" (the
         // colon may be left off); "wallpaper colour" is the wallpaper's colour
         // selector, "nix ripgrep" searches nixpkgs and "pass" lists your

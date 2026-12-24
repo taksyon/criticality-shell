@@ -10,7 +10,9 @@ import qs.config
 
 // The launcher's catalogue: installed applications (desktop entries), how
 // often each has been launched (kept in $XDG_STATE_HOME/criticality), and the
-// search over them.
+// search over them. A launch from elsewhere (Hyprland's app keys) is told
+// here so it counts too.
+//   crit-shell ipc call launcher launched <command or desktop id>
 Singleton {
     id: root
 
@@ -121,10 +123,7 @@ Singleton {
             launch(e);
             return;
         }
-        const next = Object.assign({}, counts);
-        next[e.id] = (next[e.id] ?? 0) + 1;
-        counts = next;
-        store.save(counts);
+        credit(e);
         const ask = Hyprland.usingLua ? ["hyprctl", "eval", "--", `hl.exec_cmd([==[${line}]==], { workspace = "${workspace} silent" })`] : ["hyprctl", "dispatch", "exec", `[workspace ${workspace} silent] ${line}`];
         Quickshell.execDetached({
             // Hyprland's answer is "ok", or the app is started from here
@@ -133,13 +132,42 @@ Singleton {
         });
     }
 
-    function launch(e: DesktopEntry): void {
+    // one more launch of it, for "most used" (and from elsewhere: `launcher
+    // launched`, services/ShellState.qml)
+    function credit(e: DesktopEntry): void {
         if (!e)
             return;
         const next = Object.assign({}, counts);
         next[e.id] = (next[e.id] ?? 0) + 1;
         counts = next;
         store.save(counts);
+    }
+
+    // the entry a command line starts ("foot", "firefox --new-window"), or
+    // a desktop id ("org.pulseaudio.pavucontrol"): the id itself; then an
+    // entry whose command is the same; then one whose id is the program's
+    // name; then one that runs that program; null for none
+    function entryFor(command: string): var {
+        const words = command.trim().split(/\s+/).filter(w => w.length > 0);
+        if (words.length === 0)
+            return null;
+        const id = words[0].replace(/\.desktop$/, "");
+        const exact = entries.find(e => e.id === id);
+        if (exact && words.length === 1)
+            return exact;
+        const prog = words[0].slice(words[0].lastIndexOf("/") + 1);
+        const base = c => {
+            const w = c?.[0] ?? "";
+            return w.slice(w.lastIndexOf("/") + 1);
+        };
+        const same = entries.find(e => e.command.length === words.length && e.command.every((w, i) => (i === 0 ? base(e.command) === prog : w === words[i])));
+        return same ?? exact ?? entries.find(e => e.id === prog || e.id.toLowerCase() === prog.toLowerCase()) ?? entries.find(e => base(e.command) === prog) ?? null;
+    }
+
+    function launch(e: DesktopEntry): void {
+        if (!e)
+            return;
+        credit(e);
 
         let cmd = [...e.command];
         if (e.runInTerminal)

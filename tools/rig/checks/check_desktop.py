@@ -798,6 +798,39 @@ def check_launcher_app(rig):
     rig.wait_probe(ids, [], 20)
 
 
+def check_launch_from_a_key_counts(rig):
+    """An app started outside the launcher (Hyprland's app keys tell the
+    shell with `launcher launched <command>`) counts toward "most used" as a
+    launch from the launcher does, without the shell running anything: by
+    desktop id, by its command line with a full path, by the program's
+    name; a command no installed app runs counts for none."""
+    apps = os.path.join(rig.dir, "data", "applications")
+    ids = "Apps.entries.map(e => e.id).filter(i => i.startsWith('rigkey-')).sort()"
+    entries = {"alpha": "rigkeyprog-a", "beta": "rigkeyprog-b --flag"}
+    try:
+        for name, cmd in entries.items():
+            with open(os.path.join(apps, "rigkey-%s.desktop" % name), "w") as f:
+                f.write("[Desktop Entry]\nType=Application\nName=Rigkey %s\nExec=%s\n" % (name.title(), cmd))
+        rig.wait_probe(ids, ["rigkey-alpha", "rigkey-beta"], 20)
+        count = "[Apps.counts['rigkey-alpha'] ?? 0, Apps.counts['rigkey-beta'] ?? 0]"
+        before = rig.probe(count)
+        assert rig.ipc("launcher", "launched", "rigkey-alpha") == "rigkey-alpha"
+        assert rig.ipc("launcher", "launched", "/usr/bin/rigkeyprog-b --flag") == "rigkey-beta"
+        assert rig.ipc("launcher", "launched", "rigkeyprog-b") == "rigkey-beta"
+        assert rig.ipc("launcher", "launched", "no-such-rigkey-program") == ""
+        assert rig.probe(count) == [before[0] + 1, before[1] + 2]
+        rig.wait_for(lambda: rig.read_state("launcher.json", {}).get("rigkey-beta") == before[1] + 2, 10, what="launcher.json")
+        # the more used first, with nothing typed
+        order = rig.probe("Apps.query('').map(e => e.id).filter(i => i.startsWith('rigkey-'))")
+        assert order == ["rigkey-beta", "rigkey-alpha"], order
+    finally:
+        for name in entries:
+            p = os.path.join(apps, "rigkey-%s.desktop" % name)
+            if os.path.exists(p):
+                os.unlink(p)
+    rig.wait_probe(ids, [], 20)
+
+
 # ---- notifications -----------------------------------------------------
 
 

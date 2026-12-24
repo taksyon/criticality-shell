@@ -3852,7 +3852,11 @@ when a word names them, so `dotfiles todo` finds `~/.dotfiles/…/TODO.md`),
 Enter opens one and Shift+Enter its folder; and last, the words as a **web
 search** (`launcher.webSearch`). Apps marked `Terminal=true` run
 in `launcher.terminal`. Launches are counted in
-`$XDG_STATE_HOME/criticality/launcher.json`. Apps are started by the shell, so
+`$XDG_STATE_HOME/criticality/launcher.json`, and the most used come first
+with nothing typed. An app started another way counts too when the shell
+is told (`crit-shell ipc call launcher launched <command or desktop id>`):
+the dotfiles' Hyprland app keys (terminal, browser, editor, files, audio,
+the star key) do so on the side as they start it. Apps are started by the shell, so
 if it runs as a systemd service, set `launcher.prefix` (for example
 `["app2unit", "--"]`) to give each its own unit; otherwise restarting the
 service stops them too.
