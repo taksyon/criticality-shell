@@ -188,11 +188,12 @@ def _text(rig, name):
         return None
 
 
-def _lay_fixtures(rig):
-    """The shell stopped, every fixture written, the shell started on them."""
+def _lay_fixtures(rig, other=None):
+    """The shell stopped, every fixture written (`other`: {file: text} in
+    place of some), the shell started on them."""
     rig.stop_shell("TERM")
     os.makedirs(rig.state_dir, exist_ok=True)
-    for name, text in FIXTURES.items():
+    for name, text in dict(FIXTURES, **(other or {})).items():
         with open(rig.state_path(name), "w") as f:
             f.write(text)
     before = {name: _stat(rig, name) for name in FIXTURES}
@@ -200,9 +201,20 @@ def _lay_fixtures(rig):
     return before
 
 
-def _all_taken(rig):
+def _on_files(rig, names):
+    """The shell started on files of these names: a file put where there was
+    none isn't watched, so on a fresh rig (no check before this one) the
+    shell starts again on the fixtures."""
+    if any(_text(rig, name) is None for name in names):
+        _lay_fixtures(rig)
+
+
+def _all_taken(rig, but=()):
+    """Every service has its fixture (but those whose probe starts with one
+    of `but`)."""
     for expr, want in TAKEN:
-        rig.wait_probe(expr, want, 15)
+        if not expr.startswith(tuple(but)):
+            rig.wait_probe(expr, want, 15)
 
 
 def _wait_text(rig, name, test, what, timeout=10):
@@ -272,7 +284,13 @@ CHANGES = [
 ]
 
 
-def _change(rig, how):
+def _change(rig, how, name=None, test=None):
+    """A change through a service; with `name` and `test`, one whose file
+    doesn't pass the test before it (so the write is the change's)."""
+    if test is not None:
+        text = _text(rig, name)
+        before = None if text is None else json.loads(text)
+        assert before is None or not test(before), "%s holds the change before %r is made: %r" % (name, how, text[:300])
     if isinstance(how, tuple):
         rig.ipc(*how)
     else:
@@ -281,11 +299,13 @@ def _change(rig, how):
 
 def check_state_formats(rig):
     """A change through each service writes its file in the format it had:
-    compact or indented as before, with or without the newline at the end."""
+    compact or indented as before, with or without the newline at the end.
+    The shell starts on the fixtures (the check needs no other before it)."""
+    _lay_fixtures(rig)
     _all_taken(rig)
     try:
         for how, name, test in CHANGES:
-            _change(rig, how)
+            _change(rig, how, name, test)
             text = _wait_text(rig, name, test, "the change in " + name)
             _same_format(name, text)
         # the notes page: the text as typed, nothing added
@@ -336,12 +356,20 @@ KEPT = [
 def check_services_keep_their_state_across_a_restart(rig):
     """What is set through each service is in its file, and back in the
     service after the shell starts again. The files read from their
-    fixture alone are read again too."""
+    fixture alone are read again too. The shell starts on the fixtures
+    (the check needs no other before it), but with the tablet unlocked and
+    no size kept for the storage window (a size is seeded only where there
+    is none), so that each value set below is a change: none is in its
+    file already."""
+    _lay_fixtures(rig, {"tablet.json": written({"locked": False}, *FORMATS["tablet.json"]),
+                        "windows.json": written({}, *FORMATS["windows.json"])})
+    _all_taken(rig, but=["Tablet.", "[Windows."])
+    rig.wait_probe("[Tablet.locked, Windows.keeper('storage').openW]", [False, 0], 15)
     rig.wait_probe("[ShiftLog.loaded, Agenda.loaded, WakeAlarms.loaded, Chrono.loaded, NetMon.knownLoaded, NightLight.loaded, Alarms.ready]",
                    [True] * 7, 15)
     try:
         for how, name, test, _probe, _want in KEPT:
-            _change(rig, how)
+            _change(rig, how, name, test)
             _wait_text(rig, name, test, "the change in " + name)
         rig.probe("(ShiftLog.setNotes('kept over a restart\\n'), ShiftLog.flushNotes())")
         rig.wait_for(lambda: _text(rig, "shiftlog-notes.txt") == "kept over a restart\n", what="the notes written")
@@ -523,10 +551,7 @@ def check_garbled_at_start_refuses_changes(rig):
 
 
 def _garbled_mid_session(rig, bad, n):
-    # (a file put where there was none isn't watched: on a fresh rig the
-    # shell starts on the fixtures instead)
-    if any(_text(rig, case["file"]) is None for case in SERVICES):
-        _lay_fixtures(rig)
+    _on_files(rig, [case["file"] for case in SERVICES])
     for case in SERVICES:
         _put(rig, case["file"], FIXTURES[case["file"]])
     for case in SERVICES:
@@ -583,8 +608,9 @@ def check_notes_page_refused_while_unreadable(rig):
     """shiftlog-notes.txt that can't be read (no permission): the page
     takes no typing (setNotes is refused, the text stays), nothing is
     written, and once it reads it is taken and typing is kept again."""
-    rig.wait_probe("ShiftLog.notesLoaded", True, 15)
     name = "shiftlog-notes.txt"
+    _on_files(rig, [name])
+    rig.wait_probe("ShiftLog.notesLoaded", True, 15)
     path = rig.state_path(name)
     _put(rig, name, "notes before\n")
     rig.wait_probe("ShiftLog.notes", "notes before\n", 5)
@@ -610,6 +636,7 @@ def check_change_is_made_on_an_unseen_outside_change(rig):
     through the shell straight after (before the shell's 200 ms reread):
     the change looks at the file first, takes the outside one, and is made
     on it. Both are in the log and in the file."""
+    _on_files(rig, ["shiftlog.json"])
     rig.wait_probe("ShiftLog.loaded", True, 15)
     data = rig.read_state("shiftlog.json")
     data["orders"].insert(0, {"id": "rigoutside", "title": "Rig outside order", "description": "", "priority": "normal",
