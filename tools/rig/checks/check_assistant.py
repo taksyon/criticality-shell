@@ -1220,6 +1220,11 @@ def check_window_first_floats_at_a_phone_size(rig):
         address = hypr_window(rig, 2)
         x, y = hypr_client(rig, address)["at"]
         rig.ctl("place", address, x, y, *phone)
+        # (the fake lists a window at a size of its own and is told the
+        # real one after: on a slow machine the shell has asked where the
+        # window is by then, and Hyprland says nothing of a size, so it is
+        # asked again)
+        rig.probe("Windows.ask()")
         rig.wait_probe(KEEPER + ".place?.fw ?? 0", phone[0], 5)
         rig.settle(1.0)
         # resized by you
