@@ -14,6 +14,13 @@ it), two closing at once; the code key's caret lit for another code tab
 and clear of the key's name on a narrow plate; and pictures of the tab
 row at text size 1.0 and 1.35 (kept with RIG_KEEP_SHOTS=1, in the
 results directory).
+
+And a folder for each tab: the one picked is the claude's working
+directory, kept with the tab's settings; a folder that is not there is
+refused; two tabs in one folder are warned of; each code tab's claude is
+told its name, its folder and the other code tabs; a reply (or what is
+selected in it) passed on to another tab starts a turn there, or is
+queued there with that tab at work.
 """
 
 import contextlib
@@ -78,6 +85,8 @@ CLEAR = """(function() {
             Assistant.closeTab(k);
     Assistant.chat.archive = [];
     Assistant.code.archive = [];
+    if ("folder" in Assistant.code)
+        Assistant.code.folder = "";
     Assistant.handover = null;
     Assistant.lastTab = "chat";
     Assistant.save();
@@ -589,6 +598,318 @@ def check_tab_row_pictures(rig):
         finally:
             rig.write_config(saved, replace=True)
             rig.wait_probe("Config.appearance.fontScale", saved.get("appearance", {}).get("fontScale", 1), 15)
+
+
+def folder(rig, name):
+    """A folder in the rig's home, made afresh."""
+    path = os.path.join(rig.home, name)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def set_folder(rig, key, path):
+    return rig.probe("Assistant.setFolder(%s, %s)" % (json.dumps(key), json.dumps(path)))
+
+
+def last_call(rig, since, text):
+    """The args of the claude the shell started on that message."""
+    found = [c["args"] for c in rig.claude_calls()[since:] if c["text"] == text]
+    assert len(found) == 1, (text, [c["text"] for c in rig.claude_calls()[since:]])
+    return found[0]
+
+
+def told(args):
+    return args[args.index("--append-system-prompt") + 1]
+
+
+def check_each_tab_works_in_its_folder(rig):
+    """The folder picked for a tab (the plate, IPC) is its claude's working
+    directory; kept with the tab's settings, the same after a restart; a
+    conversation moved to another folder starts a new session there; ""
+    goes back to assistant.directory."""
+    with scene(rig):
+        a, b, b2 = folder(rig, "tab-a"), folder(rig, "tab-b"), folder(rig, "tab-b2")
+        default = rig.probe("Assistant.code.directory")
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert set_folder(rig, "code", a) == "set"
+        assert rig.ipc("assistant", "folder", "codeb", "~/tab-b/") == "set"
+        assert rig.probe("[%s.directory, %s.directory]" % (ch("code"), ch("codeb"))) == [a, b]
+        lines = rig.ipc("assistant", "tabs").splitlines()
+        assert lines[1].endswith("~/tab-a") and lines[2].endswith("~/tab-b"), lines
+        send(rig, "code", "where")
+        send(rig, "codeb", "where")
+        idle(rig, "code")
+        idle(rig, "codeb")
+        assert rows(rig, "code")[-1][1].endswith(" in " + a), rows(rig, "code")
+        assert rows(rig, "codeb")[-1][1].endswith(" in " + b), rows(rig, "codeb")
+        kept = rig.read_state("assistant.json")
+        assert kept["code"]["prefs"]["folder"] == a and kept["codeb"]["prefs"]["folder"] == b, (kept["code"]["prefs"], kept["codeb"]["prefs"])
+        rig.restart_shell("TERM", sync=False)
+        rig.wait_probe("Assistant.loaded", True, 20)
+        assert rig.probe("[%s.directory, %s.directory, %s.folder]" % (ch("code"), ch("codeb"), ch("chat"))) == [a, b, ""]
+        # moved: a new session (no --resume), a note saying so
+        assert rig.probe(ch("codeb") + ".session") == "s-1"
+        assert set_folder(rig, "codeb", b2) == "set"
+        assert rows(rig, "codeb")[-1][0] == "note" and "~/tab-b2" in rows(rig, "codeb")[-1][1], rows(rig, "codeb")
+        asked = len(rig.claude_calls())
+        send(rig, "codeb", "where again")
+        idle(rig, "codeb")
+        assert "--resume" not in last_call(rig, asked, "where again")
+        assert rows(rig, "codeb")[-1][1].endswith(" in " + b2), rows(rig, "codeb")
+        # (and in it, the next turn resumes as before)
+        asked = len(rig.claude_calls())
+        send(rig, "codeb", "and again")
+        idle(rig, "codeb")
+        args = last_call(rig, asked, "and again")
+        assert "--resume" in args and args[args.index("--resume") + 1] == "s-1", args
+        # back to the setting's
+        assert set_folder(rig, "code", "") == "set"
+        send(rig, "code", "where now")
+        idle(rig, "code")
+        assert rows(rig, "code")[-1][1].endswith(" in " + default), rows(rig, "code")
+        assert rig.probe(ch("code") + ".folder") == ""
+
+
+def check_missing_folder_is_refused(rig):
+    """A folder that is not there, a file, a path that is not a full one,
+    a tab that is not open, a tab at work: each refused, the folder left
+    as it was. A folder picked that has gone since: the message is not
+    sent, no claude is started, and a note says why; nothing makes it."""
+    with scene(rig):
+        a = folder(rig, "tab-gone")
+        afile = os.path.join(rig.home, "a-file")
+        with open(afile, "w") as f:
+            f.write("not a folder")
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        for path, said in ((os.path.join(rig.home, "nope"), "no such folder: ~/nope"), (afile, "not a folder: ~/a-file"),
+                           ("rel/path", "not a full path: rel/path")):
+            assert set_folder(rig, "codeb", path) == said, path
+            assert rig.ipc("assistant", "folder", "codeb", path) == said, path
+        assert rig.probe(ch("codeb") + ".folder") == ""
+        assert set_folder(rig, "codec", a).startswith("no such tab")
+        assert set_folder(rig, "chat", a).startswith("no such tab")
+        send(rig, "codeb", "slow")
+        rig.wait_for(lambda: state(rig, "codeb")["busy"], 5, what="codeb at work")
+        assert set_folder(rig, "codeb", a).startswith("busy")
+        idle(rig, "codeb")
+        assert rig.probe(ch("codeb") + ".folder") == ""
+        assert set_folder(rig, "codeb", a) == "set"
+        os.rmdir(a)
+        asked = len(rig.claude_calls())
+        assert rig.probe("%s.send('where')" % ch("codeb")) is False
+        last = rows(rig, "codeb")[-1]
+        assert last[0] == "note" and "~/tab-gone" in last[1] and "not there" in last[1], last
+        rig.settle(1)
+        assert len(rig.claude_calls()) == asked and not state(rig, "codeb")["running"]
+        assert not os.path.exists(a)
+        # (and passed on to, the same)
+        assert rig.probe("Assistant.passTo('code', 'codeb', 'hello')").startswith("refused")
+        assert len(rig.claude_calls()) == asked and not os.path.exists(a)
+
+
+def check_two_tabs_in_one_folder_warn(rig):
+    """Two code tabs open in one folder (the setting's, or one picked):
+    each one's row of the tabs list says so in amber, setting the folder
+    says who works there too, and the empty conversation says it; a folder
+    of its own, or the other tab closed, and the warning goes."""
+    with scene(rig):
+        a, b = folder(rig, "tab-a"), folder(rig, "tab-b")
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        rig.ipc("assistant", "tab", "code")
+        wait_pane(rig, "code")
+        warned = lambda: rig.probe(PANE + ".tabRows.filter(r => !r.add).map(r => [r.label, r.warn, r.note])")
+        assert rig.probe("[%s.sharing.map(c => c.key), %s.sharing.map(c => c.key)]" % (ch("code"), ch("codeb"))) == [["codeb"], ["code"]]
+        rows_ = warned()
+        assert [r[1] for r in rows_] == [True, True], rows_
+        assert rows_[0][2].startswith("SAME FOLDER AS CLAUDE CODE 2 · ") and rows_[1][2].startswith("SAME FOLDER AS CLAUDE CODE · "), rows_
+        assert set_folder(rig, "codeb", a) == "set"
+        assert [r[1] for r in warned()] == [False, False], warned()
+        assert set_folder(rig, "code", a) == "set: claude code 2 works there too"
+        rows_ = warned()
+        assert [r[1] for r in rows_] == [True, True] and rows_[0][2] == "SAME FOLDER AS CLAUDE CODE 2 · ~/tab-a", rows_
+        # (the conversation on show, with nothing said yet)
+        rig.wait_for(lambda: rig.probe("(function(p) { const find = (i) => { if (!i) return false; if (i.text !== undefined && String(i.text).includes('CLAUDE CODE 2 works there too') && i.visible) return true; return (i.children || []).some(find); }; return find(p); })(" + PANE + ")"),
+                     5, what="the empty conversation saying who else works there")
+        assert set_folder(rig, "code", b) == "set"
+        assert [r[1] for r in warned()] == [False, False], warned()
+        # (three in one: counted)
+        assert rig.probe("Assistant.openTab()") == "codec"
+        assert set_folder(rig, "codec", b) == "set: claude code works there too"
+        assert set_folder(rig, "codeb", b) == "set: claude code, claude code 3 work there too"
+        assert warned()[1][2] == "SAME FOLDER AS 2 OTHER TABS · ~/tab-b", warned()
+        assert rig.ipc("assistant", "closeTab", "codec") == "closed"
+        assert set_folder(rig, "codeb", a) == "set"
+        assert set_folder(rig, "code", a) == "set: claude code 2 works there too"
+        assert rig.ipc("assistant", "closeTab", "codeb") == "closed"
+        assert [r[1] for r in warned()] == [False], warned()
+
+
+def check_folder_picked_in_the_tabs_list(rig):
+    """The folder key on a tab's row of the tabs list opens the folder
+    list on the folder the tab works in, hidden folders too; going into
+    one and WORK IN THIS FOLDER sets it and brings the tabs list back;
+    Escape goes back to the tabs list; THE SETTINGS' FOLDER undoes it."""
+    with scene(rig):
+        top = folder(rig, "tree")
+        for sub in ("one", ".hidden", "two"):
+            os.makedirs(os.path.join(top, sub), exist_ok=True)
+        with open(os.path.join(top, "a-file"), "w") as f:
+            f.write("x")
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert set_folder(rig, "codeb", top) == "set"
+        rig.ipc("assistant", "tab", "codeb")
+        wait_pane(rig, "codeb")
+        rig.probe(PANE + ".toggleSheet('tabs')")
+        assert rig.probe(PANE + ".tabRows.map(r => r.act ?? '')") == ["folder_open", "folder_open", ""]
+        rig.probe(PANE + ".pickFolder('codeb')")
+        assert pane(rig)["sheet"] == "folder"
+        rig.wait_probe(PANE + ".folderList", [".hidden", "one", "two"], 5)
+        assert rig.probe(PANE + ".folderDir") == top
+        rig.settle(0.4)
+        keep(rig, "assistant-tabs-folder")
+        labels = lambda: rig.probe("(function(p) { const find = (i, test) => { if (!i) return null; if (test(i)) return i; for (const k of (i.children || [])) { const f = find(k, test); if (f) return f; } return null; }; "
+                                   "const s = find(p, i => i.items !== undefined && i.visible && i.title !== undefined && String(i.title).startsWith('FOLDER')); return s ? s.items.map(r => r.label) : null; })(" + PANE + ")")
+        assert labels() == ["WORK IN THIS FOLDER", "THE SETTINGS' FOLDER", "..", ".hidden", "one", "two"], labels()
+        rig.probe(PANE + ".browseFolders(%s)" % json.dumps(os.path.join(top, "two")))
+        rig.wait_probe(PANE + ".folderList", [], 5)
+        rig.probe(PANE + ".useFolder(%s.folderDir)" % PANE)
+        assert pane(rig)["sheet"] == "tabs"
+        assert rig.probe(ch("codeb") + ".folder") == os.path.join(top, "two")
+        # Escape from the folder list: the tabs list
+        rig.probe(PANE + ".pickFolder('codeb')")
+        rig.settle(0.4)
+        keyboard_to_plate(rig)
+        rig.key_until("Escape", lambda: (pane(rig) or {}).get("sheet") == "tabs", what="the tabs list back after Escape")
+        rig.probe(PANE + ".pickFolder('codeb')")
+        rig.probe(PANE + ".useFolder('')")
+        assert pane(rig)["sheet"] == "tabs" and rig.probe(ch("codeb") + ".folder") == ""
+        # a refusal stays on the folder list, said on its first row
+        send(rig, "codeb", "slow")
+        rig.wait_for(lambda: state(rig, "codeb")["busy"], 5, what="codeb at work")
+        rig.probe(PANE + ".pickFolder('codeb')")
+        rig.probe(PANE + ".useFolder(%s)" % json.dumps(top))
+        assert pane(rig)["sheet"] == "folder" and rig.probe(PANE + ".folderSaid").startswith("busy")
+        idle(rig, "codeb")
+
+
+def check_system_prompt_names_the_tab_and_its_siblings(rig):
+    """Each code tab's claude is told, beside its own system prompt, its
+    tab's name and folder, and the other code tabs open with theirs; with
+    none open, that there is none; chat is told nothing of them."""
+    with scene(rig):
+        a, c = folder(rig, "tab-a"), folder(rig, "tab-c")
+        assert rig.probe("[Assistant.openTab(), Assistant.openTab()]") == ["codeb", "codec"]
+        assert set_folder(rig, "codeb", a) == "set"
+        assert set_folder(rig, "codec", c) == "set"
+        home = rig.probe("Assistant.tilde(Assistant.code.directory)")
+        asked = len(rig.claude_calls())
+        send(rig, "codeb", "hello b")
+        idle(rig, "codeb")
+        said = told(last_call(rig, asked, "hello b"))
+        assert 'the panel\'s "Claude Code 2" tab, working in ~/tab-a.' in said, said
+        assert '"Claude Code" in %s, "Claude Code 3" in ~/tab-c.' % home in said, said
+        assert "narrow side panel" in said and len(said) < 700, said
+        assert rig.ipc("assistant", "closeTab", "codec") == "closed"
+        assert rig.ipc("assistant", "closeTab", "codeb") == "closed"
+        asked = len(rig.claude_calls())
+        send(rig, "code", "hello a")
+        idle(rig, "code")
+        said = told(last_call(rig, asked, "hello a"))
+        assert 'the panel\'s "Claude Code" tab, working in %s. No other Claude Code tab is open.' % home in said, said
+        asked = len(rig.claude_calls())
+        send(rig, "chat", "hello chat")
+        idle(rig, "chat")
+        args = last_call(rig, asked, "hello chat")
+        assert "--append-system-prompt" not in args and not any("Claude Code" in x for x in args), args
+
+
+PASSED = "Passed on by the user from the Claude Code tab:\n\n"
+
+
+def plate_on_reply(rig):
+    """The plate on the first code tab with a reply there: its row."""
+    send(rig, "code", "hello")
+    idle(rig, "code")
+    rig.ipc("assistant", "tab", "code")
+    wait_pane(rig, "code")
+    rig.settle(0.4)
+    got = rows(rig, "code")
+    assert [r[0] for r in got] == ["you", "claude"], got
+    return 1, got[1][1]
+
+
+def check_pass_on_to_an_idle_tab(rig):
+    """A reply's pass-on key lists the other code tabs and a new one;
+    passed to an idle tab it is that tab's next message, saying where it
+    came from, and a turn begins there; what is selected in a reply goes
+    on alone, here to a new tab."""
+    with scene(rig):
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        at, reply = plate_on_reply(rig)
+        # the key, on the reply under the pointer (none on what you said)
+        keys = """(function(p) {
+            const all = [];
+            const walk = (i) => { if (!i) return; if (i.objectName === "passKey") all.push(i); for (const k of (i.children || [])) walk(k); };
+            walk(p);
+            return all.map(k => { const a = k.mapToItem(null, k.width / 2, k.height / 2); return [Math.round(a.x), Math.round(a.y), k.visible]; });
+        })(""" + PANE + ")"
+        spots = rig.probe(keys)
+        assert len(spots) == 2 and not any(v for _, _, v in spots), spots
+        x, y, _ = spots[1]
+        rig.move(x - 60, y + 20)
+        rig.wait_for(lambda: [v for _, _, v in rig.probe(keys)] == [False, True], 5, what="the pass-on key on the reply under the pointer: %s" % rig.probe(keys))
+        keep(rig, "assistant-tabs-pass-key")
+        rig.click(x, y)
+        rig.wait_for(lambda: pane(rig)["sheet"] == "pass", 5, what="the pass-on list after a click on the key")
+        assert rig.probe(PANE + ".passRows.map(r => r.label)") == ["CLAUDE CODE 2", "NEW CLAUDE CODE TAB"]
+        assert rig.probe(PANE + ".passing") == {"from": "code", "text": reply, "part": False}
+        rig.settle(0.3)
+        keep(rig, "assistant-tabs-pass")
+        rig.probe(PANE + ".passTo(0)")
+        assert pane(rig)["sheet"] == "" and pane(rig)["tab"] == "code"
+        idle(rig, "codeb")
+        got = rows(rig, "codeb")
+        assert got[0] == ["you", PASSED + reply] and got[1][0] == "claude" and got[1][1].startswith("Reply to **Passed on"), got
+        assert rows(rig, "code") == [["you", "hello"], ["claude", reply]]
+        # what is selected: a word of the reply's code
+        picked = rig.probe("""(function(p) {
+            const find = (i, test) => { if (!i) return null; if (test(i)) return i; for (const k of (i.children || [])) { const f = find(k, test); if (f) return f; } return null; };
+            const code = find(p, i => i.objectName === "replyCode" && i.visible && String(i.text).length > 0);
+            code.forceActiveFocus();
+            code.select(0, 5);
+            return code.selectedText;
+        })(""" + PANE + ")")
+        assert picked == "print", picked
+        rig.probe(PANE + ".passReply(%d)" % at)
+        assert rig.probe(PANE + ".passing") == {"from": "code", "text": "print", "part": True}
+        rig.probe(PANE + ".passTo(1)")
+        rig.wait_probe("Assistant.openTabs", ["chat", "code", "codeb", "codec"], 5)
+        idle(rig, "codec")
+        assert rows(rig, "codec")[0] == ["you", PASSED + "print"], rows(rig, "codec")
+        # (from chat, to the code tabs; none to itself)
+        assert rig.probe("Assistant.passTo('code', 'code', 'x')").startswith("the same tab")
+        assert rig.probe("Assistant.passTo('code', 'chat', 'x')").startswith("no such tab")
+        assert rig.probe("Assistant.passTo('code', 'coded', 'x')").startswith("no such tab")
+
+
+def check_pass_on_to_a_busy_tab(rig):
+    """Passed to a tab at work, a reply waits there as a message sent
+    mid-turn does (QUEUED), and the CLI takes it up after its turn."""
+    with scene(rig):
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        at, reply = plate_on_reply(rig)
+        send(rig, "codeb", "chain 4 go")
+        rig.wait_for(lambda: state(rig, "codeb")["busy"] and state(rig, "codeb")["running"], 5, what="codeb at work")
+        rig.probe(PANE + ".passReply(%d)" % at)
+        assert rig.probe(PANE + ".passRows[0].detail") == "AT WORK: QUEUED THERE"
+        rig.probe(PANE + ".passTo(0)")
+        assert pane(rig)["sheet"] == ""
+        assert rig.probe(ch("codeb") + ".queue.map(q => q.shown)") == [PASSED + reply]
+        rig.wait_for(lambda: len(rows(rig, "codeb")) >= 4, 15, what="the passed reply taken up: %s" % rows(rig, "codeb"))
+        idle(rig, "codeb")
+        assert rows(rig, "codeb") == [["you", "chain 4 go"], ["claude", "Chain reply to: chain 4 go"], ["you", PASSED + reply],
+                                      ["claude", "Chain reply to: " + PASSED + reply]], rows(rig, "codeb")
+        assert rig.probe("Assistant.passTo('code', 'codeb', '   ')") == "nothing to pass on"
 
 
 def keep(rig, name):
