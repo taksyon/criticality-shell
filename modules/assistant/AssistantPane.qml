@@ -1533,7 +1533,16 @@ Item {
             Column {
                 id: rows
 
-                width: view.width - Tokens.s(8)
+                // The conversation reads as a column of text: room either
+                // side of it (assistant.margin), and no wider than a
+                // measure (assistant.measure) however wide the plate or
+                // the window is, in the middle of what there is.
+                readonly property real gutter: Tokens.s(Math.max(0, Config.assistant.margin))
+                readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : view.width
+
+                objectName: "talkColumn"
+                x: Math.round((view.width - width) / 2)
+                width: Math.max(Tokens.s(120), Math.min(view.width - gutter * 2, most))
                 spacing: Tokens.s(12)
 
                 Repeater {

@@ -448,6 +448,32 @@ def check_fonts_follow_the_config(rig):
             rig.probe("(function() { Config.assistant.messageFont = ''; Config.assistant.messageFontSize = 0; Config.assistant.codeFontSize = 0; })()")
 
 
+def check_conversation_is_a_column(rig):
+    """The conversation is set as a column of text: assistant.margin left either side of it, and no wider than assistant.measure, in the middle of what the plate has. 0 and 0 fill the plate."""
+    with scene(rig):
+        open_plate(rig, "chat")
+        col = "(function(c) { return [c.x, c.width, c.parent.parent.width]; })(root.find(%s, 'objectName', 'talkColumn'))" % (PANE % "plate")
+        was = rig.probe("[Config.assistant.margin, Config.assistant.measure]")
+        assert was == [24, 760], was
+        gutter = rig.probe("Tokens.s(24)")
+        x, width, room = rig.probe(col)
+        assert room < rig.probe("Tokens.s(760)"), "the rig's plate is wider than the measure: %s" % room
+        assert (x, width) == (gutter, room - 2 * gutter), (x, width, room, gutter)
+        try:
+            # a measure narrower than the plate: that wide, in the middle
+            rig.probe("Config.assistant.measure = 300")
+            narrow = rig.probe("Tokens.s(300)")
+            rig.wait_for(lambda: rig.probe(col)[1] == narrow, 5, what="the column at its measure")
+            x, width, room = rig.probe(col)
+            assert abs(x - (room - width) / 2) <= 1 and x > gutter, (x, width, room)
+            # neither: edge to edge
+            rig.probe("(function() { Config.assistant.margin = 0; Config.assistant.measure = 0; })()")
+            rig.wait_for(lambda: rig.probe(col)[:2] == [0, rig.probe(col)[2]], 5, what="the column from edge to edge")
+        finally:
+            rig.probe("(function() { Config.assistant.margin = 24; Config.assistant.measure = 760; })()")
+        rig.wait_for(lambda: rig.probe(col)[:2] == [gutter, room - 2 * gutter], 5, what="the column back")
+
+
 def check_message_queued_behind_a_slow_turn(rig):
     """A message sent while a turn runs waits for it, then gets its own reply."""
     with scene(rig):

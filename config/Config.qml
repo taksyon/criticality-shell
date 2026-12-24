@@ -1169,6 +1169,15 @@ Singleton {
                 // scaling. Never more than half the screen. The editor's bench
                 // takes the room left beside it.
                 property int width: 520
+                // The room left either side of the conversation, in px before
+                // the shell's own scaling, so that it reads as a column of
+                // text with margins and not from edge to edge.
+                property int margin: 24
+                // The widest the conversation's column of text goes, in px
+                // before the shell's own scaling: in a wider plate or window
+                // it stays this wide, in the middle. `0` is as wide as there
+                // is room.
+                property int measure: 760
                 // The Claude Code CLI: a name on `PATH`, or a path.
                 property string command: "claude"
                 // The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"`
