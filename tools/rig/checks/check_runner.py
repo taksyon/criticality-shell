@@ -69,6 +69,31 @@ def scene(body):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def check_cpu_runs_alone():
+    """The checks that measure (RIG "alone": check_cpu.py) are in no run
+    but `--cpu`, which holds nothing else and refuses -j above 1 and
+    --changed. Nothing is started: only what the runner would run."""
+    def run(*args):
+        r = subprocess.run([sys.executable, RUN] + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           text=True, timeout=120)
+        return r.returncode, [line.split()[0] for line in r.stdout.splitlines() if line.startswith("check_")], r.stderr
+
+    status, plain, _ = run("--list")
+    assert status == 0 and len(plain) > 100, (status, len(plain))
+    status, alone, _ = run("--cpu", "--list")
+    assert status == 0 and len(alone) > 20, (status, alone)
+    assert "check_cpu.check_idle" in alone and "check_cpu.check_locked" in alone, alone
+    assert not set(plain) & set(alone), "in both runs: %s" % sorted(set(plain) & set(alone))
+    assert all(name.startswith("check_cpu.") for name in alone), [n for n in alone if not n.startswith("check_cpu.")]
+    assert "check_cpu.check_cpu_baseline_holds_together" in plain, "the static check of the baseline is not in the plain run"
+    # named without --cpu: nothing to run, and a line that says why
+    status, named, said = run("--list", "cpu.idle")
+    assert named == [] and "--cpu" in said, (status, named, said)
+    for more in (["-j", "2"], ["--changed"], ["-j", "3", "cpu.idle"]):
+        status, _, said = run("--cpu", *more)
+        assert status == 2 and "runs alone" in said, (more, status, said)
+
+
 def check_ctrl_c_twice_with_jobs():
     """Two rigs up under -j 2, then Ctrl-C twice in a row: the runner
     exits with 130 and no process and no scratch dir of either is left."""

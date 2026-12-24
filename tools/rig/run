@@ -14,6 +14,11 @@
                                      merge-base with origin/main, and the
                                      work tree); see tools/rig/changed.py
     tools/rig/run --changed --list   say what it would run, and why
+    tools/rig/run --cpu              the CPU checks (check_cpu.py) and
+                                     nothing else: they measure, so they
+                                     run alone, one rig at a time, and no
+                                     other run holds them (not the plain
+                                     one, not --changed, never with -j)
 
 One line a check, its name and how long it took:
 
@@ -53,7 +58,9 @@ import rig as rigmod  # noqa: E402
 import changed as changedmod  # noqa: E402
 
 # keys of a check file's RIG that are for the runner, not for Rig()
-RUNNER_KEYS = ("fresh", "timeout", "group")
+RUNNER_KEYS = ("fresh", "timeout", "group", "alone")
+# what --cpu and -j, --changed or --worker say to each other
+ALONE = "--cpu runs alone, one rig at a time: other rigs make its numbers meaningless"
 DEFAULT_TIMEOUT = 120
 STATUSES = ("PASS", "FAIL", "SKIP", "XFAIL", "XPASS")
 # what a check with no time written down is taken to last, and a rig to
@@ -85,6 +92,10 @@ class Check:
         # "group": a name that gives the file a rig of its own, where the
         # options alone would share one with other files
         self.label = opts.pop("group", "")
+        # "alone": checks that measure. They are in no run but their own
+        # (--cpu), which starts one rig at a time; a @static check of
+        # such a file has no options, so it runs with the others
+        self.alone = bool(opts.pop("alone", False))
         self.options = opts
         self.known_bug = getattr(fn, "known_bug", None)
         # checks with the same options share one rig; a fresh one gets its own
@@ -107,7 +118,19 @@ class Check:
         return False
 
 
-def discover():
+_found = []
+
+
+def discover(alone=False):
+    """The checks of every check file. alone=False: all but the ones that
+    run alone (so no plain run, --changed, -j worker or tools/rig/changed.py
+    ever holds one); alone=True: those only."""
+    if not _found:
+        _found.extend(_discover())
+    return [c for c in _found if c.alone == bool(alone)]
+
+
+def _discover():
     checks = []
     for path in sorted(glob.glob(os.path.join(HERE, "checks", "check_*.py"))):
         name = os.path.basename(path)[:-3]
@@ -224,9 +247,9 @@ class Runner:
     def _call(self, check, rig):
         try:
             if len(inspect.signature(check.fn).parameters) == 0:
-                check.fn()
+                said = check.fn()
             else:
-                check.fn(rig)
+                said = check.fn(rig)
         except rigmod.Skip as e:
             return "SKIP", str(e)
         except rigmod.KnownBug as e:
@@ -248,7 +271,9 @@ class Runner:
             return "FAIL", text + "\n" + "".join(traceback.format_exception(type(e), e, e.__traceback__))
         if check.known_bug and not check.known_bug[1]:
             return "XPASS", "it passed, so this known bug is gone, take the mark out: %s" % check.known_bug[0]
-        return "PASS", ""
+        # a line of text a check returns is said after its PASS (what it
+        # measured)
+        return "PASS", said if isinstance(said, str) else ""
 
     def report_failure(self, check, rig, seconds, error, mark):
         message, _, rest = error.partition("\nTraceback (most recent call last)")
@@ -437,10 +462,22 @@ def main():
     ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
                     help="only the checks that the files changed against BASE can break (default: the merge-base with "
                          "origin/main, and what is staged, unstaged or untracked); see tools/rig/changed.py")
+    ap.add_argument("--cpu", action="store_true",
+                    help="the CPU checks (check_cpu.py), which run alone: one rig at a time, never with -j or --changed")
     ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
-    checks = [c for c in discover() if c.matches(args.names)]
+    # before anything is looked for or started
+    if args.cpu and (args.jobs > 1 or args.changed is not None or args.worker):
+        print("rig: %s (no -j above 1, no --changed)" % ALONE, file=sys.stderr)
+        return 2
+    checks = [c for c in discover(alone=args.cpu) if c.matches(args.names)]
+    if args.names and not args.cpu and not args.worker and args.changed is None and os.environ.get("RIG_REEXEC") != "1":
+        # named, and left out: say so, or the name seems to match nothing
+        held = [c for c in discover(alone=True) if c.matches(args.names)]
+        if held:
+            print("rig: %d checks of %s left out: they measure, and run only with tools/rig/run --cpu" % (
+                len(held), ", ".join(sorted(set(c.module.__name__ for c in held)))), file=sys.stderr)
     if args.worker:
         # the parent names its checks in full
         checks = [c for c in checks if c.name in args.names]
@@ -527,6 +564,11 @@ def main():
     save_times(runner.times)
     if args.worker:
         return 1 if counts["FAIL"] or interrupted else 0
+    # a check file's last word on the run (check_cpu.py: its table), said
+    # after an interrupted run too
+    for module in dict.fromkeys(c.module for c in checks):
+        if callable(getattr(module, "after_run", None)):
+            module.after_run()
     total = sum(counts.values())
     print("\n%d checks: %d passed, %d failed, %d skipped, %d known bugs (XFAIL), %d known bugs gone (XPASS), in %.1fs%s" % (
         total, counts["PASS"], counts["FAIL"], counts["SKIP"], counts["XFAIL"], counts["XPASS"], time.monotonic() - t,

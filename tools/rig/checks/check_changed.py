@@ -67,6 +67,10 @@ CASES = [
     # a check file: all of it, and the checks on its rig
     (["tools/rig/checks/check_shiftlog.py"], ["check_shiftlog.*"], ["check_windows.*", "check_load.*"], False),
     (["tools/rig/checks/check_terminal.py"], ["check_terminal.*"], ["check_load.*"], False),
+    # the CPU checks and their budgets: they measure, so they are in no
+    # run but `tools/rig/run --cpu`; only the file's static check is here
+    (["tools/rig/checks/check_cpu.py", "tools/rig/checks/cpu_baseline.json"], ["check_cpu.check_cpu_baseline_holds_together"],
+     ["check_load.*", "check_windows.*", "check_rig.*"], False),
     # a file that is gone: no error, and what its folder says
     (["modules/planner/NoLonger.qml"], ["check_calendar.*"], [], False),
     # the terminal's tray: the check that reads a property it declares
@@ -120,6 +124,11 @@ def check_changed_picks():
     # (each name in ALWAYS is still a check)
     _expand(out["always"], every)
     wrong = []
+    # a check that measures (RIG "alone") is never among them: beside
+    # another rig, or under -j, its numbers would mean nothing
+    measuring = [n for n in every if n.startswith("check_cpu.") and n not in out["static"]]
+    if measuring:
+        wrong.append("checks that run alone are in the plain run: %s" % measuring[:6])
     if out["leaks"]:
         wrong.append("the tree's own path is in the text of %s" % out["leaks"][:6])
     for (paths, must, must_not, full), got in zip(CASES, out["cases"]):

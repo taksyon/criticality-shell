@@ -42,6 +42,12 @@ What it answers depends on how the prompt starts:
                ("spawn 30 ..." thirty seconds)
     flood ...  600 tool rows five milliseconds apart ("flood 900 ..." 900),
                then a reply
+    stream ... a long reply that comes a few words at a time, as the real
+               CLI writes one: 25 text deltas a second for eight seconds
+               ("stream 20 ..." twenty), a paragraph every two seconds,
+               then the whole of it as one message. The rate is fixed, so
+               that what the shell spends on it can be measured
+               (checks/check_cpu.py)
     where ...  the reply says its umask and its directory
     idle ...   it says nothing for a minute ("idle 5 ..." five seconds) and
                does not look at its stdin, then replies
@@ -392,6 +398,20 @@ def main():
             tool("flood-%d" % i, "flood %d" % i)
             time.sleep(0.005)
         say("Flood done: " + text)
+        result()
+    elif text.startswith("stream"):
+        out({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
+        said = []
+        began = time.monotonic()
+        for i in range(number(text, 8) * 25):
+            piece = "word %d of the long reply, " % (i + 1) if (i + 1) % 50 else "and so on.\n\n"
+            said.append(piece)
+            out({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": piece}}})
+            # by the clock, not one sleep after another: the rate holds
+            # however long a write takes
+            time.sleep(max(0.0, began + (i + 1) / 25 - time.monotonic()))
+        out({"type": "stream_event", "event": {"type": "content_block_stop"}})
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "".join(said)}]}})
         result()
     elif text.startswith("where"):
         mask = os.umask(0)

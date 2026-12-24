@@ -132,6 +132,10 @@ RULES = [
     ("flake.lock", FULL, "the flake's inputs"),
     ("tools/fake-hyprland.py", FULL, "the rig's fake Hyprland"),
     # the rig and its checks
+    # (its measuring checks are in no run but `tools/rig/run --cpu`, so
+    # this picks nothing but the static checks, its own among them)
+    ("tools/rig/checks/check_cpu.py", NAMED, "the CPU checks, which run alone (tools/rig/run --cpu)"),
+    ("tools/rig/checks/cpu_baseline.json", NAMED, "the CPU checks' budgets, which only tools/rig/run --cpu measures against"),
     ("tools/rig/checks/check_*.py", OWN, "a check file"),
     ("tools/rig/checks/*", NAMED, "a check's helper"),
     ("tools/rig/README.md", NAMED, "the rig's docs"),
