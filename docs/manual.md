@@ -3496,7 +3496,9 @@ in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,
 and brightness gauges) are played in place of the shared `servo`,
 `panel-out`, `panel-in` and `drawer-in` where that directory has them.
 The service bay's rail of keys plays `bay-out` and `bay-in` from there,
-or the bundled `slide` without them.
+or the bundled `slide` without them. It goes back in without a sound when
+a key on it is what put it away: the key and the tool's own plate are
+heard then.
 `sounds.muted` goes by the name played, so muting `"panel"` leaves those.
 
 `sounds.source` says whose sounds you hear. `"shell"` (the default) is the

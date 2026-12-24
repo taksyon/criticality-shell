@@ -106,6 +106,15 @@ Item {
         }
     }
 
+    // put away by a key picked (pick()): the key has clicked and the
+    // tool's own plate sounds as it comes out, so the rail going back in
+    // under them says nothing
+    property bool quiet: false
+    // the stroke the rail last sounded: "out", "back", or "" for one it
+    // made without a sound (for the rig to read: the sounds themselves
+    // leave no trace)
+    property string stroke: ""
+
     // the timer's readout ticks while the rail can be read; and the rail
     // sounds its stroke, out and back (bay-out and bay-in where the sounds
     // have them, cut to land where it does: a servo stroke, Tokens.anim
@@ -116,7 +125,9 @@ Item {
             return;
         const out = Sounds.pick("bay-out", "slide"), back = Sounds.pick("bay-in", "slide");
         Sounds.stop(shown ? back : out);
-        Sounds.move(shown ? out : back);
+        stroke = shown ? "out" : quiet ? "" : "back";
+        if (stroke !== "")
+            Sounds.move(shown ? out : back);
     }
     Component.onDestruction: if (shown)
         Chrono.watchers--
@@ -249,7 +260,9 @@ Item {
     }
 
     function pick(k: string): void {
+        quiet = true;
         hide();
+        quiet = false;
         switch (k) {
         case "log":
             // the shift log's window, on today's page
