@@ -2245,6 +2245,9 @@ sent and a note asks for another. Two code tabs in one folder share one
 tree and one git index, so each one's row of the list warns in amber,
 SAME FOLDER AS CLAUDE CODE 2 (or AS 2 OTHER TABS), and so does an empty
 conversation there. The folder is kept with the tab's model and mode.
+A past conversation taken back out of the history (whose rows name the
+tab and the folder it was had in) takes the code tab it is taken onto
+back to that folder, where alone its session can go on; a note says so.
 `crit-shell ipc call assistant folder codeb ~/Dev/project` does the same
 from a script (an empty path for `assistant.directory` again), and
 `assistant tabs` lists each code tab's folder.
