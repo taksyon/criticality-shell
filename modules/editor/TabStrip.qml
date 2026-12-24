@@ -51,7 +51,10 @@ Item {
         text: "Ag"
         font.pixelSize: Tokens.font.small
     }
+    // the line under the tabs (none with no tabs: a bare rule under the
+    // header says nothing)
     Rectangle {
+        visible: strip.buffers.length > 0
         anchors.bottom: parent.bottom
         width: parent.width
         height: 1
