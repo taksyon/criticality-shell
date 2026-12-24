@@ -414,7 +414,7 @@ def check_save_over_cuts_the_file_itself(rig):
         # and cut again, from what is left, with a fade this time: the
         # fade is in the file now, and off in the deck
         rig.probe("%s.setIn(1000)" % DECK)
-        rig.probe("%s.fade = true" % DECK)
+        _deck(rig, "d.fade = true")
         rig.probe("%s.save('self')" % DECK)
         rig.wait_for(lambda: abs(_length(rig, path) - 2.25) < 0.01, 15, what="a second cut of it")
         rig.wait_for(lambda: _deck(rig, "d.ready && Math.abs(d.total - 2250) < 15"), 20, what="the deck to read it again")
