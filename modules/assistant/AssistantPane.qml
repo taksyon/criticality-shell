@@ -27,11 +27,11 @@ import "Highlight.js" as Highlight
 // refuses leave, clears what is typed, and after that is the host's
 // (`dismissed`: the plate goes away, the window stays). Ctrl+N starts the
 // conversation afresh, Ctrl+Tab goes on to the next tab and Ctrl+Shift+Tab
-// back, Ctrl+C stops a reply. While
-// leave is asked, Enter gives it and Escape refuses. With agents at work,
-// the stop key, Ctrl+C and ultracode turned off ask "are you sure?" first
-// (`confirming`): a second Ctrl+C or the bar's key is the yes, Escape the
-// no.
+// back, Ctrl+C stops a reply. While leave is asked, Enter gives it and
+// Escape refuses. With agents at work, the stop key, Ctrl+C and ultracode
+// turned off ask "are you sure?" first (`confirming`): a second Ctrl+C or
+// the bar's key is the yes, Escape the no; so does closing a code tab at
+// work.
 //
 // Under the conversation, a row of keys: attach a file (a small file list
 // in the conversation's place), slash commands, the agents Claude has set
