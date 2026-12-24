@@ -665,6 +665,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_layout.py`: Layout variants: the bar on each edge, at two text sizes, on two screen sizes, with the frame tools as slots or as the service bay
 - `check_live_core.py`: The live wallpaper (modules/background/Core.qml): the coolant's place is added up a tick at a time, so a new memory figure moves no streak and only ...
 - `check_load.py`: The shell comes up clean on the rig, and the rig's own parts work
+- `check_netmon.py`: Effluent, the network monitor: a picked socket that closes stays on show as it last was, marked CLOSED, and can still be trusted
 - `check_plates.py`: The frame's plates, as services/ShellPlates.qml lists them once
 - `check_rail.py`: The dashboard and launch control run out on a rail and lock: the leading edge flashes as a whole stroke puts the plate home (RailLock), the plate ...
 - `check_recorder.py`: Recording a region: slurp's picker shows, a drag picks the region, and wf-recorder records it to a file

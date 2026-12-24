@@ -34,8 +34,15 @@ Item {
     focus: true
     Keys.onEscapePressed: root.dismissed()
 
-    Component.onCompleted: NetMon.listeners++
-    Component.onDestruction: NetMon.listeners--
+    Component.onCompleted: {
+        NetMon.listeners++;
+        NetMon.pane = root;
+    }
+    Component.onDestruction: {
+        NetMon.listeners--;
+        if (NetMon.pane === root)
+            NetMon.pane = null;
+    }
 
     // "conns", "ports", "programs", "ids" or "refused"
     property string tab: "conns"
@@ -139,7 +146,18 @@ Item {
             slots.remove(rows.length, slots.count - rows.length);
     }
 
-    readonly property var picked: NetMon.conns.find(c => c.id === NetMon.picked) ?? NetMon.ports.find(c => c.id === NetMon.picked) ?? null
+    // The socket picked, as the last reading had it. One that has closed
+    // since is in no list any more: it is kept on show as it last was
+    // (`pickedGone`, and the plate says CLOSED), so that it can still be
+    // looked up, copied and trusted, until another is picked. Back in a
+    // list (a connection made again), it is the live one once more.
+    readonly property var pickedLive: NetMon.conns.find(c => c.id === NetMon.picked) ?? NetMon.ports.find(c => c.id === NetMon.picked) ?? null
+    property var pickedKept: null
+    readonly property var picked: pickedLive ?? (pickedKept?.id === NetMon.picked ? pickedKept : null)
+    readonly property bool pickedGone: !pickedLive && !!picked
+
+    onPickedLiveChanged: if (pickedLive)
+        pickedKept = pickedLive
 
     // the table's widths go with the text: the font scale grows them
     function textWidth(s: string): real {
@@ -911,6 +929,7 @@ Item {
 
                 // what is picked
                 Txt {
+                    objectName: "pickedName"
                     Layout.fillWidth: true
                     visible: !root.perimeterTab || !!root.picked
                     text: root.picked ? (root.picked.name || "NOT YOURS") : "NOTHING PICKED"
@@ -926,6 +945,17 @@ Item {
                     text: !root.picked ? "" : root.picked.pid ? `PID ${root.picked.pid} · ${root.picked.proto.toUpperCase()}` : root.picked.state === "TIME-WAIT" ? `${root.picked.proto.toUpperCase()} · CLOSED, WAITING OUT STRAY PACKETS` : `${root.picked.proto.toUpperCase()} · ANOTHER USER'S, OR THE KERNEL'S`
                     label: true
                     color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                    wrapMode: Text.WordWrap
+                }
+                // gone from the lists: what is shown is how it last was
+                Txt {
+                    objectName: "pickedGone"
+                    Layout.fillWidth: true
+                    visible: root.pickedGone
+                    text: "CLOSED · SHOWN AS IT LAST WAS"
+                    label: true
+                    color: Colours.hazard
                     font.pixelSize: Tokens.font.tiny
                     wrapMode: Text.WordWrap
                 }

@@ -1480,7 +1480,9 @@ for your own processes; other users' and the kernel's sockets show as
   file, both ends, every mark on it with its reason, and COPY, LOOKUP
   (opens `bgp.he.net` for the address in the browser, only on a click),
   TRUST HOST, TRUST PROGRAM, SIGNALS (the processes window on it) and
-  TERMINATE (SIGTERM, held).
+  TERMINATE (SIGTERM, held). A picked socket that closes stays on show
+  as it last was, marked CLOSED, so it can still be looked up, copied and
+  trusted; it goes when you pick another.
 
 The marks are rules of thumb, not detection. Each is amber (worth a look)
 or red (looks like trouble), with its reason:

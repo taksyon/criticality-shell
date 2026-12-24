@@ -89,6 +89,8 @@ Singleton {
 
     // the one picked in the window: a socket's id
     property string picked: ""
+    // the window's pane while it is up (modules/netmon/NetMonPane)
+    property var pane: null
     // asked to open on one (the alarm's report): picked once it is read
     property string wanted: ""
 
