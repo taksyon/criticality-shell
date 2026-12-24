@@ -10,9 +10,10 @@ import qs.services
 import qs.components
 
 // AUDIO: output and input levels as rod tracks (drag, click or scroll),
-// live peak meters, mute switches, a mixer with a rod for each app playing
-// sound, the output devices, and the input devices on a plate that folds
-// out from behind it (the chevron, bottom right).
+// live peak meters, mute switches, a switch for the shell's own sounds, a
+// mixer with a rod for each app playing sound, the output devices, and the
+// input devices on a plate that folds out from behind it (the chevron,
+// bottom right).
 Item {
     id: root
 
@@ -99,6 +100,68 @@ Item {
     property alias locked: main.locked
     signal lockRequested(bool on)
 
+    // The shell's own sounds, off or on: sounds.enabled, written to
+    // shell.json, so the settings window's switch says the same and it is
+    // kept. Off is written a moment late (`offHold`), so that the
+    // switch's own lever is heard out before the shell falls silent (the
+    // settings window holds its write likewise); the switch shows off
+    // meanwhile. On, the click itself was still silent, so the lever
+    // sounds once the setting has come back in (`hearOn`).
+    property bool hearOn: false
+    readonly property bool soundsOn: Config.sounds.enabled && !offHold.running
+
+    function setShellSounds(on: bool): void {
+        if (!on) {
+            hearOn = false;
+            offHold.restart();
+        } else if (offHold.running) {
+            // back on before off was written: there is nothing to write
+            offHold.stop();
+        } else {
+            writeShellSounds(true);
+        }
+    }
+
+    // (a write that fails is said by ShellJson, in a toast of its own)
+    function writeShellSounds(on: bool): void {
+        hearOn = on;
+        if (ShellJson.put("sounds.enabled", on) !== "")
+            hearOn = false;
+    }
+
+    Timer {
+        id: offHold
+
+        interval: 250
+        onTriggered: root.writeShellSounds(false)
+    }
+
+    // (the panel put away within that moment: off is still written)
+    Component.onDestruction: {
+        if (offHold.running)
+            writeShellSounds(false);
+    }
+
+    Connections {
+        target: Config.sounds
+
+        function onEnabledChanged(): void {
+            if (!root.hearOn || !Config.sounds.enabled)
+                return;
+            root.hearOn = false;
+            Sounds.play("lever-on", 0.6);
+        }
+    }
+
+    // (a file that could not be written: no lever for a later change)
+    Connections {
+        target: ShellJson
+
+        function onFailed(): void {
+            root.hearOn = false;
+        }
+    }
+
     Panel {
         id: main
 
@@ -134,6 +197,47 @@ Item {
                 muteColour: Colours.hazard
                 onSetVolume: v => Audio.setSourceVolume(v)
                 onToggleMute: Audio.toggleSourceMute()
+            }
+
+            // the shell's own sounds: what the panels, keys and toasts
+            // play, apart from the output's mute
+            RowLayout {
+                objectName: "shellSounds"
+                Layout.fillWidth: true
+                spacing: Tokens.s(8)
+
+                Icon {
+                    text: root.soundsOn ? "music_note" : "music_off"
+                    fill: 1
+                    color: root.soundsOn ? Colours.coolant : Colours.accent
+                }
+                Column {
+                    Layout.fillWidth: true
+
+                    Txt {
+                        text: "SHELL SOUNDS"
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Txt {
+                        width: parent.width
+                        text: Config.sounds.source === "system" ? "System sounds in use" : "Keys, drawers, toasts"
+                        elide: Text.ElideRight
+                        font.pixelSize: Tokens.font.small
+                    }
+                }
+                Txt {
+                    text: root.soundsOn ? Math.round(Config.sounds.volume * 100) + "%" : "OFF"
+                    color: root.soundsOn ? Colours.bright : Colours.accent
+                    font.pixelSize: Tokens.font.body
+                    font.weight: Font.Bold
+                }
+                KeySwitch {
+                    objectName: "shellSoundsSwitch"
+                    checked: root.soundsOn
+                    colour: Colours.coolant
+                    onToggled: on => root.setShellSounds(on)
+                }
             }
 
             // the mixer: an app's own level, under the output's
