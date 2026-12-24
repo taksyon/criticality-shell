@@ -770,7 +770,7 @@ def verdict(state, got, earlier=()):
             # of core, and a run the record was made from has to pass it)
             worst = worst_of(rec)
             most = worst + tolerance("gui", worst, name)
-            said += " (recorded %.2f, fails over %.2f)" % (worst, most)
+            said += " (recorded up to %.2f, fails over %.2f)" % (worst, most)
             if gui > most:
                 wrong.add("gui", "GUI %.2f%% against a budget of %g%%: worse than the overrun recorded, %.2f%% (at most %.2f%%)" % (
                     gui, budget, worst, most))
@@ -1985,7 +1985,7 @@ def check_cpu_verdicts():
         # ... than the worst of the runs it was recorded from: a state
         # whose time comes at two levels (0.7 and 1.27 in its three runs)
         # failed at 1.25 against the median of them
-        _says("locked_screens_off", _got(1.27, 7.3, 69), "XFAIL", "recorded 1.27, fails over 2.22")
+        _says("locked_screens_off", _got(1.27, 7.3, 69), "XFAIL", "recorded up to 1.27, fails over 2.22")
         _says("locked_screens_off", _got(2.3, 7.3, 69), "FAIL", "worse than the overrun recorded")
         # ... and when it gets better that is said: under the budget once
         # is a PASS that says so, three runs in a row an XPASS
