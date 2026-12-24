@@ -158,6 +158,7 @@ ShellRoot {
 
         RigProbe {
             frames: drawers
+            shutter: camera
         }
     }
 
@@ -171,7 +172,9 @@ ShellRoot {
         id: drawers
     }
 
-    Shutter {}
+    Shutter {
+        id: camera
+    }
 
     LazyLoader {
         active: ShellState.switcherOpen

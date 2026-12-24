@@ -4096,7 +4096,7 @@ shortcut come up beside the tray.
 | `M` | pixelate | the same, in coarse blocks |
 | `D` | spotlight | everything outside the rectangle dimmed; with more than one, everything outside them all |
 | `X` | crop | drag out what to keep |
-| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour or weight key changes it; a double click on a text (or Enter with one picked up) edits it |
+| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour, weight or FILL changes it (below); a double click on a text (or Enter with one picked up) edits it |
 | `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
 
 **Editing placed text.** A text already on the shot opens again for typing:
@@ -4138,6 +4138,19 @@ resizes it, and one undo takes it off.
 A picked-up mark has a handle at each corner and side of its box, or at each
 end of a line or arrow. Shift keeps a box's proportions and turns a line's end
 in 15° steps; a text or a number has only corners, and grows or shrinks whole.
+
+**Restyling a mark.** With a mark picked up, a colour (a swatch, `1`–`0`, a
+kept colour or the wheel) recolours it: a line, an arrow, a pen
+stroke or an outline its stroke, a filled shape its fill, a text its letters,
+a number its disc, a highlight its wash. The same colour as the one in hand
+does it too. A weight key (or `[` `]`) gives it that weight, a text or a
+number that size, and `F` fills or empties a rectangle, polygon or ellipse.
+Each is one change for Ctrl+Z (a drag round the wheel is one, however many
+colours it passes), Ctrl+Shift+Z or Ctrl+Y gives it back, the mark stays
+picked up through them, and the colour or weight stays in hand for the next
+mark. A blur, a pixelation and a spotlight have no colour or weight and are
+left as they are, and a highlight has no weight. With nothing picked up a
+colour, a weight or `F` is only for the marks drawn next.
 
 `1`–`9` and `0` pick one of the scheme's colours. Under them is a wheel for one
 of your own (hue round it, paler towards the middle, with the bar below for how

@@ -531,23 +531,67 @@ void Retouch::setColour(const QColor &colour)
         update();
     }
     // the mark picked up takes it
+    tint();
+    Q_EMIT colourChanged();
+}
+
+void Retouch::setTinting(bool tinting)
+{
+    if (tinting == m_tinting)
+        return;
+    m_tinting = tinting;
+    // a turn begun or ended: the next colour is a change of its own
+    m_tinted = -1;
+    Q_EMIT tintingChanged();
+}
+
+void Retouch::tint()
+{
     // (not one with no colour to it: that would be a change to undo
     // with nothing to see)
-    if (m_selected >= 0 && m_marks[m_selected].colour != colour) {
-        const Kind kind = m_marks[m_selected].kind;
-        if (kind != Blur && kind != Pixelate && kind != Spotlight) {
-            // (a turn of the colour wheel is many colours, one after the
-            // other: one change to undo, not hundreds)
-            if (m_tinted != m_selected) {
-                checkpoint();
-                m_tinted = m_selected;
-            }
-            m_marks[m_selected].colour = colour;
-            rebuild();
-            bump();
-        }
-    }
-    Q_EMIT colourChanged();
+    if (m_selected < 0 || m_marks[m_selected].colour == m_colour)
+        return;
+    const Kind kind = m_marks[m_selected].kind;
+    if (kind == Blur || kind == Pixelate || kind == Spotlight || kind == Crop)
+        return;
+    // (a turn of the colour wheel is many colours, one after the other:
+    // one change to undo, not hundreds)
+    if (!m_tinting || m_tinted != m_selected)
+        checkpoint();
+    m_tinted = m_tinting ? m_selected : -1;
+    m_marks[m_selected].colour = m_colour;
+    rebuild();
+    bump();
+}
+
+void Retouch::weigh()
+{
+    if (m_selected < 0)
+        return;
+    const Mark &m = m_marks.at(m_selected);
+    // (a highlight and the covers are blocks: no line to weigh)
+    if (m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || m.kind == Crop)
+        return;
+    const qreal width = m.kind == Text ? textHeight() : m.kind == Marker ? textHeight() * 0.72 : lineWidth();
+    if (qFuzzyCompare(m.width, width))
+        return;
+    checkpoint();
+    m_marks[m_selected].width = width;
+    rebuild();
+    bump();
+}
+
+void Retouch::refill()
+{
+    if (m_selected < 0)
+        return;
+    const Mark &m = m_marks.at(m_selected);
+    if ((m.kind != Rect && m.kind != Ellipse) || m.fill == m_fill)
+        return;
+    checkpoint();
+    m_marks[m_selected].fill = m_fill;
+    rebuild();
+    bump();
 }
 
 void Retouch::setWeight(int weight)
@@ -560,13 +604,7 @@ void Retouch::setWeight(int weight)
         m_live.width = textHeight();
         update();
     }
-    if (m_selected >= 0) {
-        checkpoint();
-        Mark &m = m_marks[m_selected];
-        m.width = m.kind == Text ? textHeight() : m.kind == Marker ? textHeight() * 0.72 : lineWidth();
-        rebuild();
-        bump();
-    }
+    weigh();
     Q_EMIT weightChanged();
 }
 
@@ -575,6 +613,7 @@ void Retouch::setFill(bool fill)
     if (fill == m_fill)
         return;
     m_fill = fill;
+    refill();
     Q_EMIT fillChanged();
 }
 
@@ -1163,9 +1202,9 @@ void Retouch::undo()
         return;
     m_drawing = m_moving = false;
     m_resizing = NoHandle;
-    select(-1);
     m_future.append(m_marks);
     m_marks = m_past.takeLast();
+    keepSelection(m_future.last());
     rebuild();
     bump();
 }
@@ -1179,11 +1218,25 @@ void Retouch::redo()
     }
     if (m_future.isEmpty())
         return;
-    select(-1);
+    m_drawing = m_moving = false;
+    m_resizing = NoHandle;
     m_past.append(m_marks);
     m_marks = m_future.takeLast();
+    keepSelection(m_past.last());
     rebuild();
     bump();
+}
+
+void Retouch::keepSelection(const QList<Mark> &before)
+{
+    // One change for undo is to one mark (moved, resized, restyled,
+    // retyped) or to how many there are (one drawn, some erased, all
+    // cleared): with as many as before, the mark picked up is where it
+    // was and stays picked up.
+    m_tinted = -1;
+    const int i = m_selected;
+    if (i < 0 || before.size() != m_marks.size() || i >= m_marks.size() || before[i].kind != m_marks[i].kind)
+        select(-1);
 }
 
 void Retouch::reset()

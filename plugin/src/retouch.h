@@ -37,7 +37,9 @@
 //   select     click a mark to pick it up: drag moves it, the handles
 //              round it resize it (Shift: in proportion; a line's ends
 //              in 15 degree steps), remove() takes it off, and a new
-//              colour or weight is given to it
+//              colour, weight or fill is given to it (tint(), weigh()
+//              and refill() give it the one in hand). Each is a change
+//              for undo, and undo and redo leave it picked up
 //   picker     the colour under the pointer, sent out as picked(); it
 //              draws nothing
 //   eraser     takes off every mark the pointer passes over (not a crop,
@@ -79,6 +81,9 @@ class Retouch : public QQuickPaintedItem
     Q_PROPERTY(bool typing READ typing NOTIFY typingChanged)
     // a mark is picked up (the select tool)
     Q_PROPERTY(bool selected READ selected NOTIFY selectedChanged)
+    // the colour is being turned (a wheel held): the colours it passes
+    // through are one change to the mark picked up, not one each
+    Q_PROPERTY(bool tinting READ tinting WRITE setTinting NOTIFY tintingChanged)
 
 public:
     explicit Retouch(QQuickItem *parent = nullptr);
@@ -106,6 +111,8 @@ public:
     bool selected() const { return m_selected >= 0; }
     int revision() const { return m_revision; }
     bool typing() const { return m_typing; }
+    bool tinting() const { return m_tinting; }
+    void setTinting(bool tinting);
 
     void paint(QPainter *painter) override;
 
@@ -115,6 +122,14 @@ public:
     Q_INVOKABLE void reset();
     // the picked-up mark off
     Q_INVOKABLE void remove();
+    // the picked-up mark given the colour, the weight or the fill in hand,
+    // as a change of that does by itself (for one chosen again that is in
+    // hand already). Nothing for a mark it is no part of: a blur, a
+    // pixelation and a spotlight have no colour or weight, and only a
+    // rectangle, a polygon and an ellipse are filled
+    Q_INVOKABLE void tint();
+    Q_INVOKABLE void weigh();
+    Q_INVOKABLE void refill();
     // a key for the text being typed; false if it isn't one
     Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
     // a placed text opened again for typing: the topmost text mark at
@@ -149,6 +164,7 @@ Q_SIGNALS:
     void changed();
     void typingChanged();
     void selectedChanged();
+    void tintingChanged();
     // the picker: the colour under the pointer while it is down, and when
     // it is let go
     void picked(const QColor &colour);
@@ -215,6 +231,9 @@ private:
     // the eraser: the topmost mark under it off
     void eraseAt(const QPointF &at);
     void select(int index);
+    // after undo or redo: the mark picked up left picked up if it is
+    // still the one at its place (`before`: the marks as they were)
+    void keepSelection(const QList<Mark> &before);
     void bump();
     void setTyping(bool typing);
     // the topmost text mark at a point in the picture; -1 for none
@@ -248,7 +267,9 @@ private:
     QList<QList<Mark>> m_past;   // the list before each change, for undo
     QList<QList<Mark>> m_future; // and what undo took back, for redo
     int m_selected = -1;
-    int m_tinted = -1; // the mark whose colour the last change was to
+    // the mark whose colour the last change was to, while tinting
+    int m_tinted = -1;
+    bool m_tinting = false;
     bool m_moving = false;
     bool m_moved = false;
     QPointF m_grip;

@@ -36,7 +36,9 @@ import qs.components
 //
 // The ink is one of the scheme's ten colours, one mixed on the wheel, or
 // one picked off the shot; six of your own are kept between sessions in
-// $XDG_STATE_HOME/criticality/inks.json.
+// $XDG_STATE_HOME/criticality/inks.json. With a mark picked up (the select
+// tool) a colour, a weight or FILL goes to that mark too, one change each
+// for undo (Retouch's tint(), weigh() and refill()).
 Scope {
     id: root
 
@@ -227,7 +229,9 @@ Scope {
         Sounds.play("tab");
     }
 
-    // a colour into hand, the wheel turned to it
+    // a colour into hand, the wheel turned to it; a mark picked up takes
+    // it too (even the colour in hand already, which the desk's own
+    // binding would not pass on)
     function setInk(c: color): void {
         ink = c;
         if (ink.hsvSaturation > 0 && ink.hsvValue > 0 && ink.hsvHue >= 0)
@@ -235,6 +239,15 @@ Scope {
         if (ink.hsvValue > 0)
             sat = ink.hsvSaturation;
         val = ink.hsvValue;
+        if (desk)
+            desk.tint();
+    }
+
+    // a weight into hand (1 to 3), and to a mark picked up, the same way
+    function setWeight(w: int): void {
+        weight = Math.max(1, Math.min(3, w));
+        if (desk)
+            desk.weigh();
     }
 
     // the wheel turned: the colour it now stands at into hand
@@ -243,6 +256,14 @@ Scope {
         sat = s;
         val = v;
         ink = Qt.hsva(h, s, v, 1);
+    }
+
+    // the wheel or its bar held, or let go: while held, what it does to a
+    // mark picked up is one change for undo, however far it turns (set
+    // before the press's own colour, which is part of it)
+    function holdWheel(on: bool): void {
+        if (desk)
+            desk.tinting = on;
     }
 
     // the colour in hand kept in place `i` of the six
@@ -670,6 +691,7 @@ Scope {
                                     required property int index
                                     readonly property bool chosen: Qt.colorEqual(root.ink, modelData)
 
+                                    objectName: "swatch" + index
                                     width: Math.floor((inkColumn.width - inkColumn.gap) / 2)
                                     height: Tokens.s(24)
 
@@ -702,6 +724,7 @@ Scope {
 
                             readonly property real r: width / 2
 
+                            objectName: "inkWheel"
                             width: parent.width
                             height: width
 
@@ -803,8 +826,13 @@ Scope {
                                     root.turn((turns + 1) % 1, Math.min(1, Math.hypot(dx, dy) / wheel.r), root.val);
                                 }
 
-                                onPressed: mouse => turnTo(mouse.x, mouse.y)
+                                onPressed: mouse => {
+                                    root.holdWheel(true);
+                                    turnTo(mouse.x, mouse.y);
+                                }
                                 onPositionChanged: mouse => turnTo(mouse.x, mouse.y)
+                                onReleased: root.holdWheel(false)
+                                onCanceled: root.holdWheel(false)
                             }
                         }
 
@@ -847,8 +875,13 @@ Scope {
                                     root.turn(root.hue, root.sat, Math.max(0, Math.min(1, (mx - Tokens.s(3) - Math.floor(handle / 2)) / (valueBar.width - handle))));
                                 }
 
-                                onPressed: mouse => setTo(mouse.x)
+                                onPressed: mouse => {
+                                    root.holdWheel(true);
+                                    setTo(mouse.x);
+                                }
                                 onPositionChanged: mouse => setTo(mouse.x)
+                                onReleased: root.holdWheel(false)
+                                onCanceled: root.holdWheel(false)
                             }
                         }
 
@@ -923,11 +956,12 @@ Scope {
 
                                     required property int index
 
+                                    objectName: "weight" + (index + 1)
                                     width: inkColumn.keyWidth
                                     latch: true
                                     lit: root.weight === index + 1
                                     lamp: Colours.coolant
-                                    onClicked: root.weight = index + 1
+                                    onClicked: root.setWeight(index + 1)
                                     onHoveredChanged: win.hint(weightKey, ["Fine", "Medium", "Heavy"][index], "[ ]", 1, hovered)
 
                                     Rectangle {
@@ -1044,9 +1078,9 @@ Scope {
                         else if (k === Qt.Key_G)
                             root.ruler();
                         else if (k === Qt.Key_BracketLeft)
-                            root.weight = Math.max(1, root.weight - 1);
+                            root.setWeight(root.weight - 1);
                         else if (k === Qt.Key_BracketRight)
-                            root.weight = Math.min(3, root.weight + 1);
+                            root.setWeight(root.weight + 1);
                         else if (k >= Qt.Key_0 && k <= Qt.Key_9)
                             root.setInk(root.palette[(k - Qt.Key_0 + 9) % 10]);
                         else

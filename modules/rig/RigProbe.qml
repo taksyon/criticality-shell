@@ -19,7 +19,9 @@
 // An expression also has `root`, this object, for what no singleton
 // holds: root.frame() is the frame window of a screen (ContentWindow),
 // root.panel("popouts") one of its plates (isOpen, and `current` for the
-// bar's panels), root.find() and root.spot() look an item up and say
+// bar's panels), root.shutter.preview the screenshot preview (its
+// retouching desk, a Retouch, is root.shutter.preview.desk while the
+// window is up), root.find() and root.spot() look an item up and say
 // where it is.
 
 import QtQuick
@@ -32,6 +34,8 @@ Scope {
     // modules/drawers/Drawers.qml as shell.qml made it: a frame window
     // for each screen
     property var frames: null
+    // modules/shutter/Shutter.qml as shell.qml made it
+    property var shutter: null
 
     // the frame window (ContentWindow) of the screen with that name, or
     // of the first screen

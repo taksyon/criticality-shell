@@ -72,6 +72,9 @@ CASES = [
     # (panelFaceFixed) and opens it through ShellState's IPC target (the
     # change of commit e44a734)
     (["modules/dashboard/TerminalTray.qml"], ["check_terminal.*", "check_windows.check_panel_terminal"], [], False),
+    # the screenshot preview: its retouching desk's check and the
+    # preview's row in the sweep of every window
+    (["modules/shutter/Preview.qml"], ["check_darkroom.*", "check_windows.check_window_preview"], ["check_bay_edge.*"], False),
     # a sound: no sound in the rig, the static check of their names
     (["assets/sounds/peaking-boost.wav"], ["check_static.check_sounds_named_exist"], ["check_load.*"], False),
 ]

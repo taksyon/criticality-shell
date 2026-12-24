@@ -258,7 +258,10 @@ State and IPC:
   "popouts": True, "current": "clock"}`. `rig.wait_plate("clock")`,
   `rig.wait_plate("dashboard", False)` wait for one. In a probe
   expression `root.frame()` is the frame window itself and
-  `root.panel("launcher")` one of its plates.
+  `root.panel("launcher")` one of its plates. `root.shutter.preview` is
+  the screenshot preview (`modules/shutter/Preview.qml`), and
+  `root.shutter.preview.desk` its retouching desk while its window is up
+  (`checks/check_darkroom.py`).
 - `rig.spot(key, value)`: where on the screen the first item on show
   whose property `key` is `value` has its middle,
   `rig.spot("text", "CLAUDE CODE")`, to click it. `top=` is a probe
@@ -421,9 +424,11 @@ not bring it (`checks/check_variants.py` checks both). The shell writes
 one WARN line to its log when the probe is made. Still, never set the
 variable in a real session.
 
-Besides `shell.qml`, one line of the shell is there for the probe:
+Besides `shell.qml`, two lines of the shell are there for the probe:
 `modules/drawers/Drawers.qml` names its frame window (`frame`), which is
-how `root.frame()` and `rig.plates()` reach the plates.
+how `root.frame()` and `rig.plates()` reach the plates, and
+`modules/shutter/Shutter.qml` hands out its preview (`preview`), which
+is how `root.shutter.preview` reaches the darkroom.
 
 ## The safety model
 

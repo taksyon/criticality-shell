@@ -41,6 +41,8 @@ Scope {
     property bool grabbed: false
     property bool flashed: false
     readonly property bool shooting: saver.busy || grabbed
+    // the darkroom (Preview), for the rig's probe
+    readonly property alias preview: preview
 
     // the shot in flight: whether it went straight to the directory, and
     // the screen it came from (the preview opens there)
