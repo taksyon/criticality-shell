@@ -358,8 +358,9 @@ Singleton {
             return "busy: " + c.title.toLowerCase() + " is at work; stop it first";
         const was = c.directory;
         c.folder = dir;
+        // (a session is resumed only where it was made: Channel.launch)
         if (c.directory !== was && c.session !== "")
-            c.add("note", "now working in " + tilde(c.directory) + ": the next message starts a new session there");
+            c.add("note", "now working in " + tilde(c.directory) + (c.sessionDir === c.directory ? ", where this conversation was had: it goes on there" : ": the next message starts a new session there"));
         save();
         const others = c.sharing.map(o => o.title.toLowerCase());
         return others.length === 0 ? "set" : "set: " + others.join(", ") + (others.length === 1 ? " works" : " work") + " there too";
@@ -1764,6 +1765,18 @@ Singleton {
             shelve();
             clear();
             restore(old);
+            // A code tab goes back to the folder the conversation was had
+            // in, where alone its session can go on (launch): the setting's
+            // when that is the one, if that folder is still there.
+            const made = String(old.dir ?? "");
+            if (tools && session !== "" && made !== "" && made !== directory) {
+                if (root.isFolder(made)) {
+                    folder = made === root.expand(String(Config.assistant.directory || "~")) ? "" : made;
+                    add("note", "working in " + root.tilde(made) + " again, where this conversation was had");
+                } else {
+                    add("note", root.tilde(made) + ", where this conversation was had, is not there: the next message starts a new session in " + root.tilde(directory));
+                }
+            }
             root.save();
         }
 

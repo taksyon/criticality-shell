@@ -1774,7 +1774,7 @@ Item {
             items: root.talk.history.map(a => ({
                         label: a.title,
                         detail: Qt.formatDateTime(new Date(a.at), "d MMM hh:mm"),
-                        note: root.talk.tools ? Assistant.channel(a.tab || "code").title : "",
+                        note: root.talk.tools ? Assistant.channel(a.tab || "code").title + (a.dir ? " · " + Assistant.tilde(a.dir) : "") : "",
                         icon: "chat_bubble"
                     }))
             onPicked: index => {

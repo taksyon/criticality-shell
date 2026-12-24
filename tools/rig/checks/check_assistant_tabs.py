@@ -670,6 +670,37 @@ def check_each_tab_works_in_its_folder(rig):
         assert rig.probe(ch("code") + ".folder") == ""
 
 
+def check_a_past_conversation_takes_its_folder_back(rig):
+    """A conversation had in a tab's folder, taken back out of the history
+    on a tab working elsewhere, takes that tab to its folder (a note says
+    so), and its session goes on there; one from the setting's folder
+    takes it back to the setting."""
+    with scene(rig):
+        a = folder(rig, "tab-a")
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert set_folder(rig, "codeb", a) == "set"
+        send(rig, "codeb", "where sess pa")
+        idle(rig, "codeb")
+        assert rig.ipc("assistant", "closeTab", "codeb") == "closed"
+        put = rig.probe("Assistant.code.archive[0]")
+        assert put["dir"] == a and put["tab"] == "codeb" and put["session"] == "s-pa", put
+        send(rig, "code", "here sess pb")
+        idle(rig, "code")
+        rig.probe("Assistant.code.resume(0)")
+        assert rig.probe("[Assistant.code.folder, Assistant.code.directory, Assistant.code.session]") == [a, a, "s-pa"]
+        assert rows(rig, "code")[-1] == ["note", "working in ~/tab-a again, where this conversation was had"], rows(rig, "code")
+        asked = len(rig.claude_calls())
+        send(rig, "code", "where again")
+        idle(rig, "code")
+        args = last_call(rig, asked, "where again")
+        assert "--resume" in args and args[args.index("--resume") + 1] == "s-pa", args
+        assert rows(rig, "code")[-1][1].endswith(" in " + a), rows(rig, "code")
+        # (the one put away just now was had in the setting's folder)
+        assert rig.probe("Assistant.code.archive[0].title") in titles("here sess pb")
+        rig.probe("Assistant.code.resume(0)")
+        assert rig.probe("[Assistant.code.folder, Assistant.code.session]") == ["", "s-pb"]
+
+
 def check_missing_folder_is_refused(rig):
     """A folder that is not there, a file, a path that is not a full one,
     a tab that is not open, a tab at work: each refused, the folder left
