@@ -3301,7 +3301,8 @@ so and the rest of the shell is as it was.
 ### Sound trimmer
 
 The trimmer's twin for sound: a window that cuts the two ends off a sound
-file and nothing more. It opens from TRIM SOUND on the tool rack, as
+file and nothing more. It opens from TRIM SOUND on the tool rack or the
+[apparatus rack](#apparatus-rack), as
 `:soundtrim` in the launcher, or on any file:
 
 ```bash

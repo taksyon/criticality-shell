@@ -415,6 +415,17 @@ Singleton {
             detail: "Trim: cut the ends off a video"
         },
         ShellApp {
+            key: "soundtrim"
+            name: "TRIM SOUND"
+            icon: "graphic_eq"
+            words: "audio cut crop clip wav mp3 music editor ends"
+            about: "Cut the ends off a sound file"
+            lamp: Colours.coolant
+            on: Config.tools.enabled
+            command: "soundtrim"
+            detail: "Trim sound: cut the ends off a sound file"
+        },
+        ShellApp {
             key: "text"
             name: "TEXT GRAB"
             icon: "document_scanner"
@@ -572,17 +583,6 @@ Singleton {
             rack: false
             command: "regex"
             detail: "Regex: try a pattern on a text"
-        },
-        ShellApp {
-            key: "soundtrim"
-            name: "TRIM SOUND"
-            icon: "graphic_eq"
-            words: ""
-            lamp: Colours.coolant
-            on: Config.tools.enabled
-            rack: false
-            command: "soundtrim"
-            detail: "Trim sound: cut the ends off a sound file"
         }
     ]
 

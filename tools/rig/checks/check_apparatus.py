@@ -144,7 +144,28 @@ def check_not_on_the_rack(rig):
     """The dashboard, the launcher and the simulator have no key."""
     keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
     assert not {"dashboard", "launcher", "simulator"} & set(keys), keys
-    assert len(keys) == 37, len(keys)
+    assert len(keys) == 38, len(keys)
+
+
+def check_sound_trimmer_has_a_key(rig):
+    """TRIM SOUND stands right after TRIM, is found by its name (TRIM
+    itself first for "trim") and by "audio", and started it puts the
+    rack away and opens the sound trimmer."""
+    _open(rig)
+    try:
+        keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
+        assert keys.index("soundtrim") == keys.index("trim") + 1, keys
+        assert _found(rig, "trim")[:2] == ["trim", "soundtrim"], _found(rig, "trim")
+        assert _found(rig, "trim s")[0] == "soundtrim", _found(rig, "trim s")
+        assert _found(rig, "audio")[0] == "soundtrim", _found(rig, "audio")
+        rig.probe(RACK + ".launch('soundtrim')")
+        rig.wait_probe("Instruments.soundTrimOpen", True)
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Trim sound"], 20, what="the sound trimmer's window")
+        rig.wait_plate("apps", out=False)
+    finally:
+        rig.ipc("instruments", "close")
+        rig.ipc("apps", "close")
+        rig.wait_probe("Instruments.soundTrimOpen", False)
 
 
 def check_one_size(rig):
