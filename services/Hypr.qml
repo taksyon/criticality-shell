@@ -388,7 +388,10 @@ Singleton {
     // after it) takes the keys and stays out of sight. With `lift` it is
     // floated first: Hyprland draws every tiled window under every
     // floating one, whatever their z order, and floating a window raises
-    // it (one floating already is left as it is). One Lua function, or
+    // it (one floating already is left as it is). A tile floated so comes
+    // up at the size it last floated at, around the middle of the tile it
+    // was (Hyprland's own float toggle), not centred; bringRequest's
+    // recentre centres it when it changes monitor. One Lua function, or
     // without `luaSyntax` one `hyprctl --batch` line.
     function frontRequest(address: string, lift: bool, luaSyntax: bool): string {
         const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);

@@ -1605,8 +1605,9 @@ ringing.
   preview with the keyboard, wherever it was: shut, open on this
   workspace, on another workspace or screen, or in a scratchpad. A log
   you had tiled is floated for this (Hyprland draws every tile under
-  every floating window, and the preview is one); toggling it floating
-  again puts it back among the tiles. The preview stays open behind the
+  every floating window, and the preview is one), at the size it last
+  floated at, around where its tile was (centred if it came from another
+  screen); toggling it floating again puts it back among the tiles. The preview stays open behind the
   log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
   attaches a picture file from a terminal and `shiftlog shots <which>`
   lists an order's pictures. On a card a click opens a picture; the mark
