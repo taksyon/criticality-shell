@@ -1037,20 +1037,23 @@ Item {
         id: tabs
 
         // On a narrow plate (or at a big text size) the EDITOR key
-        // keeps only its glyph (1), and then the tabs lose theirs
-        // (2), so the tabs' names are read whole for as long as
-        // they can be.
-        // (and the code tabs' caret)
-        readonly property real nameRoom: Math.ceil(tabWide.implicitWidth) + Tokens.s(14)
+        // keeps only its glyph (1), then the tabs lose theirs (2),
+        // and then the code key's name loses its CLAUDE (3: CODE 2),
+        // so the tabs' names are read whole, clear of the code key's
+        // caret, for as long as they can be.
+        readonly property real caretRoom: Tokens.s(18)
+        readonly property real nameRoom: Math.ceil(tabWide.implicitWidth) + Tokens.s(14) + caretRoom
         readonly property real benchFull: Math.ceil(benchWide.implicitWidth) + Tokens.s(40)
         readonly property real benchSmall: Tokens.s(38)
         // the two tab keys' (CLAUDE and the code tabs')
         readonly property real keyWidth: (width - spacing - (benchKey.visible ? benchKey.width + spacing : 0)) / 2
         readonly property int tight: {
+            // a tab key's room to spare beside the longest name, with a
+            // bench key `w` wide beside them (0: none)
+            const room = w => (width - spacing - (w > 0 ? w + spacing : 0)) / 2 - nameRoom - Tokens.s(8);
             if (!root.benchOn)
-                return 0;
-            const room = w => (width - spacing * 2 - w) / 2 - nameRoom - Tokens.s(8);
-            return room(benchFull) >= Tokens.s(22) ? 0 : room(benchSmall) >= Tokens.s(22) ? 1 : 2;
+                return room(0) >= Tokens.s(22) ? 0 : room(0) >= 0 ? 2 : 3;
+            return room(benchFull) >= Tokens.s(22) ? 0 : room(benchSmall) >= Tokens.s(22) ? 1 : room(benchSmall) >= 0 ? 2 : 3;
         }
 
         y: header.height + Tokens.s(10)
@@ -1100,17 +1103,24 @@ Item {
         }
         // The Claude Code tabs: named for the one on show here (or last
         // on show), its lamp for all of them. On a code tab it opens the
-        // list of them (the caret); from chat it goes to that one.
+        // list of them (the caret); from chat it goes to that one. The
+        // caret lights for the code tabs it does not name: red for one
+        // asking leave, orange for a reply unread, amber for one at
+        // work, so one wanting you shows while you are on another.
         Key {
             id: codeKey
 
             objectName: "codeKey"
             readonly property var its: Assistant.channel(root.codeTab)
             readonly property var all: Assistant.channels.filter(c => c.tools && c.opened)
+            readonly property var others: all.filter(c => c.key !== root.codeTab)
+            // what the others are at: "ask" | "unseen" | "busy" | ""
+            readonly property string othersWant: others.some(c => c.ask !== null) ? "ask" : others.some(c => c.unseen) ? "unseen" : others.some(c => c.busy) ? "busy" : ""
 
             width: tabs.keyWidth
             height: Tokens.s(34)
-            text: its.title
+            text: tabs.tight > 2 ? its.title.replace("CLAUDE ", "") : its.title
+            rightRoom: tabs.caretRoom
             icon: tabs.tight > 1 ? "" : "terminal"
             iconSize: 14
             fontSize: Tokens.font.tiny
@@ -1130,13 +1140,15 @@ Item {
             }
 
             Icon {
+                objectName: "codeCaret"
                 anchors.right: parent.right
                 anchors.rightMargin: Tokens.s(4)
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: Tokens.s(1)
                 text: root.sheet === "tabs" ? "arrow_drop_up" : "arrow_drop_down"
                 size: 14
-                color: codeKey.lit ? Qt.lighter(codeKey.lamp, 1.2) : Colours.label
+                fill: codeKey.othersWant !== "" ? 1 : 0
+                color: codeKey.othersWant === "ask" ? Colours.accent : codeKey.othersWant === "unseen" ? Colours.peach : codeKey.othersWant === "busy" ? Colours.hazard : Colours.label
             }
         }
         // the text editor out from under the plate's free edge
