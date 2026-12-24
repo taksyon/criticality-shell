@@ -338,7 +338,7 @@ Singleton {
             if (i >= steps.length) {
                 Logger.info("drives", `ejected: ${name(d)}`);
                 if (Config.drives.toast)
-                    Toasts.show("Cask released", name(d) + " · safe to remove", "eject", "ok", -1);
+                    Toasts.show("Cask released", name(d) + " · safe to remove", "eject", "ok", -1, "panel:drives");
                 return;
             }
             steps[i](() => run(i + 1));
@@ -376,7 +376,7 @@ Singleton {
                     // busctl says "Call failed: <why>"; udisksctl "Error ...: <why>"
                     const why = actErr.text.trim().split("\n").pop().replace(/^Call failed:\s*/, "").replace(/^Error [^:]*:\s*/, "").replace(/^GDBus\.Error:[\w.]+:\s*/, "") || "exit " + code;
                     Logger.warn("drives", `${what} ${key}: ${why}`);
-                    Toasts.show(what.charAt(0).toUpperCase() + what.slice(1) + " failed", why, "usb_off", "error", -1);
+                    Toasts.show(what.charAt(0).toUpperCase() + what.slice(1) + " failed", why, "usb_off", "error", -1, "panel:drives");
                 }
                 root.refresh();
                 destroy();

@@ -181,7 +181,7 @@ Singleton {
         const said = format(setMs, false);
         ringing = true;
         Logger.info("timer", said + " up");
-        Toasts.show("TIMER", `${said} up`, "timer", "warn", -1);
+        Toasts.show("TIMER", `${said} up`, "timer", "warn", -1, "app:timer");
         const s = Config.timer.ring;
         if (s === 0)
             return;
@@ -314,7 +314,7 @@ Singleton {
                 // gone off while the shell was down: said, not rung
                 late = root.endsAt > 0 ? Date.now() - root.endsAt : 0;
                 if (late > 60000) {
-                    Toasts.show("TIMER", `${root.format(root.setMs, false)} went off at ${Qt.formatTime(new Date(root.endsAt), "hh:mm")}`, "timer", "info", -1);
+                    Toasts.show("TIMER", `${root.format(root.setMs, false)} went off at ${Qt.formatTime(new Date(root.endsAt), "hh:mm")}`, "timer", "info", -1, "app:timer");
                     root.endsAt = 0;
                     root.leftMs = 0;
                 }

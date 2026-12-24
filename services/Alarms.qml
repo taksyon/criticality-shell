@@ -310,7 +310,7 @@ Singleton {
         const name = t.legend.replace("\n", " ");
         Logger.info("alarm", `${name}: ${t.what}${t.detail ? " (" + t.detail + ")" : ""}`);
         if (Config.alarms.toast)
-            Toasts.show(name, t.detail ? `${t.what} · ${t.detail}` : t.what, "warning", t.warn ? "warn" : "error", -1);
+            Toasts.show(name, t.detail ? `${t.what} · ${t.detail}` : t.what, "warning", t.warn ? "warn" : "error", -1, "panel:alarms");
     }
 
     function ack(): int {

@@ -918,12 +918,12 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0) {
-                Toasts.show("Signal refused", `${name} (${pid}) wouldn't take SIGTERM: ${killErr.text.trim() || "gone"}`, "block", "warn", -1);
+                Toasts.show("Signal refused", `${name} (${pid}) wouldn't take SIGTERM: ${killErr.text.trim() || "gone"}`, "block", "warn", -1, "app:netmon");
                 return;
             }
             Sounds.over("rod-in");
             Logger.info("netmon", `SIGTERM to ${name} (${pid})`);
-            Toasts.show("Signal sent", `${name} (${pid}) · SIGTERM`, "bolt", "ok", -1);
+            Toasts.show("Signal sent", `${name} (${pid}) · SIGTERM`, "bolt", "ok", -1, "app:netmon");
         }
     }
 

@@ -141,7 +141,7 @@ Singleton {
             // back to what it has
             root.pending = -1;
             root.refused = root.apart;
-            Toasts.show("Power mode", `Still ${root.name(PowerProfiles.profile)}: the power profiles daemon didn't take ${root.name(want)}`, "power_off", "warn", -1);
+            Toasts.show("Power mode", `Still ${root.name(PowerProfiles.profile)}: the power profiles daemon didn't take ${root.name(want)}`, "power_off", "warn", -1, "panel:battery");
         }
     }
 
@@ -188,15 +188,15 @@ Singleton {
             if (p === PowerProfile.PowerSaver) {
                 if (!quiet)
                     Sounds.over("power-saver");
-                Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1);
+                Toasts.show("Power mode", "Base load · saver", "energy_savings_leaf", "ok", -1, "panel:battery");
             } else if (p === PowerProfile.Performance) {
                 if (!quiet)
                     Sounds.over("peaking-boost");
-                Toasts.show("Power mode", "Peaking · boost", "bolt", "warn", -1);
+                Toasts.show("Power mode", "Peaking · boost", "bolt", "warn", -1, "panel:battery");
             } else {
                 if (!quiet)
                     Sounds.over("power-balanced");
-                Toasts.show("Power mode", "Load follow · balanced", "balance", "info", -1);
+                Toasts.show("Power mode", "Load follow · balanced", "balance", "info", -1, "panel:battery");
             }
         }
     }

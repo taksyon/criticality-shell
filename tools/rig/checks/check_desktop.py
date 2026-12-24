@@ -1229,6 +1229,75 @@ def check_editor_zoom(rig):
         assert rig.probe("(Procedures.zoomBy(0), Procedures.zoom)") == 0
 
 
+def check_toast_opens_what_it_came_from(rig):
+    """A toast that says where it came from carries an arrow, and a left
+    click on it opens that before it goes: the annunciator panel for an
+    alarm's, the app for an app's. A right click only puts it away, and a
+    toast of no place has no arrow and opens nothing."""
+    pop = "root.panel('popouts', '')"
+    titles = "Toasts.toasts.map(t => t.title)"
+
+    def up(title):
+        rig.wait_probe(titles, [title])
+        rig.wait_for(lambda: rig.spot("text", title), 5, what="the toast %s" % title)
+        # (it rises out of the frame's edge: wait for it to stand)
+        rig.settle(0.6)
+        return rig.spot("text", title)
+
+    rig.ipc("alarms", "clear", "rigtoast")
+    rig.ipc("alarms", "ack")
+    rig.ipc("alarms", "reset")
+    rig.ipc("toast", "clear")
+    rig.ipc("bar", "close")
+    rig.ipc("alarm-history", "close")
+    rig.wait_probe(pop + ".current", "")
+    try:
+        # of no place: no arrow, and a click only puts it away
+        rig.ipc("toast", "post", "Rig plain", "nowhere to go", "info", "info")
+        at = up("Rig plain")
+        assert rig.spot("objectName", "toastGoes") is None, "an arrow on a toast that opens nothing"
+        rig.click(*at)
+        rig.wait_probe(titles, [])
+        rig.settle(0.4)
+        assert rig.probe(pop + ".current") == "" and rig.probe("ShellState.alarmHistoryOpen") is False
+
+        # an alarm's: the annunciator panel
+        assert rig.ipc("alarms", "trip", "rigtoast", "RIG|TOAST", "raised by a check") == "tripped rigtoast"
+        at = up("RIG TOAST")
+        assert rig.spot("objectName", "toastGoes"), "no arrow on the alarm's toast"
+        rig.click(*at)
+        rig.wait_probe(pop + ".current", "alarms")
+        rig.wait_probe(titles, [])
+        rig.ipc("bar", "close")
+        rig.wait_probe(pop + ".current", "")
+
+        # an app's: a right click puts it away and opens nothing
+        assert rig.probe('Toasts.show("Rig app", "from the alarm history", "info", "info", 0, "app:alarms") !== null') is True
+        at = up("Rig app")
+        assert rig.spot("objectName", "toastGoes"), "no arrow on the app's toast"
+        rig.click(*at, button="right")
+        rig.wait_probe(titles, [])
+        rig.settle(0.4)
+        assert rig.probe("ShellState.alarmHistoryOpen") is False
+        # and a left one opens the app
+        rig.probe('Toasts.show("Rig app", "from the alarm history", "info", "info", 0, "app:alarms") !== null')
+        rig.click(*up("Rig app"))
+        rig.wait_probe("ShellState.alarmHistoryOpen", True)
+        rig.wait_probe(titles, [])
+        # a place that is not one opens nothing, and breaks nothing
+        rig.probe('Toasts.go("app:nosuch"), Toasts.go("nowhere"), Toasts.go("")')
+    finally:
+        rig.ipc("alarm-history", "close")
+        rig.ipc("alarms", "clear", "rigtoast")
+        rig.ipc("alarms", "ack")
+        rig.ipc("alarms", "reset")
+        rig.ipc("toast", "clear")
+        rig.ipc("bar", "close")
+        rig.move(900, 500)
+    rig.wait_probe("ShellState.alarmHistoryOpen", False)
+    assert rig.probe("Alarms.tiles.filter(t => t.latched).map(t => t.key)") == []
+
+
 def check_quiet_log(rig):
     """After all of the above the shell's output has no error lines."""
     assert os.path.isfile(os.path.join(REPO, "tools", "fake-hyprland.py"))

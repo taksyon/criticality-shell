@@ -247,9 +247,9 @@ Singleton {
             if (failures.length > 0) {
                 const f = failures[0];
                 const more = failures.length - 1 + (result.moreFailures ?? 0);
-                Toasts.show(words + ": " + (failures.length + (result.moreFailures ?? 0)) + " failed", root.base(f.path) + ": " + f.error + (more > 0 ? " · and " + more + " more, in the job list" : ""), "error", "error", -1);
+                Toasts.show(words + ": " + (failures.length + (result.moreFailures ?? 0)) + " failed", root.base(f.path) + ": " + f.error + (more > 0 ? " · and " + more + " more, in the job list" : ""), "error", "error", -1, "app:files");
             } else if (code === 130)
-                Toasts.show(words + ": cancelled", "Nothing half-done was left behind.", "cancel", "info", -1);
+                Toasts.show(words + ": cancelled", "Nothing half-done was left behind.", "cancel", "info", -1, "app:files");
             if ((result.noTrash ?? []).length > 0)
                 root.trashRefused(result.noTrash);
             if (["copy", "move", "mkdir", "touch", "rename", "unmove", "restore", "extract", "compress"].includes(kind) && (result.to ?? []).length > 0)

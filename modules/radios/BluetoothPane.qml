@@ -79,7 +79,7 @@ Item {
         command: ["busctl", "--system", "set-property", "org.bluez", path, "org.bluez.Adapter1", "Alias", "s", to]
         onExited: code => {
             if (code !== 0)
-                Toasts.show("Bluetooth", "Couldn't rename the adapter", "bluetooth", "warn", -1);
+                Toasts.show("Bluetooth", "Couldn't rename the adapter", "bluetooth", "warn", -1, "app:bluetooth");
         }
     }
 

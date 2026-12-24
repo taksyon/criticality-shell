@@ -124,7 +124,7 @@ Item {
                     id: words
 
                     x: Tokens.s(48)
-                    width: parent.width - x - Tokens.s(12)
+                    width: parent.width - x - Tokens.s(12) - (goes.visible ? Tokens.s(14) : 0)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
 
@@ -148,6 +148,20 @@ Item {
                         color: Colours.label
                         font.pixelSize: Tokens.font.small
                     }
+                }
+
+                // a click opens something (what the toast came from): an
+                // arrow in the corner says so
+                Icon {
+                    id: goes
+
+                    objectName: "toastGoes"
+                    visible: typeof toast.modelData.action === "function"
+                    x: parent.width - width - Tokens.s(9)
+                    y: Tokens.s(8)
+                    text: "arrow_outward"
+                    size: 13
+                    color: hover.hovered ? Colours.bright : Colours.label
                 }
 
                 // the rod running down to when it goes

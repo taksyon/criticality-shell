@@ -98,7 +98,7 @@ Singleton {
         if (!canSignal(p) || signalNames.indexOf(sig) < 0)
             return;
         if (killer.running) {
-            Toasts.show("Signal busy", "The last signal is still on its way", "hourglass_top", "warn", -1);
+            Toasts.show("Signal busy", "The last signal is still on its way", "hourglass_top", "warn", -1, "app:processes");
             return;
         }
         killer.target = p;
@@ -229,13 +229,13 @@ Singleton {
         onExited: code => {
             const p = target;
             if (code !== 0) {
-                Toasts.show("Signal refused", `${p.name} (${p.pid}) wouldn't take SIG${sig}: ${killErr.text.trim() || "gone"}`, "block", "warn", -1);
+                Toasts.show("Signal refused", `${p.name} (${p.pid}) wouldn't take SIG${sig}: ${killErr.text.trim() || "gone"}`, "block", "warn", -1, "app:processes");
                 return;
             }
             const hard = sig === "KILL";
             Sounds.over(hard ? "rod-scram" : "rod-in");
             Logger.info("processes", `SIG${sig} to ${p.name} (${p.pid})`);
-            Toasts.show(hard ? "Process scrammed" : "Signal sent", `${p.name} (${p.pid}) · SIG${sig}`, "bolt", hard ? "warn" : "ok", -1);
+            Toasts.show(hard ? "Process scrammed" : "Signal sent", `${p.name} (${p.pid}) · SIG${sig}`, "bolt", hard ? "warn" : "ok", -1, "app:processes");
         }
     }
 

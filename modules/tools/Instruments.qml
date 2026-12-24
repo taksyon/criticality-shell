@@ -169,13 +169,13 @@ printf '%s' "$out"`
         onExited: code => {
             if (code === 0) {
                 Sounds.play("copy");
-                Toasts.show(cutter.over ? "Video trimmed" : "Trimmed copy saved", cutOut.text, "content_cut", "ok", -1);
+                Toasts.show(cutter.over ? "Video trimmed" : "Trimmed copy saved", cutOut.text, "content_cut", "ok", -1, "app:trim");
                 root.trimDone(cutOut.text, cutter.over);
                 return;
             }
             Sounds.play("toast-error");
             const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the video" : (cutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
-            Toasts.show("Video not trimmed", why, "content_cut", "error", -1);
+            Toasts.show("Video not trimmed", why, "content_cut", "error", -1, "app:trim");
             root.trimDone("", cutter.over);
         }
     }
@@ -349,7 +349,7 @@ printf '%s' "$out"`
         onExited: code => {
             if (code === 0) {
                 Sounds.play("copy");
-                Toasts.show("Trimmed sound saved", soundCutOut.text, "graphic_eq", "ok", -1);
+                Toasts.show("Trimmed sound saved", soundCutOut.text, "graphic_eq", "ok", -1, "app:soundtrim");
                 root.soundTrimDone(root.soundCutSource, soundCutOut.text);
                 return;
             }
@@ -359,7 +359,7 @@ printf '%s' "$out"`
             }
             Sounds.play("toast-error");
             const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the file" : code === 6 ? "There is no sound in it" : code === 7 ? "Only a sound file can be saved over" : code === 8 ? "It holds more than the one sound: SAVE writes a copy" : code === 9 ? "The file can't be written to" : (soundCutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
-            Toasts.show("Sound not trimmed", why, "graphic_eq", "error", -1);
+            Toasts.show("Sound not trimmed", why, "graphic_eq", "error", -1, "app:soundtrim");
             root.soundTrimDone(root.soundCutSource, "");
         }
     }

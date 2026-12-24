@@ -254,7 +254,7 @@ Item {
         if (r.dir)
             go(r.path, false, "");
         else if (r.broken)
-            Toasts.show("A broken link", r.name + " points at " + r.linkTarget + ", which is not there.", "link_off", "error", -1);
+            Toasts.show("A broken link", r.name + " points at " + r.linkTarget + ", which is not there.", "link_off", "error", -1, "app:files");
         else if (r.exec)
             // a program (or a script with its run bit): run, in a
             // terminal, or edit
@@ -538,7 +538,7 @@ Item {
             // gone from under the pane: the nearest folder above, and a word
             if (status === "missing" && path === pane.path && nearest !== "" && !pane.inTrash) {
                 const was = pane.path;
-                Toasts.show(Files.base(was) + " is gone", "Showing " + pane.shortDir(nearest) + ".", "folder_off", "info", -1);
+                Toasts.show(Files.base(was) + " is gone", "Showing " + pane.shortDir(nearest) + ".", "folder_off", "info", -1, "app:files");
                 pane.go(nearest, true, "");
             } else if (status === "notdir" && path === pane.path)
                 // a file: its folder, with the cursor on it

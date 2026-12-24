@@ -80,7 +80,7 @@ Item {
             lines.push(s.note + ".");
         if (s.state === "ready" || s.state === "starting")
             lines.push("Right-click the lamp to start it afresh.");
-        Toasts.show(name, lines.join("\n"), "dns", s.note || s.state === "missing" ? "warn" : "info", 9000);
+        Toasts.show(name, lines.join("\n"), "dns", s.note || s.state === "missing" ? "warn" : "info", 9000, "app:editor");
     }
     readonly property var flags: {
         if (!doc)

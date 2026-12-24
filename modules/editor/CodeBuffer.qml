@@ -520,7 +520,7 @@ Item {
 
         onFailed: message => {
             buffer.pane.saveFailed(buffer);
-            Toasts.show("Procedures", message, "error", "error", -1);
+            Toasts.show("Procedures", message, "error", "error", -1, "app:editor");
         }
         onSaved: savedPath => {
             buffer.path = savedPath;
@@ -557,9 +557,9 @@ Item {
             anchor = NaN;
             // before a save it is no error: the file is written as it was
             if (!ok && message && buffer.savePending)
-                Toasts.show("Saved unformatted: " + buffer.name, message, "format_align_left", "warn", 7000);
+                Toasts.show("Saved unformatted: " + buffer.name, message, "format_align_left", "warn", 7000, "app:editor");
             else if (!ok && message)
-                Toasts.show("Couldn't format " + buffer.name, message, "error", "error", -1);
+                Toasts.show("Couldn't format " + buffer.name, message, "error", "error", -1, "app:editor");
             if (buffer.savePending) {
                 buffer.savePending = false;
                 buffer.write();

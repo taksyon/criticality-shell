@@ -84,7 +84,7 @@ Panel {
         function onConnectedChanged(): void {
             if (!root.pending?.connected)
                 return;
-            Toasts.show("Wi-Fi connected", root.pending.name, "wifi", "ok", -1);
+            Toasts.show("Wi-Fi connected", root.pending.name, "wifi", "ok", -1, "panel:network");
             if (root.asking === root.pending)
                 root.asking = null;
             root.pending = null;
@@ -92,7 +92,7 @@ Panel {
         function onConnectionFailed(r: int): void {
             const net = root.pending;
             root.failure = root.reason(r);
-            Toasts.show("Wi-Fi: " + net.name, root.failure, "wifi_off", "warn", -1);
+            Toasts.show("Wi-Fi: " + net.name, root.failure, "wifi_off", "warn", -1, "panel:network");
             // a key that didn't take isn't worth keeping
             if (root.pendingNew && net.known)
                 net.forget();

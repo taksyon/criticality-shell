@@ -70,7 +70,7 @@ Singleton {
             const a = root.adapter;
             if (!a || a.enabled || tries >= 8) {
                 if (a && !a.enabled)
-                    Toasts.show("Bluetooth", "The adapter wouldn't power on", "bluetooth_disabled", "warn", -1);
+                    Toasts.show("Bluetooth", "The adapter wouldn't power on", "bluetooth_disabled", "warn", -1, "panel:bluetooth");
                 stop();
                 return;
             }

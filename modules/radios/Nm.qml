@@ -222,7 +222,7 @@ QtObject {
         }
         onExited: code => {
             if (code !== 0)
-                Toasts.show(what || "Network", (err.text.trim().split("\n").pop() || "nmcli failed, exit " + code).replace(/^Error: /, ""), "lan", "warn", -1);
+                Toasts.show(what || "Network", (err.text.trim().split("\n").pop() || "nmcli failed, exit " + code).replace(/^Error: /, ""), "lan", "warn", -1, "app:network");
             root.refresh();
             if (root.detail)
                 root.load(root.detail.uuid);

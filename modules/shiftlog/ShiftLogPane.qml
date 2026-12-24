@@ -223,7 +223,7 @@ Item {
         // left where it is
         function onShotErrorChanged(): void {
             if (ShiftLog.shotError !== "" && page.contentY > right.y + shotBar.y + shotBar.height)
-                Toasts.show("Shift log", "No picture attached: " + ShiftLog.shotError, "image_not_supported", "error", 4000);
+                Toasts.show("Shift log", "No picture attached: " + ShiftLog.shotError, "image_not_supported", "error", 4000, "app:shiftlog");
         }
     }
     Timer {

@@ -693,7 +693,7 @@ Singleton {
             if (waiting)
                 return;
             Logger.warn("shiftlog", "shiftlog-notes.txt was changed elsewhere before what was typed here was written: the file's version is taken, and the typing dropped");
-            Qt.callLater(() => Toasts.show("shiftlog-notes.txt changed elsewhere", "What was just typed was not written: the file's version is kept. Type it again.", "error", "warn", -1));
+            Qt.callLater(() => Toasts.show("shiftlog-notes.txt changed elsewhere", "What was just typed was not written: the file's version is kept. Type it again.", "error", "warn", -1, "app:shiftlog"));
             return;
         }
         notes = text;

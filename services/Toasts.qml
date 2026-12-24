@@ -17,6 +17,12 @@ import qs.config
 // where level is info, ok, warn or error and icon a Material Symbols name.
 // Hovering one holds it; a click puts it away. A toast with the same title
 // as one still up replaces it, so repeats don't pile up.
+//
+// A toast can say where it came from (show()'s last word, `from`): a left
+// click then opens that before the toast goes, and the plate carries an
+// arrow to say so. "app:<key>" is an app of ShellApps, "panel:<name>" one
+// of the bar's panels, "settings:<section>" a page of the settings,
+// "controls" the control panel.
 Singleton {
     id: root
 
@@ -26,7 +32,9 @@ Singleton {
 
     component Toast: QtObject {
         property string title
-        // run on a left click before it goes, if set (a function)
+        // run on a left click before it goes, if set (a function): show()
+        // sets it for a toast that says where it came from, and a caller
+        // with something of its own to do sets it on what show() returns
         property var action: null
         property string message
         property string icon: "info"
@@ -44,9 +52,10 @@ Singleton {
         Toast {}
     }
 
-    function show(title: string, message: string, icon: string, level: string, timeout: int): QtObject {
+    function show(title: string, message: string, icon: string, level: string, timeout: int, from): QtObject {
         if (!Config.toasts.enabled)
             return null;
+        const where = typeof from === "string" ? from : "";
         const ms = timeout === undefined || timeout < 0 ? (level === "error" ? Config.toasts.timeout * 2 : Config.toasts.timeout) : timeout;
         let list = toasts.filter(t => t.title.toLowerCase() !== title.toLowerCase());
         const t = toastComp.createObject(root, {
@@ -55,7 +64,8 @@ Singleton {
             icon: icon || "info",
             level: ["info", "ok", "warn", "error"].includes(level) ? level : "info",
             timeout: ms,
-            remaining: ms
+            remaining: ms,
+            action: where !== "" ? () => root.go(where) : null
         });
         list.push(t);
         // the oldest go first when there are too many
@@ -64,6 +74,22 @@ Singleton {
         toasts = list;
         Sounds.toast(t.level);
         return t;
+    }
+
+    // open what a toast came from (see the top of the file); a word that
+    // names nothing opens nothing
+    function go(from: string): void {
+        const at = from.indexOf(":");
+        const kind = at < 0 ? from : from.slice(0, at);
+        const name = at < 0 ? "" : from.slice(at + 1);
+        if (kind === "app")
+            ShellApps.find(name)?.open();
+        else if (kind === "panel")
+            ShellState.openRequested(name);
+        else if (kind === "settings")
+            ShellState.showSettings(name);
+        else if (kind === "controls")
+            ShellState.controlsRequested(false);
     }
 
     function dismiss(t: QtObject): void {
@@ -133,9 +159,9 @@ Singleton {
                 return;
             const pc = Math.round((UPower.displayDevice?.percentage ?? 0) * 100) + "%";
             if (UPower.onBattery)
-                root.show("On battery", "Charger disconnected · " + pc, "battery_alert", "info", -1);
+                root.show("On battery", "Charger disconnected · " + pc, "battery_alert", "info", -1, "panel:battery");
             else
-                root.show("On grid", "Charger connected · " + pc, "power", "ok", -1);
+                root.show("On grid", "Charger connected · " + pc, "power", "ok", -1, "panel:battery");
         }
     }
 
@@ -164,9 +190,9 @@ Singleton {
         onTriggered: {
             const sink = Audio.sink, source = Audio.source;
             if (sink && sink.id !== root.lastSink && Config.toasts.audioDevice)
-                root.show("Audio output", sink.description || sink.name, "volume_up", "info", -1);
+                root.show("Audio output", sink.description || sink.name, "volume_up", "info", -1, "panel:audio");
             else if (source && source.id !== root.lastSource && Config.toasts.audioDevice)
-                root.show("Audio input", source.description || source.name, "mic", "info", -1);
+                root.show("Audio input", source.description || source.name, "mic", "info", -1, "panel:audio");
             root.lastSink = sink?.id ?? -1;
             root.lastSource = source?.id ?? -1;
         }
@@ -177,7 +203,7 @@ Singleton {
 
         function onSilencedChanged(): void {
             if (root.armed && Config.toasts.silence)
-                root.show(Notifs.silenced ? "Silenced" : "Notifications on", Notifs.silenced ? "Popups held; critical ones still come through" : "Popups back on", Notifs.silenced ? "notifications_off" : "notifications", "info", -1);
+                root.show(Notifs.silenced ? "Silenced" : "Notifications on", Notifs.silenced ? "Popups held; critical ones still come through" : "Popups back on", Notifs.silenced ? "notifications_off" : "notifications", "info", -1, "panel:notifs");
         }
     }
 
@@ -186,7 +212,7 @@ Singleton {
 
         function onActiveChanged(): void {
             if (root.armed && Config.toasts.keepAwake)
-                root.show("Keep awake", KeepAwake.active ? (KeepAwake.minutes < 0 ? "On until turned off" : "On for " + KeepAwake.label(KeepAwake.minutes).toLowerCase()) : "Off: the idle timeouts are back", "coffee", KeepAwake.active ? "ok" : "info", -1);
+                root.show("Keep awake", KeepAwake.active ? (KeepAwake.minutes < 0 ? "On until turned off" : "On for " + KeepAwake.label(KeepAwake.minutes).toLowerCase()) : "Off: the idle timeouts are back", "coffee", KeepAwake.active ? "ok" : "info", -1, "controls");
         }
     }
 }

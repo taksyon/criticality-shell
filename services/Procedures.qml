@@ -199,14 +199,14 @@ Singleton {
 
         // a server that did not start, crashed or never answered: said
         // once, with why; the status strip's lamp starts it again
-        onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1)
+        onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1, "app:editor")
     }
     // format on save, flipped from the editor's EDIT menu: kept in
     // shell.json. "" or why it couldn't be written
     function toggleFormatOnSave(): string {
         const why = ShellJson.put("editor.formatOnSave", !Config.editor.formatOnSave);
         if (why !== "")
-            Toasts.show("Procedures", why, "error", "error", -1);
+            Toasts.show("Procedures", why, "error", "error", -1, "app:editor");
         return why;
     }
     Binding {

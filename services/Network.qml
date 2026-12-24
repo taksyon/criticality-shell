@@ -337,7 +337,7 @@ Singleton {
                 root.vpnLetGo = ({});
                 if (up)
                     root.vpnError = what + " didn't come up: " + (vpnErr.text.trim().split("\n").pop() || "nmcli exit " + code);
-                Toasts.show(up ? "VPN didn't come up" : "VPN didn't go down", what + ": " + (vpnErr.text.trim().split("\n").pop() || "nmcli exit " + code), "vpn_key_off", "warn", -1);
+                Toasts.show(up ? "VPN didn't come up" : "VPN didn't go down", what + ": " + (vpnErr.text.trim().split("\n").pop() || "nmcli exit " + code), "vpn_key_off", "warn", -1, "panel:network");
             }
             root.vpnRefresh();
         }

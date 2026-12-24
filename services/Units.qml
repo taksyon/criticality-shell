@@ -189,7 +189,7 @@ Singleton {
             if (code !== 0) {
                 const why = actErr.text.trim().split("\n").pop() || ("systemctl " + v + " failed with " + code);
                 // (the toast makes its own sound)
-                Toasts.show("Unit not " + (v === "reset-failed" ? "reset" : v === "stop" ? "stopped" : v + "ed"), unit + " · " + why, "error", "error", -1);
+                Toasts.show("Unit not " + (v === "reset-failed" ? "reset" : v === "stop" ? "stopped" : v + "ed"), unit + " · " + why, "error", "error", -1, "app:units");
             } else {
                 Sounds.play("ack");
             }

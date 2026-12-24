@@ -156,7 +156,8 @@ flicker of bad signal before they lock on.
 - **Level gauges**: volume and backlight as rod tracks.
   ([manual](docs/manual.md#level-gauges))
 - **Notifications**: cards, an event log, and toasts for the shell's own
-  news. ([manual](docs/manual.md#notifications))
+  news; a click on a toast opens the app or panel it came from.
+  ([manual](docs/manual.md#notifications))
 - **Frame** with cut corners, and a sign for an empty special workspace.
 
 ### Apps

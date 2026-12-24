@@ -58,7 +58,7 @@ Singleton {
         const rank = levels.indexOf(lowest);
         const alarm = rank >= levels.length - 2 && levels.length > 1;
         Sounds.over("battery-low");
-        Toasts.show(rank === levels.length - 1 && levels.length > 1 ? "Station blackout imminent" : alarm ? "Battery very low" : "Battery low", percent + "%" + timeLeft() + ". Connect the charger.", alarm ? "battery_alert" : "battery_low", alarm ? "error" : "warn", -1);
+        Toasts.show(rank === levels.length - 1 && levels.length > 1 ? "Station blackout imminent" : alarm ? "Battery very low" : "Battery low", percent + "%" + timeLeft() + ". Connect the charger.", alarm ? "battery_alert" : "battery_low", alarm ? "error" : "warn", -1, "panel:battery");
     }
 
     readonly property string action: Config.battery.criticalAction
@@ -73,7 +73,7 @@ Singleton {
         critical = true;
         if (!actionName) {
             Sounds.over("battery-critical");
-            criticalToast = Toasts.show("Battery critical", percent + "%. Connect the charger now.", "battery_alert", "error", 0);
+            criticalToast = Toasts.show("Battery critical", percent + "%. Connect the charger now.", "battery_alert", "error", 0, "panel:battery");
             return;
         }
         countdown = 60;
@@ -90,7 +90,7 @@ Singleton {
         if (criticalToast && Toasts.toasts.includes(criticalToast))
             criticalToast.message = message;
         else
-            criticalToast = Toasts.show("Battery critical", message, "battery_alert", "error", 0);
+            criticalToast = Toasts.show("Battery critical", message, "battery_alert", "error", 0, "panel:battery");
     }
 
     // called off: the charger went in
@@ -100,7 +100,7 @@ Singleton {
         if (criticalToast) {
             Toasts.dismiss(criticalToast);
             criticalToast = null;
-            Toasts.show("Charging", actionName ? actionName + " called off" : "The battery is charging", "power", "ok", -1);
+            Toasts.show("Charging", actionName ? actionName + " called off" : "The battery is charging", "power", "ok", -1, "panel:battery");
         }
     }
 
