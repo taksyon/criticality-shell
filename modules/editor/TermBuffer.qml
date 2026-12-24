@@ -124,7 +124,7 @@ Item {
                     }
                 ]);
             } else
-                Toasts.show(name, "nvim didn't take " + file.slice(file.lastIndexOf("/") + 1), "terminal", "warn", 5000, "app:editor");
+                Toasts.show(name, "nvim didn't take " + file.slice(file.lastIndexOf("/") + 1), "terminal", "warn", 5000, Procedures.toastFrom);
         });
         return true;
     }
@@ -208,7 +208,7 @@ Item {
             term.send("\x1c\x0e:confirm qall\r");
             focusText();
         } else
-            Toasts.show(name, "Quit " + command[0].slice(command[0].lastIndexOf("/") + 1) + " from inside it: its tab closes with it", "terminal", "info", 4000, "app:editor");
+            Toasts.show(name, "Quit " + command[0].slice(command[0].lastIndexOf("/") + 1) + " from inside it: its tab closes with it", "terminal", "info", 4000, Procedures.toastFrom);
     }
     // the close question answered: SAVE writes everything first
     function answer(choice: string): void {

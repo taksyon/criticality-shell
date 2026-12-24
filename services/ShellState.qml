@@ -135,6 +135,9 @@ Singleton {
 
     // windows on the focused monitor listen for these
     signal openRequested(string name)
+    // the same panel brought out and never put away: one that is out
+    // already stays (a toast's click, services/Toasts.qml)
+    signal showRequested(string name)
     signal closeRequested
     // Put away whatever is out and has the keyboard: the cheatsheet alone
     // if it is up (it lies over the rest), else the panels, the tool rack,

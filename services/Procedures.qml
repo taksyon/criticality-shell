@@ -46,6 +46,9 @@ Singleton {
     property Item seat: null
     // the window's own seat, while the window is up
     property Item windowSeat: null
+    // where a toast of the editor's says it came from: the app, unless the
+    // editor is on a bench, which a click must not take it away from
+    readonly property string toastFrom: seat && seat !== windowSeat ? "" : "app:editor"
     // the editor itself, once it is made (EditorDepot)
     property Item pane: null
     // the code zoomed in or out, in px on editor.fontSize (Ctrl+= and
@@ -199,14 +202,14 @@ Singleton {
 
         // a server that did not start, crashed or never answered: said
         // once, with why; the status strip's lamp starts it again
-        onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1, "app:editor")
+        onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1, Procedures.toastFrom)
     }
     // format on save, flipped from the editor's EDIT menu: kept in
     // shell.json. "" or why it couldn't be written
     function toggleFormatOnSave(): string {
         const why = ShellJson.put("editor.formatOnSave", !Config.editor.formatOnSave);
         if (why !== "")
-            Toasts.show("Procedures", why, "error", "error", -1, "app:editor");
+            Toasts.show("Procedures", why, "error", "error", -1, Procedures.toastFrom);
         return why;
     }
     Binding {

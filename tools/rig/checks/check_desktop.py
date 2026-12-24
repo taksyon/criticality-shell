@@ -1268,8 +1268,23 @@ def check_toast_opens_what_it_came_from(rig):
         rig.click(*at)
         rig.wait_probe(pop + ".current", "alarms")
         rig.wait_probe(titles, [])
+        # out and pinned already, it stays out: the click is no toggle
+        assert rig.probe(pop + ".pinned") is True
+        rig.probe('Toasts.show("Rig panel", "from the annunciator", "info", "info", 0, "panel:alarms") !== null')
+        rig.click(*up("Rig panel"))
+        rig.wait_probe(titles, [])
+        rig.settle(0.5)
+        assert rig.probe("[%s.current, %s.pinned]" % (pop, pop)) == ["alarms", True], "the toast's click put its panel away"
         rig.ipc("bar", "close")
         rig.wait_probe(pop + ".current", "")
+
+        # a tool of the rack with no window of its own is run as the rack
+        # runs it: the timer's plate comes out
+        rig.probe('Toasts.show("Rig timer", "from the timer", "timer", "info", 0, "app:timer") !== null')
+        rig.click(*up("Rig timer"))
+        rig.wait_plate("chrono")
+        rig.ipc("timer", "close")
+        rig.wait_plate("chrono", out=False)
 
         # an app's: a right click puts it away and opens nothing
         assert rig.probe('Toasts.show("Rig app", "from the alarm history", "info", "info", 0, "app:alarms") !== null') is True
@@ -1288,6 +1303,7 @@ def check_toast_opens_what_it_came_from(rig):
         rig.probe('Toasts.go("app:nosuch"), Toasts.go("nowhere"), Toasts.go("")')
     finally:
         rig.ipc("alarm-history", "close")
+        rig.ipc("timer", "close")
         rig.ipc("alarms", "clear", "rigtoast")
         rig.ipc("alarms", "ack")
         rig.ipc("alarms", "reset")

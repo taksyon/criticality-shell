@@ -36,7 +36,7 @@ Singleton {
             return "";
         const force = !!rodded[channel.pid];
         if (!monitor.signalProcess(channel.pid, force)) {
-            Toasts.show("Rod jammed", `${channel.name} (${channel.pid}) is gone, or wouldn't take the signal`, "block", "warn", -1, "panel:channels");
+            Toasts.show("Rod jammed", `${channel.name} (${channel.pid}) is gone, or wouldn't take the signal`, "block", "warn", -1);
             return "";
         }
         const r = Object.assign({}, rodded);
@@ -44,7 +44,7 @@ Singleton {
         rodded = r;
         Sounds.over(force ? "rod-scram" : "rod-in");
         Logger.info("channels", `${force ? "SIGKILL" : "SIGTERM"} to ${channel.name} (${channel.pid})`);
-        Toasts.show(force ? "Channel scrammed" : "Rod inserted", `${channel.name} (${channel.pid}) · ${force ? "SIGKILL" : "SIGTERM"}`, "vertical_align_bottom", force ? "warn" : "ok", -1, "panel:channels");
+        Toasts.show(force ? "Channel scrammed" : "Rod inserted", `${channel.name} (${channel.pid}) · ${force ? "SIGKILL" : "SIGTERM"}`, "vertical_align_bottom", force ? "warn" : "ok", -1);
         monitor.refresh();
         return force ? "kill" : "term";
     }

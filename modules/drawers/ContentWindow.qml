@@ -537,6 +537,14 @@ PanelWindow {
             }
         }
 
+        function onShowRequested(name: string): void {
+            if (!win.focused || (popouts.current === name && (popouts.pinned || popouts.locked)))
+                return;
+            dash.close();
+            launcher.close();
+            popouts.openPinned(name, bar.anchorFor(name));
+        }
+
         function onCloseRequested(): void {
             popouts.close(true);
         }

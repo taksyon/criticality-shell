@@ -246,7 +246,7 @@ FocusScope {
                     unreadable: "It can't be read",
                     missing: "It isn't there"
                 }[b.doc.error] ?? b.doc.error;
-                Toasts.show("Can't open " + base(path), why, "block", "warn", -1, "app:editor");
+                Toasts.show("Can't open " + base(path), why, "block", "warn", -1, Procedures.toastFrom);
                 b.destroy();
                 return;
             }
@@ -375,7 +375,7 @@ FocusScope {
         if (!found) {
             if (!engineWarned) {
                 engineWarned = true;
-                Toasts.show("Procedures", (words[0] ?? e) + " isn't installed (editor.engine): files open in the built-in editor", "terminal", "warn", -1, "app:editor");
+                Toasts.show("Procedures", (words[0] ?? e) + " isn't installed (editor.engine): files open in the built-in editor", "terminal", "warn", -1, Procedures.toastFrom);
             }
             return null;
         }

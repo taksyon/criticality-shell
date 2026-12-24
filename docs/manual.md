@@ -2085,8 +2085,10 @@ hold it, click to put it away. A toast with a small arrow in its corner
 came from somewhere a click can take you: a left click opens that as the
 toast goes (the annunciator panel for an alarm, the power supply panel for
 the battery and the power mode, the app for an app's own news, such as a
-file job that failed or a language server that would not start), and a
-right click only puts the toast away. Turn kinds off under `toasts`; raise
+file job that failed or a language server that would not start). A panel
+that is out already stays out, and a toast raised from where a click would
+take you away (the editor on a bench, a list on the dashboard) has no
+arrow. A right click only puts the toast away. Turn kinds off under `toasts`; raise
 your own from a script:
 
 ```bash

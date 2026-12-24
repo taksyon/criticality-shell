@@ -20,9 +20,13 @@ import qs.config
 //
 // A toast can say where it came from (show()'s last word, `from`): a left
 // click then opens that before the toast goes, and the plate carries an
-// arrow to say so. "app:<key>" is an app of ShellApps, "panel:<name>" one
-// of the bar's panels, "settings:<section>" a page of the settings,
-// "controls" the control panel.
+// arrow to say so. "app:<key>" is an app of ShellApps (a tool of the rack
+// that has no window is run as the rack runs it), "panel:<name>" one of
+// the bar's panels (brought out, and left out if it is out already),
+// "settings:<section>" a page of the settings, "controls" the control
+// panel. A toast raised from something a click would take away from
+// where you are (the editor on a bench, a list on the dashboard) says
+// no place.
 Singleton {
     id: root
 
@@ -82,10 +86,14 @@ Singleton {
         const at = from.indexOf(":");
         const kind = at < 0 ? from : from.slice(0, at);
         const name = at < 0 ? "" : from.slice(at + 1);
-        if (kind === "app")
-            ShellApps.find(name)?.open();
-        else if (kind === "panel")
-            ShellState.openRequested(name);
+        if (kind === "app") {
+            const app = ShellApps.find(name);
+            if (app?.openable)
+                app.open();
+            else if (app)
+                ShellState.toolRunRequested(name, 0);
+        } else if (kind === "panel")
+            ShellState.showRequested(name);
         else if (kind === "settings")
             ShellState.showSettings(name);
         else if (kind === "controls")
