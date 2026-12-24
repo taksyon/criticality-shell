@@ -2241,10 +2241,14 @@ Claude Code session there (a session can only be resumed in the folder
 it was made in), and a note on the conversation says so. A folder can't
 be changed while its tab is at work, and one that isn't there is
 refused; if a folder picked earlier has gone since, the message is not
-sent and a note asks for another. Two code tabs in one folder share one
-tree and one git index, so each one's row of the list warns in amber,
-SAME FOLDER AS CLAUDE CODE 2 (or AS 2 OTHER TABS), and so does an empty
-conversation there. The folder is kept with the tab's model and mode.
+sent and a note asks for another. Picking the settings' folder itself is
+the same as THE SETTINGS' FOLDER: the tab goes on following
+`assistant.directory`. Two code tabs in one folder (however it is spelt,
+through a link too), or in folders of one git repository, share one
+tree and one git index, so each one's row of the list warns in amber
+after its folder, SAME FOLDER AS CLAUDE CODE 2 (SAME REPOSITORY AS, or
+AS 2 OTHER TABS), and so does an empty conversation there. The folder
+is kept with the tab's model and mode.
 A past conversation taken back out of the history (whose rows name the
 tab and the folder it was had in) takes the code tab it is taken onto
 back to that folder, where alone its session can go on; a note says so.
@@ -2262,8 +2266,10 @@ another code tab, or a new one, picked from a list: just what is
 selected in the reply, if you have selected some of it (a paragraph or
 a block of code at a time), or else the whole reply. It goes as that
 tab's next message, saying which tab it was passed on from. An idle tab
-starts on it at once; a tab at work has it queued, as a message you
-send during a turn is.
+starts on it at once, as does one whose reply is done with agents still
+at work; a tab in the middle of a turn has it queued, as a message you
+send during a turn is. A tab whose folder has gone takes nothing, and
+the list says so.
 
 A reply that finishes (or fails) while you aren't looking at its tab, the
 plate away or on another tab, waits as a new message: the slot in the
@@ -2563,7 +2569,8 @@ open. The Claude Code tabs can be worked the same way, by their keys
 (`code`, then `codeb` to `codee`):
 
 ```sh
-crit-shell ipc call assistant tabs                  # the tabs open: key, name, what it is doing
+crit-shell ipc call assistant tabs                  # the tabs open: key, name, what it is doing, folder
+crit-shell ipc call assistant folder codeb ~/Dev/project   # the folder it works in; "" for the setting's
 crit-shell ipc call assistant newTab                # another code tab, the plate out on it; says its key
 crit-shell ipc call assistant askTab codeb "run the tests"
 crit-shell ipc call assistant tab codeb             # the plate on that tab
@@ -4357,7 +4364,7 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
-crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", closeTab KEY
+crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", folder KEY PATH, closeTab KEY
 crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob TAB|NAME|all ends one
 crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
