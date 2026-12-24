@@ -25,7 +25,11 @@ import qs.config
 //          more Claude Code tabs, opened and closed on the panel (`pool`,
 //          openTab, closeTab): each a conversation of its own, with its
 //          own session and its own claude, at work beside the others.
-//          The code tabs share one history (Channel.shelf).
+//          The code tabs share one history (Channel.shelf). Each code tab
+//          can have a folder of its own instead of assistant.directory
+//          (setFolder), and is told its name, its folder and the other
+//          code tabs (Channel.introduction). What one tab said can be
+//          passed on to another as its next message (passTo).
 //
 // A message can carry pictures, PDFs and text files (attach, pasteClip):
 // they go to Claude as content blocks beside the words. On the code tab a
@@ -276,6 +280,7 @@ Singleton {
         c.effort = "";
         c.mode = "manual";
         c.ultracode = false;
+        c.folder = "";
         c.opened = true;
         save();
         return c.key;
@@ -312,9 +317,72 @@ Singleton {
     }
 
     // The tabs open, a line each, for `ipc call assistant tabs`: the key,
-    // the title, and what it is doing.
+    // the title, what it is doing, and a code tab's folder.
     function tabs(): string {
-        return channels.filter(c => c.opened).map(c => c.key + "  " + c.title + "  " + c.doing).join("\n");
+        return channels.filter(c => c.opened).map(c => c.key + "  " + c.title + "  " + c.doing + (c.tools ? "  " + tilde(c.directory) : "")).join("\n");
+    }
+
+    // there, and a folder
+    function isFolder(path: string): bool {
+        return path !== "" && CodeFiles.probe(path).dir === true;
+    }
+
+    // a path as the plate shows it: the home directory as ~
+    function tilde(path: string): string {
+        return path === home ? "~" : path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+    }
+
+    // The folder a Claude Code tab works in, from its next message: a
+    // folder that is there (a leading ~ is the home directory), or "" for
+    // assistant.directory again. Only while the tab is idle (a turn under
+    // way goes on where it began). A conversation under way goes on in a
+    // new session there (Channel.launch: a session is resumed only where
+    // it was made). Says "set", "set: <the other tabs> work there too"
+    // (one tree, one git index between them), or why not.
+    function setFolder(key: string, path: string): string {
+        const c = channel(key);
+        if (!pool.includes(key) || !c.opened)
+            return "no such tab: " + key + " (code tabs open: " + openTabs.filter(k => k !== "chat").join(" ") + ")";
+        let dir = expand(path.trim());
+        if (dir !== "" && !dir.startsWith("/"))
+            return "not a full path: " + path;
+        dir = dir.replace(/\/+$/, "") || (dir !== "" ? "/" : "");
+        if (dir !== "") {
+            const there = CodeFiles.probe(dir);
+            if (!there.exists)
+                return "no such folder: " + tilde(dir);
+            if (!there.dir)
+                return "not a folder: " + tilde(dir);
+        }
+        if (!c.idle)
+            return "busy: " + c.title.toLowerCase() + " is at work; stop it first";
+        const was = c.directory;
+        c.folder = dir;
+        if (c.directory !== was && c.session !== "")
+            c.add("note", "now working in " + tilde(c.directory) + ": the next message starts a new session there");
+        save();
+        const others = c.sharing.map(o => o.title.toLowerCase());
+        return others.length === 0 ? "set" : "set: " + others.join(", ") + (others.length === 1 ? " works" : " work") + " there too";
+    }
+
+    // Words said on one tab passed on to another code tab as its next
+    // message, saying where they come from: a turn begun there, or, with
+    // that tab at work, queued as a message sent there would be. Says
+    // "sent", "queued", or why not.
+    function passTo(from: string, to: string, text: string): string {
+        const src = channel(from);
+        const dest = channel(to);
+        if (!pool.includes(to) || !dest.opened)
+            return "no such tab: " + to + " (code tabs open: " + openTabs.filter(k => k !== "chat").join(" ") + ")";
+        if (to === from)
+            return "the same tab: " + to;
+        if (text.trim() === "")
+            return "nothing to pass on";
+        const at = dest.proc.running || dest.proc.attaching;
+        const said = "Passed on by the user from " + (src.tools ? "the " + src.name + " tab" : "the Claude chat tab") + ":\n\n" + text.trim();
+        if (!dest.receive(said))
+            return "refused: " + dest.title.toLowerCase() + " can't take a message now";
+        return at ? "queued" : "sent";
     }
 
     // The plate that is out, for the shell coming back after a restart (an
@@ -726,7 +794,7 @@ Singleton {
         let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"];
         if (m !== "")
             args = args.concat(["--model", m]);
-        ultraProbe.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', codeChannel.directory].concat(args);
+        ultraProbe.command = ["sh", "-c", (codeChannel.folder !== "" ? 'cd "$0"' : 'mkdir -p "$0" && cd "$0"') + ' || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', codeChannel.directory].concat(args);
         ultraProbe.stdinEnabled = true;
         ultraProbe.running = true;
         ultraGiveUp.restart();
@@ -1027,7 +1095,14 @@ Singleton {
         // (not the moment it takes to leave after an ordinary reply)
         readonly property bool lingering: !busy && proc.running && (held || agentsRunning > 0)
 
-        readonly property string directory: tools ? root.expand(String(Config.assistant.directory || "~")) : root.stateDir + "/assistant"
+        // Where a code tab works: the folder picked for it on the plate
+        // (root.setFolder, kept with its prefs), or assistant.directory.
+        // Chat works in a directory of the shell's own.
+        property string folder: ""
+        readonly property string directory: tools ? (folder !== "" ? folder : root.expand(String(Config.assistant.directory || "~"))) : root.stateDir + "/assistant"
+        // the other code tabs open that work in the same folder: one tree
+        // and one git index between them
+        readonly property var sharing: !tools || !opened ? [] : root.channels.filter(c => c !== ch && c.tools && c.opened && c.directory === directory)
         // picked on the plate; "" leaves it to the config, then to the CLI
         property string pickModel: ""
         property string effort: ""
@@ -1774,6 +1849,15 @@ Singleton {
             };
         }
 
+        // What a code tab's claude is told of where it is, beside its own
+        // system prompt (--append-system-prompt, each turn): the panel,
+        // which tab it is and its folder, and the other code tabs open,
+        // each a session of its own, and their folders. Kept short.
+        function introduction(): string {
+            const others = root.channels.filter(c => c !== ch && c.tools && c.opened);
+            return "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow. " + "You are the panel's \"" + name + "\" tab, working in " + root.tilde(directory) + ". " + (others.length === 0 ? "No other Claude Code tab is open." : "Other Claude Code tabs open, each a session of its own: " + others.map(c => "\"" + c.name + "\" in " + root.tilde(c.directory)).join(", ") + ". The user may pass a message from one tab to another; it says so.");
+        }
+
         // a CLI started on the first of these; the rest wait on its stdin
         function launch(entries: var): void {
             const base = log.count;
@@ -1789,7 +1873,7 @@ Singleton {
             if (effort !== "")
                 args = args.concat(["--effort", effort]);
             if (tools)
-                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow."]);
+                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", introduction()]);
             // (a settings layer over the user's own, for this process)
             if (tools && ultracode)
                 args = args.concat(["--settings", JSON.stringify({
@@ -1799,7 +1883,8 @@ Singleton {
                 args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
             queue = entries.slice(1);
             proc.message = entries.map(e => e.line).join("\n");
-            proc.direct = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
+            // (a folder picked for the tab is not made again if it has gone)
+            proc.direct = ["sh", "-c", (folder !== "" ? 'cd "$0"' : 'mkdir -p "$0" && cd "$0"') + ' || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
             // (a new process: nothing in its background yet)
             background = [];
             held = false;
@@ -2099,10 +2184,36 @@ Singleton {
         function send(text: string): bool {
             const said = text.trim();
             const sent = attachments;
-            if ((said === "" && sent.length === 0) || reading.length > 0)
+            if ((said === "" && sent.length === 0) || reading.length > 0 || folderGone())
                 return false;
             const e = make(said, sent);
             attachments = [];
+            deliver(e);
+            return true;
+        }
+
+        // words passed on from another tab (root.passTo): sent as a
+        // message typed here would be, leaving what is attached here for
+        // the message it was attached to
+        function receive(text: string): bool {
+            const said = text.trim();
+            if (said === "" || folderGone())
+                return false;
+            deliver(make(said, []));
+            return true;
+        }
+
+        // The folder picked for this tab is gone (moved, deleted, a drive
+        // not there): a claude is not started in it, nor is one made
+        // there. Said on the conversation, once a message is tried.
+        function folderGone(): bool {
+            if (folder === "" || proc.running || proc.attaching || CodeFiles.probe(folder).dir)
+                return false;
+            add("note", "the folder " + root.tilde(folder) + " is not there: pick another in the list of tabs");
+            return true;
+        }
+
+        function deliver(e: var): void {
             if (!proc.running && !proc.attaching) {
                 launch([e]);
             } else if (!input) {
@@ -2123,7 +2234,6 @@ Singleton {
                     begin("STARTING", true);
                 root.saveLive();
             }
-            return true;
         }
 
         // the CLI has taken a queued message up: here it goes on the log
@@ -2274,6 +2384,14 @@ Singleton {
                     failed = true;
                 }
                 finish();
+                break;
+            default:
+                // (what the CLI sends that the panel does not know yet:
+                // a message from another session, say, to be told apart)
+                // (the shell's log, at debug level: logging.level, or
+                // "assistant" in logging.debugCategories)
+                if (Logger.wants("assistant"))
+                    Logger.debug("assistant", `${key}: stream-json type ${JSON.stringify(m.type)} not taken: ${line.slice(0, 300)}`);
                 break;
             }
         }
@@ -2588,7 +2706,8 @@ Singleton {
                 model: pickModel,
                 effort: effort,
                 mode: mode,
-                ultracode: ultracode
+                ultracode: ultracode,
+                folder: folder
             };
         }
 
@@ -2865,6 +2984,7 @@ Singleton {
                     if (String(was?.prefs?.mode ?? "") in root.modes)
                         c.mode = was.prefs.mode;
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
+                    c.folder = c.tools ? String(was?.prefs?.folder ?? "") : "";
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
                 // (a tab closed since: the first code tab)

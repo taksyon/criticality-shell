@@ -122,13 +122,18 @@ COMMANDS
     assistant tab <key>         the plate on a tab open, by its key:
                                 chat, code, codeb ... codee
     assistant tabs              the tabs open, a line each: key, name,
-                                what it is doing
+                                what it is doing, a code tab's folder
     assistant newTab            another Claude Code tab (five at most),
                                 with the plate out on it; says its key
     assistant closeTab <key>    close a Claude Code tab while it is
                                 idle, its conversation put away in the
                                 history (chat and code stay); says
                                 closed or why not
+    assistant folder <key> <path>
+                                the folder a Claude Code tab works in
+                                from its next message ("" for
+                                assistant.directory); says set (and
+                                which tabs work there too) or why not
     assistant ask <text>        put a question to Claude (askCode: to
                                 Claude Code); says sent or busy
     assistant askTab <key> <text>

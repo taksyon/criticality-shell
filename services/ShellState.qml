@@ -622,6 +622,12 @@ Singleton {
         function closeTab(key: string): string {
             return Assistant.closeTab(key);
         }
+        // the folder a Claude Code tab works in from its next message (""
+        // for assistant.directory): set, set and who else works there, or
+        // why not (no such folder, at work)
+        function folder(key: string, path: string): string {
+            return Assistant.setFolder(key, path);
+        }
     }
 
     // criticality-shell ipc call assistant-window toggle | open | close | chat | code
