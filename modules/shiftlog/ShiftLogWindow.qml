@@ -11,17 +11,19 @@ AppWindow {
     app: "shiftlog"
     // With no size of yours kept, a clipboard's: portrait, in the shape
     // of a board of 9 x 12.5 in, most of the height the bar and the frame
-    // leave, held to their room in that shape on a screen too narrow for
-    // it. It is the size the window first floats at in a login session
-    // (its entry says `sessionSize`).
-    readonly property real boardHeight: Math.round(roomHeight * 0.88)
+    // leave (no lower than the least height), held to their room in that
+    // shape on a screen too narrow for it. It is the size the window
+    // first floats at in a login session (its entry says `sessionSize`).
+    readonly property real boardHeight: Math.max(Math.round(roomHeight * 0.88), minimumSize.height)
     readonly property size board: fitted(boardHeight * 9 / 12.5, boardHeight)
 
     firstWidth: board.width
     firstHeight: board.height
-    // (narrow enough for that board on a 1440 x 900 screen: standing
-    // up, the pane puts the log over the orders, each the whole width)
-    minimumSize: Qt.size(Tokens.t(440), Tokens.t(600))
+    // The least size is a clipboard's shape too, so a board held up to
+    // it keeps its shape (on a 768 high screen at text scale 1.2).
+    // Standing up, the pane puts the log over the orders, each the
+    // whole width.
+    minimumSize: Qt.size(Tokens.t(432), Tokens.t(600))
 
     ShiftLogPane {
         anchors.fill: parent

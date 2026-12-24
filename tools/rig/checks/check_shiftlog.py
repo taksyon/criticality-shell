@@ -796,14 +796,22 @@ def _layout(rig, size, scale):
         rig.probe("(function(k) { k.openW = %d; k.openH = %d; return true; })(Windows.keeper('shiftlog'))" % size)
     win = _open(rig)
     if size:
-        assert (win["rect"][2], win["rect"][3]) == size, (what, win["rect"])
+        # (raised to the window's least size where it is under it)
+        least = _least(rig)
+        want = (max(size[0], least[0]), max(size[1], least[1]))
+        assert (win["rect"][2], win["rect"][3]) == want, (what, win["rect"], want)
     rig.settle(0.5)
-    # standing up (a clipboard's shape), the log is over the orders, each
-    # the window's width; lying down, side by side
-    standing = win["rect"][3] > win["rect"][2]
-    assert rig.probe(PANE + ".oneColumn") is standing, (what, win["rect"])
+    # standing up (a clipboard's shape), or too narrow for a row of a
+    # card's keys in the orders' column beside the log, the log is over
+    # the orders, each the window's width; else side by side
+    w, h = win["rect"][2:]
+    t60, t360 = rig.probe("[Tokens.t(60), Tokens.t(360)]")
+    one = h > w or int((w - t60) * 0.42 + 0.5) < t360
+    assert rig.probe(PANE + ".oneColumn") is one, (what, win["rect"])
+    if size in NARROW:
+        assert one and w > h, "%s: not a window lying down too narrow for two columns" % what
     sides = _boxes(rig, ["logEntry", "orderEntry"])
-    if standing:
+    if one:
         assert sides["orderEntry"][1] > _bottom(sides["logEntry"]), (what, sides)
     else:
         assert sides["orderEntry"][0] > sides["logEntry"][0] + sides["logEntry"][2], (what, sides)
@@ -841,6 +849,17 @@ def _layout(rig, size, scale):
     return win
 
 
+# a window lying down but too narrow for the orders' column beside the
+# log, and one under the window's least size (raised to it)
+NARROW = ((900, 600),)
+TINY = (1, 1)
+
+
+def _least(rig):
+    """The window's least size, at the text scale: a clipboard's shape."""
+    return tuple(rig.probe("[Tokens.t(432), Tokens.t(600)]"))
+
+
 def _keep(rig, name):
     """A picture to look at, kept in the run's shots dir with
     RIG_KEEP_SHOTS=1."""
@@ -874,12 +893,13 @@ def check_card_layout(rig):
     in one row under them and over the ID line, the same opened to change
     (its fields across, SAVE and CANCEL in the row), and the priorities
     (to hang with and on the opened card) on one line: at the window's
-    own size (a clipboard's, the log over the orders) and at 1130 x 810
-    (side by side), at text scale 1 and 1.2, on a screen at a scale of
-    1.6."""
+    own size (a clipboard's, the log over the orders), at 1130 x 810
+    (side by side), at 900 x 600 (lying down but too narrow for two
+    columns: the log over the orders) and at the window's least size, at
+    text scale 1 and 1.2, on a screen at a scale of 1.6."""
     mark = rig.mark()
     try:
-        for size in (None, (1130, 810)):
+        for size in (None, (1130, 810)) + NARROW + (TINY,):
             for scale in (1, 1.2):
                 _layout(rig, size, scale)
                 _shut(rig)
@@ -911,9 +931,11 @@ def _clipboard(rig):
     """The size the window first floats at, as the shell works it out:
     CLIPBOARD_HEIGHT of what the bar and the frame leave of the screen's
     height (sway's workspace, which is the screen less their zones), the
-    width in a clipboard's shape, the two held to that room in it."""
+    width in a clipboard's shape, the two held to that room in it. No
+    lower than the window's least size, which is a clipboard's shape too
+    (on a 768 high screen at text scale 1.2)."""
     room = rig.usable_area()[2:]
-    h = int(room[1] * CLIPBOARD_HEIGHT + 0.5)
+    h = max(int(room[1] * CLIPBOARD_HEIGHT + 0.5), _least(rig)[1])
     w = h * CLIPBOARD
     k = min(1.0, room[0] / w, room[1] / h)
     return (int(w * k + 0.5), int(h * k + 0.5))
@@ -1076,6 +1098,31 @@ def check_window_first_size_fits_a_short_screen(short):
     finally:
         short.ipc("shiftlog", "close")
         short.probe("Windows.forget('')")
+
+
+@on_rig(size=(1366, 768), **FLOAT)
+def check_window_first_size_fits_a_768_screen(low):
+    """On a 1366 x 768 screen, a clipboard's shape at text scale 1 and at
+    1.2 too, where most of the height left is under the window's least
+    height: it is that height, and still a clipboard's shape."""
+    try:
+        _fresh(low)
+        low.probe("Windows.forget('')")
+        _first_float(low, "on a 1366 x 768 screen")
+        _shut_window(low)
+        low.write_config({"appearance": {"fontScale": 1.2}})
+        low.wait_probe("Config.appearance.fontScale", 1.2, 15)
+        low.settle(0.5)
+        assert low.usable_area()[3] * CLIPBOARD_HEIGHT < _least(low)[1], low.usable_area()
+        got = _first_float(low, "on a 1366 x 768 screen at text scale 1.2")
+        assert got[1] == _least(low)[1], got
+        _keep(low, "shiftlog-clipboard-1366x768-text-1.2")
+        _shut_window(low)
+    finally:
+        low.ipc("shiftlog", "close")
+        low.write_config({"appearance": {"fontScale": 1}})
+        low.wait_probe("Config.appearance.fontScale", 1, 15)
+        low.probe("Windows.forget('')")
 
 
 @on_rig(size=(900, 1440), **FLOAT)

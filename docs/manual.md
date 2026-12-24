@@ -1551,12 +1551,15 @@ ringing.
   The first time in a login session the window floats (it opens
   floating), it is a clipboard's shape: standing up, 9 by 12.5, most of
   the height the bar and the frame leave (88 percent of it: 703 x 976
-  on a screen of 2880 x 1800 at a scale of 1.6), the width following. On a
-  screen too narrow for that (one stood on end) it is held to the
-  width they leave, in the same shape. Standing up, the log is over
-  the work orders, each the window's whole width; give the window more
-  width than height (or enough for a card's row of keys beside the log)
-  and they go side by side again, the log on the left. From then on it
+  on a screen of 2880 x 1800 at a scale of 1.6), the width following.
+  On a short screen with large text (768 high, text scale 1.2) that is
+  under the window's least size, which is a clipboard's shape too, so
+  it is that. On a screen too narrow for it (one stood on end) it is
+  held to the width they leave, in the same shape. Standing up, the log
+  is over the work orders, each the window's whole width; give the
+  window more width than height, and enough for a card's row of keys
+  beside the log, and they go side by side again, the log on the left.
+  From then on it
   opens at the size you last gave it, through restarts of the shell, as
   the [assistant's](#in-a-window-of-its-own) does: logging out starts a
   new session, and a clipboard again. (The first restart onto a build
@@ -2544,10 +2547,11 @@ back at the size it last floated at, and shut while tiled it opens at that
 size again. Restarting the shell does not start a new session, so the
 size you gave holds through an update or a crash. Logging out does: in
 the next session it is a phone's size again, whatever size you left it
-at, while every other window but the shift log's (a clipboard's again)
-keeps the size you gave it from one session to the next. (A session is told by a file in `$XDG_RUNTIME_DIR`, which the
-system makes anew at each login, holding the Hyprland instance's name, so
-a new Hyprland is a new session too: the window, if it was left open
+at, while every other window but the shift log's (a clipboard's
+again) keeps the size you gave it from one session to the next. (A
+session is told by a file in `$XDG_RUNTIME_DIR`, which the system makes
+anew at each login, holding the Hyprland instance's name, so a new
+Hyprland is a new session too: the window, if it was left open
 under the Hyprland before, comes back where it was but at a phone's size.)
 One you never resized keeps to a phone's size, and so
 fits a changed screen. Open
@@ -4574,8 +4578,8 @@ What is checked of the apps' windows, and where:
 | `check_assistant.check_window_first_size_fits_a_short_screen` | on a short screen that first size is held to the room left, in a phone's shape |
 | `check_shiftlog.check_window_first_floats_at_a_clipboard` | at a scale of 1.6, in a new login session the shift log first floats in a clipboard's shape (width 0.72 of the height, within a pixel) in the room left, whatever windows.json had; then at the size you gave it, after a restart too; a clipboard again the next session and at text scale 1.2; the storage window keeps its size across sessions |
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
-| `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 900 x 1440 one held to the width left, in the same shape |
-| `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders) and at 1130 x 810 (side by side), text scale 1 and 1.2, a card's text and keys lie as they should |
+| `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least size, a clipboard's shape too; on a 900 x 1440 one held to the width left, in the same shape |
+| `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders), at 1130 x 810 (side by side), at 900 x 600 (lying down but too narrow for two columns: the log over the orders) and at the least size, text scale 1 and 1.2, a card's text and keys lie as they should |
 
 A check that opens a window and looks at its size starts with
 `rig.probe("Windows.forget('')")`, which drops every kept size (of the
@@ -4705,9 +4709,9 @@ resized and as it shuts. The
 place of a window that is to come back after a restart is in
 `$XDG_RUNTIME_DIR/criticality-window-<key>` (the assistant's is
 `criticality-assistant-window`), written as it changes and `{}` while
-the window is shut. An entry that says `sessionSize` (the assistant's)
-takes no size from `windows.json` in the first shell of a login session,
-and its window opens at its first size (`firstWidth`, `firstHeight`;
+the window is shut. An entry that says `sessionSize` (the assistant's
+and the shift log's) takes no size from `windows.json` in the first
+shell of a login session, and its window opens at its first size (`firstWidth`, `firstHeight`;
 `fitted(w, h)` holds a size of a fixed shape to what the bar and the frame
 leave of the screen). The session is told by
 `$XDG_RUNTIME_DIR/criticality-windows-session`, which holds the Hyprland

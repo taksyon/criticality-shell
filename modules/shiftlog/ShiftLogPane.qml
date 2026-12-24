@@ -22,8 +22,9 @@ import qs.modules.settings
 //   - NOTES, the other leaf of the left side: one page of free-form text,
 //     not dated, written to its file as you type.
 //   - The WORK ORDERS on the right (under the log in a window standing
-//     up, as the window first floats: a clipboard's shape): to-dos hung as tag-out cards, the
-//     most pressing first and, among equals, the newest. A card has a
+//     up, as the window first floats: a clipboard's shape, or one too
+//     narrow for two columns): to-dos hung as tag-out cards, the most
+//     pressing first and, among equals, the newest. A card has a
 //     title and, under it, a description if it was given one; its pencil
 //     key (or a click on the title) opens it to change the two and its
 //     priority: Enter in the title or Ctrl+Enter in the description
