@@ -209,6 +209,9 @@ Singleton {
             holder: ShiftLog
             flag: "windowOpen"
             opens: () => ShiftLog.show("")
+            // (a clipboard's size the first time in a session, then the
+            // size you gave it)
+            sessionSize: true
             window: "qs.modules.shiftlog.ShiftLogWindow"
             title: "Shift Log"
         },

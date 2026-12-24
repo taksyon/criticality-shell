@@ -791,11 +791,22 @@ def _layout(rig, size, scale):
     _fresh(rig, [LONG, CLEARED])
     rig.probe("Windows.forget('shiftlog')")
     if size:
-        rig.probe("Windows.seed('shiftlog', %d, %d)" % size)
+        # (as if you had given it the size: Windows.seed gives none to a
+        # window whose size is for the session, in the rig's first one)
+        rig.probe("(function(k) { k.openW = %d; k.openH = %d; return true; })(Windows.keeper('shiftlog'))" % size)
     win = _open(rig)
     if size:
         assert (win["rect"][2], win["rect"][3]) == size, (what, win["rect"])
     rig.settle(0.5)
+    # standing up (a clipboard's shape), the log is over the orders, each
+    # the window's width; lying down, side by side
+    standing = win["rect"][3] > win["rect"][2]
+    assert rig.probe(PANE + ".oneColumn") is standing, (what, win["rect"])
+    sides = _boxes(rig, ["logEntry", "orderEntry"])
+    if standing:
+        assert sides["orderEntry"][1] > _bottom(sides["logEntry"]), (what, sides)
+    else:
+        assert sides["orderEntry"][0] > sides["logEntry"][0] + sides["logEntry"][2], (what, sides)
     # the open card: its text across the card, its keys in a row under it
     got = _still(rig, lambda: _boxes(rig, VIEW_TEXT + VIEW_KEYS + ["cardKeys", "cardId", "cardEstimate"], "card-o0"), "the card")
     card = got["card"]
@@ -853,13 +864,19 @@ def _lit_all_over(rig, win, card, key):
         rig.wait_probe(lit, True, 2)
 
 
-@on_rig(**FLOAT)
+# the user's screen: 1800 x 1125 at a scale of 1.6
+CLIP_RIG = dict(FLOAT, scale=1.6)
+
+
+@on_rig(**CLIP_RIG)
 def check_card_layout(rig):
     """A card's title, description and band span the card, its keys lie
     in one row under them and over the ID line, the same opened to change
     (its fields across, SAVE and CANCEL in the row), and the priorities
     (to hang with and on the opened card) on one line: at the window's
-    own size and at 1130 x 810, at text scale 1 and 1.2."""
+    own size (a clipboard's, the log over the orders) and at 1130 x 810
+    (side by side), at text scale 1 and 1.2, on a screen at a scale of
+    1.6."""
     mark = rig.mark()
     try:
         for size in (None, (1130, 810)):
@@ -873,6 +890,210 @@ def check_card_layout(rig):
         rig.wait_probe("Config.appearance.fontScale", 1, 15)
         rig.probe("Windows.forget('shiftlog')")
         rig.move(*REST)
+
+
+# ---- its first size: a clipboard's ------------------------------------------
+
+# a clipboard's board, 9 x 12.5 in: the shape of the window's first float
+# in a login session, portrait
+CLIPBOARD = 9 / 12.5
+# the share of the height the bar and the frame leave that it takes
+CLIPBOARD_HEIGHT = 0.88
+KEEPER = "Windows.keeper('shiftlog')"
+KEPT = "[%s.openW, %s.openH]" % (KEEPER, KEEPER)
+# what tells one login session from the next (services/Windows.qml), and
+# the files the shells of a session keep beside it
+SESSION_FILE = "criticality-windows-session"
+RUNTIME_FILES = (SESSION_FILE, "criticality-assistant-window", "criticality-assistant-plate")
+
+
+def _clipboard(rig):
+    """The size the window first floats at, as the shell works it out:
+    CLIPBOARD_HEIGHT of what the bar and the frame leave of the screen's
+    height (sway's workspace, which is the screen less their zones), the
+    width in a clipboard's shape, the two held to that room in it."""
+    room = rig.usable_area()[2:]
+    h = int(room[1] * CLIPBOARD_HEIGHT + 0.5)
+    w = h * CLIPBOARD
+    k = min(1.0, room[0] / w, room[1] / h)
+    return (int(w * k + 0.5), int(h * k + 0.5))
+
+
+def _sized(rig, want, what):
+    """The window's size in sway once it is `want`, within a pixel (a
+    scale of 1.6 may round a logical pixel)."""
+    def read():
+        found = [tuple(w["rect"][2:]) for w in rig.windows() if w["title"] == "Shift Log"]
+        return found[0] if found and abs(found[0][0] - want[0]) <= 1 and abs(found[0][1] - want[1]) <= 1 else None
+
+    return rig.wait_for(read, 15, what="the shift log at %r %s (it is %r)" % (
+        tuple(want), what, [w["rect"] for w in rig.windows() if w["title"] == "Shift Log"]))
+
+
+def _new_session(rig, sizes):
+    """The shell started as a new login session starts it (a new
+    $XDG_RUNTIME_DIR: no session file, and none of the files the shells
+    before kept there), with these sizes in windows.json from the session
+    before."""
+    rig.stop_shell("TERM")
+    rig.write_state("windows.json", sizes)
+    for name in RUNTIME_FILES:
+        try:
+            os.remove(os.path.join(rig.run_dir, name))
+        except FileNotFoundError:
+            pass
+    rig.start_shell()
+    rig.wait_probe("Windows.begun", True, 10)
+
+
+def _shut_window(rig):
+    rig.ipc("shiftlog", "close")
+    rig.wait_probe("ShiftLog.windowOpen", False)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == "Shift Log"], 10, what="the window to go")
+
+
+def _first_float(rig, what):
+    """Opened with no size kept: at a clipboard's shape, in the room."""
+    want = _clipboard(rig)
+    room = rig.usable_area()[2:]
+    assert want[0] <= room[0] and want[1] <= room[1], (want, room)
+    assert abs(want[0] - CLIPBOARD * want[1]) <= 1, want
+    rig.ipc("shiftlog", "open")
+    rig.wait_probe("ShiftLog.windowOpen", True)
+    got = _sized(rig, want, what)
+    assert abs(got[0] - CLIPBOARD * got[1]) <= 1, "%s: %r is not a clipboard's shape" % (what, got)
+    assert got[0] <= room[0] and got[1] <= room[1], "%s: %r is not in the room %r" % (what, got, room)
+    return got
+
+
+@on_rig(**CLIP_RIG)
+def check_window_first_floats_at_a_clipboard(rig):
+    """The first time in a login session the window floats (it opens
+    floating), it is a clipboard's shape, 9 x 12.5, and most of the
+    screen's height: whatever size the session before left for it in
+    windows.json (the size the earlier builds kept too). From then on it
+    opens at the size you last gave it, after a restart of the shell
+    too; the next session, a clipboard again. Another app's size is kept
+    from one session to the next. At text scale 1.2 it is the same
+    shape, in the room the grown bar and frame leave."""
+    storage = "[Windows.keeper('storage').openW, Windows.keeper('storage').openH]"
+    file_ = lambda key: (rig.read_state("windows.json") or {}).get(key)
+    mark = rig.mark()
+    try:
+        _fresh(rig)
+        # the session before left a size for it (as the earlier builds
+        # kept one), and one for the storage window
+        _new_session(rig, {"shiftlog": [1130, 810], "storage": [900, 640]})
+        mark = rig.mark()
+        assert rig.probe("Windows.newSession") is True
+        assert rig.probe(storage) == [900, 640], rig.probe(storage)
+        assert rig.probe(KEPT) == [0, 0], "a new session took the size of the one before: %r" % (rig.probe(KEPT),)
+        rig.wait_for(lambda: file_("shiftlog") is None and file_("storage") == [900, 640], 5,
+                     what="windows.json without the shift log's size (%r)" % (rig.read_state("windows.json"),))
+        first = _first_float(rig, "as it first floats")
+        _keep(rig, "shiftlog-clipboard-1.6")
+        # untouched, it keeps none
+        rig.settle(1.2)
+        _shut_window(rig)
+        rig.settle(0.5)
+        assert rig.probe(KEPT) == [0, 0], rig.probe(KEPT)
+        # resized by you (once the size it came up at is settled): kept
+        # as it closes, and opened at
+        give = (first[0] + 260, first[1] - 120)
+        rig.ipc("shiftlog", "open")
+        rig.wait_probe("ShiftLog.windowOpen", True)
+        _sized(rig, first, "as it opens again")
+        rig.settle(1.0)
+        rig.swaymsg('[title="^Shift Log$"] resize set %d %d' % give)
+        _sized(rig, give, "resized")
+        rig.wait_probe(KEEPER + ".place?.w ?? 0", give[0], 5)
+        _shut_window(rig)
+        rig.wait_probe(KEPT, list(give), 5)
+        rig.wait_for(lambda: file_("shiftlog") == list(give), 5, what="the size in windows.json (%r)" % (rig.read_state("windows.json"),))
+        rig.ipc("shiftlog", "open")
+        rig.wait_probe("ShiftLog.windowOpen", True)
+        _sized(rig, give, "opened again")
+        _shut_window(rig)
+        # the shell started again in the same session: the same size
+        rig.restart_shell()
+        rig.wait_probe(KEPT, list(give), 10)
+        assert rig.probe("Windows.newSession") is False
+        rig.ipc("shiftlog", "open")
+        rig.wait_probe("ShiftLog.windowOpen", True)
+        _sized(rig, give, "after a restart of the shell")
+        _shut_window(rig)
+        # the next session: a clipboard again, and the storage window's
+        # size as it was
+        _new_session(rig, {"shiftlog": list(give), "storage": [900, 640]})
+        mark = rig.mark()
+        assert rig.probe(KEPT) == [0, 0] and rig.probe(storage) == [900, 640], (rig.probe(KEPT), rig.probe(storage))
+        _first_float(rig, "in the next session")
+        _shut_window(rig)
+        # at text scale 1.2 (the bar and the frame grown): the same shape
+        rig.write_config({"appearance": {"fontScale": 1.2}})
+        rig.wait_probe("Tokens.ui", 1.1, 15)
+        _first_float(rig, "at text scale 1.2")
+        _keep(rig, "shiftlog-clipboard-1.6-text-1.2")
+        _shut_window(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("shiftlog", "close")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+        rig.probe("Windows.forget('')")
+
+
+def check_window_size_holds_onto_the_first_build_that_floats_a_clipboard(rig):
+    """The first shell of this build, started by a restart within a login
+    session (no session file yet, but the assistant's kept files there),
+    keeps the size you gave the shift log in windows.json: it is no new
+    session. Only the next login floats a clipboard."""
+    try:
+        _fresh(rig)
+        rig.stop_shell("TERM")
+        rig.write_state("windows.json", {"shiftlog": [1130, 810]})
+        os.remove(os.path.join(rig.run_dir, SESSION_FILE))
+        with open(os.path.join(rig.run_dir, "criticality-assistant-window"), "w") as f:
+            f.write("{}")
+        rig.start_shell()
+        rig.wait_probe("Windows.begun", True, 10)
+        assert rig.probe("Windows.newSession") is False
+        assert rig.probe(KEPT) == [1130, 810], rig.probe(KEPT)
+        assert (rig.read_state("windows.json") or {}).get("shiftlog") == [1130, 810], rig.read_state("windows.json")
+    finally:
+        rig.probe("Windows.forget('shiftlog')")
+
+
+@on_rig(size=(1440, 900), **FLOAT)
+def check_window_first_size_fits_a_short_screen(short):
+    """On a shorter screen it is still a clipboard's shape and most of the
+    height the bar and the frame leave."""
+    try:
+        _fresh(short)
+        short.probe("Windows.forget('')")
+        _first_float(short, "on a 1440 x 900 screen")
+        _shut_window(short)
+    finally:
+        short.ipc("shiftlog", "close")
+        short.probe("Windows.forget('')")
+
+
+@on_rig(size=(900, 1440), **FLOAT)
+def check_window_first_size_fits_a_screen_on_end(tall):
+    """On a screen stood on end, too narrow for a clipboard of most of its
+    height, it is held to the width the bar and the frame leave, in a
+    clipboard's shape."""
+    try:
+        _fresh(tall)
+        tall.probe("Windows.forget('')")
+        room = tall.usable_area()[2:]
+        assert room[1] * CLIPBOARD_HEIGHT * CLIPBOARD > room[0], room
+        got = _first_float(tall, "on a 900 x 1440 screen")
+        assert abs(got[0] - room[0]) <= 1, (got, room)
+        _shut_window(tall)
+    finally:
+        tall.ipc("shiftlog", "close")
+        tall.probe("Windows.forget('')")
 
 
 def _png(path, w, h, rgb):

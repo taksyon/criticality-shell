@@ -21,7 +21,8 @@ import qs.modules.settings
 //     while it is one the note will be stamped with.
 //   - NOTES, the other leaf of the left side: one page of free-form text,
 //     not dated, written to its file as you type.
-//   - The WORK ORDERS on the right: to-dos hung as tag-out cards, the
+//   - The WORK ORDERS on the right (under the log in a window standing
+//     up, as the window first floats: a clipboard's shape): to-dos hung as tag-out cards, the
 //     most pressing first and, among equals, the newest. A card has a
 //     title and, under it, a description if it was given one; its pencil
 //     key (or a click on the title) opens it to change the two and its
@@ -95,6 +96,10 @@ Item {
     // the priority a new work order gets
     property string priority: "normal"
     readonly property bool notesUp: ShiftLog.leaf === "notes"
+    // The log over the work orders, each the window's whole width: in a
+    // window standing up (its first, a clipboard's), or one too narrow
+    // for a row of a card's keys in the orders' column beside the log.
+    readonly property bool oneColumn: height > width || Math.round((width - Tokens.t(60)) * 0.42) < Tokens.t(360)
     // the work order being changed, by id, and what its card's fields
     // hold: kept here, since every card is made again when any order
     // changes (the file, a picture arriving)
@@ -288,8 +293,10 @@ Item {
 
             x: Tokens.t(20)
             y: header.y + header.height + Tokens.t(16)
-            width: Math.round((parent.width - Tokens.t(60)) * 0.58)
-            height: parent.height - y - Tokens.t(20)
+            width: win.oneColumn ? parent.width - Tokens.t(40) : Math.round((parent.width - Tokens.t(60)) * 0.58)
+            // (over the orders: a little under half the height, the
+            // orders having their entry over their cards)
+            height: win.oneColumn ? Math.round((parent.height - y - Tokens.t(36)) * 0.42) : parent.height - y - Tokens.t(20)
 
             // the two leaves of this side
             Row {
@@ -593,10 +600,10 @@ Item {
         Item {
             id: right
 
-            x: left.x + left.width + Tokens.t(20)
-            y: left.y
+            x: win.oneColumn ? left.x : left.x + left.width + Tokens.t(20)
+            y: win.oneColumn ? left.y + left.height + Tokens.t(16) : left.y
             width: parent.width - x - Tokens.t(20)
-            height: left.height
+            height: win.oneColumn ? parent.height - y - Tokens.t(20) : left.height
 
             Txt {
                 id: woTitle
