@@ -202,9 +202,10 @@ def _lay_fixtures(rig, other=None):
 
 
 def _on_files(rig, names):
-    """The shell started on files of these names: a file put where there was
-    none isn't watched, so on a fresh rig (no check before this one) the
-    shell starts again on the fixtures."""
+    """The shell started on files of these names. Every state service is
+    made as the shell starts and reads its file then; a file put later
+    where there was none isn't watched, so on a fresh rig (no check before
+    this one) the shell starts again on the fixtures."""
     if any(_text(rig, name) is None for name in names):
         _lay_fixtures(rig)
 
