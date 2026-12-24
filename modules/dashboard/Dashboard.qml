@@ -78,8 +78,6 @@ Item {
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
     property real reveal: 0
-    // pixels the plate has come back up off its bottom stop (see `settle`)
-    property real rebound: 0
     property real bodyWidth: board.implicitWidth + gap * 2
     property real bodyHeight: board.implicitHeight + gap * 2
 
@@ -184,11 +182,11 @@ Item {
     onAvailableChanged: if (!available)
         close(true)
 
-    // It drops out of an overhead drawer like a weight, gathering speed all
-    // the way to the bottom stop, and is pushed back up into it, gathering
-    // speed as it goes (Tokens.anim.strokes.drop and .lift). At the bottom
-    // it comes a few pixels back up off the stop and sits down again: it is
-    // heavy, so once, and barely (strokes.drop.rebound).
+    // It is run down out of the top frame on a motorised rail and back up
+    // into it (Tokens.anim.strokes.drop and .lift, the rail curves): even
+    // speed-up, one speed, braked to a hair short of the bottom stop, then
+    // one quick last step home, where it locks (`lock` flashes). Going back
+    // up the motor takes hold first (a faint flash) and brakes it in.
     onIsOpenChanged: {
         if (!isOpen) {
             closeTerm();
@@ -200,71 +198,41 @@ Item {
     function drive(): void {
         const m = isOpen ? Tokens.anim.strokes.drop : Tokens.anim.strokes.lift;
         stroke.stop();
-        settle.stop();
-        rebound = 0;
         stroke.from = reveal;
         stroke.to = isOpen ? 1 : 0;
         stroke.duration = Math.max(60, m.duration * Math.abs(stroke.to - stroke.from));
         stroke.easing.bezierCurve = m.curve;
-        // the rack, and the chock it lands on (or the latch it's pushed
-        // back into): cut to a whole stroke, so a reversal is silent
-        // only a whole drop has the speed to come back off the stop
-        stroke.hard = isOpen && stroke.from < 0.5;
+        // only a whole stroke locks with a flash, as only it sounds
+        stroke.locked = Math.abs(stroke.to - stroke.from) <= 0.5;
+        // the rail's run down and its lock (or its run back up): cut to a
+        // whole stroke, so a reversal is silent
         if (Math.abs(stroke.to - stroke.from) > 0.5) {
             Sounds.stop(isOpen ? "lift" : "drop");
             Sounds.move(isOpen ? "drop" : "lift");
+            if (!isOpen)
+                lock.release();
         }
         stroke.start();
+    }
+
+    // the lock, as the last step puts it home
+    onRevealChanged: if (stroke.running && isOpen && !stroke.locked && reveal >= 0.998) {
+        stroke.locked = true;
+        lock.hit();
     }
 
     NumberAnimation {
         id: stroke
 
-        property bool hard: false
+        property bool locked: false
 
         target: root
         property: "reveal"
         easing.type: Easing.BezierSpline
         onFinished: {
-            if (hard && root.isOpen && Tokens.anim.speed > 0 && Tokens.anim.strokes.drop.rebound > 0)
-                settle.start();
             // stowed: the next time down it shows its first page again
             if (!root.isOpen && root.reveal === 0)
                 root.tab = 0;
-        }
-    }
-    // off the stop and back onto it, the way a thrown thing goes: fastest
-    // as it leaves and as it lands. Then a last, much smaller one
-    SequentialAnimation {
-        id: settle
-
-        NumberAnimation {
-            target: root
-            property: "rebound"
-            to: Tokens.anim.strokes.drop.rebound
-            duration: 70 * Tokens.anim.speed
-            easing.type: Easing.OutQuad
-        }
-        NumberAnimation {
-            target: root
-            property: "rebound"
-            to: 0
-            duration: 70 * Tokens.anim.speed
-            easing.type: Easing.InQuad
-        }
-        NumberAnimation {
-            target: root
-            property: "rebound"
-            to: Tokens.anim.strokes.drop.rebound * 0.22
-            duration: 34 * Tokens.anim.speed
-            easing.type: Easing.OutQuad
-        }
-        NumberAnimation {
-            target: root
-            property: "rebound"
-            to: 0
-            duration: 34 * Tokens.anim.speed
-            easing.type: Easing.InQuad
         }
     }
     Behavior on bodyWidth {
@@ -330,7 +298,7 @@ Item {
         x: root.centreX - root.bodyWidth / 2 - root.gusset - 1
         y: root.thickness - 1
         width: root.bodyWidth + root.gusset * 2 + 2
-        height: (root.bodyHeight + 2) * Math.min(1, root.reveal) - root.rebound
+        height: (root.bodyHeight + 2) * Math.min(1, root.reveal)
         clip: true
         visible: root.reveal > 0
 
@@ -349,7 +317,7 @@ Item {
             id: drawer
 
             x: 1
-            y: 1 - root.bodyHeight * (1 - Math.min(1, root.reveal)) - root.rebound
+            y: 1 - root.bodyHeight * (1 - Math.min(1, root.reveal))
             width: root.bodyWidth + root.gusset * 2
             height: root.bodyHeight
 
@@ -452,6 +420,19 @@ Item {
                         swipe.spent = false;
                     }
                 }
+            }
+
+            RailLock {
+                id: lock
+
+                x: root.gusset
+                width: root.bodyWidth
+                height: root.bodyHeight
+                edge: "bottom"
+                tone: Colours.hazard
+                fade: drawer
+                insetStart: Tokens.s(26)
+                insetEnd: Tokens.s(12)
             }
         }
     }

@@ -173,11 +173,23 @@ Singleton {
         // slide: sets off gently and eases to rest, with nothing to hit. For
         // a drawer that should go back in without the knock.
         readonly property var slide: [0.4, 0, 0.2, 1, 1, 1]
+        // rail: a console carried on a motorised rail, as a servo drives
+        // it. It speeds up evenly, runs at one speed, brakes to 1% short of
+        // its stop (by 56%), waits a beat, then takes one quick last step
+        // home (70 to 76%; it locks at about 74%, where the launcher's and
+        // dashboard's sounds hit) and holds. No overshoot and nothing
+        // bounces: it is put there. The dashboard and the launcher coming out (RailLock
+        // flashes as it locks).
+        readonly property var rail: [0.04667, 0, 0.09333, 0.05372, 0.14, 0.16116, 0.24, 0.39139, 0.34, 0.62162, 0.44, 0.85185, 0.48, 0.94395, 0.52, 0.99, 0.56, 0.99, 0.60667, 0.99, 0.65333, 0.99, 0.7, 0.99, 0.72, 0.99, 0.735, 1, 0.76, 1, 0.84, 1, 0.92, 1, 1, 1]
+        // railIn: the same rail run back. A beat while the motor takes
+        // hold, the even speed-up, the run, and it brakes into the frame
+        readonly property var railIn: [0.03333, 0, 0.06667, 0, 0.1, 0, 0.15, 0, 0.2, 0.03448, 0.25, 0.10345, 0.43333, 0.35632, 0.61667, 0.6092, 0.8, 0.86207, 0.86667, 0.95402, 0.93333, 1, 1, 1]
 
         // Strokes for the drawers that still move like machines (the
         // dashboard, the launcher, the level gauges: see Drive). knockAt is
         // where on the stroke the plate knocks (a detent it catches on, or
-        // the end stop); -1 for none.
+        // the end stop); -1 for none. `back`, where a stroke has one, is
+        // how it goes back in, in place of the retract curve.
         readonly property var strokes: ({
                 // a plain slide on good bearings, slowing into place
                 slide: {
@@ -200,23 +212,30 @@ Singleton {
                     knockAt: 0.6,
                     amount: 2.5
                 },
-                // dropped from an overhead drawer: heavy, so it falls the
-                // way a weight does, slow off the latch and still gathering
-                // speed when it hits the bottom stop. `rebound` is how many
-                // pixels it comes back up off the stop before it sits (0
-                // for none). The dashboard opening.
-                drop: {
-                    curve: [0.45, 0, 0.8, 0.4, 1, 1],
-                    duration: 340 * speed,
-                    knockAt: -1,
+                // run out on a motorised rail (the rail curve), and back in
+                // on it. knockAt 1 is the lock, where RailLock flashes. The
+                // launcher (and the emoji picker, on the launcher's stroke).
+                rail: {
+                    curve: rail,
+                    duration: 320 * speed,
+                    knockAt: 1,
                     amount: 0,
-                    rebound: 5
+                    back: {
+                        curve: railIn,
+                        duration: retract
+                    }
                 },
-                // pushed back up into its drawer: starts slow against its
-                // weight and picks up speed until it's gone. The dashboard
-                // closing.
+                // the dashboard's rail, down out of the top frame and back
+                // up into it: longer, it carries more (it locks at 300 ms,
+                // on the drop sound's hit)
+                drop: {
+                    curve: rail,
+                    duration: 400 * speed,
+                    knockAt: 1,
+                    amount: 0
+                },
                 lift: {
-                    curve: [0.45, 0, 0.75, 0.3, 1, 1],
+                    curve: railIn,
                     duration: 320 * speed,
                     knockAt: -1,
                     amount: 0
@@ -230,9 +249,9 @@ Singleton {
                 }
             })
         // the level gauges pop out often, so they slide; the launcher
-        // is driven out on a servo
+        // is run out on its rail
         readonly property string osdStroke: "slide"
-        readonly property string launcherStroke: "servo"
+        readonly property string launcherStroke: "rail"
 
         // smooth deceleration, for colour (an overshoot there would flash)
         readonly property var curve: [0.2, 0, 0, 1, 1, 1]

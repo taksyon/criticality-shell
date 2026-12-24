@@ -37,9 +37,9 @@ Item {
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
-    // the servo carries it a hair past its stop: the plate is that much
-    // taller for the moment, so it stays joined to the frame while its top
-    // (and what's on it) overshoots and settles
+    // past its stop (a stroke that overshoots: the rail it runs on now
+    // doesn't): the plate is that much taller for the moment, so it stays
+    // joined to the frame while its top (and what's on it) overshoots
     readonly property real past: Math.max(0, reveal - 1) * bodyHeight
     readonly property real bodyWidth: console_.width + gap * 2
     readonly property real bodyHeight: console_.height + gap * 2
@@ -205,6 +205,8 @@ Item {
         kick: kick
         axis: "y"
         outward: -1
+        onLanded: lock.hit()
+        onReleased: lock.release()
     }
 
     Item {
@@ -675,6 +677,19 @@ Item {
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
+            }
+
+            RailLock {
+                id: lock
+
+                x: root.gusset
+                width: root.bodyWidth
+                height: drawer.height
+                edge: "top"
+                tone: Colours.uranium
+                fade: drawer
+                insetStart: Tokens.s(12)
+                insetEnd: Tokens.s(26)
             }
         }
     }

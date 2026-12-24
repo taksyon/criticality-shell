@@ -856,7 +856,12 @@ once: it reports something over). The record is kept in
 
 ## Dashboard
 
-The auxiliary console drops out of the top of the frame. It has Caelestia's
+The auxiliary console is run down out of the top of the frame on a
+motorised rail: it speeds up evenly, runs at one speed, brakes to just
+short of its stop, then takes one quick last step home and locks, its
+leading edge strobing and the plate dimming once as the power takes the
+load. Going back up, the motor takes hold (a faint flash) and brakes it
+into the frame. Nothing bounces. It has Caelestia's
 four dashboard pages, as control-room instruments, and an operator page of
 its own. Once it has stowed, it comes down on its first page again the
 next time, whichever page it was left on:
@@ -3415,7 +3420,8 @@ crit-shell ipc call osk state           # what it knows, as JSON
 
 The panels make the noises they look like they would (`sounds.enabled`,
 `sounds.volume`): keys and lever switches click, drawers run out to their
-stops, the dashboard drops on its rack onto a chock, popouts crackle in,
+stops, the dashboard and launch control run out on their rails and lock,
+popouts crackle in,
 and the lock's doors roll shut and seal. A popout's plate knocks home as it
 shuts, and the key map, the mimic panel and the fuel map come and go with
 the panels' own pair. A step of volume or brightness and a change of
@@ -3865,7 +3871,8 @@ the gauge without the panel or its sound.
 
 ## Launcher
 
-**Launch control** rises out of the bottom of the frame: a command line over
+**Launch control** is run up out of the bottom of the frame on a rail, as
+the dashboard is run down (and the emoji picker the same way): a command line over
 the installed applications (desktop entries). Type to search: every word
 has to match, a match at the start of the name or of a word in it ranks
 first, and the apps you launch most come first among equals. With nothing

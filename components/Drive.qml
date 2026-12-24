@@ -5,10 +5,12 @@ import qs.services
 
 // Drives a drawer out and back: `target.reveal` runs 0 (shut) .. 1 (out) on
 // one of Tokens.anim.strokes when `open` changes, and is pulled back on the
-// retract curve. Where the stroke has a knock, `kick` (a Translate) is
-// knocked back towards the frame along `axis`; `outward` is the sign of the
-// way out (+1 right or down, -1 left or up). The Popouts and Dashboard
-// drawers do this inline; newer drawers use this.
+// retract curve, or the stroke's own way back (`back`). Where the stroke
+// has a knock, `kick` (a Translate) is knocked back towards the frame along
+// `axis`; `outward` is the sign of the way out (+1 right or down, -1 left
+// or up). landed() is at the knock, whatever its size: the rail's lock;
+// released() as a whole stroke back in sets off. The
+// Popouts and Dashboard drawers do this inline; newer drawers use this.
 Item {
     id: root
 
@@ -20,6 +22,7 @@ Item {
     property string soundOut: ({
             slide: "slide",
             servo: "servo",
+            rail: "servo",
             stage: "drawer-out",
             ram: "ram"
         })[stroke] ?? "slide"
@@ -36,6 +39,9 @@ Item {
     property real knockAt: -1
     property bool knocked: false
     readonly property bool running: anim.running
+
+    signal landed
+    signal released
 
     visible: false
 
@@ -59,11 +65,17 @@ Item {
         if (open) {
             anim.duration = Math.max(60, m.duration * distance);
             anim.easing.bezierCurve = m.curve;
-            knockAt = m.knockAt > 0 ? anim.from + distance * m.knockAt : -1;
+            // a short correction (a drag let go near the stop) neither
+            // knocks nor lands, as it is silent
+            knockAt = m.knockAt > 0 && (distance > 0.5 || m.amount !== 0) ? anim.from + distance * m.knockAt : -1;
             knock.amount = m.amount * outward;
         } else {
-            anim.duration = Math.max(60, Tokens.anim.retract * distance);
-            anim.easing.bezierCurve = Tokens.anim.retractCurve;
+            const back = m.back ?? {
+                curve: Tokens.anim.retractCurve,
+                duration: Tokens.anim.retract
+            };
+            anim.duration = Math.max(60, back.duration * distance);
+            anim.easing.bezierCurve = back.curve;
             knockAt = -1;
         }
         knocked = false;
@@ -72,6 +84,8 @@ Item {
             const out = Sounds.pick(sound && sound + "-out", soundOut), back = Sounds.pick(sound && sound + "-in", soundIn);
             Sounds.stop(open ? back : out);
             Sounds.move(open ? out : back, open && out === soundOut ? soundOutGain : 1);
+            if (!open)
+                root.released();
         }
         anim.start();
     }
@@ -84,8 +98,9 @@ Item {
     function check(): void {
         if (!knocked && knockAt > 0 && root.target.reveal >= knockAt - 0.002) {
             knocked = true;
-            if (root.kick)
+            if (root.kick && knock.amount !== 0)
                 knock.restart();
+            root.landed();
         }
     }
 

@@ -127,7 +127,8 @@ flicker of bad signal before they lock on.
 
 ### Panels from the frame
 
-- **Auxiliary console**, lowered from the top: overview, a tape deck with
+- **Auxiliary console**, run down from the top on a servo rail that locks
+  home: overview, a tape deck with
   reels and VU meters, a performance board, weather, the operator's record
   and the simulator. ([manual](docs/manual.md#dashboard))
 - **Terminal tray**: a real terminal that ejects from under the console and
@@ -139,7 +140,7 @@ flicker of bad signal before they lock on.
 - **Windows of the apps**: one of each, it follows you between workspaces
   and keeps the size you gave it.
   ([manual](docs/manual.md#windows-of-the-apps))
-- **Launch control**: apps, sums, units and currencies, files, the web, and
+- **Launch control**, run up on the same rail: apps, sums, units and currencies, files, the web, and
   a `:` command deck for the rest. ([manual](docs/manual.md#launcher))
 - **Calculator** and **chronometer**.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
