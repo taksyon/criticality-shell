@@ -2161,7 +2161,7 @@ or run `crit-shell ipc call assistant toggle` (no key is bound by default:
 `keys = { assistant = "SUPER + C" }` in the shell's Hyprland module binds
 one). Each of these opens it on the tab that wants you, one asking leave
 or with a reply you haven't read, if there is one (with the plate out on
-the other tab, the shortcut goes over to it rather than putting the plate
+another tab, the shortcut goes over to it rather than putting the plate
 away). With neither, it opens on the tab it was last on, with that tab's
 conversation as you left it: the tab is kept with the conversations, so
 it is the same after the shell restarts or the machine does, and the
@@ -2194,7 +2194,7 @@ messages and an agent's line. An empty font is the panel font, a size of
 0 the shell's own; sizes go through the text size setting like every
 other.
 
-Two tabs, each a conversation of its own:
+Tabs, each a conversation of its own:
 
 - **CLAUDE** only talks. It has no tools: it can't read a file, run a
   command or browse, and it gets none of the machine's Claude Code set-up
@@ -2210,10 +2210,29 @@ Two tabs, each a conversation of its own:
   waited on with the plate away. Each tool it uses is listed with a lamp:
   amber while it runs, green done, red failed.
 
+There can be up to five CLAUDE CODE tabs: the first, always there, and
+CLAUDE CODE 2 to 5, opened when you want them. Each is a conversation of
+its own, with its own Claude Code session and its own `claude`, so two
+or more can be at work at once, each asking its own leave. The second
+key of the tab row names the code tab on show (or the one you were last
+on) and has a caret: from CLAUDE it goes to that tab, and on a code tab
+it opens the list of them, each with what it is doing (WORKING, ASKS
+LEAVE, AGENTS AT WORK, NEW MESSAGE) and its first message. Pick one to go
+to it, NEW CLAUDE CODE TAB for another, or the bin on its row to close
+it. Closing a tab puts its conversation away in the history, as a new
+conversation would. A tab at work asks ARE YOU SURE? first: STOP AND
+CLOSE stops it and then closes it, KEEP WORKING (or Escape) leaves it.
+The first code tab and CLAUDE can't be closed. The key's lamp is for
+all the code tabs: red while one asks leave, amber while one works,
+orange with a reply unread. The tabs open are kept with the
+conversations, so they are there after a restart. All the code tabs
+work in `assistant.directory`, one tree and one git index between them:
+keep two tabs off the same files.
+
 A reply that finishes (or fails) while you aren't looking at its tab, the
-plate away or on the other tab, waits as a new message: the slot in the
+plate away or on another tab, waits as a new message: the slot in the
 frame lights orange and stays lit (in `"dark"` too), the bay's CLAUDE key
-turns orange and reads NEW MESSAGE, and on the plate the other tab's lamp
+turns orange and reads NEW MESSAGE, and on the plate that tab's lamp
 is orange. Opening the plate on that tab, which the slot, the key, the
 shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
 on that tab clears it too. It is kept across a restart of the shell: a
@@ -2224,7 +2243,8 @@ Such a reply also comes as a desktop notification (`assistant.notify`,
 on by default), from Criticality: "Claude replied" or "Claude Code
 replied" for the tab, the first 200 or so characters of the reply as
 plain text under it ("Claude: the reply failed" and the error, for one
-that failed). Clicking it brings the plate out on that tab with the start
+that failed; "Claude Code 2 replied" for the second code tab, and so
+on). Clicking it brings the plate out on that tab with the start
 of the reply at the top (or brings its window to you, when that is open).
 Each tab has one notification at most: a newer
 reply takes the old one's place, and the reply looked at some other way
@@ -2338,13 +2358,15 @@ is in while it runs, and how many of its agents are through.
 In the header, the clock key (Ctrl+H) lists the tab's past conversations:
 starting a new one (the key beside it, Ctrl+N) puts the one on the plate
 away there, picking one brings it back to carry on, and the bin on a row
-forgets it. The last 40 on each tab are kept. A conversation put away is
+forgets it. The code tabs share one history: each row says which tab it
+was on, and any code tab can take any of them back. The last 40 are kept
+for CLAUDE, and 40 for the code tabs. A conversation put away is
 listed by its first message at first, then by a few words from Claude on
 what it was about: one short turn of `assistant.nameModel` (Haiku by
 default) on your account, with no tools. `""` keeps the first message.
 
 Type and press Enter; Shift+Enter starts a new line. What is typed is each
-tab's own: go to the other tab and it waits where you left it. The reply is written
+tab's own: go to another tab and it waits where you left it. The reply is written
 out as it comes, code on glass with a key to copy it (coloured by the
 language its fence names: Rust, Python, JavaScript and TypeScript, QML,
 C and C++, Go, Java and its kin, Lua, Nix, shell, SQL, JSON, YAML, TOML,
@@ -2365,7 +2387,8 @@ browser; pictures in a reply are shown as links and never fetched.
 | Ctrl+H | The past conversations |
 | Ctrl+V | Paste: a picture or copied files as attachments, words as words |
 | Ctrl+D | Dictate; again to stop and have it typed in |
-| Ctrl+Tab | The other tab |
+| Ctrl+Tab | The next tab (CLAUDE, then each code tab open, round again) |
+| Ctrl+Shift+Tab | The tab before |
 | Page Up / Page Down | Scroll the conversation |
 
 The lock key in the header keeps the plate out, as on the calculator: a
@@ -2384,8 +2407,9 @@ Claude has read their reports), so nothing idles in between.
 That `claude` is not the shell's child (`assistant.detached`, on by
 default). A small host of the shell's own (`services/assistant-host.py`)
 starts it apart from the shell: in a systemd scope of its own under your
-user manager, `criticality-assistant-chat-<id>.scope` or
-`criticality-assistant-code-<id>.scope`, with the shell's environment,
+user manager, `criticality-assistant-chat-<id>.scope`,
+`criticality-assistant-code-<id>.scope` (`codeb` and so on for the other
+code tabs), with the shell's environment,
 directory and umask as they are; where no user manager can be asked, as a
 daemon in a session of its own. The host writes every line Claude prints
 to a journal in `$XDG_RUNTIME_DIR/criticality/assistant` (yours alone to
@@ -2466,7 +2490,7 @@ To see what is running, and to stop a job that no shell is looking after:
 
 ```sh
 crit-shell ipc call assistant jobs            # code-mb2x9k3f1a  running  since 2026-12-22 10:52  this shell's  criticality-assistant-code-mb2x9k3f1a.scope
-crit-shell ipc call assistant stopJob code    # that tab's job; or the name from the list, or all
+crit-shell ipc call assistant stopJob code    # that tab's job (codeb, ... for the others); or the name from the list, or all
 systemctl --user list-units 'criticality-assistant-*'   # the scopes, as systemd sees them
 ```
 
@@ -2493,18 +2517,28 @@ A question can be put from a script or a keybind:
 ```sh
 crit-shell ipc call assistant ask "what does EAGAIN mean?"
 crit-shell ipc call assistant askCode "why did the last nixos-rebuild fail?"
-crit-shell ipc call assistant attach ~/Pictures/shot.png   # with the next message; attachCode for the other tab
+crit-shell ipc call assistant attach ~/Pictures/shot.png   # with the next message; attachCode for the first code tab
 crit-shell ipc call assistant dictate                      # start, or stop and type it in
 ```
 
 Each brings the plate out, or the assistant's window to you when that is
-open.
+open. The Claude Code tabs can be worked the same way, by their keys
+(`code`, then `codeb` to `codee`):
+
+```sh
+crit-shell ipc call assistant tabs                  # the tabs open: key, name, what it is doing
+crit-shell ipc call assistant newTab                # another code tab, the plate out on it; says its key
+crit-shell ipc call assistant askTab codeb "run the tests"
+crit-shell ipc call assistant tab codeb             # the plate on that tab
+crit-shell ipc call assistant closeTab codeb        # only while it is idle; says closed, or why not
+crit-shell ipc call assistant-window tab codeb      # the window on that tab
+```
 
 `assistant.model` and `assistant.codeModel` are each tab's model while the
 model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
 empty leaves it to the CLI.
 
-The EDITOR key beside the two tabs (there on either tab, locked or not, lit
+The EDITOR key beside the tabs (there on every tab, locked or not, lit
 teal while it is out) slides the text editor out from under the plate: the
 [procedures bench](#the-bench), as tall as the plate and as wide as the rest
 of the screen allows; `editor.bench` takes the key away. On a narrow plate the key keeps only
@@ -2515,7 +2549,7 @@ box to type in.
 ### In a window of its own
 
 The assistant also stands in a window, for a conversation you want beside
-your work rather than over it: the same two tabs, the same conversations
+your work rather than over it: the same tabs, the same conversations
 (what is said in one place is there in the other), the same keys. Open it
 with the key in the plate's header beside the lock (the plate goes away,
 and what you were typing goes with you), `:assistant` in the launcher, the
@@ -2524,7 +2558,7 @@ ASSISTANT key on the [apparatus rack](#apparatus-rack), the global shortcut
 = "SUPER + SHIFT + C" }` in the shell's Hyprland module binds one), or IPC:
 
 ```sh
-crit-shell ipc call assistant-window toggle   # or open, close, chat, code
+crit-shell ipc call assistant-window toggle   # or open, close, chat, code, tab codeb
 ```
 
 It is a normal window, which `hypr/criticality.lua` floats: move it, size
@@ -2534,8 +2568,9 @@ and it follows you as every [window of an app](#windows-of-the-apps) does:
 asked for
 while it is open on another workspace, it comes to the one in front of you
 and takes the keyboard; its key and `toggle` put it away only once it is in
-front of you (and with a reply waiting on its other tab they go over to
-that tab instead). `chat` and `code` turn it to that tab.
+front of you (and with a reply waiting on another tab they go over to
+that tab instead). `chat` and `code` turn it to that tab, `tab KEY` to
+any tab open.
 
 The key in its header, where the plate has the one that sent it out, sends
 it back: the plate comes out on the same tab with what you were typing, and
@@ -4286,8 +4321,9 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
-crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob chat|code|NAME|all ends one
-crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
+crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", closeTab KEY
+crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob TAB|NAME|all ends one
+crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code, tab KEY
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status

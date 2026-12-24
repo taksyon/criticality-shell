@@ -144,8 +144,9 @@ flicker of bad signal before they lock on.
 - **Calculator** and **chronometer**.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
-  CLI. One tab talks, the other works on your files and asks first. Its
-  turns carry on through a restart of the shell.
+  CLI. One tab talks; up to five Claude Code tabs work on your files at
+  once, each in its own session, and ask first. Its turns carry on
+  through a restart of the shell.
   ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks.
   ([manual](docs/manual.md#level-gauges))
