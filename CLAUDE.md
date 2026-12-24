@@ -118,6 +118,10 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
      `modules/bar/`, `ShellState`) means the whole suite.
    - `tools/rig/run <file or check> -j 2`: by name.
    - `tools/rig/run -j 2`: everything, about 20 minutes. Before a merge.
+   - `tools/rig/run --cpu`: not in any of the above. What the shell's
+     main thread costs in each state, against budgets; several minutes,
+     with no other rig running. After a change to what ticks, animates
+     or redraws (`docs/dev/rig.md`).
 4. A QML edit needs no build: the rig copies the working tree. A change
    under `plugin/`, `helper/`, `nix/` or `CMakeLists.txt` is rebuilt by the
    rig itself from the files on disk; a flake build (`nix build .`, a
@@ -137,8 +141,9 @@ The live shell and a rig's shell are the same program under the same user.
 - Never start a second Hyprland, load the Hyprland plugin into the live
   one, or set `CRITICALITY_RIG=1` in a real session.
 - Never run the real `claude` in a check: `tools/rig/fake_claude.py`.
-- The rig has no real Hyprland, sound, lock screen or system bus. Say what
-  a change leaves untested there instead of calling it verified.
+- The rig has no real Hyprland, sound or system bus, and its lock screen
+  can be locked but never unlocked. Say what a change leaves untested
+  there instead of calling it verified.
 
 ## Keeping this page true
 

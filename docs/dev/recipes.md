@@ -39,6 +39,7 @@ right: fix the line in the same change.
 - `shell.qml`: `import qs.modules.<dir>`. Windows are created by name from `ShellApps.windowed`; without the import the module does not exist.
 - More than toggle: a service holding the flag (`holder:`, `flag:`, `opens:`), whose `show()` and `IpcHandler` call `Windows.summon(key, toggle)`.
 - `tools/rig/checks/check_windows.py`: a `_window(...)` and an `_escape_leaves(...)` line. Run `tools/rig/run apps load windows`.
+- `tools/rig/checks/check_cpu.py`: the key in `WINDOWS`, and a budget `window_<key>` in `checks/cpu_baseline.json` (a static check fails without). `tools/rig/run --cpu 'cpu.window_<key>'` measures it.
 - Traps: never set the open flag by hand (static check); use `ShellApps.find(key).open()` or `.toggle()`. Titles are unique and fixed (Hyprland, the keeper and the rig find the window by title). Escape must not close or hide it. A service may name `Windows` only inside a function, never in a binding. An entry with no `window`, `opens` or `holder` opens nothing unless it is in `tools` and `run()` of `modules/tools/Toolbox.qml`.
 
 ## 5. Plate or drawer out of the frame

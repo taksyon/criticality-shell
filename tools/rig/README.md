@@ -19,6 +19,7 @@ tools/rig/run --keep load     # leave a failed check's scratch dir
 tools/rig/run -j 3            # three rigs side by side
 tools/rig/run --changed       # only the checks the change can break
 tools/rig/run --changed --list  # what that would run, and why
+tools/rig/run --cpu           # the CPU checks, alone (see "CPU per state")
 ```
 
 One line a check, with its name and its time:
@@ -52,7 +53,9 @@ checks that share one) and runs N of them at a time, the groups that took
 longest last time first, so that a long group does not start last and
 run on alone at the end. The lines of different groups then come mixed.
 How long each check took is kept in `~/.cache/criticality-rig/times.json`
-(a check not in it counts as 5 seconds).
+(a check not in it counts as 5 seconds). `--cpu` refuses `-j` above 1:
+its checks measure, and a second rig at work makes their numbers
+meaningless.
 
 ### Only what a change can break
 
@@ -97,6 +100,10 @@ of those words: its source, the helpers and constants of its file it
 uses, the values a generated check was made with and its rig's options.
 Words are compared by their lower-case parts, so `plant-room`,
 `plantRoom` and `Plant room` are the same.
+
+Never picked: the CPU checks of `check_cpu.py`. They are in no run but
+`tools/rig/run --cpu`; a change to that file or to its baseline picks
+only its static check.
 
 Always run: the static checks, and for any change to the shell the
 checks in `ALWAYS` (`check_load.py`, and that the shell writes nothing
@@ -150,6 +157,195 @@ Config.bar.side`, `rig.py shot DIR name`, `rig.py ctl DIR workspace 3`,
 `rig.py down DIR` stops a rig and removes its scratch dir, and `rig.py
 reap` does that for every rig whose runner is gone.
 
+## CPU per state
+
+```bash
+tools/rig/run --cpu                   # every state: about seven minutes
+tools/rig/run --cpu 'cpu.window_*'    # some of them, by name
+tools/rig/run --cpu --list
+python3 tools/rig/checks/check_cpu.py history [--work|--wake] [STATE...]
+python3 tools/rig/checks/check_cpu.py record
+```
+
+`checks/check_cpu.py` measures what the shell costs while it sits in one
+state, a check a state (`check_cpu.check_<state>`): the desktop idle, the
+bar hidden, the dashboard down on each page, a bar panel that is still
+(the clock) and one that moves (the core), the launcher, the fuel map,
+the apparatus rack, each app window open and idle, a window resized ten
+times a second, the assistant writing a long reply (the fake claude's
+`stream`), the screens off (and off with the dashboard left down), the
+desktop idle again after all of that, the session locked, and locked with
+the screens off. It makes repeatable what was once measured by hand.
+
+The first state, `idle`, is the desktop of a shell just started. Before
+any other, every plate, panel and window is opened and closed once: what
+the shell loads the first time something opens stays loaded and goes on
+costing (the idle desktop does about a third more work after than
+before; `idle` against `idle_after` shows it), and a state's numbers
+must not depend on which states a run names or which came before.
+
+**Alone.** A second rig, or a suite under `-j`, makes the numbers
+meaningless, so these checks are in no run but `--cpu`: the file's `RIG`
+says `"alone": True`, which keeps them out of the plain run, `--changed`,
+every `-j` worker and `tools/rig/changed.py`. `--cpu` holds nothing else,
+refuses `-j` above 1 and `--changed`, and starts one rig at a time. Each
+state is skipped, with a line that says so, while any other rig is up on
+the machine (another tree's run, a `rig.py up`). Only the file's static
+check, that the baseline holds together, runs with the others.
+
+**What is measured.** Each thread's time on a CPU is read from
+`/proc/PID/task/TID/schedstat` (nanoseconds; `stat`'s clock ticks where
+there is no schedstat) at both ends of a window of two seconds. A state
+gets three windows, or five where it should be still, after a pause to
+settle, and the median of each number counts. Nothing is asked of the
+shell inside a window: one probe costs its main thread over a
+millisecond. Windows are two seconds because much of the shell's idle
+work has a period of one or two: with one-second windows the medians of
+the same state were two to three times further apart. A median leaves
+out what comes less often than every other window (the processes
+window's heavier pass every six seconds): it is a typical two seconds,
+not an average.
+
+| | |
+| --- | --- |
+| GUI % | the shell's main thread (the task whose id is the process's), in per cent of one CPU. QML, JavaScript, timers and bindings run here, as on a real machine. The number with a budget |
+| work | what that thread did, in millions of instructions a second, user space only (`perf_event_open`, which the kernel allows of one's own processes while `kernel.perf_event_paranoid` is 2 or less). The number that says a state got worse |
+| wake/s | how often that thread woke (its voluntary context switches): a timer or an animation left running shows here first |
+| shell | every thread of the shell, in per cent of one CPU. In a rig this is mostly drawing in software (llvmpipe, a thread a CPU), which a real machine gives to its GPU: it says that something draws, not what it costs |
+| sway | the rig's compositor, which composites in software too |
+| rest | what the rest of the machine took meanwhile, in per cent of one CPU |
+
+Why instructions as well as time: the governor decides how long the same
+work takes. On one laptop the idle desktop did 3.8 million instructions
+a second in every run, on battery and on mains, and took between 1.2%
+and 1.6% of a CPU on battery (powersave) and 0.6% on mains
+(performance); with other programs busy the clock speeds up and the time
+drops by a third. The count is the same at any clock frequency and on
+either kind of core, and from run to run on one power source it stayed
+within about a tenth for all but the states whose work comes in bursts
+(the performance page, the assistant writing, the processes window).
+Where the counter cannot be had the checks go by
+time alone, with its wide tolerance. A state that animates by the frame
+(a dashboard page) does somewhat more work where the rig draws faster,
+so on mains: one more reason each power source has its own record.
+
+**What fails.**
+
+- A state that does more work than was recorded for it (`tolerance.work`),
+  within its budget or not.
+- A state over its GUI budget with no overrun recorded for it, or further
+  over than recorded than `tolerance.gui` allows.
+- A state that should be still (idle, the bar hidden, the screens off,
+  locked) whose GUI thread wakes more often than recorded
+  (`tolerance.wake`).
+- The screens off and something draws: any render thread of the shell, or
+  sway, above a twentieth of a per cent.
+- In the second rig (below): a surface that commits more often than the
+  state allows.
+
+A state that fails is measured a second time, and fails only if it
+fails again: the shell answers what happens on the machine (a drive, a
+unit, a notification), and one such moment is not a state got worse. A
+state measured while the rest of the machine took more than three CPUs
+in eight is never failed, only skipped. Up to there the work and the
+wakeups hold (two busy loops beside the rig added a twelfth to the work
+and nothing to the wakeups), though the time does not.
+
+**The baseline**, `checks/cpu_baseline.json`:
+
+- `budgets`: per state, the most its GUI thread should take, in per cent
+  of one CPU. The starting ones: 1 idle, 2 with a plate or a window open
+  and at rest, 0 with the screens off or the session locked.
+- `tolerance`: for `gui`, `work` and `wake`, how far over a recorded
+  number a run may be: so many `points`, or `ratio` of the number,
+  whichever is more. `states` gives one state a ratio of its own, where
+  what it does comes in bursts that three windows catch more or fewer of
+  (the processes window).
+- `recorded`: what one machine measured on one power source and governor
+  (the key says all three), per state: `gui`, `work`, `wake`, `shell`,
+  `sway`, and `"overrun": true` where `gui` is over the budget.
+- `commits`: per state of the second rig, the commits a second each
+  surface is allowed (`allow`) and what a surface over that is known to
+  make today (`known`).
+
+Where today's shell does not meet a budget, the state is not left out and
+its budget is not raised: `recorded` holds what it measured, and the
+check says `XFAIL` as long as it is no worse than that, `FAIL` when it
+is, and `XPASS` once it is under the budget (record again then). The
+`XFAIL` lines, and the entries with `"overrun"`, are the list of what is
+still to do. A state recorded just under its budget that a noisy run
+puts just over says `XFAIL` too ("at its budget").
+
+**Like with like.** Time depends on the machine and on mains or battery,
+so `recorded` is kept per machine, power source and governor, and a run's
+time is compared only with the entry for its own. Work and wakeups are
+compared with what the same machine recorded on any power source. On a
+machine with nothing recorded the budgets still hold, but a state over
+its budget is skipped with a line that says nothing is recorded. To
+record: run `tools/rig/run --cpu` three times on a machine doing nothing
+else, then `check_cpu.py record`, which writes the median of the last
+three measurements of each state (those taken while the rest of the
+machine took under one CPU) and marks the overruns. With fewer than
+three of a state it refuses, unless `--at-least 2` allows it. On a
+machine that is never that quiet (a live session beside the rig),
+`--rest 150` takes what was measured with up to a CPU and a half busy
+elsewhere, and the entry says so (`rest_under`); the mains record of the
+first machine was made that way. `record` and `history` take `--profile "MACHINE, on POWER, GOVERNOR"` for a power
+source other than the one the machine is on now. A state measured after
+the machine was plugged in or unplugged mid-run is skipped: the run is
+filed under what it began with.
+
+**History.** Every state of every run is appended to
+`cpu-history.jsonl` in the rig's cache (`~/.cache/criticality-rig`, or
+`$RIG_CACHE`) as it is measured, with the machine, power source,
+governor, platform profile, load, tree, commit and whether the tree had
+changes. The table at the end of a run has an "earlier" column, the
+median of the runs before on the same machine and power source, and
+`check_cpu.py history` prints the last twelve runs a column each, so a
+slow creep shows though no run fails.
+
+**Commits by surface.** After the measuring rig a second one runs with
+`WAYLAND_DEBUG=client`, which makes libwayland write every request to the
+shell's output. `get_layer_surface` names each layer surface by its
+namespace (`criticality-shell` is the frame, `criticality-ambient` the
+small windows of what never stops, `criticality-core` the dashboard's
+core), `set_title` each window, `get_lock_surface` the lock; the
+`wl_surface.commit` lines are counted per surface over three seconds in
+ten of the states. The log costs the shell about a tenth more time with
+the dashboard down, which is why it is a rig of its own and its CPU
+numbers are not used. Which surface commits, and none against some in a
+still state, are the same on any machine; the rate of a surface that
+animates is capped by the rig's 60 Hz and its software drawing, so those
+are allowed loosely. Sway's IPC has no frame counters, and a
+`frameSwapped` counter made through the probe reads nothing (it reaches
+Quickshell's window proxy, not the QQuickWindow).
+
+**What the rig changes.** `appearance.ambientFps` is held at 5, the rate
+the default of 20 gives on a quiet machine. Left alone the ambient tick
+follows the machine's load (`services/Pulse.qml`), which in a rig is the
+rig's own software drawing and whatever else runs: the idle desktop then
+woke 45 to 85 times a second from one run to the next. The lock is given
+no fingerprint reader and no camera.
+
+**What it cannot measure.**
+
+- The GPU. The shell draws with llvmpipe in a rig and sway with pixman,
+  so the render threads' and sway's numbers say only that something
+  draws and how often. What a frame costs on real hardware is not here.
+- A real Hyprland, and real DPMS: "screens off" is the shell's own flag
+  (`Idle.screensOff`) and the rig's output switched off, which stops
+  frame callbacks as DPMS does.
+- Unlocking, and what follows it: a rig can be locked but not unlocked,
+  so the locked states come last and the rig is thrown away.
+- Mains against battery on a machine where only one was recorded.
+- Sound, the network and the real system bus, as everywhere in the rig.
+
+A new state is a `State(...)` in `STATES` with a context manager that
+brings it about and puts the desktop back, and a budget in the baseline.
+A new app window needs its key in `WINDOWS` and a budget
+`window_<key>`. The static check `check_cpu_baseline_holds_together`
+fails without either.
+
 ## Writing a check
 
 A check file is `checks/check_<name>.py`. Every function in it named
@@ -194,6 +390,7 @@ def check_opens_on_a_section(rig):
 | `group` | `""` | a name: the file gets a rig of its own, where its options alone would share one with other files |
 | `fresh` | `False` | every check of the file gets a rig of its own |
 | `timeout` | `120` | seconds a check may take |
+| `alone` | `False` | the file's checks measure: they are in no run but `tools/rig/run --cpu`, which starts one rig at a time (`check_cpu.py`) |
 
 `RIG = None` is a file of static checks: no rig is started and its
 functions take no argument (`checks/check_static.py`). No `RIG` at all is
@@ -237,6 +434,14 @@ The runner says `XFAIL` with the reason. Once the bug is mended the check
 passes and the runner says `XPASS`: take the mark out. For a bug that
 shows only on some runs give `racy=True`; a pass is then a plain `PASS`.
 Put the asserts that do not depend on the bug before the `raise`.
+
+The CPU checks use the same words for a state that is over its budget
+and no worse than was recorded (`XFAIL`) or under it again (`XPASS`);
+their marks are not in the check but in `checks/cpu_baseline.json` (see
+"CPU per state").
+
+A check may return a line of text: the runner prints it after `PASS`
+(`check_cpu.py` says what it measured).
 
 ### What a check has
 
@@ -314,8 +519,8 @@ The fake Hyprland and the stand-ins:
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`
   gets a slow reply, a tool request or an error; `steps`, `agents`,
-  `chain`, `big`, `spawn`, `asks`, `flood`, `where`, `idle`, `deaf` and
-  `exit` are other turns, listed at the top of that file).
+  `chain`, `big`, `spawn`, `asks`, `flood`, `stream`, `where`, `idle`,
+  `deaf` and `exit` are other turns, listed at the top of that file).
 - `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
   A user unit named on a line of `active-units` in the rig's dir is one
   `systemctl is-active` says runs (the rig's shell has no user manager);
@@ -519,7 +724,8 @@ What still reaches the machine:
   `libinput debug-events`, and `udevadm monitor`). Read only.
 - `nix build` runs when the package or the tools are not in the cache,
   and the cache (`~/.cache/criticality-rig`, with its GC roots) is in
-  your real home.
+  your real home. So are the times of the last runs (`times.json`) and
+  what every `--cpu` run measured (`cpu-history.jsonl`).
 - Results of failed runs stay under `$TMPDIR/crit-rig-results` until you
   remove them.
 
@@ -535,9 +741,17 @@ What still reaches the machine:
 - GPU effects and the shell's own screen capture: sway draws in software
   (pixman), so the magnifier, `screenshot freeze`, window previews and
   shaders show nothing or are skipped.
-- The lock screen (a locked rig would need a real password), the polkit
-  plate (polkit is off), `instruments qrread` (it needs a selection made
-  with slurp).
+- Unlocking. A rig can be locked (`lock lock`: the rig's sway takes the
+  session lock, and IPC, the probe and swaymsg still answer), which is
+  how `check_cpu.py` measures the lock screen, but not unlocked: that
+  takes the real password through PAM, or logind's Unlock, and a rig has
+  no logind session. So lock last, on a rig used for nothing after, with
+  `lock.fingerprint` and `lock.face` off, and never send a key to a
+  locked rig: a passkey typed there would go to the real PAM for the
+  real user. The passkey field, the doors and what follows an unlock are
+  untested.
+- The polkit plate (polkit is off), `instruments qrread` (it needs a
+  selection made with slurp).
 - Sound, the real system bus (battery, network, Bluetooth, drives) and
   anything that needs the network.
 - The assistant's host in a systemd scope: a rig has no user manager, so

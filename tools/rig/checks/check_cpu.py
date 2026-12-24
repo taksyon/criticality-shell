@@ -69,11 +69,14 @@ commit beside it.
     python3 tools/rig/checks/check_cpu.py history [--work|--wake] [--all] [STATE...]
         the runs kept for this machine and power source, a column each:
         a slow creep shows here
-    python3 tools/rig/checks/check_cpu.py record [--runs 3] [--at-least N]
+    python3 tools/rig/checks/check_cpu.py record [--runs 3] [--at-least N] [--rest P]
         write the medians of the last three measurements of each state
         (those made on a quiet machine) into cpu_baseline.json, as what
         this machine measures on this power source; with fewer than
-        three of a state it refuses, unless --at-least allows fewer
+        three of a state it refuses, unless --at-least allows fewer.
+        Quiet is the rest of the machine under one CPU: --rest 150
+        takes what was measured with up to a CPU and a half busy, for a
+        machine that is never quieter (the entry says so, "rest_under")
     Both take --profile "MACHINE, on POWER, GOVERNOR" for another power
     source of the history than the one the machine is on now.
 """
@@ -1281,6 +1284,7 @@ def _record(argv):
     count = int(_option(argv, "--runs", 3))
     least = int(_option(argv, "--at-least", count))
     profile = _option(argv, "--profile", PROFILE)
+    rest = float(_option(argv, "--rest", QUIET))
     assert not BROKEN, BROKEN
     runs = list(runs_of(read_history(profile)).values())
     states, short = {}, []
@@ -1288,7 +1292,7 @@ def _record(argv):
         n = state.name
         # the last measurements of the state on a quiet machine, whichever
         # runs they are in: on a shared machine few runs are quiet throughout
-        last = [r[n] for r in runs if n in r and _is_number(r[n].get("gui")) and _is_number(r[n].get("rest")) and r[n]["rest"] <= QUIET][-count:]
+        last = [r[n] for r in runs if n in r and _is_number(r[n].get("gui")) and _is_number(r[n].get("rest")) and r[n]["rest"] <= rest][-count:]
         if len(last) < least:
             short.append("%s (%d)" % (n, len(last)))
             continue
@@ -1300,12 +1304,12 @@ def _record(argv):
             entry["overrun"] = True
         states[n] = entry
     if short:
-        print("%d measurements on a quiet machine are wanted of each state, for %s; too few of: %s. Run tools/rig/run --cpu again" % (
-            least, profile, ", ".join(short)))
+        print("%d measurements on a quiet machine (the rest of it under %g%% of one CPU) are wanted of each state, for %s; too few of: %s. Run tools/rig/run --cpu again" % (
+            least, rest, profile, ", ".join(short)))
         return 1
     facts = next((e for r in reversed(runs) for e in r.values()), {})
     BASE.setdefault("recorded", {})[profile] = {
-        "when": time.strftime("%Y-%m-%d"), "commit": facts.get("commit", ""), "measurements": count,
+        "when": time.strftime("%Y-%m-%d"), "commit": facts.get("commit", ""), "measurements": count, "rest_under": rest,
         "platform_profile": _dict(facts.get("machine")).get("platform_profile", ""), "states": states}
     with open(BASELINE + ".tmp", "w") as f:
         json.dump(BASE, f, indent=2)

@@ -4739,6 +4739,7 @@ tools/rig/run --list          # name them and do nothing
 tools/rig/run -j 3            # three rigs side by side
 tools/rig/run --changed       # only the checks your change can break
 tools/rig/run --changed --list  # what it would run, and why
+tools/rig/run --cpu           # what the shell costs in CPU, state by state
 ```
 
 While you work, run `tools/rig/run --changed`: it looks at the files
@@ -4757,6 +4758,16 @@ Each check prints one line: `PASS`, `FAIL`, `SKIP`, or `XFAIL` for a check
 that met a known bug of the shell exactly as it is written down (`XPASS`
 once that bug is gone). A failed check leaves a screenshot, taken as it
 failed, and a log; the run then exits with 1.
+
+`tools/rig/run --cpu` is a run of its own: it measures the shell's main
+thread in each of some forty states (the desktop idle, each dashboard
+page, each app window open, a window being resized, the assistant
+writing, the screens off, locked) against the budgets in
+`tools/rig/checks/cpu_baseline.json`, and prints a table. A state over
+its budget that is no worse than was recorded there is an `XFAIL`, and
+those lines are the list of what is still to do. It needs the machine to
+itself, so no other run holds these checks and it refuses `-j`; it takes
+several minutes. `tools/rig/README.md` ("CPU per state") has the method.
 
 It needs `nix`: the wrapper and the plugin are built from `nix/local.nix`
 and kept in `~/.cache/criticality-rig`, and QML edits need no build. It
