@@ -271,6 +271,7 @@ Singleton {
         if (!c)
             return "";
         c.clear();
+        c.attachments = [];
         c.pickModel = "";
         c.effort = "";
         c.mode = "manual";
@@ -296,6 +297,10 @@ Singleton {
         c.closing = false;
         c.shelve();
         c.clear();
+        // (a picture pasted in is a file of its own, gone with the tab)
+        for (const a of c.attachments)
+            if (a.temp)
+                Quickshell.execDetached(["rm", "-f", "--", a.path]);
         c.attachments = [];
         c.opened = false;
         if (lastTab === key)
@@ -889,14 +894,20 @@ Singleton {
         // root.openTab, closeTab for the rest, kept in the state file)
         property bool opened: key === "chat" || key === "code"
         // nothing under way: no turn, no claude up (or a job's relay on its
-        // way), no leave asked, nothing waiting to be sent. Only so can
-        // the tab be closed.
-        readonly property bool idle: !busy && !proc.running && !proc.attaching && job === null && ask === null && queue.length === 0 && later.length === 0
+        // way), no leave asked, nothing waiting to be sent, no file still
+        // being read to go with a message. Only so can the tab be closed.
+        readonly property bool idle: !busy && !proc.running && !proc.attaching && job === null && ask === null && queue.length === 0 && later.length === 0 && reading.length === 0
         // to be closed once it is idle (the plate's "are you sure?" said
-        // yes to closing it at work: it has been stopped)
+        // yes to closing it at work: it has been stopped). A call of its
+        // own for each tab (Qt.callLater runs one call of a function for
+        // all made in the same pass); refused, as when the tab is at work
+        // again by then, the closing is off.
         property bool closing: false
         onIdleChanged: if (idle && closing)
-            Qt.callLater(root.closeTab, key)
+            Qt.callLater(() => {
+                if (closing && root.closeTab(key) !== "closed")
+                    closing = false;
+            })
         // what it is doing, in a word or two (ipc: assistant tabs)
         readonly property string doing: ask !== null ? "asking leave" : busy ? "working" : lingering ? "agents at work" : unseen ? "new message" : "idle"
         // ultracode can be had with this tab's model (root.checkUltracode)

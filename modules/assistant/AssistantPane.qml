@@ -157,14 +157,20 @@ Item {
             Assistant.onTab(tab);
     }
     // A tab closed (here, on the other pane, over IPC), or found closed
-    // once the state file is read: the pane goes to the first code tab.
+    // once the state file is read: the pane goes to the first code tab,
+    // and what was typed there goes with the tab (one opened again with
+    // that key starts with nothing said).
     function stayOnOpenTab(): void {
         if (!Assistant.loaded)
             return;
+        const open = Assistant.openTabs;
         if (!Assistant.channel(codeTab).opened)
             codeTab = "code";
         if (Assistant.tabFor(tab) !== tab)
             tab = "code";
+        for (const k of Object.keys(drafts))
+            if (!open.includes(k))
+                delete drafts[k];
     }
     readonly property var openTabs: Assistant.openTabs
     onOpenTabsChanged: Qt.callLater(stayOnOpenTab)
