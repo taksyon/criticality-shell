@@ -1561,16 +1561,27 @@ ringing.
   On a short screen with large text (768 high, text scale 1.2) that is
   under the window's least size, which is a clipboard's shape too, so
   it is that. On a screen too narrow for it (one stood on end) it is
-  held to the width they leave, in the same shape. Standing up, the log
-  is over the work orders, each the window's whole width; give the
-  window more width than height, and enough for a card's row of keys
-  beside the log, and they go side by side again, the log on the left.
-  From then on it
+  held to the width they leave, in the same shape. From then on it
   opens at the size you last gave it, through restarts of the shell, as
   the [assistant's](#in-a-window-of-its-own) does: logging out starts a
   new session, and a clipboard again. (The first restart onto a build
   with this is no new session: a size you gave it before holds until
   you next log in.)
+
+  The whole window is one page that scrolls: the header, the log, the
+  boxes a new order is written in and every card, so nothing is cut off
+  in a small window. The log's box keeps one height whatever the
+  window's (about five notes), with a scroll of its own for a longer
+  day. Standing up, the log is over the new order's boxes and the cards
+  under them, one to a row, each the window's whole width. Give the
+  window more width than height and the cards hang in **groups by
+  urgency**, side by side under the log: URGENT, PRIORITY, ROUTINE and
+  LOW, each under a heading in its colour with how many hang there (how
+  many were found, while you search), a group's cleared cards at its
+  foot. A window too narrow for four columns of cards has fewer, the
+  groups sharing them in that order, one under another. With enough
+  width for a card's row of keys beside the log, the new order's boxes
+  go to the right of the log.
 
   A note is written on the line at the foot of the log; one that starts
   with a time (`06:40 pump started`) is stamped with it, and the time
@@ -4741,6 +4752,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
 | `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least size, a clipboard's shape too; on a 900 x 1440 one held to the width left, in the same shape |
 | `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders), at 1130 x 810 (side by side), at 900 x 600 (lying down but too narrow for two columns: the log over the orders) and at the least size, text scale 1 and 1.2, a card's text and keys lie as they should |
+| `check_shiftlog.check_one_page_and_groups_by_urgency` | the pane is one page (a wheel over a card takes the header and the log up with it, a sought card comes into view); the log's side is one height at every window size; lying down the cards hang in groups by urgency side by side, four columns at 1700 wide and fewer at 1130 with the groups sharing them, each heading with how many hang, a cleared card at its group's foot; standing up one to a row with no headings; a card's description in the labels' grey |
 
 A check that opens a window and looks at its size starts with
 `rig.probe("Windows.forget('')")`, which drops every kept size (of the

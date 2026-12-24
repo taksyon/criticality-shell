@@ -1054,6 +1054,150 @@ def check_card_layout(rig):
         rig.move(*REST)
 
 
+# ---- one page, and the cards in groups by urgency ---------------------------
+
+# most pressing first, as the groups lie
+GROUPS = ["urgent", "high", "normal", "low"]
+PAGE = "root.find(%s, 'objectName', 'shiftPage')" % PANE
+# o0 urgent; o1, o2 priority; o3 to o8 routine; o9 low; o10 low, cleared
+RACK = ([{"title": "Urgent one", "priority": "urgent", "description": "what it says"},
+         {"title": "High one", "priority": "high"}, {"title": "High two", "priority": "high"}]
+        + [{"title": "Routine %d" % i} for i in range(6)]
+        + [{"title": "Low one", "priority": "low"},
+           {"title": "Low done", "priority": "low", "open": False, "closed": 1797900500000}])
+IN_GROUP = {"urgent": [0], "high": [2, 1], "normal": [8, 7, 6, 5, 4, 3], "low": [9, 10]}
+RACK_PARTS = ["shiftHeader", "logSide", "orderEntry", "orderRack"]
+
+
+def _sized_open(rig, size):
+    rig.probe("Windows.forget('shiftlog')")
+    if size:
+        rig.probe("(function(k) { k.openW = %d; k.openH = %d; return true; })(Windows.keeper('shiftlog'))" % size)
+    win = _open(rig)
+    rig.settle(0.5)
+    return win
+
+
+def _rack(rig):
+    names = RACK_PARTS + ["group-" + g for g in GROUPS] + ["card-o%d" % i for i in range(len(RACK))]
+    return _still(rig, lambda: _boxes(rig, names), "the rack")
+
+
+def _inside(inner, outer):
+    # (to the pixel either way: each is rounded on its own)
+    return (inner[0] >= outer[0] - 1 and inner[1] >= outer[1] - 1
+            and inner[0] + inner[2] <= outer[0] + outer[2] + 1 and _bottom(inner) <= _bottom(outer) + 1)
+
+
+def _groups_lie(rig, win, what):
+    """Lying down: the groups side by side in as many columns as have
+    room, most pressing at the left, sharing a column in their order;
+    each card in its own group, newest first, a cleared one at the foot."""
+    w = win["rect"][2]
+    t40, t16, t350 = rig.probe("[Tokens.t(40), Tokens.t(16), Tokens.t(350)]")
+    cols = max(1, min(4, (w - t40 + t16) // (t350 + t16)))
+    assert rig.probe(PANE + ".grouped") is True, what
+    assert rig.probe(PANE + ".rackColumns") == cols, (what, cols)
+    got = _rack(rig)
+    boxes = [got["group-" + g] for g in GROUPS]
+    assert all(boxes), (what, got)
+    col = [i * cols // 4 for i in range(4)]
+    for i in range(1, 4):
+        a, b = boxes[i - 1], boxes[i]
+        if col[i] == col[i - 1]:
+            assert b[0] == a[0] and b[1] >= _bottom(a), "%s: %s is not under %s: %s %s" % (what, GROUPS[i], GROUPS[i - 1], a, b)
+        else:
+            assert b[0] >= a[0] + a[2] and b[1] == boxes[0][1], "%s: %s is not beside %s at the top: %s %s" % (what, GROUPS[i], GROUPS[i - 1], a, b)
+    for g, ids in IN_GROUP.items():
+        cards = [got["card-o%d" % i] for i in ids]
+        assert all(cards), (what, g, got)
+        for c in cards:
+            assert _inside(c, got["group-" + g]), "%s: a card of %s is outside its group: %s %s" % (what, g, c, got["group-" + g])
+        tops = [c[1] for c in cards]
+        assert tops == sorted(tops) and len(set(tops)) == len(tops), "%s: the cards of %s are out of order: %s" % (what, g, tops)
+    return cols, got
+
+
+@on_rig(**FLOAT)
+def check_one_page_and_groups_by_urgency(rig):
+    """The whole pane is one page: the header, the log and the cards go
+    up together under a mouse wheel, and a card that is sought comes
+    into view. The log's side keeps one height whatever the window's. In
+    a window lying down the cards hang in groups by urgency, side by side
+    under the log (four columns with room, the groups sharing fewer),
+    each heading with how many hang there, a cleared card at its group's
+    foot and not counted; standing up they are one to a row with no
+    headings. A card's description is in the labels' grey, a shade under
+    its title's."""
+    mark = rig.mark()
+    _fresh(rig, RACK)
+    try:
+        log_height = rig.probe("Tokens.t(248)")
+        # ---- lying down, wide: a column a group
+        win = _sized_open(rig, (1700, 760))
+        cols, got = _groups_lie(rig, win, "1700 x 760")
+        assert cols == 4, cols
+        tally = "root.find(root.find(%s, 'objectName', 'group-%%s'), 'objectName', 'groupTally').text" % PANE
+        assert [rig.probe(tally % g) for g in GROUPS] == ["01", "02", "06", "01"]
+        assert got["logSide"][3] == log_height, (got["logSide"], log_height)
+        assert got["orderEntry"][0] > got["logSide"][0] + got["logSide"][2], got
+        assert got["orderRack"][1] >= _bottom(got["logSide"]) and got["orderRack"][2] > got["logSide"][2], got
+        says = "root.find(%s, 'objectName', 'cardSays').color" % PANE
+        assert rig.probe("Qt.colorEqual(%s, Colours.label) && !Qt.colorEqual(%s, Colours.text)" % (says, says)) is True
+        _shut(rig)
+        # ---- lying down, narrower: fewer columns, the groups sharing them
+        win = _sized_open(rig, (1130, 640))
+        cols, got = _groups_lie(rig, win, "1130 x 640")
+        assert 1 < cols < 4, cols
+        assert got["logSide"][3] == log_height, (got["logSide"], log_height)
+        # one page: more of it than the window shows, and a wheel over a
+        # card takes the header, the log and the card up as one
+        high, shown = rig.probe("[%s.contentHeight, %s.height]" % (PAGE, PAGE))
+        assert high > shown + 100, (high, shown)
+        assert rig.probe(PAGE + ".contentY") == 0
+        rig.move(*_at(rig, win, "card-o0"))
+        rig.wheel(2)
+        rig.wait_for(lambda: rig.probe(PAGE + ".contentY") > 0, 5, what="the page to scroll")
+        after = _rack(rig)
+        by = round(rig.probe(PAGE + ".contentY"))
+        for n in ("shiftHeader", "logSide", "orderRack", "card-o0"):
+            assert abs(got[n][1] - after[n][1] - by) <= 1, "%s did not go up with the page (%s): %s to %s" % (n, by, got[n], after[n])
+        # a card that is sought comes into view (the oldest routine one,
+        # at the foot of its group)
+        rig.probe(PAGE + ".contentY = 0")
+        assert _bottom(_rack(rig)["card-o3"]) > shown, "the card is in view before it is sought"
+        rig.probe("ShiftLog.sought = 'o3'")
+
+        def in_view():
+            c = _boxes(rig, ["card-o3"])["card-o3"]
+            return c and c[1] >= 0 and _bottom(c) <= shown
+
+        rig.wait_for(in_view, 5, what="the sought card to come into view")
+        rig.probe("ShiftLog.sought = ''")
+        _shut(rig)
+        # ---- standing up: one to a row, in the search's order, no headings
+        win = _sized_open(rig, (620, 900))
+        assert rig.probe(PANE + ".grouped") is False
+        got = _rack(rig)
+        assert got["logSide"][3] == log_height, (got["logSide"], log_height)
+        assert got["orderEntry"][1] > _bottom(got["logSide"]), got
+        assert not any(got["group-" + g] for g in GROUPS), got
+        assert rig.spot("objectName", "groupHead", top=PANE) is None
+        order = rig.probe(PANE + ".cards.map(o => o.id)")
+        assert order == ["o0", "o2", "o1", "o8", "o7", "o6", "o5", "o4", "o3", "o9", "o10"], order
+        cards = [got["card-" + i] for i in order]
+        assert all(cards), got
+        assert len({c[0] for c in cards}) == 1 and all(c[2] == got["orderRack"][2] for c in cards), cards
+        for a, b in zip(cards, cards[1:]):
+            assert b[1] >= _bottom(a), "the cards are not one under another: %s" % cards
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("ShiftLog.sought = ''")
+        rig.ipc("shiftlog", "close")
+        rig.probe("Windows.forget('shiftlog')")
+        rig.move(*REST)
+
+
 # ---- its first size: a clipboard's ------------------------------------------
 
 # a clipboard's board, 9 x 12.5 in: the shape of the window's first float

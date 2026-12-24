@@ -21,10 +21,14 @@ import qs.modules.settings
 //     while it is one the note will be stamped with.
 //   - NOTES, the other leaf of the left side: one page of free-form text,
 //     not dated, written to its file as you type.
-//   - The WORK ORDERS on the right (under the log in a window standing
-//     up, as the window first floats: a clipboard's shape, or one too
-//     narrow for two columns): to-dos hung as tag-out cards, the most
-//     pressing first and, among equals, the newest. A card has a
+//   - The WORK ORDERS: what hangs a new one on the right of the log (under
+//     it in a window standing up, as the window first floats: a
+//     clipboard's shape, or one too narrow for the two side by side), and
+//     under both, across the window, the to-dos hung as tag-out cards. In
+//     a window standing up they are one to a row, the most pressing first
+//     and, among equals, the newest; in one lying down they hang in groups
+//     by urgency, side by side, a group's cleared cards at its foot. A
+//     card has a
 //     title and, under it, a description if it was given one; its pencil
 //     key (or a click on the title) opens it to change the two and its
 //     priority: Enter in the title or Ctrl+Enter in the description
@@ -46,6 +50,9 @@ import qs.modules.settings
 // in hand, shown over the cards until a card's picture key (amber then),
 // or a new order, takes it. A
 // click on a picture opens it; its corner mark, held, takes it off.
+//
+// The whole of it is one page that scrolls: the header, the log (a box
+// of one height, with a scroll of its own for a long day) and every card.
 //   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
 Item {
     id: win
@@ -103,6 +110,45 @@ Item {
     // window standing up (its first, a clipboard's), or one too narrow
     // for a row of a card's keys in the orders' column beside the log.
     readonly property bool oneColumn: height > width || Math.round((width - Tokens.t(60)) * 0.42) < Tokens.t(360)
+    // the log's side, from its leaves to its entry line: one height
+    // whatever the window's, the page under it being the cards'
+    readonly property real logHeight: Tokens.t(248)
+    // The cards in groups by urgency, side by side: in a window lying
+    // down. As many columns as have room for a row of a card's keys, four
+    // at the most (a group each); with fewer, the groups share them in
+    // their order, one under another.
+    readonly property bool grouped: width > height
+    readonly property real rackGap: Tokens.t(16)
+    readonly property int rackColumns: grouped ? Math.max(1, Math.min(ShiftLog.priorities.length, Math.floor((width - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap)))) : 1
+    // the rack: its columns, each a list of groups { key, name, cards }
+    // (standing up: one column, one group with no name, every card)
+    readonly property var racks: {
+        if (!grouped)
+            return [[{ key: "", name: "", cards: cards }]];
+        const groups = ShiftLog.priorities.slice().reverse().map(p => ({ key: p.key, name: p.name, cards: cards.filter(o => o.priority === p.key) }));
+        const cols = [];
+        for (let i = 0; i < rackColumns; i++)
+            cols.push([]);
+        groups.forEach((g, i) => cols[Math.floor(i * rackColumns / groups.length)].push(g));
+        return cols;
+    }
+    // a card's item, by its order's id (null: not on the rack)
+    function cardItem(id: string): Item {
+        const name = "card-" + id;
+        // (the rack's row, a column, a group, its cards)
+        const walk = (it, depth) => {
+            if (it.objectName === name)
+                return it;
+            if (depth < 3)
+                for (const k of it.children) {
+                    const found = walk(k, depth + 1);
+                    if (found)
+                        return found;
+                }
+            return null;
+        };
+        return walk(rackRow, 0);
+    }
     // the work order being changed, by id, and what its card's fields
     // hold: kept here, since every card is made again when any order
     // changes (the file, a picture arriving)
@@ -130,7 +176,20 @@ Item {
             estimate: draftEstimate
         }))
             Sounds.play("key-up");
-        order.forceActiveFocus();
+        // the keys back to the new order's title, if it is in view: with
+        // the page scrolled past it, what was typed next would go into a
+        // box nobody sees (and Enter would hang it)
+        const top = right.y + order.y;
+        if (top + order.height > page.contentY && top < page.contentY + page.height)
+            order.forceActiveFocus();
+        else
+            page.forceActiveFocus();
+    }
+    // the shot bar (a shot in hand) into view: it is part of the page
+    function showShotBar(): void {
+        const top = right.y + shotBar.y - Tokens.t(8);
+        if (page.contentY > top)
+            page.contentY = Math.max(0, top);
     }
     // the card the launcher's search asked for: in view, lit a while
     function reveal(): void {
@@ -142,13 +201,9 @@ Item {
             Qt.callLater(win.reveal);
             return;
         }
-        for (let i = 0; i < cardsRep.count; i++) {
-            const it = cardsRep.itemAt(i);
-            if (it && it.modelData.id === ShiftLog.sought) {
-                rack.contentY = Math.max(0, Math.min(it.y - Tokens.t(8), rack.contentHeight - rack.height));
-                break;
-            }
-        }
+        const it = cardItem(ShiftLog.sought);
+        if (it)
+            page.contentY = Math.max(0, Math.min(it.mapToItem(page.contentItem, 0, 0).y - Tokens.t(8), page.contentHeight - page.height));
         soughtAway.restart();
     }
     Connections {
@@ -156,6 +211,19 @@ Item {
 
         function onSoughtChanged(): void {
             Qt.callLater(win.reveal);
+        }
+        // a shot arrives in hand (the darkroom's WORK ORDER): its bar,
+        // and DISCARD, in view
+        function onOfferedChanged(): void {
+            if (ShiftLog.offered !== "")
+                Qt.callLater(win.showShotBar);
+        }
+        // a picture that did not get onto its card, with the page
+        // scrolled past the line that says why: said in a toast, the card
+        // left where it is
+        function onShotErrorChanged(): void {
+            if (ShiftLog.shotError !== "" && page.contentY > right.y + shotBar.y + shotBar.height)
+                Toasts.show("Shift log", "No picture attached: " + ShiftLog.shotError, "image_not_supported", "error", 4000);
         }
     }
     Timer {
@@ -200,18 +268,32 @@ Item {
             ShiftLog.pane = null;
     }
 
-    Item {
+    // the page: everything on it scrolls as one (what is written in it is
+    // put on the sheet inside, so places are taken from `page`)
+    Flickable {
+        id: page
+
+        Coast {
+            target: page
+        }
+
+        objectName: "shiftPage"
         anchors.fill: parent
         focus: true
+        clip: true
+        contentHeight: rack.y + rack.height + Tokens.t(20)
+        boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: SetScrollBar {}
         Keys.onEscapePressed: win.dismissed()
 
         // ---- header ------------------------------------------------------
         Item {
             id: header
 
+            objectName: "shiftHeader"
             x: Tokens.t(20)
             y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
+            width: page.width - Tokens.t(40)
             // the keys sit beside the title when they fit, under it when
             // the window is narrow or the text large; the height follows
             readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.implicitWidth > width
@@ -294,12 +376,13 @@ Item {
         Item {
             id: left
 
+            objectName: "logSide"
             x: Tokens.t(20)
             y: header.y + header.height + Tokens.t(16)
-            width: win.oneColumn ? parent.width - Tokens.t(40) : Math.round((parent.width - Tokens.t(60)) * 0.58)
-            // (over the orders: a little under half the height, the
-            // orders having their entry over their cards)
-            height: win.oneColumn ? Math.round((parent.height - y - Tokens.t(36)) * 0.42) : parent.height - y - Tokens.t(20)
+            width: win.oneColumn ? page.width - Tokens.t(40) : Math.round((page.width - Tokens.t(60)) * 0.58)
+            // (beside the new order's boxes it is as high as they are, if
+            // a long description makes them higher)
+            height: win.oneColumn ? win.logHeight : Math.max(win.logHeight, right.height)
 
             // the two leaves of this side
             Row {
@@ -605,8 +688,10 @@ Item {
 
             x: win.oneColumn ? left.x : left.x + left.width + Tokens.t(20)
             y: win.oneColumn ? left.y + left.height + Tokens.t(16) : left.y
-            width: parent.width - x - Tokens.t(20)
-            height: win.oneColumn ? parent.height - y - Tokens.t(20) : left.height
+            width: page.width - x - Tokens.t(20)
+            // (to the priorities, or to the shot bar under them when it
+            // holds something)
+            height: shotBar.height > 0 ? shotBar.y + shotBar.height : prios.y + prios.height
 
             // the heading's row: the name (how many were found, while a
             // search has words), the search key at its right end and, from
@@ -767,7 +852,9 @@ Item {
 
                 y: order.y + order.height + Tokens.t(6)
                 width: parent.width
-                height: Math.max(Tokens.t(48), orderDesc.implicitHeight)
+                // (beside the log, it takes what the log's height leaves
+                // over the priorities)
+                height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.oneColumn ? 0 : win.logHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
                 color: Colours.display
                 border.width: 1
                 border.color: orderDesc.activeFocus ? Colours.coolant : Colours.displayEdge
@@ -904,52 +991,154 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
             }
+        }
 
-            Flickable {
-                id: rack
+        // ---- the rack: the cards, under the log and the new order's boxes,
+        // across the page
+        Item {
+            id: rack
 
-                Coast {
-                    target: rack
-                }
+            objectName: "orderRack"
+            x: left.x
+            y: Math.max(left.y + left.height, right.y + right.height) + Tokens.t(16)
+            width: page.width - Tokens.t(40)
+            height: Math.max(rackRow.height, Tokens.t(60))
 
-                y: shotBar.y + shotBar.height + (shotBar.height > 0 ? Tokens.t(8) : Tokens.t(2))
-                width: parent.width
-                height: parent.height - y
-                clip: true
-                contentHeight: cardsCol.height
-                boundsBehavior: Flickable.StopAtBounds
-                T.ScrollBar.vertical: T.ScrollBar {
-                    width: Tokens.t(6)
-                    contentItem: Rectangle {
-                        color: Colours.edgeStrong
-                    }
-                }
+            Row {
+                id: rackRow
 
-                Column {
-                    id: cardsCol
+                spacing: win.rackGap
 
-                    width: rack.width - Tokens.t(10)
-                    spacing: Tokens.t(8)
+                Repeater {
+                    model: win.racks
 
-                    Repeater {
-                        id: cardsRep
+                    Column {
+                        id: rackCol
 
-                        model: win.cards
+                        required property var modelData
 
-                        Card {}
+                        width: Math.floor((rack.width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
+                        spacing: win.rackGap
+
+                        Repeater {
+                            model: rackCol.modelData
+
+                            Column {
+                                id: group
+
+                                required property var modelData
+
+                                objectName: "group-" + modelData.key
+                                width: rackCol.width
+                                spacing: Tokens.t(8)
+
+                                GroupHead {
+                                    visible: group.modelData.key !== ""
+                                    width: parent.width
+                                    name: group.modelData.name
+                                    tone: win.prioColour(group.modelData.key)
+                                    cards: group.modelData.cards
+                                }
+                                Repeater {
+                                    model: group.modelData.cards
+
+                                    Card {}
+                                }
+                            }
+                        }
                     }
                 }
             }
-            // in the list area, outside the Flickable: its content is empty
+            // (standing up: the groups say it themselves)
             Txt {
                 x: (rack.width - width) / 2
-                y: rack.y + Tokens.t(24)
-                visible: win.cards.length === 0
+                y: Tokens.t(24)
+                visible: win.cards.length === 0 && !win.grouped
                 text: win.searching && win.words.trim() !== "" ? "NONE FOUND" : "NO WORK ORDERS"
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.small
             }
+        }
+    }
+
+    // A group's heading on the rack lying down: a mark and the urgency's
+    // name in its colour, a rule to the column's end, and in a chip how
+    // many hang there (how many were found, while a search has words).
+    // With none it is dim, and says so under the rule.
+    component GroupHead: Item {
+        id: gh
+
+        property string name
+        property color tone
+        property var cards: []
+        readonly property bool finding: win.searching && win.words.trim() !== ""
+        readonly property int tally: finding ? cards.length : cards.filter(o => o.open).length
+
+        objectName: "groupHead"
+        height: Tokens.t(22) + (cards.length === 0 ? Tokens.t(20) : 0)
+
+        Item {
+            width: parent.width
+            height: Tokens.t(22)
+            opacity: gh.tally === 0 ? 0.55 : 1
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Tokens.t(4)
+                height: Tokens.t(12)
+                color: gh.tone
+            }
+            Txt {
+                id: ghName
+
+                x: Tokens.t(10)
+                anchors.verticalCenter: parent.verticalCenter
+                text: gh.name
+                label: true
+                color: gh.tone
+                font.pixelSize: Tokens.font.tiny
+                font.letterSpacing: Tokens.font.tracking
+            }
+            Rectangle {
+                x: ghName.x + ghName.width + Tokens.t(8)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, ghChip.x - Tokens.t(6) - x)
+                height: 1
+                color: Colours.alpha(gh.tone, 0.45)
+            }
+            CutBox {
+                id: ghChip
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: ghTally.implicitWidth + Tokens.t(7) * 2
+                height: Tokens.t(18)
+                tl: Tokens.t(4)
+                br: Tokens.t(4)
+                color: Colours.alpha(gh.tone, 0.16)
+                borderColor: gh.tone
+
+                Txt {
+                    id: ghTally
+
+                    objectName: "groupTally"
+                    anchors.centerIn: parent
+                    text: (gh.tally < 10 ? "0" : "") + gh.tally
+                    color: gh.tone
+                    font.family: Tokens.font.mono
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+        }
+        Txt {
+            x: Tokens.t(10)
+            y: Tokens.t(24)
+            visible: gh.cards.length === 0
+            text: gh.finding ? "NONE FOUND" : "NONE HANGING"
+            label: true
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.tiny
         }
     }
 
@@ -1238,7 +1427,8 @@ Item {
                     wrapMode: Text.Wrap
                     maximumLineCount: 10
                     elide: Text.ElideRight
-                    color: Colours.text
+                    // (a shade under the title's: what is read second)
+                    color: Colours.label
                     font.pixelSize: Tokens.font.small
                 }
                 // its pictures: a click opens one, the corner mark held
