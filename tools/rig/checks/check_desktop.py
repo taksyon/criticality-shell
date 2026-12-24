@@ -1314,6 +1314,72 @@ def check_toast_opens_what_it_came_from(rig):
     assert rig.probe("Alarms.tiles.filter(t => t.latched).map(t => t.key)") == []
 
 
+def _pocket_closes(rig, names, lying):
+    """Each panel named, out and back: the pocket shut under one that
+    hangs across its mouth and open under one clear of it, and open again
+    after. `lying`: the bar lies along the top, with the window's legend
+    in the pocket, which must stay as it is through all of it."""
+    win = "root.frame('')"
+    pop = "root.panel('popouts', '')"
+    bar = "root.find(null, 'objectName', 'barMenuArea').parent"
+    legend = "(function(l) { return l ? [l.opacity, Math.abs(l.height - %s.pocketDepth) < 0.6] : null; })(root.find(%s, 'objectName', 'pocketLegend'))" % (bar, bar)
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+    assert rig.probe(win + ".pocketed") is True, "the rig's bar has no pocket"
+    rig.wait_probe(win + ".pocketShut", 0)
+    if lying:
+        assert rig.probe(legend) == [1, True], "no legend of the window in the pocket: %s" % rig.probe(legend)
+    seen = set()
+    try:
+        for name in names:
+            rig.ipc("bar", "open", name)
+            rig.wait_probe(pop + ".current", name)
+            rig.wait_probe(pop + ".reveal", 1)
+            rig.settle(0.5)
+            # where the plate lies along the bar, by its own box, and the
+            # pocket's mouth
+            box, along, mouth = rig.probe("""(function(p, b) {
+                const h = p.hitbox, at = h.mapToItem(null, 0, 0);
+                return [p.horizontal ? [at.x, at.x + h.width] : [at.y, at.y + h.height], [p.alongFrom, p.alongTo], [b.pocketFrom, b.pocketTo]];
+            })(%s, %s)""" % (pop, bar))
+            assert abs(box[0] - along[0]) <= 2 and abs(box[1] - along[1]) <= 2, "%s: the plate lies at %s, and says %s" % (name, box, along)
+            on = box[1] > mouth[0] and box[0] < mouth[1]
+            seen.add(on)
+            assert name != "window" or on, "the window's panel does not hang across the pocket: %s, %s" % (box, mouth)
+            assert rig.probe(win + ".panelOnPocket") is on, (name, box, mouth)
+            rig.wait_probe(win + ".pocketShut", 1 if on else 0)
+            # the frame cuts no pocket under it
+            assert rig.probe("%s.pocketReach * (1 - %s.pocketShut) > 0.5" % (win, win)) is not on
+            if lying:
+                assert rig.probe(legend) == [1, True], "the window's legend went with the pocket under %s: %s" % (name, rig.probe(legend))
+            rig.ipc("bar", "close")
+            rig.wait_probe(pop + ".current", "")
+            rig.wait_probe(win + ".pocketShut", 0)
+    finally:
+        rig.ipc("bar", "close")
+    # (along the top the panels are wide and the mouth is most of the bar:
+    # none hangs clear of it there)
+    assert True in seen and (lying or False in seen), "no panel hangs clear of the pocket here, or none across it: %s" % seen
+
+
+def check_panel_closes_the_pocket_over(rig):
+    """A panel of the bar that hangs across the mouth of the bar's pocket
+    has the pocket close over while it is out, so it hangs from a straight
+    edge and not over a gap. A panel clear of the mouth leaves the pocket
+    open, and the pocket opens again when the panel has gone."""
+    _pocket_closes(rig, ("window", "notifs", "channels", "drives"), False)
+
+
+@on_rig(config={"bar": {"side": "top"}})
+def check_panel_leaves_the_legend_in_the_pocket(rig):
+    """Under a bar along the top, where the window's legend hangs in the
+    pocket: the pocket closes over under a panel across its mouth, and
+    the legend stays as it was, neither faded nor squeezed (only a drawer
+    coming out fades it)."""
+    _pocket_closes(rig, ("window", "notifs", "clock"), True)
+    assert not rig.log_errors(), rig.log_errors()
+
+
 def check_quiet_log(rig):
     """After all of the above the shell's output has no error lines."""
     assert os.path.isfile(os.path.join(REPO, "tools", "fake-hyprland.py"))

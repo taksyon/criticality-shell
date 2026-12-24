@@ -38,6 +38,11 @@ Item {
     property real pocketFrom: 0
     property real pocketTo: 0
     property real pocketDepth: 0
+    // its depth with nothing closing it over (unset: as deep as it is).
+    // The vent beside the cut is laid out by this one: it lies in the bar,
+    // not in the cut, and stays where it is while the pocket closes over
+    // under one of the bar's panels.
+    property real pocketDepthAtRest: -1
     // the least floor it keeps: a short mouth makes a shallower pocket
     property real pocketFloorMin: 2
     // how far each side runs along the edge for each pixel of depth: 1 is
@@ -63,7 +68,10 @@ Item {
     // the pocket's measures along the inner edge: its mouth (from, to),
     // depth, the depth of the first step, the ledge, how far the bar
     // reaches in from the frame there, and whether there is one at all
-    readonly property var pocketGeom: {
+    readonly property var pocketGeom: pocketGeomAt(pocketDepth)
+    readonly property var pocketGeomAtRest: pocketDepthAtRest < 0 ? pocketGeom : pocketGeomAt(pocketDepthAtRest)
+
+    function pocketGeomAt(depth: real): var {
         const upright = pocket === "left" || pocket === "right";
         const lo = (upright ? inner.y : inner.x) + cut;
         const hi = (upright ? inner.y + inner.height : inner.x + inner.width) - cut;
@@ -71,7 +79,7 @@ Item {
         const to = Math.min(pocketTo, hi);
         const run = Math.max(0, pocketRun);
         const room = to - from - pocketFloorMin;
-        const d = run > 0.001 ? Math.min(pocketDepth, room / (2 * run)) : pocketDepth;
+        const d = run > 0.001 ? Math.min(depth, room / (2 * run)) : depth;
         const ledge = Math.max(0, Math.min(pocketStep, d, (room - 2 * d * run) / 2));
         const bar = pocket === "left" ? leftEdge : pocket === "right" ? rightEdge : pocket === "top" ? topEdge : bottomEdge;
         return {
@@ -210,7 +218,7 @@ Item {
     // as far along, lie in the bar instead, centred between the lip and
     // the screen's edge (shorter if the bar is too narrow for them).
     readonly property var grilleLines: {
-        const g = pocketGeom;
+        const g = pocketGrilleBeside ? pocketGeomAtRest : pocketGeom;
         if (!pocketGrille || !g.on)
             return [];
         const inset = Tokens.s(6);

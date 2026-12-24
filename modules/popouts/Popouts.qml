@@ -339,6 +339,11 @@ Item {
         return Math.round(Math.max(left, Math.min(right, wantX)));
     }
     property real animatedX: bodyX
+    // where the plate lies along the bar's edge, gussets and all, once it
+    // has come to rest: the frame closes the bar's pocket over under it
+    // (ContentWindow's panelOnPocket)
+    readonly property real alongFrom: horizontal ? bodyX - leadPad : bodyY - rounding
+    readonly property real alongTo: horizontal ? bodyX + bodyWidth + tailPad : bodyY + bodyHeight + rounding
 
     Behavior on animatedX {
         enabled: root.reveal > 0.99

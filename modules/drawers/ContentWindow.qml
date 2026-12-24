@@ -158,7 +158,28 @@ PanelWindow {
     readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * (pocketReach * pocketRun + pocketStep)
     readonly property bool pocketed: barEnabled && Config.bar.entries.includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
-    readonly property real pocketShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : barSide === "bottom" ? launcher.reveal : 0))
+    // A panel of the bar hangs from the bar's edge at its full width.
+    // Where that is across the pocket's mouth (the window's panel under
+    // its legend, the bar's menu, a lamp's panel beside a slant) it would
+    // hang over a gap, so the pocket closes over while such a panel is
+    // out, as it does for the drawers, and the panel joins a straight
+    // edge. `panelOver` eases the change when an open panel moves along
+    // the bar onto the mouth or off it. The window's legend stays where
+    // it stands meanwhile, on the bar now and not in a cut (it is what
+    // its own panel hangs from, and what puts it away): only a drawer
+    // coming out fades it (`drawerShut`, which is what the bar is told).
+    readonly property bool panelOnPocket: pocketed && popouts.alongTo > bar.pocketFrom && popouts.alongFrom < bar.pocketTo
+    property real panelOver: panelOnPocket ? 1 : 0
+    readonly property real drawerShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : barSide === "bottom" ? launcher.reveal : 0))
+    readonly property real pocketShut: Math.max(drawerShut, Math.min(1, panelOver * 2.5 * popouts.reveal))
+
+    // (eased only while a plate that is out glides along the bar, as the
+    // plate's own place is: one coming out from shut is where it is at
+    // once, and so is this)
+    Behavior on panelOver {
+        enabled: popouts.reveal > 0.99
+        Anim { duration: Tokens.anim.normal }
+    }
 
     // The space reserved for the frame and bar stays put through fullscreen.
     // A fullscreen window ignores it anyway, and Hyprland doesn't re-tile
@@ -895,6 +916,7 @@ PanelWindow {
         pocketFrom: bar.pocketFrom
         pocketTo: bar.pocketTo
         pocketDepth: win.pocketReach * (1 - win.pocketShut)
+        pocketDepthAtRest: win.pocketReach
         pocketFloorMin: bar.pocketFloorMin
         pocketRun: win.pocketRun
         pocketStep: win.pocketStep
@@ -1029,7 +1051,7 @@ PanelWindow {
             popouts: popouts
             // the pocket the frame cuts, for the window's legend in it
             pocketed: win.pocketed
-            pocketShut: win.pocketShut
+            pocketShut: win.drawerShut
             pocketRun: win.pocketRun
             pocketStep: win.pocketStep
             // carried off (see barGhost): what's left is its imprint

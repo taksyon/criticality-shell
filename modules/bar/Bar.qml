@@ -330,6 +330,8 @@ Item {
     Loader {
         id: pocketLegend
 
+        objectName: "pocketLegend"
+
         readonly property bool cut: !root.horizontal || root.pocketed
         readonly property real deep: root.pocketDepth * (1 - root.pocketShut)
 
