@@ -4,7 +4,8 @@ the top left, the key sliding the menu bar out (FILE, EDIT, VIEW, GO,
 HELP), a menu dropping down from it, its rows doing what the file
 manager's keys do, and the keys back in the pane once it goes (or with
 the field a row opens). Escape takes a menu down and leaves the window
-up. In a narrow window the title and the keys step aside for the bar."""
+up. In a narrow window the title and the keys step aside for the bar.
+With the terminal docked, the disks show in the room under the places."""
 
 RIG = {"group": "files-header", "timeout": 120}
 
@@ -151,4 +152,34 @@ def check_narrow_window_makes_room(rig):
         rig.wait_probe("root.find(%s, 'text', 'FUEL HANDLING') !== null" % PANE, True, 3)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        rig.ipc("files", "close")
+
+
+def check_disks_beside_the_docked_terminal(rig):
+    """Docking the terminal brings up STORAGE under the places: a row per
+    disk (from df) with how full it is, and reading them starts no du
+    (the spent fuel pool window stays shut and idle). A click on a disk
+    opens that window on it; the dock away, the panel goes."""
+    mark = rig.mark()
+    _open(rig)
+    try:
+        panel = "root.find(%s, 'text', 'STORAGE')" % PANE
+        assert rig.probe(panel + " === null"), "STORAGE shows with no terminal docked"
+        rig.probe(PANE + ".toggleTerminal()")
+        rig.wait_probe(panel + " !== null", True, 5)
+        rig.wait_probe("Storage.mounts.length > 0", True, 5)
+        rig.wait_for(lambda: rig.spot("objectName", "storageDisk", top=PANE), 5, what="a disk row")
+        rig.settle(0.5)
+        assert rig.probe("Storage.open") is False and rig.probe("Storage.scanning") is False, "reading the disks started a scan"
+        target = rig.probe("Storage.mounts[0].target")
+        rig.click(*_at(rig, "objectName", "storageDisk"))
+        rig.wait_probe("Storage.open", True, 5)
+        rig.wait_probe("Storage.mount", target, 5)
+        rig.ipc("storage", "close")
+        rig.wait_probe("Storage.open", False, 5)
+        rig.probe(PANE + ".toggleTerminal()")
+        rig.wait_probe(panel + " === null", True, 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("storage", "close")
         rig.ipc("files", "close")

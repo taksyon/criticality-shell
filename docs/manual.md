@@ -1867,6 +1867,15 @@ size (a folder's is counted as you watch, links not followed), the dates,
 owner and group, and the mode, which the nine keys change (on your own
 files). For several things picked, their count and total size.
 
+**Storage.** While the terminal is docked (F4, Ctrl+`), the room under the
+places beside it lists the disks: every mounted filesystem, the fullest
+first, with how full it is (the bar amber from `alarms.diskPercent`) and
+what is free, as the pane's foot counts it. The one the pane the keys are
+in is on is outlined. A click opens the
+[spent fuel pool](#units-storage-and-processes) on it, to see what fills it.
+It is read as it shows, every half a minute while it does, and as each
+job ends; reading it starts no scan.
+
 ### Night light
 
 The screen warms toward `nightLight.night` (3400 K) in the evening and back

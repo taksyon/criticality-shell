@@ -20,7 +20,8 @@ Singleton {
     // the directory looked at, and the mount it is on
     property string path: ""
     property string mount: ""
-    // [{ target, source, size, used, pcent }] in KiB, from df
+    // [{ target, source, size, used, avail, pcent }] in KiB, from df
+    // (avail: what can still be written, less the blocks kept for root)
     property var mounts: []
     // by directory: { total, children: [{ path, name, size }] }, KiB
     property var cache: ({})
@@ -136,17 +137,24 @@ Singleton {
         return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
     }
 
+    // a df stuck on a mount that has stopped answering (NFS, sshfs) is
+    // let go, or no df would ever be read again
+    Timer {
+        interval: 10000
+        running: df.running
+        onTriggered: df.running = false
+    }
     Process {
         id: df
 
         // as the alarm's probe reads it, less what can't fill up
-        command: ["df", "-k", "--output=source,size,used,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs", "-x", "iso9660", "-x", "ramfs"]
+        command: ["df", "-k", "--output=source,size,used,avail,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs", "-x", "iso9660", "-x", "ramfs"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const seen = new Set();
                 const out = [];
                 for (const line of text.split("\n").slice(1)) {
-                    const m = line.trim().match(/^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/);
+                    const m = line.trim().match(/^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/);
                     // one line per device: a btrfs subvolume or a bind mount once
                     if (!m || seen.has(m[1]))
                         continue;
@@ -155,14 +163,16 @@ Singleton {
                         source: m[1],
                         size: Number(m[2]),
                         used: Number(m[3]),
-                        pcent: Number(m[4]),
-                        target: m[5]
+                        avail: Number(m[4]),
+                        pcent: Number(m[5]),
+                        target: m[6]
                     });
                 }
                 out.sort((a, b) => b.pcent - a.pcent);
                 root.mounts = out;
-                // nothing picked yet: the fullest
-                if (!root.path && out.length > 0)
+                // nothing picked yet: the fullest (with the window open:
+                // read for the file manager's disks alone, no du is started)
+                if (root.open && !root.path && out.length > 0)
                     root.go(out[0].target);
                 else if (root.path)
                     root.mount = root.mountOf(root.path);

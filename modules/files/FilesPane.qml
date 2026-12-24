@@ -1080,6 +1080,17 @@ Item {
             onClosed: root.here.focusView()
         }
 
+        // ---- the disks, beside the docked terminal --------------------------
+        FilesStorage {
+            x: side.x
+            y: dock.y + Tokens.t(8)
+            width: side.width
+            height: Math.max(0, dock.height - Tokens.t(8))
+            visible: !root.slim && height >= Tokens.t(90)
+            pane: root.here
+            busy: header.busy
+        }
+
         // ---- the terminal, docked ------------------------------------------
         FilesTerminal {
             id: dock
