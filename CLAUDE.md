@@ -119,9 +119,10 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
    - `tools/rig/run <file or check> -j 2`: by name.
    - `tools/rig/run -j 2`: everything, about 20 minutes. Before a merge.
    - `tools/rig/run --cpu`: not in any of the above. What the shell's
-     main thread costs in each state, against budgets; several minutes,
-     with no other rig running. After a change to what ticks, animates
-     or redraws (`docs/dev/rig.md`).
+     main thread costs in each state, against budgets; about ten
+     minutes, with no other rig running. After a change to what ticks,
+     animates or redraws (`docs/dev/rig.md`). Exit status 2 and a last
+     line "NOT A PASS" mean states were not judged: not a green run.
 4. A QML edit needs no build: the rig copies the working tree. A change
    under `plugin/`, `helper/`, `nix/` or `CMakeLists.txt` is rebuilt by the
    rig itself from the files on disk; a flake build (`nix build .`, a
@@ -141,6 +142,9 @@ The live shell and a rig's shell are the same program under the same user.
 - Never start a second Hyprland, load the Hyprland plugin into the live
   one, or set `CRITICALITY_RIG=1` in a real session.
 - Never run the real `claude` in a check: `tools/rig/fake_claude.py`.
+- Never send a key to a locked rig: its passkey field goes to the real
+  PAM and the real account. `rig.type` and `rig.key` refuse once a rig
+  was locked through `rig.ipc`; do not lock one any other way.
 - The rig has no real Hyprland, sound or system bus, and its lock screen
   can be locked but never unlocked. Say what a change leaves untested
   there instead of calling it verified.

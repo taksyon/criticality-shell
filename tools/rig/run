@@ -18,7 +18,9 @@
                                      nothing else: they measure, so they
                                      run alone, one rig at a time, and no
                                      other run holds them (not the plain
-                                     one, not --changed, never with -j)
+                                     one, not --changed, never with -j),
+                                     and it refuses to start while
+                                     another rig is up
 
 One line a check, its name and how long it took:
 
@@ -32,7 +34,10 @@ One line a check, its name and how long it took:
 A failed check leaves a screenshot and the end of the shell's log in the
 results directory (printed at the end). Exit status: 0 when none failed
 (XFAIL and XPASS do not fail a run), 1 when a check failed, 2 when no
-check matched or the rig's tools could not be had, 130 when interrupted.
+check matched, the rig's tools could not be had, or a --cpu run could not
+judge every state it measured (another rig came up, the machine was busy,
+nothing is recorded for it: its last line says which), 130 when
+interrupted.
 tools/rig/README.md says how to write a check.
 """
 
@@ -114,6 +119,16 @@ class Check:
             p = p[:-3] if p.endswith(".py") else p
             p = os.path.basename(p)
             if any(fnmatch.fnmatchcase(n, p) for n in names):
+                return True
+        return False
+
+    def named_by_file(self, patterns):
+        """True when one of the patterns names this check's file (`cpu`,
+        `check_cpu.py`, `cpu.idle`), not only its function."""
+        mod = self.module.__name__
+        for p in patterns:
+            p = os.path.basename(p[:-3] if p.endswith(".py") else p).split(".")[0]
+            if fnmatch.fnmatchcase(mod, p) or fnmatch.fnmatchcase(mod[len("check_"):], p):
                 return True
         return False
 
@@ -254,6 +269,8 @@ class Runner:
             return "SKIP", str(e)
         except rigmod.KnownBug as e:
             return "XFAIL", "known shell bug: %s" % e
+        except rigmod.Gone as e:
+            return "XPASS", str(e)
         except CheckTimeout:
             return "FAIL", "timed out after %ss" % check.timeout
         except KeyboardInterrupt:
@@ -473,9 +490,12 @@ def main():
         return 2
     checks = [c for c in discover(alone=args.cpu) if c.matches(args.names)]
     if args.names and not args.cpu and not args.worker and args.changed is None and os.environ.get("RIG_REEXEC") != "1":
-        # named, and left out: say so, or the name seems to match nothing
+        # named, and left out: say so, or the name seems to match nothing.
+        # Only where that explains something: nothing else matched, or
+        # the file itself was named (a CPU state's name is also that of
+        # ordinary check files: apps, idle, launcher)
         held = [c for c in discover(alone=True) if c.matches(args.names)]
-        if held:
+        if held and (not checks or any(c.named_by_file(args.names) for c in held)):
             print("rig: %d checks of %s left out: they measure, and run only with tools/rig/run --cpu" % (
                 len(held), ", ".join(sorted(set(c.module.__name__ for c in held)))), file=sys.stderr)
     if args.worker:
@@ -535,6 +555,15 @@ def main():
     if not args.worker:
         # rigs whose runner was killed before it could stop them
         rigmod.reap(lambda text: print(text, file=sys.stderr))
+        # a check file's word before anything is started: a line from its
+        # before_run(the names of its checks in this run) refuses the run
+        # (check_cpu.py: another rig is up)
+        for module in dict.fromkeys(c.module for c in checks):
+            if callable(getattr(module, "before_run", None)):
+                refused = module.before_run([c.fn.__name__ for c in checks if c.module is module])
+                if refused:
+                    print("rig: %s" % refused, file=sys.stderr)
+                    return 2
     results = args.results or os.path.join(rigmod.tmp_base(), "crit-rig-results", time.strftime("%Y%m%d-%H%M%S") + "-%d" % os.getpid())
     os.makedirs(os.path.join(results, "shots"), exist_ok=True)
 
@@ -565,10 +594,15 @@ def main():
     if args.worker:
         return 1 if counts["FAIL"] or interrupted else 0
     # a check file's last word on the run (check_cpu.py: its table), said
-    # after an interrupted run too
+    # after an interrupted run too. A number it returns is the run's exit
+    # status where no check failed (check_cpu.py: 2, when it could not
+    # judge every state)
+    unjudged = 0
     for module in dict.fromkeys(c.module for c in checks):
         if callable(getattr(module, "after_run", None)):
-            module.after_run()
+            status = module.after_run()
+            if isinstance(status, int) and not isinstance(status, bool):
+                unjudged = unjudged or status
     total = sum(counts.values())
     print("\n%d checks: %d passed, %d failed, %d skipped, %d known bugs (XFAIL), %d known bugs gone (XPASS), in %.1fs%s" % (
         total, counts["PASS"], counts["FAIL"], counts["SKIP"], counts["XFAIL"], counts["XPASS"], time.monotonic() - t,
@@ -587,7 +621,7 @@ def main():
             pass
     if interrupted:
         return 130
-    return 1 if counts["FAIL"] or broken else 0
+    return 1 if counts["FAIL"] or broken else unjudged
 
 
 if __name__ == "__main__":

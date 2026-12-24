@@ -4765,9 +4765,14 @@ page, each app window open, a window being resized, the assistant
 writing, the screens off, locked) against the budgets in
 `tools/rig/checks/cpu_baseline.json`, and prints a table. A state over
 its budget that is no worse than was recorded there is an `XFAIL`, and
-those lines are the list of what is still to do. It needs the machine to
-itself, so no other run holds these checks and it refuses `-j`; it takes
-several minutes. `tools/rig/README.md` ("CPU per state") has the method.
+those lines are the list of what is still to do; a state over its budget
+with no such record fails. It needs the machine to itself, so no other
+run holds these checks, it refuses `-j`, and it does not start while
+another rig is up; it takes about ten minutes. A run in which some state
+could not be judged (the machine was busy, nothing is recorded for this
+power source) says so in its last line and exits with 2: that is not a
+pass. `tools/rig/README.md` ("CPU per state") has the method, and how to
+record a baseline.
 
 It needs `nix`: the wrapper and the plugin are built from `nix/local.nix`
 and kept in `~/.cache/criticality-rig`, and QML edits need no build. It
@@ -4872,8 +4877,10 @@ the shell always does.
 What the rig cannot test: a real Hyprland (the fake one has no layout,
 no animations and no real windows), touchpad and touchscreen gestures,
 GPU effects and the shell's own screen capture (sway draws in software
-there, so the magnifier and window previews show nothing), the lock
-screen and the polkit plate, sound, and anything on the real system bus
+there, so the magnifier and window previews show nothing), unlocking (a
+rig can be locked, but never unlocked, and no key may be sent to a
+locked rig: a passkey typed there would go to the real PAM for the real
+account), the polkit plate, sound, and anything on the real system bus
 or the network.
 
 ### Adding an app

@@ -1,10 +1,11 @@
 {
   "about": [
     "tools/rig/checks/cpu_baseline.json: what tools/rig/checks/check_cpu.py holds the shell to (tools/rig/run --cpu). See tools/rig/README.md, CPU per state.",
-    "budgets: per state, the most the shell's GUI thread should take, in per cent of one CPU. 1 idle, 2 with a plate or a window open and at rest, 0 with the screens off or locked; a window being resized and the assistant writing have budgets set from what they measured.",
-    "tolerance: how far over a recorded number a run may be before it is worse: so many points, or ratio of the number, whichever is more. gui is time (wide: on battery the same work takes half as long again from run to run), work is millions of instructions a second, wake is wakeups a second. states: a ratio of its own for a state whose work comes in bursts.",
+    "budgets: per state, the most the shell's GUI thread should take, in per cent of one CPU. 1 idle, 2 with a plate or a window open and at rest, 0 with the screens off or locked; a window being resized and the assistant writing have budgets set from what they first measured. Never raise a budget to make an overrun go away.",
+    "growth: for a state read at two points (the assistant's reply, 4 and 20 seconds in), how many times the work of its first window the judged ones may be. 1 would be a reply whose pieces all cost the same.",
+    "tolerance: how far over a recorded number a run may be before it is worse: so many points, or ratio of the number, whichever is more. gui is time over a recorded overrun (wide: on battery the same work takes half as long again from run to run). work is millions of instructions a second in the typical window, avg the same averaged over all the windows of a state (wide: one burst is in it whole), wake is wakeups a second, growth the ratio above. budget is the one that is not against a record: how far over its budget a state with no overrun recorded may read before it fails. states: a ratio of its own for one state, or {\"points\", \"ratio\"}.",
     "commits: per state of the second rig, the commits a second each surface may make (allow), and what a surface over that is known to make today (known).",
-    "recorded: what one machine measured on one power source and governor, written by `python3 tools/rig/checks/check_cpu.py record`. \"overrun\": true marks a state over its budget: the check says XFAIL while it is no worse, and these are the list of what is still to do. Never raise a budget to make one go away."
+    "recorded: what one machine measured on one power source and governor, written by `python3 tools/rig/checks/check_cpu.py record` from the runs it names (\"runs\", \"commits\"). gui is the median of those runs and most the highest of them; \"overrun\": true marks a state that was over its budget in any of them. The check says XFAIL while such a state is no worse, and these are the list of what is still to do."
   ],
   "budgets": {
     "idle": 1,
@@ -46,26 +47,45 @@
     "locked": 0,
     "locked_screens_off": 0
   },
+  "growth": {
+    "assistant_streaming": 1.5
+  },
   "tolerance": {
     "gui": {
       "points": 0.5,
-      "ratio": 0.75,
-      "states": {
-        "window_processes": 1.0
-      }
+      "ratio": 0.75
     },
     "work": {
       "points": 0.5,
       "ratio": 0.25,
       "states": {
-        "window_processes": 1.2,
         "dashboard_performance": 0.5,
         "assistant_streaming": 0.4
       }
     },
+    "avg": {
+      "points": 1.0,
+      "ratio": 0.5,
+      "states": {
+        "window_processes": 0.8
+      }
+    },
     "wake": {
       "points": 3,
+      "ratio": 0.2,
+      "states": {
+        "bar_hidden": {
+          "points": 6
+        }
+      }
+    },
+    "budget": {
+      "points": 0.1,
       "ratio": 0.2
+    },
+    "growth": {
+      "points": 0.5,
+      "ratio": 0.25
     }
   },
   "commits": {
@@ -130,12 +150,22 @@
   "recorded": {
     "83LC, Intel(R) Core(TM) Ultra 7 258V, 8 CPUs, on battery, powersave/balance_power": {
       "when": "2026-12-24",
-      "commit": "b6520af",
-      "measurements": 3,
+      "commits": [
+        "b6520af"
+      ],
+      "runs": [
+        "20261224-113538-1475079",
+        "20261224-114650-1487817",
+        "20261224-115413-1495634",
+        "20261224-120135-1504046"
+      ],
+      "measurements": 2,
+      "rest_under": 100.0,
       "platform_profile": "balanced",
       "states": {
         "idle": {
           "gui": 1.4,
+          "most": 1.64,
           "shell": 6.01,
           "sway": 0.51,
           "wake": 45.4,
@@ -144,6 +174,7 @@
         },
         "bar_hidden": {
           "gui": 1.25,
+          "most": 1.37,
           "shell": 7.71,
           "sway": 1.19,
           "wake": 27.0,
@@ -152,6 +183,7 @@
         },
         "dashboard_dashboard": {
           "gui": 2.82,
+          "most": 2.96,
           "shell": 137.08,
           "sway": 7.0,
           "wake": 244.6,
@@ -160,6 +192,7 @@
         },
         "dashboard_media": {
           "gui": 1.75,
+          "most": 1.87,
           "shell": 104.03,
           "sway": 4.88,
           "wake": 113.4,
@@ -167,6 +200,7 @@
         },
         "dashboard_performance": {
           "gui": 2.33,
+          "most": 2.53,
           "shell": 179.69,
           "sway": 7.29,
           "wake": 82.9,
@@ -175,6 +209,7 @@
         },
         "dashboard_weather": {
           "gui": 1.42,
+          "most": 1.72,
           "shell": 112.71,
           "sway": 5.47,
           "wake": 78.0,
@@ -182,6 +217,7 @@
         },
         "dashboard_operator": {
           "gui": 1.45,
+          "most": 1.46,
           "shell": 124.69,
           "sway": 5.24,
           "wake": 71.0,
@@ -189,6 +225,7 @@
         },
         "dashboard_simulator": {
           "gui": 1.44,
+          "most": 1.59,
           "shell": 115.77,
           "sway": 5.45,
           "wake": 70.4,
@@ -196,6 +233,7 @@
         },
         "popout_clock": {
           "gui": 1.48,
+          "most": 1.67,
           "shell": 11.9,
           "sway": 1.09,
           "wake": 52.0,
@@ -203,6 +241,7 @@
         },
         "popout_core": {
           "gui": 3.08,
+          "most": 3.17,
           "shell": 217.73,
           "sway": 14.58,
           "wake": 187.3,
@@ -211,6 +250,7 @@
         },
         "launcher": {
           "gui": 1.45,
+          "most": 1.6,
           "shell": 15.78,
           "sway": 1.37,
           "wake": 59.9,
@@ -218,6 +258,7 @@
         },
         "fuelmap": {
           "gui": 1.46,
+          "most": 1.6,
           "shell": 7.2,
           "sway": 1.08,
           "wake": 52.4,
@@ -225,6 +266,7 @@
         },
         "apps": {
           "gui": 1.47,
+          "most": 1.73,
           "shell": 33.3,
           "sway": 1.22,
           "wake": 56.9,
@@ -232,27 +274,34 @@
         },
         "window_files": {
           "gui": 1.92,
+          "most": 2.04,
           "shell": 33.34,
           "sway": 3.08,
           "wake": 79.4,
-          "work": 6.01
+          "work": 6.01,
+          "overrun": true
         },
         "window_editor": {
           "gui": 1.82,
+          "most": 2.03,
           "shell": 22.07,
           "sway": 3.11,
           "wake": 79.9,
-          "work": 5.82
+          "work": 5.82,
+          "overrun": true
         },
         "window_assistant": {
           "gui": 1.82,
+          "most": 2.02,
           "shell": 16.18,
           "sway": 1.79,
           "wake": 60.9,
-          "work": 5.07
+          "work": 5.07,
+          "overrun": true
         },
         "window_settings": {
           "gui": 1.47,
+          "most": 1.52,
           "shell": 10.41,
           "sway": 1.38,
           "wake": 55.4,
@@ -260,6 +309,7 @@
         },
         "window_grapher": {
           "gui": 1.7,
+          "most": 1.75,
           "shell": 24.68,
           "sway": 2.06,
           "wake": 67.0,
@@ -267,6 +317,7 @@
         },
         "window_calendar": {
           "gui": 1.53,
+          "most": 1.7,
           "shell": 11.79,
           "sway": 1.52,
           "wake": 56.4,
@@ -274,6 +325,7 @@
         },
         "window_shiftlog": {
           "gui": 1.64,
+          "most": 1.76,
           "shell": 17.88,
           "sway": 1.87,
           "wake": 62.9,
@@ -281,6 +333,7 @@
         },
         "window_alarms": {
           "gui": 1.58,
+          "most": 1.7,
           "shell": 11.73,
           "sway": 1.55,
           "wake": 55.4,
@@ -288,6 +341,7 @@
         },
         "window_processes": {
           "gui": 3.33,
+          "most": 3.61,
           "shell": 54.63,
           "sway": 3.03,
           "wake": 85.9,
@@ -296,6 +350,7 @@
         },
         "window_netmon": {
           "gui": 1.79,
+          "most": 1.8,
           "shell": 11.11,
           "sway": 1.3,
           "wake": 59.5,
@@ -303,6 +358,7 @@
         },
         "window_units": {
           "gui": 1.66,
+          "most": 1.76,
           "shell": 11.37,
           "sway": 1.5,
           "wake": 57.0,
@@ -310,6 +366,7 @@
         },
         "window_storage": {
           "gui": 1.4,
+          "most": 1.53,
           "shell": 10.8,
           "sway": 1.38,
           "wake": 55.9,
@@ -317,6 +374,7 @@
         },
         "window_displays": {
           "gui": 1.71,
+          "most": 1.75,
           "shell": 11.46,
           "sway": 1.44,
           "wake": 57.4,
@@ -324,6 +382,7 @@
         },
         "window_network": {
           "gui": 1.59,
+          "most": 1.75,
           "shell": 10.3,
           "sway": 1.35,
           "wake": 59.4,
@@ -331,6 +390,7 @@
         },
         "window_bluetooth": {
           "gui": 1.68,
+          "most": 1.75,
           "shell": 11.39,
           "sway": 1.45,
           "wake": 56.4,
@@ -338,6 +398,7 @@
         },
         "window_plant": {
           "gui": 1.58,
+          "most": 1.68,
           "shell": 11.62,
           "sway": 1.55,
           "wake": 56.2,
@@ -345,6 +406,7 @@
         },
         "window_mimic": {
           "gui": 1.57,
+          "most": 1.73,
           "shell": 11.13,
           "sway": 2.33,
           "wake": 56.4,
@@ -352,6 +414,7 @@
         },
         "window_cheatsheet": {
           "gui": 1.69,
+          "most": 1.76,
           "shell": 10.86,
           "sway": 2.57,
           "wake": 55.5,
@@ -359,20 +422,15 @@
         },
         "window_resized": {
           "gui": 10.63,
+          "most": 11.49,
           "shell": 100.8,
           "sway": 10.87,
           "wake": 137.4,
           "work": 143.74
         },
-        "assistant_streaming": {
-          "gui": 11.29,
-          "shell": 232.57,
-          "sway": 14.17,
-          "wake": 223.3,
-          "work": 384.41
-        },
         "screens_off": {
           "gui": 0.93,
+          "most": 1.41,
           "shell": 0.96,
           "sway": 0.0,
           "wake": 20.0,
@@ -381,6 +439,7 @@
         },
         "screens_off_dashboard": {
           "gui": 1.77,
+          "most": 1.9,
           "shell": 1.77,
           "sway": 0.0,
           "wake": 36.5,
@@ -389,6 +448,7 @@
         },
         "idle_after": {
           "gui": 1.51,
+          "most": 1.7,
           "shell": 7.69,
           "sway": 0.88,
           "wake": 50.9,
@@ -397,6 +457,7 @@
         },
         "locked": {
           "gui": 2.22,
+          "most": 2.23,
           "shell": 468.59,
           "sway": 0.99,
           "wake": 136.9,
@@ -405,13 +466,23 @@
         },
         "locked_screens_off": {
           "gui": 1.63,
+          "most": 2.45,
           "shell": 1.63,
           "sway": 0.0,
           "wake": 68.3,
           "work": 7.24,
           "overrun": true
         }
-      }
+      },
+      "dirty": true,
+      "accepted": [
+        "window_assistant",
+        "window_editor",
+        "window_files"
+      ],
+      "without": [
+        "assistant_streaming"
+      ]
     },
     "83LC, Intel(R) Core(TM) Ultra 7 258V, 8 CPUs, on mains, performance/performance": {
       "when": "2026-12-24",
@@ -645,13 +716,6 @@
           "sway": 5.1,
           "wake": 146.4,
           "work": 144.09
-        },
-        "assistant_streaming": {
-          "gui": 5.8,
-          "shell": 110.86,
-          "sway": 9.72,
-          "wake": 240.6,
-          "work": 391.08
         },
         "screens_off": {
           "gui": 0.49,

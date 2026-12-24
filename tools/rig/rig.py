@@ -92,6 +92,10 @@ ENV_PROTECTED = (
 # sway commands a check's `sway_config` may not hold: they start programs,
 # read other files, or undo the rig's own lines
 SWAY_REFUSED = re.compile(r"(^|[\s;,])(exec|exec_always|include|output|xwayland)\b")
+# the file in a rig's scratch dir that says it was locked (`lock lock`
+# through Rig.ipc or `rig.py ipc`). A locked rig is sent no key, ever: its
+# passkey field is the one thing in a rig that reaches the real account
+LOCKED_FLAG = "locked"
 
 # Every window of the annunciator's board that reads the real machine (its
 # load, disks, battery, units and journal). A rig starts with them off
@@ -175,6 +179,14 @@ class KnownBug(Exception):
     says XFAIL (an expected failure) and the run stays green. Raise it
     only on the bug's exact signature, so that any other wrong outcome
     still fails the check."""
+
+
+class Gone(Exception):
+    """Raise from a check that looked for its known bug and found it gone:
+    the runner says XPASS, with the text as what to do about the mark. For
+    a check that decides this itself, from more than the one run (the CPU
+    checks: a state under its budget three runs in a row); a check marked
+    with @known_bug gets its XPASS from the runner by passing."""
 
 
 def known_bug(reason, racy=False):
@@ -1315,6 +1327,11 @@ class Rig:
         function, wrong arguments). An argument written like a list,
         "[a, b]", is split by Quickshell's command line: avoid the
         brackets."""
+        if (target, fn) == ("lock", "lock") and self.dir:
+            # written down before the call, and for an attached Rig too:
+            # from here on type() and key() refuse (see _wtype)
+            with open(os.path.join(self.dir, LOCKED_FLAG), "w"):
+                pass
         out = self._ipc_raw(["call", target, fn] + list(args)).stdout
         # Quickshell exits with 0 whatever happened: its complaints are told
         # by their words
@@ -1499,7 +1516,17 @@ class Rig:
 
     # ---- keyboard --------------------------------------------------------
 
+    def locked(self):
+        """True once this rig was locked through its own IPC (`lock lock`).
+        It stays so: a rig cannot be unlocked."""
+        return bool(self.dir) and os.path.exists(os.path.join(self.dir, LOCKED_FLAG))
+
     def _wtype(self, args):
+        # the one way from a rig to the real account: the lock screen's
+        # passkey goes to PAM (pam_unix), which a scratch HOME does not
+        # change
+        if self.locked():
+            raise RigError("no key is sent to a locked rig: a passkey typed there would go to the real PAM for the real user")
         # F24 first: a wtype run loses its first key while sway takes in the
         # new keyboard, and nothing in the shell is bound to F24
         r = subprocess.run([tool("wtype"), "-k", "F24", "-s", "90"] + args, env=self.env(), stdin=subprocess.DEVNULL,

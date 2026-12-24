@@ -72,7 +72,10 @@ def scene(body):
 def check_cpu_runs_alone():
     """The checks that measure (RIG "alone": check_cpu.py) are in no run
     but `--cpu`, which holds nothing else and refuses -j above 1 and
-    --changed. Nothing is started: only what the runner would run."""
+    --changed. Nothing is started: only what the runner would run
+    (every call has --list, so that the day a refusal is broken this
+    check prints a list and fails, and does not start a CPU run inside
+    whatever run it is part of)."""
     def run(*args):
         r = subprocess.run([sys.executable, RUN] + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            text=True, timeout=120)
@@ -89,9 +92,16 @@ def check_cpu_runs_alone():
     # named without --cpu: nothing to run, and a line that says why
     status, named, said = run("--list", "cpu.idle")
     assert named == [] and "--cpu" in said, (status, named, said)
+    status, named, said = run("--list", "check_cpu.py")
+    assert named and all(n.startswith("check_cpu.check_cpu_") for n in named) and "left out" in said, (status, named, said)
+    # ... and no such line where nothing of check_cpu was asked for: a
+    # state's name is also that of an ordinary check file
+    for name in ("apps", "idle", "fuelmap"):
+        status, named, said = run("--list", name)
+        assert status == 0 and named and "left out" not in said, (name, status, named, said)
     for more in (["-j", "2"], ["--changed"], ["-j", "3", "cpu.idle"]):
-        status, _, said = run("--cpu", *more)
-        assert status == 2 and "runs alone" in said, (more, status, said)
+        status, listed, said = run("--cpu", "--list", *more)
+        assert status == 2 and "runs alone" in said and not listed, (more, status, listed, said)
 
 
 def check_ctrl_c_twice_with_jobs():

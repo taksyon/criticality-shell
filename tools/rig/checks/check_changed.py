@@ -68,9 +68,12 @@ CASES = [
     (["tools/rig/checks/check_shiftlog.py"], ["check_shiftlog.*"], ["check_windows.*", "check_load.*"], False),
     (["tools/rig/checks/check_terminal.py"], ["check_terminal.*"], ["check_load.*"], False),
     # the CPU checks and their budgets: they measure, so they are in no
-    # run but `tools/rig/run --cpu`; only the file's static check is here
-    (["tools/rig/checks/check_cpu.py", "tools/rig/checks/cpu_baseline.json"], ["check_cpu.check_cpu_baseline_holds_together"],
-     ["check_load.*", "check_windows.*", "check_rig.*"], False),
+    # run but `tools/rig/run --cpu`; only the file's static checks are
+    # here (its baseline, and its judging on made-up numbers)
+    (["tools/rig/checks/check_cpu.py", "tools/rig/checks/cpu_baseline.json"],
+     ["check_cpu.check_cpu_baseline_holds_together", "check_cpu.check_cpu_verdicts", "check_cpu.check_cpu_record_takes_only_its_own_runs",
+      "check_cpu.check_cpu_run_that_judged_nothing_is_no_pass"],
+     ["check_load.*", "check_windows.*", "check_rig.check_keyboard"], False),
     # a file that is gone: no error, and what its folder says
     (["modules/planner/NoLonger.qml"], ["check_calendar.*"], [], False),
     # the terminal's tray: the check that reads a property it declares

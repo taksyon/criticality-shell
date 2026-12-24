@@ -6,11 +6,14 @@ shell: when one fails, look at tools/rig first."""
 import json
 import os
 import random
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
-from rig import NSCD_DIRS, Image, Skip, static
+import rig as rigmod
+from rig import NSCD_DIRS, Image, Rig, RigError, Skip, static
 from vptr import VirtualPointer
 
 RIG = {}
@@ -172,3 +175,48 @@ def check_image_diff_counts_as_by_hand():
         if got != want:
             wrong.append((w, h, t, got, want))
     assert not wrong, "Image.diff and the count by hand differ (w, h, tolerance, diff, by hand): %s" % wrong[:5]
+
+
+@static
+def check_no_key_to_a_locked_rig():
+    """A rig that was locked through its own IPC is sent no key: type,
+    key and key_until raise, in the Rig that locked it and in any that
+    attaches to it later. The lock screen's passkey goes to the real PAM
+    for the real user: it is the one thing in a rig that reaches the
+    real account. No rig is started and nothing is typed: a made-up
+    scratch dir, and stand-ins for the IPC call and for wtype."""
+    tmp = tempfile.mkdtemp(prefix="crit-rig-check-", dir=rigmod.tmp_base())
+    real = rigmod.tool
+    try:
+        with open(os.path.join(tmp, "rig.json"), "w") as f:
+            json.dump({"size": [800, 600], "scale": 1, "lua": True, "network": False, "system_bus": False, "probe": True, "wayland": "wayland-none",
+                       "swaysock": os.path.join(tmp, "no-sway"), "tools_bin": "", "pkg": None}, f)
+        asked = []
+        typed = []
+
+        def no_wtype(name):
+            typed.append(name)
+            return "/nonexistent/" + name
+
+        rigmod.tool = no_wtype
+        rig = Rig(attach=tmp)
+        rig._ipc_raw = lambda args, **more: asked.append(args) or subprocess.CompletedProcess(args, 0, "true\n", "")
+        # (asking whether it is locked does not lock it)
+        rig.ipc("lock", "isLocked")
+        assert not rig.locked() and not os.path.exists(os.path.join(tmp, rigmod.LOCKED_FLAG))
+        rig.ipc("lock", "lock")
+        assert asked[-1] == ["call", "lock", "lock"] and rig.locked(), asked
+        assert Rig(attach=tmp).locked(), "a Rig attached to a locked rig does not know it is locked"
+        for name, press in (("type", lambda r: r.type("passkey", enter=True)), ("key", lambda r: r.key("Return")),
+                            ("key_until", lambda r: r.key_until("a", lambda: True))):
+            for r in (rig, Rig(attach=tmp)):
+                try:
+                    press(r)
+                except RigError as e:
+                    assert "locked rig" in str(e), e
+                else:
+                    raise AssertionError("Rig.%s sent a key to a locked rig" % name)
+        assert typed == [], "wtype was looked for on a locked rig: %s" % typed
+    finally:
+        rigmod.tool = real
+        shutil.rmtree(tmp, ignore_errors=True)
