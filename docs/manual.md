@@ -2229,9 +2229,38 @@ name, so you see one wanting you while you are on another: red while
 one of them asks leave, orange with a reply unread there, amber while
 one works. On a narrow plate (or at a big text size) the key reads CODE
 2 and so on, to keep the caret clear of the name. The tabs open are kept with the
-conversations, so they are there after a restart. All the code tabs
-work in `assistant.directory`, one tree and one git index between them:
-keep two tabs off the same files.
+conversations, so they are there after a restart.
+
+Each code tab works in `assistant.directory` unless you give it a folder
+of its own: the folder key on its row of the list of tabs opens a list
+of folders (hidden ones too), starting from the one it works in. Go
+through them and pick WORK IN THIS FOLDER for the one on show, or THE
+SETTINGS' FOLDER to go back to `assistant.directory`. It takes effect
+from the tab's next message: a conversation under way goes on in a new
+Claude Code session there (a session can only be resumed in the folder
+it was made in), and a note on the conversation says so. A folder can't
+be changed while its tab is at work, and one that isn't there is
+refused; if a folder picked earlier has gone since, the message is not
+sent and a note asks for another. Two code tabs in one folder share one
+tree and one git index, so each one's row of the list warns in amber,
+SAME FOLDER AS CLAUDE CODE 2 (or AS 2 OTHER TABS), and so does an empty
+conversation there. The folder is kept with the tab's model and mode.
+`crit-shell ipc call assistant folder codeb ~/Dev/project` does the same
+from a script (an empty path for `assistant.directory` again), and
+`assistant tabs` lists each code tab's folder.
+
+Each code tab's Claude Code is told, beside its own system prompt, which
+tab it is (Claude Code 2 and so on), the folder it works in, and the
+other code tabs open with their folders, so it can tell you which tab
+to ask, or a Claude Code in a terminal can be pointed at one. Nothing
+is sent between tabs by itself: you pass things on. The key beside a
+reply's copy key (shown with the pointer on the reply) passes it on to
+another code tab, or a new one, picked from a list: just what is
+selected in the reply, if you have selected some of it (a paragraph or
+a block of code at a time), or else the whole reply. It goes as that
+tab's next message, saying which tab it was passed on from. An idle tab
+starts on it at once; a tab at work has it queued, as a message you
+send during a turn is.
 
 A reply that finishes (or fails) while you aren't looking at its tab, the
 plate away or on another tab, waits as a new message: the slot in the

@@ -681,7 +681,7 @@ QtObject {
                                 tx("assistant.model", "Model, CLAUDE", "sonnet, opus, haiku or a model's full name. Empty: the CLI's own."),
                                 tx("assistant.codeModel", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tabs."),
                                 tx("assistant.nameModel", "Model, names", "Names a conversation put away with a few words on what it was about. One short turn on your account. Empty: its first message is its name."),
-                                tx("assistant.directory", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory."),
+                                tx("assistant.directory", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory. A code tab given a folder of its own on the plate works there instead."),
                                 ck("assistant.notify", "Notify", "A reply that finishes while its tab isn't in view, and leave asked, as a desktop notification. Clicking it opens the plate on the reply."),
                                 ck("assistant.detached", "Outlive the shell", "Claude runs apart from the shell: a turn under way, and agents at work, carry on through a restart, a crash or a rebuild of the shell, which takes them up again. Not through a logout or a reboot. Off: Claude is the shell's own child and stops with it."),
                                 ls("assistant.dictation", "Dictation command", "One word to a row. The recording (a WAV file) is added to the end, and what the command prints is typed in. Empty: no dictation.", {}),

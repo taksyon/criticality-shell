@@ -1182,8 +1182,10 @@ Singleton {
                 property string nameModel: "haiku"
                 // Where CLAUDE CODE works: files in it are read without asking,
                 // anything outside it is asked about. `~` is the home
-                // directory. A conversation belongs to the directory it began
-                // in; change this and the next message starts a new one.
+                // directory. A code tab given a folder of its own on the
+                // plate works there instead. A conversation belongs to the
+                // directory it began in; change this and the next message
+                // starts a new one.
                 property string directory: "~"
                 // A reply that finishes while its tab isn't in view, and leave
                 // asked on a tab that isn't, come as a desktop notification
