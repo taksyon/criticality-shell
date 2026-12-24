@@ -14,6 +14,7 @@ playing is checked by its state alone (the player runs, its position
 goes on, it stops at the end handle)."""
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -351,6 +352,184 @@ def check_a_name_in_the_way_is_asked_about(rig):
     finally:
         _shut(rig)
         _clear(path)
+    _errors(rig, mark)
+
+
+def _over(rig, name="over.wav"):
+    """A copy of the tone in a folder of its own, ~/Music/rig-over (the
+    folder emptied first). Returns its path."""
+    d = os.path.join(_home(rig), "Music", "rig-over")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    path = os.path.join(d, name)
+    shutil.copyfile(_tone(rig), path)
+    return path
+
+
+def check_save_over_cuts_the_file_itself(rig):
+    """SAVE OVER asks first and writes nothing; CANCEL (and Escape) put
+    the question away; SAVE OVER IT cuts the file itself, with no copy
+    and nothing left beside it, and the deck then shows what is left,
+    its handles at the ends."""
+    path = _over(rig)
+    os.chmod(path, 0o640)
+    before = _sum(path)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        rig.probe("%s.setOut(4500)" % DECK)
+        rig.probe("%s.setIn(1250)" % DECK)
+        _press(rig, "SAVE OVER", lambda: _deck(rig, "d.asking") is True, "the question")
+        time.sleep(0.5)
+        assert _sum(path) == before, "it was cut before it was asked about"
+        assert rig.spot("text", "SAVE OVER", top=PANE) is None, "SAVE OVER is still out beside the question"
+        _press(rig, "CANCEL", lambda: _deck(rig, "d.asking") is False, "the question put away")
+        _press(rig, "SAVE OVER", lambda: _deck(rig, "d.asking") is True, "the question again")
+        _click_in(rig, win)
+        rig.key_until("Escape", lambda: _deck(rig, "d.asking") is False, timeout=10, what="Escape to put the question away")
+        assert rig.probe(OPEN) is True, "Escape shut the window"
+        assert _sum(path) == before, "it was cut though the question was put away"
+        assert _deck(rig, "[d.inAt, d.outAt]") == [1250, 4500], "the handles moved"
+        # a handle moved, or FADE, and the question (about the cut as it
+        # was) is gone
+        _press(rig, "SAVE OVER", lambda: _deck(rig, "d.asking") is True, "the question a third time")
+        rig.probe("%s.setIn(1300)" % DECK)
+        assert _deck(rig, "d.asking") is False, "the question outlived a handle moved"
+        rig.probe("%s.setIn(1250)" % DECK)
+        _press(rig, "SAVE OVER", lambda: _deck(rig, "d.asking") is True, "the question a fourth time")
+        _press(rig, "FADE", lambda: _deck(rig, "d.fade") is True, "FADE on")
+        assert _deck(rig, "d.asking") is False, "the question outlived FADE"
+        _press(rig, "FADE", lambda: _deck(rig, "d.fade") is False, "FADE off")
+        assert _sum(path) == before, "it was cut by a question that went away"
+        _press(rig, "SAVE OVER", lambda: _deck(rig, "d.asking") is True, "the question a last time")
+        _press(rig, "SAVE OVER IT", lambda: _deck(rig, "d.saved") == path, "the file saved over")
+        assert abs(_length(rig, path) - 3.25) < 0.01, _length(rig, path)
+        assert os.listdir(os.path.dirname(path)) == [os.path.basename(path)], os.listdir(os.path.dirname(path))
+        assert os.stat(path).st_mode & 0o777 == 0o640, oct(os.stat(path).st_mode)
+        # what is left of it, read again
+        rig.wait_for(lambda: _deck(rig, "d.ready && Math.abs(d.total - 3250) < 15"), 20, what="the deck to read what is left")
+        assert _deck(rig, "[d.inAt, d.outAt === d.total, d.trimmed, d.asking, d.fade]") == [0, True, False, False, False], _deck(rig, "[d.inAt, d.outAt, d.total, d.trimmed, d.asking, d.fade]")
+        assert _deck(rig, "d.peaks.length") > 100, "no waveform of what is left"
+        # and cut again, from what is left, with a fade this time: the
+        # fade is in the file now, and off in the deck
+        rig.probe("%s.setIn(1000)" % DECK)
+        rig.probe("%s.fade = true" % DECK)
+        rig.probe("%s.save('self')" % DECK)
+        rig.wait_for(lambda: abs(_length(rig, path) - 2.25) < 0.01, 15, what="a second cut of it")
+        rig.wait_for(lambda: _deck(rig, "d.ready && Math.abs(d.total - 2250) < 15"), 20, what="the deck to read it again")
+        assert _deck(rig, "[d.fade, d.trimmed]") == [False, False], "the fade stayed on for the next cut"
+        # (its first three quarters of a second are the tone's quiet part:
+        # the fade is told from that, not from the loud part)
+        assert _peak(rig, path, 0, 0.03) < _peak(rig, path, 0.6, 0.1) - 12, "the second cut does not fade in"
+        # a read-only file is left as it is
+        os.chmod(path, 0o440)
+        kept = _sum(path)
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        rig.probe("%s.setIn(500)" % DECK)
+        rig.probe("%s.save('self')" % DECK)
+        said = rig.wait_for(lambda: rig.probe("Toasts.toasts.filter(t => t.title === 'Sound not trimmed').map(t => t.message)"), 15, what="the toast")
+        assert said == ["The file can't be written to"], said
+        assert _sum(path) == kept, "a read-only file was cut"
+        assert os.listdir(os.path.dirname(path)) == [os.path.basename(path)], os.listdir(os.path.dirname(path))
+    finally:
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        _shut(rig)
+        shutil.rmtree(os.path.dirname(path), ignore_errors=True)
+    _errors(rig, mark)
+
+
+def check_save_over_cuts_what_a_link_points_at(rig):
+    """Saved over through a link, the file the link points at is the one
+    cut, and the link is still a link."""
+    link = _over(rig, "link.wav")
+    real = os.path.join(_home(rig), "Music", "rig-over-real", "real.wav")
+    shutil.rmtree(os.path.dirname(real), ignore_errors=True)
+    os.makedirs(os.path.dirname(real))
+    os.replace(link, real)
+    os.symlink("../rig-over-real/real.wav", link)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        _open_on(rig, link)
+        rig.probe("%s.setIn(2000)" % DECK)
+        rig.probe("%s.save('self')" % DECK)
+        rig.wait_for(lambda: _deck(rig, "d.saved") == link, 15, what="the file saved over")
+        assert os.path.islink(link) and os.path.realpath(link) == os.path.realpath(real), "the link was written over"
+        assert abs(_length(rig, real) - 4.0) < 0.01, _length(rig, real)
+        assert os.listdir(os.path.dirname(real)) == ["real.wav"], os.listdir(os.path.dirname(real))
+        assert os.listdir(os.path.dirname(link)) == ["link.wav"], os.listdir(os.path.dirname(link))
+        rig.wait_for(lambda: _deck(rig, "d.ready && Math.abs(d.total - 4000) < 15"), 20, what="the deck to read what is left")
+    finally:
+        _shut(rig)
+        shutil.rmtree(os.path.dirname(link), ignore_errors=True)
+        shutil.rmtree(os.path.dirname(real), ignore_errors=True)
+    _errors(rig, mark)
+
+
+def check_save_over_is_for_sound_files_only(rig):
+    """A video has no SAVE OVER key (its sound is always a file of its
+    own) and the deck asks for no cut over it; a video under a sound
+    file's name, and a file with two tracks, are refused, say why and
+    are as they were; a sound with a cover picture keeps it."""
+    d = os.path.join(_home(rig), "Music", "rig-over")
+    shutil.rmtree(d, ignore_errors=True)
+    film = ["-f", "lavfi", "-i", "testsrc=duration=10:size=64x48:rate=10", "-f", "lavfi", "-i", "sine=frequency=330:duration=3", "-map", "0:v", "-map", "1:a", "-c:v", "mpeg4", "-c:a", "aac"]
+    clip = _made(rig, os.path.join(_home(rig), "Music", "rig-video", "clip.mp4"), *film)
+    guise = _made(rig, os.path.join(d, "film.m4a"), *film)
+    two = _made(rig, os.path.join(d, "two.mka"), "-i", _tone(rig), "-i", _tone(rig), "-map", "0:a", "-map", "1:a", "-c:a", "flac")
+    pic = _made(rig, os.path.join(d, "pic.png"), "-f", "lavfi", "-i", "testsrc=duration=1:size=64x48:rate=1", "-frames:v", "1")
+    cover = _made(rig, os.path.join(d, "cover.flac"), "-i", _tone(rig), "-i", pic, "-map", "0:a", "-map", "1:v", "-c:a", "flac", "-c:v", "copy", "-disposition:v", "attached_pic")
+    assert abs(_length(rig, cover) - LENGTH) < 0.01, _length(rig, cover)
+    toast = "Toasts.toasts.filter(t => t.title === 'Sound not trimmed').map(t => t.message)"
+
+    def streams(path):
+        return subprocess.run([_media_tool(rig, "ffprobe"), "-v", "error", "-show_entries", "stream=codec_type:stream_disposition=attached_pic", "-of", "csv=p=0", path],
+                              capture_output=True, text=True, timeout=20).stdout.split()
+
+    assert streams(cover) == ["audio,0", "video,1"], streams(cover)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        before = _sum(clip)
+        _open_on(rig, clip)
+        rig.probe("%s.setIn(500)" % DECK)
+        rig.wait_for(lambda: rig.spot("text", "SAVE", top=PANE), 10, what="the SAVE key")
+        assert _deck(rig, "d.own") is False
+        assert rig.spot("text", "SAVE OVER", top=PANE) is None, "a video has a SAVE OVER key"
+        rig.probe("%s.save('self')" % DECK)
+        assert rig.probe("Instruments.soundTrimBusy") is False, "the deck asked for a cut over a video"
+        time.sleep(0.5)
+        assert rig.probe(toast) == [], rig.probe(toast)
+        assert _sum(clip) == before, "the video changed"
+        for path, why in ((guise, "Only a sound file can be saved over"), (two, "It holds more than the one sound: SAVE writes a copy")):
+            before = _sum(path)
+            rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+            rig.probe("Instruments.openSoundTrim(%s)" % json.dumps(path))
+            rig.wait_probe("(d => !!d && d.ready && d.file === %s)(%s)" % (json.dumps(path), DECK), True, 20)
+            rig.probe("%s.setIn(500)" % DECK)
+            assert _deck(rig, "d.own") is True
+            rig.probe("%s.save('self')" % DECK)
+            said = rig.wait_for(lambda: rig.probe(toast), 15, what="the toast for %s" % os.path.basename(path))
+            assert said == [why], said
+            rig.wait_probe("Instruments.soundTrimBusy", False, 10)
+            assert _sum(path) == before, "%s changed" % path
+            assert _deck(rig, "d.saved") == "", _deck(rig, "d.saved")
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        rig.probe("Instruments.openSoundTrim(%s)" % json.dumps(cover))
+        rig.wait_probe("(d => !!d && d.ready && d.file === %s)(%s)" % (json.dumps(cover), DECK), True, 20)
+        rig.probe("%s.setIn(2000)" % DECK)
+        rig.probe("%s.save('self')" % DECK)
+        rig.wait_for(lambda: _deck(rig, "d.saved") == cover, 15, what="the sound with a cover saved over")
+        assert abs(_length(rig, cover) - 4.0) < 0.01, _length(rig, cover)
+        assert streams(cover) == ["audio,0", "video,1"], "the cover went: %s" % streams(cover)
+        assert sorted(os.listdir(d)) == ["cover.flac", "film.m4a", "pic.png", "two.mka"], os.listdir(d)
+        assert sorted(os.listdir(os.path.dirname(clip))) == ["clip.mp4"], os.listdir(os.path.dirname(clip))
+    finally:
+        rig.probe("Toasts.dismissTitled('Sound not trimmed')")
+        _shut(rig)
+        shutil.rmtree(d, ignore_errors=True)
     _errors(rig, mark)
 
 

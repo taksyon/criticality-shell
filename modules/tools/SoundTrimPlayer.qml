@@ -29,6 +29,14 @@ Item {
         player.pause();
     }
 
+    // the file has changed under its name: let go of it and open it again
+    function reload(): void {
+        fault = "";
+        player.stop();
+        player.source = "";
+        player.source = Qt.binding(() => root.source);
+    }
+
     MediaPlayer {
         id: player
 

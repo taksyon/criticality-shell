@@ -13,8 +13,9 @@ import qs.components
 // rest is dimmed and goes. Drag a handle, click to bring the nearer one
 // there, or move the one that is lit with the arrows. PLAY plays what is
 // kept, from the start handle. SAVE writes <name>-trim beside the file and
-// asks before it replaces one (Instruments.cutSound). FADE fades the two
-// ends in and out.
+// asks before it replaces one (Instruments.cutSound). SAVE OVER cuts the
+// file itself, once it has asked, and then shows what is left of it. FADE
+// fades the two ends in and out.
 //
 // The waveform is read once, by ffprobe and ffmpeg in a process of their
 // own, as the peaks of some hundreds of slices of the sound, so a long
@@ -44,6 +45,13 @@ Item {
     readonly property real least: Math.min(100, total)
     // a file in the way of the save, while it asks what to do
     property string clash: ""
+    // SAVE OVER, while it asks whether the file itself is to be cut
+    property bool asking: false
+    // only a sound file is saved over: a video's sound is a file of its own
+    readonly property bool own: {
+        const dot = file.lastIndexOf(".");
+        return dot > file.lastIndexOf("/") + 1 && Instruments.soundKinds.includes(file.slice(dot + 1).toLowerCase());
+    }
     // the last file saved
     property string saved: ""
     readonly property bool canPlay: player.status === Loader.Ready
@@ -57,14 +65,19 @@ Item {
 
     signal picking
 
+    // (the question was about the cut as it then was)
+    onFadeChanged: asking = false
+
     function setIn(ms: real): void {
         inAt = Math.max(0, Math.min(outAt - least, Math.round(ms)));
         clash = "";
+        asking = false;
     }
 
     function setOut(ms: real): void {
         outAt = Math.min(total, Math.max(inAt + least, Math.round(ms)));
         clash = "";
+        asking = false;
     }
 
     function nudge(ms: real): void {
@@ -78,6 +91,7 @@ Item {
         inAt = 0;
         outAt = total;
         clash = "";
+        asking = false;
     }
 
     function stop(): void {
@@ -97,14 +111,31 @@ Item {
         player.item.play(inAt);
     }
 
-    // `mode` as Instruments.cutSound takes it: "ask", "over" or "next"
+    // `mode` as Instruments.cutSound takes it: "ask", "over", "next" or
+    // "self" (the file itself, which SAVE OVER asks about first)
     function save(mode: string): void {
-        if (!ready || !(trimmed || fade) || Instruments.soundTrimBusy)
+        if (!ready || !(trimmed || fade) || Instruments.soundTrimBusy || (mode === "self" && !own))
             return;
         stop();
         clash = "";
+        asking = false;
         saved = "";
         Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode);
+    }
+
+    // the file itself was cut: what is left of it is read and played, the
+    // handles at its ends, and no fade, which it now has
+    function again(): void {
+        fade = false;
+        held = "in";
+        total = 0;
+        peaks = [];
+        note = "";
+        inAt = 0;
+        outAt = 0;
+        if (canPlay)
+            player.item.reload();
+        look();
     }
 
     // the window's keys
@@ -124,9 +155,10 @@ Item {
             reset();
         else if (k === Qt.Key_F)
             fade = !fade;
-        else if (k === Qt.Key_Escape && clash)
+        else if (k === Qt.Key_Escape && (clash || asking)) {
             clash = "";
-        else if (k === Qt.Key_Escape && playing)
+            asking = false;
+        } else if (k === Qt.Key_Escape && playing)
             stop();
         else
             return;
@@ -185,6 +217,7 @@ Item {
         peaks = [];
         note = "";
         clash = "";
+        asking = false;
         saved = "";
         held = "in";
         inAt = 0;
@@ -201,8 +234,11 @@ Item {
                 root.clash = path;
         }
         function onSoundTrimDone(source: string, path: string): void {
-            if (source === root.file)
-                root.saved = path;
+            if (source !== root.file)
+                return;
+            root.saved = path;
+            if (path === root.file)
+                root.again();
         }
     }
 
@@ -503,10 +539,27 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     onClicked: root.reset()
                 }
                 Key {
-                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy && !root.clash
+                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy && !root.clash && !root.asking
                     lamp: Colours.coolant
                     text: Instruments.soundTrimBusy ? "SAVING" : "SAVE"
                     onClicked: root.save("ask")
+                }
+                Key {
+                    visible: root.own && !root.clash && !root.asking
+                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy
+                    lamp: Colours.hazard
+                    text: "SAVE OVER"
+                    onClicked: {
+                        root.stop();
+                        root.asking = true;
+                    }
+                }
+                Key {
+                    visible: root.asking
+                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy
+                    lamp: Colours.hazard
+                    text: "SAVE OVER IT"
+                    onClicked: root.save("self")
                 }
                 Key {
                     visible: !!root.clash
@@ -520,12 +573,15 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     onClicked: root.save("next")
                 }
                 Key {
-                    visible: !!root.clash
+                    visible: !!root.clash || root.asking
                     text: "CANCEL"
-                    onClicked: root.clash = ""
+                    onClicked: {
+                        root.clash = "";
+                        root.asking = false;
+                    }
                 }
                 Key {
-                    visible: !root.clash
+                    visible: !root.clash && !root.asking
                     text: "OTHER FILE"
                     onClicked: root.picking()
                 }
@@ -535,8 +591,8 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 width: parent.width
                 wrapMode: Text.WordWrap
                 label: true
-                color: root.clash ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
-                text: root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · CTRL+S SAVES"
+                color: root.clash || root.asking ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
+                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? WHAT IS CUT OFF CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · CTRL+S SAVES"
             }
         }
     }

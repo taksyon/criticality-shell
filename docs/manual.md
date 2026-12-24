@@ -3339,8 +3339,8 @@ end handle.
 | Ctrl+S | SAVE |
 | Escape | stop playing, or put the question away |
 
-SAVE writes `<name>-trim` beside the file, in the same format; the file
-itself is never touched. Only the sound is kept, so a video's sound, or a
+SAVE writes `<name>-trim` beside the file, in the same format, and never
+touches the file itself. Only the sound is kept, so a video's sound, or a
 file whose name has no sound file's ending, gets the ending of its sound's
 own kind: a recording `take.mp4` gives `take-trim.m4a`. If there is a `<name>-trim` already, it asks
 first: REPLACE IT, or KEEP BOTH (the new one is `<name>-trim2`). The cut is
@@ -3350,6 +3350,23 @@ Ogg, Opus or AAC file is encoded again at its own bit rate (its length
 can come out a few milliseconds over, as those codecs work in frames). FADE fades the two ends in and out over
 half a second (or a quarter of what is kept, when that is shorter), and
 PLAY lets you hear it.
+
+SAVE OVER cuts the file itself, with no copy: what lies outside the
+handles is gone for good, so it asks first (SAVE OVER IT, or CANCEL). The
+window then shows what is left, ready for another cut. Move a handle or
+change FADE while it asks and the question goes away: it was about the
+cut as it then was. A link stays a link, and the file it points at is
+the one cut; a cover picture in the file is kept. Nothing but what you
+cut off may be lost this way, so the key is there for sound files only,
+and a file that is a video under a sound file's name, or that holds a
+second track, is refused (a video would lose its picture: SAVE writes
+its sound as a file of its own). So is a read-only file. Two things to
+know: an MP3, Ogg, Opus or AAC
+file loses a little each time it is encoded again, so cut those once
+rather than over and over (a WAV or FLAC loses nothing); and a sound of
+the shell's own, saved over in your sounds folder, is heard as it was
+until the shell is next started, since the shell keeps the sounds it has
+played.
 
 The waveform is read once by `ffmpeg` in a process of its own, so even an
 hour of sound takes only a few seconds and the shell does not wait for it.

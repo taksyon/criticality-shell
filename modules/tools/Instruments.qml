@@ -224,7 +224,12 @@ printf '%s' "$out"`
     // fades the two ends in and out (half a second, or a quarter of what
     // is kept). `mode`: "ask" stops at a file that is there already
     // (soundTrimClash), "over" replaces it, "next" takes the next free
-    // name (<name>-trim2).
+    // name (<name>-trim2). "self" writes the cut over `file` itself (over
+    // what a link points at, so the link stays one). Nothing but what is
+    // cut off may be lost that way, so it takes only a file that holds
+    // the one sound and no more than cover pictures beside it (which it
+    // keeps): a video would lose its picture, a second track would go.
+    // The deck asks first.
     function cutSound(file: string, start: real, length: real, fade: bool, mode: string): void {
         if (soundCutter.running || !file || length <= 0)
             return;
@@ -237,6 +242,8 @@ printf '%s' "$out"`
 command -v ffmpeg >/dev/null || exit 127
 src=$1 start=$2 len=$3 fade=$4 mode=$5
 [ -f "$src" ] || exit 2
+shown=$src
+[ "$mode" = self ] && src=$(readlink -f -- "$src")
 dir=$(dirname -- "$src") name=$(basename -- "$src")
 [ -w "$dir" ] || exit 5
 set -- $(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,bit_rate -of default=nw=1:nk=1 -i "$src" 2>/dev/null)
@@ -258,10 +265,29 @@ case $name in
 esac
 case $(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]') in
 .wav | .mp3 | .flac | .ogg | .oga | .opus | .m4a | .aac | .aif | .aiff | .wv | .mka) ;;
-*) ext=$own ;;
+*)
+    [ "$mode" = self ] && exit 7
+    ext=$own
+    ;;
 esac
 out="$dir/$stem-trim$ext"
-if [ "$mode" = next ]; then
+pics=
+if [ "$mode" = self ]; then
+    [ -w "$src" ] || exit 9
+    sounds=0
+    for kind in $(ffprobe -v error -show_entries stream=codec_type:stream_disposition=attached_pic -of csv=p=0 -i "$src" 2>/dev/null); do
+        case $kind in
+        audio,*) sounds=$((sounds + 1)) ;;
+        video,1) pics="-map 0:v -c:v copy -disposition:v attached_pic" ;;
+        video,*) exit 7 ;;
+        *) exit 8 ;;
+        esac
+    done
+    [ "$sounds" = 1 ] || exit 8
+    out=$src
+    # (the half-made file is nobody else's to read, whatever the file is)
+    umask 077
+elif [ "$mode" = next ]; then
     n=2
     while [ -e "$out" ]; do
         out="$dir/$stem-trim$n$ext"
@@ -294,12 +320,21 @@ pid=
 trap 'rm -f -- "$tmp"' EXIT
 # stopped, it stops ffmpeg first, then takes the half-made file away
 trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid"; exit 1' TERM INT HUP
-ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 -map_metadata 0 $enc $af "$tmp" &
+ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 $pics -map_metadata 0 $enc $af "$tmp" &
 pid=$!
 wait "$pid" || exit 4
 pid=
 [ -s "$tmp" ] || exit 4
+if [ "$mode" = self ]; then
+    # a cut from past the end (the file grew shorter since it was read)
+    # is a file with no sound in it: the file is left as it is
+    got=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -i "$tmp" 2>/dev/null)
+    awk -v d="$got" 'BEGIN { exit !(d + 0 > 0) }' || exit 4
+    # written over, the file keeps who may read it
+    chmod --reference="$out" -- "$tmp" 2>/dev/null || chmod 644 -- "$tmp"
+fi
 mv -f -- "$tmp" "$out" || exit 5
+[ "$mode" = self ] && out=$shown
 printf '%s' "$out"`
 
     Process {
@@ -323,7 +358,7 @@ printf '%s' "$out"`
                 return;
             }
             Sounds.play("toast-error");
-            const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the file" : code === 6 ? "There is no sound in it" : (soundCutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
+            const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the file" : code === 6 ? "There is no sound in it" : code === 7 ? "Only a sound file can be saved over" : code === 8 ? "It holds more than the one sound: SAVE writes a copy" : code === 9 ? "The file can't be written to" : (soundCutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
             Toasts.show("Sound not trimmed", why, "graphic_eq", "error", -1);
             root.soundTrimDone(root.soundCutSource, "");
         }
