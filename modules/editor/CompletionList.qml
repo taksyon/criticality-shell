@@ -181,7 +181,10 @@ Item {
 
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: list.chosen(row.index)
+                onClicked: {
+                    Sounds.play("tick");
+                    list.chosen(row.index);
+                }
             }
         }
     }

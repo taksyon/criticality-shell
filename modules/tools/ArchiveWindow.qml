@@ -218,7 +218,10 @@ done | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 600`, "archive", Config.scr
 
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: win.picked = cell.index
+                            onClicked: {
+                                Sounds.play("tick");
+                                win.picked = cell.index;
+                            }
                             onDoubleClicked: Instruments.open(cell.modelData.path)
                         }
                     }

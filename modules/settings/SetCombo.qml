@@ -46,7 +46,10 @@ T.ComboBox {
     // once it has taken them in: after sync() above has run)
     onModelChanged: Qt.callLater(sync)
     Component.onCompleted: sync()
-    onActivated: index => picked(rows[index].v)
+    onActivated: index => {
+        Sounds.play("tick");
+        picked(rows[index].v);
+    }
     onAccepted: take()
     onActiveFocusChanged: if (!activeFocus && !popup.visible)
         take()
@@ -129,6 +132,7 @@ T.ComboBox {
     }
 
     popup: T.Popup {
+        onAboutToShow: Sounds.play("tick")
         y: root.height + 2
         width: root.width
         height: Math.min(contentItem.implicitHeight + 2, Tokens.t(24) * 9 + 2)

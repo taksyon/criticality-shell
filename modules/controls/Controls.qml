@@ -532,6 +532,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
+                                    Sounds.play(Recorder.running ? "lever-off" : "lever-on");
                                     if (!Recorder.running && Recorder.region)
                                         root.close();
                                     Recorder.toggle();
@@ -679,7 +680,10 @@ Item {
                             height: awake.head
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: awake.expanded = !awake.expanded
+                            onClicked: {
+                                Sounds.play("tab");
+                                awake.expanded = !awake.expanded;
+                            }
                         }
 
                         Row {
@@ -791,7 +795,10 @@ Item {
                             height: night.head
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: night.expanded = !night.expanded
+                            onClicked: {
+                                Sounds.play("tab");
+                                night.expanded = !night.expanded;
+                            }
                         }
 
                         Column {
@@ -837,6 +844,7 @@ Item {
                                     height: Tokens.s(14)
                                     cells: 30
                                     interactive: true
+                                    detents: true
                                     marker: true
                                     step: 0.02
                                     value: (NightLight.day - NightLight.night) / Math.max(1, NightLight.day - 1500)
@@ -889,7 +897,10 @@ Item {
                                     anchors.fill: parent
                                     enabled: level.volume
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: Audio.toggleMute()
+                                    onClicked: {
+                                        Sounds.play(!Audio.muted ? "lever-off" : "lever-on");
+                                        Audio.toggleMute();
+                                    }
                                 }
                             }
                             RodBar {

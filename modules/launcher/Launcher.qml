@@ -141,6 +141,7 @@ Item {
         if (t === tab || (t === "apparatus" && !hasRack))
             return;
         tab = t;
+        Sounds.play("tab");
         keys.current = 0;
         vimInList = false;
         refresh();
@@ -425,6 +426,7 @@ Item {
         // a conversion still waiting on its rates does nothing yet
         if (!r || ((r.kind === "calc" || r.kind === "convert") && !r.copy))
             return;
+        Sounds.play("key-down", 0.7);
         if (locked) {
             // stays up, ready for the next
             search.text = "";

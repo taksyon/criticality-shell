@@ -77,6 +77,7 @@ Singleton {
     function remove(e: var): void {
         if (!e)
             return;
+        Sounds.play("dismiss");
         // gone from the list at once; cliphist catches up
         entries = entries.filter(x => x.line !== e.line);
         Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | cliphist delete; [ -n "$2" ] && rm -f -- "$2"', "sh", e.line, e.image ? imagePath(e) : ""]);

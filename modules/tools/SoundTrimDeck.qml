@@ -418,6 +418,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 }
                 // the nearer handle takes the press, and comes to it
                 onPressed: mouse => {
+                    Sounds.play("tick");
                     const x = mouse.x + anchors.margins;
                     const dIn = Math.abs(x - strip.at(root.inAt)), dOut = Math.abs(x - strip.at(root.outAt));
                     root.held = dIn < dOut || (dIn === dOut && x < strip.at(root.inAt)) ? "in" : "out";
@@ -467,7 +468,10 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                             MouseArea {
                                 anchors.fill: parent
                                 enabled: reading.handle === "in" || reading.handle === "out"
-                                onClicked: root.held = reading.handle
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    root.held = reading.handle;
+                                }
                             }
                         }
                     }

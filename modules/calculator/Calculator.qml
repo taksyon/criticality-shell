@@ -256,6 +256,7 @@ Item {
             return;
         Quickshell.execDetached(["wl-copy", "--", answer]);
         note = "COPIED";
+        Sounds.play("copy");
     }
 
     Process {

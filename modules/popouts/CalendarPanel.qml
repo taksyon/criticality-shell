@@ -17,6 +17,7 @@ Panel {
     id: root
 
     property int monthOffset: 0
+    onMonthOffsetChanged: Sounds.play("tick")
     readonly property date today: Time.now
     readonly property date shown: new Date(today.getFullYear(), today.getMonth() + monthOffset, 1)
     // Monday-first grid
@@ -199,6 +200,7 @@ Panel {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
                         onClicked: m => {
+                            Sounds.play("key-down", 0.7);
                             const k = Agenda.key(new Date(root.shown.getFullYear(), root.shown.getMonth(), cell.day));
                             // the log for a day with notes and no entries, or on a right click; the calendar otherwise
                             if (m.button === Qt.RightButton || !Config.calendar.enabled || ((root.logMarks[cell.day] ?? 0) > 0 && (root.marks[cell.day] ?? 0) === 0))

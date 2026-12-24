@@ -541,7 +541,10 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: Emoji.setTone(swatch.index)
+                                    onClicked: {
+                                        Sounds.play("tick");
+                                        Emoji.setTone(swatch.index);
+                                    }
                                 }
                             }
                         }

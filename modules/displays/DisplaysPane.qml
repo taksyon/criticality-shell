@@ -386,6 +386,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                             onPressed: mouse => {
+                                Sounds.play("tick");
                                 win.picked = scr.modelData.name;
                                 from = mapToItem(field, mouse.x, mouse.y);
                             }
@@ -402,8 +403,10 @@ Item {
                                 const ly = scr.modelData.y + scr.dy / field.k;
                                 scr.dx = 0;
                                 scr.dy = 0;
-                                if (moved && win.placed.length > 1)
+                                if (moved && win.placed.length > 1) {
+                                    Sounds.play("drop");
                                     win.drop(scr.modelData.name, lx, ly);
+                                }
                             }
                         }
                     }

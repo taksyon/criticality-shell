@@ -612,6 +612,7 @@ Item {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
+                                        Sounds.play("tick");
                                         RackState.setSort(choice.modelData.key);
                                         root.current = 0;
                                         root.sortOpen = false;

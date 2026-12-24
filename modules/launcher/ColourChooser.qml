@@ -313,6 +313,7 @@ Item {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
+                        Sounds.play("reset");
                         root.load(root.base);
                         root.dirty = true;
                         root.touched();

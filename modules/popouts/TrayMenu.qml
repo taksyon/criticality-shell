@@ -178,7 +178,10 @@ Panel {
             hoverEnabled: true
             enabled: e.enabled
             cursorShape: Qt.PointingHandCursor
-            onClicked: e.activate()
+            onClicked: {
+                Sounds.play("key-down", 0.7);
+                e.activate();
+            }
         }
     }
 }

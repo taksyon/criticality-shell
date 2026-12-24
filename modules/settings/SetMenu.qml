@@ -68,6 +68,7 @@ T.Menu {
             return;
         }
         const a = it.action;
+        Sounds.play("key-down", 0.7);
         // the whole chain of menus goes, then the action runs
         let top = root;
         while (top.upMenu)
@@ -131,6 +132,8 @@ T.Menu {
         leftPadding: Tokens.t(28)
         rightPadding: Tokens.t(10)
         hoverEnabled: true
+        // (by the pointer; the keys go through take())
+        onClicked: Sounds.play("key-down", 0.7)
         opacity: enabled ? 1 : 0.4
 
         readonly property string glyphName: root.glyphs ? (item.action?.glyph ?? item.subMenu?.glyph ?? "") : ""

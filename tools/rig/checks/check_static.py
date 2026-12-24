@@ -81,14 +81,23 @@ def check_alarm_board_list():
 
 def check_sounds_named_exist():
     """Every sound the QML plays by a name written out (Sounds.play("x"),
-    Sounds.over("x")) is in assets/sounds (gen-sounds.py made it): a name
+    Sounds.move(on ? "x" : "y")) is in assets/sounds (gen-sounds.py made it): a name
     with no file is a sound that never plays, and no error says so."""
     import re
     have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
-    named = re.compile(r"\bSounds\.(?:play|over)\(\s*\"([^\"]+)\"")
+    call = re.compile(r"\bSounds\.(?:play|over|move|loop)\((.*)")
+    # the name first, or one of two: Sounds.play(on ? "lever-on" : "lever-off")
+    first = re.compile(r"^\s*\"([^\"]+)\"")
+    either = re.compile(r"\?\s*\"([^\"]+)\"\s*:\s*\"([^\"]+)\"")
+
+    def named(line):
+        for args in call.findall(line):
+            one, two = first.match(args), either.search(args)
+            yield from [one.group(1)] if one else two.groups() if two else []
+
     missing = []
     for path in qml_files():
         with open(path, encoding="utf-8") as f:
             for i, line in enumerate(f, 1):
-                missing += ["%s:%d %s" % (os.path.relpath(path, REPO), i, n) for n in named.findall(line) if n not in have]
+                missing += ["%s:%d %s" % (os.path.relpath(path, REPO), i, n) for n in named(line) if n not in have]
     assert not missing, "sounds with no file in assets/sounds:\n  " + "\n  ".join(missing)

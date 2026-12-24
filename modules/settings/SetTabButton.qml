@@ -18,6 +18,7 @@ T.TabButton {
 
     implicitWidth: vertical ? Tokens.t(180) : face.implicitWidth + Tokens.t(14) * 2
     implicitHeight: vertical ? Tokens.t(30) : Tokens.t(28)
+    onClicked: Sounds.play("tab")
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
 

@@ -15,6 +15,12 @@ T.Dial {
     property color tone: Colours.hazard
     signal picked(real number)
 
+    // a detent for each twentieth of the way, moved by hand (a drag, the
+    // wheel, the arrows), not as the setting changes under it
+    readonly property int detent: Math.round(position * 20)
+    onDetentChanged: if (pressed || activeFocus)
+        Sounds.play("tick")
+
     function sync(): void {
         if (!pressed && Math.abs(value - number) > 1e-9)
             value = number;

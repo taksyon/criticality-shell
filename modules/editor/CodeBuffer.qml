@@ -854,7 +854,10 @@ Item {
                     TapHandler {
                         acceptedModifiers: Qt.ControlModifier
                         acceptedButtons: Qt.LeftButton
-                        onTapped: (point, button) => assist.definition(edit.positionAt(point.position.x, point.position.y))
+                        onTapped: (point, button) => {
+                            Sounds.play("tick");
+                            assist.definition(edit.positionAt(point.position.x, point.position.y));
+                        }
                     }
                 }
             }

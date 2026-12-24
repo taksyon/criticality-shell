@@ -201,6 +201,8 @@ PanelWindow {
         target = to;
         byFingers = fingers;
         leaving = true;
+        Sounds.stop("panel-out");
+        Sounds.move("panel-in");
         steering = false;
         dragging = false;
         at = to;
@@ -281,6 +283,8 @@ PanelWindow {
         onTriggered: root.restful = true
     }
     onPickedChanged: {
+        if (!leaving)
+            Sounds.play("tick");
         restful = false;
         rest.restart();
     }
@@ -665,6 +669,7 @@ PanelWindow {
                     root.go(i, false);
                 } else {
                     root.refused = true;
+                    Sounds.play("lockout", 0.5);
                     refusal.restart();
                 }
             } else {

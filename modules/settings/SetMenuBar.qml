@@ -24,6 +24,8 @@ T.MenuBar {
         focusPolicy: Qt.TabFocus
         // (the template leaves the last one highlighted after Escape)
         readonly property bool lit: highlighted && (menu?.visible ?? false)
+        onLitChanged: if (lit)
+            Sounds.play("tick")
 
         contentItem: Txt {
             id: name

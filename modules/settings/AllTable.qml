@@ -112,7 +112,10 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.sortBy(section.index)
+                onClicked: {
+                    Sounds.play("tab");
+                    root.sortBy(section.index);
+                }
             }
         }
     }
@@ -198,6 +201,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 onPressed: {
+                    Sounds.play("tick");
                     table.forceActiveFocus();
                     root.current = cell.row;
                 }

@@ -153,7 +153,10 @@ Item {
                                     anchors.fill: parent
                                     enabled: !root.locked
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.palette = root.palette === rec.index ? -1 : rec.index
+                                    onClicked: {
+                                        Sounds.play("tab");
+                                        root.palette = root.palette === rec.index ? -1 : rec.index;
+                                    }
                                 }
                             }
                             SetField {
@@ -224,6 +227,7 @@ Item {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
+                                    Sounds.play("tick");
                                     const c = root.columns.find(c => c.kind === "colour");
                                     if (c)
                                         root.put(rec.index, c.k, chip.modelData);

@@ -781,6 +781,7 @@ AppWindow {
                         height: parent.height - y
                         hoverEnabled: true
                         onClicked: {
+                            Sounds.play("tick");
                             win.pickedId = row.modelData.id;
                             desk.forceActiveFocus();
                         }
@@ -1030,6 +1031,7 @@ AppWindow {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
+                                        Sounds.play("tick");
                                         const e = turn.modelData;
                                         win.pickedId = e.at + ":" + e.key + ":" + e.ev;
                                     }

@@ -69,7 +69,10 @@ Item {
                 anchors.fill: parent
                 anchors.margins: -Tokens.t(4)
                 hoverEnabled: true
-                onClicked: list.shut()
+                onClicked: {
+                    Sounds.play("tick");
+                    list.shut();
+                }
             }
         }
         Rectangle {
@@ -169,7 +172,10 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: list.picked(row.modelData)
+                onClicked: {
+                    Sounds.play("tick");
+                    list.picked(row.modelData);
+                }
             }
         }
 

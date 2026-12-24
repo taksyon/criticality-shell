@@ -953,7 +953,10 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton
-                onClicked: pane.typePath()
+                onClicked: {
+                    Sounds.play("tick");
+                    pane.typePath();
+                }
             }
             Row {
                 id: crumbs
@@ -1005,6 +1008,7 @@ Item {
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => {
+                                Sounds.play("tick");
                                 pane.activated();
                                 if (mouse.button === Qt.RightButton) {
                                     const p = crumb.mapToItem(pane.stackItem, 0, crumb.height);

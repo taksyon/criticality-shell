@@ -344,6 +344,7 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: mouse => {
+                    Sounds.play("tick");
                     const down = server.state === "failed" || server.state === "stopped";
                     if (down || (mouse.button === Qt.RightButton && server.state !== "missing" && server.state !== "off"))
                         Procedures.servers.restart(strip.doc.languageId);
@@ -388,7 +389,10 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: strip.faultsClicked()
+                onClicked: {
+                    Sounds.play("tick");
+                    strip.faultsClicked();
+                }
             }
         }
     }

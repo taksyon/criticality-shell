@@ -152,6 +152,7 @@ Item {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         onClicked: mouse => {
+                            Sounds.play(mouse.button === Qt.MiddleButton ? "dismiss" : "tab");
                             if (mouse.button === Qt.MiddleButton)
                                 strip.closing(tab.index);
                             else
@@ -174,7 +175,10 @@ Item {
                             anchors.fill: parent
                             anchors.margins: -Tokens.t(4)
                             hoverEnabled: true
-                            onClicked: strip.closing(tab.index)
+                            onClicked: {
+                                Sounds.play("dismiss");
+                                strip.closing(tab.index);
+                            }
                         }
                     }
                 }

@@ -116,6 +116,9 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: m => {
                         const item = entry.modelData;
+                        // (a menu's popout has its own)
+                        if (m.button !== Qt.RightButton && !item.onlyMenu)
+                            Sounds.play("key-down", 0.7);
                         if (m.button === Qt.MiddleButton)
                             item.secondaryActivate();
                         else if (m.button === Qt.RightButton || item.onlyMenu)

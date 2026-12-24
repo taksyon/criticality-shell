@@ -286,7 +286,10 @@ Item {
                     colour: Colours.coolant
                     onAdjust: v => Audio.setVolume(v)
                     wheelArmed: root.wheelArmed
-                    onToggle: Audio.toggleMute()
+                    onToggle: {
+                        Sounds.play(Audio.muted ? "lever-on" : "lever-off");
+                        Audio.toggleMute();
+                    }
                 }
 
                 Gauge {

@@ -80,7 +80,10 @@ FocusScope {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        onClicked: mouse => root.ui.menu(root.fd, root, mouse.x, mouse.y)
+        onClicked: mouse => {
+            Sounds.play("tick");
+            root.ui.menu(root.fd, root, mouse.x, mouse.y);
+        }
     }
     HoverHandler {
         onHoveredChanged: {

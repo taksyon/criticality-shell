@@ -3243,8 +3243,14 @@ crit-shell ipc call osk state           # what it knows, as JSON
 The panels make the noises they look like they would (`sounds.enabled`,
 `sounds.volume`): keys and lever switches click, drawers run out to their
 stops, the dashboard drops on its rack onto a chock, popouts crackle in,
-and the lock's doors roll shut and seal. A step of volume or brightness and
-a change of workspace are a detent each. An alarm on the annunciator sounds
+and the lock's doors roll shut and seal. A popout's plate knocks home as it
+shuts, and the key map, the mimic panel and the fuel map come and go with
+the panels' own pair. A step of volume or brightness and a change of
+workspace (a special one too) are a detent each, and so are a row picked in
+a list, a card passed in the window switcher or the fuel map, and each
+twentieth of a slider's way; sort headings and tabs, copies, mutes and
+things removed have theirs. The settings window's controls sound like the
+panels' keys and levers. An alarm on the annunciator sounds
 the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
 chimes once; LAMP TEST buzzes. Toasts and notifications have a note each
 (none for held popups, unless critical), a USB device plugged in or pulled

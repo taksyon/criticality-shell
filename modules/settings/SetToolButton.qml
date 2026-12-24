@@ -16,6 +16,8 @@ T.ToolButton {
 
     implicitWidth: Tokens.t(28)
     implicitHeight: Tokens.t(26)
+    onPressed: Sounds.play("key-down")
+    onReleased: Sounds.play("key-up")
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : 0.35

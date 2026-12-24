@@ -136,6 +136,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onPressed: {
+                        Sounds.play("tick");
                         list.currentIndex = row.index;
                         list.forceActiveFocus();
                     }

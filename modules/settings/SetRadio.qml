@@ -13,6 +13,7 @@ T.RadioButton {
 
     implicitWidth: indicator.width + Tokens.t(7) + legend.implicitWidth
     implicitHeight: Tokens.t(22)
+    onToggled: Sounds.play("tick")
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45

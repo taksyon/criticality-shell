@@ -57,6 +57,10 @@ Singleton {
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name === "bell")
                 root.play("bell");
+            // a special workspace shown or put away: a detent, as for the
+            // numbered ones below
+            else if (event.name === "activespecial")
+                root.play("tick", 0.8);
             else if (event.name === "configreloaded" && !root.system)
                 root.applyBell();
         }
@@ -406,6 +410,20 @@ Singleton {
 
         function onFocusedWorkspaceChanged(): void {
             root.play("tick", 0.8);
+        }
+    }
+
+    // the key map and the window switcher are made only while they are up,
+    // so what they sound like coming and going is said here
+    Connections {
+        target: ShellState
+
+        function onCheatsheetOpenChanged(): void {
+            root.move(ShellState.cheatsheetOpen ? "panel-out" : "panel-in");
+        }
+        function onSwitcherOpenChanged(): void {
+            if (ShellState.switcherOpen)
+                root.play("tick");
         }
     }
 

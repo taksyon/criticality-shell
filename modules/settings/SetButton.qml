@@ -15,6 +15,8 @@ T.Button {
 
     implicitHeight: Tokens.t(26)
     implicitWidth: Math.max(Tokens.t(64), face.implicitWidth + Tokens.t(11) * 2)
+    onPressed: Sounds.play("key-down")
+    onReleased: Sounds.play("key-up")
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.4

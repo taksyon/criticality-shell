@@ -216,6 +216,7 @@ ColumnLayout {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: e => {
+                        Sounds.play("tick");
                         const step = (e.button === Qt.RightButton ? -1 : 1) * (e.x < width / 2 ? 60 : 5);
                         WakeAlarms.update(row.modelData.id, {
                             time: root.hhmm(row.minutes() + step)
@@ -293,7 +294,10 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: WakeAlarms.remove(row.modelData.id)
+                    onClicked: {
+                        Sounds.play("dismiss");
+                        WakeAlarms.remove(row.modelData.id);
+                    }
                 }
             }
         }

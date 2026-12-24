@@ -357,7 +357,10 @@ AppWindow {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: chip.picked()
+            onClicked: {
+                Sounds.play("tick");
+                chip.picked();
+            }
         }
     }
     // a box for a number in it (a sum will do: 2pi)
@@ -587,7 +590,10 @@ AppWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.open(kept.modelData)
+                        onClicked: {
+                            Sounds.play("tick");
+                            win.open(kept.modelData);
+                        }
                     }
                 }
             }
@@ -683,7 +689,10 @@ AppWindow {
                         anchors.margins: -Tokens.t(5)
                         enabled: row.draws
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.tune(row.index, "hide", !row.hide)
+                        onClicked: {
+                            Sounds.play("tick");
+                            win.tune(row.index, "hide", !row.hide);
+                        }
                     }
                 }
 
@@ -778,7 +787,10 @@ AppWindow {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: win.add(row.index + 1, want.modelData + "=1")
+                                    onClicked: {
+                                        Sounds.play("tick");
+                                        win.add(row.index + 1, want.modelData + "=1");
+                                    }
                                 }
                             }
                         }
@@ -849,7 +861,10 @@ AppWindow {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: win.tune(row.index, "tone", dab.index)
+                                    onClicked: {
+                                        Sounds.play("tick");
+                                        win.tune(row.index, "tone", dab.index);
+                                    }
                                 }
                             }
                         }
@@ -956,7 +971,10 @@ AppWindow {
                         anchors.margins: -Tokens.t(4)
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: rows.setProperty(row.index, "tuned", !row.tuned)
+                        onClicked: {
+                            Sounds.play("tab");
+                            rows.setProperty(row.index, "tuned", !row.tuned);
+                        }
                     }
                 }
                 // takes the line away
@@ -977,7 +995,10 @@ AppWindow {
                         anchors.margins: -Tokens.t(4)
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.drop(row.index)
+                        onClicked: {
+                            Sounds.play("dismiss");
+                            win.drop(row.index);
+                        }
                     }
                 }
             }

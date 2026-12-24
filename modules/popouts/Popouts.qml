@@ -101,6 +101,8 @@ Item {
             stroke.duration = Math.max(60, Tokens.anim.popout * distance);
             stroke.easing.bezierCurve = Tokens.anim.popoutCurve;
         } else {
+            if (distance > 0.5)
+                Sounds.move("drawer-in", 0.8);
             stroke.duration = Math.max(60, Tokens.anim.retract * distance);
             stroke.easing.bezierCurve = Tokens.anim.retractCurve;
         }

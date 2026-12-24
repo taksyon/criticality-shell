@@ -32,6 +32,9 @@ Singleton {
 
     readonly property bool enabled: Config.fuelmap.enabled
     property bool open: false
+    // (the way back in sounds as it starts: FuelMapWindow.go)
+    onOpenChanged: if (open)
+        Sounds.move("panel-out")
     // held by the fingers: the gesture goes on
     property bool steered: false
     // how far the fingers have taken it along the line since it opened,

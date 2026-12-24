@@ -488,6 +488,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                Sounds.play("tick");
                                 root.pick(cell.k);
                                 if (root.editing === "")
                                     keys.forceActiveFocus();
@@ -639,8 +640,10 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: row.modelData.readOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
                                 // a subscription's event can't be edited
-                                onClicked: if (!row.modelData.readOnly)
-                                    root.begin(row.modelData.id)
+                                onClicked: if (!row.modelData.readOnly) {
+                                    Sounds.play("tick");
+                                    root.begin(row.modelData.id);
+                                }
                             }
                             Key {
                                 visible: !row.modelData.readOnly
@@ -727,7 +730,10 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ShiftLog.show(root.selKey)
+                                onClicked: {
+                                    Sounds.play("key-down", 0.7);
+                                    ShiftLog.show(root.selKey);
+                                }
                             }
                         }
                     }
@@ -911,7 +917,10 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.ink = swatch.index
+                                    onClicked: {
+                                        Sounds.play("tick");
+                                        root.ink = swatch.index;
+                                    }
                                 }
                             }
                         }

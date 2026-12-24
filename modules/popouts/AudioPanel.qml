@@ -224,7 +224,10 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.inputsOpen = !root.inputsOpen
+                        onClicked: {
+                            Sounds.play("tab");
+                            root.inputsOpen = !root.inputsOpen;
+                        }
                     }
                 }
             }
@@ -306,7 +309,10 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: app.toggleMute()
+                    onClicked: {
+                        Sounds.play(!app.muted ? "lever-off" : "lever-on");
+                        app.toggleMute();
+                    }
                 }
             }
             Column {
@@ -341,6 +347,7 @@ Item {
             Layout.preferredHeight: Tokens.s(8)
             cells: 30
             interactive: true
+            detents: true
             value: app.volume / 1.5
             overFrom: 1 / 1.5
             colour: app.muted ? Colours.surface2 : Colours.coolant

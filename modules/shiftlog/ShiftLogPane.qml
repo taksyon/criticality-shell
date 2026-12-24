@@ -92,6 +92,7 @@ Item {
     // a work order's id to the clipboard (the ID on its card)
     function copyId(id: string): void {
         Quickshell.execDetached(["wl-copy", "--", id]);
+        Sounds.over("copy");
         Toasts.show("Shift log", "Work order ID " + id + " copied", "content_copy", "ok", 2500);
     }
     // the priority a new work order gets
@@ -1175,7 +1176,10 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Quickshell.execDetached(["xdg-open", ShiftLog.shotPath(shot.modelData)])
+                                onClicked: {
+                                    Sounds.play("key-down", 0.7);
+                                    Quickshell.execDetached(["xdg-open", ShiftLog.shotPath(shot.modelData)]);
+                                }
                             }
                             Rectangle {
                                 anchors.right: parent.right

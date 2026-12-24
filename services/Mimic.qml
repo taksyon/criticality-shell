@@ -14,6 +14,7 @@ Singleton {
     id: root
 
     property bool open: false
+    onOpenChanged: Sounds.move(open ? "panel-out" : "panel-in")
 
     function toggle(): void {
         open = !open;

@@ -48,7 +48,10 @@ Variants {
         }
         MouseArea {
             anchors.fill: parent
-            onPressed: Idle.acknowledge()
+            onPressed: {
+                Sounds.play("ack");
+                Idle.acknowledge();
+            }
         }
 
         Item {

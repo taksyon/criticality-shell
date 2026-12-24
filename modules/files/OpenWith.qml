@@ -133,6 +133,7 @@ Item {
     function launch(e: var, always: bool): void {
         if (!e)
             return;
+        Sounds.play("key-down", 0.7);
         if (e.id === "") {
             Procedures.show("");
             Procedures.open(path, -1, 0);
@@ -163,7 +164,10 @@ Item {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onClicked: root.close()
+            onClicked: {
+                Sounds.play("dismiss");
+                root.close();
+            }
             onWheel: wheel => wheel.accepted = true
         }
     }
@@ -295,6 +299,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: {
+                        Sounds.play("tick");
                         root.at = app.index;
                         filter.forceActiveFocus();
                     }

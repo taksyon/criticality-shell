@@ -176,6 +176,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onPressed: {
+                        Sounds.play("tick");
                         table.forceActiveFocus();
                         root.pick(cell.row);
                     }

@@ -104,6 +104,7 @@ Item {
                             vertical: true
                             cells: 20
                             interactive: root.running
+                            detents: true
                             step: 0.02
                             marker: true
                             value: Simulator.rodDemand
@@ -187,6 +188,7 @@ Item {
                             width: Tokens.s(300)
                             height: Tokens.s(14)
                             interactive: root.running
+                            detents: true
                             step: 0.02
                             marker: true
                             value: Simulator.pumpDemand

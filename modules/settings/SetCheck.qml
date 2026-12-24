@@ -13,6 +13,7 @@ T.CheckBox {
 
     implicitWidth: indicator.width + Tokens.t(8) + legend.implicitWidth
     implicitHeight: Math.max(Tokens.t(22), legend.implicitHeight + Tokens.t(4))
+    onToggled: Sounds.play("tick")
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45

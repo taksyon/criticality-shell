@@ -395,7 +395,10 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.choose(row.modelData)
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    root.choose(row.modelData);
+                                }
                             }
                         }
                     }

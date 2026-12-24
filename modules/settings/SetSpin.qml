@@ -27,7 +27,10 @@ T.SpinBox {
     }
     onNumberChanged: sync()
     Component.onCompleted: sync()
-    onValueModified: picked(value / scale10)
+    onValueModified: {
+        Sounds.play("tick");
+        picked(value / scale10);
+    }
 
     from: Math.round(min * scale10)
     to: Math.round(max * scale10)

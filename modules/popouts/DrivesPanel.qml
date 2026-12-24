@@ -220,7 +220,10 @@ Panel {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Drives.lock(vol.v)
+                                onClicked: {
+                                    Sounds.play("key-down", 0.7);
+                                    Drives.lock(vol.v);
+                                }
                             }
                         }
 

@@ -67,6 +67,7 @@ Item {
     function toggle(): void {
         if (!ready)
             return;
+        Sounds.play(playing ? "tape-stop" : "tape-play");
         if (playing) {
             playing = false;
             player.pause();
@@ -395,6 +396,7 @@ done`, "trim-frames", root.file, dir, String(count), (root.total / 1000).toFixed
                         }
                     }
                     onPressed: mouse => {
+                        Sounds.play("tick");
                         const x = mouse.x + anchors.margins;
                         const dIn = Math.abs(x - strip.at(root.inAt) + Tokens.s(4));
                         const dOut = Math.abs(x - strip.at(root.outAt) - Tokens.s(4));

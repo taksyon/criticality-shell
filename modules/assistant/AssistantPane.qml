@@ -659,6 +659,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                Sounds.play("tick");
                                 sheetRoot.picked(line.index);
                                 root.engage();
                             }
@@ -682,6 +683,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
+                                    Sounds.play("dismiss");
                                     sheetRoot.removed(line.index);
                                     root.engage();
                                 }
@@ -1152,6 +1154,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
+                                    Sounds.play("copy");
                                     Quickshell.execDetached(["wl-copy", "--", row.body]);
                                     copied.restart();
                                     root.engage();
@@ -1286,6 +1289,7 @@ Item {
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
+                                                    Sounds.play("copy");
                                                     Quickshell.execDetached(["wl-copy", "--", part.modelData.text]);
                                                     codeCopied.restart();
                                                     root.engage();
@@ -2020,7 +2024,10 @@ Item {
                                 enabled: !chipName.editing
                                 hoverEnabled: true
                                 cursorShape: Qt.IBeamCursor
-                                onClicked: chipName.begin()
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    chipName.begin();
+                                }
                             }
                             TextInput {
                                 id: nameEdit
@@ -2070,6 +2077,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
+                                    Sounds.play("dismiss");
                                     root.talk.detach(chip.index);
                                     root.engage();
                                 }

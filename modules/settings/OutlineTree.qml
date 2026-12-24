@@ -159,6 +159,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 onClicked: {
+                    Sounds.play("tick");
                     list.forceActiveFocus();
                     list.currentIndex = node.index;
                     if (node.modelData.leaf)

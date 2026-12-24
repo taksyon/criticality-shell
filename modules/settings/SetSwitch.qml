@@ -13,6 +13,7 @@ T.Switch {
 
     implicitWidth: indicator.width + (text ? Tokens.t(8) + legend.implicitWidth : 0)
     implicitHeight: Tokens.t(22)
+    onToggled: Sounds.play(checked ? "lever-on" : "lever-off", 0.6)
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45

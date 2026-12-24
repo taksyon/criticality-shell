@@ -590,7 +590,10 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: win.picked = prof.chosen ? "" : prof.modelData.uuid
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    win.picked = prof.chosen ? "" : prof.modelData.uuid;
+                                }
                                 onDoubleClicked: nm.run(["connection", prof.modelData.active ? "down" : "up", "uuid", prof.modelData.uuid], "Couldn't switch " + prof.modelData.name)
                             }
                         }

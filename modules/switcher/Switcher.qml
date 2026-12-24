@@ -58,9 +58,11 @@ PanelWindow {
         const n = found.length;
         if (n > 0)
             current = ((current + by) % n + n) % n;
+        Sounds.play("tick");
     }
     function commit(): void {
         const w = found[current];
+        Sounds.play(w ? "tab" : "dismiss");
         if (w)
             ShellState.switcherGo(w.address);
         else

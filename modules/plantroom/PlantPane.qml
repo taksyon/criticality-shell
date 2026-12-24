@@ -267,7 +267,10 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.pick(g.modelData.gen)
+                        onClicked: {
+                            Sounds.play("tick");
+                            win.pick(g.modelData.gen);
+                        }
                     }
                 }
 

@@ -242,7 +242,10 @@ Item {
                                 hoverEnabled: true
                                 enabled: cell.inMonth && Config.calendar.enabled
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Agenda.show(Agenda.key(new Date(cal.today.getFullYear(), cal.today.getMonth(), cell.day)))
+                                onClicked: {
+                                    Sounds.play("key-down", 0.7);
+                                    Agenda.show(Agenda.key(new Date(cal.today.getFullYear(), cal.today.getMonth(), cell.day)));
+                                }
                             }
                         }
                     }

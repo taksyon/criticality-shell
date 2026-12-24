@@ -29,6 +29,15 @@ Item {
     property bool animate: true
 
     signal moved(real value)
+    // a tick for each twentieth of the way as it is moved by hand. Not for
+    // the volume or the backlight, whose own steps sound (services/Sounds)
+    property bool detents: false
+
+    function move(to: real): void {
+        if (detents && Math.round(to * 20) !== Math.round(value * 20))
+            Sounds.play("tick");
+        moved(to);
+    }
     // the wheel nudges it only while this holds (a drawer that came out
     // under a pointer that was scrolling something else holds it off)
     property bool wheelArmed: true
@@ -92,10 +101,10 @@ Item {
             return Math.max(0, Math.min(1, f));
         }
 
-        onPressed: m => root.moved(valueAt(m))
+        onPressed: m => root.move(valueAt(m))
         onPositionChanged: m => {
             if (pressed)
-                root.moved(valueAt(m));
+                root.move(valueAt(m));
         }
         property real owed: 0
 
@@ -104,7 +113,7 @@ Item {
                 return;
             const n = Scroll.notches(wheelArea, w, false);
             if (n !== 0)
-                root.moved(Math.max(0, Math.min(1, root.value + n * root.step)));
+                root.move(Math.max(0, Math.min(1, root.value + n * root.step)));
         }
     }
 }
