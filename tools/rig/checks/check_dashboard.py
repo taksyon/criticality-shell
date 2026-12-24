@@ -13,8 +13,9 @@ import time
 RIG = {"group": "dashboard", "config": {"appearance": {"animateCore": False}}}
 
 # the CoreView under the dashboard plate holding the FrameAnimation named
-# "coreSpin" (components/CoreView.qml): whether it runs and the dial's
-# angle. Walked by hand, as the probe's find skips what is hidden.
+# "coreSpin" (components/CoreView.qml): whether it runs, the dial's angle
+# and how far the plate is out (its reveal, 0 stowed to 1 down), read in
+# one go. Walked by hand, as the probe's find skips what is hidden.
 CORE = """(function () {
     function walk(o) {
         if (!o)
@@ -22,7 +23,7 @@ CORE = """(function () {
         const d = o.data || [];
         for (let i = 0; i < d.length; i++)
             if (d[i] && d[i].objectName === "coreSpin")
-                return {running: d[i].running, angle: o.dialAngle};
+                return {running: d[i].running, angle: o.dialAngle, reveal: plate.reveal};
         const kids = o.children || [];
         for (let i = 0; i < kids.length; i++) {
             const f = walk(kids[i]);
@@ -31,7 +32,8 @@ CORE = """(function () {
         }
         return null;
     }
-    return walk(root.panel("dashboard", ""));
+    const plate = root.panel("dashboard", "");
+    return walk(plate);
 })()"""
 
 
@@ -80,14 +82,30 @@ def check_core_turns_only_on_screen(rig):
         rig.ipc("dashboard", "open", "dashboard")
         rig.wait_probe("ShellState.dashboardTab", 0, 5)
         _turning(rig, "back on the first page")
+        # stopped as soon as it starts back up, not only once it is
+        # stowed: every sample taken while the plate is still partly out
+        # has the core stopped. The lift is slowed (animationSpeed 4, about
+        # 1.3 s) so there is time to take several.
+        rig.write_config({"appearance": {"animationSpeed": 4}})
+        rig.wait_probe("Tokens.anim.speed", 4, 5)
         rig.ipc("dashboard", "close")
-        # stopped as it goes back up, not only once it is stowed
-        rig.wait_for(lambda: _core(rig)["running"] is False, 1, what="the core stopped as the dashboard lifts")
+        lifting = []
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            c = _core(rig)
+            if c["reveal"] <= 0:
+                break
+            lifting.append(c)
+            assert c["running"] is False, ("the core still running as the dashboard lifts", c)
+        assert len(lifting) >= 2, ("too few samples during the lift", lifting)
+        assert lifting[0]["reveal"] > 0.5, ("first sample too late in the lift", lifting[0])
         rig.wait_plate("dashboard", False, 5)
         rig.wait_probe("ShellState.dashboardOpen", False, 5)
         _still(rig, "with the dashboard stowed")
     finally:
         rig.ipc("dashboard", "close")
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.wait_probe("Tokens.anim.speed", 1, 5)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
