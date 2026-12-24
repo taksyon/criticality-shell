@@ -730,19 +730,27 @@ def check_missing_folder_is_refused(rig):
         assert rig.probe("%s.send('where')" % ch("codeb")) is False
         last = rows(rig, "codeb")[-1]
         assert last[0] == "note" and "~/tab-gone" in last[1] and "not there" in last[1], last
+        # (tried again, the note is not said twice)
+        held = len(rows(rig, "codeb"))
+        assert rig.probe("%s.send('where')" % ch("codeb")) is False
+        assert len(rows(rig, "codeb")) == held, rows(rig, "codeb")
         rig.settle(1)
         assert len(rig.claude_calls()) == asked and not state(rig, "codeb")["running"]
         assert not os.path.exists(a)
-        # (and passed on to, the same)
-        assert rig.probe("Assistant.passTo('code', 'codeb', 'hello')").startswith("refused")
+        # (and passed on to, or asked over IPC, the same, saying why)
+        assert rig.probe("Assistant.passTo('code', 'codeb', 'hello')") == "the folder ~/tab-gone of claude code 2 is not there"
+        assert rig.ipc("assistant", "askTab", "codeb", "hello") == "no folder: ~/tab-gone is not there"
+        assert len(rows(rig, "codeb")) == held, rows(rig, "codeb")
         assert len(rig.claude_calls()) == asked and not os.path.exists(a)
 
 
 def check_two_tabs_in_one_folder_warn(rig):
-    """Two code tabs open in one folder (the setting's, or one picked):
-    each one's row of the tabs list says so in amber, setting the folder
-    says who works there too, and the empty conversation says it; a folder
-    of its own, or the other tab closed, and the warning goes."""
+    """Two code tabs open in one folder (the setting's, or one picked,
+    spelt with .. or through a link too), or in one git repository: each
+    one's row of the tabs list says so in amber after its folder, setting
+    the folder says who works there too, and the empty conversation says
+    it; a folder of its own, or the other tab closed, and the warning
+    goes."""
     with scene(rig):
         a, b = folder(rig, "tab-a"), folder(rig, "tab-b")
         assert rig.probe("Assistant.openTab()") == "codeb"
@@ -752,12 +760,13 @@ def check_two_tabs_in_one_folder_warn(rig):
         assert rig.probe("[%s.sharing.map(c => c.key), %s.sharing.map(c => c.key)]" % (ch("code"), ch("codeb"))) == [["codeb"], ["code"]]
         rows_ = warned()
         assert [r[1] for r in rows_] == [True, True], rows_
-        assert rows_[0][2].startswith("SAME FOLDER AS CLAUDE CODE 2 · ") and rows_[1][2].startswith("SAME FOLDER AS CLAUDE CODE · "), rows_
+        here = rig.probe("Assistant.tilde(Assistant.code.directory)")
+        assert rows_[0][2].startswith(here + " · SAME FOLDER AS CLAUDE CODE 2") and rows_[1][2].startswith(here + " · SAME FOLDER AS CLAUDE CODE"), rows_
         assert set_folder(rig, "codeb", a) == "set"
         assert [r[1] for r in warned()] == [False, False], warned()
         assert set_folder(rig, "code", a) == "set: claude code 2 works there too"
         rows_ = warned()
-        assert [r[1] for r in rows_] == [True, True] and rows_[0][2] == "SAME FOLDER AS CLAUDE CODE 2 · ~/tab-a", rows_
+        assert [r[1] for r in rows_] == [True, True] and rows_[0][2] == "~/tab-a · SAME FOLDER AS CLAUDE CODE 2", rows_
         # (the conversation on show, with nothing said yet)
         rig.wait_for(lambda: rig.probe("(function(p) { const find = (i) => { if (!i) return false; if (i.text !== undefined && String(i.text).includes('CLAUDE CODE 2 works there too') && i.visible) return true; return (i.children || []).some(find); }; return find(p); })(" + PANE + ")"),
                      5, what="the empty conversation saying who else works there")
@@ -767,7 +776,22 @@ def check_two_tabs_in_one_folder_warn(rig):
         assert rig.probe("Assistant.openTab()") == "codec"
         assert set_folder(rig, "codec", b) == "set: claude code works there too"
         assert set_folder(rig, "codeb", b) == "set: claude code, claude code 3 work there too"
-        assert warned()[1][2] == "SAME FOLDER AS 2 OTHER TABS · ~/tab-b", warned()
+        assert warned()[1][2] == "~/tab-b · SAME FOLDER AS 2 OTHER TABS", warned()
+        # (spelt another way, through .. or a link: the same folder)
+        assert set_folder(rig, "codec", os.path.join(a, "..", "tab-a")) == "set"
+        assert rig.probe(ch("codec") + ".folder") == os.path.realpath(a)
+        link = os.path.join(rig.home, "link-a")
+        os.symlink(a, link)
+        assert set_folder(rig, "codeb", link) == "set: claude code 3 works there too"
+        assert rig.probe(ch("codeb") + ".folder") == link
+        assert warned()[1][2] == "~/link-a · SAME FOLDER AS CLAUDE CODE 3", warned()
+        # (two folders of one git repository: one index)
+        repo = folder(rig, "repo")
+        os.makedirs(os.path.join(repo, ".git"), exist_ok=True)
+        os.makedirs(os.path.join(repo, "sub"), exist_ok=True)
+        assert set_folder(rig, "codeb", repo) == "set"
+        assert set_folder(rig, "codec", os.path.join(repo, "sub")) == "set: claude code 2 works in the same repository too"
+        assert warned()[1][2] == "~/repo · SAME REPOSITORY AS CLAUDE CODE 3", warned()
         assert rig.ipc("assistant", "closeTab", "codec") == "closed"
         assert set_folder(rig, "codeb", a) == "set"
         assert set_folder(rig, "code", a) == "set: claude code 2 works there too"
@@ -814,6 +838,16 @@ def check_folder_picked_in_the_tabs_list(rig):
         rig.probe(PANE + ".pickFolder('codeb')")
         rig.probe(PANE + ".useFolder('')")
         assert pane(rig)["sheet"] == "tabs" and rig.probe(ch("codeb") + ".folder") == ""
+        # WORK IN THIS FOLDER on the setting's own folder: it follows the
+        # setting still, and the list has no THE SETTINGS' FOLDER
+        rig.probe(PANE + ".pickFolder('codeb')")
+        assert rig.probe(PANE + ".folderDir") == rig.probe("Assistant.code.directory")
+        rig.probe(PANE + ".useFolder(%s.folderDir)" % PANE)
+        assert pane(rig)["sheet"] == "tabs" and rig.probe(ch("codeb") + ".folder") == ""
+        rig.probe(PANE + ".pickFolder('codeb')")
+        rig.wait_for(lambda: (labels() or [""])[0] == "WORK IN THIS FOLDER", 5, what="the folder list")
+        assert "THE SETTINGS' FOLDER" not in labels(), labels()
+        rig.probe(PANE + ".sheet = 'tabs'")
         # a refusal stays on the folder list, said on its first row
         send(rig, "codeb", "slow")
         rig.wait_for(lambda: state(rig, "codeb")["busy"], 5, what="codeb at work")
@@ -941,6 +975,17 @@ def check_pass_on_to_a_busy_tab(rig):
         assert rows(rig, "codeb") == [["you", "chain 4 go"], ["claude", "Chain reply to: chain 4 go"], ["you", PASSED + reply],
                                       ["claude", "Chain reply to: " + PASSED + reply]], rows(rig, "codeb")
         assert rig.probe("Assistant.passTo('code', 'codeb', '   ')") == "nothing to pass on"
+        # with its reply done and an agent still at work there, a turn
+        # begins at once: sent, not queued
+        send(rig, "codeb", "agents 6 go")
+        rig.wait_for(lambda: rig.probe(ch("codeb") + ".lingering"), 15, what="codeb's reply, its agent at work")
+        rig.probe(PANE + ".passReply(%d)" % at)
+        assert rig.probe(PANE + ".passRows[0].detail") == "AGENTS AT WORK"
+        rig.probe(PANE + ".sheet = ''")
+        assert rig.probe("Assistant.passTo('code', 'codeb', 'hello there')") == "sent"
+        assert state(rig, "codeb")["busy"]
+        rig.wait_for(lambda: any(r == ["you", PASSED + "hello there"] for r in rows(rig, "codeb")), 20, what="the passed words taken up: %s" % rows(rig, "codeb"))
+        idle(rig, "codeb")
 
 
 def keep(rig, name):
