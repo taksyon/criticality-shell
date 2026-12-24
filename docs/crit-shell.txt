@@ -136,6 +136,11 @@ COMMANDS
                                 from its next message ("" for
                                 assistant.directory); says set (and
                                 which tabs work there too) or why not
+    assistant rename <key> <name>
+                                a name of your own for a Claude Code
+                                tab, in place of CLAUDE CODE n ("" for
+                                its number again); says named, unnamed
+                                or why not
     assistant ask <text>        put a question to Claude (askCode: to
                                 Claude Code); says sent or busy, or no
                                 folder when a code tab's is gone

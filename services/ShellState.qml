@@ -645,6 +645,12 @@ Singleton {
         function folder(key: string, path: string): string {
             return Assistant.setFolder(key, path);
         }
+        // a name of your own for a Claude Code tab, by its key, in place
+        // of CLAUDE CODE n ("" takes it back): named, unnamed, or why not
+        // (taken, no such tab)
+        function rename(key: string, name: string): string {
+            return Assistant.renameTab(key, name);
+        }
     }
 
     // criticality-shell ipc call assistant-window toggle | open | close | chat | code

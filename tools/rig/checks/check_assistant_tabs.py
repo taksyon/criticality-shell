@@ -87,6 +87,8 @@ CLEAR = """(function() {
     Assistant.code.archive = [];
     if ("folder" in Assistant.code)
         Assistant.code.folder = "";
+    if ("label" in Assistant.code)
+        Assistant.code.label = "";
     Assistant.handover = null;
     Assistant.lastTab = "chat";
     Assistant.save();
@@ -855,6 +857,116 @@ def check_folder_picked_in_the_tabs_list(rig):
         rig.probe(PANE + ".useFolder(%s)" % json.dumps(top))
         assert pane(rig)["sheet"] == "folder" and rig.probe(PANE + ".folderSaid").startswith("busy")
         idle(rig, "codeb")
+
+
+# every item on show under the plate with that objectName: its middle
+NAMED_JS = """(function(p, name) {
+    const out = [];
+    const walk = i => {
+        if (!i || i.visible === false)
+            return;
+        if (i.objectName === name)
+            out.push(root.spot(i));
+        for (const k of (i.children || []))
+            walk(k);
+    };
+    walk(p);
+    return out;
+})(%s, %s)"""
+
+
+def named(rig, name):
+    return rig.probe(NAMED_JS % (PANE, json.dumps(name)))
+
+
+def check_a_tab_takes_a_name_of_your_own(rig):
+    """A code tab can be named: over IPC (spaces run together, cut to 20
+    characters; its own name or "" takes the number back; a name another
+    tab has, or one the tabs have of themselves, is refused, and chat has
+    none), on its title, in the tabs IPC lists, kept in the state file and
+    there after a restart, and what its claude and its sibling's are told.
+    On the plate the pencil on a tab's row opens a field: Enter names the
+    tab and the code key reads it, a refusal is said in the list's
+    heading, Escape leaves the name and the list as they were. A tab
+    closed and opened again has its number back."""
+    with scene(rig):
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert rig.ipc("assistant", "rename", "codeb", "  Shell   work ") == "named"
+        assert rig.probe("[%s.label, %s.title, %s.name]" % ((ch("codeb"),) * 3)) == ["Shell work", "SHELL WORK", "Shell work"]
+        assert "SHELL WORK" in rig.ipc("assistant", "tabs").splitlines()[2]
+        for key, name, why in (("code", "shell WORK", "taken: codeb"), ("code", "Claude Code 2", "taken: that is a name"), ("codeb", "claude", "taken: that is a name"),
+                               ("chat", "talk", "kept"), ("codex", "x", "no such tab"), ("codec", "x", "no such tab")):
+            said = rig.ipc("assistant", "rename", key, name)
+            assert said.startswith(why), (key, name, said)
+        assert rig.probe("[%s.label, %s.label]" % (ch("code"), ch("codeb"))) == ["", "Shell work"]
+        assert rig.ipc("assistant", "rename", "code", "a very long name for a tab indeed") == "named"
+        assert rig.probe(ch("code") + ".label") == "a very long name for"
+        assert rig.ipc("assistant", "rename", "code", "claude CODE") == "unnamed"
+        assert rig.probe("[%s.label, %s.title]" % (ch("code"), ch("code"))) == ["", "CLAUDE CODE"]
+        # what the claudes are told
+        a = folder(rig, "tab-a")
+        assert set_folder(rig, "codeb", a) == "set"
+        asked = len(rig.claude_calls())
+        send(rig, "codeb", "hello b")
+        idle(rig, "codeb")
+        assert 'the panel\'s "Shell work" tab, working in ~/tab-a.' in told(last_call(rig, asked, "hello b"))
+        asked = len(rig.claude_calls())
+        send(rig, "code", "hello a")
+        idle(rig, "code")
+        assert '"Shell work" in ~/tab-a' in told(last_call(rig, asked, "hello a"))
+        # kept, and there after a restart
+        rig.wait_for(lambda: ((rig.read_state("assistant.json") or {}).get("codeb") or {}).get("prefs", {}).get("label") == "Shell work", 5, what="the name in the state file")
+        rig.restart_shell("TERM", sync=False)
+        rig.wait_probe("Assistant.loaded", True, 20)
+        assert rig.probe("[%s.label, %s.label]" % (ch("code"), ch("codeb"))) == ["", "Shell work"]
+        # on the plate: the pencil of the first code tab's row
+        rig.ipc("assistant", "tab", "codeb")
+        wait_pane(rig, "codeb")
+        code_key = "root.find(%s, 'objectName', 'codeKey').text" % PANE
+        assert rig.probe(code_key) == "SHELL WORK"
+        rig.probe(PANE + ".toggleSheet('tabs')")
+        rig.wait_for(lambda: len(named(rig, "sheetRename")) == 2, 5, what="a pencil on each tab's row")
+        rig.settle(0.4)
+        rig.click(*named(rig, "sheetRename")[0])
+        rig.wait_for(lambda: len(named(rig, "sheetNameField")) == 1, 5, what="the name's field")
+        rig.type("Reactor")
+        rig.key("Return")
+        rig.wait_probe(ch("code") + ".label", "Reactor")
+        assert pane(rig)["sheet"] == "tabs" and not named(rig, "sheetNameField")
+        assert rig.probe(PANE + ".tabRows.map(r => r.label)") == ["REACTOR", "SHELL WORK", "NEW CLAUDE CODE TAB"]
+        keep(rig, "assistant-tabs-named")
+        # a name another tab has: refused, said in the heading
+        rig.click(*named(rig, "sheetRename")[0])
+        rig.wait_for(lambda: len(named(rig, "sheetNameField")) == 1, 5, what="the name's field")
+        rig.key("ctrl+a")
+        rig.type("shell work")
+        rig.key("Return")
+        rig.wait_for(lambda: rig.probe(PANE + ".nameSaid").startswith("taken"), 5, what="the refusal")
+        assert rig.probe(ch("code") + ".label") == "Reactor"
+        assert rig.spot("text", "NOT NAMED · TAKEN: CODEB IS CALLED THAT", top=PANE) is not None
+        # Escape: the name and the list as they were
+        rig.click(*named(rig, "sheetRename")[1])
+        rig.wait_for(lambda: len(named(rig, "sheetNameField")) == 1, 5, what="the name's field")
+        rig.type("zzz")
+        rig.key("Escape")
+        rig.wait_for(lambda: not named(rig, "sheetNameField"), 5, what="the field gone")
+        assert pane(rig)["sheet"] == "tabs"
+        assert rig.probe(ch("codeb") + ".label") == "Shell work"
+        # emptied: its number again
+        rig.click(*named(rig, "sheetRename")[0])
+        rig.wait_for(lambda: len(named(rig, "sheetNameField")) == 1, 5, what="the name's field")
+        rig.key("ctrl+a")
+        rig.key("BackSpace")
+        rig.key("Return")
+        rig.wait_probe(ch("code") + ".label", "")
+        rig.probe(PANE + ".sheet = ''")
+        # (the pointer off the plate: left on it, it lights the keys of
+        # whatever row the next check puts there)
+        rig.move(600, 400)
+        # closed and opened again: its number
+        assert rig.ipc("assistant", "closeTab", "codeb") == "closed"
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert rig.probe("[%s.label, %s.title]" % (ch("codeb"), ch("codeb"))) == ["", "CLAUDE CODE 2"]
 
 
 def check_system_prompt_names_the_tab_and_its_siblings(rig):

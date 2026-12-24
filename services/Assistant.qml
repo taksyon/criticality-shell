@@ -281,6 +281,7 @@ Singleton {
         c.mode = "manual";
         c.ultracode = false;
         c.folder = "";
+        c.label = "";
         c.opened = true;
         save();
         return c.key;
@@ -302,6 +303,8 @@ Singleton {
         c.closing = false;
         c.shelve();
         c.clear();
+        // (its name goes with it: a closed tab has only its number)
+        c.label = "";
         // (a picture pasted in is a file of its own, gone with the tab)
         for (const a of c.attachments)
             if (a.temp)
@@ -314,6 +317,38 @@ Singleton {
             windowTab = "code";
         save();
         return "closed";
+    }
+
+    // A name of your own for a Claude Code tab, in place of CLAUDE CODE n:
+    // on its key and in the tabs list, in its notifications, and what its
+    // claude and the other tabs' are told it is called. Spaces run
+    // together, `labelLength` characters at the most; "" (or its own
+    // name) takes it back to its number. No two tabs open go by one name,
+    // and none by a name the tabs have of themselves (Claude, Claude Code
+    // 3). Kept with the tab; gone when the tab is closed. Says "named",
+    // "unnamed", or why not.
+    readonly property int labelLength: 20
+    function cleanLabel(name: string): string {
+        return String(name ?? "").replace(/\s+/g, " ").trim().slice(0, labelLength).trim();
+    }
+    function renameTab(key: string, name: string): string {
+        if (key === "chat")
+            return "kept: the claude tab has only that name";
+        const c = channel(key);
+        if (!pool.includes(key) || !c.opened)
+            return "no such tab: " + key + " (code tabs open: " + openTabs.filter(k => k !== "chat").join(" ") + ")";
+        let label = cleanLabel(name);
+        const low = label.toLowerCase();
+        if (low === c.ownName.toLowerCase())
+            label = "";
+        else if (/^claude( code( \d+)?)?$/.test(low))
+            return "taken: that is a name the tabs have of themselves";
+        const other = label === "" ? null : channels.find(o => o !== c && o.opened && o.name.toLowerCase() === low);
+        if (other)
+            return "taken: " + other.key + " is called that";
+        c.label = label;
+        save();
+        return label === "" ? "unnamed" : "named";
     }
 
     // The tabs open, a line each, for `ipc call assistant tabs`: the key,
@@ -967,10 +1002,16 @@ Singleton {
         required property string key
         // every tab but chat is Claude Code's
         readonly property bool tools: key !== "chat"
-        // as the plate names it: CLAUDE, CLAUDE CODE, CLAUDE CODE 2 ...
-        readonly property string title: !tools ? "CLAUDE" : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
+        // a name of your own for a Claude Code tab ("" for none: its
+        // number), kept with the tab until it is closed (root.renameTab)
+        property string label: ""
+        // as the plate names it: CLAUDE, CLAUDE CODE, CLAUDE CODE 2 ... or
+        // the name you gave it
+        readonly property string title: !tools ? "CLAUDE" : label !== "" ? label.toUpperCase() : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
         // and a notification: Claude, Claude Code, Claude Code 2 ...
-        readonly property string name: !tools ? "Claude" : key === "code" ? "Claude Code" : "Claude Code " + (root.pool.indexOf(key) + 1)
+        readonly property string name: !tools ? "Claude" : label !== "" ? label : ownName
+        // (what it is called with no name given)
+        readonly property string ownName: !tools ? "Claude" : key === "code" ? "Claude Code" : "Claude Code " + (root.pool.indexOf(key) + 1)
         // the tab is on the plate (chat and the first code tab always are;
         // root.openTab, closeTab for the rest, kept in the state file)
         property bool opened: key === "chat" || key === "code"
@@ -2754,7 +2795,8 @@ Singleton {
                 effort: effort,
                 mode: mode,
                 ultracode: ultracode,
-                folder: folder
+                folder: folder,
+                label: label
             };
         }
 
@@ -3032,6 +3074,7 @@ Singleton {
                         c.mode = was.prefs.mode;
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.folder = c.tools ? String(was?.prefs?.folder ?? "") : "";
+                    c.label = c.tools ? root.cleanLabel(String(was?.prefs?.label ?? "")) : "";
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
                 // (a tab closed since: the first code tab)

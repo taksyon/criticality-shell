@@ -148,8 +148,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
   CLI. One tab talks; up to five Claude Code tabs work on your files at
-  once, each in its own session and folder, and ask first; a reply can
-  be passed on from one tab to another. Its turns carry on through a
+  once, each in its own session and folder, under a name of your own if
+  you give it one, and ask first; a reply can be passed on from one tab
+  to another. Its turns carry on through a
   restart of the shell.
   ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and backlight as rod tracks.

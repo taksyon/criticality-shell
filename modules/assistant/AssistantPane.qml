@@ -211,8 +211,9 @@ Item {
     // the Claude Code tabs open, and the tabs list's rows: one a tab, with
     // what it is doing, its folder (then, in amber, a warning with another
     // tab working there too, or in the same git repository) and its first
-    // message, and a key to pick its folder; then NEW CLAUDE CODE TAB
-    // while there is room
+    // message, a pencil to give it a name of your own (emptied, its number
+    // again) and a key to pick its folder; then NEW CLAUDE CODE TAB while
+    // there is room
     readonly property var codeTabs: Assistant.channels.filter(c => c.tools && c.opened)
     readonly property var tabRows: codeTabs.map(c => ({
                 key: c.key,
@@ -223,6 +224,8 @@ Item {
                 icon: "terminal",
                 act: "folder_open",
                 actTip: "Pick the folder " + c.name + " works in",
+                rename: c.name,
+                renameTip: "Name this tab (emptied: " + c.ownName + " again)",
                 lit: c.key === root.tab,
                 kept: c.key === "code"
             })).concat(codeTabs.length < Assistant.pool.length ? [
@@ -241,6 +244,16 @@ Item {
                 return c.log.get(i).body.split("\n")[0];
         return "";
     }
+
+    // why a tab's new name was not taken (Assistant.renameTab), said in
+    // the tabs list's heading until the list is shut or a name is taken
+    property string nameSaid: ""
+    function nameTab(key: string, name: string): void {
+        const said = Assistant.renameTab(key, name);
+        nameSaid = said === "named" || said === "unnamed" ? "" : said;
+        Sounds.play(nameSaid === "" ? "key-up" : "lockout");
+    }
+    onSheetChanged: nameSaid = ""
 
     // The folder list (`sheet` "folder"), from a tab's row of the tabs
     // list: the folders to go through, hidden ones too, from the one the
@@ -734,11 +747,46 @@ Item {
         property bool removable: false
         property bool pickable: true
         property string empty: ""
+        // A row can be named when its data has `rename` (what the field
+        // starts with) and a `key`: its pencil opens a field over the
+        // name, Enter gives `named`, Escape leaves it, and so does the
+        // message box taking the keyboard. `namingKey` is the row being
+        // named, "" for none. The rows are made again whenever the list
+        // changes (a tab at work changes it at every line), which would
+        // make the field again in the middle of a word: so while a row is
+        // named the rows on show (`shown`) are held as they were, unless
+        // a row comes or goes, which puts the field away.
+        property string namingKey: ""
+        property var shown: []
         signal picked(int index)
         signal removed(int index)
         signal acted(int index)
+        signal named(int index, string name)
+
+        function keysOf(list: var): string {
+            return list.map(i => String(i.key ?? "")).join("\n");
+        }
 
         anchors.fill: parent
+        Component.onCompleted: shown = items
+        onItemsChanged: {
+            if (namingKey !== "" && keysOf(items) !== keysOf(shown))
+                namingKey = "";
+            if (namingKey === "")
+                shown = items;
+        }
+        onNamingKeyChanged: if (namingKey === "")
+            shown = items
+        onVisibleChanged: namingKey = ""
+
+        Connections {
+            target: root
+
+            function onTypingChanged(): void {
+                if (root.typing)
+                    sheetRoot.namingKey = "";
+            }
+        }
 
         Txt {
             width: parent.width - shut.width - Tokens.s(8)
@@ -783,7 +831,7 @@ Item {
                 width: sheetView.width - Tokens.s(8)
 
                 Repeater {
-                    model: sheetRoot.items
+                    model: sheetRoot.shown
 
                     Item {
                         id: line
@@ -793,6 +841,7 @@ Item {
                         readonly property bool head: !!modelData.head
                         readonly property string note: String(modelData.note ?? "")
                         readonly property real noteH: line.note !== "" ? noteLine.implicitHeight + Tokens.s(2) : 0
+                        readonly property bool naming: sheetRoot.namingKey !== "" && modelData.rename !== undefined && modelData.key === sheetRoot.namingKey
 
                         width: sheetRows.width
                         height: head ? Tokens.s(30) : Math.max(Tokens.s(34), name.implicitHeight + line.noteH + Tokens.s(12))
@@ -833,6 +882,66 @@ Item {
                             label: line.head
                             color: line.head ? Colours.engraving : line.modelData.lit ? Colours.bright : Colours.text
                             font.pixelSize: line.head ? Tokens.font.tiny : Tokens.font.small
+                            // (its place kept under the field)
+                            opacity: line.naming ? 0 : 1
+                        }
+                        // the name's field, while the row is being named
+                        Loader {
+                            x: name.x
+                            y: name.y - Tokens.s(2)
+                            z: 2
+                            width: name.width
+                            height: name.height + Tokens.s(4)
+                            active: line.naming
+                            sourceComponent: Rectangle {
+                                color: Colours.display
+                                border.width: 1
+                                border.color: Colours.peach
+
+                                // (a press on its edge stays in it: under
+                                // it the row's own click picks the tab)
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onPressed: mouse => {
+                                        nameField.forceActiveFocus();
+                                        nameField.cursorPosition = mouse.x < nameField.x ? 0 : nameField.length;
+                                    }
+                                }
+                                TextInput {
+                                    id: nameField
+
+                                    objectName: "sheetNameField"
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Tokens.s(4)
+                                    anchors.rightMargin: Tokens.s(4)
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    clip: true
+                                    maximumLength: Assistant.labelLength
+                                    color: Colours.displayText
+                                    selectionColor: Colours.peach
+                                    selectedTextColor: Colours.crust
+                                    selectByMouse: true
+                                    font.family: Tokens.font.mono
+                                    font.pixelSize: Tokens.font.small
+                                    Component.onCompleted: {
+                                        text = line.modelData.rename ?? "";
+                                        forceActiveFocus();
+                                        selectAll();
+                                    }
+                                    // (the list is made again by a new
+                                    // name, and this field with it: last)
+                                    onAccepted: {
+                                        const i = line.index, to = text;
+                                        sheetRoot.namingKey = "";
+                                        root.engage();
+                                        sheetRoot.named(i, to);
+                                    }
+                                    Keys.onEscapePressed: {
+                                        sheetRoot.namingKey = "";
+                                        root.engage();
+                                    }
+                                }
+                            }
                         }
                         // (the selecting TextEdits go over the row's own
                         // MouseArea, below: only in a list that is read,
@@ -861,7 +970,9 @@ Item {
                             visible: line.note !== "" && !line.head
                             x: name.x
                             y: name.y + name.height + Tokens.s(2)
-                            width: Math.max(0, (act.visible ? act.x : parent.width) - x - Tokens.s(8))
+                            // (to the pencil, which keeps its place while
+                            // it is out of sight for the field)
+                            width: Math.max(0, (line.modelData.rename !== undefined ? pencil.x : act.visible ? act.x : parent.width) - x - Tokens.s(8))
                             text: line.note
                             elide: Text.ElideRight
                             color: line.modelData.warn ? Colours.hazard : Colours.engraving
@@ -871,7 +982,7 @@ Item {
                         Txt {
                             id: more
 
-                            x: act.visible ? act.x - width - Tokens.s(6) : drop.visible ? drop.x - width - Tokens.s(6) : parent.width - width - Tokens.s(8)
+                            x: line.modelData.rename !== undefined ? pencil.x - width - Tokens.s(6) : act.visible ? act.x - width - Tokens.s(6) : drop.visible ? drop.x - width - Tokens.s(6) : parent.width - width - Tokens.s(8)
                             anchors.verticalCenter: name.verticalCenter
                             text: (line.modelData.detail ?? "") + (line.modelData.since > 0 ? " " + root.clock(root.now - line.modelData.since) : "")
                             label: true
@@ -923,10 +1034,44 @@ Item {
                                 text: line.modelData.actTip ?? ""
                             }
                         }
+                        // the row's pencil (`rename`), left of its own key:
+                        // the name's field
+                        Icon {
+                            id: pencil
+
+                            objectName: "sheetRename"
+                            visible: !line.head && line.modelData.rename !== undefined && !line.naming
+                            anchors.right: parent.right
+                            anchors.rightMargin: act.anchors.rightMargin + (act.visible ? act.width + Tokens.s(12) : 0)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "edit"
+                            size: 14
+                            color: pencilArea.containsMouse ? Colours.bright : Colours.label
+
+                            MouseArea {
+                                id: pencilArea
+
+                                anchors.fill: parent
+                                anchors.margins: -Tokens.s(6)
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                // (the plate's keyboard first: a locked
+                                // plate may have let it go)
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    root.engage();
+                                    sheetRoot.namingKey = line.modelData.key ?? "";
+                                }
+                            }
+                            SetTip {
+                                want: pencilArea.containsMouse && !!line.modelData.renameTip
+                                text: line.modelData.renameTip ?? ""
+                            }
+                        }
                         Icon {
                             id: drop
 
-                            visible: sheetRoot.removable && !line.head && !line.modelData.kept && (lineArea.containsMouse || dropArea.containsMouse || actArea.containsMouse)
+                            visible: sheetRoot.removable && !line.head && !line.modelData.kept && (lineArea.containsMouse || dropArea.containsMouse || actArea.containsMouse || pencilArea.containsMouse)
                             anchors.right: parent.right
                             anchors.rightMargin: Tokens.s(8)
                             anchors.verticalCenter: parent.verticalCenter
@@ -1217,7 +1362,9 @@ Item {
             id: tabWide
 
             visible: false
-            text: "CLAUDE CODE 5"
+            // (the longest the code key can read: a tab's number, or a
+            // longer name you gave one)
+            text: root.codeTabs.reduce((a, c) => c.title.length > a.length ? c.title : a, "CLAUDE CODE 5")
             label: true
             font.pixelSize: Tokens.font.tiny
             font.weight: Font.Bold
@@ -1272,7 +1419,9 @@ Item {
 
             width: tabs.keyWidth
             height: Tokens.s(34)
-            text: tabs.tight > 2 ? its.title.replace("CLAUDE ", "") : its.title
+            // (only a tab's own name is shortened: one of yours is as
+            // you wrote it)
+            text: tabs.tight > 2 && its.label === "" ? its.title.replace("CLAUDE ", "") : its.title
             rightRoom: tabs.caretRoom
             icon: tabs.tight > 1 ? "" : "terminal"
             iconSize: 14
@@ -1787,9 +1936,10 @@ Item {
         // the Claude Code tabs open, and a key for another
         Sheet {
             visible: root.sheet === "tabs"
-            title: "CLAUDE CODE TABS · " + root.codeTabs.length + " OF " + Assistant.pool.length
+            title: root.nameSaid !== "" ? "NOT NAMED · " + root.nameSaid.toUpperCase() : "CLAUDE CODE TABS · " + root.codeTabs.length + " OF " + Assistant.pool.length
             removable: true
             items: root.tabRows
+            onNamed: (index, name) => root.nameTab(root.tabRows[index].key, name)
             onPicked: index => {
                 const it = root.tabRows[index];
                 if (it.add) {

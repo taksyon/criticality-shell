@@ -2261,6 +2261,18 @@ one works. On a narrow plate (or at a big text size) the key reads CODE
 2 and so on, to keep the caret clear of the name. The tabs open are kept with the
 conversations, so they are there after a restart.
 
+A code tab can have **a name of your own** in place of CLAUDE CODE 2:
+the pencil on its row of the list of tabs turns the name into a field.
+Type one (20 characters at the most) and press Enter; Escape leaves it
+as it was, and a name emptied gives the tab its number back. The name
+is on the tab's key and its row, in its notifications, and it is what
+its Claude, and the other tabs' Claudes, are told the tab is called. No
+two tabs open can go by one name, nor a tab by a name the tabs have of
+themselves (Claude Code 3): the list's heading says NOT NAMED and why.
+The name is kept with the tab through a restart, and goes when the tab
+is closed. `crit-shell ipc call assistant rename codeb "Shell work"`
+does the same (`""` for its number again).
+
 Each code tab works in `assistant.directory` unless you give it a folder
 of its own: the folder key on its row of the list of tabs opens a list
 of folders (hidden ones too), starting from the one it works in. Go
@@ -2601,6 +2613,7 @@ open. The Claude Code tabs can be worked the same way, by their keys
 ```sh
 crit-shell ipc call assistant tabs                  # the tabs open: key, name, what it is doing, folder
 crit-shell ipc call assistant folder codeb ~/Dev/project   # the folder it works in; "" for the setting's
+crit-shell ipc call assistant rename codeb "Shell work"    # a name of your own for it; "" for its number again
 crit-shell ipc call assistant newTab                # another code tab, the plate out on it; says its key
 crit-shell ipc call assistant askTab codeb "run the tests"
 crit-shell ipc call assistant tab codeb             # the plate on that tab
@@ -4437,7 +4450,7 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
-crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", folder KEY PATH, closeTab KEY
+crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", folder KEY PATH, rename KEY NAME, closeTab KEY
 crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob TAB|NAME|all ends one
 crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
