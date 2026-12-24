@@ -21,7 +21,12 @@ import "Highlight.js" as Highlight
 //                 them (CLAUDE CODE 2 ...), each its own claude: the second
 //                 key of the tab row is the one on show, and opens the
 //                 list of them (`sheet` "tabs"), where one is opened,
-//                 gone to or closed (dropTab: at work, it asks first)
+//                 gone to or closed (dropTab: at work, it asks first), and
+//                 given a folder of its own to work in (`sheet` "folder"),
+//                 with a warning on two tabs in one folder
+//
+// A reply (or what is selected in it) is passed on to another code tab as
+// its next message by the key beside its copy key (`sheet` "pass").
 //
 // Enter sends, Shift+Enter starts a new line; Escape puts a list away,
 // refuses leave, clears what is typed, and after that is the host's
@@ -204,14 +209,20 @@ Item {
         entry.cursorPosition = entry.length;
     }
     // the Claude Code tabs open, and the tabs list's rows: one a tab, with
-    // what it is doing, then NEW CLAUDE CODE TAB while there is room
+    // what it is doing, its folder (first an amber warning, with another
+    // tab working there too) and its first message, and a key to pick its
+    // folder; then NEW
+    // CLAUDE CODE TAB while there is room
     readonly property var codeTabs: Assistant.channels.filter(c => c.tools && c.opened)
     readonly property var tabRows: codeTabs.map(c => ({
                 key: c.key,
                 label: c.title,
                 detail: c.ask !== null ? "ASKS LEAVE" : c.busy ? "WORKING" : c.lingering ? "AGENTS AT WORK" : c.unseen ? "NEW MESSAGE" : "",
-                note: root.firstWords(c),
+                note: (c.sharing.length === 0 ? [] : [c.sharing.length === 1 ? "SAME FOLDER AS " + c.sharing[0].title : "SAME FOLDER AS " + c.sharing.length + " OTHER TABS"]).concat([Assistant.tilde(c.directory)], root.firstWords(c) !== "" ? [root.firstWords(c)] : []).join(" · "),
+                warn: c.sharing.length > 0,
                 icon: "terminal",
+                act: "folder_open",
+                actTip: "Pick the folder " + c.name + " works in",
                 lit: c.key === root.tab,
                 kept: c.key === "code"
             })).concat(codeTabs.length < Assistant.pool.length ? [
@@ -229,6 +240,114 @@ Item {
             if (c.log.get(i).role === "you")
                 return c.log.get(i).body.split("\n")[0];
         return "";
+    }
+
+    // The folder list (`sheet` "folder"), from a tab's row of the tabs
+    // list: the folders to go through, hidden ones too, from the one the
+    // tab works in; WORK IN THIS FOLDER picks the one on show
+    // (Assistant.setFolder), and the tab's working directory follows from
+    // its next message. A refusal (gone, the tab at work) is said on that
+    // row; picked, the tabs list is back.
+    property string folderTab: ""
+    property string folderDir: ""
+    property var folderList: []
+    property string folderSaid: ""
+
+    function pickFolder(key: string): void {
+        const c = Assistant.channel(key);
+        folderTab = key;
+        folderSaid = "";
+        sheet = "folder";
+        browseFolders(Assistant.isFolder(c.directory) ? c.directory : Assistant.home);
+        engage();
+    }
+    function browseFolders(dir: string): void {
+        folderDir = dir.replace(/\/+$/, "") || "/";
+        folderList = [];
+        folderLister.running = false;
+        folderLister.command = ["ls", "-1pLA", "--", folderDir];
+        folderLister.running = true;
+    }
+    // the folder on show, or "" for the setting's: back to the tabs list
+    // once it is set
+    function useFolder(dir: string): void {
+        const said = Assistant.setFolder(folderTab, dir);
+        if (!said.startsWith("set")) {
+            folderSaid = said;
+            return;
+        }
+        sheet = "tabs";
+    }
+
+    Process {
+        id: folderLister
+
+        stdout: StdioCollector {
+            onStreamFinished: root.folderList = text.split("\n").filter(n => n.endsWith("/")).map(n => n.slice(0, -1))
+        }
+    }
+
+    // Pass on (`sheet` "pass"): a reply, or what is selected in it, sent
+    // to another Claude Code tab as its next message, saying where it
+    // came from (Assistant.passTo): a turn begun there, or queued with
+    // that tab at work. `passing` {from, text, part}: part, the words are
+    // a selection.
+    property var passing: null
+    property string passSaid: ""
+    readonly property var passRows: Assistant.channels.filter(c => c.tools && c.opened && c.key !== root.tab).map(c => ({
+                key: c.key,
+                label: c.title,
+                detail: c.proc.running || c.proc.attaching ? "AT WORK: QUEUED THERE" : "",
+                note: Assistant.tilde(c.directory),
+                icon: "terminal"
+            })).concat(root.codeTabs.length < Assistant.pool.length ? [
+        {
+            label: "NEW CLAUDE CODE TAB",
+            icon: "add",
+            add: true
+        }
+    ] : [])
+
+    // the words selected in a reply last, and its row (selected words are
+    // only those of one paragraph or block of code)
+    property TextEdit chosenEdit: null
+    property int chosenRow: -1
+
+    function chose(words: TextEdit, row: int): void {
+        if (words.selectedText !== "") {
+            chosenEdit = words;
+            chosenRow = row;
+        } else if (chosenEdit === words) {
+            chosenEdit = null;
+            chosenRow = -1;
+        }
+    }
+    // the pass-on key on a reply: what is selected in it, or all of it
+    function passReply(row: int): void {
+        if (row < 0 || row >= talk.log.count)
+            return;
+        const part = chosenEdit !== null && chosenRow === row && chosenEdit.selectedText !== "";
+        passing = {
+            from: tab,
+            text: part ? chosenEdit.selectedText : talk.log.get(row).body,
+            part: part
+        };
+        passSaid = "";
+        sheet = "pass";
+        engage();
+    }
+    function passTo(index: int): void {
+        const it = passRows[index];
+        if (!it || !passing)
+            return;
+        const key = it.add ? Assistant.openTab() : it.key;
+        const said = key === "" ? "no room for another tab" : Assistant.passTo(passing.from, key, passing.text);
+        if (said !== "sent" && said !== "queued") {
+            passSaid = said;
+            return;
+        }
+        passing = null;
+        sheet = "";
     }
 
     // this tab's reply is on show: it is no longer new (cleared after
@@ -601,11 +720,12 @@ Item {
 
     // A list shown in the conversation's place: a title, a key to put it
     // away, and rows to pick from. items: [{head, label, detail, note,
-    // since, icon, lit, kept}] (`head`: a heading, not a choice; `note`: a
-    // second, smaller line under the label; `since`: epoch ms, the time
-    // from then ticking after the detail; `kept`: no bin on it in a
-    // `removable` list). Not `pickable`: rows only to read, with no
-    // pointer over them.
+    // warn, since, icon, lit, kept, act, actTip}] (`head`: a heading, not a choice;
+    // `note`: a second, smaller line under the label, amber with `warn`;
+    // `since`: epoch ms, the time from then ticking after the detail;
+    // `kept`: no bin on it in a `removable` list; `act`: the icon of a key
+    // of its own on the row, `acted` when clicked, `actTip` its tooltip). Not `pickable`: rows
+    // only to read, with no pointer over them.
     component Sheet: Item {
         id: sheetRoot
 
@@ -616,6 +736,7 @@ Item {
         property string empty: ""
         signal picked(int index)
         signal removed(int index)
+        signal acted(int index)
 
         anchors.fill: parent
 
@@ -740,17 +861,17 @@ Item {
                             visible: line.note !== "" && !line.head
                             x: name.x
                             y: name.y + name.height + Tokens.s(2)
-                            width: Math.max(0, parent.width - x - Tokens.s(8))
+                            width: Math.max(0, (act.visible ? act.x : parent.width) - x - Tokens.s(8))
                             text: line.note
                             elide: Text.ElideRight
-                            color: Colours.engraving
+                            color: line.modelData.warn ? Colours.hazard : Colours.engraving
                             font.family: root.summaryFace
                             font.pixelSize: root.summaryPx
                         }
                         Txt {
                             id: more
 
-                            x: parent.width - width - (drop.visible ? drop.width + Tokens.s(14) : Tokens.s(8))
+                            x: act.visible ? act.x - width - Tokens.s(6) : drop.visible ? drop.x - width - Tokens.s(6) : parent.width - width - Tokens.s(8)
                             anchors.verticalCenter: name.verticalCenter
                             text: (line.modelData.detail ?? "") + (line.modelData.since > 0 ? " " + root.clock(root.now - line.modelData.since) : "")
                             label: true
@@ -770,10 +891,42 @@ Item {
                                 root.engage();
                             }
                         }
+                        // the row's own key (`act`), left of where its bin
+                        // comes
+                        Icon {
+                            id: act
+
+                            objectName: "sheetAct"
+                            visible: !line.head && !!line.modelData.act
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(8) + (sheetRoot.removable ? drop.width + Tokens.s(12) : 0)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: line.modelData.act ?? ""
+                            size: 14
+                            color: actArea.containsMouse ? Colours.bright : Colours.label
+
+                            MouseArea {
+                                id: actArea
+
+                                anchors.fill: parent
+                                anchors.margins: -Tokens.s(6)
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    sheetRoot.acted(line.index);
+                                    root.engage();
+                                }
+                            }
+                            SetTip {
+                                want: actArea.containsMouse && !!line.modelData.actTip
+                                text: line.modelData.actTip ?? ""
+                            }
+                        }
                         Icon {
                             id: drop
 
-                            visible: sheetRoot.removable && !line.head && !line.modelData.kept && (lineArea.containsMouse || dropArea.containsMouse)
+                            visible: sheetRoot.removable && !line.head && !line.modelData.kept && (lineArea.containsMouse || dropArea.containsMouse || actArea.containsMouse)
                             anchors.right: parent.right
                             anchors.rightMargin: Tokens.s(8)
                             anchors.verticalCenter: parent.verticalCenter
@@ -1281,8 +1434,39 @@ Item {
 
                             Pick {}
                         }
+                        // passes the reply (or what is selected in it) on
+                        // to another code tab
+                        Icon {
+                            objectName: "passKey"
+                            visible: row.role === "claude" && !row.writing && rowHover.hovered
+                            anchors.right: copyKey.left
+                            anchors.rightMargin: Tokens.s(12)
+                            anchors.verticalCenter: who.verticalCenter
+                            text: "forward"
+                            size: 13
+                            color: passArea.containsMouse ? Colours.bright : Colours.label
+
+                            MouseArea {
+                                id: passArea
+
+                                anchors.fill: parent
+                                anchors.margins: -Tokens.s(5)
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.play("tick");
+                                    root.passReply(row.index);
+                                }
+                            }
+                            SetTip {
+                                want: passArea.containsMouse && !passArea.pressed
+                                text: "Pass on to another Claude Code tab: the reply, or what is selected in it"
+                            }
+                        }
                         // copies the reply (or what you asked)
                         Icon {
+                            id: copyKey
+
                             visible: who.visible && !row.writing && (rowHover.hovered || copied.running)
                             anchors.right: parent.right
                             anchors.verticalCenter: who.verticalCenter
@@ -1361,6 +1545,7 @@ Item {
                                     TextEdit {
                                         id: prose
 
+                                        objectName: "replyProse"
                                         visible: !part.modelData.code
                                         width: parent.width
                                         textFormat: TextEdit.MarkdownText
@@ -1380,6 +1565,7 @@ Item {
                                             if (/^https?:\/\//i.test(link))
                                                 Qt.openUrlExternally(link);
                                         }
+                                        onSelectedTextChanged: root.chose(prose, row.index)
 
                                         TapHandler {
                                             onTapped: root.tapped(prose)
@@ -1402,6 +1588,7 @@ Item {
                                         TextEdit {
                                             id: codeText
 
+                                            objectName: "replyCode"
                                             width: parent.width - Tokens.s(18)
                                             textFormat: TextEdit.RichText
                                             text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.ink) : ""
@@ -1414,6 +1601,7 @@ Item {
                                             selectByMouse: true
                                             selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
                                             selectedTextColor: Colours.displayText
+                                            onSelectedTextChanged: root.chose(codeText, row.index)
 
                                             TapHandler {
                                                 onTapped: root.tapped(parent)
@@ -1559,7 +1747,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : root.talk.tools ? "reads files and runs commands in " + root.talk.directory.replace(Assistant.home, "~") + ", and asks first" : "no files, no commands: only talk"
+                text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : root.talk.tools ? "reads files and runs commands in " + Assistant.tilde(root.talk.directory) + ", and asks first" + (root.talk.sharing.length > 0 ? "; " + root.talk.sharing.map(c => c.title).join(", ") + (root.talk.sharing.length === 1 ? " works" : " work") + " there too" : "") : "no files, no commands: only talk"
                 label: true
                 font.capitalization: Font.MixedCase
                 font.pixelSize: Tokens.font.tiny
@@ -1615,6 +1803,62 @@ Item {
                 view.stick = true;
             }
             onRemoved: index => root.dropTab(root.tabRows[index].key)
+            onActed: index => root.pickFolder(root.tabRows[index].key)
+        }
+        // the folder a code tab works in, from the tabs list
+        Sheet {
+            id: folderSheet
+
+            readonly property var its: Assistant.channel(root.folderTab)
+            readonly property var choices: [
+                {
+                    label: "WORK IN THIS FOLDER",
+                    icon: "check",
+                    note: root.folderSaid,
+                    warn: root.folderSaid !== "",
+                    lit: root.folderDir === folderSheet.its.directory,
+                    here: true
+                }
+            ].concat(folderSheet.its.folder !== "" ? [
+                {
+                    label: "THE SETTINGS' FOLDER",
+                    detail: Assistant.tilde(Assistant.expand(String(Config.assistant.directory || "~"))),
+                    icon: "settings_backup_restore",
+                    reset: true
+                }
+            ] : [], root.folderDir === "/" ? [] : [
+                {
+                    label: "..",
+                    icon: "arrow_upward",
+                    up: true
+                }
+            ], root.folderList.map(n => ({
+                        label: n,
+                        icon: "folder",
+                        dir: true
+                    })))
+
+            visible: root.sheet === "folder"
+            title: "FOLDER · " + folderSheet.its.title + " · " + Assistant.tilde(root.folderDir)
+            items: folderSheet.choices
+            onPicked: index => {
+                const it = folderSheet.choices[index];
+                if (it.here)
+                    root.useFolder(root.folderDir);
+                else if (it.reset)
+                    root.useFolder("");
+                else if (it.up)
+                    root.browseFolders(root.folderDir.replace(/\/[^\/]*$/, "") || "/");
+                else
+                    root.browseFolders((root.folderDir === "/" ? "" : root.folderDir) + "/" + it.label);
+            }
+        }
+        // a reply passed on to another code tab
+        Sheet {
+            visible: root.sheet === "pass"
+            title: "PASS " + (root.passing?.part ? "WHAT IS SELECTED" : "THE REPLY") + " ON TO" + (root.passSaid !== "" ? " · " + root.passSaid : "")
+            items: root.passRows
+            onPicked: index => root.passTo(index)
         }
         Sheet {
             id: commandSheet
@@ -2432,7 +2676,7 @@ Item {
                                 if (root.confirming !== "")
                                     root.confirmed(false);
                                 else if (root.sheet !== "")
-                                    root.sheet = "";
+                                    root.sheet = root.sheet === "folder" ? "tabs" : "";
                                 else if (asking)
                                     root.talk.respond(false);
                                 else if (entry.text !== "")
