@@ -1566,6 +1566,7 @@ Item {
                         required property string tag
                         required property string outcome
                         required property real at
+                        required property string why
                         readonly property bool writing: root.talk.busy && root.talk.live === index
 
                         width: rows.width
@@ -1817,42 +1818,147 @@ Item {
                         }
 
                         // ---- a tool at work ----
-                        Row {
+                        // A tool's row: its lamp and name, then what the
+                        // call is for where Claude says so with it (a Bash
+                        // command's description), at the size of the
+                        // conversation, and the command itself under that
+                        // in the smaller print of commands; with nothing
+                        // said of what it is for, the command beside the
+                        // name as it always was. Two lines of the command
+                        // at the most, until the key at the row's end
+                        // lays the whole of it out (`whole`).
+                        Column {
                             id: toolRow
+
+                            property bool whole: false
+                            readonly property bool said: row.why !== ""
+                            // the command goes under the name, the
+                            // row's whole width, when something is said
+                            // beside the name, when it is laid out whole,
+                            // and when the name (an MCP tool's is long)
+                            // leaves it less than half the row
+                            readonly property bool under: toolRow.said || toolRow.whole || toolName.x + toolName.width > toolRow.width / 2
+                            readonly property bool cut: (toolWhy.visible && toolWhy.truncated) || (toolBeside.visible && toolBeside.truncated) || (toolUnder.visible && toolUnder.truncated)
+                            // (room for the key, while there is one)
+                            readonly property real keyRoom: toolMore.visible ? toolMore.width + Tokens.s(10) : 0
 
                             visible: row.role === "tool"
                             x: Tokens.s(10)
                             width: parent.width - x
-                            spacing: Tokens.s(8)
+                            spacing: Tokens.s(2)
 
-                            Pip {
-                                anchors.verticalCenter: toolName.verticalCenter
-                                blink: row.outcome === "run"
-                                color: row.outcome === "ok" ? Colours.uranium : row.outcome === "run" ? Colours.hazard : row.outcome === "denied" ? Colours.engraving : Colours.accent
+                            Row {
+                                id: toolHead
+
+                                width: parent.width - toolRow.keyRoom
+                                spacing: Tokens.s(8)
+
+                                Pip {
+                                    anchors.verticalCenter: toolName.verticalCenter
+                                    blink: row.outcome === "run"
+                                    color: row.outcome === "ok" ? Colours.uranium : row.outcome === "run" ? Colours.hazard : row.outcome === "denied" ? Colours.engraving : Colours.accent
+                                }
+                                Txt {
+                                    id: toolName
+
+                                    anchors.baseline: toolRow.said ? toolWhy.baseline : undefined
+                                    text: row.tag + (row.outcome === "denied" ? " · REFUSED" : row.outcome === "err" ? " · FAILED" : "")
+                                    label: true
+                                    color: Colours.label
+                                    font.family: root.commandFace
+                                    font.pixelSize: Tokens.font.tiny
+
+                                    Pick {}
+                                }
+                                Txt {
+                                    id: toolWhy
+
+                                    objectName: "toolWhy"
+                                    visible: toolRow.said
+                                    width: Math.max(0, toolHead.width - x)
+                                    text: row.why
+                                    elide: Text.ElideRight
+                                    maximumLineCount: toolRow.whole ? 1000 : 2
+                                    wrapMode: Text.Wrap
+                                    color: Colours.label
+                                    font.family: root.messageFace
+                                    font.pixelSize: root.messagePx
+
+                                    Pick {}
+                                }
+                                Txt {
+                                    id: toolBeside
+
+                                    objectName: "toolBeside"
+                                    visible: !toolRow.under
+                                    width: Math.max(0, toolHead.width - x)
+                                    text: row.body.replace(/\s+/g, " ")
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 2
+                                    wrapMode: Text.WrapAnywhere
+                                    verticalAlignment: Text.AlignTop
+                                    color: Colours.engraving
+                                    font.family: root.commandFace
+                                    font.pixelSize: root.commandPx
+
+                                    Pick {}
+                                }
                             }
                             Txt {
-                                id: toolName
+                                id: toolUnder
 
-                                text: row.tag + (row.outcome === "denied" ? " · REFUSED" : row.outcome === "err" ? " · FAILED" : "")
-                                label: true
-                                color: Colours.label
-                                font.family: root.commandFace
-                                font.pixelSize: Tokens.font.tiny
-
-                                Pick {}
-                            }
-                            Txt {
-                                width: Math.max(0, toolRow.width - x)
-                                text: row.body.replace(/\s+/g, " ")
+                                objectName: "toolUnder"
+                                visible: toolRow.under && row.body !== ""
+                                x: toolName.x
+                                width: Math.max(0, toolRow.width - x - toolRow.keyRoom)
+                                text: toolRow.whole ? row.body : row.body.replace(/\s+/g, " ")
                                 elide: Text.ElideRight
-                                maximumLineCount: 2
+                                maximumLineCount: toolRow.whole ? 100000 : 2
                                 wrapMode: Text.WrapAnywhere
-                                verticalAlignment: Text.AlignTop
                                 color: Colours.engraving
                                 font.family: root.commandFace
                                 font.pixelSize: root.commandPx
 
                                 Pick {}
+                            }
+                        }
+                        // the whole of a tool's command, and back to its
+                        // first two lines: there only while there is more
+                        // of it than the row shows
+                        Icon {
+                            id: toolMore
+
+                            objectName: "toolMore"
+                            visible: row.role === "tool" && (toolRow.whole || toolRow.cut)
+                            anchors.right: parent.right
+                            y: Tokens.s(1)
+                            text: toolRow.whole ? "unfold_less" : "unfold_more"
+                            size: 14
+                            color: toolMoreArea.containsMouse ? Colours.bright : Colours.label
+
+                            MouseArea {
+                                id: toolMoreArea
+
+                                anchors.fill: parent
+                                anchors.margins: -Tokens.s(5)
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.play("tab");
+                                    // (the view stays where it is as the
+                                    // row grows: it is not a reply coming
+                                    // in, to be followed to its end)
+                                    view.stick = false;
+                                    toolRow.whole = !toolRow.whole;
+                                    // (laid out now and not at the next
+                                    // frame: what follows reads the
+                                    // conversation's new height)
+                                    toolHead.forceLayout();
+                                    toolRow.forceLayout();
+                                    rows.forceLayout();
+                                    view.returnToBounds();
+                                    view.stick = view.contentY >= view.contentHeight - view.height - Tokens.s(8);
+                                }
                             }
                         }
 

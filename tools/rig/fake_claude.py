@@ -82,8 +82,14 @@ def say(words):
     out({"type": "assistant", "message": {"content": [{"type": "text", "text": words}]}})
 
 
-def tool(ref, command):
-    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": ref, "name": "Bash", "input": {"command": command}}]}})
+def tool(ref, command, why=None, name="Bash", said=None):
+    """A tool's call: Bash on `command` (with what it is for, `why`), or
+    the tool `name` with the input `said`."""
+    if said is None:
+        said = {"command": command}
+        if why:
+            said["description"] = why
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": ref, "name": name, "input": said}]}})
 
 
 def tool_done(ref):
@@ -95,6 +101,14 @@ def words_of(message):
     if isinstance(content, str):
         return content
     return "".join(c.get("text", "") for c in content if c.get("type") == "text")
+
+
+# a command of several lines, and long ones
+LONG_COMMAND = "for name in one two three; do\n    printf '%s\\n' \"$name\"\ndone\n" + "\n".join(
+    "wc -l docs/page-%02d.md | sort -n | tail -n 1 # the longest page of part %d" % (i, i) for i in range(1, 9))
+# a tool with a long name, as an MCP server's are, and what it is called with
+LONG_TOOL = "mcp__plant_gauges__read_every_gauge_on_the_panel"
+LONG_INPUT = {"panel": "primary loop", "gauges": ["coolant temperature at the outlet of pump %d" % i for i in range(1, 9)]}
 
 
 def number(text, default):
@@ -289,6 +303,24 @@ def main():
             tool_done("step-%d" % i)
             say("Step %d done." % i)
         say("All steps done: " + text)
+        result()
+    elif text.startswith("explain"):
+        # a long word first, so that the rows after it are at the foot
+        # of a conversation taller than its plate; then a command with
+        # what it is for, as the CLI's Bash tool sends it, longer than two
+        # lines of any plate; one with nothing said; and a tool with a
+        # long name
+        say("\n\n".join("Paragraph %d of what is about to be done." % i for i in range(1, 41)))
+        tool("why-1", LONG_COMMAND, "Print three names, then count the lines of every page")
+        time.sleep(0.3)
+        tool_done("why-1")
+        tool("why-2", "true")
+        time.sleep(0.3)
+        tool_done("why-2")
+        tool("why-3", "", name=LONG_TOOL, said=LONG_INPUT)
+        time.sleep(0.3)
+        tool_done("why-3")
+        say("Explained: " + text)
         result()
     elif text.startswith("agents"):
         tool("agent-1", "look into it")

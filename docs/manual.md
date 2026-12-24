@@ -2219,7 +2219,16 @@ is used. Nothing is read from a browser's claude.ai session. The same
 assistant also stands in [a window of its own](#in-a-window-of-its-own).
 
 Each message has the time it was said beside its name (with the day, when
-that wasn't today). What is said can be selected with the mouse, a
+that wasn't today). A tool Claude uses has a row of its own: a lamp
+(amber while it runs, green done, red failed), the tool's name, and what
+it ran. Where Claude says what a command is for, as it does with every
+shell command, that is what the row reads, at the size of the
+conversation, with the command itself under it in the smaller print of
+commands. A row shows two lines of a command at the most: the key at its
+right end lays the whole of it out, line for line, and folds it back
+(the conversation stays where it is as the row grows). A tool with a
+long name, as a connector's are, has what it was called with under the
+name and not squeezed in beside it. What is said can be selected with the mouse, a
 paragraph or a block of code at a time, and copied with Ctrl+C. So can
 the rest of what is read on the plate, a line at a time: a message's
 time, a tool's row (as much of the command as the row shows), the

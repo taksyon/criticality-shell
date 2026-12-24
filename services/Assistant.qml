@@ -898,6 +898,14 @@ Singleton {
     }
 
     // what a tool is being used on, in a line
+    // what a tool's call is for, in Claude's own words, where it says so
+    // beside what it runs (a Bash command's `description`): "" where the
+    // description is all the call has to show, and is its row already
+    function purpose(tool: string, input: var): string {
+        const d = input?.description;
+        return d === undefined || d === null || String(d) === summary(tool, input) ? "" : String(d).trim();
+    }
+
     function summary(tool: string, input: var): string {
         const i = input ?? {};
         const said = i.command ?? i.plan ?? i.file_path ?? i.notebook_path ?? i.pattern ?? i.url ?? i.query ?? i.description ?? i.prompt ?? i.skill;
@@ -1851,14 +1859,16 @@ Singleton {
 
         // `at`: when it was said, epoch ms (0: not known, a conversation
         // kept from before messages were timed)
-        function add(role: string, body: string, tag = "", outcome = "", ref = "", at = -1): int {
+        // (`why`: what a tool's call is for, root.purpose)
+        function add(role: string, body: string, tag = "", outcome = "", ref = "", at = -1, why = ""): int {
             log.append({
                 role: role,
                 body: body,
                 tag: tag,
                 outcome: outcome,
                 ref: ref,
-                at: at >= 0 ? at : now()
+                at: at >= 0 ? at : now(),
+                why: why
             });
             return log.count - 1;
         }
@@ -2517,7 +2527,7 @@ Singleton {
             } else if (b.type === "tool_use") {
                 endLive();
                 status = "WORKING";
-                add("tool", root.summary(b.name, b.input), String(b.name ?? ""), "run", String(b.id ?? ""));
+                add("tool", root.summary(b.name, b.input), String(b.name ?? ""), "run", String(b.id ?? ""), -1, root.purpose(b.name, b.input));
                 // an agent set going (the CLI's system/task_started says
                 // the rest; the tool is "Task" to older CLIs)
                 if ((b.name === "Agent" || b.name === "Task") && b.id && !agents.some(a => a.ref === String(b.id)))
@@ -2752,7 +2762,8 @@ Singleton {
                     body: r.body,
                     tag: r.tag,
                     outcome: r.outcome === "run" ? "err" : r.outcome,
-                    at: r.at
+                    at: r.at,
+                    why: r.why
                 });
             }
             return {
@@ -2807,7 +2818,7 @@ Singleton {
             sessionDir = String(j.dir ?? "");
             origin = Math.max(0, Number(j.first) || 0);
             for (const r of Array.isArray(j.log) ? j.log : [])
-                add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0);
+                add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""));
         }
 
         // the reply is put on the panel ten times a second, not at every

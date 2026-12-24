@@ -476,6 +476,77 @@ def check_conversation_is_a_column(rig):
         rig.wait_for(lambda: rig.probe(col)[:2] == [gutter, room - 2 * gutter], 5, what="the column back")
 
 
+# what each of a conversation's tool rows shows, in order: what is said
+# beside its name, the command beside it or under it (and how wide that
+# is in the row), whether it is cut, and where its key is
+TOOL_ROWS = """(function(p) {
+    const col = root.find(p, 'objectName', 'talkColumn'), out = [];
+    for (const d of col.children) {
+        if (d.role !== 'tool')
+            continue;
+        const why = root.find(d, 'objectName', 'toolWhy'), under = root.find(d, 'objectName', 'toolUnder');
+        const beside = root.find(d, 'objectName', 'toolBeside'), more = root.find(d, 'objectName', 'toolMore');
+        out.push({why: why ? why.text : null, whyPx: why ? why.font.pixelSize : 0, under: under ? under.text : null,
+                  underPx: under ? under.font.pixelSize : 0, cut: under ? under.truncated : null, lines: under ? under.lineCount : 0,
+                  share: under ? under.width / d.width : 0, beside: beside ? beside.text : null, more: more ? root.spot(more) : null});
+    }
+    return {rows: out, sizes: [p.messagePx, p.commandPx]};
+})(%s)""" % (PANE % "plate")
+# the conversation's view: how far down it is, how tall what it shows is,
+# and its own height
+TALK_VIEW = "(function(v) { return [Math.round(v.contentY), Math.round(v.contentHeight), Math.round(v.height)]; })(root.find(%s, 'objectName', 'talkColumn').parent.parent)" % (PANE % "plate")
+
+
+def check_tool_row_says_what_it_is_for(rig):
+    """A command Claude runs with a word on what it is for (Bash's description) has that at the conversation's size, and the command under it in the smaller print, two lines of it at the most; the key at the row's end lays the whole command out, line for line, and folds it back, and the conversation stays where it is as the row grows. A tool with nothing said is its command alone, beside its name, or under it when the name is a long one."""
+    import fake_claude
+    long = fake_claude.LONG_COMMAND
+    raw = json.dumps(fake_claude.LONG_INPUT, separators=(",", ":"))
+    what = "Print three names, then count the lines of every page"
+    with scene(rig):
+        open_plate(rig, "code")
+        assert rig.probe("Assistant.code.send('explain yourself')") is True
+        rig.wait_probe("Assistant.code.log.count > 0 && !Assistant.code.busy && Assistant.code.log.get(Assistant.code.log.count - 1).body", "Explained: explain yourself", 15)
+        rig.settle(0.4)
+        rows = rig.probe("(function(l) { const out = []; for (let i = 0; i < l.count; i++) if (l.get(i).role === 'tool') out.push([l.get(i).why, l.get(i).body, l.get(i).outcome]); return out; })(Assistant.code.log)")
+        assert rows == [[what, long, "ok"], ["", "true", "ok"], ["", raw, "ok"]], rows
+        t = rig.probe(TOOL_ROWS)
+        said, bare, named = t["rows"]
+        assert said["why"] == what and bare["beside"] == "true" and bare["under"] is None and bare["more"] is None, t
+        assert said["whyPx"] == t["sizes"][0] and said["underPx"] == t["sizes"][1] and said["whyPx"] > said["underPx"], t
+        # two lines of the command, run together, and a key for the rest
+        assert said["under"] == " ".join(long.split()) and said["cut"] is True and said["lines"] == 2 and said["more"], t
+        # a long name leaves no room beside it: what it was called with
+        # is under it, the row's width
+        assert named["why"] is None and named["beside"] is None and named["under"] == raw and named["share"] > 0.8, t
+        assert named["cut"] is True and named["lines"] == 2 and named["more"], t
+        # the conversation is taller than its plate, and at its end
+        y, tall, high = rig.probe(TALK_VIEW)
+        assert tall > high + 100 and abs(y - (tall - high)) <= 1, (y, tall, high)
+        rig.click(*said["more"])
+        rig.wait_for(lambda: rig.probe(TOOL_ROWS)["rows"][0]["cut"] is False, 5, what="the whole command")
+        rig.settle(0.4)
+        said = rig.probe(TOOL_ROWS)["rows"][0]
+        assert said["under"] == long and said["lines"] >= len(long.splitlines()) and said["more"], said
+        # it grew down the page: the view did not go after its new end
+        grown = rig.probe(TALK_VIEW)
+        assert grown[0] == y and grown[1] > tall + 50, "the view moved as the row unfolded: %r, from %r" % (grown, (y, tall, high))
+        rig.click(*said["more"])
+        rig.wait_for(lambda: rig.probe(TOOL_ROWS)["rows"][0]["lines"] == 2, 5, what="the command folded back")
+        rig.wait_for(lambda: rig.probe(TALK_VIEW) == [y, tall, high], 5, what="the view as it was (%r, and it is %r)" % ((y, tall, high), rig.probe(TALK_VIEW)))
+        # the long name's, whole: still under the name
+        rig.click(*rig.probe(TOOL_ROWS)["rows"][2]["more"])
+        rig.wait_for(lambda: rig.probe(TOOL_ROWS)["rows"][2]["cut"] is False, 5, what="the whole of what the tool was called with")
+        named = rig.probe(TOOL_ROWS)["rows"][2]
+        assert named["beside"] is None and named["under"] == raw and named["lines"] > 2 and named["share"] > 0.8, named
+        rig.click(*named["more"])
+        rig.wait_for(lambda: rig.probe(TOOL_ROWS)["rows"][2]["lines"] == 2, 5, what="it folded back")
+        # kept with the conversation
+        kept = [r for r in rig.probe("Assistant.code.dump().log") if r["role"] == "tool"]
+        assert [r.get("why") for r in kept] == [what, "", ""], kept
+        rig.move(600, 400)
+
+
 def check_message_queued_behind_a_slow_turn(rig):
     """A message sent while a turn runs waits for it, then gets its own reply."""
     with scene(rig):
