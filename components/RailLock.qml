@@ -1,5 +1,6 @@
 // components/RailLock.qml
 import QtQuick
+import QtQuick.Shapes
 import qs.config
 import qs.services
 
@@ -7,19 +8,23 @@ import qs.services
 // its last step home, its leading edge strobes in the accent, a band of
 // light runs off that edge into the plate and the plate dims once, as if
 // the power took the load. release() is the same, much fainter, as the
-// motor takes hold to run it back in. It takes no input: put it last
-// inside the plate, over the plate's body, `edge` being its leading edge,
-// `fade` what dims (the whole plate) and the insets the corners cut off
-// that edge, left and right.
+// motor takes hold to run it back in. The light is drawn on the plate's
+// own outline, seen through a slot at its leading edge, so it has the
+// plate's cut corners and its notch and lights nothing beside them. It takes no
+// input: put it last beside the plate, over the plate's body, `plate`
+// being that plate (a MachinedPlate along the top or the bottom of the
+// frame, under the same parent) and `fade` what dims (the whole drawer).
 Item {
     id: root
 
-    // "top" or "bottom": the edge that leads on the way out
-    property string edge: "bottom"
+    required property MachinedPlate plate
+    // "top" or "bottom": the edge that leads on the way out, the one
+    // away from the frame
+    readonly property string edge: plate.edge === "top" ? "bottom" : "top"
+    // where that edge is, down this item
+    readonly property real lead: plate.y - y + (edge === "bottom" ? plate.height : 0)
     property color tone: Colours.accent
     property Item fade
-    property real insetStart: 0
-    property real insetEnd: 0
     // the strobe's height, how far its band reaches into the plate, and the
     // dimming at the lock
     property real lit: 0
@@ -132,30 +137,93 @@ Item {
         value: 1 - root.dim
         restoreMode: Binding.RestoreBindingOrValue
     }
+    // how far the band of light reaches into the plate
+    readonly property real reach: Tokens.s(28)
+    // the plate's outline a hair inside itself, closed: the line the
+    // strobe is drawn along, so that all of its width is on the plate
+    readonly property var rim: {
+        const o = plate.geo.outline;
+        const pts = Geom.inset(o.slice(0, o.length - 1), Tokens.s(1));
+        return pts.concat([pts[0]]);
+    }
+
     // light run off the leading edge into the plate, fading as it goes
-    Rectangle {
-        width: parent.width
-        height: Tokens.s(28)
-        y: root.edge === "top" ? 0 : parent.height - height
+    Slot {
+        deep: root.reach
         opacity: root.band * 0.22
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: root.edge === "top" ? root.tone : "transparent"
+
+        ShapePath {
+            strokeWidth: -1
+            // the outline's own way up: the frame at 0, the leading edge
+            // `out` from it
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: root.plate.out
+                x2: 0
+                y2: root.plate.out - root.reach
+
+                GradientStop {
+                    position: 0
+                    color: root.tone
+                }
+                GradientStop {
+                    position: 1
+                    color: "transparent"
+                }
             }
-            GradientStop {
-                position: 1
-                color: root.edge === "top" ? "transparent" : root.tone
+
+            PathPolyline {
+                path: root.plate.geo.outline
             }
         }
     }
-    // the edge's strobe
-    Rectangle {
-        x: root.insetStart
-        width: parent.width - root.insetStart - root.insetEnd
-        height: Tokens.s(2)
-        y: root.edge === "top" ? 0 : parent.height - height
-        color: Qt.lighter(root.tone, 1.25)
+    // the edge's strobe: a line along the leading edge, down into its
+    // notch and a little way round its corners
+    Slot {
+        deep: Tokens.s(8)
         opacity: root.lit
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.lighter(root.tone, 1.25)
+            strokeWidth: Tokens.s(2)
+            joinStyle: ShapePath.MiterJoin
+
+            PathPolyline {
+                path: root.rim
+            }
+        }
+    }
+
+    // The plate's outline, of which only the `deep` px next to its leading
+    // edge are seen: what is put in it is drawn in the outline's own
+    // coordinates (Geom.plate()), laid on the screen as the plate is.
+    component Slot: Item {
+        id: slot
+
+        property real deep
+        default property alias paths: shape.data
+
+        y: root.lead - (root.edge === "bottom" ? deep : 0)
+        width: root.width
+        height: deep
+        clip: true
+
+        Shape {
+            id: shape
+
+            x: root.plate.x - root.x
+            y: root.plate.y - root.y - slot.y
+            width: root.plate.width
+            height: root.plate.height
+            preferredRendererType: Shape.CurveRenderer
+
+            transform: Scale {
+                origin.x: root.plate.width / 2
+                origin.y: root.plate.height / 2
+                xScale: root.plate.flipX
+                yScale: root.plate.flipY
+            }
+        }
     }
 }

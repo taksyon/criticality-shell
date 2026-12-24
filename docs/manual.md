@@ -860,7 +860,8 @@ The auxiliary console is run down out of the top of the frame on a
 motorised rail: it speeds up evenly, runs at one speed, brakes to just
 short of its stop, then takes one quick last step home and locks, its
 leading edge strobing and the plate dimming once as the power takes the
-load. Going back up, the motor takes hold (a faint flash) and brakes it
+load (the light keeps to the plate's own outline: its cut corners stay
+dark, and the strobe runs down into its notch). Going back up, the motor takes hold (a faint flash) and brakes it
 into the frame. Nothing bounces. It has Caelestia's
 four dashboard pages, as control-room instruments, and an operator page of
 its own. Once it has stowed, it comes down on its first page again the

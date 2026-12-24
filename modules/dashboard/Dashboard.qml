@@ -345,6 +345,8 @@ Item {
             }
 
             MachinedPlate {
+                id: slab
+
                 edge: "top"
                 along: root.bodyWidth
                 out: root.bodyHeight
@@ -428,11 +430,9 @@ Item {
                 x: root.gusset
                 width: root.bodyWidth
                 height: root.bodyHeight
-                edge: "bottom"
+                plate: slab
                 tone: Colours.hazard
                 fade: drawer
-                insetStart: Tokens.s(26)
-                insetEnd: Tokens.s(12)
             }
         }
     }

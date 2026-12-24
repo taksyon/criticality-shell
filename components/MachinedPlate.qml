@@ -36,6 +36,10 @@ Item {
     property bool reversed: false
 
     readonly property bool horizontal: edge === "top" || edge === "bottom"
+    // how the outline is mirrored to lie on the screen (-1 is turned
+    // over), for whatever else draws it: components/RailLock.qml
+    readonly property int flipX: (edge === "right") !== (horizontal && reversed) ? -1 : 1
+    readonly property int flipY: (edge === "bottom") !== (!horizontal && reversed) ? -1 : 1
     readonly property var geo: Geom.plate(horizontal ? "top" : "left", along, out, {
         gusset: gusset,
         cutStart: cutStart,
@@ -59,8 +63,8 @@ Item {
         transform: Scale {
             origin.x: root.width / 2
             origin.y: root.height / 2
-            xScale: (root.edge === "right") !== (root.horizontal && root.reversed) ? -1 : 1
-            yScale: (root.edge === "bottom") !== (!root.horizontal && root.reversed) ? -1 : 1
+            xScale: root.flipX
+            yScale: root.flipY
         }
 
         // the plate: black at the frame, a dull sheen at the far edge

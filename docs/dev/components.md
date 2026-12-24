@@ -29,7 +29,7 @@ right: fix the line in the same change.
 ## Motion
 
 - `Anim` for numbers (servo curve), `CAnim` for colours (no overshoot, it would flash), `Glide` for things under a hand, `PowerOn` for content appearing, `Recoil` for a knock (animate a Translate, not x/y, so layout is not disturbed).
-- Drawers: `Drive { target; open; stroke }` runs `target.reveal` 0 to 1 on one of `Tokens.anim.strokes` (slide, servo, stage, rail, drop, lift, ram), plays the stroke's sound and emits `landed()` / `released()`. Popouts and Dashboard do the same inline. `GlitchHit` and `RailLock` go last inside the plate. Both take `fade` (what dims); GlitchHit also takes `kick` (a Translate on the plate), RailLock `edge` (its leading edge, "top" or "bottom").
+- Drawers: `Drive { target; open; stroke }` runs `target.reveal` 0 to 1 on one of `Tokens.anim.strokes` (slide, servo, stage, rail, drop, lift, ram), plays the stroke's sound and emits `landed()` / `released()`. Popouts and Dashboard do the same inline. `GlitchHit` and `RailLock` go last inside the plate. Both take `fade` (what dims); GlitchHit also takes `kick` (a Translate on the plate), RailLock `plate` (the MachinedPlate it lights: the light is that plate's outline, cut corners and all).
 - `Actuate.qml` is unused.
 - animationSpeed 0: every duration is `Tokens.anim.<name>` or `N * Tokens.anim.speed`, so 0 collapses them. Anything that loops, flashes or is an effect must also test `Tokens.anim.speed > 0` (GlitchHit, RailLock, services/Pulse.qml, `Sounds.move`). A few literal durations remain; do not copy them.
 - Changing a stroke's duration in Tokens wants the same change in `STROKES` in tools/gen-sounds.py.

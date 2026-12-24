@@ -57,3 +57,38 @@ def check_put_away_at_the_lock_leaves_nothing(rig):
             rig.settle(1.2)
             s = _probe(rig, panel, "return {lit: l.lit, band: l.band, dim: l.dim, op: l.fade.opacity};")
             assert s == {"lit": 0, "band": 0, "dim": 0, "op": 1}, (panel, wait, s)
+
+
+def check_lock_light_keeps_to_the_plate(rig):
+    """The lock's light is the plate's own outline: lit by hand on a plate
+    at rest, it changes nothing in the corners cut off the plate's leading
+    edge, and does light the edge between them."""
+    for panel, out, back in PLATES:
+        rig.ipc(*out)
+        rig.wait_probe(LOCK % (panel, "return p.reveal === 1 && !l.visible;"), True, 5)
+        try:
+            b = _probe(rig, panel, "const a = l.mapToItem(null, 0, l.lead);"
+                       " return {x: a.x, y: a.y, w: l.width, into: l.edge === 'bottom' ? -1 : 1, cut: Math.min(l.plate.cutStart, l.plate.cutEnd)};")
+            assert b["cut"] >= 8, (panel, b)
+            y = b["y"] + b["into"] * 2 - (1 if b["into"] < 0 else 0)
+            # the row of the edge itself, where the strobe is
+            rim = b["y"] - (1 if b["into"] < 0 else 0)
+            # just inside the body's two leading corners, where the plate
+            # is cut away, in the band's rows and in the strobe's, and the
+            # middle of its leading edge in both
+            spots = {"start": (b["x"] + 2, y), "end": (b["x"] + b["w"] - 3, y), "edge": (b["x"] + b["w"] / 2, y),
+                     "start rim": (b["x"] + 2, rim), "end rim": (b["x"] + b["w"] - 3, rim), "edge rim": (b["x"] + b["w"] / 2, rim)}
+            rig.wait_still((round(b["x"]), round(b["y"]) - 4, round(b["w"]), 8), timeout=8)
+            dark = {k: rig.pixel(*at) for k, at in spots.items()}
+            _probe(rig, panel, "l.lit = 1; l.band = 1; return true;")
+            rig.settle(0.4)
+            lit = {k: rig.pixel(*at) for k, at in spots.items()}
+            for k in ("edge", "edge rim"):
+                assert lit[k] != dark[k], (panel, "not lit: " + k, lit, dark)
+            for k in ("start", "end", "start rim", "end rim"):
+                assert lit[k] == dark[k], (panel, "light in the corner cut off at the " + k, lit[k], dark[k])
+        finally:
+            _probe(rig, panel, "l.clear(); return true;")
+            rig.ipc(*back)
+            rig.wait_probe(LOCK % (panel, "return p.reveal === 0;"), True, 3)
+
