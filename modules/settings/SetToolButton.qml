@@ -16,8 +16,9 @@ T.ToolButton {
 
     implicitWidth: Tokens.t(28)
     implicitHeight: Tokens.t(26)
+    // (no tick as it is let go: that is for a cap that travels and comes
+    // back up, components/Key.qml; this one only lights)
     onPressed: Sounds.play("key-down")
-    onReleased: Sounds.play("key-up")
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : 0.35

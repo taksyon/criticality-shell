@@ -3442,7 +3442,10 @@ The panels make the noises they look like they would (`sounds.enabled`,
 `sounds.volume`): keys and lever switches click, drawers run out to their
 stops, the dashboard and launch control run out on their rails and lock,
 popouts crackle in,
-and the lock's doors roll shut and seal. A popout's plate knocks home as it
+and the lock's doors roll shut and seal. A key whose cap travels down on
+its skirt ticks again as it comes back up; a flat button, which only
+lights (the buttons of the settings, file and editor windows, the keys in
+the apparatus rack's title line), clicks once. A popout's plate knocks home as it
 shuts, and the key map, the mimic panel and the fuel map come and go with
 the panels' own pair. A step of volume or brightness and a change of
 workspace (a special one too) are a detent each, and so are a row picked in

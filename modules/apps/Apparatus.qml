@@ -86,8 +86,8 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            // (a flat key, which only lights: no tick as it is let go)
             onPressed: Sounds.play("key-down")
-            onReleased: Sounds.play("key-up")
             onClicked: key.clicked()
         }
     }

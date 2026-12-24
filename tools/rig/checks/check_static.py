@@ -109,3 +109,22 @@ def check_sounds_named_exist():
             for i, line in enumerate(f, 1):
                 missing += ["%s:%d %s" % (os.path.relpath(path, REPO), i, n) for n in named(line) if n not in have]
     assert not missing, "sounds with no file in assets/sounds:\n  " + "\n  ".join(missing)
+
+
+def check_release_tick_is_for_caps_that_travel():
+    """key-up, played as a press is let go, is the sound of a cap coming
+    back up: only a file that draws its key on a skirt (components/Key.qml,
+    the apparatus rack's keys, the service bay's) plays it there. A flat
+    button, which only lights (SetButton, SetToolButton), clicks once."""
+    import re
+    released = re.compile(r"onReleased:\s*Sounds\.play\(\"key-up\"")
+    flat, some = [], 0
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if released.search(text):
+            some += 1
+            if "skirt" not in text:
+                flat.append(os.path.relpath(path, REPO))
+    assert some >= 3, "only %d files play key-up on release: has the call changed its form?" % some
+    assert not flat, "a release tick on a key with no skirt to come back up from:\n  " + "\n  ".join(flat)
