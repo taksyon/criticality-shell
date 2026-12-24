@@ -1196,7 +1196,10 @@ Scope {
                         objectName: "keysChip"
                         readonly property bool on: keysHover.hovered
 
-                        anchors.right: parent.right
+                        // at the header's right end, or at the window's
+                        // edge where the window is narrower than the plate
+                        // (tiled into a narrow column): never out of reach
+                        x: Math.max(0, Math.min(parent.width, win.width - Tokens.s(8) - plate.x - header.x) - width)
                         y: title.height + Tokens.s(1)
                         width: keysFace.width + Tokens.s(14)
                         height: Tokens.s(18)
@@ -1458,9 +1461,13 @@ Scope {
 
                 objectName: "keysCard"
                 readonly property point at: {
-                    plate.x;
-                    plate.y;
-                    plate.width;
+                    // (mapToItem follows nothing: read where the chip and
+                    // all it stands in are, so this is made again when
+                    // any of them moves)
+                    for (let i = keysChip; i && i !== keysCard.parent; i = i.parent) {
+                        i.x;
+                        i.y;
+                    }
                     return keysChip.mapToItem(keysCard.parent, keysChip.width, keysChip.height);
                 }
 

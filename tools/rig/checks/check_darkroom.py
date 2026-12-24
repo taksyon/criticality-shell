@@ -23,7 +23,7 @@ import struct
 import time
 import zlib
 
-from rig import RigError
+from rig import RigError, on_rig
 
 RIG = {"group": "darkroom"}
 
@@ -360,7 +360,9 @@ CARD_JS = """(function (top) {
     };
     walk(card);
     const at = card.mapToItem(null, 0, 0);
-    return {texts: texts, box: [at.x, at.y, card.width, card.height], columns: root.find(card, 'objectName', 'keysGrid').columns};
+    const chip = root.find(top, 'objectName', 'keysChip');
+    const under = chip.mapToItem(null, chip.width, chip.height);
+    return {texts: texts, box: [at.x, at.y, card.width, card.height], columns: root.find(card, 'objectName', 'keysGrid').columns, chip: [under.x, under.y]};
 })(%s)""" % TOP
 
 # is anything on show in the window printed with these words in it
@@ -394,9 +396,21 @@ def _card(rig, win, want_columns, what):
     assert card["columns"] == want_columns, (what, card["columns"])
     x, y, w, h = card["box"]
     assert x >= 0 and y >= 0 and x + w <= win["rect"][2] and y + h <= win["rect"][3], "%s: the card is not inside the window: %s in %s" % (what, card["box"], win["rect"])
+    # under the chip: its right edge at the chip's (unless it would leave
+    # the window on the left), its top a little below
+    right, bottom = card["chip"]
+    assert abs(x + w - right) <= 1.5 or x <= 9, "%s: the card is not under the chip: %s, the chip's corner %s" % (what, card["box"], card["chip"])
+    assert 2 <= y - bottom <= 14, "%s: the card is not under the chip: %s, the chip's corner %s" % (what, card["box"], card["chip"])
     return want
 
 
+# the preview as it comes in a session: floating, at the size it asks for
+# (tiled to the whole screen it is laid out again after it is made, which
+# hides a card that does not follow its chip)
+FLOATS = {"sway_config": ['for_window [title="^Exposure$"] floating enable, border none', "floating_maximum_size -1 x -1"]}
+
+
+@on_rig(**FLOATS)
 def check_keys_card(rig):
     """The preview prints no list of keys on its plate: the KEYS chip in
     its header brings one up on a card while the pointer is on it, the
