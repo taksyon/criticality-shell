@@ -35,7 +35,12 @@ BAR = """(function(p, c) {
     const bar = root.find(p, "objectName", "workflowBar");
     const left = root.find(p, "objectName", "workflowLeft");
     const name = root.find(p, "objectName", "workflowName");
+    const tokens = root.find(p, "objectName", "workflowTokens");
+    const first = c.agents.find(a => a.kind === "workflow" && a.status === "run");
     return {bar: bar !== null, words: left ? left.text : null, name: name ? name.text : null,
+            tokens: tokens ? tokens.text : null, spent: first ? first.tokens : null, says: first ? p.workflowTokens(first) : null,
+            fits: tokens && left ? tokens.x + tokens.width <= left.x && root.find(p, "objectName", "workflowRod") !== null
+                                   && root.find(p, "objectName", "workflowRod").x + root.find(p, "objectName", "workflowRod").width <= tokens.x : null,
             rod: root.find(p, "objectName", "workflowRod") !== null, sweep: root.find(p, "objectName", "workflowSweep") !== null,
             more: bar ? root.find(bar, "text", "+1 MORE · AGENTS") !== null : false,
             flows: c.agents.filter(a => a.kind === "workflow").map(a => ({id: a.id, status: a.status, share: a.share, left: a.left, leftAt: a.leftAt,
@@ -274,6 +279,16 @@ def check_bar_follows_a_workflow(rig):
         shares = [f["share"] for _, f in seen]
         assert shares == sorted(shares) and shares[-1] >= 2 / 3, shares
         assert max(f["phases"] for _, f in seen) == 3 and max(f["units"] for _, f in seen) == 5, seen[-1]
+        # the tokens it has spent so far stand between the rod and the
+        # time, counting up as its agents come through
+        assert all(b["tokens"] == b["says"] for b, _ in seen if b["spent"] is not None and b["spent"] >= 0), [(b["tokens"], b["says"], b["spent"]) for b, _ in seen]
+        figures = [b["tokens"] for b, _ in seen if b["tokens"]]
+        assert figures and figures[-1].endswith("K TOK") and float(figures[-1].split("K")[0]) >= 20, figures
+        spent = [b["spent"] for b, _ in seen if b["spent"] is not None and b["spent"] >= 0]
+        assert spent == sorted(spent) and spent[-1] > spent[0], spent
+        assert all(b["fits"] for b, _ in seen if b["tokens"] and b["rod"]), "the tokens lie over the rod or the time"
+        says = [rig.probe("%s.workflowTokens({tokens: %s})" % (PANE, n)) for n in ("-1", "640", "41234", "99960", "412345", "1239000")]
+        assert says == ["", "640 TOK", "41.2K TOK", "100K TOK", "412K TOK", "1.24M TOK"], says
         # estimates made one after another (a new one at each step done)
         # come down as the work does
         made = []

@@ -2428,8 +2428,9 @@ Under the conversation is a row of keys:
 A workflow at work has a line of its own under the status line, on the
 plate and in the window alike (three at most, then +2 MORE · AGENTS for
 the rest): its name and the phase it is in, a rod that fills as its
-phases go by, and about how long it has left, ABOUT 4 MIN LEFT or UNDER
-A MINUTE LEFT. Claude Code says how far a workflow has got, but not how
+phases go by, the tokens all its agents have spent so far (41.2K TOK,
+then 412K TOK, 1.24M TOK), and about how long it has left, ABOUT 4 MIN
+LEFT or UNDER A MINUTE LEFT. Claude Code says how far a workflow has got, but not how
 long it will take, so the time is the panel's own guess: the time so
 far, spread over the share done, as if the rest goes at the same pace.
 It reads ESTIMATING until an agent is through, five seconds have gone

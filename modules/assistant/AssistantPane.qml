@@ -523,6 +523,22 @@ Item {
         return m < 60 ? "ABOUT " + m + " MIN LEFT" : "ABOUT " + Math.floor(m / 60) + " H " + String(m % 60).padStart(2, "0") + " MIN LEFT";
     }
 
+    // the tokens a workflow has spent so far, all its agents', for its
+    // line: 640 TOK, 41.2K TOK, 412K TOK, 1.24M TOK; nothing until the CLI
+    // has said
+    function workflowTokens(a: var): string {
+        const n = Number(a?.tokens);
+        if (!(n >= 0))
+            return "";
+        if (n < 1000)
+            return Math.round(n) + " TOK";
+        if (n < 99950)
+            return (n / 1000).toFixed(1) + "K TOK";
+        if (n < 999500)
+            return Math.round(n / 1000) + "K TOK";
+        return (n / 1000000).toFixed(2) + "M TOK";
+    }
+
     // when a message was said: the time, with the day before it when that
     // isn't today
     function saidAt(at: real): string {
@@ -2337,9 +2353,10 @@ Item {
         }
 
         // the workflows at work: a line each (three at most, then how many
-        // more), its rod filling as its phases go by, about how long it
-        // has left beside it (Assistant.workflowStep); a sweep along the
-        // rod for one that says nothing of how far it has got
+        // more), its rod filling as its phases go by, the tokens it has
+        // spent so far and about how long it has left beside it
+        // (Assistant.workflowStep); a sweep along the rod for one that
+        // says nothing of how far it has got
         Column {
             objectName: "workflowBar"
             width: parent.width
@@ -2361,7 +2378,9 @@ Item {
                     // (the rod's length as the name gives way to it; fewer
                     // cells when it is short)
                     readonly property real rodFrom: flowName.x + flowName.width + Tokens.s(8)
-                    readonly property real rodWidth: Math.max(0, flowLeft.x - rodFrom - Tokens.s(8))
+                    // (up to the tokens, or to the time where none are said)
+                    readonly property real rodTo: flowTokens.visible ? flowTokens.x : flowLeft.x
+                    readonly property real rodWidth: Math.max(0, rodTo - rodFrom - Tokens.s(8))
                     readonly property int rodCells: rodWidth >= Tokens.s(100) ? 20 : 10
 
                     objectName: "workflowRow"
@@ -2383,7 +2402,7 @@ Item {
                         x: flowIcon.width + Tokens.s(6)
                         // (a third of the line, giving way to a rod of
                         // s(60) at the least)
-                        width: Math.max(0, Math.min(Math.round((parent.width - x) * 0.34), flowLeft.x - x - Tokens.s(16) - Tokens.s(60)))
+                        width: Math.max(0, Math.min(Math.round((parent.width - x) * 0.34), flow.rodTo - x - Tokens.s(16) - Tokens.s(60)))
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -2419,6 +2438,31 @@ Item {
                         lit: flow.rodCells / 5
                         height: Tokens.s(5)
                         anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Txt {
+                        id: flowTokens
+
+                        objectName: "workflowTokens"
+                        visible: text !== ""
+                        anchors.right: flowLeft.left
+                        anchors.rightMargin: Tokens.s(10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        // (as wide as a figure of its longest kind, so the
+                        // rod keeps its length as it counts up)
+                        width: Math.max(implicitWidth, widestTokens.width)
+                        horizontalAlignment: Text.AlignRight
+                        text: root.workflowTokens(flow.modelData)
+                        label: true
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.tiny
+
+                        TextMetrics {
+                            id: widestTokens
+
+                            font: flowTokens.font
+                            text: "00.0K TOK"
+                        }
+                        Pick {}
                     }
                     Txt {
                         id: flowLeft
