@@ -2224,7 +2224,11 @@ conversation would. A tab at work asks ARE YOU SURE? first: STOP AND
 CLOSE stops it and then closes it, KEEP WORKING (or Escape) leaves it.
 The first code tab and CLAUDE can't be closed. The key's lamp is for
 all the code tabs: red while one asks leave, amber while one works,
-orange with a reply unread. The tabs open are kept with the
+orange with a reply unread. Its caret is for the code tabs it does not
+name, so you see one wanting you while you are on another: red while
+one of them asks leave, orange with a reply unread there, amber while
+one works. On a narrow plate (or at a big text size) the key reads CODE
+2 and so on, to keep the caret clear of the name. The tabs open are kept with the
 conversations, so they are there after a restart. All the code tabs
 work in `assistant.directory`, one tree and one git index between them:
 keep two tabs off the same files.
@@ -2233,7 +2237,8 @@ A reply that finishes (or fails) while you aren't looking at its tab, the
 plate away or on another tab, waits as a new message: the slot in the
 frame lights orange and stays lit (in `"dark"` too), the bay's CLAUDE key
 turns orange and reads NEW MESSAGE, and on the plate that tab's lamp
-is orange. Opening the plate on that tab, which the slot, the key, the
+is orange (for another code tab than the one on show, the code key's
+caret). Opening the plate on that tab, which the slot, the key, the
 shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
 on that tab clears it too. It is kept across a restart of the shell: a
 reply you had not read is still a new message afterwards, and is notified
@@ -2531,7 +2536,6 @@ crit-shell ipc call assistant newTab                # another code tab, the plat
 crit-shell ipc call assistant askTab codeb "run the tests"
 crit-shell ipc call assistant tab codeb             # the plate on that tab
 crit-shell ipc call assistant closeTab codeb        # only while it is idle; says closed, or why not
-crit-shell ipc call assistant-window tab codeb      # the window on that tab
 ```
 
 `assistant.model` and `assistant.codeModel` are each tab's model while the
@@ -2558,7 +2562,7 @@ ASSISTANT key on the [apparatus rack](#apparatus-rack), the global shortcut
 = "SUPER + SHIFT + C" }` in the shell's Hyprland module binds one), or IPC:
 
 ```sh
-crit-shell ipc call assistant-window toggle   # or open, close, chat, code, tab codeb
+crit-shell ipc call assistant-window toggle   # or open, close, chat, code
 ```
 
 It is a normal window, which `hypr/criticality.lua` floats: move it, size
@@ -4323,7 +4327,7 @@ crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
 crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", closeTab KEY
 crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob TAB|NAME|all ends one
-crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code, tab KEY
+crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status

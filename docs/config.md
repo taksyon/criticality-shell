@@ -824,8 +824,8 @@ A keypad out of the right frame that works sums out with `bc -l`
 
 Claude on a tall plate out of the right frame, through the Claude Code CLI
 and the account it is signed in to (`criticality:assistant`, or
-`crit-shell ipc call assistant toggle`). Two tabs: CLAUDE only talks;
-CLAUDE CODE reads files and runs commands, and asks first. The EDITOR key
+`crit-shell ipc call assistant toggle`). CLAUDE only talks; the CLAUDE
+CODE tabs (up to five) read files and run commands, and ask first. The EDITOR key
 beside the tabs slides the text editor out beside it (`editor.bench`).
 The same assistant also stands in a window of its own
 (`criticality:assistantWindow`, `:assistant` in the launcher, or
@@ -840,7 +840,7 @@ both. See the [manual](manual.md#assistant).
 | `width` | `520` | How wide the plate's text is, in px before the shell's own scaling. Never more than half the screen. The editor's bench takes the room left beside it. |
 | `command` | `"claude"` | The Claude Code CLI: a name on `PATH`, or a path. |
 | `model` | `""` | The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"` or a model's full name. Empty leaves it to the CLI. |
-| `codeModel` | `""` | The same, for the CLAUDE CODE tab. |
+| `codeModel` | `""` | The same, for the CLAUDE CODE tabs. |
 | `nameModel` | `"haiku"` | The model that names a conversation once it is put away (a new conversation begun, or a past one taken back): a few words on what it was about, in place of its first message, in the list of past conversations. One short turn on your account, with no tools. `""` keeps the first message as the name. |
 | `directory` | `"~"` | Where CLAUDE CODE works: files in it are read without asking, anything outside it is asked about. `~` is the home directory. A conversation belongs to the directory it began in; change this and the next message starts a new one. |
 | `notify` | `true` | A reply that finishes while its tab isn't in view, and leave asked on a tab that isn't, come as a desktop notification ("Claude replied", with the start of the reply). Clicking it opens the plate on that tab with the reply in view; one per tab, a newer one in the old one's place, taken back once the reply is seen. `false` for none. |

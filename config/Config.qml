@@ -1171,7 +1171,7 @@ Singleton {
                 // The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"`
                 // or a model's full name. Empty leaves it to the CLI.
                 property string model: ""
-                // The same, for the CLAUDE CODE tab.
+                // The same, for the CLAUDE CODE tabs.
                 property string codeModel: ""
                 // The model that names a conversation once it is put away (a
                 // new conversation begun, or a past one taken back): a few
