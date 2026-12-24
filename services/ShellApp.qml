@@ -55,6 +55,11 @@ QtObject {
     property bool grabs: false
     // it opens at the size you last gave it
     property bool keepsSize: true
+    // ... for the login session only: the first time in a session its
+    // window opens at its own first size (AppWindow's firstWidth and
+    // firstHeight), whatever an earlier session left in windows.json
+    // (services/Windows.qml)
+    property bool sessionSize: false
     // left open when the shell restarts, it is put up again where it was
     property bool comesBack: false
     // its file for that in $XDG_RUNTIME_DIR ("": criticality-window-<key>)

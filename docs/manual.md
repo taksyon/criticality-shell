@@ -1200,7 +1200,9 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   not kept. A size kept on a larger screen is held to the screen the
   window opens on, and stays as it was for the larger one. To give a
   window its own size back, take its line out of `windows.json` while
-  the shell is not running.
+  the shell is not running. The [assistant's](#in-a-window-of-its-own)
+  is the one window that keeps your size for the login session only:
+  each session it first opens at a phone's size.
 - **Escape never closes or hides it.** A window is closed with your
   close-window key, by its key or shortcut again, or over IPC (`close`,
   or `toggle` once it is in front of you). Escape is left for what is
@@ -2479,8 +2481,21 @@ the window on some other workspace, or behind a fullscreen one, the reply
 waits like any other (the orange slot, NEW MESSAGE, the notification) and
 is read once you come to it.
 
-The window opens at the size you last gave it, as the others do; one you
-never resized keeps to its own column, and so fits a changed screen. Open
+The first time in a login session the window floats (it opens
+floating), it is the size of an iPhone 16 Pro Max's screen: 440 x 956, in
+the screen's logical pixels at the shell's UI scale. On a screen too short
+for that, it is held to what the bar and the frame leave, in the same
+portrait shape. From then on it opens at the size you last gave it, as the
+other windows do: tiled and floated again, Hyprland puts it back at the
+size it last floated at, and shut while tiled it opens at that size again.
+Restarting the shell does not start a new session, so the size you gave
+holds through an update or a crash. Logging out does: in the next session
+it is a phone's size again, whatever size you left it at, while every other
+window keeps the size you gave it from one session to the next. (A session
+is told by a file in `$XDG_RUNTIME_DIR`, which the system makes anew at
+each login, holding the Hyprland instance's name, so a new Hyprland is a
+new session too.) One you never resized keeps to a phone's size, and so
+fits a changed screen. Open
 when the shell restarts
 (an update, a crash), it is open again at once on its tab, and on Hyprland
 it goes back where it was: its workspace, its place if it floated or back
@@ -4482,6 +4497,8 @@ What is checked of the apps' windows, and where:
 | `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
 | `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
+| `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had; then at the size you gave it, through a tile and a restart; the storage window keeps its size across sessions |
+| `check_assistant.check_window_first_size_fits_a_short_screen` | on a short screen that first size is held to the room left, in a phone's shape |
 
 A check that opens a window and looks at its size starts with
 `rig.probe("Windows.forget('')")`, which drops every kept size (of the
@@ -4611,7 +4628,14 @@ resized and as it shuts. The
 place of a window that is to come back after a restart is in
 `$XDG_RUNTIME_DIR/criticality-window-<key>` (the assistant's is
 `criticality-assistant-window`), written as it changes and `{}` while
-the window is shut.
+the window is shut. An entry that says `sessionSize` (the assistant's)
+takes no size from `windows.json` in the first shell of a login session,
+and its window opens at its first size (`firstWidth`, `firstHeight`;
+`fitted(w, h)` holds a size of a fixed shape to what the bar and the frame
+leave of the screen). The session is told by
+`$XDG_RUNTIME_DIR/criticality-windows-session`, which holds the Hyprland
+instance's name: a shell that finds it with this instance's is not the
+first of its session.
 
 Besides the entry:
 

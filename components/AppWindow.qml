@@ -29,6 +29,17 @@ FloatingWindow {
     // own says these)
     property real firstWidth: Math.round((screen?.width ?? Tokens.t(2160)) * share)
     property real firstHeight: Math.round((screen?.height ?? Tokens.t(1480)) * share)
+    // What the bar and the frame leave of the screen to windows: its size
+    // less their edges (modules/drawers/ContentWindow.qml's exclusive
+    // zones; the bar's whole width wherever it is, shown or not).
+    readonly property real roomWidth: (screen?.width ?? Tokens.t(2160)) - Tokens.border.thickness - (Tokens.bar.horizontal ? Tokens.border.thickness : Tokens.bar.width)
+    readonly property real roomHeight: (screen?.height ?? Tokens.t(1480)) - Tokens.border.thickness - (Tokens.bar.horizontal ? Tokens.bar.width : Tokens.border.thickness)
+    // a size of a window's own held to that room in its shape (a first
+    // size of a fixed shape: the assistant's, a phone's)
+    function fitted(w: real, h: real): size {
+        const k = Math.min(1, roomWidth / w, roomHeight / h);
+        return Qt.size(Math.round(w * k), Math.round(h * k));
+    }
     // a size is kept for it (it only changes while the window is shut)
     readonly property bool resized: (keeper?.openW ?? 0) > 0 && (keeper?.openH ?? 0) > 0
 

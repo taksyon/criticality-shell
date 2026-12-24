@@ -1088,7 +1088,8 @@ def check_window_size_is_its_keepers(rig):
         assert rig.probe(size) == [0, 0] and file_() is None, (rig.probe(size), file_())
         # a size kept with the conversations, as it was once: taken as the
         # shell starts, written down, opened at
-        want = [first[0] - 90, first[1] - 70]
+        # (wider: the first size is a phone's, near the smallest width)
+        want = [first[0] + 90, first[1] - 70]
         rig.stop_shell("TERM")
         old = rig.read_state("assistant.json") or {}
         rig.write_state("assistant.json", dict(old, window={"w": want[0], "h": want[1]}))
@@ -1109,6 +1110,137 @@ def check_window_size_is_its_keepers(rig):
         # the conversations' file holds no size once it is written again
         rig.probe("Assistant.save()")
         rig.wait_for(lambda: "window" not in (rig.read_state("assistant.json") or {"window": 0}), 5, what="assistant.json without a size")
+
+
+# an iPhone 16 Pro Max's screen, in points: the window's first size in a
+# session, at ui 1
+PHONE = (440, 956)
+# what tells one login session from the next (services/Windows.qml)
+SESSION_FILE = "criticality-windows-session"
+
+
+def phone_size(rig):
+    """The size the window first floats at: a phone's at the UI scale,
+    fitted in its shape into what the bar and the frame leave of the
+    screen (sway's workspace, which is the screen less their zones)."""
+    ui = rig.probe("Tokens.ui")
+    w, h = (PHONE[0] * ui, PHONE[1] * ui) if ui != 1 else PHONE
+    w, h = int(w + 0.5), int(h + 0.5)
+    room = rig.usable_area()[2:]
+    k = min(1.0, room[0] / w, room[1] / h)
+    return (int(w * k + 0.5), int(h * k + 0.5))
+
+
+def new_session(rig, sizes):
+    """The shell started as a new login session would start it (a new
+    $XDG_RUNTIME_DIR: no session file), with these sizes in windows.json
+    from the session before."""
+    rig.stop_shell("TERM")
+    rig.write_state("windows.json", sizes)
+    try:
+        os.remove(os.path.join(rig.run_dir, SESSION_FILE))
+    except FileNotFoundError:
+        pass
+    rig.start_shell()
+
+
+def sway_size(rig, want, what):
+    return rig.wait_for(lambda: sway_window(rig) and tuple(sway_window(rig)["rect"][2:]) == tuple(want), 15,
+                        what="the window at %r %s (it is %r)" % (tuple(want), what, sway_window(rig)))
+
+
+def shut_window(rig):
+    rig.ipc("assistant-window", "close")
+    rig.wait_probe("Assistant.windowOpen", False)
+    rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+
+
+def check_window_first_floats_at_a_phone_size(rig):
+    """The first time in a login session the window floats (it opens
+    floating), it is an iPhone 16 Pro Max's screen, 440 x 956, whatever
+    size the session before left for it in windows.json. From then on it
+    opens at the size you last gave it: kept through a tile on Hyprland,
+    and through a restart of the shell. Another app's window keeps its
+    size from one session to the next, and nothing is dispatched to
+    size the window."""
+    with scene(rig):
+        size = "[%s.openW, %s.openH]" % (KEEPER, KEEPER)
+        storage = "[Windows.keeper('storage').openW, Windows.keeper('storage').openH]"
+        file_ = lambda key: (rig.read_state("windows.json") or {}).get(key)
+        phone = phone_size(rig)
+        assert phone == PHONE, "this screen fits a phone at ui 1: %r" % (phone,)
+        # the session before left a size for it, and one for the storage window
+        new_session(rig, {"assistant": [700, 600], "storage": [900, 640]})
+        assert rig.probe(storage) == [900, 640], rig.probe(storage)
+        assert rig.probe(size) == [0, 0], "a new session took the size of the one before: %r" % (rig.probe(size),)
+        rig.wait_for(lambda: file_("assistant") is None and file_("storage") == [900, 640], 5, what="windows.json without the assistant's size (%r)" % (rig.read_state("windows.json"),))
+        n = len(rig.dispatches())
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        sway_size(rig, phone, "as it first floats")
+        # Hyprland lists it at the size it asked for
+        address = hypr_window(rig, 2)
+        x, y = hypr_client(rig, address)["at"]
+        rig.ctl("place", address, x, y, *phone)
+        rig.wait_probe(KEEPER + ".place?.fw ?? 0", phone[0], 5)
+        rig.settle(1.0)
+        # resized by you
+        give = (520, 900)
+        rig.swaymsg('[title="^Assistant$"] resize set %d %d' % give)
+        rig.ctl("place", address, x, y, *give)
+        sway_size(rig, give, "resized")
+        rig.wait_probe("[%s.place?.fw ?? 0, %s.place?.fh ?? 0]" % (KEEPER, KEEPER), list(give), 5)
+        # tiled: among the tiles it has another size, and keeps the one
+        # it floated at
+        rig.ctl("float", address, "off")
+        rig.swaymsg('[title="^Assistant$"] floating disable')
+        rig.wait_probe(KEEPER + ".place?.floating", False, 5)
+        rig.wait_for(lambda: tuple(sway_window(rig)["rect"][2:]) != give, 5, what="the window tiled")
+        rig.wait_probe(KEEPER + ".yours()", list(give), 5)
+        # shut while tiled, it floats again at the size you gave it
+        shut_window(rig)
+        forget(rig)
+        rig.wait_probe(size, list(give), 5)
+        rig.wait_for(lambda: file_("assistant") == list(give), 5, what="the size in windows.json (%r)" % (rig.read_state("windows.json"),))
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        sway_size(rig, give, "floating again")
+        shut_window(rig)
+        # the shell started again in the same session: the same size
+        rig.restart_shell()
+        rig.wait_probe(size, list(give), 10)
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        sway_size(rig, give, "after a restart of the shell")
+        shut_window(rig)
+        # (the shell sized it by asking, never by a dispatch)
+        assert not [d for d in rig.dispatches(n) if "resize" in d], rig.dispatches(n)
+        # the next session: a phone again, and the storage window's size
+        # as it was
+        new_session(rig, {"assistant": list(give), "storage": [900, 640]})
+        assert rig.probe(size) == [0, 0] and rig.probe(storage) == [900, 640], (rig.probe(size), rig.probe(storage))
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        sway_size(rig, phone, "in the next session")
+        shut_window(rig)
+        rig.probe("Windows.forget('storage')")
+        rig.wait_for(lambda: file_("storage") is None, 5, what="the storage window's size gone")
+
+
+@on_rig(size=(1440, 900))
+def check_window_first_size_fits_a_short_screen(short):
+    """On a screen too short for a phone's height the first size is held
+    to what the bar and the frame leave, in a phone's shape."""
+    with scene(short):
+        room = short.usable_area()[2:]
+        assert room[1] < PHONE[1], room
+        want = phone_size(short)
+        assert want[1] == room[1] and abs(want[0] / want[1] - PHONE[0] / PHONE[1]) < 0.005, (want, room)
+        short.ipc("assistant-window", "open")
+        short.wait_probe("Assistant.windowOpen", True)
+        sway_size(short, want, "held to the screen")
+        shut_window(short)
+        assert short.probe("[%s.openW, %s.openH]" % (KEEPER, KEEPER)) == [0, 0]
 
 
 @on_rig(lua=False)

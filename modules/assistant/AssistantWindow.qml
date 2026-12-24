@@ -19,10 +19,14 @@ AppWindow {
     id: win
 
     app: "assistant"
-    // with no size of yours kept, a column: most of the screen's height,
-    // under half its width
-    firstWidth: Math.round((screen?.width ?? Tokens.t(1600)) * 0.44)
-    firstHeight: Math.round((screen?.height ?? Tokens.t(1000)) * 0.8)
+    // With no size of yours kept, a phone's: an iPhone 16 Pro Max's
+    // screen, 440 x 956 points, held to what the bar and the frame leave
+    // of a shorter screen in that shape. It is the size the window first
+    // floats at in a login session (its entry says `sessionSize`).
+    readonly property size phone: fitted(Tokens.s(440), Tokens.s(956))
+
+    firstWidth: phone.width
+    firstHeight: phone.height
     minimumSize: Qt.size(Tokens.s(360), Tokens.s(340))
 
     // up: the keys go to the box to type in

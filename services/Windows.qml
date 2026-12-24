@@ -82,14 +82,32 @@ Singleton {
     property bool begun: false
     // a size was taken (seed) before the file of sizes was read
     property bool seeded: false
+    // This shell is the first of the login session (known from begin()).
+    // Each shell leaves its Hyprland's instance in a file in
+    // $XDG_RUNTIME_DIR, which goes when the session does (it is made anew
+    // as you log in; a new Hyprland is a new session too), so a restart
+    // of the shell within a session finds it and is no new session.
+    property bool newSession: false
+    readonly property string sessionId: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
     // once, from shell.qml: the sizes you gave, then the windows left open
-    // (the file was read as this was made: services/StateFile.qml)
+    // (the file was read as this was made: services/StateFile.qml). An
+    // app whose size is for the session only (ShellApp.sessionSize) takes
+    // none in a new session: its window opens at its own first size.
     function begin(): void {
         if (begun)
             return;
         take(sizeFile.value, false);
+        newSession = sessionFile.text().trim() !== sessionId;
+        sessionFile.setText(sessionId + "\n");
         begun = true;
-        if (seeded)
+        let dropped = false;
+        for (const k of keepers.instances) {
+            if (newSession && k.app.sessionSize && k.openW > 0) {
+                k.openW = k.openH = 0;
+                dropped = true;
+            }
+        }
+        if (seeded || dropped)
             saveSizes();
         for (const k of keepers.instances)
             k.resume();
@@ -147,10 +165,13 @@ Singleton {
         onTriggered: root.saveSizes()
     }
     // A size for an app with none kept: the assistant's, which was kept
-    // with its conversations once.
+    // with its conversations once (and is from a session before: not
+    // taken in a new one by an app whose size is for the session).
     function seed(key: string, w: real, h: real): void {
         const k = keeper(key);
         if (!k || !k.app.keepsSize || k.up || k.openW > 0 || !(w > 0 && h > 0))
+            return;
+        if (k.app.sessionSize && newSession)
             return;
         k.openW = w;
         k.openH = h;
@@ -164,6 +185,13 @@ Singleton {
             if ((key === "" || k.app.key === key) && !k.up)
                 k.openW = k.openH = 0;
         saveSizes();
+    }
+    FileView {
+        id: sessionFile
+
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-windows-session"
+        blockLoading: true
+        printErrors: false
     }
     StateFile {
         id: sizeFile

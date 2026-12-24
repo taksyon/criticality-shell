@@ -84,6 +84,9 @@ Singleton {
             flag: "windowOpen"
             isOpen: Assistant.windowOpen && Config.assistant.enabled
             opens: () => Assistant.summonWindow(false, Assistant.wanted)
+            // (a phone's size the first time in a session, then the size
+            // you gave it)
+            sessionSize: true
             // (left open when the shell restarts, it is put up again
             // where it was, on its tab)
             comesBack: true
