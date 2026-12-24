@@ -11,7 +11,6 @@ import qs.components
 // be up at once. The key in the plate's header sends the assistant here,
 // with its tab and what was typed; the one in this header sends it back.
 //   crit-shell ipc call assistant-window toggle | open | close | chat | code
-//                                        | tab <key>
 // It follows you as every window of an app does (Assistant.summonWindow
 // turns its tab first), and one left open when the shell restarts is put
 // up again where it was (its entry says `comesBack`; its keeper,

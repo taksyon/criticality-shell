@@ -21,7 +21,7 @@ import qs.config
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
 //   qs -c criticality ipc call assistant toggle      (or open, close, chat, code, tab <key>)
-//   qs -c criticality ipc call assistant-window toggle   (or open, close, chat, code, tab <key>)
+//   qs -c criticality ipc call assistant-window toggle   (or open, close, chat, code)
 //   qs -c criticality ipc call timer toggle          (or open, close, start 5m; services/Chrono.qml)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call calendar toggle       (or open, close, add)
@@ -517,7 +517,7 @@ Singleton {
     // criticality-shell ipc call assistant toggle | open | close | chat | code
     //                                       | ask <text> | askCode <text>
     //                                       | attach <file> | attachCode <file> | dictate
-    //                                       | jobs | stopJob <chat | code | name | all>
+    //                                       | jobs | stopJob <tab key (chat, code, codeb ...) | name | all>
     //                                       | tabs | newTab | tab <key>
     //                                       | askTab <key> <text> | closeTab <key>
     // crit-shell ipc call bay toggle | open | close
@@ -583,7 +583,7 @@ Singleton {
         }
         // the claudes kept running apart from the shell (assistant.detached),
         // a line each; and one of them stopped for good: "chat-<id>" as
-        // listed, "chat" or "code" for that tab's, "all"
+        // listed, a tab's key (chat, code, codeb ...) for that tab's, "all"
         function jobs(): string {
             return Assistant.jobs();
         }
@@ -625,7 +625,6 @@ Singleton {
     }
 
     // criticality-shell ipc call assistant-window toggle | open | close | chat | code
-    //                                              | tab <key>
     // The assistant in a window of its own (modules/assistant/AssistantWindow.qml):
     // asked for while it is open on another workspace, it comes to you.
     IpcHandler {
@@ -647,13 +646,6 @@ Singleton {
         }
         function code(): void {
             Assistant.summonWindow(false, "code");
-        }
-        // the window, on a tab open, by its key
-        function tab(key: string): string {
-            if (!Assistant.openTabs.includes(key))
-                return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
-            Assistant.summonWindow(false, key);
-            return "shown";
         }
     }
 

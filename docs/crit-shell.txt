@@ -151,7 +151,6 @@ COMMANDS
                                 (open on another workspace: brought to
                                 yours)
     assistant-window chat|code  the window, on that tab
-    assistant-window tab <key>  the window, on a tab open, by its key
     timer toggle|open|close     the timer and stopwatch plate, on the
                                 timer
     timer start <duration>      set it and start it: 90s, 5m, 1h30m,
