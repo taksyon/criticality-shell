@@ -279,18 +279,17 @@ Item {
                     width: parent.width
                     spacing: Tokens.s(14)
 
-                    CoreView {
+                    OverviewCore {
                         id: coreView
 
-                        // At the display's rate, as the bar's turns but for
-                        // every frame (see CoreView), and only while it is to
-                        // be seen: this page up on a dashboard that is down,
+                        // Every display frame, in a small window of its own
+                        // (see OverviewCore), and only while it is to be
+                        // seen: this page up on a dashboard that is down,
                         // the screens on and the session open. Anywhere else
-                        // its FrameAnimation stops, so nothing is redrawn for
-                        // it. Its own key: the bar's (appearance.animateCore)
-                        // can be off and this one still turn.
-                        fluid: true
-                        running: root.onScreen && Config.dashboard.spinCore && Tokens.anim.speed > 0 && !ShellState.sessionLocked && !Idle.screensOff
+                        // nothing runs for it. Its own key: the bar's
+                        // (appearance.animateCore) can be off and this one
+                        // still turn.
+                        turning: root.onScreen && Config.dashboard.spinCore && Tokens.anim.speed > 0 && !ShellState.sessionLocked && !Idle.screensOff
                         width: Tokens.s(108)
                         height: Tokens.s(108)
                         activity: Plant.activity

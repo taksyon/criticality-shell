@@ -451,6 +451,42 @@ PanelWindow {
         return false;
     }
 
+    // Something this window draws over the plate `name` lies across `r`, a
+    // rect on the screen: a plate over it in the stack (out or on its way
+    // in), one of its own trays, or what lies over every plate (the service
+    // bay's rail, the toasts, the notification popups, the bar while it is
+    // carried). A small window laid over this one (components/
+    // AmbientWindow.qml) would hide what lies there, so what such a window
+    // shows over a plate (the dashboard's core) goes back into this window
+    // while this holds. For a binding: it reads each box's size and where
+    // it and the items it lies in are, so the binding looks again as any
+    // of them moves, grows or goes (mapToItem alone follows nothing).
+    function coveredAt(name: string, r: rect): bool {
+        if (barLanding.visible || barGhost.visible || barDropping)
+            return true;
+        const mine = plateItems[name];
+        const boxes = (trays[name] ?? []).concat([toastStack.hitbox, notifPopups.hitbox]);
+        for (const k in plateItems) {
+            const q = plateItems[k];
+            // (a tie in z is drawn in the order they are declared: counted
+            // as over, which only costs the core its window a while)
+            if (q && q !== mine && q.z >= mine.z)
+                boxes.push(q.hitbox, ...(trays[k] ?? []));
+        }
+        for (const b of boxes) {
+            if (!b?.visible || b.width <= 0 || b.height <= 0)
+                continue;
+            for (let i = b; i; i = i.parent) {
+                i.x;
+                i.y;
+            }
+            const s = b.mapToItem(null, 0, 0, b.width, b.height);
+            if (s.x < r.x + r.width && r.x < s.x + s.width && s.y < r.y + r.height && r.y < s.y + s.height)
+                return true;
+        }
+        return false;
+    }
+
     // A panel's own shortcut, slot, bay key or IPC, while it is out: asked
     // to open, it comes up on top; toggled while another lies over it, it
     // comes up on top rather than going away (toggled again, it goes).

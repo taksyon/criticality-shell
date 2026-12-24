@@ -4,26 +4,36 @@ it is on screen and is held still, its animation stopped, while it is
 not: before the dashboard first comes down, on another page, once the
 dashboard goes back up and with the screens off.
 
+It turns in a small window of its own laid over its place
+(modules/dashboard/OverviewCore.qml, an AmbientWindow), so its turning
+redraws those few pixels and not the screen-sized frame window. The
+copy in the frame is held still and shows only while the window does
+not carry it: as the plate moves, on the other pages, and while a plate
+lies over it. Each hands the other its angle as they change over.
+
 It turns there with appearance.animateCore off (the bar's core still),
 as the rig has it: dashboard.spinCore is its own key."""
 
 import time
 
+from rig import on_rig
+
 # a rig of its own, so the first check meets a dashboard never opened
 RIG = {"group": "dashboard", "config": {"appearance": {"animateCore": False}}}
 
-# the CoreView under the dashboard plate holding the FrameAnimation named
-# "coreSpin" (components/CoreView.qml): whether it runs, the dial's angle
-# and how far the plate is out (its reveal, 0 stowed to 1 down), read in
-# one go. Walked by hand, as the probe's find skips what is hidden.
+# The core under the dashboard plate (the item named "dashCore") in one
+# go: the copy in the frame (`still`) and the one in its window (`live`,
+# null while there is no window), each with whether its FrameAnimation
+# ("coreSpin", components/CoreView.qml) runs, whether it shows, its
+# angles and its clock; the window; the core's place on the screen
+# (`slot`) and how far the plate is out (its reveal, 0 stowed to 1 down).
+# Walked by hand, as the probe's find skips what is hidden.
 CORE = """(function () {
     function walk(o) {
         if (!o)
             return null;
-        const d = o.data || [];
-        for (let i = 0; i < d.length; i++)
-            if (d[i] && d[i].objectName === "coreSpin")
-                return {running: d[i].running, angle: o.dialAngle, reveal: plate.reveal};
+        if (o.objectName === "dashCore")
+            return o;
         const kids = o.children || [];
         for (let i = 0; i < kids.length; i++) {
             const f = walk(kids[i]);
@@ -32,40 +42,103 @@ CORE = """(function () {
         }
         return null;
     }
+    function copy(v) {
+        if (!v)
+            return null;
+        const d = v.data || [];
+        let spin = null;
+        for (let i = 0; i < d.length; i++)
+            if (d[i] && d[i].objectName === "coreSpin")
+                spin = d[i].running;
+        return {running: spin, visible: v.visible, angle: v.dialAngle, band: v.bandAngle, clock: v.clock};
+    }
     const plate = root.panel("dashboard", "");
-    return walk(plate);
+    const c = walk(plate);
+    if (!c)
+        return null;
+    const s = c.mapToItem(null, 0, 0, c.width, c.height);
+    const w = c.pane;
+    const out = {
+        reveal: plate.reveal,
+        afloat: c.afloat,
+        covered: c.covered,
+        slot: [s.x, s.y, s.width, s.height],
+        still: copy(c.stillCore),
+        live: copy(c.liveCore),
+        window: null
+    };
+    if (w) {
+        out.window = {visible: w.visible, shown: w.backingWindowVisible, rect: [w.margins.left, w.margins.top, w.implicitWidth, w.implicitHeight]};
+        out.live.at = [w.margins.left + c.liveCore.x, w.margins.top + c.liveCore.y, c.liveCore.width, c.liveCore.height];
+    }
+    return out;
 })()"""
+
+# the dashCore item itself, for the checks that hold its window's copy
+FIND = CORE.split("const s = c.mapToItem")[0] + "return c;\n})()"
 
 
 def _core(rig):
     core = rig.probe(CORE)
-    assert core is not None, "no coreSpin animation under the dashboard"
+    assert core is not None, "no core under the dashboard"
     return core
 
 
+def _one_shown(c, what):
+    """Never two cores on the screen, nor none while the plate is out: the
+    frame's copy shows exactly while the window's does not. (Stowed, the
+    plate hides the frame's copy, and the window shows none.)"""
+    live = bool(c["live"] and c["live"]["visible"] and c["window"]["shown"])
+    if c["reveal"] <= 0:
+        assert not live, ("the window's core shown with the dashboard stowed " + what, c)
+        return
+    assert c["still"]["visible"] != live, ("two cores or none " + what, c)
+
+
+def _nothing_runs(c):
+    return c["still"]["running"] is False and (c["live"] is None or c["live"]["running"] is False)
+
+
 def _still(rig, what):
-    """Its animation stopped, and the dial where it was a while later."""
-    rig.wait_for(lambda: _core(rig)["running"] is False, 5, what="the core stopped " + what)
-    a = _core(rig)["angle"]
+    """No copy runs or shows in a window, and the dial is where it was a
+    while later."""
+    rig.wait_for(lambda: _nothing_runs(_core(rig)) and not _core(rig)["afloat"], 5, what="the core stopped " + what)
+    a = _core(rig)
     time.sleep(0.6)
     b = _core(rig)
-    assert b["running"] is False, (what, b)
-    assert b["angle"] == a, ("the core turned " + what, a, b["angle"])
+    _one_shown(b, what)
+    assert _nothing_runs(b) and (b["still"]["visible"] or b["reveal"] <= 0), (what, b)
+    assert b["still"]["angle"] == a["still"]["angle"], ("the core turned " + what, a, b)
+    if a["live"] and b["live"]:
+        assert b["live"]["angle"] == a["live"]["angle"], ("the window's core turned " + what, a, b)
 
 
 def _turning(rig, what):
-    rig.wait_for(lambda: _core(rig)["running"] is True, 5, what="the core running " + what)
-    a = _core(rig)["angle"]
+    """It turns in its window, and the frame's copy is hidden and still."""
+    rig.wait_for(lambda: _core(rig)["afloat"] is True and _core(rig)["live"]["running"] is True, 5, what="the core turning in its window " + what)
+    a = _core(rig)
     time.sleep(0.6)
     b = _core(rig)
-    assert b["running"] is True, (what, b)
-    assert b["angle"] != a, ("the core did not turn " + what, a)
+    assert b["afloat"] is True and b["live"]["running"] is True, (what, b)
+    assert b["window"]["visible"] and b["window"]["shown"], ("its window not up " + what, b)
+    assert b["still"]["running"] is False and b["still"]["visible"] is False, ("the frame's copy " + what, b)
+    assert b["still"]["angle"] == a["still"]["angle"], ("the frame's copy turned " + what, a, b)
+    assert b["live"]["angle"] != a["live"]["angle"], ("the core did not turn " + what, a)
+    _one_shown(b, what)
+    return b
+
+
+def _close(rig):
+    rig.probe('root.panel("dashboard", "").setLocked(false)')
+    rig.ipc("dashboard", "close")
 
 
 def check_core_still_before_opening(rig):
-    """Before the dashboard has ever come down its core does not run."""
+    """Before the dashboard has ever come down its core does not run, and
+    it has no window."""
     assert rig.probe("ShellState.dashboardOpen") is False
     _still(rig, "before the dashboard first opens")
+    assert _core(rig)["window"] is None, _core(rig)
 
 
 def check_core_turns_only_on_screen(rig):
@@ -82,10 +155,11 @@ def check_core_turns_only_on_screen(rig):
         rig.ipc("dashboard", "open", "dashboard")
         rig.wait_probe("ShellState.dashboardTab", 0, 5)
         _turning(rig, "back on the first page")
-        # stopped as soon as it starts back up, not only once it is
-        # stowed: every sample taken while the plate is still partly out
-        # has the core stopped. The lift is slowed (animationSpeed 4, about
-        # 1.3 s) so there is time to take several.
+        # stopped and back in the frame as soon as it starts back up, not
+        # only once it is stowed: every sample taken while the plate is
+        # still partly out has the core stopped and not in its window. The
+        # lift is slowed (animationSpeed 4, about 1.3 s) so there is time
+        # to take several.
         rig.write_config({"appearance": {"animationSpeed": 4}})
         rig.wait_probe("Tokens.anim.speed", 4, 5)
         rig.ipc("dashboard", "close")
@@ -96,14 +170,18 @@ def check_core_turns_only_on_screen(rig):
             if c["reveal"] <= 0:
                 break
             lifting.append(c)
-            assert c["running"] is False, ("the core still running as the dashboard lifts", c)
+            assert _nothing_runs(c), ("the core still running as the dashboard lifts", c)
+            assert c["afloat"] is False and c["still"]["visible"], ("the core in its window as the dashboard lifts", c)
+            _one_shown(c, "as the dashboard lifts")
         assert len(lifting) >= 2, ("too few samples during the lift", lifting)
         assert lifting[0]["reveal"] > 0.5, ("first sample too late in the lift", lifting[0])
         rig.wait_plate("dashboard", False, 5)
         rig.wait_probe("ShellState.dashboardOpen", False, 5)
         _still(rig, "with the dashboard stowed")
+        # and its window goes a while after
+        rig.wait_for(lambda: _core(rig)["window"] is None, 5, what="the core's window to go")
     finally:
-        rig.ipc("dashboard", "close")
+        _close(rig)
         rig.write_config({"appearance": {"animationSpeed": 1}})
         rig.wait_probe("Tokens.anim.speed", 1, 5)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
@@ -122,7 +200,7 @@ def check_core_still_with_screens_off(rig):
         _turning(rig, "with the screens on again")
     finally:
         rig.probe("Idle.screensOff = false")
-        rig.ipc("dashboard", "close")
+        _close(rig)
 
 
 def check_core_still_when_turned_off(rig):
@@ -133,7 +211,186 @@ def check_core_still_when_turned_off(rig):
         rig.ipc("dashboard", "open", "dashboard")
         rig.wait_plate("dashboard", True, 5)
         _still(rig, "with dashboard.spinCore off")
+        # (the last check's window goes a while after it stopped)
+        rig.wait_for(lambda: _core(rig)["window"] is None, 5, what="no window for the core")
     finally:
-        rig.ipc("dashboard", "close")
+        _close(rig)
         rig.write_config({"dashboard": {"spinCore": True}})
         rig.wait_probe("Config.dashboard.spinCore", True, 5)
+
+
+def _in_place(c, what):
+    """The window's copy lies exactly on the frame's: the same corner
+    within a pixel, the same size, and the window round it."""
+    sx, sy, sw, sh = c["slot"]
+    lx, ly, lw, lh = c["live"]["at"]
+    assert abs(lx - sx) <= 1 and abs(ly - sy) <= 1, ("the window's core is not on its place " + what, c)
+    assert (lw, lh) == (sw, sh), ("the window's core is another size " + what, c)
+    wx, wy, ww, wh = c["window"]["rect"]
+    assert wx <= sx and wy <= sy and wx + ww >= sx + sw and wy + wh >= sy + sh, ("the window does not hold the core " + what, c)
+    # (and no larger than the core with its glow)
+    assert ww <= sw * 1.6 + 24 and wh <= sh * 1.6 + 24, ("the window is larger than the core's glow " + what, c)
+
+
+def _swap_picture(rig, tolerance):
+    """The core in the frame and in its window at the same angle look the
+    same: a picture of each, held still. Returns how many pixels differ."""
+    c = _core(rig)
+    sx, sy, sw, sh = c["slot"]
+    m = 10
+    region = (sx - m, sy - m, sw + 2 * m, sh + 2 * m)
+    # in the frame, held still: the screens "off" (the rig's screen stays
+    # on), the window's copy hands its state back and hides
+    rig.probe("Idle.screensOff = true")
+    rig.wait_for(lambda: _core(rig)["afloat"] is False, 5, what="the core back in the frame")
+    time.sleep(0.4)
+    framed = rig.image(region)
+    rig.probe("Idle.screensOff = false")
+    rig.wait_for(lambda: _core(rig)["afloat"] is True, 5, what="the core back in its window")
+    # held still in its window at the frame's copy's state
+    rig.probe("(function () { const c = %s; c.liveCore.running = false; c.liveCore.adopt(c.stillCore); return true; })()" % FIND)
+    try:
+        time.sleep(0.4)
+        windowed = rig.image(region)
+        assert _core(rig)["still"]["visible"] is False
+    finally:
+        rig.probe("(function () { const c = %s; c.liveCore.running = Qt.binding(function () { return c.afloat; }); return true; })()" % FIND)
+    print("  exactly the same but %d px" % framed.diff(windowed, 0))
+    return framed.diff(windowed, tolerance), framed.width * framed.height
+
+
+def _window_matches(rig, scale):
+    mark = rig.mark()
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_plate("dashboard", True, 5)
+        c = _turning(rig, "at scale %s" % scale)
+        _in_place(c, "at scale %s" % scale)
+        n, of = _swap_picture(rig, 8)
+        print("scale %s: %d of %d px differ by more than 8 between the two copies" % (scale, n, of))
+        assert n <= of // 400, ("the core looks different in its window", n, of)
+        # a change of layout moves and resizes the core: the window is
+        # made again round its new place
+        rig.write_config({"appearance": {"fontScale": 0.8}})
+        rig.wait_probe("Tokens.ui < 1", True, 5)
+        rig.wait_for(lambda: _core(rig)["slot"][2] != c["slot"][2], 5, what="the core resized")
+        d = _turning(rig, "after a change of scale")
+        assert d["slot"][:2] != c["slot"][:2], ("the core did not move", c, d)
+        _in_place(d, "after a change of scale")
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.probe("Idle.screensOff = false")
+        _close(rig)
+        rig.wait_probe("Tokens.ui", 1, 5)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_core_in_its_own_window(rig):
+    """Down on its first page the turning core is in a window of its own
+    laid exactly over its place, and looks as the frame's copy does; the
+    frame's copy is hidden and stopped."""
+    _window_matches(rig, 1)
+
+
+@on_rig(scale=1.6)
+def check_core_in_its_own_window_scaled(rig):
+    """The same at a fractional scale (1.6)."""
+    _window_matches(rig, 1.6)
+
+
+def check_core_angle_carried_over(rig):
+    """Each copy takes up the angle where the other left it: into the
+    window as the plate comes to rest, and back as it is covered or the
+    screens go off."""
+    try:
+        rig.write_config({"appearance": {"animationSpeed": 2}})
+        rig.wait_probe("Tokens.anim.speed", 2, 5)
+        rig.ipc("dashboard", "open", "dashboard")
+        # coming down, the frame's copy holds still; sampled until it is
+        # in its window: the window's copy starts at the angle the frame's
+        # had, and has turned since no more than its clock allows (6 to 12
+        # degrees a second for the dial)
+        before = None
+        end = time.monotonic() + 6
+        while time.monotonic() < end:
+            c = _core(rig)
+            _one_shown(c, "as the dashboard comes down")
+            if c["afloat"]:
+                break
+            assert c["still"]["running"] is False, ("the frame's copy turning as the plate comes down", c)
+            before = c["still"]
+        assert c["afloat"] and before is not None, ("never in its window, or no sample before", c)
+        live = c["live"]
+        ran = live["clock"] - before["clock"]
+        turned = (live["angle"] - before["angle"]) % 360
+        assert 0 <= ran < 1, ("the window's copy did not carry on the frame's clock", before, live)
+        assert 1.8 * ran - 0.5 <= turned <= 12 * ran + 0.5, ("the window's copy did not start where the frame's was", before, live)
+        # back: the frame's copy takes the window's angle exactly
+        rig.probe("Idle.screensOff = true")
+        rig.wait_for(lambda: _core(rig)["afloat"] is False, 5, what="the core back in the frame")
+        c = _core(rig)
+        _one_shown(c, "back in the frame")
+        assert c["still"]["angle"] == c["live"]["angle"] and c["still"]["band"] == c["live"]["band"], ("the frame's copy did not take the window's angle", c)
+    finally:
+        rig.probe("Idle.screensOff = false")
+        _close(rig)
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.wait_probe("Tokens.anim.speed", 1, 5)
+
+
+def check_core_back_in_frame_when_covered(rig):
+    """A plate over the dashboard that lies across the core (the tool rack,
+    over a locked dashboard) has the core back in the frame, held still,
+    so the window does not draw over the plate; once the plate goes it is
+    back in its window."""
+    mark = rig.mark()
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_plate("dashboard", True, 5)
+        rig.probe('root.panel("dashboard", "").setLocked(true)')
+        _turning(rig, "on a locked dashboard")
+        rig.ipc("tools", "open")
+        rig.wait_plate("tools", True, 5)
+        # the rack lies across the core's window (else this proves nothing)
+        cross = rig.probe("(function () { const c = %s; const b = root.panel('tools', '').hitbox; const r = b.mapToItem(null, 0, 0, b.width, b.height); const w = c.frameRect; return r.x < w.x + w.width && w.x < r.x + r.width && r.y < w.y + w.height && w.y < r.y + r.height; })()" % FIND)
+        assert cross, "the tool rack does not lie across the core here"
+        c = rig.wait_for(lambda: (lambda c: c if c["covered"] else None)(_core(rig)), 5, what="the core seen as covered")
+        _still(rig, "under the tool rack")
+        c = _core(rig)
+        assert c["covered"] is True and c["afloat"] is False, c
+        rig.ipc("tools", "close")
+        rig.wait_plate("tools", False, 5)
+        _turning(rig, "with the tool rack gone")
+    finally:
+        rig.ipc("tools", "close")
+        _close(rig)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_core_window_goes_on_lock_and_fullscreen(rig):
+    """The session locked takes the core out of its window (the lock
+    screen lies over the frame's layer anyway); a window going fullscreen
+    puts the dashboard away, and the core's window with it."""
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_plate("dashboard", True, 5)
+        _turning(rig, "before the lock")
+        rig.probe("ShellState.sessionLocked = true")
+        _still(rig, "with the session locked")
+        rig.probe("ShellState.sessionLocked = false")
+        _turning(rig, "unlocked again")
+        # (the fake Hyprland's workspace 2 has windows to make fullscreen)
+        rig.ctl("workspace", 2)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id ?? null", 2)
+        rig.ctl("fullscreen", 1)
+        rig.wait_probe('root.frame("").fullscreen', True, 5)
+        rig.wait_plate("dashboard", False, 5)
+        _still(rig, "with a window fullscreen")
+        rig.wait_for(lambda: _core(rig)["window"] is None, 5, what="the core's window to go")
+    finally:
+        rig.probe("ShellState.sessionLocked = false")
+        rig.ctl("fullscreen", 0)
+        rig.wait_probe('root.frame("").fullscreen', False, 5)
+        rig.ctl("workspace", 1)
+        rig.wait_probe("Hyprland.focusedWorkspace?.id ?? null", 1)
+        _close(rig)

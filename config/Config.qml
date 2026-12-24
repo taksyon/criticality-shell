@@ -871,8 +871,11 @@ Singleton {
                 // `appearance.animateCore` says. It turns only while that
                 // page is on screen: it stops as the dashboard goes back
                 // up, on the other pages, with the screens off and while
-                // the session is locked. `false` holds it still, and so
-                // does `appearance.animationSpeed` `0`.
+                // the session is locked. It turns in a small window of its
+                // own laid over the page, so only those few pixels are
+                // redrawn, and holds still while the plate or the pages
+                // move and while another panel lies over it. `false` holds
+                // it still, and so does `appearance.animationSpeed` `0`.
                 property bool spinCore: true
 
                 property JsonObject weather: JsonObject {

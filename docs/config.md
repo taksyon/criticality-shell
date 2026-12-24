@@ -352,7 +352,7 @@ weather pages.
 | `enabled` | `true` | `false` removes the dashboard. |
 | `showOnHover` | `true` | Lower it when the pointer touches the top edge of the screen (under a top bar, the top edge in the bar's pocket). With `false`, open it with a keybind (`crit-shell ipc call dashboard toggle`). |
 | `swipeDistance` | `45` | How far a two-finger sideways swipe on the touchpad has to go to turn the page, in px of scrolling. Smaller turns pages sooner. |
-| `spinCore` | `true` | Turns the core on the first page as the bar's turns, faster as the load rises, whatever `appearance.animateCore` says. It turns only while that page is on screen: it stops as the dashboard goes back up, on the other pages, with the screens off and while the session is locked. `false` holds it still, and so does `appearance.animationSpeed` `0`. |
+| `spinCore` | `true` | Turns the core on the first page as the bar's turns, faster as the load rises, whatever `appearance.animateCore` says. It turns only while that page is on screen: it stops as the dashboard goes back up, on the other pages, with the screens off and while the session is locked. It turns in a small window of its own laid over the page, so only those few pixels are redrawn, and holds still while the plate or the pages move and while another panel lies over it. `false` holds it still, and so does `appearance.animationSpeed` `0`. |
 
 <!-- /keys -->
 
