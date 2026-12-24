@@ -189,7 +189,7 @@ Item {
         isOpen = true;
         Stacking.raise("launcher");
         engage();
-        strike.restart();
+        tear.restart();
     }
 
     function engage(): void {
@@ -842,7 +842,10 @@ Item {
         kick: kick
         axis: "y"
         outward: -1
-        onLanded: lock.hit()
+        onLanded: {
+            lock.hit();
+            tear.hit();
+        }
         onReleased: lock.release()
     }
 
@@ -1145,12 +1148,6 @@ Item {
                 y: root.gap
                 width: Tokens.s(Math.max(420, Config.launcher.width))
                 height: header.height + field.height + listBox.height + footer.height + Tokens.s(10) * 3
-
-                PowerOn {
-                    id: strike
-
-                    target: console_
-                }
 
                 // LAUNCH CONTROL ......................... 142 PROGRAMS
                 Item {
@@ -1618,6 +1615,16 @@ Item {
                 }
             }
 
+            // The console coming on: its picture tears for a few frames as
+            // it is run out, and once more as it locks. Nothing fades or
+            // dims here (no PowerOn, and the lock has no `fade`): a tear
+            // says the same and takes nothing away from what is read.
+            Tear {
+                id: tear
+
+                target: console_
+            }
+
             RailLock {
                 id: lock
 
@@ -1626,7 +1633,6 @@ Item {
                 height: drawer.height
                 plate: slab
                 tone: Colours.accent
-                fade: drawer
             }
         }
     }

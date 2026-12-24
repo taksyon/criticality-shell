@@ -3912,7 +3912,10 @@ the gauge without the panel or its sound.
 
 **Launch control** is run up out of the bottom of the frame on a rail, as
 the dashboard is run down (and the emoji picker the same way): a command line over
-the installed applications (desktop entries). Type to search: every word
+the installed applications (desktop entries). As it comes out its picture
+tears for a few frames (a band or two of it drawn a few pixels to one
+side, a thin line of colour along the cut) and once more as it locks;
+nothing on it fades or dims. Type to search: every word
 has to match, a match at the start of the name or of a word in it ranks
 first, and the apps you launch most come first among equals. With nothing
 typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter

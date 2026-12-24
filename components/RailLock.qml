@@ -13,7 +13,8 @@ import qs.services
 // plate's cut corners and its notch and lights nothing beside them. It takes no
 // input: put it last beside the plate, over the plate's body, `plate`
 // being that plate (a MachinedPlate along the top or the bottom of the
-// frame, under the same parent) and `fade` what dims (the whole drawer).
+// frame, under the same parent) and `fade` what dims (the whole drawer;
+// with none given nothing dims).
 Item {
     id: root
 

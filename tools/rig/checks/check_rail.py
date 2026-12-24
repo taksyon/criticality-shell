@@ -2,7 +2,9 @@
 """The dashboard and launch control run out on a rail and lock: the
 leading edge flashes as a whole stroke puts the plate home (RailLock),
 the plate never goes past its stop, and a plate put away at once, even
-in the first moments of the flash, is left neither dimmed nor lit."""
+in the first moments of the flash, is left neither dimmed nor lit. The
+lock's light keeps to the plate's outline. Launch control comes on with
+a tear (components/Tear.qml), and nothing of it fades."""
 
 import time
 
@@ -55,7 +57,7 @@ def check_put_away_at_the_lock_leaves_nothing(rig):
             time.sleep(wait)
             rig.ipc(*back)
             rig.settle(1.2)
-            s = _probe(rig, panel, "return {lit: l.lit, band: l.band, dim: l.dim, op: l.fade.opacity};")
+            s = _probe(rig, panel, "return {lit: l.lit, band: l.band, dim: l.dim, op: l.fade ? l.fade.opacity : 1};")
             assert s == {"lit": 0, "band": 0, "dim": 0, "op": 1}, (panel, wait, s)
 
 
@@ -91,4 +93,52 @@ def check_lock_light_keeps_to_the_plate(rig):
             _probe(rig, panel, "l.clear(); return true;")
             rig.ipc(*back)
             rig.wait_probe(LOCK % (panel, "return p.reveal === 0;"), True, 3)
+
+
+# launch control's Tear, and what it tears
+TEAR = """(function(){
+ function walk(o){ if(!o) return null;
+  if(o.bands!==undefined && o.lines!==undefined && o.hit) return o;
+  const k=o.children||[]; for(let i=0;i<k.length;i++){const f=walk(k[i]); if(f) return f;}
+  return null;}
+ const p=root.panel("launcher",""); const t=walk(p); %s })()"""
+
+
+def check_launcher_tears_and_never_fades(rig):
+    """Launch control comes on with its picture torn for a few frames and
+    whole after: bands that cover the console from top to bottom, one or
+    two of them a few px aside. Its console and its plate are never less
+    than fully there, on the way out or at the lock."""
+    seen, least = [], 1.0
+    # (the lock's dimming is 34 ms long, too short to be sure of catching:
+    # that it has nothing to dim is read off the lock itself)
+    assert _probe(rig, "launcher", "return l.fade === null;") is True, "launch control's lock dims something"
+    rig.ipc("launcher", "open")
+    try:
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 1.2:
+            s = rig.probe(TEAR % "return {active: t.active, bands: t.bands, h: t.target.height, shove: t.shove,"
+                          " op: Math.min(t.target.opacity, t.target.parent.opacity), reveal: p.reveal};")
+            least = min(least, s["op"])
+            if s["active"]:
+                seen.append(s)
+        assert seen, "no tear as it came on"
+        assert least == 1, "it faded: %s" % least
+        for s in seen:
+            bands = s["bands"]
+            torn = [b for b in bands if b["dx"] != 0]
+            assert 1 <= len(torn) <= 2, bands
+            assert all(0 < abs(b["dx"]) <= s["shove"] + 1 for b in torn), (bands, s["shove"])
+            # top to bottom, with no gap and no overlap
+            at = 0
+            for b in bands:
+                assert abs(b["y"] - at) < 0.01 and b["h"] > 0, bands
+                at = b["y"] + b["h"]
+            assert abs(at - s["h"]) < 0.01, (bands, s["h"])
+        # and it holds clean
+        rig.wait_probe(TEAR % "return p.reveal === 1 && !t.active && t.bands.length === 0 && t.lines.length === 0;", True, 3)
+        assert rig.probe(TEAR % "return Math.min(t.target.opacity, t.target.parent.opacity);") == 1
+    finally:
+        rig.ipc("launcher", "close")
+        rig.wait_probe(LOCK % ("launcher", "return p.reveal === 0;"), True, 3)
 
