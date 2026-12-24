@@ -9,8 +9,11 @@ turn on another tab outliving the shell (TERM and KILL), with no row
 twice; a tab closed only when it is idle, its conversation then in the
 history the code tabs share, and still closed after a restart; an old
 state file of two tabs; Ctrl+Tab and Ctrl+Shift+Tab through the tabs;
-and pictures of the tab row at text size 1.0 and 1.35 (kept with
-RIG_KEEP_SHOTS=1, in the results directory).
+a tab closed leaving nothing (no file pasted on it, no words typed on
+it), two closing at once; the code key's caret lit for another code tab
+and clear of the key's name on a narrow plate; and pictures of the tab
+row at text size 1.0 and 1.35 (kept with RIG_KEEP_SHOTS=1, in the
+results directory).
 """
 
 import contextlib
@@ -49,11 +52,28 @@ LEGEND = """(function(p) {
     const legend = key ? find(key, i => i.truncated !== undefined && i.text === key.text && i.visible) : null;
     return key && legend ? [key.text, legend.truncated] : null;
 })(%s)"""
-# every tab idle and empty, the pool shut, no history
+# the code key's legend and caret: the legend's right end and the caret's
+# left, in the key; and what the caret is lit for
+CARET = """(function(p) {
+    const find = (i, test) => {
+        if (!i) return null;
+        if (test(i)) return i;
+        for (const k of (i.children || [])) { const f = find(k, test); if (f) return f; }
+        return null;
+    };
+    const key = find(p, i => i.objectName === "codeKey");
+    const legend = find(key, i => i.truncated !== undefined && i.text === key.text && i.visible);
+    const caret = find(key, i => i.objectName === "codeCaret");
+    return {text: key.text, truncated: legend.truncated, legendEnd: legend.mapToItem(key, legend.width, 0).x,
+        caretAt: caret.mapToItem(key, 0, 0).x, keyWidth: key.width, want: key.othersWant,
+        lit: Qt.colorEqual(caret.color, Colours.peach), plain: Qt.colorEqual(caret.color, Colours.label)};
+})(%s)"""
+# every tab idle and empty, the pool shut, no history (and so on a shell
+# of two tabs too, so a check there fails on its own assertions)
 CLEAR = """(function() {
-    for (const c of Assistant.channels)
+    for (const c of (Assistant.channels ?? [Assistant.chat, Assistant.code]))
         c.clear();
-    for (const k of Assistant.pool)
+    for (const k of (Assistant.pool ?? []))
         if (k !== "code")
             Assistant.closeTab(k);
     Assistant.chat.archive = [];
@@ -215,7 +235,7 @@ def check_new_tab_is_the_first_free_one(rig):
         assert rig.ipc("assistant", "tab", "coded") == "shown"
         wait_pane(rig, "coded")
         assert rig.ipc("assistant", "tab", "nope").startswith("no such tab")
-        assert rig.ipc("assistant-window", "tab", "codee") == "shown"
+        rig.probe('Assistant.summonWindow(false, "codee")')
         rig.wait_probe("[Assistant.windowOpen, Assistant.windowTab]", [True, "codee"])
         rig.ipc("assistant-window", "close")
         rig.wait_probe("Assistant.windowOpen", False)
@@ -399,6 +419,87 @@ def check_closing_a_busy_tab_asks_first(rig):
         rig.probe(PANE + ".dropTab('codeb')")
         rig.wait_probe("Assistant.openTabs", ["chat", "code"], 5)
         assert pane(rig)["confirming"] == ""
+
+
+def check_a_closed_tab_leaves_nothing(rig):
+    """Two tabs told to close once they stop, stopping in the same pass,
+    both close; a picture pasted on a tab goes with it; what was typed on
+    it is not there when its key is opened again."""
+    with scene(rig):
+        assert rig.probe("[Assistant.openTab(), Assistant.openTab()]") == ["codeb", "codec"]
+        # (held up by a message waiting, then let go both at once)
+        rig.probe("""(function() {
+            for (const k of ["codeb", "codec"]) {
+                const c = Assistant.channel(k);
+                c.queue = [{id: "q", shown: "x", said: "x", line: ""}];
+                c.closing = true;
+            }
+        })()""")
+        assert rig.probe("Assistant.openTabs") == ["chat", "code", "codeb", "codec"]
+        rig.probe("""(function() {
+            for (const k of ["codeb", "codec"])
+                Assistant.channel(k).queue = [];
+        })()""")
+        rig.wait_probe("Assistant.openTabs", ["chat", "code"], 5)
+        assert rig.probe("[%s.closing, %s.closing]" % (ch("codeb"), ch("codec"))) == [False, False]
+        # a pasted picture's file, gone with its tab
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        pasted = os.path.join(rig.run_dir, "pasted-on-codeb.png")
+        with open(pasted, "wb") as f:
+            f.write(b"not really a png")
+        rig.probe("%s.attachments = [{name: 'pasted.png', path: %s, kind: 'image', media: 'image/png', data: 'AA==', temp: true}]"
+                  % (ch("codeb"), json.dumps(pasted)))
+        # and words typed on it, on the plate
+        rig.ipc("assistant", "tab", "codeb")
+        wait_pane(rig, "codeb")
+        rig.settle(0.6)
+        keyboard_to_plate(rig)
+        rig.type("half typed words")
+        rig.wait_for(lambda: rig.probe(PANE + ".draft()") == "half typed words", 10, what="the words typed on codeb")
+        assert rig.ipc("assistant", "closeTab", "codeb") == "closed"
+        wait_pane(rig, "code")
+        rig.wait_for(lambda: not os.path.exists(pasted), 5, what="the pasted file gone with its tab")
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert rig.probe(ch("codeb") + ".attachments.length") == 0
+        rig.ipc("assistant", "tab", "codeb")
+        wait_pane(rig, "codeb")
+        assert rig.probe(PANE + ".draft()") == ""
+        assert "codeb" not in rig.probe(PANE + ".drafts")
+
+
+def check_code_key_caret(rig):
+    """On a code tab, the code key's caret lights for a reply unread on
+    another code tab (its lamp is lit for the one on show); on a narrow
+    plate at a big text size the key's name stays clear of the caret."""
+    saved = rig.read_config()
+    with scene(rig):
+        try:
+            assert rig.probe("Assistant.openTab()") == "codeb"
+            rig.ipc("assistant", "tab", "code")
+            wait_pane(rig, "code")
+            rig.settle(0.4)
+            plain = rig.probe(CARET % PANE)
+            assert plain["want"] == "" and plain["plain"], plain
+            rig.probe(ch("codeb") + ".unseen = true")
+            rig.settle(0.4)
+            lit = rig.probe(CARET % PANE)
+            assert lit["want"] == "unseen" and lit["lit"], lit
+            rig.probe(ch("codeb") + ".unseen = false")
+            rig.ipc("assistant", "tab", "codeb")
+            wait_pane(rig, "codeb")
+            for width, scale in ((320, 1.0), (320, 1.35), (360, 1.0), (520, 1.35)):
+                rig.write_config({"assistant": {"width": width}, "appearance": {"fontScale": scale}})
+                rig.wait_probe("[Config.assistant.width, Config.appearance.fontScale]", [width, scale], 15)
+                rig.settle(0.8)
+                at = rig.probe(CARET % PANE)
+                assert at["text"] in ("CLAUDE CODE 2", "CODE 2") and not at["truncated"], (width, scale, at)
+                assert at["legendEnd"] <= at["caretAt"], (width, scale, at)
+                if width == 520:
+                    assert at["text"] == "CLAUDE CODE 2", at
+                keep(rig, "assistant-tabs-caret-%d-%s" % (width, scale))
+        finally:
+            rig.write_config(saved, replace=True)
+            rig.wait_probe("Config.appearance.fontScale", saved.get("appearance", {}).get("fontScale", 1), 15)
 
 
 def check_old_state_file_is_two_tabs(rig):
