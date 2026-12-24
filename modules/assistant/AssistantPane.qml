@@ -13,16 +13,21 @@ import "Highlight.js" as Highlight
 // The assistant's pane: Claude (services/Assistant.qml, through the Claude
 // Code CLI and its sign-in), as the plate out of the frame shows it
 // (AssistantPlate.qml) and the window of its own does (AssistantWindow.qml).
-// Two tabs, each a conversation of its own:
+// Tabs, each a conversation of its own:
 //
 //   CLAUDE        no tools: it can't read a file or run a command
 //   CLAUDE CODE   Claude Code, working in assistant.directory; it asks
-//                 leave here before a command or a write
+//                 leave here before a command or a write. Up to five of
+//                 them (CLAUDE CODE 2 ...), each its own claude: the second
+//                 key of the tab row is the one on show, and opens the
+//                 list of them (`sheet` "tabs"), where one is opened,
+//                 gone to or closed (dropTab: at work, it asks first)
 //
 // Enter sends, Shift+Enter starts a new line; Escape puts a list away,
 // refuses leave, clears what is typed, and after that is the host's
 // (`dismissed`: the plate goes away, the window stays). Ctrl+N starts the
-// conversation afresh, Ctrl+Tab changes tab, Ctrl+C stops a reply. While
+// conversation afresh, Ctrl+Tab goes on to the next tab and Ctrl+Shift+Tab
+// back, Ctrl+C stops a reply. While
 // leave is asked, Enter gives it and Escape refuses. With agents at work,
 // the stop key, Ctrl+C and ultracode turned off ask "are you sure?" first
 // (`confirming`): a second Ctrl+C or the bar's key is the yes, Escape the
@@ -40,7 +45,7 @@ import "Highlight.js" as Highlight
 // work has a line of its own under the status line: a rod of how far it
 // has got and about how long it has left (`workflows`).
 //
-// A reply finished on the other tab lights that tab's lamp orange until it
+// A reply finished on another tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the pane is in view on its tab
 // with no list over it (`sees`). Which tab is in view is told to the
 // service (`looking`), which leaves that tab out of its notifications; a
@@ -96,6 +101,8 @@ Item {
         Assistant.present(root, true)
     Component.onCompleted: {
         draftTab = tab;
+        if (Assistant.channel(tab).tools)
+            codeTab = tab;
         if (shown) {
             Assistant.present(root, true);
             takeOver();
@@ -120,8 +127,8 @@ Item {
         if (!h || h.to !== place || !shown)
             return;
         Assistant.handover = null;
-        if (h.tab === "chat" || h.tab === "code")
-            tab = h.tab;
+        if (Assistant.tabFor(h.tab) !== "")
+            tab = Assistant.tabFor(h.tab);
         if (h.text !== "") {
             entry.insert(entry.length, (entry.length > 0 && !/\s$/.test(entry.text) ? " " : "") + h.text);
             entry.cursorPosition = entry.length;
@@ -129,19 +136,52 @@ Item {
         view.stick = true;
     }
 
-    // "chat" or "code"
+    // a tab's key: "chat", "code", "codeb" ... (Assistant.pool)
     property string tab: "chat"
     readonly property var talk: Assistant.channel(tab)
     readonly property bool ready: Assistant.installed && Assistant.signedIn
+    // the Claude Code tab last on show here: the second key of the tab
+    // row names it, and goes to it from the chat tab
+    property string codeTab: "code"
     // a list in the conversation's place: "" | history | commands | agents
-    // | model | files
+    // | model | files | tabs
     property string sheet: ""
     onTabChanged: {
         sheet = "";
         confirming = "";
+        // (`talk` may not have followed `tab` yet)
+        if (Assistant.channel(tab).tools)
+            codeTab = tab;
         turnDraft();
         if (shown)
             Assistant.onTab(tab);
+    }
+    // A tab closed (here, on the other pane, over IPC), or found closed
+    // once the state file is read: the pane goes to the first code tab.
+    function stayOnOpenTab(): void {
+        if (!Assistant.loaded)
+            return;
+        if (!Assistant.channel(codeTab).opened)
+            codeTab = "code";
+        if (Assistant.tabFor(tab) !== tab)
+            tab = "code";
+    }
+    readonly property var openTabs: Assistant.openTabs
+    onOpenTabsChanged: Qt.callLater(stayOnOpenTab)
+    Connections {
+        target: Assistant
+
+        function onLoadedChanged(): void {
+            root.stayOnOpenTab();
+        }
+    }
+    // Ctrl+Tab and Ctrl+Shift+Tab: the next open tab, or the one before,
+    // round from the last to the first
+    function stepTab(by: int): void {
+        const open = Assistant.openTabs;
+        const at = open.indexOf(tab);
+        tab = open[((at < 0 ? 0 : at) + by + open.length) % open.length];
+        view.stick = true;
     }
     // What is typed is each tab's own: going to the other tab puts this
     // one's words by and brings back what was left there. `draftTab` is
@@ -157,6 +197,34 @@ Item {
         entry.text = drafts[tab] ?? "";
         entry.cursorPosition = entry.length;
     }
+    // the Claude Code tabs open, and the tabs list's rows: one a tab, with
+    // what it is doing, then NEW CLAUDE CODE TAB while there is room
+    readonly property var codeTabs: Assistant.channels.filter(c => c.tools && c.opened)
+    readonly property var tabRows: codeTabs.map(c => ({
+                key: c.key,
+                label: c.title,
+                detail: c.ask !== null ? "ASKS LEAVE" : c.busy ? "WORKING" : c.lingering ? "AGENTS AT WORK" : c.unseen ? "NEW MESSAGE" : "",
+                note: root.firstWords(c),
+                icon: "terminal",
+                lit: c.key === root.tab,
+                kept: c.key === "code"
+            })).concat(codeTabs.length < Assistant.pool.length ? [
+        {
+            label: "NEW CLAUDE CODE TAB",
+            icon: "add",
+            kept: true,
+            add: true
+        }
+    ] : [])
+
+    // a conversation's first message, to tell its tab by
+    function firstWords(c: var): string {
+        for (let i = 0; i < c.log.count; i++)
+            if (c.log.get(i).role === "you")
+                return c.log.get(i).body.split("\n")[0];
+        return "";
+    }
+
     // this tab's reply is on show: it is no longer new (cleared after
     // this binding has settled, not inside it)
     readonly property bool sees: root.inView && root.sheet === "" && root.talk.unseen
@@ -189,16 +257,36 @@ Item {
     }
     // now, for the agents' running times, ticking while they are shown
     property double now: Date.now()
-    // ultracode asked for on the code tab, and not refused by the CLI
-    readonly property bool ultraOn: root.tab === "code" && root.talk.ultracode && Assistant.ultracodeAvailable !== 0
+    // ultracode asked for on a code tab, and not refused by the CLI
+    readonly property bool ultraOn: root.talk.tools && root.talk.ultracode && root.talk.ultracodeAvailable !== 0
 
     // "Are you sure?" before what would cut agents at work short: "" |
-    // stop (the stop key, Ctrl+C) | ultra (ultracode turned off). Asked in
-    // the foot, over the box; gone when the agents are.
+    // stop (the stop key, Ctrl+C) | ultra (ultracode turned off) | close
+    // (a code tab at work closed: `closingTab`). Asked in the foot, over
+    // the box; gone when the agents are (or the tab is idle).
     property string confirming: ""
     readonly property int agentsAtWork: root.talk.agentsRunning
-    onAgentsAtWorkChanged: if (agentsAtWork === 0)
+    onAgentsAtWorkChanged: if (agentsAtWork === 0 && confirming !== "close")
         confirming = ""
+    property string closingTab: ""
+    readonly property bool closingIdle: closingTab !== "" && Assistant.channel(closingTab).idle
+    onClosingIdleChanged: if (closingIdle && confirming === "close")
+        confirming = ""
+
+    // the bin on a tab's row of the tabs list: an idle tab closes, one at
+    // work asks first
+    function dropTab(key: string): void {
+        const c = Assistant.channel(key);
+        if (!c.opened || key === "code" || !c.tools)
+            return;
+        if (c.idle) {
+            confirming = "";
+            Assistant.closeTab(key);
+            return;
+        }
+        closingTab = key;
+        confirming = "close";
+    }
 
     // the stop key (`again` false) and Ctrl+C (true: a second Ctrl+C is
     // the yes, as in a terminal)
@@ -213,7 +301,7 @@ Item {
     // ultracode on or off, from the model list (the code tab's alone: the
     // other has no tools)
     function ultra(on: bool): void {
-        if (root.tab !== "code" || (on && Assistant.ultracodeAvailable === 0))
+        if (!root.talk.tools || (on && root.talk.ultracodeAvailable === 0))
             return;
         if (!on && root.talk.ultracode && agentsAtWork > 0) {
             confirming = "ultra";
@@ -227,10 +315,21 @@ Item {
         confirming = "";
         if (!yes)
             return;
-        if (what === "stop")
+        if (what === "stop") {
             root.talk.stop();
-        else if (what === "ultra")
+        } else if (what === "ultra") {
             root.talk.setUltracode(false);
+        } else if (what === "close") {
+            // stopped, and closed once it has stopped (Channel.closing)
+            const c = Assistant.channel(closingTab);
+            closingTab = "";
+            if (c.idle) {
+                Assistant.closeTab(c.key);
+            } else {
+                c.closing = true;
+                c.halt();
+            }
+        }
     }
     // the file list's directory, and what is in it (directories end in /)
     property string browseDir: ""
@@ -240,8 +339,8 @@ Item {
         sheet = sheet === name ? "" : name;
         if (sheet === "files")
             browse(browseDir || root.talk.directory);
-        if (sheet === "model" && tab === "code")
-            Assistant.checkUltracode();
+        if (sheet === "model" && talk.tools)
+            Assistant.checkUltracode(talk.model);
         now = Date.now();
         engage();
     }
@@ -496,10 +595,11 @@ Item {
 
     // A list shown in the conversation's place: a title, a key to put it
     // away, and rows to pick from. items: [{head, label, detail, note,
-    // since, icon, lit}] (`head`: a heading, not a choice; `note`: a
+    // since, icon, lit, kept}] (`head`: a heading, not a choice; `note`: a
     // second, smaller line under the label; `since`: epoch ms, the time
-    // from then ticking after the detail). Not `pickable`: rows only to
-    // read, with no pointer over them.
+    // from then ticking after the detail; `kept`: no bin on it in a
+    // `removable` list). Not `pickable`: rows only to read, with no
+    // pointer over them.
     component Sheet: Item {
         id: sheetRoot
 
@@ -667,7 +767,7 @@ Item {
                         Icon {
                             id: drop
 
-                            visible: sheetRoot.removable && !line.head && (lineArea.containsMouse || dropArea.containsMouse)
+                            visible: sheetRoot.removable && !line.head && !line.modelData.kept && (lineArea.containsMouse || dropArea.containsMouse)
                             anchors.right: parent.right
                             anchors.rightMargin: Tokens.s(8)
                             anchors.verticalCenter: parent.verticalCenter
@@ -934,9 +1034,12 @@ Item {
         // keeps only its glyph (1), and then the tabs lose theirs
         // (2), so the tabs' names are read whole for as long as
         // they can be.
-        readonly property real nameRoom: Math.ceil(tabWide.implicitWidth)
+        // (and the code tabs' caret)
+        readonly property real nameRoom: Math.ceil(tabWide.implicitWidth) + Tokens.s(14)
         readonly property real benchFull: Math.ceil(benchWide.implicitWidth) + Tokens.s(40)
         readonly property real benchSmall: Tokens.s(38)
+        // the two tab keys' (CLAUDE and the code tabs')
+        readonly property real keyWidth: (width - spacing - (benchKey.visible ? benchKey.width + spacing : 0)) / 2
         readonly property int tight: {
             if (!root.benchOn)
                 return 0;
@@ -952,7 +1055,7 @@ Item {
             id: tabWide
 
             visible: false
-            text: "CLAUDE CODE"
+            text: "CLAUDE CODE 5"
             label: true
             font.pixelSize: Tokens.font.tiny
             font.weight: Font.Bold
@@ -967,44 +1070,67 @@ Item {
             font.weight: Font.Bold
         }
 
-        Repeater {
-            model: [
-                {
-                    key: "chat",
-                    name: "CLAUDE",
-                    icon: "forum"
-                },
-                {
-                    key: "code",
-                    name: "CLAUDE CODE",
-                    icon: "terminal"
+        // its lamp runs while it works, and is orange with a reply
+        // not yet read on another tab
+        Key {
+            readonly property var its: Assistant.chat
+
+            width: tabs.keyWidth
+            height: Tokens.s(34)
+            text: "CLAUDE"
+            icon: tabs.tight > 1 ? "" : "forum"
+            iconSize: 14
+            fontSize: Tokens.font.tiny
+            latch: true
+            led: true
+            lit: root.tab === "chat"
+            ledLit: its.ask !== null || its.busy || its.unseen
+            lamp: its.ask !== null ? Colours.accent : its.busy ? Colours.hazard : Colours.peach
+            onClicked: {
+                root.tab = "chat";
+                view.stick = true;
+                root.engage();
+            }
+        }
+        // The Claude Code tabs: named for the one on show here (or last
+        // on show), its lamp for all of them. On a code tab it opens the
+        // list of them (the caret); from chat it goes to that one.
+        Key {
+            id: codeKey
+
+            objectName: "codeKey"
+            readonly property var its: Assistant.channel(root.codeTab)
+            readonly property var all: Assistant.channels.filter(c => c.tools && c.opened)
+
+            width: tabs.keyWidth
+            height: Tokens.s(34)
+            text: its.title
+            icon: tabs.tight > 1 ? "" : "terminal"
+            iconSize: 14
+            fontSize: Tokens.font.tiny
+            latch: true
+            led: true
+            lit: root.talk.tools
+            ledLit: codeKey.all.some(c => c.ask !== null || c.busy || c.unseen)
+            lamp: codeKey.all.some(c => c.ask !== null) ? Colours.accent : codeKey.all.some(c => c.busy) ? Colours.hazard : Colours.peach
+            onClicked: {
+                if (root.talk.tools) {
+                    root.toggleSheet("tabs");
+                    return;
                 }
-            ]
+                root.tab = root.codeTab;
+                view.stick = true;
+                root.engage();
+            }
 
-            Key {
-                id: tabKey
-
-                required property var modelData
-                readonly property var its: Assistant.channel(modelData.key)
-
-                width: (tabs.width - tabs.spacing - (benchKey.visible ? benchKey.width + tabs.spacing : 0)) / 2
-                height: Tokens.s(34)
-                text: modelData.name
-                icon: tabs.tight > 1 ? "" : modelData.icon
-                iconSize: 14
-                fontSize: Tokens.font.tiny
-                latch: true
-                // its lamp runs while it works, on either tab, and
-                // is orange on the other with a reply not yet read
-                led: true
-                lit: root.tab === modelData.key
-                ledLit: its.ask !== null || its.busy || its.unseen
-                lamp: its.ask !== null ? Colours.accent : its.busy ? Colours.hazard : Colours.peach
-                onClicked: {
-                    root.tab = modelData.key;
-                    view.stick = true;
-                    root.engage();
-                }
+            Icon {
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.s(4)
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: Tokens.s(1)
+                text: root.sheet === "tabs" ? "arrow_drop_up" : "arrow_drop_down"
+                size: 14
+                color: codeKey.lit ? Qt.lighter(codeKey.lamp, 1.2) : Colours.label
             }
         }
         // the text editor out from under the plate's free edge
@@ -1396,7 +1522,7 @@ Item {
 
             Icon {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: !root.ready ? "link_off" : root.tab === "code" ? "terminal" : "forum"
+                text: !root.ready ? "link_off" : root.talk.tools ? "terminal" : "forum"
                 size: 40
                 color: Colours.surface2
             }
@@ -1404,7 +1530,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: !Assistant.installed ? "CLAUDE CODE IS NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.tab === "code" ? "CLAUDE CODE" : "CLAUDE"
+                text: !Assistant.installed ? "CLAUDE CODE IS NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : root.talk.title
                 label: true
                 font.pixelSize: Tokens.font.small
                 color: Colours.engraving
@@ -1415,7 +1541,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : root.tab === "code" ? "reads files and runs commands in " + root.talk.directory.replace(Assistant.home, "~") + ", and asks first" : "no files, no commands: only talk"
+                text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : root.talk.tools ? "reads files and runs commands in " + root.talk.directory.replace(Assistant.home, "~") + ", and asks first" : "no files, no commands: only talk"
                 label: true
                 font.capitalization: Font.MixedCase
                 font.pixelSize: Tokens.font.tiny
@@ -1435,12 +1561,14 @@ Item {
 
         Sheet {
             visible: root.sheet === "history"
-            title: (root.tab === "code" ? "CLAUDE CODE" : "CLAUDE") + " · PAST CONVERSATIONS"
+            // (the code tabs' is one: each row names the tab it was on)
+            title: (root.talk.tools ? "CLAUDE CODE" : "CLAUDE") + " · PAST CONVERSATIONS"
             empty: "NONE PUT AWAY YET"
             removable: true
-            items: root.talk.archive.map(a => ({
+            items: root.talk.history.map(a => ({
                         label: a.title,
                         detail: Qt.formatDateTime(new Date(a.at), "d MMM hh:mm"),
+                        note: root.talk.tools ? Assistant.channel(a.tab || "code").title : "",
                         icon: "chat_bubble"
                     }))
             onPicked: index => {
@@ -1449,6 +1577,26 @@ Item {
                 view.stick = true;
             }
             onRemoved: index => root.talk.forget(index)
+        }
+        // the Claude Code tabs open, and a key for another
+        Sheet {
+            visible: root.sheet === "tabs"
+            title: "CLAUDE CODE TABS · " + root.codeTabs.length + " OF " + Assistant.pool.length
+            removable: true
+            items: root.tabRows
+            onPicked: index => {
+                const it = root.tabRows[index];
+                if (it.add) {
+                    const key = Assistant.openTab();
+                    if (key !== "")
+                        root.tab = key;
+                } else {
+                    root.tab = it.key;
+                }
+                root.sheet = "";
+                view.stick = true;
+            }
+            onRemoved: index => root.dropTab(root.tabRows[index].key)
         }
         Sheet {
             id: commandSheet
@@ -1489,7 +1637,7 @@ Item {
                 }
             ].concat(Assistant.models.map(m => ({
                         label: m === "" ? "default" : m,
-                        detail: m === "" ? ((root.tab === "code" ? Config.assistant.codeModel : Config.assistant.model) || "the CLI's own") : "",
+                        detail: m === "" ? ((root.talk.tools ? Config.assistant.codeModel : Config.assistant.model) || "the CLI's own") : "",
                         lit: root.talk.pickModel === m,
                         model: m
                     })), [
@@ -1506,7 +1654,7 @@ Item {
                     head: true,
                     label: "ULTRACODE"
                 }
-            ], root.tab === "code" ? [
+            ], root.talk.tools ? [
                 {
                     label: "off",
                     lit: !root.ultraOn,
@@ -1514,7 +1662,7 @@ Item {
                 },
                 {
                     label: "on",
-                    detail: Assistant.ultracodeAvailable !== 0 ? "workflows of subagents" : root.talk.ultracode ? "asked for, not to be had here" : "not to be had here",
+                    detail: root.talk.ultracodeAvailable !== 0 ? "workflows of subagents" : root.talk.ultracode ? "asked for, not to be had here" : "not to be had here",
                     lit: root.ultraOn,
                     ultra: true
                 }
@@ -1538,8 +1686,8 @@ Item {
                 }
                 if (it.model !== undefined) {
                     root.talk.pickModel = it.model;
-                    if (root.tab === "code")
-                        Assistant.checkUltracode();
+                    if (root.talk.tools)
+                        Assistant.checkUltracode(root.talk.model);
                 } else {
                     root.talk.effort = it.effort;
                 }
@@ -1603,7 +1751,7 @@ Item {
 
                 Txt {
                     width: parent.width
-                    text: "ARE YOU SURE? " + root.agentsAtWork + (root.agentsAtWork === 1 ? " AGENT IS" : " AGENTS ARE") + " AT WORK"
+                    text: root.confirming === "close" ? "ARE YOU SURE? " + Assistant.channel(root.closingTab).title + " IS AT WORK" : "ARE YOU SURE? " + root.agentsAtWork + (root.agentsAtWork === 1 ? " AGENT IS" : " AGENTS ARE") + " AT WORK"
                     label: true
                     elide: Text.ElideRight
                     color: Colours.displayHazard
@@ -1611,7 +1759,7 @@ Item {
                 }
                 Txt {
                     width: parent.width
-                    text: root.confirming === "ultra" ? "Turning ultracode off now changes the turn " + (root.agentsAtWork === 1 ? "the agent is" : "the agents are") + " working in." : "Stopping ends " + (root.agentsAtWork === 1 ? "it" : "them") + " now."
+                    text: root.confirming === "close" ? "Closing it stops it now. Its conversation goes in the history." : root.confirming === "ultra" ? "Turning ultracode off now changes the turn " + (root.agentsAtWork === 1 ? "the agent is" : "the agents are") + " working in." : "Stopping ends " + (root.agentsAtWork === 1 ? "it" : "them") + " now."
                     wrapMode: Text.Wrap
                     color: Colours.displayText
                     font.pixelSize: Tokens.font.small
@@ -1626,7 +1774,7 @@ Item {
                         objectName: "sureYes"
                         width: (sureKeys.width - sureKeys.spacing) / 2
                         height: Tokens.s(32)
-                        text: root.confirming === "ultra" ? "TURN IT OFF" : "STOP ^C"
+                        text: root.confirming === "close" ? "STOP AND CLOSE" : root.confirming === "ultra" ? "TURN IT OFF" : "STOP ^C"
                         fontSize: Tokens.font.tiny
                         lit: true
                         lamp: Colours.accent
@@ -2115,7 +2263,7 @@ Item {
                 cut: Tokens.s(4)
                 text: "/"
                 fontSize: Tokens.font.body
-                enabled: root.tab === "code"
+                enabled: root.talk.tools
                 latch: true
                 lit: root.sheet === "commands"
                 lamp: Colours.peach
@@ -2133,9 +2281,9 @@ Item {
                 cut: Tokens.s(4)
                 text: root.talk.agentsRunning > 0 ? "AGENTS " + root.talk.agentsRunning : "AGENTS"
                 fontSize: Tokens.font.tiny
-                enabled: root.tab === "code"
+                enabled: root.talk.tools
                 latch: true
-                led: root.tab === "code"
+                led: root.talk.tools
                 ledLit: root.talk.agentsRunning > 0
                 lit: root.sheet === "agents"
                 lamp: root.sheet === "agents" ? Colours.peach : Colours.hazard
@@ -2172,11 +2320,11 @@ Item {
                 width: Tokens.s(92)
                 height: Tokens.s(30)
                 cut: Tokens.s(4)
-                text: root.tab === "code" ? root.talk.mode : "NO TOOLS"
+                text: root.talk.tools ? root.talk.mode : "NO TOOLS"
                 fontSize: Tokens.font.tiny
-                enabled: root.tab === "code"
-                led: root.tab === "code"
-                lit: root.tab === "code" && root.talk.mode !== "manual"
+                enabled: root.talk.tools
+                led: root.talk.tools
+                lit: root.talk.tools && root.talk.mode !== "manual"
                 lamp: root.talk.mode === "plan" ? Colours.coolant : root.talk.mode === "auto" ? Colours.accent : Colours.hazard
                 onClicked: {
                     root.talk.setMode(order[(order.indexOf(root.talk.mode) + 1) % order.length]);
@@ -2292,8 +2440,7 @@ Item {
                                 root.sheet = "";
                                 root.talk.reset();
                             } else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
-                                root.tab = root.tab === "chat" ? "code" : "chat";
-                                view.stick = true;
+                                root.stepTab(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
                             } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                                 const by = (event.key === Qt.Key_PageUp ? -1 : 1) * view.height * 0.8;
                                 view.contentY = Math.max(0, Math.min(Math.max(0, view.contentHeight - view.height), view.contentY + by));
@@ -2307,7 +2454,7 @@ Item {
 
                 Txt {
                     visible: entry.text === "" && entry.preeditText === ""
-                    text: root.tab === "code" ? "ASK CLAUDE CODE" : "ASK CLAUDE"
+                    text: "ASK " + root.talk.title
                     label: true
                     color: Colours.displayLabel
                     opacity: 0.6
