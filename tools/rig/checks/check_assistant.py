@@ -449,7 +449,7 @@ def check_fonts_follow_the_config(rig):
 
 
 def check_conversation_is_a_column(rig):
-    """The conversation is set as a column of text: assistant.margin left either side of it, and no wider than assistant.measure, in the middle of what the plate has. 0 and 0 fill the plate."""
+    """The conversation is set as a column of text: assistant.margin left either side of it, and no wider than assistant.measure, in the middle of what the plate has. 0 and 0 fill the plate, less the sliver its scroll mark runs in."""
     with scene(rig):
         open_plate(rig, "chat")
         col = "(function(c) { return [c.x, c.width, c.parent.parent.width]; })(root.find(%s, 'objectName', 'talkColumn'))" % (PANE % "plate")
@@ -468,7 +468,9 @@ def check_conversation_is_a_column(rig):
             assert abs(x - (room - width) / 2) <= 1 and x > gutter, (x, width, room)
             # neither: edge to edge
             rig.probe("(function() { Config.assistant.margin = 0; Config.assistant.measure = 0; })()")
-            rig.wait_for(lambda: rig.probe(col)[:2] == [0, rig.probe(col)[2]], 5, what="the column from edge to edge")
+            # (but for the sliver the scroll mark runs in, at the far edge)
+            sliver = rig.probe("Tokens.s(8)")
+            rig.wait_for(lambda: rig.probe(col)[:2] == [0, rig.probe(col)[2] - sliver], 5, what="the column from edge to edge")
         finally:
             rig.probe("(function() { Config.assistant.margin = 24; Config.assistant.measure = 760; })()")
         rig.wait_for(lambda: rig.probe(col)[:2] == [gutter, room - 2 * gutter], 5, what="the column back")

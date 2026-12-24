@@ -2242,7 +2242,9 @@ The conversation is set as a column of text, not from edge to edge: room
 is left either side of it (`assistant.margin`, 24 px), and it grows no
 wider than `assistant.measure` (760 px) however wide the plate or the
 window is made, keeping to the middle, as a page of an article does. Set
-the margin to 0 and the measure to 0 for text that fills the plate.
+the margin to 0 and the measure to 0 for text that fills the plate (but
+for the sliver at its far edge, where the mark that says how far down the
+conversation you are runs).
 
 Tabs, each a conversation of its own:
 

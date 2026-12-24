@@ -1538,11 +1538,15 @@ Item {
                 // measure (assistant.measure) however wide the plate or
                 // the window is, in the middle of what there is.
                 readonly property real gutter: Tokens.s(Math.max(0, Config.assistant.margin))
+                // (the far side keeps clear of the mark that says how far
+                // down the conversation the view is, whatever the margin)
+                readonly property real far: Math.max(gutter, Tokens.s(8))
+                readonly property real room: view.width - gutter - far
                 readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : view.width
 
                 objectName: "talkColumn"
-                x: Math.round((view.width - width) / 2)
-                width: Math.max(Tokens.s(120), Math.min(view.width - gutter * 2, most))
+                x: gutter + Math.round((room - width) / 2)
+                width: Math.max(Tokens.s(120), Math.min(room, most))
                 spacing: Tokens.s(12)
 
                 Repeater {

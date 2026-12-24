@@ -1165,9 +1165,10 @@ Singleton {
                 // the gauges, that opens and closes it. It glows while a reply
                 // is coming and flashes red while leave is asked.
                 property bool handle: true
-                // How wide the plate's text is, in px before the shell's own
-                // scaling. Never more than half the screen. The editor's bench
-                // takes the room left beside it.
+                // How wide the plate's contents are, in px before the shell's
+                // own scaling. Never more than half the screen. The
+                // conversation's margins (`margin`) come out of it. The
+                // editor's bench takes the room left beside it.
                 property int width: 520
                 // The room left either side of the conversation, in px before
                 // the shell's own scaling, so that it reads as a column of
