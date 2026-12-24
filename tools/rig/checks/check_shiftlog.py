@@ -514,6 +514,124 @@ def check_order_search_key(rig):
         _shut(rig)
 
 
+# orders with ids as the shell makes them (13 of [0-9a-z]); the last one's
+# starts with a word of the others' titles, to show that a short word is
+# not taken for an id
+BY_ID = [
+    {"id": "my0h9b8zq05oj", "title": "Replace the fan"},
+    {"id": "my0h9c1aa1234", "title": "Oil the door", "description": "the fan room's"},
+    {"id": "my1k2l3m4n5pq", "title": "Paint the door", "open": False, "closed": 1797900500000},
+    {"id": "fan0x9y8z7w6v", "title": "Check the pump"},
+]
+
+
+def _ids(out):
+    return [line.split()[0] for line in out.splitlines() if line.strip()]
+
+
+def check_order_search_by_id(rig):
+    """shiftlog search finds an order by its whole id or by its first four
+    characters or more, a cleared one too (marked so); a shorter word does
+    not count as an id, plain words still find open orders only, and every
+    word must hold. clear and the other calls take an id's start too."""
+    _fresh(rig, BY_ID)
+    mark = rig.mark()
+    search = lambda *w: rig.ipc("shiftlog", "search", " ".join(w))
+    assert _ids(search("my0h9b8zq05oj")) == ["my0h9b8zq05oj"], search("my0h9b8zq05oj")
+    assert _ids(search("MY0H9B")) == ["my0h9b8zq05oj"], search("MY0H9B")
+    assert sorted(_ids(search("my0h"))) == ["my0h9b8zq05oj", "my0h9c1aa1234"], search("my0h")
+    # three characters are not an id's start: "fan" is a word of the text
+    assert sorted(_ids(search("fan"))) == ["my0h9b8zq05oj", "my0h9c1aa1234"], search("fan")
+    assert "no open work order" in search("my0"), search("my0")
+    assert _ids(search("fan0")) == ["fan0x9y8z7w6v"], search("fan0")
+    # an id's start and a word: both must hold
+    assert sorted(_ids(search("my0h", "fan"))) == ["my0h9b8zq05oj", "my0h9c1aa1234"]
+    assert _ids(search("my0h9c", "door")) == ["my0h9c1aa1234"]
+    assert "no open work order" in search("my0h9b", "door")
+    # a cleared order: found by its id, said to be cleared; words alone
+    # stay on the open ones
+    line = search("my1k2l3m4n5pq")
+    assert _ids(line) == ["my1k2l3m4n5pq"] and "CLEARED" in line, line
+    assert _ids(search("my1k")) == ["my1k2l3m4n5pq"]
+    assert _ids(search("my1k", "paint")) == ["my1k2l3m4n5pq"]
+    assert "no open work order" in search("paint")
+    assert "no open work order" in search("my1k", "fan")
+    # the calls that name an order take an id's start as well, if it is
+    # only one open order's; a short word is still read as a title's
+    assert "match" in rig.ipc("shiftlog", "priority", "my0h", "urgent")
+    assert "no open work order" in rig.ipc("shiftlog", "clear", "my1k")
+    assert "URGENT" in rig.ipc("shiftlog", "priority", "fan", "urgent")
+    assert "retitled" in rig.ipc("shiftlog", "retitle", "my0h9c", "Oil the hinge")
+    assert "cleared" in rig.ipc("shiftlog", "clear", "fan0x9")
+    got = {o["id"]: o for o in _orders(rig)}
+    assert got["my0h9b8zq05oj"]["priority"] == "urgent", got
+    assert got["my0h9c1aa1234"]["title"] == "Oil the hinge" and got["my0h9c1aa1234"]["priority"] == "normal", got
+    assert got["fan0x9y8z7w6v"]["open"] is False, got
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_order_search_key_by_id(rig):
+    """The log's search line finds cards by an id's start as well as by
+    words, and an order the launcher asks for comes into view through a
+    search that hid it."""
+    _fresh(rig, BY_ID)
+    shown = PANE + ".cards.map(o => o.id).sort()"
+    win = _open(rig)
+    mark = rig.mark()
+    try:
+        rig.click(*_at(rig, win, "orderSearch"))
+        rig.wait_probe(PANE + ".searching", True)
+        rig.settle(0.3)
+        rig.click(*_at(rig, win, "orderFind"))
+        rig.type("my0h")
+        rig.wait_probe(shown, ["my0h9b8zq05oj", "my0h9c1aa1234"])
+        rig.type(" door")
+        rig.wait_probe(shown, ["my0h9c1aa1234"])
+        rig.key("ctrl+a")
+        rig.type("my1k2l3m4n5pq")
+        rig.wait_probe(shown, ["my1k2l3m4n5pq"])
+        rig.key("ctrl+a")
+        rig.type("fan")
+        rig.wait_probe(shown, ["my0h9b8zq05oj", "my0h9c1aa1234"])
+        # the launcher's Enter on the cleared one: the search goes, the
+        # card is there to be lit
+        rig.probe("ShiftLog.seek('my1k2l3m4n5pq')")
+        rig.wait_probe(PANE + ".searching", False)
+        rig.wait_probe(PANE + ".cards.some(o => o.id === 'my1k2l3m4n5pq')", True)
+        assert rig.probe("ShiftLog.sought") == "my1k2l3m4n5pq"
+        assert len(_orders(rig)) == 4
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_launcher_search_by_id(rig):
+    """`:wo --search` with an id's start lists that order, a cleared one
+    marked CLEARED, and Enter brings it up lit."""
+    _fresh(rig, BY_ID)
+    try:
+        for typed, want, row in (("my0h9b", "my0h9b8zq05oj", "Replace the fan"), ("my1k", "my1k2l3m4n5pq", "Paint the door")):
+            rig.ipc("launcher", "open")
+            rig.wait_probe("ShellState.launcherOpen", True)
+            rig.settle(0.8)
+            rig.click(*LAUNCHER_LINE)
+            rig.type(":wo --search " + typed)
+            rig.wait_for(lambda: rig.spot("text", row), 5, what="the row for " + typed)
+            # (Paint the door has no description: the detail is its state
+            # and its priority)
+            assert (rig.spot("text", "CLEARED · ROUTINE") is not None) == (want == "my1k2l3m4n5pq"), typed
+            rig.key("Return")
+            rig.wait_probe("ShiftLog.windowOpen", True)
+            rig.wait_probe("ShellState.launcherOpen", False)
+            assert rig.probe("ShiftLog.sought") == want
+            _shut(rig)
+        assert len(_orders(rig)) == 4
+    finally:
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _shut(rig)
+
+
 def check_calendar_shows_the_days_notes(rig):
     """The shift calendar's window lists the picked day's log notes under
     its entries."""

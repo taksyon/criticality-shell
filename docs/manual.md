@@ -1602,12 +1602,25 @@ ringing.
   launcher lists the open orders whose title or description holds every
   word typed, the most pressing first; `:wo --search` alone lists them
   all. Enter on one brings the log up with that card in view and lit for
-  a few seconds. Nothing is ever hung from a search, whatever Enter is
-  pressed on. `shiftlog search <words>` prints the same list with ids.
+  a few seconds (a search on the log that hid it is put away). Nothing is
+  ever hung from a search, whatever Enter is pressed on. `shiftlog search
+  <words>` prints the same list with ids.
   On the log itself, the magnifying glass beside the order entry opens a
   search line: the rack then holds only the cards, hanging or cleared,
   that have every word typed, and says how many it found. The key again,
   or Escape in the line, puts the search away.
+
+  A word can also be an order's **ID**, whole or its first four
+  characters or more (`my0h9b`), in all three searches: it holds for the
+  order whose ID starts with it, and a shorter word (`fan`) is only ever
+  looked for in the text. Words and an ID's start go together, each
+  holding: `my0h door` finds the orders whose ID starts `my0h` and that
+  have "door". Plain words find open orders only in the launcher and
+  `shiftlog search`, but an ID is precise, so a cleared order named by its
+  ID is found there too, marked CLEARED (and Enter shows its grey card
+  among the cleared ones). `shiftlog clear` and the other commands that
+  name an open order take an ID's start the same way, when only one open
+  order's ID starts with it.
 
   A work order carries pictures. A card's picture key (the clipboard in
   its row of keys; its tip says PASTE SHOT) puts the clipboard's picture

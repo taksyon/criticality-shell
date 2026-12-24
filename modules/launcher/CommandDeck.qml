@@ -32,7 +32,9 @@ import qs.components
 //                         <text>` (--low, --routine, --priority, --urgent);
 //                         what follows --desc (or -d) is its description;
 //                         `:wo --search <words>` (or -s) lists the open
-//                         orders that hold them, Enter shows the card
+//                         orders that hold them (a word can be an id's
+//                         start, which finds a cleared one too), Enter
+//                         shows the card
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
 //   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive :trim
 //   :soundtrim            the tool rack's instruments, each by itself
@@ -200,14 +202,14 @@ Item {
                     open: true
                 }];
         if (view === "wo" && woSearch !== null) {
-            // :wo --search <words>: the open orders that hold them, and
-            // never a new one
-            const hits = ShiftLog.search(woSearch);
+            // :wo --search <words>: the open orders that hold them (a
+            // cleared one too, named by its id), and never a new one
+            const hits = ShiftLog.search(woSearch, false);
             return hits.length > 0 ? hits.map(o => ({
                         name: o.title,
                         bare: true,
-                        icon: "label",
-                        detail: (ShiftLog.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE") + (o.description ? "  ·  " + o.description.replace(/\s+/g, " ") : ""),
+                        icon: o.open ? "label" : "task_alt",
+                        detail: (o.open ? "" : "CLEARED · ") + (ShiftLog.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE") + (o.description ? "  ·  " + o.description.replace(/\s+/g, " ") : ""),
                         order: o.id
                     })) : [{
                     name: "NO OPEN WORK ORDER HOLDS THAT",

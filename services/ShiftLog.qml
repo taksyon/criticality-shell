@@ -57,15 +57,21 @@ import qs.config
 //   crit-shell ipc call shiftlog orders        the open orders, a line each:
 //                                              id, priority, title
 //   crit-shell ipc call shiftlog clear <which> clear an open order's tag:
-//                                              its id, its title, or words
-//                                              only one open title holds
+//                                              its id (or the id's first
+//                                              four characters or more),
+//                                              its title, or words only one
+//                                              open title holds
 //   crit-shell ipc call shiftlog attach <which> <file>
 //                                              a picture file onto an open
 //                                              order (named as for clear)
 //   crit-shell ipc call shiftlog shots <which> its pictures, a path a line
 //   crit-shell ipc call shiftlog search <words> the open orders whose title
 //                                              or description holds every
-//                                              word, a line each
+//                                              word, a line each; a word
+//                                              can be an id or its first
+//                                              four characters or more,
+//                                              which finds a cleared order
+//                                              too (CLEARED)
 //   crit-shell ipc call shiftlog priority <which> <level>
 //                                              low | routine | priority |
 //                                              urgent for an open order
@@ -330,17 +336,36 @@ Singleton {
         const w = (said ?? "").trim().toLowerCase();
         return priorityFlags[w.startsWith("--") ? w : "--" + w] ?? "";
     }
-    // The open orders whose title or description holds every word of
-    // `words` (case ignored), as they are sorted on the rack; all of them
-    // for no words.
-    function search(words: string): var {
+    // the fewest characters of an id's start that name it: fewer, and a
+    // short word ("fan") could be taken for one. (The first four of an
+    // id are the same for the orders hung in about half an hour.)
+    readonly property int idStart: 4
+    // whether the word (lower case) names this order by its id: the whole
+    // id, or its first idStart characters or more
+    function idHolds(o: var, w: string): bool {
+        const id = (o.id ?? "").toLowerCase();
+        return w === id || (w.length >= idStart && id.startsWith(w));
+    }
+    // The orders that hold every word of `words` (case ignored), as they
+    // are sorted on the rack; a word holds when the title or description
+    // has it, or when it is the order's id or its start (idHolds). A
+    // cleared order is in only when `cleared` is true (the log's own
+    // search) or when one of the words names it by its id: an id is a
+    // precise thing to ask for. All the open ones (and the cleared, with
+    // `cleared`) for no words.
+    function search(words: string, cleared: bool): var {
         const want = (words ?? "").toLowerCase().split(/\s+/).filter(w => w !== "");
         return sortedOrders().filter(o => {
-            if (!o.open)
-                return false;
             const hay = (o.title + "\n" + (o.description ?? "")).toLowerCase();
-            return want.every(w => hay.includes(w));
+            if (!want.every(w => hay.includes(w) || idHolds(o, w)))
+                return false;
+            return o.open || cleared === true || want.some(w => idHolds(o, w));
         });
+    }
+    // an order's line in what the IPC calls print: id, priority (CLEARED
+    // for a cleared one), title
+    function orderLine(o: var): string {
+        return `${o.id}  ${o.open ? (priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE") : "CLEARED"}  ${o.title}`;
     }
     // the window on the orders, with this one in view
     function seek(id: string): void {
@@ -348,8 +373,9 @@ Singleton {
         sought = id;
         show(todayKey());
     }
-    // The open order `which` names (case ignored): by its id, else by its
-    // whole title, else by words that only one open title holds. Gives
+    // The open order `which` names (case ignored): by its id, else by the
+    // start of an id (idStart characters or more), else by its whole
+    // title, else by words that only one open title holds. Gives
     // { order, error }: one of the two is empty.
     function findOpen(which: string): var {
         const w = (which ?? "").trim().toLowerCase();
@@ -360,6 +386,13 @@ Singleton {
             };
         const open = orders.filter(o => o.open);
         let hits = open.filter(o => o.id.toLowerCase() === w);
+        if (hits.length === 0)
+            hits = open.filter(o => idHolds(o, w));
+        if (hits.length > 1)
+            return {
+                order: null,
+                error: `${hits.length} open work orders match: their ids start the same, give more of the id`
+            };
         if (hits.length === 0)
             hits = open.filter(o => o.title.toLowerCase() === w);
         if (hits.length === 0)
@@ -744,17 +777,19 @@ Singleton {
             if (root.unread())
                 return root.unread();
             const open = root.sortedOrders().filter(o => o.open);
-            return open.length === 0 ? "no open work orders" : open.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
+            return open.length === 0 ? "no open work orders" : open.map(o => root.orderLine(o)).join("\n");
         }
-        // the open orders whose title or description holds every word
+        // the open orders that hold every word in the title or description,
+        // or as their id or its first four characters or more; a cleared
+        // one too (CLEARED) when a word is its id or the id's start
         function search(words: string): string {
             if (root.unread())
                 return root.unread();
-            const hits = root.search(words);
-            return hits.length === 0 ? "no open work order matches" : hits.map(o => `${o.id}  ${root.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE"}  ${o.title}`).join("\n");
+            const hits = root.search(words, false);
+            return hits.length === 0 ? "no open work order matches" : hits.map(o => root.orderLine(o)).join("\n");
         }
-        // clear an open order's tag, named by its id, its title, or words only
-        // one title holds
+        // clear an open order's tag, named by its id (or the id's first four
+        // characters or more), its title, or words only one title holds
         function clear(which: string): string {
             const no = root.unread() || root.refused();
             if (no)

@@ -310,11 +310,15 @@ COMMANDS
                                 rattles -d only under load"
     shiftlog orders             the open work orders: id, priority,
                                 title
-    shiftlog search <words>     the open orders whose title or
-                                description holds every word
+    shiftlog search <words>     the open orders that hold every word in
+                                the title or description, or as their id
+                                or its first four characters or more; a
+                                cleared one too (CLEARED) when a word is
+                                its id or the id's start
     shiftlog clear <which>      clear an open order's tag, named by its
-                                id, its title, or words only one title
-                                holds
+                                id (or the id's first four characters or
+                                more), its title, or words only one
+                                title holds
     shiftlog retitle <which> <title>
                                 give an open order a new title
     shiftlog describe <which> <text>

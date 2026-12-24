@@ -35,7 +35,8 @@ import qs.modules.settings
 // From the launcher, `:log fixed the dongle` writes a note on today's
 // page and `:wo replace the fan` hangs a card (`:wo --urgent replace the
 // fan` an urgent one). `:wo --search fan` lists the open orders that hold
-// the words; Enter on one brings this window up with its card in view, lit.
+// the words (or an order by its id's start, a cleared one too); Enter on
+// one brings this window up with its card in view, lit.
 //
 // A card carries pictures (screenshots): its picture key puts the
 // clipboard's on it, and the darkroom's WORK ORDER key brings a shot here
@@ -55,12 +56,7 @@ Item {
     readonly property var notes: ShiftLog.entries(ShiftLog.page)
     readonly property var cards: {
         ShiftLog.orders;
-        const all = ShiftLog.sortedOrders();
-        const want = searching ? words.toLowerCase().split(/\s+/).filter(w => w !== "") : [];
-        return want.length === 0 ? all : all.filter(o => {
-            const hay = (o.title + "\n" + (o.description ?? "")).toLowerCase();
-            return want.every(w => hay.includes(w));
-        });
+        return ShiftLog.search(searching ? words : "", true);
     }
     // a new order from the entry: its title, and the description under it;
     // both are kept when there is no title to hang it by
@@ -75,7 +71,8 @@ Item {
     }
     // the orders' search (the magnifying glass beside the entry): the rack
     // holds only the cards, hanging or cleared, whose title or description
-    // has every word typed
+    // has every word typed, a word that is an id's start (four characters
+    // or more) holding for that order (ShiftLog.search)
     property bool searching: false
     property string words: ""
     function search(on: bool): void {
@@ -131,6 +128,12 @@ Item {
     function reveal(): void {
         if (ShiftLog.sought === "")
             return;
+        // (a search here that hides it is put away first)
+        if (searching && !cards.some(o => o.id === ShiftLog.sought)) {
+            search(false);
+            Qt.callLater(win.reveal);
+            return;
+        }
         for (let i = 0; i < cardsRep.count; i++) {
             const it = cardsRep.itemAt(i);
             if (it && it.modelData.id === ShiftLog.sought) {
