@@ -119,8 +119,20 @@ COMMANDS
     assistant toggle|open|close the assistant (Claude) on its plate, on
                                 the tab that wants you
     assistant chat|code         the plate, on that tab
+    assistant tab <key>         the plate on a tab open, by its key:
+                                chat, code, codeb ... codee
+    assistant tabs              the tabs open, a line each: key, name,
+                                what it is doing
+    assistant newTab            another Claude Code tab (five at most),
+                                with the plate out on it; says its key
+    assistant closeTab <key>    close a Claude Code tab while it is
+                                idle, its conversation put away in the
+                                history (chat and code stay); says
+                                closed or why not
     assistant ask <text>        put a question to Claude (askCode: to
                                 Claude Code); says sent or busy
+    assistant askTab <key> <text>
+                                the same, to the tab of that key
     assistant attach <path>     a file to go with the next message
                                 (attachCode: on the Claude Code tab)
     assistant dictate           start dictating; again to stop and have
@@ -132,13 +144,14 @@ COMMANDS
                                 name, state, since when, whose (a
                                 systemd scope can stay listed after its
                                 job: this says whether a job runs)
-    assistant stopJob <which>   end one for good: chat or code (that
+    assistant stopJob <which>   end one for good: a tab's key (that
                                 tab's), a name from the list, or all
     assistant-window toggle|open|close
                                 the assistant in a window of its own
                                 (open on another workspace: brought to
                                 yours)
     assistant-window chat|code  the window, on that tab
+    assistant-window tab <key>  the window, on a tab open, by its key
     timer toggle|open|close     the timer and stopwatch plate, on the
                                 timer
     timer start <duration>      set it and start it: 90s, 5m, 1h30m,

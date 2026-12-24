@@ -613,7 +613,7 @@ def check_window_ipc(rig):
     """`assistant-window` open, chat, code, toggle and close."""
     with scene(rig):
         fns = [f.replace("function ", "").split("(")[0].strip() for f in rig.ipc_show()["assistant-window"]]
-        assert sorted(fns) == ["chat", "close", "code", "open", "toggle"], fns
+        assert sorted(fns) == ["chat", "close", "code", "open", "tab", "toggle"], fns
 
         def state():
             return rig.probe("[Assistant.windowOpen, Assistant.windowTab]")

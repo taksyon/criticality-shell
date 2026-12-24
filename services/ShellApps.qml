@@ -95,8 +95,8 @@ Singleton {
                         tab: Assistant.windowTab
                     })
             resumes: c => {
-                if (c?.tab === "chat" || c?.tab === "code")
-                    Assistant.windowTab = c.tab;
+                if (Assistant.tabFor(String(c?.tab ?? "")) !== "")
+                    Assistant.windowTab = Assistant.tabFor(c.tab);
                 Assistant.check();
             }
             window: "qs.modules.assistant.AssistantWindow"

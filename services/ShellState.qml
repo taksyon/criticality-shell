@@ -20,8 +20,8 @@ import qs.config
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
-//   qs -c criticality ipc call assistant toggle      (or open, close, chat, code)
-//   qs -c criticality ipc call assistant-window toggle   (or open, close, chat, code)
+//   qs -c criticality ipc call assistant toggle      (or open, close, chat, code, tab <key>)
+//   qs -c criticality ipc call assistant-window toggle   (or open, close, chat, code, tab <key>)
 //   qs -c criticality ipc call timer toggle          (or open, close, start 5m; services/Chrono.qml)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call calendar toggle       (or open, close, add)
@@ -215,8 +215,8 @@ Singleton {
     // the calculator on the focused monitor
     signal calcRequested(bool toggle)
     signal calcCloseRequested
-    // the assistant (Claude) on the focused monitor; tab "chat", "code" or
-    // "" for the one it was on
+    // the assistant (Claude) on the focused monitor; tab "chat", "code",
+    // another Claude Code tab's key ("codeb" ...) or "" for the one it was on
     signal assistantRequested(bool toggle, string tab)
     signal assistantCloseRequested
     // The assistant wherever it is: its window when that is open (brought
@@ -518,6 +518,8 @@ Singleton {
     //                                       | ask <text> | askCode <text>
     //                                       | attach <file> | attachCode <file> | dictate
     //                                       | jobs | stopJob <chat | code | name | all>
+    //                                       | tabs | newTab | tab <key>
+    //                                       | askTab <key> <text> | closeTab <key>
     // crit-shell ipc call bay toggle | open | close
     IpcHandler {
         target: "bay"
@@ -588,9 +590,42 @@ Singleton {
         function stopJob(which: string): string {
             return Assistant.stopJob(which);
         }
+        // the tabs open, a line each: its key, its name, what it is doing
+        function tabs(): string {
+            return Assistant.tabs();
+        }
+        // another Claude Code tab (five at most), with the plate out on
+        // it: its key (codeb, codec, ...), or why not
+        function newTab(): string {
+            const key = Assistant.openTab();
+            if (key === "")
+                return "no room: all " + Assistant.pool.length + " claude code tabs are open";
+            root.assistantRequested(false, key);
+            return key;
+        }
+        // the plate on a tab open, by its key (as `tabs` lists them)
+        function tab(key: string): string {
+            if (!Assistant.openTabs.includes(key))
+                return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
+            root.assistantRequested(false, key);
+            return "shown";
+        }
+        // put a question to the tab of that key: sent, busy, or no such tab
+        function askTab(key: string, text: string): string {
+            if (!Assistant.openTabs.includes(key))
+                return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
+            root.assistantWanted(key);
+            return Assistant.channel(key).send(text) ? "sent" : "busy";
+        }
+        // close a Claude Code tab, its conversation put away in the
+        // history: only while it is idle (closed, busy, kept or no such tab)
+        function closeTab(key: string): string {
+            return Assistant.closeTab(key);
+        }
     }
 
     // criticality-shell ipc call assistant-window toggle | open | close | chat | code
+    //                                              | tab <key>
     // The assistant in a window of its own (modules/assistant/AssistantWindow.qml):
     // asked for while it is open on another workspace, it comes to you.
     IpcHandler {
@@ -612,6 +647,13 @@ Singleton {
         }
         function code(): void {
             Assistant.summonWindow(false, "code");
+        }
+        // the window, on a tab open, by its key
+        function tab(key: string): string {
+            if (!Assistant.openTabs.includes(key))
+                return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
+            Assistant.summonWindow(false, key);
+            return "shown";
         }
     }
 

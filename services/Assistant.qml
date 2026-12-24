@@ -9,9 +9,10 @@ import Quickshell.Io
 import Criticality
 import qs.config
 
-// Claude, for the assistant panel (modules/assistant): two conversations,
-// each run through the Claude Code CLI (`claude -p`) with whatever account
-// the CLI is signed in to. No API key, and nothing of claude.ai's own.
+// Claude, for the assistant panel (modules/assistant): conversations (a
+// tab each), each run through the Claude Code CLI (`claude -p`) with
+// whatever account the CLI is signed in to. No API key, and nothing of
+// claude.ai's own.
 //
 //   chat   Claude with no tools at all: it can't read a file or run a
 //          command, and it gets none of the machine's Claude Code set-up
@@ -20,6 +21,11 @@ import qs.config
 //          assistant.directory. Whatever it would stop and ask leave for
 //          (a command, a write, a file outside the directory) is asked on
 //          the panel: `ask` holds the question, respond() answers it.
+//   codeb, codec, coded, codee
+//          more Claude Code tabs, opened and closed on the panel (`pool`,
+//          openTab, closeTab): each a conversation of its own, with its
+//          own session and its own claude, at work beside the others.
+//          The code tabs share one history (Channel.shelf).
 //
 // A message can carry pictures, PDFs and text files (attach, pasteClip):
 // they go to Claude as content blocks beside the words. On the code tab a
@@ -60,7 +66,7 @@ import qs.config
 // and about how long it has left, worked out from that and the time gone
 // (workflowStep): the CLI says neither in so many words.
 //
-// The two conversations are shown on the plate out of the frame and in a
+// The conversations are shown on the plate out of the frame and in a
 // window of its own (modules/assistant/AssistantWindow.qml, `windowOpen`,
 // summonWindow), both at once if asked: one pane each (AssistantPane.qml).
 // The window follows you as every window of an app does, and where it was
@@ -147,13 +153,13 @@ Singleton {
     }
 
     // Stop a job for good (claude, what it started, its host) and clear
-    // its files: "chat-<id>" as `jobs` names it, "chat" or "code" for
-    // that conversation's, "all" for every one.
+    // its files: "chat-<id>" as `jobs` names it, a tab's key ("chat",
+    // "code", "codeb", ...) for that conversation's, "all" for every one.
     function stopJob(which: string): string {
         const m = /^([a-z]+)(?:-([a-z0-9]+))?$/.exec(which);
         if (!m)
             return "no such job";
-        for (const c of [chatChannel, codeChannel])
+        for (const c of channels)
             if (c.job && (which === "all" || (m[1] === c.key && (m[2] === undefined || m[2] === c.job.id))))
                 c.halt();
         Quickshell.execDetached(host.concat(["stop", "--forget"], which === "all" ? ["--all"] : ["--key", m[1]], m[2] !== undefined ? ["--id", m[2]] : []));
@@ -197,30 +203,113 @@ Singleton {
 
     readonly property Channel chat: chatChannel
     readonly property Channel code: codeChannel
-    readonly property bool busy: chat.busy || code.busy
-    readonly property bool asking: chat.ask !== null || code.ask !== null
+    // The Claude Code tabs there can be: the first, always open, and four
+    // more opened and closed on the plate (openTab, closeTab). A fixed
+    // pool, so a tab's key (in the state files, a job's name and unit) is
+    // the same from one shell to the next. Letters only: the host takes
+    // no other key (services/assistant-host.py).
+    readonly property var pool: ["code", "codeb", "codec", "coded", "codee"]
+    // every tab, chat first, then the pool in its order
+    readonly property var channels: [chatChannel, codeChannel, codeB, codeC, codeD, codeE]
+    // the keys of the tabs open, in that order
+    readonly property var openTabs: channels.filter(c => c.opened).map(c => c.key)
+    readonly property bool busy: channels.some(c => c.busy)
+    readonly property bool asking: channels.some(c => c.ask !== null)
     // a reply finished that has not been looked at yet
-    readonly property bool unseen: chat.unseen || code.unseen
-    // agents at work on either tab
-    readonly property int agentsRunning: chat.agentsRunning + code.agentsRunning
+    readonly property bool unseen: channels.some(c => c.unseen)
+    // agents at work on any tab
+    readonly property int agentsRunning: channels.reduce((n, c) => n + c.agentsRunning, 0)
     // a tab whose CLI is still up after the reply, for work in the
     // background (agents, a command); it takes no message till that is done
-    readonly property bool lingering: chat.lingering || code.lingering
-    // the tab that wants looking at: one asking leave, then one with a
-    // reply not yet read; "" for neither
-    readonly property string wanted: code.ask !== null ? "code" : chat.ask !== null ? "chat" : chat.unseen ? "chat" : code.unseen ? "code" : ""
-    // ultracode can be had on the code tab with the model it has now, as
-    // the CLI said when asked (checkUltracode): -1 not known, 0 no, 1 yes
-    readonly property int ultracodeAvailable: ultracodeAskedFor === codeChannel.model ? ultracodeSaid : -1
-    // what the CLI last said, and for which model
-    property int ultracodeSaid: -1
-    property string ultracodeAskedFor: ""
-    // the model being asked about, and another ask waiting on that one
+    readonly property bool lingering: channels.some(c => c.lingering)
+    // the tab that wants looking at: one asking leave (a code tab, in the
+    // pool's order, before chat), then one with a reply not yet read
+    // (chat, then the code tabs); "" for none
+    readonly property string wanted: {
+        const order = channels.slice(1).concat([chatChannel]);
+        const asks = order.find(c => c.ask !== null);
+        if (asks)
+            return asks.key;
+        const unread = channels.find(c => c.unseen);
+        return unread ? unread.key : "";
+    }
+    // ultracode can be had on the first code tab with the model it has
+    // now, as the CLI said when asked (checkUltracode): -1 not known, 0
+    // no, 1 yes. Each tab has its own (Channel.ultracodeAvailable).
+    readonly property int ultracodeAvailable: ultracodeFor(codeChannel.model)
+    // what the CLI said, by model: {model: 0 | 1}
+    property var ultracodeSaid: ({})
+    // the model being asked about, and the ones waiting on that ask
     property string ultracodeProbing: ""
-    property bool ultracodeAgain: false
+    property var ultracodeWaiting: []
+
+    function ultracodeFor(model: string): int {
+        const said = ultracodeSaid[model];
+        return said === undefined ? -1 : said;
+    }
 
     function channel(key: string): Channel {
-        return key === "code" ? codeChannel : chatChannel;
+        return channels.find(c => c.key === key) ?? chatChannel;
+    }
+
+    // a tab's key, as one is named (over IPC, in a file kept, by the
+    // plate): itself while that tab is open, or before the state file is
+    // read (which may open it); "code" for a Claude Code tab that is
+    // closed; "" for no tab at all
+    function tabFor(key: string): string {
+        if (key === "chat")
+            return key;
+        if (!pool.includes(key))
+            return "";
+        return !loaded || channel(key).opened ? key : "code";
+    }
+
+    // Open the next Claude Code tab of the pool, a conversation of its own
+    // with nothing said: its key, or "" with all five open.
+    function openTab(): string {
+        const c = channels.find(c => c.tools && !c.opened);
+        if (!c)
+            return "";
+        c.clear();
+        c.pickModel = "";
+        c.effort = "";
+        c.mode = "manual";
+        c.ultracode = false;
+        c.opened = true;
+        save();
+        return c.key;
+    }
+
+    // Close a Claude Code tab of the pool: its conversation goes in the
+    // code tabs' history, as a new one would put it there. Only while it
+    // is idle: no turn, no claude up, no leave asked, nothing waiting to
+    // be sent (the plate asks first, and stops it: Channel.closing). Says
+    // "closed", or why not.
+    function closeTab(key: string): string {
+        if (key === "chat" || key === "code")
+            return "kept: the " + (key === "chat" ? "claude" : "first claude code") + " tab is always there";
+        if (!pool.includes(key) || !channel(key).opened)
+            return "no such tab: " + key + " (open: " + openTabs.join(" ") + ")";
+        const c = channel(key);
+        if (!c.idle)
+            return "busy: " + c.title.toLowerCase() + " is at work; stop it first";
+        c.closing = false;
+        c.shelve();
+        c.clear();
+        c.attachments = [];
+        c.opened = false;
+        if (lastTab === key)
+            lastTab = "code";
+        if (windowTab === key)
+            windowTab = "code";
+        save();
+        return "closed";
+    }
+
+    // The tabs open, a line each, for `ipc call assistant tabs`: the key,
+    // the title, and what it is doing.
+    function tabs(): string {
+        return channels.filter(c => c.opened).map(c => c.key + "  " + c.title + "  " + c.doing).join("\n");
     }
 
     // The plate that is out, for the shell coming back after a restart (an
@@ -268,7 +357,7 @@ Singleton {
     property string lastTab: "chat"
 
     function onTab(tab: string): void {
-        if ((tab !== "chat" && tab !== "code") || tab === lastTab)
+        if (tabFor(tab) !== tab || tab === lastTab)
             return;
         lastTab = tab;
         // (a shut window opens on it)
@@ -307,15 +396,17 @@ Singleton {
     // workspace it comes to the one in front of you and takes the
     // keyboard; open on this one it takes the keyboard, or with `toggle`
     // (its key, ipc toggle) shuts.
-    // `tab`: "chat" or "code" to turn it to that one, "" as it is. Turned
-    // to another tab by a toggle, it stays, as the plate does: its key
-    // with a reply waiting on the other tab goes over to that one.
+    // `tab`: a tab's key to turn it to that one ("code" for a code tab
+    // that is closed), "" as it is. Turned to another tab by a toggle, it
+    // stays, as the plate does: its key with a reply waiting on another
+    // tab goes over to that one.
     function summonWindow(toggle: bool, tab: string): void {
         if (!Config.assistant.enabled)
             return;
-        const turned = (tab === "chat" || tab === "code") && tab !== windowTab;
+        const to = tabFor(tab);
+        const turned = to !== "" && to !== windowTab;
         if (turned)
-            windowTab = tab;
+            windowTab = to;
         if (!windowOpen)
             check();
         Windows.summon("assistant", toggle && !turned);
@@ -613,16 +704,17 @@ Singleton {
 
     // ask the CLI whether ultracode can be had (dynamic workflows on, and
     // a model that has it): a control request with no message, so no turn
-    // and nothing spent. Once for each model the code tab has; asked again
-    // after one that got no answer.
-    function checkUltracode(): void {
-        const m = codeChannel.model;
-        if (ultracodeAvailable >= 0)
+    // and nothing spent. Once for each model a code tab has (the first
+    // tab's, unless one is named); asked again after one that got no
+    // answer.
+    function checkUltracode(model = undefined): void {
+        const m = model === undefined ? codeChannel.model : String(model);
+        if (ultracodeFor(m) >= 0)
             return;
-        // (one at a time: asked again once that one is done)
+        // (one at a time: the others asked once that one is done)
         if (ultraProbe.running) {
-            if (ultracodeProbing !== m)
-                ultracodeAgain = true;
+            if (ultracodeProbing !== m && !ultracodeWaiting.includes(m))
+                ultracodeWaiting = ultracodeWaiting.concat([m]);
             return;
         }
         ultracodeProbing = m;
@@ -657,8 +749,9 @@ Singleton {
                     return;
                 const applied = m.response?.response?.applied;
                 if (applied && applied.ultracodeAvailable !== undefined) {
-                    root.ultracodeSaid = applied.ultracodeAvailable ? 1 : 0;
-                    root.ultracodeAskedFor = root.ultracodeProbing;
+                    const said = Object.assign({}, root.ultracodeSaid);
+                    said[root.ultracodeProbing] = applied.ultracodeAvailable ? 1 : 0;
+                    root.ultracodeSaid = said;
                 }
                 // stdin shut: the CLI leaves
                 ultraProbe.stdinEnabled = false;
@@ -666,10 +759,11 @@ Singleton {
         }
         onExited: {
             ultraGiveUp.stop();
-            // the model changed while it was being asked about
-            if (root.ultracodeAgain) {
-                root.ultracodeAgain = false;
-                Qt.callLater(root.checkUltracode);
+            // another model was picked while this one was being asked about
+            if (root.ultracodeWaiting.length > 0) {
+                const next = root.ultracodeWaiting[0];
+                root.ultracodeWaiting = root.ultracodeWaiting.slice(1);
+                Qt.callLater(root.checkUltracode, next);
             }
         }
     }
@@ -785,7 +879,28 @@ Singleton {
         id: ch
 
         required property string key
-        readonly property bool tools: key === "code"
+        // every tab but chat is Claude Code's
+        readonly property bool tools: key !== "chat"
+        // as the plate names it: CLAUDE, CLAUDE CODE, CLAUDE CODE 2 ...
+        readonly property string title: !tools ? "CLAUDE" : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
+        // and a notification: Claude, Claude Code, Claude Code 2 ...
+        readonly property string name: !tools ? "Claude" : key === "code" ? "Claude Code" : "Claude Code " + (root.pool.indexOf(key) + 1)
+        // the tab is on the plate (chat and the first code tab always are;
+        // root.openTab, closeTab for the rest, kept in the state file)
+        property bool opened: key === "chat" || key === "code"
+        // nothing under way: no turn, no claude up (or a job's relay on its
+        // way), no leave asked, nothing waiting to be sent. Only so can
+        // the tab be closed.
+        readonly property bool idle: !busy && !proc.running && !proc.attaching && job === null && ask === null && queue.length === 0 && later.length === 0
+        // to be closed once it is idle (the plate's "are you sure?" said
+        // yes to closing it at work: it has been stopped)
+        property bool closing: false
+        onIdleChanged: if (idle && closing)
+            Qt.callLater(root.closeTab, key)
+        // what it is doing, in a word or two (ipc: assistant tabs)
+        readonly property string doing: ask !== null ? "asking leave" : busy ? "working" : lingering ? "agents at work" : unseen ? "new message" : "idle"
+        // ultracode can be had with this tab's model (root.checkUltracode)
+        readonly property int ultracodeAvailable: tools ? root.ultracodeFor(model) : 0
         // what has been said: {role, body, tag, outcome, ref}
         //   role   you | claude | tool | note
         //   tag    a tool's name
@@ -916,10 +1031,15 @@ Singleton {
         // {name, path, kind: image | pdf | text | path, media, data, temp}
         property var attachments: []
         property var reading: []
-        // conversations put away: {title, at, session, dir, log, named}
+        // conversations put away: {title, at, session, dir, log, named, tab}
         //   named  the title is Claude's few words on the whole of it, not
         //          its first message (assistant.nameModel)
+        //   tab    the key of the tab it was on
+        // The code tabs share one: the first code tab's, where the others
+        // put theirs (shelf), and which `history` is on each.
         property var archive: []
+        readonly property var shelf: tools && key !== "code" ? root.code : ch
+        readonly property var history: shelf.archive
 
         function setMode(m: string): void {
             if (!(m in root.modes))
@@ -1006,7 +1126,6 @@ Singleton {
 
         // post one, in place of the one up for this tab
         function post(kind: string): void {
-            const name = tools ? "Claude Code" : "Claude";
             let summary, body, icon, label;
             let row = -1;
             if (kind === "ask") {
@@ -1390,7 +1509,7 @@ Singleton {
         function readNext(): void {
             if (reader.running || reading.length === 0)
                 return;
-            reader.command = ["sh", root.attachScript, "read", reading[0].path, key];
+            reader.command = ["sh", root.attachScript, "read", reading[0].path, tools ? "code" : "chat"];
             reader.running = true;
         }
 
@@ -1494,14 +1613,15 @@ Singleton {
             if (title === "")
                 return;
             const at = Date.now();
-            archive = [{
+            shelf.archive = [{
                     title: title,
                     at: at,
                     session: session,
                     dir: sessionDir,
                     log: dump().log,
-                    named: false
-                }].concat(archive).slice(0, 40);
+                    named: false,
+                    tab: key
+                }].concat(shelf.archive).slice(0, 40);
             nameLater(at);
         }
 
@@ -1539,9 +1659,9 @@ Singleton {
         function named(at: real, said: string): void {
             const line = said.split("\n").map(l => l.trim()).find(l => l !== "") ?? "";
             const name = line.replace(/^[#*\s]+/, "").replace(/^["'“‘]+|["'”’.]+$/g, "").trim().slice(0, 80);
-            if (name === "" || !archive.some(a => a.at === at))
+            if (name === "" || !shelf.archive.some(a => a.at === at))
                 return;
-            archive = archive.map(a => a.at === at ? Object.assign({}, a, {
+            shelf.archive = shelf.archive.map(a => a.at === at ? Object.assign({}, a, {
                     title: name,
                     named: true
                 }) : a);
@@ -1549,11 +1669,12 @@ Singleton {
         }
 
         // take one back out: what is on the plate is put away in its place
+        // (`i` in `history`: a code tab takes one put away by any of them)
         function resume(i: int): void {
-            const old = archive[i];
+            const old = shelf.archive[i];
             if (!old || busy)
                 return;
-            archive = archive.filter((_, n) => n !== i);
+            shelf.archive = shelf.archive.filter((_, n) => n !== i);
             shelve();
             clear();
             restore(old);
@@ -1561,7 +1682,7 @@ Singleton {
         }
 
         function forget(i: int): void {
-            archive = archive.filter((_, n) => n !== i);
+            shelf.archive = shelf.archive.filter((_, n) => n !== i);
             root.save();
         }
 
@@ -2623,22 +2744,46 @@ Singleton {
 
         key: "code"
     }
+    // the rest of the pool, open or not (root.pool)
+    Channel {
+        id: codeB
+
+        key: "codeb"
+    }
+    Channel {
+        id: codeC
+
+        key: "codec"
+    }
+    Channel {
+        id: codeD
+
+        key: "coded"
+    }
+    Channel {
+        id: codeE
+
+        key: "codee"
+    }
 
     property bool loaded: false
 
     function save(): void {
         // (not from the middle of a journal: see Channel.rewind)
-        if (!loaded || chatChannel.replaying || codeChannel.replaying)
+        if (!loaded || channels.some(c => c.replaying))
             return;
-        const all = c => Object.assign(c.dump(), {
-                prefs: c.prefs(),
-                archive: c.archive
-            });
-        store.setText(JSON.stringify({
-            chat: all(chatChannel),
-            code: all(codeChannel),
+        // each tab open, by its key; `tabs` names them
+        const out = {
+            tabs: openTabs,
             tab: lastTab
-        }));
+        };
+        for (const c of channels)
+            if (c.opened)
+                out[c.key] = Object.assign(c.dump(), {
+                    prefs: c.prefs(),
+                    archive: c.archive
+                });
+        store.setText(JSON.stringify(out));
         saveLive();
     }
 
@@ -2646,12 +2791,13 @@ Singleton {
     // (assistant-live.json): written at every send, where the state file
     // with its conversations put away would be megabytes each time.
     function saveLive(): void {
-        if (!loaded || chatChannel.replaying || codeChannel.replaying)
+        if (!loaded || channels.some(c => c.replaying))
             return;
-        liveStore.setText(JSON.stringify({
-            chat: chatChannel.carried(),
-            code: codeChannel.carried()
-        }));
+        const out = {};
+        for (const c of channels)
+            if (c.opened)
+                out[c.key] = c.carried();
+        liveStore.setText(JSON.stringify(out));
     }
 
     // The jobs and what was unread, from the small file, once the
@@ -2662,7 +2808,12 @@ Singleton {
         try {
             live = JSON.parse(liveStore.text());
         } catch (err) {}
-        for (const c of [chatChannel, codeChannel]) {
+        for (const c of channels) {
+            // (a tab with a job is open, whatever the state file said)
+            if (live?.[c.key]?.job)
+                c.opened = true;
+            if (!c.opened)
+                continue;
             c.rejoin(live?.[c.key]);
             // its claude may still be at work, or have finished while no
             // shell was there
@@ -2691,7 +2842,12 @@ Singleton {
         onLoaded: {
             try {
                 const j = JSON.parse(text());
-                for (const [c, was] of [[chatChannel, j.chat], [codeChannel, j.code]]) {
+                // the tabs open first (a file from before there were more
+                // than two has none: chat and code)
+                for (const c of root.channels)
+                    c.opened = c.key === "chat" || c.key === "code" || (Array.isArray(j.tabs) && j.tabs.includes(c.key));
+                for (const c of root.channels) {
+                    const was = c.opened ? j[c.key] : null;
                     c.restore(was);
                     c.pickModel = String(was?.prefs?.model ?? "");
                     c.effort = String(was?.prefs?.effort ?? "");
@@ -2700,10 +2856,12 @@ Singleton {
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
-                if (j.tab === "chat" || j.tab === "code")
-                    root.lastTab = j.tab;
-                // (a window put back after a restart has its tab already)
-                if (!root.windowOpen)
+                // (a tab closed since: the first code tab)
+                if (j.tab === "chat" || root.pool.includes(j.tab))
+                    root.lastTab = root.channel(j.tab).opened ? j.tab : "code";
+                // (a window put back after a restart has its tab already,
+                // unless that tab has been closed since)
+                if (!root.windowOpen || !root.channel(root.windowTab).opened)
                     root.windowTab = root.lastTab;
                 // the window's size was kept here once: its keeper takes
                 // it, if it has none (after this file is read, which the

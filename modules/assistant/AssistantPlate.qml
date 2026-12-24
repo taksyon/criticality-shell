@@ -66,8 +66,10 @@ Item {
     Component.onCompleted: {
         const was = Assistant.plateKept();
         if (was && was.screen === screenName && Config.assistant.enabled) {
-            if (was.tab === "chat" || was.tab === "code")
-                tab = was.tab;
+            // (a code tab closed since: the pane goes to the first, once
+            // the conversations are read)
+            if (Assistant.tabFor(was.tab) !== "")
+                tab = Assistant.tabFor(was.tab);
             locked = was.locked === true;
             // (a locked plate without the keyboard doesn't take it)
             engaged = !locked || was.engaged === true;
@@ -112,7 +114,7 @@ Item {
     // level with its slot, as far as the frame allows
     readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
 
-    // "chat" or "code"
+    // a tab's key: "chat", "code", "codeb" ...
     property alias tab: pane.tab
     onTabChanged: keep()
     onIsOpenChanged: {
@@ -126,8 +128,8 @@ Item {
     function open(which = ""): void {
         if (!Config.assistant.enabled)
             return;
-        if (which === "chat" || which === "code")
-            tab = which;
+        if (Assistant.tabFor(which) !== "")
+            tab = Assistant.tabFor(which);
         else if (!isOpen)
             // (the tab last on show, here, in the window or before the shell restarted)
             tab = Assistant.lastTab;
