@@ -991,7 +991,9 @@ Item {
     }
 
     // A priority to pick: its name on a key in its colour, the one picked
-    // lit (no radio mark, so that the four fit on one line, in a card too)
+    // lit (no radio mark, so that the four fit on one line, in a card too).
+    // A click picks without taking the focus (Tab still reaches the key):
+    // whoever was writing the title or the description goes on writing.
     component PrioKey: T.Button {
         id: pk
 
@@ -1003,7 +1005,7 @@ Item {
         implicitHeight: Tokens.t(26)
         implicitWidth: Math.max(Tokens.t(40), pkName.implicitWidth + Tokens.t(8) * 2)
         hoverEnabled: true
-        focusPolicy: Qt.StrongFocus
+        focusPolicy: Qt.TabFocus
 
         background: CutBox {
             tl: Tokens.t(5)

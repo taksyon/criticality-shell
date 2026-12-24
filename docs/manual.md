@@ -1592,7 +1592,9 @@ ringing.
   With no title nothing is hung, and what was written waits. The four
   priority keys under them, **LOW**, **ROUTINE**, **PRIORITY** and
   **URGENT** on one line, each in its colour, pick the new order's
-  priority (the picked one is lit).
+  priority (the picked one is lit). A click on one leaves the cursor
+  where it was, so you can pick a priority in the middle of writing and
+  go on typing; the same goes for the four on a card opened to change.
 
   A card's title and description run across the whole tag, right of the
   band it hangs from. Under them its keys are in one row: **CLEAR TAG**

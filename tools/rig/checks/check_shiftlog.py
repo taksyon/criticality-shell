@@ -301,6 +301,58 @@ def check_order_hung_with_description(rig):
         _shut(rig)
 
 
+def check_priority_click_leaves_the_writing(rig):
+    """A click on a priority key picks it and leaves the focus where it
+    was: typing goes on in the title or the description of the order
+    being written, and in the title of a card opened to change. (What is
+    typed after the click landing in the box is the proof: a key that
+    took the focus would swallow it.)"""
+    _fresh(rig)
+    mark = rig.mark()
+    desc = "root.find(%s, 'objectName', 'orderDescription')" % PANE
+    entry = "root.find(%s, 'objectName', 'orderEntry')" % PANE
+    title = "root.find(%s, 'objectName', 'cardTitle')" % PANE
+    try:
+        win = _open(rig)
+        rig.click(*_at(rig, win, "orderEntry"))
+        rig.settle(0.3)
+        rig.type("Replace")
+        rig.click(*_at(rig, win, "prio-urgent"))
+        rig.wait_probe(PANE + ".priority", "urgent")
+        rig.type(" the fan")
+        rig.wait_probe(entry + ".text", "Replace the fan")
+        rig.key("Tab")
+        rig.settle(0.3)
+        rig.type("the bearing")
+        rig.click(*_at(rig, win, "prio-low"))
+        rig.wait_probe(PANE + ".priority", "low")
+        rig.type(" is gone")
+        rig.wait_probe(desc + ".text", "the bearing is gone")
+        rig.key("ctrl+Return")
+        rig.wait_probe("ShiftLog.orders.length", 1)
+        got = _orders(rig)[0]
+        assert (got["title"], got["description"], got["priority"]) == ("Replace the fan", "the bearing is gone", "low"), got
+        # the same on the card, opened to change
+        rig.click(*_at(rig, win, "cardEdit"))
+        rig.wait_probe(PANE + ".changing", got["id"])
+        rig.settle(0.3)
+        rig.click(*_at(rig, win, "cardTitle"))
+        rig.settle(0.3)
+        rig.key("End")
+        rig.type(" today")
+        rig.click(*_at(rig, win, "cardPrio-high"))
+        rig.wait_probe(PANE + ".draftPriority", "high")
+        rig.type(" please")
+        rig.wait_probe(title + ".text", "Replace the fan today please")
+        rig.key("Return")
+        rig.wait_probe(PANE + ".changing", "", 3)
+        got = _orders(rig)[0]
+        assert (got["title"], got["priority"]) == ("Replace the fan today please", "high"), got
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 def check_order_scrap_held(rig):
     """A hanging card's SCRAP takes the order away when held, not on a click."""
     _fresh(rig, [{"title": "Hung by mistake"}, {"title": "Stays"}])
