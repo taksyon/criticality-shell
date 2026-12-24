@@ -209,16 +209,16 @@ Item {
         entry.cursorPosition = entry.length;
     }
     // the Claude Code tabs open, and the tabs list's rows: one a tab, with
-    // what it is doing, its folder (first an amber warning, with another
-    // tab working there too) and its first message, and a key to pick its
-    // folder; then NEW
-    // CLAUDE CODE TAB while there is room
+    // what it is doing, its folder (then, in amber, a warning with another
+    // tab working there too, or in the same git repository) and its first
+    // message, and a key to pick its folder; then NEW CLAUDE CODE TAB
+    // while there is room
     readonly property var codeTabs: Assistant.channels.filter(c => c.tools && c.opened)
     readonly property var tabRows: codeTabs.map(c => ({
                 key: c.key,
                 label: c.title,
                 detail: c.ask !== null ? "ASKS LEAVE" : c.busy ? "WORKING" : c.lingering ? "AGENTS AT WORK" : c.unseen ? "NEW MESSAGE" : "",
-                note: (c.sharing.length === 0 ? [] : [c.sharing.length === 1 ? "SAME FOLDER AS " + c.sharing[0].title : "SAME FOLDER AS " + c.sharing.length + " OTHER TABS"]).concat([Assistant.tilde(c.directory)], root.firstWords(c) !== "" ? [root.firstWords(c)] : []).join(" · "),
+                note: [Assistant.tilde(c.directory)].concat(c.sharing.length === 0 ? [] : [(c.sharesFolder ? "SAME FOLDER AS " : "SAME REPOSITORY AS ") + (c.sharing.length === 1 ? c.sharing[0].title : c.sharing.length + " OTHER TABS")], root.firstWords(c) !== "" ? [root.firstWords(c)] : []).join(" · "),
                 warn: c.sharing.length > 0,
                 icon: "terminal",
                 act: "folder_open",
@@ -290,14 +290,14 @@ Item {
     // Pass on (`sheet` "pass"): a reply, or what is selected in it, sent
     // to another Claude Code tab as its next message, saying where it
     // came from (Assistant.passTo): a turn begun there, or queued with
-    // that tab at work. `passing` {from, text, part}: part, the words are
-    // a selection.
+    // that tab in a turn (a tab whose folder is gone takes nothing).
+    // `passing` {from, text, part}: part, the words are a selection.
     property var passing: null
     property string passSaid: ""
     readonly property var passRows: Assistant.channels.filter(c => c.tools && c.opened && c.key !== root.tab).map(c => ({
                 key: c.key,
                 label: c.title,
-                detail: c.proc.running || c.proc.attaching ? "AT WORK: QUEUED THERE" : "",
+                detail: c.goneFolder() !== "" ? "FOLDER NOT THERE" : c.busy ? "AT WORK: QUEUED THERE" : c.lingering ? "AGENTS AT WORK" : "",
                 note: Assistant.tilde(c.directory),
                 icon: "terminal"
             })).concat(root.codeTabs.length < Assistant.pool.length ? [
@@ -1747,7 +1747,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : root.talk.tools ? "reads files and runs commands in " + Assistant.tilde(root.talk.directory) + ", and asks first" + (root.talk.sharing.length > 0 ? "; " + root.talk.sharing.map(c => c.title).join(", ") + (root.talk.sharing.length === 1 ? " works" : " work") + " there too" : "") : "no files, no commands: only talk"
+                text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : root.talk.tools ? "reads files and runs commands in " + Assistant.tilde(root.talk.directory) + ", and asks first" + (root.talk.sharing.length > 0 ? "; " + root.talk.sharing.map(c => c.title).join(", ") + (root.talk.sharing.length === 1 ? " works" : " work") + (root.talk.sharesFolder ? " there too" : " in the same repository too") : "") : "no files, no commands: only talk"
                 label: true
                 font.capitalization: Font.MixedCase
                 font.pixelSize: Tokens.font.tiny
@@ -1813,6 +1813,7 @@ Item {
             readonly property var choices: [
                 {
                     label: "WORK IN THIS FOLDER",
+                    detail: folderSheet.its.title,
                     icon: "check",
                     note: root.folderSaid,
                     warn: root.folderSaid !== "",
@@ -1822,7 +1823,8 @@ Item {
             ].concat(folderSheet.its.folder !== "" ? [
                 {
                     label: "THE SETTINGS' FOLDER",
-                    detail: Assistant.tilde(Assistant.expand(String(Config.assistant.directory || "~"))),
+                    // (a path, spelt as it is: not the detail's capitals)
+                    note: Assistant.tilde(Assistant.expand(String(Config.assistant.directory || "~"))),
                     icon: "settings_backup_restore",
                     reset: true
                 }
@@ -1839,7 +1841,9 @@ Item {
                     })))
 
             visible: root.sheet === "folder"
-            title: "FOLDER · " + folderSheet.its.title + " · " + Assistant.tilde(root.folderDir)
+            // (the tab's name on WORK IN THIS FOLDER: a long path, cut
+            // from the left, keeps its end)
+            title: "FOLDER · " + Assistant.tilde(root.folderDir)
             items: folderSheet.choices
             onPicked: index => {
                 const it = folderSheet.choices[index];
