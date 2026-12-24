@@ -704,3 +704,127 @@ def check_fullscreen_puts_plates_away(rig):
         _away(rig)
         _go(rig, 1)
     _errors(rig, mark)
+
+
+# ---- the update panel, while its rebuild runs ---------------------------
+
+# The update panel's REBUILD (updates.rebuild), a stand-in for the check:
+# it says it has started, waits for a go, and says it has finished; the
+# panel's script (Updates.script()) then waits for Enter, as it does after
+# a real rebuild. Never the real one: the default is a sudo nixos-rebuild.
+REBUILD = ('touch "$XDG_RUNTIME_DIR/rig-rebuild-started"; echo REBUILDING; '
+           'while [ ! -e "$XDG_RUNTIME_DIR/rig-rebuild-go" ]; do sleep 0.1; done; '
+           'touch "$XDG_RUNTIME_DIR/rig-rebuild-finished"; echo BUILT')
+
+
+def check_update_panel_stows_on_a_click_elsewhere(rig):
+    """The update panel goes on a click elsewhere (the focus grab cleared)
+    as the other bar panels do, with no rebuild, while one runs and once
+    it has finished (waiting for Enter); the rebuild goes on while the
+    panel is away, and the panel shows its terminal again when it comes
+    back. Locked, it stays (and only gives up the keyboard). Enter at the
+    end closes the terminal and the panel, and the next panel has none.
+    Then the default REBUILD, a sudo nixos-rebuild, ends at the stand-in
+    sudo (tools/rig/stub.py)."""
+    mark = rig.mark()
+    marks = {n: os.path.join(rig.run_dir, "rig-rebuild-" + n) for n in ("started", "go", "finished")}
+    for path in marks.values():
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
+    before = rig.read_config().get("updates", {}).get("rebuild")
+    P = item("popouts")
+
+    def bring(why):
+        rig.ipc("bar", "open", "updates")
+        rig.wait_probe("%s.current === 'updates' && %s.reveal > 0.99" % (P, P), True, 5)
+        assert rig.probe(P + ".pinned") is True, "the update panel came out unpinned (%s)" % why
+
+    def terminal():
+        return rig.probe(P + ".overhang.width > 0")
+
+    def click_away(why):
+        rig.probe(GRAB + ".cleared()")
+        rig.wait_for(lambda: rig.probe(out("popouts")) is False, 5,
+                     what="a click elsewhere to put the update panel away (%s)" % why)
+
+    def locked_stays(why):
+        # (the pointer off the panel, which would hold it once unlocked)
+        rig.move(rig.size[0] * 3 // 4, rig.size[1] // 4)
+        _lock(rig, "popouts")
+        rig.probe(GRAB + ".cleared()")
+        rig.wait_probe(FRAME + ".wantsKeyboard", False, 5)
+        rig.settle(0.4)
+        assert rig.probe(out("popouts")) is True, "a click elsewhere put the locked update panel away (%s)" % why
+        # unlocked away from the panel, it goes
+        rig.probe(P + ".setLocked(false)")
+        rig.wait_for(lambda: rig.probe(out("popouts")) is False, 5, what="the unlocked update panel to go (%s)" % why)
+
+    rig.write_config({"updates": {"rebuild": REBUILD}})
+    try:
+        rig.wait_probe("Config.updates.rebuild", REBUILD, 5)
+        _away(rig)
+
+        # no rebuild
+        bring("no rebuild")
+        assert not terminal(), "a terminal out of the update panel before any rebuild"
+        click_away("no rebuild")
+        bring("no rebuild, to lock")
+        locked_stays("no rebuild")
+
+        # a rebuild running
+        bring("to rebuild")
+        at = rig.wait_for(lambda: rig.spot("text", "REBUILD"), 5, what="the REBUILD key")
+        rig.click(*at)
+        rig.wait_for(lambda: os.path.exists(marks["started"]), 10, what="the rebuild to start")
+        rig.wait_for(terminal, 5, what="the rebuild's terminal out of the panel")
+        grid = rig.probe("[%s.run.columns, %s.run.rows]" % (P, P))
+        click_away("its rebuild running")
+        # (kept, waiting, at the size it had: its lines don't wrap anew)
+        assert rig.probe("!!%s.run && %s.run.running" % (P, P)) is True, "the rebuild's terminal went with the panel"
+        assert rig.probe("[%s.run.columns, %s.run.rows]" % (P, P)) == grid, "the waiting terminal's grid changed from %s" % grid
+        bring("its rebuild running")
+        rig.wait_for(terminal, 5, what="the running rebuild's terminal back with the panel")
+        locked_stays("its rebuild running")
+
+        # it goes on while the panel is away, and finishes
+        open(marks["go"], "w").close()
+        rig.wait_for(lambda: os.path.exists(marks["finished"]), 10, what="the rebuild to go on, and finish, with the panel away")
+
+        # finished, waiting for Enter
+        bring("its rebuild finished")
+        rig.wait_for(terminal, 5, what="the finished rebuild's terminal back with the panel")
+        click_away("its rebuild finished")
+        bring("its rebuild finished, for Enter")
+        rig.wait_for(terminal, 5, what="the finished rebuild's terminal back again")
+
+        # Enter (in the terminal, which a click gives the keys) closes the
+        # terminal and the panel; the next panel has no terminal
+        at = rig.wait_for(lambda: rig.spot("name", "nixos-rebuild"), 5, what="the rebuild's terminal")
+        rig.click(*at)
+        rig.key_until("Return", lambda: rig.probe(out("popouts")) is False)
+        rig.wait_probe("%s.run === null && !Updates.panelRun" % P, True, 5)
+        bring("after the rebuild")
+        rig.settle(0.4)
+        assert not terminal(), "the ended rebuild's terminal came back with the panel"
+        click_away("after the rebuild")
+    finally:
+        # (a rebuild left running by a failure: let it end)
+        with contextlib.suppress(OSError):
+            open(marks["go"], "w").close()
+        rig.write_config({"updates": {"rebuild": before}})
+        rig.wait_probe("Config.updates.rebuild", before, 5)
+    _away(rig)
+
+    # the default REBUILD never reaches the real sudo
+    assert before.startswith("sudo nixos-rebuild "), "updates.rebuild in the rig: %s" % before
+    n = len(rig.stub_calls("sudo"))
+    bring("the default rebuild")
+    rig.click(*rig.wait_for(lambda: rig.spot("text", "REBUILD"), 5, what="the REBUILD key"))
+    calls = rig.wait_for(lambda: rig.stub_calls("sudo")[n:], 10, what="the default rebuild at the stand-in sudo")
+    assert calls[0]["args"][:2] == ["nixos-rebuild", "switch"] and not calls[0]["passed"], calls
+    # (it failed: the terminal waits for Enter)
+    rig.click(*rig.wait_for(lambda: rig.spot("name", "nixos-rebuild"), 5, what="the default rebuild's terminal"))
+    rig.key_until("Return", lambda: rig.probe(out("popouts")) is False)
+    rig.wait_probe("%s.run === null && !Updates.panelRun" % P, True, 5)
+    _away(rig)
+    _errors(rig, mark)

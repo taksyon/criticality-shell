@@ -6,7 +6,6 @@ import QtQuick.Layouts
 import qs.config
 import qs.services
 import qs.components
-import qs.modules.dashboard
 
 // UPDATES: whether the running NixOS system is behind its flake, and how
 // old the flake's inputs are (services/Updates.qml). The status says why a
@@ -15,17 +14,20 @@ import qs.modules.dashboard
 // half of alarms.flakeDays and red past it. REBUILD and UPDATE INPUTS
 // slide a terminal out of the panel's far side (a quarter of the screen
 // wide, lines wrapping) and run updates.rebuild or updates.update in it:
-// type the sudo password there. The panel stays out and keeps the keyboard
-// while it runs; once it has finished, Enter closes the terminal and the
+// type the sudo password there. The terminal is the popout drawer's
+// (Popouts' `run`), lent to the panel while it is out: the panel goes as
+// any other does (a click elsewhere, Escape, another panel) while the
+// command runs, the command goes on, and the panel shows it again when it
+// comes back. Once it has finished, Enter closes the terminal and the
 // panel. The plant room (modules/plantroom) has the rest.
 Item {
     id: root
 
-    // a terminal window or the plant room is opening, or the rebuild is
-    // done with: the popout can go
+    // the plant room is opening: the popout can go
     signal done
-    // the popout should stay, and give the keyboard, while the rebuild runs
-    signal pin
+    // REBUILD or UPDATE INPUTS: run the script in the drawer's terminal
+    // (named so on its strip), and keep the popout, with the keyboard
+    signal runRequested(string name, string script)
     signal lockRequested(bool on)
 
     // the popout drawer's lock: the key is on the panel inside
@@ -40,14 +42,12 @@ Item {
     property bool barRight: false
     property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
 
-    // the terminal is out (or wanted out)
-    property bool termOpen: false
-    // what runs in it ("rebuild" or "update") and its script, fixed when
-    // it starts
-    property string which: ""
-    property string script: ""
-    // a rebuild or update is running: the popout holds (Popouts.held)
-    readonly property bool holding: termOpen && (term.item?.running ?? false)
+    // from Popouts: the run's terminal, null while there is none; it is
+    // put in `termSlot` while the panel is out
+    property Item session: null
+    readonly property alias termSlot: slot
+    // the terminal is out
+    readonly property bool termOpen: !!session
 
     // how far the terminal is out past the panel's edge, for Popouts (as
     // the annunciator's report tray)
@@ -64,21 +64,14 @@ Item {
     implicitHeight: main.implicitHeight
 
     function runHere(what: string): void {
-        if (termOpen)
+        // (one run at a time, on any screen)
+        if (termOpen || Updates.panelRun)
             return;
         const s = Updates.script(what);
         if (!s)
             return;
-        which = what;
-        script = s;
-        termOpen = true;
         Sounds.move("tray-out");
-        root.pin();
-    }
-
-    function finished(): void {
-        Updates.check();
-        root.done();
+        root.runRequested(what === "update" ? "nix flake update" : "nixos-rebuild", s);
     }
 
     // the terminal's plate, slid out of the panel's far side
@@ -107,29 +100,15 @@ Item {
             out: Math.max(Tokens.s(320), Math.round(root.screenWidth * 0.25)) + root.rim
             accent: main.tone
 
-            Loader {
-                id: term
+            // where the run's terminal goes (Popouts puts it in)
+            Item {
+                id: slot
 
                 // the plate's rim side is under the panel's plate
                 x: root.barRight ? fold.pad : root.rim + fold.pad
                 y: fold.gusset + Tokens.s(12)
                 width: fold.width - root.rim - fold.pad * 2
                 height: fold.height - fold.gusset * 2 - Tokens.s(24)
-                active: root.termOpen
-
-                sourceComponent: TerminalTray {
-                    fill: true
-                    name: root.which === "update" ? "nix flake update" : "nixos-rebuild"
-                    program: "/bin/sh"
-                    arguments: ["-c", root.script]
-                    focused: hasKeys
-                    onPressed: grabKeys()
-                    onEnded: root.finished()
-                    Component.onCompleted: {
-                        start();
-                        grabKeys();
-                    }
-                }
             }
         }
     }
@@ -330,6 +309,7 @@ Item {
                     Layout.preferredHeight: Tokens.s(34)
                     text: "REBUILD"
                     led: true
+                    enabled: !Updates.panelRun
                     lit: Updates.pending
                     lamp: Colours.hazard
                     onClicked: root.runHere("rebuild")
@@ -338,7 +318,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Tokens.s(34)
                     text: "UPDATE INPUTS"
-                    enabled: !root.termOpen
+                    enabled: !Updates.panelRun
                     onClicked: root.runHere("update")
                 }
                 Key {

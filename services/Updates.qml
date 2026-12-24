@@ -65,6 +65,9 @@ Singleton {
     readonly property bool lockMoved: !!nixpkgs && builtRev !== "" && !nixpkgs.fullRev.startsWith(builtRev) && !builtRev.startsWith(nixpkgs.fullRev)
 
     readonly property bool available: enabled && nixos
+    // the update panel's terminal is running a command, on some screen
+    // (set by the popout drawer that holds it): the panel's keys wait
+    property bool panelRun: false
     readonly property bool pending: available && (changed > 0 || lockMoved)
     // why, a line apiece
     readonly property var reasons: {

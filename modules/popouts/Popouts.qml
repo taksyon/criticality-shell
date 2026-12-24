@@ -7,6 +7,7 @@ import Quickshell
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.dashboard
 
 // The popout drawer. It is driven out of the bar as a machined plate braced
 // into the frame (MachinedPlate: gussets, cut corners, a keyed notch) and
@@ -24,6 +25,11 @@ import qs.components
 // (so the windows under it stay usable), until the key is pressed again,
 // its bar item is clicked, another panel is opened by a click, or it is
 // closed over IPC.
+//
+// The update panel's REBUILD and UPDATE INPUTS run in a terminal that is
+// kept here (`run`), not in the panel, and lent to the panel while it is
+// out: the panel goes the same ways while the command runs, the command
+// goes on, and the panel shows it again when it comes back.
 Item {
     id: root
 
@@ -51,9 +57,11 @@ Item {
     readonly property bool lockable: current !== "session" && current !== "traymenu"
 
     readonly property bool isOpen: current !== ""
-    // the panel can't go now (the update panel while its rebuild runs):
-    // nothing closes it or puts another in its place
-    readonly property bool held: loader.item?.holding ?? false
+    // the update panel's run: its terminal (TerminalTray), null while there
+    // is none. It stays here when the panel goes, in `runSlot` while it is
+    // out, and is dropped when its script ends (Enter, once finished).
+    property Item run: null
+    readonly property Item runSlot: loader.item?.termSlot ?? null
     // the plate, for the input mask and the frame's opening, and whatever
     // a panel ejects past it (the core monitor's tray): `overhang` in the
     // panel, a rect in its own coordinates
@@ -110,7 +118,7 @@ Item {
     }
 
     function hoverOpen(name: string, item: Item): void {
-        if (pinned || locked || held)
+        if (pinned || locked)
             return;
         // bar.clickToOpen: hover only ever closes (a click opens)
         if (name && Config.bar.clickToOpen)
@@ -128,8 +136,6 @@ Item {
 
     function openPinned(name: string, item: Item, data: var): void {
         closeTimer.stop();
-        if (held)
-            return;
         if ((pinned || locked) && current === name && payload === (data ?? null)) {
             close(true);
             return;
@@ -144,8 +150,6 @@ Item {
 
     // `force`: close even when locked (its own bar item, IPC, fullscreen)
     function close(force = false): void {
-        if (held)
-            return;
         if (locked && !force) {
             // only the keyboard is given up
             pinned = false;
@@ -169,10 +173,39 @@ Item {
     // channels): same place, pinned or not as it was
     function swap(name: string): void {
         closeTimer.stop();
-        if (held)
-            return;
         payload = null;
         current = name;
+    }
+
+    // the update panel's REBUILD or UPDATE INPUTS: the script in a
+    // terminal of the drawer's, and the popout kept, with the keyboard
+    function startRun(name: string, script: string): void {
+        if (run || Updates.panelRun)
+            return;
+        run = runComp.createObject(runPark, {
+            name: name,
+            arguments: ["-c", script]
+        });
+        Updates.panelRun = true;
+        locked = false;
+        pinned = true;
+    }
+
+    // its script has ended: the terminal goes, and the update panel with
+    // it if it is out
+    function endRun(): void {
+        const term = run;
+        run = null;
+        Updates.panelRun = false;
+        term?.destroy();
+        Updates.check();
+        if (current === "updates")
+            close(true);
+    }
+
+    Component.onDestruction: {
+        if (run)
+            Updates.panelRun = false;
     }
 
     function requestClose(): void {
@@ -192,7 +225,7 @@ Item {
 
         interval: 260
         onTriggered: {
-            if (!root.barHovered && !popHover.hovered && !root.pinned && !root.locked && !root.held)
+            if (!root.barHovered && !popHover.hovered && !root.pinned && !root.locked)
                 root.current = "";
         }
     }
@@ -603,12 +636,59 @@ Item {
             screenWidth: root.screen?.width ?? Tokens.s(1600)
             barRight: root.trayLeft
             rim: root.gap
-            // running a rebuild: keep the popout, and give it the keyboard
-            onPin: {
-                root.locked = false;
-                root.pinned = true;
-            }
+            session: root.run
+            onRunRequested: (name, script) => root.startRun(name, script)
             onDone: root.close(true)
+        }
+    }
+
+    // where the run's terminal waits while the update panel is away
+    // (hidden)
+    Item {
+        id: runPark
+
+        visible: false
+    }
+    Component {
+        id: runComp
+
+        TerminalTray {
+            id: term
+
+            // the size it last had in the panel, kept while it waits, so the
+            // screen keeps its columns and the command's lines don't wrap
+            // anew
+            property real keptWidth: 0
+            property real keptHeight: 0
+
+            parent: root.runSlot ?? runPark
+            width: root.runSlot ? root.runSlot.width : keptWidth
+            height: root.runSlot ? root.runSlot.height : keptHeight
+            onWidthChanged: {
+                if (root.runSlot && width > 0)
+                    keptWidth = width;
+            }
+            onHeightChanged: {
+                if (root.runSlot && height > 0)
+                    keptHeight = height;
+            }
+            fill: true
+            program: "/bin/sh"
+            focused: hasKeys
+            onPressed: grabKeys()
+            onEnded: root.endRun()
+            // back on show with the panel: the keys to it again
+            onParentChanged: {
+                if (parent && parent === root.runSlot)
+                    Qt.callLater(() => {
+                        if (root.run && root.run === term)
+                            term.grabKeys();
+                    });
+            }
+            Component.onCompleted: {
+                start();
+                grabKeys();
+            }
         }
     }
     Component {

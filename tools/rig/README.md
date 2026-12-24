@@ -468,11 +468,12 @@ user, and must not reach it.
   `battery.criticalAction` empty, `polkit.enabled` false and
   `osd.brightness` false, whatever a check writes.
 - Commands that would sleep, lock or switch off the machine, change the
-  backlight or the radios or open a browser are stand-ins on the rig's
-  PATH (the names in `RULES` of `stub.py`). A call that only reads is
-  passed on to the real command; the rest are logged and end there.
-  `claude` is `fake_claude.py`. Anything else on PATH is the real
-  program.
+  backlight or the radios, open a browser or rebuild the system (`sudo`,
+  `nixos-rebuild`, `home-manager`: the update panel's REBUILD and the plant
+  room's keys) are stand-ins on the rig's PATH (the names in `RULES` of
+  `stub.py`). A call that only reads is passed on to the real command;
+  the rest are logged and end there. `claude` is `fake_claude.py`.
+  Anything else on PATH is the real program.
 - No unit of your user manager. The assistant keeps its `claude` running
   apart from the shell (`services/assistant-host.py`), in a systemd scope
   where it finds the user manager's socket in `XDG_RUNTIME_DIR`. A rig's

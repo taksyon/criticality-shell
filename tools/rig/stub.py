@@ -1,7 +1,7 @@
 # tools/rig/stub.py
 """Stand-ins for the commands a rig's shell must never really run: the ones
 that sleep, lock or switch off the machine, change the backlight or the
-radios, open a browser, or use the network.
+radios, open a browser, use the network, or rebuild the system.
 
 The rig copies this file into its scratch dir and puts it on PATH under
 each name in RULES. A call is written to stubs.log beside the copy, a JSON
@@ -81,6 +81,12 @@ RULES = {
     # no unit of the real user manager, ever: the assistant's host
     # (services/assistant-host.py) then starts by its own double fork
     "systemd-run": 1,
+    # the update panel's and the plant room's commands (updates.rebuild,
+    # updates.switchGeneration, ...), refused as sudo with no password
+    # would be: nothing of the real system is rebuilt from a rig
+    "sudo": 1,
+    "nixos-rebuild": 1,
+    "home-manager": 1,
     # curl's "could not connect"
     "curl": 7,
     "wget": 4,

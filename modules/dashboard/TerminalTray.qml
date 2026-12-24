@@ -21,8 +21,9 @@ import qs.components
 // The file manager docks one too (modules/files/FilesTerminal): fill sizes
 // the screen from the room it is given instead of terminal.columns/rows,
 // and directory is where the shell starts. The update panel runs a rebuild
-// in one (program and arguments). The screen is in the panel font when
-// that is monospaced, else in the system's monospace (`face`).
+// in one (program and arguments), which the popout drawer keeps while the
+// panel is away. The screen is in the panel font when that is monospaced,
+// else in the system's monospace (`face`).
 Item {
     id: root
 

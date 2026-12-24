@@ -1888,9 +1888,13 @@ running system is behind its flake. Hover it for the panel:
   far side, a quarter of the screen wide with long lines wrapping, and run
   `updates.rebuild` (`sudo nixos-rebuild switch --flake {flake}`) or
   `updates.update` (`nix flake update --flake {flake}`) in it: type the
-  sudo password there. The panel stays out, and keeps the keyboard, until
-  the command has finished; then Enter closes the terminal and the panel,
-  and the status is checked again. `{flake}` is the flake's directory,
+  sudo password there. The panel takes the keyboard while it runs, and goes
+  as the other bar panels do (a click elsewhere, Escape, the close-window
+  key, another panel; a locked one stays): the command goes on, and the
+  terminal is back, with all it has printed, when you open the panel again.
+  One runs at a time, so the two keys wait while it does. Once it has
+  finished, Enter closes the terminal and the panel, and the status is
+  checked again. `{flake}` is the flake's directory,
   `updates.flake` or else where `alarms.flakeLock` is. The last key checks
   again now.
 
