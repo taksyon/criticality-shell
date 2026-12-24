@@ -10,6 +10,18 @@ import Quickshell.Io
 // inhibitor bound to `active`; hypridle honours those. Lid and power-key
 // actions are logind's and still apply.
 //   criticality-shell ipc call keepAwake set 60   (minutes; 0 off, -1 until off)
+//
+// It is kept through a restart of the shell within the login session (a
+// rebuild restarts it): $XDG_STATE_HOME/criticality/keep-awake.json holds
+// {"minutes": 60, "until": <ms since the epoch>} ({"minutes": -1,
+// "until": 0} until turned off, {"minutes": 0, "until": 0} off), and the
+// start takes it back quietly (no toast): a number of minutes with the
+// time it had left, or off if that ran out while the shell was down. In a
+// new login (services/Login.qml) it starts off: nobody asked for it in
+// this session.
+// The file is the shell's alone (`follow: false`: IPC is the way in).
+// Keep awake is not refused while it can't be read: the screen can still
+// be kept awake, in memory, and what was chosen is written once it reads.
 Singleton {
     id: root
 
@@ -19,16 +31,51 @@ Singleton {
     readonly property bool active: minutes !== 0
     // the choices the control panel offers, in minutes
     readonly property var choices: [0, 30, 60, 120, 240, -1]
+    // the file was read at the start, and what it held taken
+    readonly property bool ready: store.ready
+    // a choice not yet in the file (made while it couldn't be read, or
+    // before it was read): written once it can be
+    property bool owed: false
 
     function set(m: int): void {
+        apply(m, m > 0 ? Date.now() + m * 60000 : 0);
+        keep();
+    }
+
+    function apply(m: int, u: real): void {
         minutes = m;
-        until = m > 0 ? Date.now() + m * 60000 : 0;
+        until = u;
         // only a number of minutes runs out: restarted for -1 (until off)
         // the timer ran once and put it off again a second later
         if (m > 0)
             expiry.restart();
         else
             expiry.stop();
+    }
+
+    // into the file (a side effect of keep awake: never refused)
+    function keep(): void {
+        owed = !(store.canChange() && store.save({
+                minutes: minutes,
+                until: until
+            }));
+    }
+
+    // what the file holds, at the start (or mended after it couldn't be
+    // read): taken in the same login, off in a new one or once its time
+    // is up. Off is written back when the file said on, so the next
+    // start reads off too.
+    function restore(v: var): void {
+        const m = Math.round(Number(v?.minutes) || 0);
+        const u = Number(v?.until) || 0;
+        const now = Date.now();
+        if (Login.restarted && m < 0)
+            apply(-1, 0);
+        else if (Login.restarted && m > 0 && u > now)
+            // (no more than it was set for: a clock put back)
+            apply(m, Math.min(u, now + m * 60000));
+        else if (m !== 0 || minutes !== 0)
+            set(0);
     }
 
     function label(m: int): string {
@@ -48,13 +95,30 @@ Singleton {
     Timer {
         id: expiry
 
-        interval: Math.max(1000, root.until - Date.now())
+        // (a day at most: a Timer's interval is a 32-bit number of ms)
+        interval: Math.min(86400000, Math.max(1000, root.until - Date.now()))
         onTriggered: if (root.minutes <= 0)
             return;
         else if (Date.now() >= root.until - 500)
             root.set(0);
         else
             restart();
+    }
+
+    StateFile {
+        id: store
+
+        name: "keep-awake.json"
+        tag: "keep-awake"
+        follow: false
+        // a choice made before it was read, or while it couldn't be, is
+        // written now; else what it holds is taken
+        onTaken: (value, outside) => {
+            if (root.owed)
+                root.keep();
+            else
+                root.restore(value);
+        }
     }
 
     IpcHandler {

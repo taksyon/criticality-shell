@@ -1082,7 +1082,18 @@ the global shortcut `criticality:controls`. On it:
   (`recording.trimAfter`; off for only the notification).
 - **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
   minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
-  inhibitor, so hypridle and similar daemons respect it.
+  inhibitor, so hypridle and similar daemons respect it. It is kept through
+  a restart of the shell in the same login (a rebuild that restarts it, or
+  you restarting it), quietly, with no toast: a number of minutes comes back
+  with the time it had left, or off if that ran out while the shell was
+  down, and until-off comes back on. A new login (a reboot, logging out and
+  in, a new Hyprland) starts with it off, whatever was set: nobody asked for
+  it in that session. It is kept in
+  `$XDG_STATE_HOME/criticality/keep-awake.json` (`{"minutes":60,"until":<ms
+  since the epoch>}`; `-1` and `0` for until-off and off, with `until` 0).
+  If that file can't be read, keep awake still turns on and off (a toast
+  says the file can't be read), and what you chose is written once it
+  reads again.
 - **Night light** (see below): AUTO, ON or OFF, and a rod for how warm the
   night is.
 - **Rotation lock**, on a convertible with an accelerometer (see
@@ -4639,7 +4650,9 @@ and its window opens at its first size (`firstWidth`, `firstHeight`;
 leave of the screen). The session is told by
 `$XDG_RUNTIME_DIR/criticality-windows-session`, which holds the Hyprland
 instance's name: a shell that finds it with this instance's is not the
-first of its session. Nor is one that finds no such file but a window's
+first of its session (`services/Login.qml` reads and writes it, once, as
+the shell starts: `Login.restarted`, `Login.before`; keep awake reads it
+too). Nor is one that finds no such file but a window's
 kept file there (`WindowKeep.kept()`), which a shell of this login session
 left (one from before the session file came in). A window such an entry
 left open in a session before comes back to its place, at its first size.
@@ -4915,7 +4928,9 @@ do something under you (the display layouts, the file manager's panes).
 Changes the user makes on purpose call `canChange()` first and do nothing
 when it is false; what a service keeps by the way (a launch count, a
 window's size, the alarm board's acknowledgements) may go on and only
-lose its save. Keep the file's name and format as they are when moving a
+lose its save. Keep awake is of the second kind though you set it on
+purpose: refusing it would leave you no way to keep the screen awake, so
+it changes in memory and writes what you chose once the file reads again. Keep the file's name and format as they are when moving a
 service over: users' files must load unchanged. `check_statefile.py`
 checks the rules, each service's format, the refusals of the shift log,
 the calendar, the wake alarms and the rack, and that no service has a

@@ -95,6 +95,7 @@ FORMATS = {
     "nightlight.json": (None, False),
     "inks.json": (None, False),
     "grapher.json": (None, True),
+    "keep-awake.json": (None, False),
 }
 
 DATA = {
@@ -133,6 +134,10 @@ DATA = {
     "nightlight.json": {"mode": "auto", "holdUntil": 0, "night": 3150, "setting": 3400, "lat": None, "lon": None},
     "inks.json": {"inks": ["#112233", "", "", "", "", ""]},
     "grapher.json": {"name": "", "rows": [{"expr": "x^2 + 7", "tone": 1}], "view": {"x": 0, "y": 0, "scale": 40}},
+    # (a restart in the same login: the rig's session file names its
+    # Hyprland. An `until` past what 240 minutes give is taken as no more
+    # than 240 minutes from now, and the file left as it is)
+    "keep-awake.json": {"minutes": 240, "until": 4102444800000},
 }
 
 NOTES = "notes from the fixture\nsecond line\n"
@@ -168,6 +173,7 @@ TAKEN = [
     ("Finder.rates?.USD ?? null", 1.25),
     ("Apps.counts['rig-fixture.desktop'] ?? null", 5),
     ("[NightLight.loaded, NightLight.night]", [True, 3150]),
+    ("[KeepAwake.ready, KeepAwake.minutes, KeepAwake.until <= Date.now() + 240 * 60000]", [True, 240, True]),
 ]
 
 # Files a service writes as the shell starts, whatever they held, and why.
@@ -282,6 +288,7 @@ CHANGES = [
     ("Files.remember(1, {hidden: true})", "files.json", lambda d: d["panes"][1].get("hidden") is True),
     ("NightLight.setNight(3200)", "nightlight.json", lambda d: d["night"] == 3200),
     ("Alarms.clearHistory()", "alarm-history.json", lambda d: d == []),
+    ("KeepAwake.set(30)", "keep-awake.json", lambda d: d["minutes"] == 30),
 ]
 
 
@@ -351,6 +358,7 @@ KEPT = [
     ("NightLight.setNight(3250)", "nightlight.json", lambda d: d["night"] == 3250, "[NightLight.loaded, NightLight.night]", [True, 3250]),
     (("alarms", "warn", "rigrestart", "RIG RESTART", "a window kept over a restart"), "scripts.json", lambda d: "rigrestart" in d,
      "Alarms.ready && !!Alarms.scripted['rigrestart']", True),
+    ("KeepAwake.set(-1)", "keep-awake.json", lambda d: d["minutes"] == -1, "[KeepAwake.ready, KeepAwake.minutes]", [True, -1]),
 ]
 
 

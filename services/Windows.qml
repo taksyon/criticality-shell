@@ -5,7 +5,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 
 // The keepers of the apps' windows (WindowKeep.qml), one for each app of
 // services/ShellApps.qml whose window has a title, and what they share:
@@ -82,16 +81,13 @@ Singleton {
     property bool begun: false
     // a size was taken (seed) before the file of sizes was read
     property bool seeded: false
-    // This shell is the first of the login session (known from begin()).
-    // Each shell leaves its Hyprland's instance in a file in
-    // $XDG_RUNTIME_DIR, which goes when the session does (it is made anew
-    // as you log in; a new Hyprland is a new session too), so a restart
-    // of the shell within a session finds it and is no new session. With
-    // no such file, a window's kept file there (WindowKeep.kept: written
-    // by every shell since login, by builds before this file too) says a
-    // shell has run in this session already.
+    // This shell is the first of the login session (known from begin()):
+    // services/Login.qml tells a restart of the shell within a session
+    // from a new one. With no session file there, a window's kept file in
+    // $XDG_RUNTIME_DIR (WindowKeep.kept: written by every shell since
+    // login, by builds before the session file too) says a shell has run
+    // in this session already.
     property bool newSession: false
-    readonly property string sessionId: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
     // once, from shell.qml: the sizes you gave, then the windows left open
     // (the file was read as this was made: services/StateFile.qml). An
     // app whose size is for the session only (ShellApp.sessionSize) takes
@@ -100,9 +96,7 @@ Singleton {
         if (begun)
             return;
         take(sizeFile.value, false);
-        const before = sessionFile.text().trim();
-        newSession = before !== sessionId && (before !== "" || !keepers.instances.some(k => k.kept()));
-        sessionFile.setText(sessionId + "\n");
+        newSession = !Login.restarted && (Login.before !== "" || !keepers.instances.some(k => k.kept()));
         begun = true;
         let dropped = false;
         for (const k of keepers.instances) {
@@ -189,13 +183,6 @@ Singleton {
             if ((key === "" || k.app.key === key) && !k.up)
                 k.openW = k.openH = 0;
         saveSizes();
-    }
-    FileView {
-        id: sessionFile
-
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-windows-session"
-        blockLoading: true
-        printErrors: false
     }
     StateFile {
         id: sizeFile

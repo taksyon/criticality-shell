@@ -1115,7 +1115,7 @@ def check_window_size_is_its_keepers(rig):
 # an iPhone 16 Pro Max's screen, in points: the window's first size in a
 # session, in the screen's logical px at every UI scale
 PHONE = (440, 956)
-# what tells one login session from the next (services/Windows.qml)
+# what tells one login session from the next (services/Login.qml)
 SESSION_FILE = "criticality-windows-session"
 
 
@@ -1312,7 +1312,7 @@ def check_window_size_holds_onto_the_first_build_with_a_session_file(rig):
         assert rig.probe(size) == [700, 600], rig.probe(size)
         assert (rig.read_state("windows.json") or {}).get("assistant") == [700, 600], rig.read_state("windows.json")
         with open(os.path.join(rig.run_dir, SESSION_FILE)) as f:
-            assert f.read().strip() == rig.probe("Windows.sessionId")
+            assert f.read().strip() == rig.probe("Login.instance")
         rig.probe("Windows.forget('assistant')")
 
 
