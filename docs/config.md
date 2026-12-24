@@ -1020,8 +1020,9 @@ Panel sounds: switches and keys, drawers and the dashboard dropping onto its
 chock, the annunciator's horn, the lock's doors. They play on the default
 output as a stream of their own ("Criticality Shell sounds" in a mixer),
 which exists only while something sounds. The files are in `assets/sounds`,
-written by `tools/gen-sounds.py`; `python3 tools/gen-sounds.py --list` says
-what each is for.
+most of them recorded, the small clicks synthesised by
+`tools/gen-sounds.py`; `python3 tools/gen-sounds.py --list` says what most
+are for.
 
 <!-- keys sounds -->
 | Key | Default | What it does |

@@ -3265,8 +3265,11 @@ so the shell starts as the pointer comes onto the bar. An announcement (a
 toast, the charger, an alarm) that had to wait for them is played late; a
 click that late is dropped.
 
-Every sound is synthesised by `tools/gen-sounds.py` into `assets/sounds`,
-cut to the length of the motion it goes with; `--list` names them all.
+The sounds are in `assets/sounds`. Most are recorded; the small clicks (the
+keys, the tape deck, the Geiger counter) are synthesised by
+`tools/gen-sounds.py`, whose `--list` says what most of them are for. Run
+without `--list` it writes its own version of every sound it knows, over
+the recorded ones too: `git restore assets/sounds` brings those back.
 Leave any out with `sounds.muted` (`["geiger", "tick"]`), or put a `.wav`
 of the same name in `sounds.directory` to replace one. They are mixed into
 one PipeWire stream, opened at the first sound and paused when it's quiet,

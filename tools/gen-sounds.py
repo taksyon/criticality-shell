@@ -14,7 +14,8 @@ the detent of a two-stage drawer lands where its plate knocks, the
 dashboard's chock at the end of its drop. A change to a stroke's duration
 there wants the same change in STROKES below.
 
-    python3 tools/gen-sounds.py            write every sound
+    python3 tools/gen-sounds.py            write every sound, over the
+                                           recorded ones of the same name
     python3 tools/gen-sounds.py --list     name, length and what it is for
 
 Needs numpy (nix shell nixpkgs#python3Packages.numpy). Output: 48 kHz,
