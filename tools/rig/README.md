@@ -336,10 +336,13 @@ better than recorded, and what was measured twice.
   read. `states` gives one state a ratio of its own, or `{"points",
   "ratio"}`.
 - `recorded`: what one machine measured on one power source and governor
-  (the key says all three), with the runs and commits it was made from,
-  and per state `gui` (the median of those runs), `most` (the highest of
-  them), `work`, `work_avg`, `work_max`, `wake`, `shell`, `sway`, and
-  `"overrun": true` where `most` is over the budget.
+  (the key says all three), with the runs and commits it was made from
+  (and `dirty`, `trees`, `accepted`, `without` where `record` was told
+  to take what it otherwise refuses), and per state `gui` (the median of
+  those runs), `most` (the highest of them), `work`, `work_avg`,
+  `work_max`, `wake`, `shell`, `sway`, and `"overrun": true` where
+  `most` is over the budget. A state recorded by itself (`--only`) has a
+  `from` with its own runs.
 - `commits`: per state of the second rig, the commits a second each
   surface is allowed (`allow`) and what a surface over that is known to
   make today (`known`).
@@ -382,9 +385,12 @@ record again.
 
 **Like with like.** Time depends on the machine and on mains or battery,
 so `recorded` is kept per machine, power source and governor, and a run's
-time is compared only with the entry for its own. Work and wakeups are
-compared with what the same machine recorded on any power source. On a
-machine or power source with nothing recorded the budgets still hold,
+time is compared only with the entry for its own. Work, its average,
+wakeups and growth are the same on any power source, so each is held to
+what the machine recorded for its own power source where that record
+has the number, and to another power source's where it has not (a
+record made before a number was kept does not switch its rule off). On
+a machine or power source with nothing recorded the budgets still hold,
 but a state over its budget is not judged (a skip, and exit status 2),
 whatever is recorded for another power source.
 
@@ -402,6 +408,14 @@ the history is shared by every worktree:
   only those taken while the rest of the machine took under one CPU;
 - it prints the runs it used and left out, and each state that moved
   against the record there was, old to new.
+
+`--only STATE,STATE` records those states again and leaves the rest of
+the record as it is: for a new state, or a fix to one, so that the other
+states' numbers are not all taken afresh (each rise within the tolerance
+would be baked in unseen). Such a state carries a `from` that says which
+runs it is from. `--without STATE` leaves a state out, where what the
+history holds of it was measured another way; it is then not judged on
+that power source until it is recorded.
 
 With fewer than three measurements of a state it refuses, unless
 `--at-least 2` allows it. On a machine that is never that quiet (a live

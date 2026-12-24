@@ -84,7 +84,8 @@ sign of something left ticking.
 Time depends on the machine, and on mains or battery (the governor): a
 run's time is judged only against what was recorded for the same machine,
 power source and governor (the baseline's "recorded"); work and wakeups
-are held to what the same machine recorded on any power source. Every
+are held to what the same machine recorded, on this power source where
+that record has the number and on another where it has not (held_of). Every
 state of every run is appended to cpu-history.jsonl in the rig's cache
 with the machine, the power source, the governor, the tree and its
 commit beside it.
@@ -109,7 +110,10 @@ commit beside it.
         machine that is never quieter (the entry says so, "rest_under").
         --without STATE,... leaves states out of the record (what the
         history holds of them was measured another way): they are then
-        not judged on that power source until recorded
+        not judged on that power source until recorded. --only STATE,...
+        records those states again and leaves the rest of the record as
+        it is (a new state; a fix to one): each gets a "from" that says
+        which runs it is from
     python3 tools/rig/checks/check_cpu.py forget RUN...
         take a run out of the history (one made to try something)
     history and record take --profile "MACHINE, on POWER, GOVERNOR" for
@@ -343,6 +347,20 @@ def kin_of(name):
         if profile.startswith(machine_of(MACHINE) + ",") and recorded_of(name, profile):
             return recorded_of(name, profile), profile
     return None, ""
+
+
+def held_of(name, key):
+    """What this machine recorded for one of a state's steady numbers
+    (its "work", "work_avg", "wake", "growth", or what it follows): on
+    this power source and governor where that record has it, else on
+    another. So a record made before a number was kept does not switch
+    its rule off where a later record of the same machine has it."""
+    profiles = [PROFILE] + [p for p in _dict(BASE.get("recorded")) if p != PROFILE and p.startswith(machine_of(MACHINE) + ",")]
+    for profile in profiles:
+        r = recorded_of(name, profile)
+        if r is not None and _is_number(r.get(key)):
+            return r[key]
+    return None
 
 
 def over(value, budget):
@@ -682,7 +700,8 @@ def verdict(state, got, earlier=()):
     if budget is None:
         return Verdict("FAIL", "%s has no budget for %s" % (BASELINE_REL, name), "FAIL", [])
     rec = recorded_of(name)
-    kin, _profile = kin_of(name)
+    # the steady numbers, from whichever record of this machine has them
+    was = {key: held_of(name, key) for key in ("work", "work_avg", "wake", "growth", state.follows) if key}
     gui, work, wake = got["gui"], got["work"], got["wake"]
     known, better, kinds = [], [], set()
     unjudged, word, gone, under = "", "PASS", False, ""
@@ -705,19 +724,19 @@ def verdict(state, got, earlier=()):
             wrong.add("draws", "the compositor works with the screens off: %.2f%%" % got["sway"])
 
     # worse than recorded, by the steady measures: the typical window,
-    if kin and work is not None and _is_number(kin.get("work")):
-        room = tolerance("work", kin["work"], name)
-        if work > kin["work"] + room:
+    if work is not None and was["work"] is not None:
+        room = tolerance("work", was["work"], name)
+        if work > was["work"] + room:
             wrong.add("work", "the GUI thread does more work than recorded: %.1f M instructions/s against %.1f (at most %.1f)" % (
-                work, kin["work"], kin["work"] + room))
-        elif work < kin["work"] - room:
-            better.append("work %.1f against the %.1f recorded" % (work, kin["work"]))
+                work, was["work"], was["work"] + room))
+        elif work < was["work"] - room:
+            better.append("work %.1f against the %.1f recorded" % (work, was["work"]))
     # all the windows together (what comes in bursts a median leaves out),
-    if kin and got.get("work_avg") is not None and _is_number(kin.get("work_avg")):
-        most = kin["work_avg"] + tolerance("avg", kin["work_avg"], name)
+    if got.get("work_avg") is not None and was["work_avg"] is not None:
+        most = was["work_avg"] + tolerance("avg", was["work_avg"], name)
         if got["work_avg"] > most:
             wrong.add("avg", "the GUI thread does more work in bursts than recorded: over all its windows it averages %.1f M instructions/s against "
-                             "%.1f (at most %.1f), and the heaviest window did %.1f" % (got["work_avg"], kin["work_avg"], most, got["work_max"]))
+                             "%.1f (at most %.1f), and the heaviest window did %.1f" % (got["work_avg"], was["work_avg"], most, got["work_max"]))
     elif work is None and rec and _is_number(rec.get("gui_avg")):
         # (no instruction counter: by the time, against the same profile)
         most = rec["gui_avg"] + tolerance("gui", rec["gui_avg"], name)
@@ -725,13 +744,13 @@ def verdict(state, got, earlier=()):
             wrong.add("avg", "the GUI thread takes more time in bursts than recorded: over all its windows it averages %.2f%% against %.2f%% "
                              "(at most %.2f%%), and the heaviest window took %.2f%%" % (got["gui_avg"], rec["gui_avg"], most, got["gui_max"]))
     # and the wakeups, of a state where nothing should move
-    if state.wakes and kin and _is_number(kin.get("wake")):
-        room = tolerance("wake", kin["wake"], name)
-        if wake > kin["wake"] + room:
+    if state.wakes and was["wake"] is not None:
+        room = tolerance("wake", was["wake"], name)
+        if wake > was["wake"] + room:
             wrong.add("wake", "it should be %s, and the GUI thread wakes %.0f times a second (recorded %.0f, at most %.0f)" % (
-                "still" if state.still else "at rest", wake, kin["wake"], kin["wake"] + room))
-        elif wake < kin["wake"] - room:
-            better.append("%.0f wakeups/s against the %.0f recorded" % (wake, kin["wake"]))
+                "still" if state.still else "at rest", wake, was["wake"], was["wake"] + room))
+        elif wake < was["wake"] - room:
+            better.append("%.0f wakeups/s against the %.0f recorded" % (wake, was["wake"]))
 
     # the budget, in time
     if over(gui, budget):
@@ -777,31 +796,31 @@ def verdict(state, got, earlier=()):
     limit, growth = growth_budget_of(name), got.get("growth")
     if limit is not None and growth is not None:
         said += "  grows x%.1f/%g" % (growth, limit)
+        grew = was["growth"]
         if growth > limit:
-            was = kin.get("growth") if kin else None
-            if not _is_number(was):
+            if grew is None:
                 unjudged = unjudged or "its work grows %.1f times over from the first window to the judged ones (budget %g), and no growth is " \
                                        "recorded for this machine to say if that is new: run --cpu three times, then `check_cpu.py record`" % (growth, limit)
-            elif not kin.get("growth_overrun"):
+            elif grew <= limit:
                 wrong.add("growth", "its work grows %.1f times over from the first window to the judged ones, over its budget of %g, and no such "
-                                    "overrun is recorded: it was %.1f" % (growth, limit, was))
-            elif growth > was + tolerance("growth", was, name):
+                                    "overrun is recorded: it was %.1f" % (growth, limit, grew))
+            elif growth > grew + tolerance("growth", grew, name):
                 wrong.add("growth", "its work grows %.1f times over from the first window to the judged ones: worse than the %.1f recorded (at most "
-                                    "%.1f)" % (growth, was, was + tolerance("growth", was, name)))
+                                    "%.1f)" % (growth, grew, grew + tolerance("growth", grew, name)))
             else:
                 known.append("growth")
-        elif kin and kin.get("growth_overrun"):
-            better.append("its work grows %.1f times over, under its budget of %g (recorded %.1f)" % (growth, limit, kin["growth"]))
+        elif grew is not None and grew > limit:
+            better.append("its work grows %.1f times over, under its budget of %g (recorded %.1f)" % (growth, limit, grew))
 
     if wrong:
         if got["busy"]:
             return Verdict("SKIP", "the machine was busy (the rest of it took %.0f%% of a CPU), so this is not judged: %s" % (got["rest"], "; ".join(wrong)),
                            "SKIP busy machine", better)
         count = state.follows and got.get(state.follows)
-        if count and kin and _is_number(kin.get(state.follows)) and count > 1.25 * kin[state.follows]:
+        if count and was[state.follows] is not None and count > 1.25 * was[state.follows]:
             # (the processes window lists the real machine's processes)
             return Verdict("SKIP", "not judged: the machine has %d %s against %d when this was recorded, and this state's work follows them: %s" % (
-                count, state.follows, kin[state.follows], "; ".join(wrong)), "SKIP more " + state.follows, better)
+                count, state.follows, was[state.follows], "; ".join(wrong)), "SKIP more " + state.follows, better)
         return Verdict("FAIL", "; ".join(wrong) + " [%s]" % said, "FAIL", better, frozenset(kinds))
     if unjudged:
         return Verdict("SKIP", unjudged + " [%s]" % said, "SKIP nothing recorded", better)
@@ -998,8 +1017,10 @@ def _table(width):
         v = [r[name][key] for r in past if name in r and _is_number(r[name].get(key))]
         return "%.2f x%d" % (statistics.median(v), len(v)) if v else "-"
 
-    def rec(row, key, kin=False):
-        r = kin_of(row["state"].name)[0] if kin else recorded_of(row["state"].name)
+    def rec(row, key, held=False):
+        if held:
+            return held_of(row["state"].name, key)
+        r = recorded_of(row["state"].name)
         return r.get(key) if r else None
 
     # (the verdict is the last column and as wide as its words; the ranks
@@ -1961,6 +1982,14 @@ def check_cpu_verdicts():
         _says("popout_core", _got(9.0, 40.0, 210), "FAIL", "more work than recorded")
         _says("popout_core", _got(1.0, 15.0, 210), "PASS")
         _says("window_settings", _got(0.7, 5.0, 90), "FAIL", "should be at rest")
+    # a record made before the average was kept: the burst rule holds all
+    # the same where another record of the machine has the number
+    base = _made_up()
+    base["recorded"][MADE_UP_OTHER] = {"states": {"idle": {"gui": 1.3, "most": 1.4, "work": 4.0, "wake": 45.0, "overrun": True}}}
+    with _pretend(base, MADE_UP_OTHER):
+        assert held_of("idle", "work_avg") == 4.2 and held_of("idle", "work") == 4.0 and held_of("idle", "growth") is None
+        _says("idle", _got(1.3, 4.0, 45), "XFAIL")
+        _says("idle", _got(1.3, 4.0, 45, work_avg=35.2, work_max=160.0), "FAIL", "in bursts")
     # a baseline with a tolerance of the wrong type breaks no import: the
     # loader says so (every runner loads this module, and mark_of() runs
     # at import)
@@ -2039,9 +2068,17 @@ def check_cpu_record_takes_only_its_own_runs():
         status, said = _quietly(_record, ["--any-tree", "--dirty", "--mixed", "--failed"])
         assert status == 1 and "WORSE idle" in said and "--accept" in _flat(said), said
         assert BASE["recorded"][MADE_UP]["states"]["idle"]["work"] == 4.0, "a refused record was written all the same"
+        # one state alone: the rest of the record stays, and the state
+        # says where it is from
+        status, said = _quietly(_record, ["--only", "idle", "--any-tree", "--dirty", "--mixed", "--failed", "--accept", "idle"])
+        entry = BASE["recorded"][MADE_UP]
+        idle = entry["states"]["idle"]
+        assert status == 0 and idle["work"] == 12.0 and idle["from"]["dirty"] is True and "run-e" in idle["from"]["runs"], (said, idle)
+        assert entry["states"]["window_settings"]["work"] == 4.0 and "run-e" not in entry["runs"] and "dirty" not in entry, entry
+        assert list(entry["states"]) == [s.name for s in STATES], "the states of a record are no longer in their order"
         status, said = _quietly(_record, ["--any-tree", "--dirty", "--mixed", "--failed", "--accept", "all"])
         entry = BASE["recorded"][MADE_UP]
-        assert status == 0 and entry["states"]["idle"]["work"] == 12.0 and entry["dirty"] is True and "idle" in entry["accepted"], (said, entry)
+        assert status == 0 and entry["states"]["idle"]["work"] == 12.0 and entry["dirty"] is True and "window_settings" in entry["accepted"], (said, entry)
         assert entry["states"]["idle"]["overrun"] is True and "/somewhere/else" in entry["trees"], entry
         # a run to try something is taken out by name
         assert forget({"run-e"}) == len(STATES)
@@ -2123,7 +2160,7 @@ def check_cpu_run_that_judged_nothing_is_no_pass():
 # ---- by hand: the history, and recording a baseline ---------------------
 
 # options of the commands below that take a value
-VALUED = ("--profile", "--runs", "--at-least", "--rest", "--accept", "--without")
+VALUED = ("--profile", "--runs", "--at-least", "--rest", "--accept", "--without", "--only")
 
 
 def _option(argv, name, default):
@@ -2224,9 +2261,13 @@ def _record(argv):
     rest = float(_option(argv, "--rest", QUIET))
     accept = set(a for a in _option(argv, "--accept", "").split(",") if a)
     without = set(a for a in _option(argv, "--without", "").split(",") if a)
-    unknown = sorted((accept | without) - set(s.name for s in STATES) - {"all"})
+    only = set(a for a in _option(argv, "--only", "").split(",") if a)
+    unknown = sorted((accept | without | only) - set(s.name for s in STATES) - {"all"})
     if unknown:
         print("no such state: %s" % ", ".join(unknown))
+        return 2
+    if only and not _dict(_dict(BASE.get("recorded")).get(profile)).get("states"):
+        print("--only records some states again in a record there is: there is none for %s" % profile)
         return 2
     assert not BROKEN, BROKEN
     # which runs count: this tree's, made on a commit with nothing on top,
@@ -2247,7 +2288,7 @@ def _record(argv):
     states, short, used, failed = {}, [], set(), 0
     for state in STATES:
         n = state.name
-        if n in without:
+        if n in without or (only and n not in only):
             continue
         # the last measurements of the state on a quiet machine, whichever
         # of those runs they are in: on a shared machine few runs are
@@ -2312,25 +2353,40 @@ def _record(argv):
         return 1
     least_had = min(e.pop("_n") for e in states.values())
     firsts = [first for run, first, _r in runs if run in used]
+    # where the numbers are from
     entry = {"when": time.strftime("%Y-%m-%d"), "commits": sorted(set(f.get("commit") or "?" for f in firsts)), "runs": sorted(used),
              "measurements": least_had, "rest_under": rest,
-             "platform_profile": _dict(firsts[-1].get("machine")).get("platform_profile", "") if firsts else "", "states": states}
+             "platform_profile": _dict(firsts[-1].get("machine")).get("platform_profile", "") if firsts else ""}
     if any(f.get("dirty") for f in firsts):
         entry["dirty"] = True
     if "--any-tree" in argv:
         entry["trees"] = sorted(set(str(f.get("tree")) for f in firsts))
     if worse:
         entry["accepted"] = sorted(worse)
-    if without:
-        entry["without"] = sorted(without)
+    if only:
+        # these states alone, each with where it is from; the rest of the
+        # record stays as it is
+        whole = copy.deepcopy(BASE["recorded"][profile])
+        for n, new in states.items():
+            whole["states"][n] = dict(new, **{"from": entry})
+        whole["states"] = {s.name: whole["states"][s.name] for s in STATES if s.name in whole["states"]}
+        if isinstance(whole.get("without"), list):
+            whole["without"] = [n for n in whole["without"] if n not in states]
+            if not whole["without"]:
+                del whole["without"]
+        entry = whole
+    else:
+        if without:
+            entry["without"] = sorted(without)
+        entry["states"] = states
     BASE.setdefault("recorded", {})[profile] = entry
     with open(BASELINE + ".tmp", "w") as f:
         json.dump(BASE, f, indent=2)
         f.write("\n")
     os.replace(BASELINE + ".tmp", BASELINE)
     overruns = [n for n in states if states[n].get("overrun") or states[n].get("growth_overrun")]
-    _say("recorded %d states, the median of the last %d measurements of each (at least %d); %d over their budgets: %s" % (
-        len(states), count, least_had, len(overruns), ", ".join(overruns) or "none"), _width())
+    _say("recorded %s, the median of the last %d measurements of each (at least %d); %d over budget: %s" % (
+        _so_many(len(states), "state"), count, least_had, len(overruns), ", ".join(overruns) or "none"), _width())
     return 0
 
 

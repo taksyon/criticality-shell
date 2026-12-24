@@ -5,7 +5,7 @@
     "growth: for a state read at two points (the assistant's reply, 4 and 20 seconds in), how many times the work of its first window the judged ones may be. 1 would be a reply whose pieces all cost the same.",
     "tolerance: how far over a recorded number a run may be before it is worse: so many points, or ratio of the number, whichever is more. gui is time over a recorded overrun (wide: on battery the same work takes half as long again from run to run). work is millions of instructions a second in the typical window, avg the same averaged over all the windows of a state (wide: one burst is in it whole), wake is wakeups a second, growth the ratio above. budget is the one that is not against a record: how far over its budget a state with no overrun recorded may read before it fails. states: a ratio of its own for one state, or {\"points\", \"ratio\"}.",
     "commits: per state of the second rig, the commits a second each surface may make (allow), and what a surface over that is known to make today (known).",
-    "recorded: what one machine measured on one power source and governor, written by `python3 tools/rig/checks/check_cpu.py record` from the runs it names (\"runs\", \"commits\"). gui is the median of those runs and most the highest of them; \"overrun\": true marks a state that was over its budget in any of them. The check says XFAIL while such a state is no worse, and these are the list of what is still to do."
+    "recorded: what one machine measured on one power source and governor, written by `python3 tools/rig/checks/check_cpu.py record` from the runs it names (\"runs\", \"commits\"; \"dirty\", \"accepted\" and \"without\" where it was told to take what it otherwise refuses; an entry with \"commit\" and no \"runs\" is from before it kept them). gui is the median of those runs and most the highest of them; \"overrun\": true marks a state that was over its budget in any of them. The check says XFAIL while such a state is no worse, and these are the list of what is still to do. A state with \"from\" was recorded by itself (--only), from the runs named there."
   ],
   "budgets": {
     "idle": 1,
@@ -717,6 +717,33 @@
           "wake": 146.4,
           "work": 144.09
         },
+        "assistant_streaming": {
+          "gui": 22.44,
+          "most": 22.44,
+          "shell": 136.73,
+          "sway": 9.03,
+          "wake": 223.9,
+          "gui_avg": 21.45,
+          "work": 2268.38,
+          "work_avg": 2270.54,
+          "work_max": 2464.51,
+          "growth": 4.63,
+          "growth_overrun": true,
+          "overrun": true,
+          "from": {
+            "when": "2026-12-24",
+            "commits": [
+              "b48b680"
+            ],
+            "runs": [
+              "20261224-142442-2084678"
+            ],
+            "measurements": 1,
+            "rest_under": 150.0,
+            "platform_profile": "performance",
+            "dirty": true
+          }
+        },
         "screens_off": {
           "gui": 0.49,
           "shell": 0.53,
@@ -754,6 +781,451 @@
           "sway": 0.0,
           "wake": 68.5,
           "work": 7.24,
+          "overrun": true
+        }
+      }
+    },
+    "83LC, Intel(R) Core(TM) Ultra 7 258V, 8 CPUs, on battery, performance/performance": {
+      "when": "2026-12-24",
+      "commits": [
+        "47eebd6"
+      ],
+      "runs": [
+        "20261224-143850-2101528",
+        "20261224-144808-2113037",
+        "20261224-145725-2123464"
+      ],
+      "measurements": 2,
+      "rest_under": 150.0,
+      "platform_profile": "performance",
+      "states": {
+        "idle": {
+          "gui": 0.62,
+          "most": 0.7,
+          "shell": 2.12,
+          "sway": 0.21,
+          "wake": 44.0,
+          "gui_avg": 0.65,
+          "work": 4.05,
+          "work_avg": 4.01,
+          "work_max": 4.43
+        },
+        "bar_hidden": {
+          "gui": 0.58,
+          "most": 0.63,
+          "shell": 3.76,
+          "sway": 0.49,
+          "wake": 27.5,
+          "gui_avg": 0.56,
+          "work": 3.36,
+          "work_avg": 3.42,
+          "work_max": 43.67
+        },
+        "dashboard_dashboard": {
+          "gui": 2.09,
+          "most": 2.14,
+          "shell": 62.24,
+          "sway": 4.99,
+          "wake": 260.9,
+          "gui_avg": 1.98,
+          "work": 10.01,
+          "work_avg": 10.12,
+          "work_max": 10.87,
+          "overrun": true
+        },
+        "dashboard_media": {
+          "gui": 1.5,
+          "most": 1.53,
+          "shell": 54.02,
+          "sway": 3.87,
+          "wake": 163.5,
+          "gui_avg": 1.57,
+          "work": 15.79,
+          "work_avg": 16.08,
+          "work_max": 17.51
+        },
+        "dashboard_performance": {
+          "gui": 1.98,
+          "most": 2.11,
+          "shell": 110.95,
+          "sway": 7.42,
+          "wake": 164.9,
+          "gui_avg": 1.91,
+          "work": 30.23,
+          "work_avg": 29.02,
+          "work_max": 31.18,
+          "overrun": true
+        },
+        "dashboard_weather": {
+          "gui": 1.1,
+          "most": 1.14,
+          "shell": 52.62,
+          "sway": 4.13,
+          "wake": 108.0,
+          "gui_avg": 1.11,
+          "work": 6.21,
+          "work_avg": 6.12,
+          "work_max": 6.96
+        },
+        "dashboard_operator": {
+          "gui": 1.04,
+          "most": 1.07,
+          "shell": 59.41,
+          "sway": 4.25,
+          "wake": 110.0,
+          "gui_avg": 1.07,
+          "work": 6.18,
+          "work_avg": 6.22,
+          "work_max": 6.51
+        },
+        "dashboard_simulator": {
+          "gui": 1.06,
+          "most": 1.15,
+          "shell": 54.94,
+          "sway": 4.09,
+          "wake": 107.5,
+          "gui_avg": 1.08,
+          "work": 6.29,
+          "work_avg": 6.25,
+          "work_max": 6.59
+        },
+        "popout_clock": {
+          "gui": 0.88,
+          "most": 0.98,
+          "shell": 4.36,
+          "sway": 0.76,
+          "wake": 55.0,
+          "gui_avg": 0.89,
+          "work": 5.3,
+          "work_avg": 5.49,
+          "work_max": 6.6
+        },
+        "popout_core": {
+          "gui": 2.54,
+          "most": 2.59,
+          "shell": 94.59,
+          "sway": 12.54,
+          "wake": 207.4,
+          "gui_avg": 2.6,
+          "work": 15.23,
+          "work_avg": 15.8,
+          "work_max": 51.32,
+          "overrun": true
+        },
+        "launcher": {
+          "gui": 0.9,
+          "most": 0.9,
+          "shell": 5.83,
+          "sway": 0.73,
+          "wake": 60.0,
+          "gui_avg": 0.87,
+          "work": 5.14,
+          "work_avg": 5.12,
+          "work_max": 42.18
+        },
+        "fuelmap": {
+          "gui": 0.63,
+          "most": 0.85,
+          "shell": 2.64,
+          "sway": 0.46,
+          "wake": 52.5,
+          "gui_avg": 0.66,
+          "work": 4.91,
+          "work_avg": 4.95,
+          "work_max": 5.47
+        },
+        "apps": {
+          "gui": 0.65,
+          "most": 0.86,
+          "shell": 9.73,
+          "sway": 0.58,
+          "wake": 57.5,
+          "gui_avg": 0.64,
+          "work": 5.08,
+          "work_avg": 5.13,
+          "work_max": 5.56
+        },
+        "window_files": {
+          "gui": 0.94,
+          "most": 1.05,
+          "shell": 12.03,
+          "sway": 1.49,
+          "wake": 82.5,
+          "gui_avg": 0.95,
+          "work": 6.18,
+          "work_avg": 6.28,
+          "work_max": 7.43
+        },
+        "window_editor": {
+          "gui": 0.91,
+          "most": 1.0,
+          "shell": 9.84,
+          "sway": 1.58,
+          "wake": 79.0,
+          "gui_avg": 0.89,
+          "work": 5.87,
+          "work_avg": 5.86,
+          "work_max": 6.11
+        },
+        "window_assistant": {
+          "gui": 0.83,
+          "most": 0.99,
+          "shell": 6.79,
+          "sway": 0.95,
+          "wake": 62.5,
+          "gui_avg": 0.83,
+          "work": 4.97,
+          "work_avg": 5.05,
+          "work_max": 5.5
+        },
+        "window_settings": {
+          "gui": 0.68,
+          "most": 0.93,
+          "shell": 4.51,
+          "sway": 0.68,
+          "wake": 56.0,
+          "gui_avg": 0.68,
+          "work": 5.08,
+          "work_avg": 5.1,
+          "work_max": 5.76
+        },
+        "window_grapher": {
+          "gui": 0.87,
+          "most": 0.97,
+          "shell": 7.74,
+          "sway": 0.85,
+          "wake": 65.0,
+          "gui_avg": 0.87,
+          "work": 5.37,
+          "work_avg": 5.34,
+          "work_max": 5.71
+        },
+        "window_calendar": {
+          "gui": 0.68,
+          "most": 0.92,
+          "shell": 3.85,
+          "sway": 0.6,
+          "wake": 57.5,
+          "gui_avg": 0.72,
+          "work": 5.18,
+          "work_avg": 5.46,
+          "work_max": 7.99
+        },
+        "window_shiftlog": {
+          "gui": 0.92,
+          "most": 0.96,
+          "shell": 6.4,
+          "sway": 0.89,
+          "wake": 61.0,
+          "gui_avg": 0.89,
+          "work": 5.18,
+          "work_avg": 5.19,
+          "work_max": 5.41
+        },
+        "window_alarms": {
+          "gui": 0.88,
+          "most": 0.88,
+          "shell": 4.6,
+          "sway": 0.68,
+          "wake": 57.0,
+          "gui_avg": 0.89,
+          "work": 5.04,
+          "work_avg": 5.09,
+          "work_max": 5.78
+        },
+        "window_processes": {
+          "gui": 1.45,
+          "most": 1.52,
+          "shell": 19.48,
+          "sway": 2.07,
+          "wake": 108.4,
+          "gui_avg": 1.45,
+          "work": 37.62,
+          "work_avg": 47.56,
+          "work_max": 91.99,
+          "processes": 438
+        },
+        "window_netmon": {
+          "gui": 0.97,
+          "most": 1.0,
+          "shell": 4.8,
+          "sway": 0.69,
+          "wake": 59.2,
+          "gui_avg": 0.99,
+          "work": 5.55,
+          "work_avg": 5.66,
+          "work_max": 6.11
+        },
+        "window_units": {
+          "gui": 0.94,
+          "most": 1.05,
+          "shell": 4.63,
+          "sway": 0.63,
+          "wake": 59.5,
+          "gui_avg": 0.91,
+          "work": 5.7,
+          "work_avg": 5.76,
+          "work_max": 57.26
+        },
+        "window_storage": {
+          "gui": 0.78,
+          "most": 0.87,
+          "shell": 4.55,
+          "sway": 0.72,
+          "wake": 56.5,
+          "gui_avg": 0.75,
+          "work": 5.02,
+          "work_avg": 5.05,
+          "work_max": 5.58
+        },
+        "window_displays": {
+          "gui": 0.86,
+          "most": 0.93,
+          "shell": 4.83,
+          "sway": 0.72,
+          "wake": 57.0,
+          "gui_avg": 0.84,
+          "work": 4.98,
+          "work_avg": 5.03,
+          "work_max": 5.55
+        },
+        "window_network": {
+          "gui": 0.84,
+          "most": 1.0,
+          "shell": 4.59,
+          "sway": 0.69,
+          "wake": 58.0,
+          "gui_avg": 0.81,
+          "work": 5.17,
+          "work_avg": 5.21,
+          "work_max": 5.74
+        },
+        "window_bluetooth": {
+          "gui": 0.78,
+          "most": 0.99,
+          "shell": 4.71,
+          "sway": 0.65,
+          "wake": 56.5,
+          "gui_avg": 0.79,
+          "work": 5.05,
+          "work_avg": 5.08,
+          "work_max": 5.5
+        },
+        "window_plant": {
+          "gui": 0.8,
+          "most": 0.98,
+          "shell": 4.66,
+          "sway": 0.67,
+          "wake": 56.0,
+          "gui_avg": 0.87,
+          "work": 5.05,
+          "work_avg": 5.26,
+          "work_max": 6.34
+        },
+        "window_mimic": {
+          "gui": 0.74,
+          "most": 0.86,
+          "shell": 4.25,
+          "sway": 0.9,
+          "wake": 57.0,
+          "gui_avg": 0.77,
+          "work": 5.03,
+          "work_avg": 5.05,
+          "work_max": 5.55
+        },
+        "window_cheatsheet": {
+          "gui": 0.78,
+          "most": 0.88,
+          "shell": 4.15,
+          "sway": 0.91,
+          "wake": 56.0,
+          "gui_avg": 0.78,
+          "work": 5.1,
+          "work_avg": 5.21,
+          "work_max": 5.68
+        },
+        "window_resized": {
+          "gui": 4.74,
+          "most": 5.08,
+          "shell": 33.35,
+          "sway": 5.88,
+          "wake": 149.3,
+          "gui_avg": 4.87,
+          "work": 144.01,
+          "work_avg": 144.31,
+          "work_max": 151.58
+        },
+        "assistant_streaming": {
+          "gui": 19.7,
+          "most": 20.82,
+          "shell": 123.96,
+          "sway": 11.46,
+          "wake": 209.9,
+          "gui_avg": 20.92,
+          "work": 2274.37,
+          "work_avg": 2317.68,
+          "work_max": 2498.68,
+          "growth": 4.83,
+          "growth_overrun": true,
+          "overrun": true
+        },
+        "screens_off": {
+          "gui": 0.8,
+          "most": 0.83,
+          "shell": 0.82,
+          "sway": 0.0,
+          "wake": 19.0,
+          "gui_avg": 0.79,
+          "work": 4.31,
+          "work_avg": 4.41,
+          "work_max": 4.63,
+          "overrun": true
+        },
+        "screens_off_dashboard": {
+          "gui": 0.59,
+          "most": 0.97,
+          "shell": 0.64,
+          "sway": 0.0,
+          "wake": 34.5,
+          "gui_avg": 0.62,
+          "work": 5.47,
+          "work_avg": 5.45,
+          "work_max": 7.22,
+          "overrun": true
+        },
+        "idle_after": {
+          "gui": 0.72,
+          "most": 0.74,
+          "shell": 2.5,
+          "sway": 0.38,
+          "wake": 50.0,
+          "gui_avg": 0.7,
+          "work": 4.88,
+          "work_avg": 4.95,
+          "work_max": 5.39
+        },
+        "locked": {
+          "gui": 1.86,
+          "most": 1.89,
+          "shell": 218.43,
+          "sway": 0.95,
+          "wake": 144.4,
+          "gui_avg": 1.85,
+          "work": 9.39,
+          "work_avg": 9.43,
+          "work_max": 10.72,
+          "overrun": true
+        },
+        "locked_screens_off": {
+          "gui": 0.7,
+          "most": 1.27,
+          "shell": 0.72,
+          "sway": 0.0,
+          "wake": 69.0,
+          "gui_avg": 0.92,
+          "work": 7.28,
+          "work_avg": 7.34,
+          "work_max": 7.78,
           "overrun": true
         }
       }
