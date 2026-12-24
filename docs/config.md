@@ -77,7 +77,7 @@ The sections:
 | `transparency` | `0` | See-through panels, in every scheme. `0` is solid; `0.3` lets 30% of what's behind show through the frame, the bar, the drawers, popouts and menus, and the panels on them (at most `0.9`). Display windows (clocks, counters, chart traces) and instrument faces stay solid, so readouts stay legible. Hyprland blurs what shows through unless `blur` is off. |
 | `blur` | `true` | While `transparency` is above `0`, Hyprland blurs what shows through the shell (frosted glass). The shell sets the layer rule itself over `hyprctl eval`, and again after each config reload, so this needs Hyprland's Lua config (0.57+). Blur costs GPU time; `false` leaves the panels clear. With a `hyprland.conf`, it does nothing: add `layerrule = blur, criticality-shell` and `layerrule = ignorealpha 0.05, criticality-shell` yourself. |
 | `windowBorders` | `false` | Hyprland's window borders in the colour of the frame's line (the scheme's `surface1`): the focused window's border a brighter shade of it and the others in the line colour itself. Group borders follow; shadows are left as your config has them. It follows the scheme as it changes. Set over `hyprctl eval` like `blur`, and again after each config reload, so it needs Hyprland's Lua config; turning it off reloads Hyprland's config to put your own colours back. |
-| `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. |
+| `animateCore` | `true` | Spins the reactor core and its rings, in the bar and on larger views of the core. `false` holds them still. The dashboard's core has a key of its own, `dashboard.spinCore`. |
 | `ambientFps` | `20` | The most frames per second for motion that never stops: the bar's core and the battery's charging sweep. Both are drawn in small windows of their own over the bar, so a frame redraws those few pixels and not the whole screen; even so this motion accounts for most of the shell's CPU use at idle. The rate follows the load: 5 a second while the machine idles and the core's rings only creep, up to this figure as they speed up (and while the battery's charging sweep runs). `0` holds all of it still. Larger views of the core (dashboard, lock screen, core monitor) run at your display's full rate while they are open. |
 
 <!-- /keys -->
@@ -352,6 +352,7 @@ weather pages.
 | `enabled` | `true` | `false` removes the dashboard. |
 | `showOnHover` | `true` | Lower it when the pointer touches the top edge of the screen (under a top bar, the top edge in the bar's pocket). With `false`, open it with a keybind (`crit-shell ipc call dashboard toggle`). |
 | `swipeDistance` | `45` | How far a two-finger sideways swipe on the touchpad has to go to turn the page, in px of scrolling. Smaller turns pages sooner. |
+| `spinCore` | `true` | Turns the core on the first page as the bar's turns, faster as the load rises, whatever `appearance.animateCore` says. It turns only while that page is on screen: it stops as the dashboard goes back up, on the other pages, with the screens off and while the session is locked. `false` holds it still, and so does `appearance.animationSpeed` `0`. |
 
 <!-- /keys -->
 

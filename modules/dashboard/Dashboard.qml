@@ -396,6 +396,7 @@ Item {
                 tab: root.tab
                 locked: root.locked
                 active: root.reveal > 0
+                down: root.isOpen && root.reveal > 0
                 terminal: root.termAvailable
                 termOpen: root.termOpen
                 onTabRequested: t => root.tab = t

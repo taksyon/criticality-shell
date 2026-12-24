@@ -193,6 +193,7 @@
         "enabled": true,
         "showOnHover": true,
         "swipeDistance": 45,
+        "spinCore": true,
         "weather": {
             "location": "",
             "fahrenheit": false,

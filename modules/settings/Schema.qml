@@ -587,6 +587,7 @@ QtObject {
                             fields: [
                                 sw("dashboard.enabled", "Dashboard", "The console out of the top of the frame."),
                                 ck("dashboard.showOnHover", "Open at the top edge", "It opens when the pointer touches the top edge above it."),
+                                ck("dashboard.spinCore", "Spin the core", "The core on the first page turns while that page is on screen, even with the bar's held still."),
                                 sp("dashboard.swipeDistance", "Page swipe", "How far a two-finger sideways swipe goes before it turns the page, in px of scrolling.", 10, 300, 5, "px")
                             ]
                         },

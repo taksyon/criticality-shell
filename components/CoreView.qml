@@ -65,7 +65,9 @@ Item {
         bandAngle = other.bandAngle;
     }
 
+    // (named for the rig, which looks for it under the dashboard)
     FrameAnimation {
+        objectName: "coreSpin"
         running: root.moving && root.fluid
         onTriggered: root.advance(frameTime)
     }

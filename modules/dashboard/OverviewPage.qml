@@ -19,6 +19,8 @@ Item {
     id: root
 
     property bool live: false
+    // down and showing this page: the core turns only then
+    property bool onScreen: false
     readonly property string user: (Quickshell.env("USER") ?? "").toUpperCase()
 
     signal openPage(int tab)
@@ -280,7 +282,15 @@ Item {
                     CoreView {
                         id: coreView
 
+                        // At the display's rate, as the bar's turns but for
+                        // every frame (see CoreView), and only while it is to
+                        // be seen: this page up on a dashboard that is down,
+                        // the screens on and the session open. Anywhere else
+                        // its FrameAnimation stops, so nothing is redrawn for
+                        // it. Its own key: the bar's (appearance.animateCore)
+                        // can be off and this one still turn.
                         fluid: true
+                        running: root.onScreen && Config.dashboard.spinCore && Tokens.anim.speed > 0 && !ShellState.sessionLocked && !Idle.screensOff
                         width: Tokens.s(108)
                         height: Tokens.s(108)
                         activity: Plant.activity

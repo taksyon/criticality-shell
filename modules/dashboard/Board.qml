@@ -19,6 +19,8 @@ Item {
     property bool locked: false
     // the plate is out: pages may poll
     property bool active: false
+    // out and staying out: not stowed, and not on its way back up
+    property bool down: false
     // the terminal tray's key, and whether the tray is out
     property bool terminal: false
     property bool termOpen: false
@@ -350,6 +352,7 @@ Item {
                 x: 0
                 width: root.pageWidth
                 live: root.active && root.tab === 0
+                onScreen: root.down && root.tab === 0
                 onOpenPage: t => root.tabRequested(t)
             }
             MediaPage {

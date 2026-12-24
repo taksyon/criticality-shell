@@ -288,7 +288,9 @@ Singleton {
                 // reloads Hyprland's config to put your own colours back.
                 property bool windowBorders: false
                 // Spins the reactor core and its rings, in the bar and on
-                // larger views of the core. `false` holds them still.
+                // larger views of the core. `false` holds them still. The
+                // dashboard's core has a key of its own,
+                // `dashboard.spinCore`.
                 property bool animateCore: true
                 // The most frames per second for motion that never stops: the
                 // bar's core and the battery's charging sweep. Both are drawn
@@ -864,6 +866,14 @@ Singleton {
                 // to turn the page, in px of scrolling. Smaller turns pages
                 // sooner.
                 property real swipeDistance: 45
+                // Turns the core on the first page as the bar's turns,
+                // faster as the load rises, whatever
+                // `appearance.animateCore` says. It turns only while that
+                // page is on screen: it stops as the dashboard goes back
+                // up, on the other pages, with the screens off and while
+                // the session is locked. `false` holds it still, and so
+                // does `appearance.animationSpeed` `0`.
+                property bool spinCore: true
 
                 property JsonObject weather: JsonObject {
                     // Where the weather is for. `""` locates you by IP address
