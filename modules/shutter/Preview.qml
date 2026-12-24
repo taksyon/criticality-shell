@@ -119,6 +119,33 @@ Scope {
         ] }
     ]
     readonly property var tools: groups.reduce((all, g) => all.concat(g.tools), [])
+    // every key the preview takes, for the KEYS chip's card: the desk's
+    // while it is out (a tool each, then the rest), else the preview's own
+    readonly property var keyList: editing ? tools.map(t => ({
+                key: t.key,
+                does: (t.label ?? t.name).toUpperCase()
+            })).concat([
+        { key: "G", does: "RULER" },
+        { key: "F", does: "FILL" },
+        { key: "[ ]", does: "WEIGHT" },
+        { key: "1–0", does: "COLOUR" },
+        { key: "SHIFT", does: "STRAIGHT / SQUARE" },
+        { key: "DEL", does: "REMOVES" },
+        { key: "↵", does: "EDITS TEXT" },
+        { key: "CTRL+Z", does: "UNDO" },
+        { key: "CTRL+Y", does: "REDO" },
+        { key: "E", does: "DONE" }
+    ]) : [
+        { key: "C", does: "COPY" },
+        { key: "S", does: "SAVE" },
+        { key: "E", does: "EDIT" }
+    ].concat(canHandOff ? [
+        { key: "⇧E", does: editorName }
+    ] : [], [
+        { key: "⇧W", does: "WORK ORDER" },
+        { key: "↵", does: "COPY AND CLOSE" },
+        { key: "ESC", does: "CLOSE" }
+    ])
     // the scheme's colours, then paper and ink; keys 1 to 9 and 0
     readonly property var palette: [Colours.red, Colours.peach, Colours.yellow, Colours.green, Colours.teal, Colours.blue, Colours.mauve, Colours.pink, "#ffffff", "#000000"]
 
@@ -478,6 +505,11 @@ Scope {
 
                 of: tip
             }
+            Twin {
+                id: keysHit
+
+                of: keysCard
+            }
             Region {
                 id: outline
 
@@ -492,6 +524,9 @@ Scope {
                 }
                 Region {
                     item: tipHit
+                }
+                Region {
+                    item: keysHit
                 }
             }
 
@@ -1022,7 +1057,7 @@ Scope {
                 x: Math.round(Math.max(win.margin, (win.width - win.toolRoom - width - win.inkRoom) / 2) + win.toolRoom)
                 y: Math.round(Math.max(win.margin, (win.height - height) / 2))
                 // everything on it but the shot
-                readonly property real chrome: header.height + keyRow.height + hints.height + pad * 2 - Tokens.s(4) + Tokens.s(12) * 2 + Tokens.s(18) + 2
+                readonly property real chrome: header.height + keyRow.height + pad * 2 - Tokens.s(4) + Tokens.s(12) + Tokens.s(18) + 2
 
                 // The desk's least width grows with the UI only as far as the
                 // screen leaves room for a tray either side: the UI's cap
@@ -1151,10 +1186,56 @@ Scope {
                         color: Colours.text
                         font.pixelSize: Tokens.font.small
                     }
+                    // KEYS: the pointer on it brings up a card of every
+                    // key the preview takes (they were a block of small
+                    // print along the plate's foot, four lines of it with
+                    // the desk out)
+                    Item {
+                        id: keysChip
+
+                        objectName: "keysChip"
+                        readonly property bool on: keysHover.hovered
+
+                        anchors.right: parent.right
+                        y: title.height + Tokens.s(1)
+                        width: keysFace.width + Tokens.s(14)
+                        height: Tokens.s(18)
+
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.s(4)
+                            br: Tokens.s(4)
+                            color: keysChip.on ? Colours.alpha(Colours.accent, 0.2) : Colours.crust
+                            borderColor: keysChip.on ? Colours.accent : Colours.edge
+                        }
+                        Row {
+                            id: keysFace
+
+                            anchors.centerIn: parent
+                            spacing: Tokens.s(5)
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "keyboard"
+                                size: 12
+                                color: keysChip.on ? Colours.bright : Colours.label
+                            }
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "KEYS"
+                                label: true
+                                color: keysChip.on ? Colours.bright : Colours.label
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                        }
+                        HoverHandler {
+                            id: keysHover
+                        }
+                    }
                     Txt {
                         x: Tokens.s(14)
                         y: title.height + Tokens.s(4)
-                        width: parent.width - Tokens.s(14)
+                        width: keysChip.x - Tokens.s(10) - x
                         elide: Text.ElideMiddle
                         text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? "COULDN'T SAVE TO " + root.tilde(files.directory(Config.screenshot.directory)) : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
                         label: !root.saved || root.saveFailed
@@ -1312,21 +1393,6 @@ Scope {
                     }
                 }
 
-                Txt {
-                    id: hints
-
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: keyRow.y + keyRow.height + Tokens.s(12)
-                    width: plate.width - plate.pad * 2
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    lineHeight: 1.35
-                    text: root.editing ? [0, 7, 14].map(i => root.tools.slice(i, i + 7).map(t => t.key + " " + (t.label ?? t.name)).join(" · ")).join("\n") + "\nG RULER · F FILL · [ ] WEIGHT · 1–0 COLOUR · SHIFT STRAIGHT / SQUARE · DEL REMOVES · ↵ EDITS TEXT · CTRL+Z UNDO · E DONE" : "C COPY · S SAVE · E EDIT" + (root.canHandOff ? " · ⇧E " + root.editorName : "") + " · ⇧W WORK ORDER · ↵ COPY AND CLOSE · ESC CLOSE"
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                }
-
                 // it arrives the way the bar's drawers do
                 GlitchHit {
                     id: arrive
@@ -1378,6 +1444,76 @@ Scope {
                         color: Colours.accent
                         font.pixelSize: Tokens.font.tiny
                         font.weight: Font.Bold
+                    }
+                }
+            }
+
+            // Every key, on a card under the KEYS chip while the pointer
+            // is on it: a key in the accent, what it does beside it, in
+            // columns (three with the desk out). Over the shot, and over
+            // the plate's foot if the shot is a small one: it has a twin
+            // in the shape.
+            Item {
+                id: keysCard
+
+                objectName: "keysCard"
+                readonly property point at: {
+                    plate.x;
+                    plate.y;
+                    plate.width;
+                    return keysChip.mapToItem(keysCard.parent, keysChip.width, keysChip.height);
+                }
+
+                visible: keysChip.on && root.showing
+                x: Math.round(Math.max(Tokens.s(8), Math.min(win.width - width - Tokens.s(8), at.x - width)))
+                y: Math.round(at.y + Tokens.s(6))
+                width: keysGrid.width + Tokens.s(14) * 2
+                height: keysGrid.height + Tokens.s(10) * 2
+
+                CutBox {
+                    anchors.fill: parent
+                    tl: Tokens.s(6)
+                    br: Tokens.s(6)
+                    color: Colours.crust
+                    borderColor: Colours.alpha(Colours.accent, 0.9)
+                }
+                Grid {
+                    id: keysGrid
+
+                    objectName: "keysGrid"
+                    anchors.centerIn: parent
+                    flow: Grid.TopToBottom
+                    columns: root.editing ? 3 : 1
+                    rows: Math.ceil(root.keyList.length / columns)
+                    columnSpacing: Tokens.s(22)
+                    rowSpacing: Tokens.s(5)
+
+                    Repeater {
+                        model: root.keyList
+
+                        Row {
+                            id: keyLine
+
+                            required property var modelData
+
+                            spacing: Tokens.s(8)
+
+                            Txt {
+                                width: Tokens.s(46)
+                                horizontalAlignment: Text.AlignRight
+                                text: keyLine.modelData.key
+                                label: true
+                                color: Colours.accent
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                            }
+                            Txt {
+                                text: keyLine.modelData.does
+                                label: true
+                                color: Colours.bright
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                        }
                     }
                 }
             }

@@ -4287,6 +4287,12 @@ then take the shot with its marks, at full size. E or Esc puts the trays away
 (the marks stay), Esc again closes. Rest the pointer on a key and its name and
 shortcut come up beside the tray.
 
+The plate prints no list of keys. Rest the pointer on the **KEYS** chip at
+the right of the preview's header and a card comes up under it with every
+key the preview takes: its own (copy, save, edit, work order, close) or,
+with the desk out, the desk's, a key for each tool and the rest. It goes
+when the pointer leaves the chip.
+
 | Key | Tool | |
 | --- | --- | --- |
 | `P` | pen | freehand; held still at the end, it becomes the shape it was drawn as (below) |

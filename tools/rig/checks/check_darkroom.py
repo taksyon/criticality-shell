@@ -17,6 +17,7 @@ the next mark's colour, and a blur, which has no colour, is left as it
 is. The marks are seen in the pixels of the screen; the desk's own
 state (picked up, revision, undo) through the probe."""
 
+import json
 import os
 import struct
 import time
@@ -332,6 +333,106 @@ def check_style_to_picked_mark(rig):
         rig.drag(desk.at(under[0]), desk.at(under[1]))
         _wait_colour(desk, under, green, 200, "the next line in green")
         assert desk.count(RECT, blue) >= 300 and desk.count(text, blue) >= 300
+    finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+# ---- the card of keys --------------------------------------------------
+
+# the texts on the card, in the order they are made, and where it is in
+# the window; null with no card on show
+CARD_JS = """(function (top) {
+    const card = root.find(top, 'objectName', 'keysCard');
+    if (!card)
+        return null;
+    const texts = [];
+    const walk = i => {
+        if (typeof i.text === 'string' && i.text !== '')
+            texts.push(i.text);
+        for (const k of (i.children || []))
+            walk(k);
+    };
+    walk(card);
+    const at = card.mapToItem(null, 0, 0);
+    return {texts: texts, box: [at.x, at.y, card.width, card.height], columns: root.find(card, 'objectName', 'keysGrid').columns};
+})(%s)""" % TOP
+
+# is anything on show in the window printed with these words in it
+PRINTED_JS = """(function (top, words) {
+    const walk = i => {
+        if (!i || i.visible === false)
+            return false;
+        if (typeof i.text === 'string' && i.text.includes(words))
+            return true;
+        for (const k of (i.children || []))
+            if (walk(k))
+                return true;
+        return false;
+    };
+    return walk(top);
+})(%s, %%s)""" % TOP
+
+
+def _card(rig, win, want_columns, what):
+    """The pointer onto the KEYS chip: the card comes up inside the
+    window, with every key of the preview's list on it, in so many
+    columns."""
+    chip = rig.spot("objectName", "keysChip", top=TOP)
+    assert chip, "no KEYS chip on the preview"
+    rig.move(round(win["rect"][0] + chip[0]), round(win["rect"][1] + chip[1]))
+    card = rig.wait_for(lambda: rig.probe(CARD_JS), 5, what="the card of keys, %s" % what)
+    rig.settle(0.3)
+    card = rig.probe(CARD_JS)
+    want = rig.probe(PREVIEW + ".keyList.reduce((all, k) => all.concat([k.key, k.does]), [])")
+    assert card["texts"] == want, (what, card["texts"], want)
+    assert card["columns"] == want_columns, (what, card["columns"])
+    x, y, w, h = card["box"]
+    assert x >= 0 and y >= 0 and x + w <= win["rect"][2] and y + h <= win["rect"][3], "%s: the card is not inside the window: %s in %s" % (what, card["box"], win["rect"])
+    return want
+
+
+def check_keys_card(rig):
+    """The preview prints no list of keys on its plate: the KEYS chip in
+    its header brings one up on a card while the pointer is on it, the
+    preview's own keys in one column, and with the desk out the desk's
+    (a key for each tool, and the rest) in three; off the chip it goes."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-keys.png")
+    _png(path, SIZE, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.settle(0.8)
+        win = _window(rig)
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rest = (round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.click(*rest)
+        for words in ("ESC CLOSE", "COPY AND CLOSE"):
+            assert rig.probe(PRINTED_JS % json.dumps(words)) is False, "the keys are still printed on the plate (%s)" % words
+        assert rig.probe(CARD_JS) is None
+        keys = _card(rig, win, 1, "the preview")
+        assert keys[:6] == ["C", "COPY", "S", "SAVE", "E", "EDIT"] and keys[-2:] == ["ESC", "CLOSE"], keys
+        rig.move(*rest)
+        rig.wait_for(lambda: rig.probe(CARD_JS) is None, 5, what="the card to go")
+        # the desk out: its keys
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+        rig.settle(0.8)
+        win = _window(rig)
+        keys = _card(rig, win, 3, "the desk")
+        tools = rig.probe(PREVIEW + ".tools.length")
+        assert len(keys) == 2 * (tools + 10) and tools >= 15, (tools, len(keys))
+        for pair in (["P", "PEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"]):
+            assert any(keys[i:i + 2] == pair for i in range(0, len(keys), 2)), (pair, keys)
+        assert rig.probe(PRINTED_JS % json.dumps("SHIFT STRAIGHT")) is False
+        rig.move(*rest)
+        rig.wait_for(lambda: rig.probe(CARD_JS) is None, 5, what="the card to go")
     finally:
         rig.ipc("screenshot", "close")
         if os.path.exists(path):
