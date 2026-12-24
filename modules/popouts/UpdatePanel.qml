@@ -18,8 +18,11 @@ import qs.components
 // (Popouts' `run`), lent to the panel while it is out: the panel goes as
 // any other does (a click elsewhere, Escape, another panel) while the
 // command runs, the command goes on, and the panel shows it again when it
-// comes back. Once it has finished, Enter closes the terminal and the
-// panel. The plant room (modules/plantroom) has the rest.
+// comes back (a hover's leaves the keyboard where it is: a press on the
+// screen keeps the panel and gives it the keys). It is on the screen it
+// started on; the panel on another says so. Once it has finished, Enter
+// closes the terminal and the panel. The plant room (modules/plantroom)
+// has the rest.
 Item {
     id: root
 
@@ -328,6 +331,17 @@ Item {
                     enabled: !Updates.checking
                     onClicked: Updates.check()
                 }
+            }
+            // the run is on another screen's panel (the terminal is that
+            // drawer's): there to type in it, or to see it end
+            Txt {
+                Layout.fillWidth: true
+                visible: Updates.panelRun && !root.termOpen
+                text: "RUNNING ON " + (Updates.panelRunScreen || "ANOTHER SCREEN").toUpperCase() + " · OPEN THIS PANEL THERE"
+                label: true
+                color: Colours.hazard
+                font.pixelSize: Tokens.font.tiny
+                elide: Text.ElideRight
             }
 
             Divider {

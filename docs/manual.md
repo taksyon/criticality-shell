@@ -1892,7 +1892,12 @@ running system is behind its flake. Hover it for the panel:
   as the other bar panels do (a click elsewhere, Escape, the close-window
   key, another panel; a locked one stays): the command goes on, and the
   terminal is back, with all it has printed, when you open the panel again.
-  One runs at a time, so the two keys wait while it does. Once it has
+  Brought back by a hover, the panel leaves the keyboard where it was (the
+  launcher's line, say) and stays while the pointer is on it, the terminal
+  too; click the terminal to type in it, which keeps the panel out as a
+  click on the lamp does. The terminal is on the screen the command started
+  on: the panel on another screen says which. One runs at a time, so the
+  two keys wait while it does. Once it has
   finished, Enter closes the terminal and the panel, and the status is
   checked again. `{flake}` is the flake's directory,
   `updates.flake` or else where `alarms.flakeLock` is. The last key checks

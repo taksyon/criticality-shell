@@ -709,12 +709,17 @@ def check_fullscreen_puts_plates_away(rig):
 # ---- the update panel, while its rebuild runs ---------------------------
 
 # The update panel's REBUILD (updates.rebuild), a stand-in for the check:
-# it says it has started, waits for a go, and says it has finished; the
+# it says it has started, asks for a password as sudo would (and writes
+# down what it was given), waits for a go, and says it has finished; the
 # panel's script (Updates.script()) then waits for Enter, as it does after
 # a real rebuild. Never the real one: the default is a sudo nixos-rebuild.
-REBUILD = ('touch "$XDG_RUNTIME_DIR/rig-rebuild-started"; echo REBUILDING; '
+REBUILD = ('touch "$XDG_RUNTIME_DIR/rig-rebuild-started"; printf "Password: "; read -r pw; '
+           'printf %s "$pw" > "$XDG_RUNTIME_DIR/rig-rebuild-typed"; echo REBUILDING; '
            'while [ ! -e "$XDG_RUNTIME_DIR/rig-rebuild-go" ]; do sleep 0.1; done; '
            'touch "$XDG_RUNTIME_DIR/rig-rebuild-finished"; echo BUILT')
+# the launcher's command line in the default rig (a click there gives it
+# the keyboard), as check_desktop has it
+LAUNCHER_LINE = (900, 728)
 
 
 def check_update_panel_stows_on_a_click_elsewhere(rig):
@@ -722,12 +727,14 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
     as the other bar panels do, with no rebuild, while one runs and once
     it has finished (waiting for Enter); the rebuild goes on while the
     panel is away, and the panel shows its terminal again when it comes
-    back. Locked, it stays (and only gives up the keyboard). Enter at the
-    end closes the terminal and the panel, and the next panel has none.
-    Then the default REBUILD, a sudo nixos-rebuild, ends at the stand-in
-    sudo (tools/rig/stub.py)."""
+    back. Locked, it stays (and only gives up the keyboard). Brought back
+    by a hover, it leaves the keyboard where it was (the launcher's line)
+    and stays while the pointer is on the terminal; a click there keeps it
+    and gives the terminal the keys. Enter at the end closes the terminal
+    and the panel, and the next panel has none. Then the default REBUILD,
+    a sudo nixos-rebuild, ends at the stand-in sudo (tools/rig/stub.py)."""
     mark = rig.mark()
-    marks = {n: os.path.join(rig.run_dir, "rig-rebuild-" + n) for n in ("started", "go", "finished")}
+    marks = {n: os.path.join(rig.run_dir, "rig-rebuild-" + n) for n in ("started", "typed", "go", "finished")}
     for path in marks.values():
         with contextlib.suppress(FileNotFoundError):
             os.remove(path)
@@ -741,6 +748,36 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
 
     def terminal():
         return rig.probe(P + ".overhang.width > 0")
+
+    # (none on code that has no `run`: there the check fails on what the
+    # panel does, not on this probe)
+    GRID = "%s.run ? [%s.run.columns, %s.run.rows] : null" % (P, P, P)
+    rest = (rig.size[0] * 3 // 4, rig.size[1] // 4)
+
+    def hover_back(why):
+        """The pointer to the lamp: the panel out unpinned, the terminal
+        on it."""
+        rig.move(*rest)
+        rig.settle(0.2)
+        rig.move(*lamp)
+        rig.wait_probe("%s.current === 'updates' && %s.reveal > 0.99 && !%s.pinned" % (P, P, P), True, 5)
+        rig.wait_for(terminal, 5, what="the rebuild's terminal out of the hovered panel (%s)" % why)
+        # (the keys would go on a callLater)
+        rig.settle(0.3)
+
+    def onto_screen(why):
+        """From the lamp, across the panel, onto the terminal's screen, as
+        a hand would: the panel stays."""
+        at = rig.probe("root.spot(%s.run)" % P)
+        assert at, "no terminal to go to (%s)" % why
+        steps = 12
+        for i in range(1, steps + 1):
+            rig.move(lamp[0] + (at[0] - lamp[0]) * i // steps, lamp[1] + (at[1] - lamp[1]) * i // steps)
+            rig.settle(0.04)
+        rig.settle(0.6)
+        assert rig.probe(P + ".current") == "updates", "the hovered update panel went with the pointer on its terminal (%s)" % why
+        assert rig.probe(P + ".run.screenHovered") is True, "the pointer is not on the terminal's screen (%s)" % why
+        return at
 
     def click_away(why):
         rig.probe(GRAB + ".cleared()")
@@ -771,17 +808,67 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
         bring("no rebuild, to lock")
         locked_stays("no rebuild")
 
+        # a run on another screen (the rig has one: made up here), and the
+        # panel on this one says where it is, its keys waiting
+        rig.probe("(Updates.panelRunScreen = 'DP-9', Updates.panelRun = true)")
+        try:
+            bring("a run elsewhere")
+            rig.wait_for(lambda: rig.spot("text", "RUNNING ON DP-9 · OPEN THIS PANEL THERE"), 5,
+                         what="the update panel to say the run is on DP-9")
+            assert rig.probe("root.find(%s, 'text', 'REBUILD').enabled" % P) is False, "REBUILD is open to a second run"
+            assert not terminal(), "a terminal out of the update panel with the run elsewhere"
+        finally:
+            rig.probe("(Updates.panelRun = false, Updates.panelRunScreen = '')")
+        click_away("a run elsewhere")
+
         # a rebuild running
         bring("to rebuild")
         at = rig.wait_for(lambda: rig.spot("text", "REBUILD"), 5, what="the REBUILD key")
         rig.click(*at)
         rig.wait_for(lambda: os.path.exists(marks["started"]), 10, what="the rebuild to start")
         rig.wait_for(terminal, 5, what="the rebuild's terminal out of the panel")
-        grid = rig.probe("[%s.run.columns, %s.run.rows]" % (P, P))
+        grid = rig.probe(GRID)
+        lamp = rig.probe("root.spot(%s.anchorItem)" % P)
         click_away("its rebuild running")
         # (kept, waiting, at the size it had: its lines don't wrap anew)
         assert rig.probe("!!%s.run && %s.run.running" % (P, P)) is True, "the rebuild's terminal went with the panel"
-        assert rig.probe("[%s.run.columns, %s.run.rows]" % (P, P)) == grid, "the waiting terminal's grid changed from %s" % grid
+        assert rig.probe(GRID) == grid, "the waiting terminal's grid changed from %s" % grid
+
+        # brought back by a hover, it leaves the launcher the keyboard
+        rig.ipc("launcher", "open")
+        rig.wait_probe("ShellState.launcherOpen", True, 5)
+        rig.settle(0.8)
+        rig.click(*LAUNCHER_LINE)
+        rig.type(":a")
+        rig.wait_for(lambda: rig.spot("text", ":a"), 5, what="':a' on the launcher's line")
+        hover_back("the launcher open")
+        assert rig.probe(P + ".run.hasKeys") is False, "a hover gave the stowed rebuild's terminal the keyboard"
+        rig.type("b")
+        rig.move(*rest)
+        rig.wait_for(lambda: rig.probe(out("popouts")) is False, 5, what="the hovered update panel to go with the pointer")
+        rig.type("c")
+        rig.wait_for(lambda: rig.spot("text", ":abc"), 5,
+                     what="':abc' on the launcher's line (the keys taken by the rebuild's terminal?)")
+        assert not os.path.exists(marks["typed"]), "the launcher's typing reached the rebuild"
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False, 5)
+
+        # brought back by a hover, the pointer can go onto its terminal;
+        # off it, the panel goes; a click on it keeps the panel, with the
+        # keys, to type the password
+        hover_back("to reach the terminal")
+        onto_screen("first")
+        rig.move(*rest)
+        rig.wait_for(lambda: rig.probe(out("popouts")) is False, 5, what="the hovered update panel to go once the pointer is off its terminal")
+        hover_back("to type in the terminal")
+        at = onto_screen("to type")
+        rig.click(*at)
+        rig.wait_probe("%s.pinned && !%s.locked && %s.run.hasKeys" % (P, P, P), True, 5)
+        rig.wait_probe(FRAME + ".wantsKeyboard", True, 5)
+        rig.type("hunter2", enter=True)
+        rig.wait_for(lambda: os.path.exists(marks["typed"]) and open(marks["typed"]).read() == "hunter2", 5,
+                     what="the password typed in the terminal to reach the rebuild")
+        click_away("its rebuild running, the password in")
         bring("its rebuild running")
         rig.wait_for(terminal, 5, what="the running rebuild's terminal back with the panel")
         locked_stays("its rebuild running")

@@ -68,6 +68,8 @@ Singleton {
     // the update panel's terminal is running a command, on some screen
     // (set by the popout drawer that holds it): the panel's keys wait
     property bool panelRun: false
+    // the screen it runs on (its name): the panel elsewhere says so
+    property string panelRunScreen: ""
     readonly property bool pending: available && (changed > 0 || lockMoved)
     // why, a line apiece
     readonly property var reasons: {

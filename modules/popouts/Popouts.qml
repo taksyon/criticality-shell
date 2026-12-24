@@ -62,6 +62,10 @@ Item {
     // out, and is dropped when its script ends (Enter, once finished).
     property Item run: null
     readonly property Item runSlot: loader.item?.termSlot ?? null
+    // the pointer is on the run's screen, out in the panel (the screen
+    // takes the hover from popHover): the popout stays as it does over
+    // the rest of the panel
+    readonly property bool runHovered: !!run && !!runSlot && run.parent === runSlot && run.screenHovered
     // the plate, for the input mask and the frame's opening, and whatever
     // a panel ejects past it (the core monitor's tray): `overhang` in the
     // panel, a rect in its own coordinates
@@ -165,7 +169,7 @@ Item {
         locked = on;
         if (on)
             closeTimer.stop();
-        else if (!pinned && !popHover.hovered && !barHovered)
+        else if (!pinned && !popHover.hovered && !runHovered && !barHovered)
             requestClose();
     }
 
@@ -187,6 +191,7 @@ Item {
             arguments: ["-c", script]
         });
         Updates.panelRun = true;
+        Updates.panelRunScreen = screen?.name ?? "";
         locked = false;
         pinned = true;
     }
@@ -197,6 +202,7 @@ Item {
         const term = run;
         run = null;
         Updates.panelRun = false;
+        Updates.panelRunScreen = "";
         term?.destroy();
         Updates.check();
         if (current === "updates")
@@ -204,9 +210,24 @@ Item {
     }
 
     Component.onDestruction: {
-        if (run)
+        if (run) {
             Updates.panelRun = false;
+            Updates.panelRunScreen = "";
+        }
     }
+
+    // the keys to the run's terminal when it is on show and the drawer
+    // has the keyboard (pinned, not locked): never on a hover, which
+    // leaves them where they are (the launcher's line, say)
+    function keysToRun(): void {
+        Qt.callLater(() => {
+            if (root.run && root.runSlot && root.run.parent === root.runSlot && root.pinned && !root.locked)
+                root.run.grabKeys();
+        });
+    }
+
+    onPinnedChanged: keysToRun()
+    onLockedChanged: keysToRun()
 
     function requestClose(): void {
         if (!pinned && !locked)
@@ -216,7 +237,7 @@ Item {
     onBarHoveredChanged: {
         if (barHovered)
             closeTimer.stop();
-        else if (!popHover.hovered)
+        else if (!popHover.hovered && !runHovered)
             requestClose();
     }
 
@@ -225,7 +246,7 @@ Item {
 
         interval: 260
         onTriggered: {
-            if (!root.barHovered && !popHover.hovered && !root.pinned && !root.locked)
+            if (!root.barHovered && !popHover.hovered && !root.runHovered && !root.pinned && !root.locked)
                 root.current = "";
         }
     }
@@ -363,7 +384,7 @@ Item {
             onHoveredChanged: {
                 if (hovered)
                     closeTimer.stop();
-                else if (!root.barHovered)
+                else if (!root.barHovered && !root.runHovered)
                     root.requestClose();
             }
         }
@@ -653,8 +674,6 @@ Item {
         id: runComp
 
         TerminalTray {
-            id: term
-
             // the size it last had in the panel, kept while it waits, so the
             // screen keeps its columns and the command's lines don't wrap
             // anew
@@ -675,16 +694,26 @@ Item {
             fill: true
             program: "/bin/sh"
             focused: hasKeys
-            onPressed: grabKeys()
-            onEnded: root.endRun()
-            // back on show with the panel: the keys to it again
-            onParentChanged: {
-                if (parent && parent === root.runSlot)
-                    Qt.callLater(() => {
-                        if (root.run && root.run === term)
-                            term.grabKeys();
-                    });
+            // a press on the screen of a panel a hover brought out keeps
+            // it, with the keyboard (as the network panel's typing does)
+            onPressed: {
+                closeTimer.stop();
+                if (!root.pinned || root.locked) {
+                    root.locked = false;
+                    root.pinned = true;
+                }
+                grabKeys();
             }
+            onEnded: root.endRun()
+            onScreenHoveredChanged: {
+                if (screenHovered)
+                    closeTimer.stop();
+                else if (!popHover.hovered && !root.barHovered)
+                    root.requestClose();
+            }
+            // back on show with the panel: the keys to it again, if the
+            // drawer has them
+            onParentChanged: root.keysToRun()
             Component.onCompleted: {
                 start();
                 grabKeys();

@@ -54,6 +54,9 @@ Item {
     readonly property string face: Tokens.font.fixed
     // the keyboard is with the screen
     readonly property bool hasKeys: term.activeFocus
+    // the pointer is on the screen, which takes the hover (a HoverHandler
+    // round the tray is not told; the popout drawer's is not, for one)
+    readonly property alias screenHovered: screenHover.hovered
 
     // a button went down on the screen
     signal pressed
@@ -155,6 +158,10 @@ Item {
             cursorColor: Colours.displayCoolant
             selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
             palette: [Colours.displayGrid, Colours.displayAccent, Colours.displayUranium, Colours.displayHazard, Colours.displayBlue, Colours.displayIon, Colours.displayCoolant, Colours.displayLabel, Qt.lighter(Colours.displayGrid, 2.2), Qt.lighter(Colours.displayAccent, 1.25), Qt.lighter(Colours.displayUranium, 1.25), Qt.lighter(Colours.displayHazard, 1.25), Qt.lighter(Colours.displayBlue, 1.25), Qt.lighter(Colours.displayIon, 1.25), Colours.displaySky, Colours.displayText]
+
+            HoverHandler {
+                id: screenHover
+            }
 
             onPressed: root.pressed()
             onBell: Sounds.play("bell")
