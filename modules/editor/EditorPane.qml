@@ -1980,11 +1980,13 @@ FocusScope {
             StatusStrip {
                 id: status
 
+                objectName: "editorStatus"
                 y: parent.height - height
                 width: parent.width
-                // (nvim and the rest draw their own)
-                height: pane.term ? 0 : implicitHeight
-                visible: !pane.term
+                // (nvim and the rest draw their own; and with no file open
+                // there is nothing to say)
+                height: pane.term || !pane.buffer ? 0 : implicitHeight
+                visible: !pane.term && !!pane.buffer
                 buffer: pane.buffer
                 onFaultsClicked: pane.faultsShown = !pane.faultsShown
             }

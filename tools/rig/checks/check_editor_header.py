@@ -58,6 +58,9 @@ def check_menu_key_slides_the_bar_out(rig):
     try:
         assert rig.probe(PANE + ".menuOut") is False
         assert rig.spot("objectName", "editorMenuBar", top=PANE) is None, "the menu bar shows before the key is pressed"
+        # with no file open the status strip is gone
+        if rig.probe("%s.buffer === null && %s.term === null" % (PANE, PANE)):
+            assert rig.probe("root.find(%s, 'objectName', 'editorStatus') === null" % PANE), "the status strip shows with no file open"
         rig.click(*_at(rig, "editorMenuKey"))
         rig.wait_probe(PANE + ".menuOut", True, 3)
         rig.wait_for(lambda: rig.spot("objectName", "editorMenuBar", top=PANE), 3, what="the menu bar out")
@@ -156,6 +159,7 @@ def check_code_face(rig):
         rig.wait_probe(PANE + " !== null && Procedures.windowOpen", True, 8)
         rig.wait_probe("(%s?.path ?? '').endsWith(%s)" % (BUF, json.dumps(FONT_FILE)), True, 8)
         rig.wait_probe(EDIT + ".text", FONT_LINE + "\n", 5)
+        assert rig.probe("root.find(%s, 'objectName', 'editorStatus') !== null" % PANE), "no status strip with a file open"
         family = rig.probe(EDIT + ".font.family")
         assert family != "DejaVu Sans", "the code is in the sans panel font"
         narrow, wide = _gap(rig, 0, 4), _gap(rig, 4, 8)
