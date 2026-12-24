@@ -275,7 +275,9 @@ skipped.
   (`tolerance.budget`, a fifth): that is a `PASS` that says "at its
   budget". Past that it fails.
 - A state with an overrun recorded that is further over than
-  `tolerance.gui` allows.
+  `tolerance.gui` allows, counted from the worst of the runs it was
+  recorded from ("most"), so that any run the record was made from
+  would pass it.
 - A state that should be still (idle, the bar hidden, the screens off,
   locked) or at rest (a still panel, the launcher, the fuel map, an app
   window open) whose GUI thread wakes more often than recorded
@@ -293,11 +295,13 @@ skipped.
 A state that fails is measured a second time, and fails only if it
 fails again: the shell answers what happens on the machine (a drive, a
 unit, a notification), and one such moment is not a state got worse.
-Where all that failed is a burst (the average, with the typical window
-as recorded) it has to fail three times running: today's shell has a
-burst of its own every few minutes, in whatever state it is in, and
-about one state in a run meets one; a burst that belongs to the state,
-every ten seconds or oftener, is in all three measurements. The table
+Where all that failed is uneven work (the average over the windows, or
+the typical window while the quietest one is as recorded) it has to
+fail three times running: today's shell has a burst of its own every
+few minutes, in whatever state it is in, about one state in a run meets
+one, and now and then two fall in one measurement; a burst that belongs
+to the state, every ten seconds or oftener, is in all three
+measurements. The table
 marks a state that was measured again with `*`, the run's last lines
 count them, and the history keeps the mark: a state that leans on the
 second measurement will flake one day, and this is where it shows
@@ -360,7 +364,9 @@ When an overrun gets better the run says so, since a mark nobody
 tightens is worth little. A marked state that comes in under its budget
 is a `PASS` that says "under its budget"; one quiet run does not make
 that the truth, so it is `XPASS` only once the state has been under in
-three runs of this tree in a row (the history says). Less work or fewer
+three runs of this tree in a row, made since it was recorded (the
+history says; the runs a record was made from do not count, and a run
+on a busy machine neither). Less work or fewer
 wakeups than recorded, past the tolerance, and a state still over its
 budget but a quarter under its record three runs in a row, are listed
 under the table as "better than recorded". Either way the cure is to

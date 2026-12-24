@@ -61,13 +61,15 @@ What fails:
   through its windows.
 A state that fails is measured a second time before it is failed: the
 shell answers what happens on the machine, and one such moment is not a
-state got worse (and a third time, where all that failed was a burst).
-How many needed that is said at the end, and kept in the history. Where today's shell does not meet a budget the baseline
-holds what it measured instead, marked "overrun", and the check says
-XFAIL as long as it is no worse than that. The XFAIL lines are the list
-of recorded overruns, and the to-do list. A state recorded over its
-budget that comes in under it is a PASS that says so, and XPASS once it
-has been under in three runs in a row.
+state got worse (and a third time, where all that failed was a burst:
+work that came and went within the measurement). How many needed that is
+said at the end, and kept in the history. Where today's shell does not
+meet a budget the baseline holds what it measured instead, marked
+"overrun", and the check says XFAIL as long as it is no worse than the
+worst of the runs that was recorded from. The XFAIL lines are the list of
+recorded overruns, and the to-do list. A state recorded over its budget
+that comes in under it is a PASS that says so, and XPASS once it has been
+under in three runs in a row since it was recorded.
 
 What is not judged is not a pass: a state measured while the rest of the
 machine took more than BUSY, while another rig was up, or over its
@@ -687,11 +689,11 @@ def verdict(state, got, earlier=()):
     XFAIL  over its budget, as recorded ("overrun"), and no worse
     XPASS  under its budget where an overrun is recorded, in this run and
            the IN_A_ROW - 1 before it (earlier: the state's lines of the
-           runs before, oldest first)
+           runs since its record, oldest first: earlier_of)
     FAIL   more work than recorded, typically or on average; more
            wakeups, in a state held to them; over its budget with no
-           overrun recorded, or further over than recorded; something
-           drawing with the screens off
+           overrun recorded, or further over than the worst run it was
+           recorded from; something drawing with the screens off
     SKIP   not judged: the machine was busy, or the state is over its
            budget and nothing is recorded for this machine, power source
            and governor to say whether that is new"""
@@ -727,8 +729,13 @@ def verdict(state, got, earlier=()):
     if work is not None and was["work"] is not None:
         room = tolerance("work", was["work"], name)
         if work > was["work"] + room:
-            wrong.add("work", "the GUI thread does more work than recorded: %.1f M instructions/s against %.1f (at most %.1f)" % (
-                work, was["work"], was["work"] + room))
+            # (with its quietest window as recorded, what raised the median
+            # came and went within the measurement: "uneven", which has to
+            # hold a third time, as a burst has: _again)
+            quietest = min(got.get("work_windows") or [work])
+            wrong.add("work" if quietest > was["work"] + room else "uneven",
+                      "the GUI thread does more work than recorded: %.1f M instructions/s against %.1f (at most %.1f)" % (
+                          work, was["work"], was["work"] + room))
         elif work < was["work"] - room:
             better.append("work %.1f against the %.1f recorded" % (work, was["work"]))
     # all the windows together (what comes in bursts a median leaves out),
@@ -758,11 +765,15 @@ def verdict(state, got, earlier=()):
             unjudged = "GUI %.2f%% is over its budget of %g%%, and nothing is recorded for this state on this machine, power source and governor " \
                        "(%s) to say if that is new: run --cpu three times, then `check_cpu.py record`" % (gui, budget, PROFILE)
         elif rec.get("overrun"):
-            most = rec["gui"] + tolerance("gui", rec["gui"], name)
-            said += " (recorded %.2f, fails over %.2f)" % (rec["gui"], most)
+            # (from the worst of the runs it was recorded from, not their
+            # median: time comes at two levels on a machine with two kinds
+            # of core, and a run the record was made from has to pass it)
+            worst = worst_of(rec)
+            most = worst + tolerance("gui", worst, name)
+            said += " (recorded %.2f, fails over %.2f)" % (worst, most)
             if gui > most:
                 wrong.add("gui", "GUI %.2f%% against a budget of %g%%: worse than the overrun recorded, %.2f%% (at most %.2f%%)" % (
-                    gui, budget, rec["gui"], most))
+                    gui, budget, worst, most))
             else:
                 known.append("GUI")
         else:
@@ -947,10 +958,25 @@ def earlier_runs():
     return _before[0]
 
 
+def recorded_from(name):
+    """The runs a state's record on this power source was made from (its
+    own "from" where it was recorded apart), or []."""
+    entry = _dict(_dict(BASE.get("recorded")).get(PROFILE))
+    rec = _dict(_dict(entry.get("states")).get(name))
+    runs = _dict(rec.get("from")).get("runs") or entry.get("runs")
+    return [r for r in runs if isinstance(r, str)] if isinstance(runs, list) else []
+
+
 def earlier_of(name):
-    """A state's lines in those runs, oldest first, without the ones that
-    were not judged."""
-    return [r[name] for r in earlier_runs() if name in r and r[name].get("verdict") != "SKIP"]
+    """A state's lines in the runs made since its record, oldest first:
+    what "three runs in a row" counts. The runs a record was made from
+    are not runs under it (a state at its budget would be an XPASS on the
+    first run after recording: two of its three runs were under), and a
+    run id begins with its time, so the later run sorts after. A line
+    measured on a busy machine says nothing; one that was not judged for
+    want of a record is a measurement like any other."""
+    since = max(recorded_from(name), default="")
+    return [r[name] for r in earlier_runs() if name in r and str(r[name].get("run", "")) > since and not r[name].get("busy")]
 
 
 def forget(runs):
@@ -1630,23 +1656,28 @@ def _measured(rig, state):
     return got, verdict(state, got, earlier_of(state.name))
 
 
+# the rules a burst breaks: work that came and went within a measurement
+UNEVEN = frozenset(("avg", "uneven"))
+
+
 def _again(v, failed):
     """Whether a state is measured once more after the verdict v; failed
     holds the verdicts that failed before, and gets v when it did. A
     failure has to hold: the shell answers what happens on the machine
     (a drive, a unit, a notification), and one such moment is not a
     state got worse. So a state is failed only when it fails twice
-    running; and three times running where all that is wrong is a burst
-    (the average over its windows, with its typical window as recorded).
-    Today's shell has a burst of its own every few minutes, in whatever
-    state it happens to be in (about one state a run sees one), so two
-    measurements running with one each is only a matter of time; a
+    running; and three times running where all that is wrong is uneven
+    (UNEVEN: the average over its windows, or its typical window with
+    its quietest one as recorded). Today's shell has a burst of its own
+    every few minutes, in whatever state it happens to be in (about one
+    state a run sees one, and now and then two in one measurement), so
+    two measurements running with one each is only a matter of time; a
     burst that belongs to the state, every ten seconds or oftener, is
     in all three."""
     if v.status != "FAIL":
         return False
     failed.append(v)
-    return len(failed) < (3 if all(f.kinds == {"avg"} for f in failed) else 2)
+    return len(failed) < (3 if all(f.kinds and f.kinds <= UNEVEN for f in failed) else 2)
 
 
 def _cpu_check(state):
@@ -1863,6 +1894,7 @@ def _made_up():
         "dashboard_media": {"gui": 1.5, "most": 1.6, "work": 16.0, "work_avg": 16.0, "work_max": 17.0, "wake": 160.0},
         "popout_core": {"gui": 2.45, "most": 2.6, "work": 15.0, "work_avg": 15.0, "work_max": 16.0, "wake": 210.0, "overrun": True},
         "screens_off": {"gui": 0.49, "most": 0.55, "work": 4.4, "work_avg": 4.4, "work_max": 4.6, "wake": 20.0, "overrun": True},
+        "locked_screens_off": {"gui": 0.7, "most": 1.27, "work": 7.3, "work_avg": 7.3, "work_max": 7.8, "wake": 69.0, "overrun": True},
         "window_processes": {"gui": 1.4, "most": 1.5, "work": 37.0, "work_avg": 45.0, "work_max": 90.0, "wake": 98.0, "processes": 400},
         "assistant_streaming": {"gui": 22.0, "most": 23.0, "work": 2000.0, "work_avg": 2000.0, "work_max": 2100.0, "wake": 230.0, "growth": 4.5,
                                 "growth_overrun": True, "overrun": True},
@@ -1918,6 +1950,10 @@ def check_cpu_verdicts():
         bursts = _says("idle", burst, "FAIL", "in bursts")
         more = _says("idle", _got(0.6, 5.5, 45), "FAIL", "more work than recorded")
         assert bursts.kinds == {"avg"} and more.kinds == {"work"}, (bursts.kinds, more.kinds)
+        # ... and two bursts in five windows, which move the median too:
+        # the quietest window is as recorded, so it is no steady rise
+        uneven = _says("idle", _got(0.6, 5.6, 45, work_windows=[90.0, 5.6, 4.1, 4.0, 41.0], work_avg=28.9, work_max=90.0), "FAIL", "more work than recorded")
+        assert uneven.kinds == {"uneven", "avg"}, uneven.kinds
         # a failure is measured again, and has to hold: twice, and three
         # times where it is a burst alone (the shell has one of its own
         # now and then, in whatever state it is in)
@@ -1926,7 +1962,13 @@ def check_cpu_verdicts():
         failed = []
         assert _again(more, failed) and not _again(more, failed)
         failed = []
+        assert _again(uneven, failed) and _again(bursts, failed) and not _again(uneven, failed) and len(failed) == 3
+        failed = []
         assert _again(bursts, failed) and not _again(more, failed), "a burst and then more work is a state that failed twice"
+        failed = []
+        assert _again(verdict(_state("idle"), _got(0.6, 4.0, 45), ()), failed) is False and not failed
+        none = Verdict("FAIL", "no budget", "FAIL", [])
+        assert _again(none, failed) and not _again(none, failed), "a failure of no kind is not a burst"
         assert not _again(_says("idle", _got(0.6, 4.0, 45), "PASS"), [])
         _says("window_settings", _got(0.7, 5.0, 56, work_avg=12.0, work_max=40.0), "FAIL", "in bursts")
         # wakeups: held in a still state, and in one at rest (a 30 Hz
@@ -1939,7 +1981,12 @@ def check_cpu_verdicts():
         # a recorded overrun: XFAIL while no worse, FAIL when worse
         v = _says("popout_core", _got(2.4, 15.0, 210), "XFAIL")
         assert v.word == "XFAIL known overrun" and not v.better, v
-        _says("popout_core", _got(4.5, 15.0, 210), "FAIL", "worse than the overrun recorded")
+        _says("popout_core", _got(4.7, 15.0, 210), "FAIL", "worse than the overrun recorded")
+        # ... than the worst of the runs it was recorded from: a state
+        # whose time comes at two levels (0.7 and 1.27 in its three runs)
+        # failed at 1.25 against the median of them
+        _says("locked_screens_off", _got(1.27, 7.3, 69), "XFAIL", "recorded 1.27, fails over 2.22")
+        _says("locked_screens_off", _got(2.3, 7.3, 69), "FAIL", "worse than the overrun recorded")
         # ... and when it gets better that is said: under the budget once
         # is a PASS that says so, three runs in a row an XPASS
         v = _says("popout_core", _got(1.2, 15.0, 210), "PASS", "under its budget")
@@ -1950,6 +1997,28 @@ def check_cpu_verdicts():
         assert v.better and v.word == "XFAIL known, better", v
         assert _says("idle", _got(0.6, 2.0, 45), "PASS", "better than recorded").better
         assert _says("popout_core", _got(2.1, 15.0, 210), "XFAIL").better == []
+        # "in a row" counts the runs made since the record, not the runs
+        # it was made from (a state at its budget was an XPASS on the
+        # first run after recording), with the ones not judged for want
+        # of a record and without the ones on a busy machine
+        core = _state("popout_core")
+        globals()["BASE"]["recorded"][MADE_UP]["runs"] = ["20260101-000001-1", "20260101-000002-1"]
+        runs = [("20260101-000001-1", 0.9, {}), ("20260101-000002-1", 0.9, {}), ("20260101-000003-1", 2.6, {"verdict": "SKIP"}),
+                ("20260101-000004-1", 0.9, {"busy": True, "verdict": "SKIP"}), ("20260101-000005-1", 0.8, {})]
+        _write_history([_line(run, core, gui=gui, **more) for run, gui, more in runs])
+        del _before[:]
+        assert recorded_from("popout_core") == ["20260101-000001-1", "20260101-000002-1"]
+        assert [e["gui"] for e in earlier_of("popout_core")] == [2.6, 0.8], earlier_of("popout_core")
+        _says("popout_core", _got(1.2, 15.0, 210), "PASS", "under its budget", earlier=earlier_of("popout_core"))
+        _write_history([_line(run, core, gui=0.9) for run, gui, more in runs[:2]])
+        del _before[:]
+        assert earlier_of("popout_core") == [], "the runs a record was made from are not runs under it"
+        globals()["BASE"]["recorded"][MADE_UP]["states"]["popout_core"]["from"] = {"runs": ["20260101-000000-1"]}
+        assert len(earlier_of("popout_core")) == 2, "a state recorded apart counts from its own runs"
+        del globals()["BASE"]["recorded"][MADE_UP]["states"]["popout_core"]["from"]
+        del globals()["BASE"]["recorded"][MADE_UP]["runs"]
+        _write_history([])
+        del _before[:]
         # (still over its budget, and far under the record three times)
         _says("screens_off", _got(0.2, 4.4, 20), "XFAIL", "runs in a row", earlier=[{"gui": 0.25}, {"gui": 0.2}])
         # the screens off: nothing draws, on any machine
