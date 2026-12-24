@@ -283,9 +283,10 @@ Item {
                 return;
             }
             const down = targetTop > railTop;
-            // the end in the direction of travel leads
-            topAnim.duration = down ? Tokens.anim.spatial * 1.6 : Tokens.anim.spatial;
-            bottomAnim.duration = down ? Tokens.anim.spatial : Tokens.anim.spatial * 1.6;
+            // the end in the direction of travel leads (brisk: a switch
+            // is over in the time the workspace itself takes to change)
+            topAnim.duration = down ? Tokens.anim.normal * 1.5 : Tokens.anim.normal;
+            bottomAnim.duration = down ? Tokens.anim.normal : Tokens.anim.normal * 1.5;
             topAnim.to = targetTop;
             bottomAnim.to = targetBottom;
             topAnim.restart();
@@ -528,9 +529,15 @@ Item {
             headP = 0;
             tailP = 0;
             // a longer way round takes a little longer, within reason; the
-            // trailing end takes longer still, and draws the line in at the end
-            headRun.duration = Tokens.anim.spatial * Math.max(1.2, Math.min(2.2, t / (cs * 2.5)));
-            tailRun.duration = headRun.duration * 1.4;
+            // trailing end takes longer still, and draws the line in at the
+            // end. Brisk: to the next cell it has landed in about a third
+            // of a second, across the plate in about six tenths.
+            headRun.duration = Tokens.anim.normal * Math.max(1, Math.min(1.8, t / (cs * 2.5)));
+            // (into a drawer still coming out: no sooner than the drawer
+            // is there, or the line would land on a cell on the move)
+            if (root.drawerWanted && drawerAnim.running)
+                headRun.duration = Math.max(headRun.duration, drawerAnim.duration);
+            tailRun.duration = headRun.duration * 1.3;
             run.start();
         }
         // a place at a distance along the route
