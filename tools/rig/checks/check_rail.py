@@ -59,6 +59,10 @@ def check_put_away_at_the_lock_leaves_nothing(rig):
             rig.settle(1.2)
             s = _probe(rig, panel, "return {lit: l.lit, band: l.band, dim: l.dim, op: l.fade ? l.fade.opacity : 1};")
             assert s == {"lit": 0, "band": 0, "dim": 0, "op": 1}, (panel, wait, s)
+            if panel == "launcher":
+                # nor is its console left torn (the tear's last frame is
+                # at the lock, the moment this puts it away)
+                assert rig.probe(TEAR % "return !t.active && t.bands.length === 0 && t.lines.length === 0;") is True, wait
 
 
 def check_lock_light_keeps_to_the_plate(rig):
@@ -104,41 +108,76 @@ TEAR = """(function(){
  const p=root.panel("launcher",""); const t=walk(p); %s })()"""
 
 
+def _torn(rig, s):
+    """One frame of a tear, as read: bands that cover the console's rows
+    from the first to the last, one or two of them aside."""
+    bands = s["bands"]
+    torn = [b for b in bands if b["dx"] != 0]
+    assert 1 <= len(torn) <= 2, bands
+    most = s["shove"] * s["dpr"] + 1
+    assert all(0 < abs(b["dx"]) <= most for b in torn), (bands, most)
+    at = 0
+    for b in bands:
+        assert b["row"] == at and b["rows"] > 0, bands
+        at = b["row"] + b["rows"]
+    rows = (s["h"] + s["oy"]) * s["dpr"]
+    assert rows - 0.01 <= at < rows + 1, (bands, rows)
+    return torn
+
+
 def check_launcher_tears_and_never_fades(rig):
-    """Launch control comes on with its picture torn for a few frames and
-    whole after: bands that cover the console from top to bottom, one or
-    two of them a few px aside. Its console and its plate are never less
-    than fully there, on the way out or at the lock."""
-    seen, least = [], 1.0
+    """Launch control comes on with its picture torn for a few frames,
+    once it is far enough out to show it, and once more at the lock; then
+    it is whole, to the pixel. A frame of it is the console in bands from
+    top to bottom, one or two of them a few px aside, and only where the
+    console is on show. Its console and plate are never less than fully
+    there."""
+    frame = ("{bands: t.bands, lines: t.lines.length, h: t.target.height, oy: t.oy, dpr: t.dpr, shove: t.shove,"
+             " active: t.active}")
     # (the lock's dimming is 34 ms long, too short to be sure of catching:
     # that it has nothing to dim is read off the lock itself)
     assert _probe(rig, "launcher", "return l.fade === null;") is True, "launch control's lock dims something"
+    runs = rig.probe(TEAR % "return t.runs;")
+    least = 1.0
     rig.ipc("launcher", "open")
     try:
         t0 = time.monotonic()
-        while time.monotonic() - t0 < 1.2:
-            s = rig.probe(TEAR % "return {active: t.active, bands: t.bands, h: t.target.height, shove: t.shove,"
-                          " op: Math.min(t.target.opacity, t.target.parent.opacity), reveal: p.reveal};")
-            least = min(least, s["op"])
-            if s["active"]:
-                seen.append(s)
-        assert seen, "no tear as it came on"
+        while time.monotonic() - t0 < 1.0:
+            least = min(least, rig.probe(TEAR % "return Math.min(t.target.opacity, t.target.parent.opacity);"))
         assert least == 1, "it faded: %s" % least
-        for s in seen:
-            bands = s["bands"]
-            torn = [b for b in bands if b["dx"] != 0]
-            assert 1 <= len(torn) <= 2, bands
-            assert all(0 < abs(b["dx"]) <= s["shove"] + 1 for b in torn), (bands, s["shove"])
-            # top to bottom, with no gap and no overlap
-            at = 0
-            for b in bands:
-                assert abs(b["y"] - at) < 0.01 and b["h"] > 0, bands
-                at = b["y"] + b["h"]
-            assert abs(at - s["h"]) < 0.01, (bands, s["h"])
-        # and it holds clean
         rig.wait_probe(TEAR % "return p.reveal === 1 && !t.active && t.bands.length === 0 && t.lines.length === 0;", True, 3)
-        assert rig.probe(TEAR % "return Math.min(t.target.opacity, t.target.parent.opacity);") == 1
+        # one run on the way out, one at the lock
+        assert rig.probe(TEAR % "return t.runs;") == runs + 2, (runs, rig.probe(TEAR % "return t.runs;"))
+        # the console's heading, which nothing moves on
+        b = rig.probe(TEAR % "const a = t.mapToItem(null, 0, 0); return [a.x, a.y, t.width];")
+        heading = (round(b[0]), round(b[1]), round(b[2]), 16)
+        whole = rig.wait_still(heading, timeout=8)
+        # frames of it, each made and read in one go
+        for _ in range(25):
+            s = rig.probe(TEAR % ("t.restart(); return %s;" % frame))
+            assert s["active"] is True, s
+            _torn(rig, s)
+        # with only the top of the console on show, the band is in it
+        for _ in range(25):
+            s = rig.probe(TEAR % ("t.seen = 40; t.restart(); return %s;" % frame))
+            for band in _torn(rig, s):
+                assert (band["row"] + band["rows"]) / s["dpr"] - s["oy"] <= 40, (band, s)
+        # and with next to none of it, nothing is torn or hidden
+        s = rig.probe(TEAR % ("t.seen = 1; t.restart(); return %s;" % frame))
+        assert s["bands"] == [] and s["lines"] == 0, s
+        # a band left where it belongs is the console as it draws itself:
+        # one frame held, all of it one band
+        rig.probe(TEAR % "t.clear(); t.seen = -1; t.ahead = 1000; t.roll(); t.lines = [];"
+                  " t.bands = [{row: 0, rows: Math.ceil((t.target.height + t.oy) * t.dpr - 0.001), dx: 0}]; return true;")
+        rig.settle(0.4)
+        off = rig.image(heading).diff(whole, 12)
+        assert off == 0, "%d px of the heading differ when it is drawn as a band" % off
+        rig.probe(TEAR % "t.clear(); return true;")
+        rig.settle(0.3)
+        assert rig.image(heading).diff(whole, 0) == 0, "the console is not as it was before it was torn"
     finally:
+        # (`seen` was the launcher's to say and is no longer bound: all of
+        # the console, for whatever opens it next on this rig)
+        rig.probe(TEAR % "t.clear(); t.seen = -1; return true;")
         rig.ipc("launcher", "close")
         rig.wait_probe(LOCK % ("launcher", "return p.reveal === 0;"), True, 3)
-

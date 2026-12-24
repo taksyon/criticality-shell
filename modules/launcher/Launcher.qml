@@ -106,6 +106,14 @@ Item {
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0
+    // opened by open(), its console's tear still to come: it starts once
+    // this much of the plate is out, where there is something to see torn
+    property bool tearDue: false
+    readonly property real tearFrom: 0.3
+    onRevealChanged: if (tearDue && isOpen && reveal >= tearFrom) {
+        tearDue = false;
+        tear.restart();
+    }
     // past its stop (a stroke that overshoots: the rail it runs on now
     // doesn't): the plate is that much taller for the moment, so it stays
     // joined to the frame while its top (and what's on it) overshoots
@@ -189,7 +197,11 @@ Item {
         isOpen = true;
         Stacking.raise("launcher");
         engage();
-        tear.restart();
+        // (the tear waits for enough of the console to be out to show it)
+        if (reveal >= tearFrom)
+            tear.restart();
+        else
+            tearDue = true;
     }
 
     function engage(): void {
@@ -305,6 +317,7 @@ Item {
         locked = false;
         pinned = false;
         isOpen = false;
+        tearDue = false;
     }
 
     Timer {
@@ -1623,6 +1636,8 @@ Item {
                 id: tear
 
                 target: console_
+                // (the plate rises out of the frame top first)
+                seen: root.bodyHeight * Math.min(1, root.reveal) - root.gap
             }
 
             RailLock {
