@@ -566,6 +566,96 @@ def check_order_search_key(rig):
         _shut(rig)
 
 
+def check_hang_key_and_search_line(rig):
+    """The HANG key beside the title is dim with nothing to hang and lit
+    once there is a title; a click hangs the order and leaves the cursor
+    in the title. The search key is over it, in the heading's row, and
+    its line comes out to the left of it, in that row, the heading
+    saying how many were found."""
+    _fresh(rig)
+    hang = "root.find(%s, 'objectName', 'orderHang')" % PANE
+    entry = "root.find(%s, 'objectName', 'orderEntry')" % PANE
+    shown = PANE + ".cards.map(o => o.title).sort()"
+
+    def away():
+        return rig.spot("objectName", "orderFindSlot", top=PANE) is None
+
+    def heading(text):
+        rig.wait_for(lambda: rig.spot("text", text, top=PANE) is not None, 10, what="the heading %r" % text)
+    try:
+        win = _open(rig)
+        assert rig.probe(hang + ".enabled") is False
+        assert rig.probe(hang + ".opacity") < 0.5
+        # nothing is hung by the dim key
+        rig.click(*_at(rig, win, "orderHang"))
+        rig.settle(0.3)
+        assert _orders(rig) == []
+        rig.click(*_at(rig, win, "orderEntry"))
+        rig.settle(0.3)
+        rig.type("  ")
+        rig.settle(0.2)
+        assert rig.probe(hang + ".enabled") is False, "lit by spaces alone"
+        rig.type("Replace the fan")
+        rig.wait_probe(hang + ".enabled", True)
+        assert rig.probe(hang + ".opacity") == 1
+        # lit in the colour of the priority picked
+        for prio in ("normal", "urgent"):
+            rig.click(*_at(rig, win, "prio-" + prio))
+            rig.wait_probe(PANE + ".priority", prio)
+            assert rig.probe("String(%s.tone)" % hang) == rig.probe("String(%s.prioColour('%s'))" % (PANE, prio)), prio
+        assert rig.probe("String(%s.prioColour('normal'))" % PANE) != rig.probe("String(%s.prioColour('urgent'))" % PANE)
+        rig.click(*_at(rig, win, "orderHang"))
+        rig.wait_probe("ShiftLog.orders.length", 1)
+        got = _orders(rig)[0]
+        assert (got["title"], got["priority"]) == ("Replace the fan", "urgent"), got
+        rig.wait_probe(hang + ".enabled", False)
+        # the cursor is in the title again: the next order is typed and
+        # hung with Enter, then a third is begun
+        rig.type("Oil the door")
+        rig.wait_probe(entry + ".text", "Oil the door")
+        rig.key("Return")
+        rig.wait_probe("ShiftLog.orders.length", 2)
+        rig.type("Paint it")
+        rig.wait_probe(entry + ".text", "Paint it")
+        # the keys' places: HANG after the title on its line, the search
+        # key over it at the same right edge
+        got = _still(rig, lambda: _boxes(rig, ["orderEntry", "orderHang", "orderSearch"]), "the keys")
+        title, key, glass = got["orderEntry"], got["orderHang"], got["orderSearch"]
+        assert abs(key[1] - title[1]) <= 1 and key[0] >= title[0] + title[2], got
+        assert _bottom(glass) <= key[1], got
+        assert abs((glass[0] + glass[2]) - (key[0] + key[2])) <= 1, got
+        assert away(), "the search line is out before it is asked for"
+        heading("WORK ORDERS")
+        # the search line: in the key's row, to its left
+        rig.click(*_at(rig, win, "orderSearch"))
+        rig.wait_probe(PANE + ".searching", True)
+        got = _still(rig, lambda: _boxes(rig, ["orderFindSlot", "orderSearch"]), "the search line")
+        line, glass = got["orderFindSlot"], got["orderSearch"]
+        assert line[2] > 100, got
+        assert line[0] + line[2] <= glass[0] and abs(line[1] - glass[1]) <= 1, got
+        assert len(rig.probe(shown)) == 2
+        rig.type("fan")
+        rig.wait_probe(shown, ["Replace the fan"])
+        heading("1 FOUND")
+        # the line stays where it is as the heading changes to the tally
+        now = _boxes(rig, ["orderFindSlot"])["orderFindSlot"]
+        assert all(abs(a - b) <= 1 for a, b in zip(now, line)), (now, line)
+        rig.key("ctrl+a")
+        rig.type("reactor")
+        rig.wait_probe(shown, [])
+        heading("0 FOUND")
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".searching", False)
+        rig.wait_for(away, 10, what="the search line put away")
+        heading("WORK ORDERS")
+        assert len(rig.probe(shown)) == 2
+        # what was being written is still there
+        assert rig.probe(entry + ".text") == "Paint it"
+        assert rig.probe("ShiftLog.windowOpen") is True
+    finally:
+        _shut(rig)
+
+
 # orders with ids as the shell makes them (13 of [0-9a-z]); the last one's
 # starts with a word of the others' titles, to show that a short word is
 # not taken for an id

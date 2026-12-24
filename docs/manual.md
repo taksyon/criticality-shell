@@ -1589,7 +1589,10 @@ ringing.
   it. Over the cards, the title box hangs a new one (Enter) and the box
   under it is its description, given as it is hung: Tab goes between
   them, Enter there starts a new line and Ctrl+Enter hangs the order.
-  With no title nothing is hung, and what was written waits. The four
+  With no title nothing is hung, and what was written waits. The
+  **HANG** key at the end of the title box does what Enter does: it is
+  dim until there is a title, then lit in the colour of the priority
+  picked. The four
   priority keys under them, **LOW**, **ROUTINE**, **PRIORITY** and
   **URGENT** on one line, each in its colour, pick the new order's
   priority (the picked one is lit). A click on one leaves the cursor
@@ -1632,10 +1635,11 @@ ringing.
   a few seconds (a search on the log that hid it is put away). Nothing is
   ever hung from a search, whatever Enter is pressed on. `shiftlog search
   <words>` prints the same list with ids.
-  On the log itself, the magnifying glass beside the order entry opens a
-  search line: the rack then holds only the cards, hanging or cleared,
-  that have every word typed, and says how many it found. The key again,
-  or Escape in the line, puts the search away.
+  On the log itself, the magnifying glass at the right of the WORK
+  ORDERS heading, over the HANG key, opens a search line that slides
+  out to the left of it: the rack then holds only the cards, hanging or
+  cleared, that have every word typed, and the heading says how many it
+  found. The key again, or Escape in the line, puts the search away.
 
   A word can also be an order's **ID**, whole or its first four
   characters or more (`my0h9b`), in all three searches: it holds for the

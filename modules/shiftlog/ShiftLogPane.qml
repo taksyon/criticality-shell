@@ -29,7 +29,8 @@ import qs.modules.settings
 //     key (or a click on the title) opens it to change the two and its
 //     priority: Enter in the title or Ctrl+Enter in the description
 //     saves, Escape leaves it as it was. A new one is hung from the title
-//     box over the cards (Enter), with the description box under it
+//     box over the cards (Enter, or the HANG key beside it, lit once
+//     there is a title), with the description box under it
 //     (Ctrl+Enter there hangs it too; Tab goes between them). CLEAR TAG closes one and stamps
 //     when; a cleared card can be hung again, or held to scrap it for
 //     good. A hanging card has a small SCRAP of its own, held too, for
@@ -71,10 +72,11 @@ Item {
             order.forceActiveFocus();
         }
     }
-    // the orders' search (the magnifying glass beside the entry): the rack
-    // holds only the cards, hanging or cleared, whose title or description
-    // has every word typed, a word that is an id's start (four characters
-    // or more) holding for that order (ShiftLog.search)
+    // the orders' search (the magnifying glass over the entry, its line
+    // sliding out to the left of it): the rack holds only the cards,
+    // hanging or cleared, whose title or description has every word typed,
+    // a word that is an id's start (four characters or more) holding for
+    // that order (ShiftLog.search)
     property bool searching: false
     property string words: ""
     function search(on: bool): void {
@@ -606,49 +608,158 @@ Item {
             width: parent.width - x - Tokens.t(20)
             height: win.oneColumn ? parent.height - y - Tokens.t(20) : left.height
 
-            Txt {
-                id: woTitle
+            // the heading's row: the name (how many were found, while a
+            // search has words), the search key at its right end and, from
+            // under the key leftwards, the search line
+            Item {
+                id: woHead
 
-                text: "WORK ORDERS"
-                label: true
-                color: Colours.label
-                font.pixelSize: Tokens.font.tiny
-                font.letterSpacing: Tokens.font.tracking
-            }
-            Txt {
-                anchors.right: parent.right
-                visible: win.searching && win.words.trim() !== ""
-                text: win.cards.length + " FOUND"
-                label: true
-                color: Colours.coolant
-                font.pixelSize: Tokens.font.tiny
-                font.letterSpacing: Tokens.font.tracking
-            }
-            SetButton {
-                id: searchKey
+                // how far out the search line is, 0 to 1
+                property real out: win.searching ? 1 : 0
+                // the line's whole length: from the name to the key (the
+                // name's own length, not the tally's that takes its place:
+                // the line must not move as the count is typed up)
+                readonly property real reach: Math.max(0, width - Math.max(woName.advanceWidth, woTitle.width) - searchKey.width - Tokens.t(6) - Tokens.t(10))
 
-                objectName: "orderSearch"
-                anchors.right: parent.right
-                y: order.y
-                width: Tokens.t(34)
-                glyph: win.searching ? "search_off" : "search"
-                tone: Colours.coolant
-                tip: win.searching ? "Put the search away" : "Search the work orders"
-                onClicked: {
-                    win.search(!win.searching);
-                    Sounds.play("tick");
+                width: parent.width
+                height: searchKey.height
+
+                Behavior on out {
+                    enabled: win.visible
+
+                    Anim {}
+                }
+
+                TextMetrics {
+                    id: woName
+
+                    font: woTitle.font
+                    text: "WORK ORDERS"
+                }
+                Txt {
+                    id: woTitle
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: win.searching && win.words.trim() !== "" ? win.cards.length + " FOUND" : "WORK ORDERS"
+                    label: true
+                    color: win.searching && win.words.trim() !== "" ? Colours.coolant : Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: Tokens.font.tracking
+                }
+                Item {
+                    objectName: "orderFindSlot"
+                    anchors.right: searchKey.left
+                    anchors.rightMargin: Tokens.t(6)
+                    // (the servo's curve runs a little past its ends)
+                    width: Math.round(woHead.reach * Math.min(1, Math.max(0, woHead.out)))
+                    height: parent.height
+                    // (not `> 0`: the curve's last settling would show a
+                    // sliver of it again as it is put away)
+                    visible: win.searching || woHead.out > 0.01
+                    clip: true
+
+                    SetField {
+                        id: finder
+
+                        objectName: "orderFind"
+                        width: woHead.reach
+                        scratch: true
+                        hint: "Search: words, or an ID"
+                        onTextChanged: win.words = text
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Escape) {
+                                win.search(false);
+                                event.accepted = true;
+                            }
+                        }
+                    }
+                }
+                SetButton {
+                    id: searchKey
+
+                    objectName: "orderSearch"
+                    anchors.right: parent.right
+                    width: Tokens.t(34)
+                    glyph: win.searching ? "search_off" : "search"
+                    tone: Colours.coolant
+                    tip: win.searching ? "Put the search away" : "Search the work orders"
+                    onClicked: {
+                        win.search(!win.searching);
+                        Sounds.play("tick");
+                    }
                 }
             }
             SetField {
                 id: order
 
                 objectName: "orderEntry"
-                y: woTitle.height + Tokens.t(6)
-                width: parent.width - searchKey.width - Tokens.t(6)
+                y: woHead.height + Tokens.t(6)
+                width: parent.width - hangKey.width - Tokens.t(6)
                 scratch: true
                 hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
                 onAccepted: win.hang()
                 Keys.onTabPressed: orderDesc.forceActiveFocus()
+            }
+            // The key that hangs what is written, beside the title: dim
+            // until there is a title to hang it by, then lit in the colour
+            // of the priority picked. A click leaves the writing where it
+            // is (hang() gives the title the cursor again).
+            T.Button {
+                id: hangKey
+
+                readonly property color tone: win.prioColour(win.priority)
+
+                objectName: "orderHang"
+                anchors.right: parent.right
+                y: order.y
+                text: "HANG"
+                enabled: order.text.trim() !== ""
+                implicitHeight: Tokens.t(26)
+                implicitWidth: hangFace.implicitWidth + Tokens.t(10) * 2
+                hoverEnabled: true
+                focusPolicy: Qt.TabFocus
+                opacity: enabled ? 1 : 0.4
+                onPressed: Sounds.play("key-down")
+                onClicked: win.hang()
+
+                background: CutBox {
+                    tl: Tokens.t(5)
+                    br: Tokens.t(5)
+                    color: !hangKey.enabled ? Colours.base : Colours.alpha(hangKey.tone, hangKey.down ? 0.45 : hangKey.hovered ? 0.38 : 0.3)
+                    borderColor: hangKey.enabled ? hangKey.tone : Colours.edge
+
+                    FocusRing {
+                        on: hangKey.visualFocus
+                    }
+                }
+                contentItem: Item {
+                    Row {
+                        id: hangFace
+
+                        anchors.centerIn: parent
+                        spacing: Tokens.t(6)
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "label"
+                            size: Tokens.ti(15)
+                            color: hangKey.enabled ? Colours.bright : Colours.label
+                        }
+                        Txt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: hangKey.text
+                            label: true
+                            color: hangKey.enabled ? Colours.bright : Colours.label
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: 1.2
+                        }
+                    }
+                }
+
+                SetTip {
+                    want: hangKey.hovered && hangKey.enabled && !hangKey.down
+                    text: "Hang the order (Enter in its title)"
+                }
             }
             // the new order's description, if it needs one
             Rectangle {
@@ -729,23 +840,6 @@ Item {
                 y: prios.y + prios.height + Tokens.t(8)
                 width: parent.width
                 spacing: Tokens.t(6)
-
-                SetField {
-                    id: finder
-
-                    objectName: "orderFind"
-                    visible: win.searching
-                    width: parent.width
-                    scratch: true
-                    hint: "Search the orders: words of a title or description"
-                    onTextChanged: win.words = text
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Escape) {
-                            win.search(false);
-                            event.accepted = true;
-                        }
-                    }
-                }
 
                 Item {
                     visible: ShiftLog.offered !== ""
