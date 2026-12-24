@@ -1761,10 +1761,12 @@ the window in a fixed place, each row with its key. A row acts on what is
 picked in the pane the keys are in, or on its folder (View and Go always
 on the folder); one that does nothing there is grey rather than gone, so a
 menu keeps its shape. Taking a row puts the bar away and gives the keys
-back to the pane; Escape takes an open menu down. The title gives way to
-the bar; the keys a finger wants (copy, cut, paste, folder, trash or
-restore, terminal) stay at the right, the line beside them amber while a
-job runs.
+back to the pane; Escape takes an open menu down. At the right are the
+name and, under it, the job line (what is running and how far, what is on
+the clipboard, or how the last job went), the line beside them amber
+while a job runs; the name gives way to the bar. Between the two, keys
+for the job come and go: **CANCEL** while one runs, **UNDO** after one,
+**JOBS** once there have been any.
 
 **Keys.** F1 (`?` with vim keys) lists them all, for the mode you are in.
 

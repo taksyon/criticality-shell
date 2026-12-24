@@ -4,7 +4,7 @@ the top left, the key sliding the menu bar out (FILE, EDIT, VIEW, GO,
 HELP), a menu dropping down from it, its rows doing what the file
 manager's keys do, and the keys back in the pane once it goes (or with
 the field a row opens). Escape takes a menu down and leaves the window
-up. In a narrow window the title and the keys step aside for the bar.
+up. In a narrow window the title gives way to the bar.
 With the terminal docked, the disks show in the room under the places."""
 
 RIG = {"group": "files-header", "timeout": 120}
@@ -51,7 +51,9 @@ def check_menu_key_slides_the_bar_out(rig):
     try:
         assert rig.probe(PANE + ".menuOut") is False
         assert rig.spot("objectName", "filesMenuBar", top=PANE) is None, "the menu bar shows before the key is pressed"
-        assert rig.probe("root.find(%s, 'text', 'MENU') === null" % PANE), "the old MENU key is still there"
+        for gone in ("MENU", "COPY", "CUT", "PASTE", "FOLDER", "TRASH", "TERMINAL"):
+            assert rig.probe("root.find(%s, 'text', %r) === null" % (PANE, gone)), "the header still has a %s key" % gone
+        assert rig.probe("root.find(%s, 'text', 'IDLE') !== null" % PANE), "no job line under the title"
         rig.click(*_at(rig, "objectName", "filesMenuKey"))
         rig.wait_probe(PANE + ".menuOut", True, 3)
         rig.wait_for(lambda: rig.spot("objectName", "filesMenuBar", top=PANE), 3, what="the menu bar out")
@@ -136,8 +138,7 @@ def check_clicked_row_keeps_its_field(rig):
 
 def check_narrow_window_makes_room(rig):
     """At the window's narrowest the menu bar comes out whole (GO and HELP
-    inside it), the title and the keys stepping aside; in again, they are
-    back."""
+    inside it), the title giving way beside it, clear of it."""
     mark = rig.mark()
     _open(rig)
     try:
@@ -146,12 +147,22 @@ def check_narrow_window_makes_room(rig):
         rig.probe(PANE + ".menuOut = true")
         bar = "root.find(%s, 'objectName', 'filesMenuBar')" % PANE
         rig.wait_probe("(function() { const b = %s; return !!b && b.parent.width >= b.implicitWidth - 0.5; })()" % bar, True, 3)
-        assert rig.probe("root.find(%s, 'text', 'FUEL HANDLING') === null" % PANE), "the title stayed over the bar"
         assert rig.probe("root.find(%s, 'text', 'Help') !== null" % bar)
+        rig.settle(0.5)
+        clear = "(function() { const b = %s; const t = root.find(%s, 'text', 'FUEL HANDLING'); return !t || t.mapToItem(null, 0, 0).x >= b.mapToItem(null, b.width, 0).x - 0.5 || t.contentWidth <= 0; })()"
+        assert rig.probe(clear % (bar, PANE)), "the title runs over the menu bar"
         rig.probe(PANE + ".menuOut = false")
-        rig.wait_probe("root.find(%s, 'text', 'FUEL HANDLING') !== null" % PANE, True, 3)
+        # with a job done (UNDO and JOBS up) the bar still comes out whole,
+        # the job keys stepping aside while it is out
+        rig.probe("Files.ops.mkdir(%r)" % (rig.home + "/header-check"))
+        rig.wait_probe("root.find(%s, 'text', 'JOBS') !== null || root.find(%s, 'glyph', 'list') !== null" % (PANE, PANE), True, 5)
+        rig.probe(PANE + ".menuOut = true")
+        rig.wait_probe("(function() { const b = %s; return !!b && b.parent.width >= b.implicitWidth - 0.5; })()" % bar, True, 3)
+        rig.probe(PANE + ".menuOut = false")
+        rig.wait_probe("root.find(%s, 'glyph', 'list') !== null" % PANE, True, 3)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        rig.probe("Files.ops.undo()")
         rig.ipc("files", "close")
 
 

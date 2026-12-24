@@ -18,12 +18,11 @@ import qs.modules.settings
 //     the other; drag between them to copy (Shift to move), or F5 to copy
 //     and F6 to move what is picked to the other.
 //   - The header is the editor's: the core, the menu key sliding the menu
-//     bar out (FilesMenuBar.qml), the title. The KEYS at the right act on
-//     what is picked in the pane keys go to, and the line under them is
-//     the job running: how far it is, and a key to stop it.
+//     bar out (FilesMenuBar.qml), the job's keys, and at the right the
+//     name over the job line: what is running and how far.
 // Everything it can do is in FileActions.qml's table, which the keys, the
-// right-click menu (FilesMenu.qml), the menu bar, the buttons and the key
-// legend (F1) read. The plain keys, in a pane: arrows, Enter to open, Backspace or
+// right-click menu (FilesMenu.qml), the menu bar and the key legend (F1)
+// read. The plain keys, in a pane: arrows, Enter to open, Backspace or
 // Alt+Up to go up, Alt+Left/Right back and forward, Space to pick, Shift
 // with the arrows for a range, Ctrl+A all, Ctrl+I the others, Ctrl+C/X/V,
 // Ctrl+Shift+C the path, F2 rename, Ctrl+N a new file, Ctrl+Shift+N a new
@@ -356,30 +355,33 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
+        // the editor's (EditorPane.qml): the core and the menu key at the
+        // left, the menu bar sliding out beside it, the name at the right
+        // over the job line, and the line beside them amber while a job
+        // runs. All the window does is in the menus; the keys here are
+        // only for the job: stop it, take it back, the list of jobs.
         Item {
             id: header
 
             x: Tokens.t(20)
             y: Tokens.t(16)
             width: parent.width - Tokens.t(40)
-            height: strip.y + strip.height
+            height: Math.max(Tokens.t(44), title.implicitHeight)
 
             readonly property var job: Files.ops.active
             readonly property bool busy: job.id !== undefined
-            // the top line: the core, the menu key and its bar, the
-            // title, the keys
-            readonly property real lineHeight: Math.max(Tokens.t(44), tools.height, titles.implicitHeight)
-            // the menu bar is out and won't fit beside the keys and the
-            // title (a narrow window): they step aside for it (all they
-            // do is in its menus)
-            readonly property bool crowded: root.menuOut && bar.x - Tokens.t(10) - tools.width - menuSlot.x - Tokens.t(130) < menuBar.implicitWidth
+            // the menu bar is out and won't fit beside the job keys (a
+            // narrow window): they step aside for it until it goes in
+            readonly property bool crowded: root.menuOut && jobKeys.implicitWidth > 0 && bar.x - menuSlot.x - jobKeys.implicitWidth - Tokens.t(140) < menuBar.implicitWidth
+            // the room the job keys take, beside the menu bar
+            readonly property real keysRoom: !crowded && jobKeys.implicitWidth > 0 ? jobKeys.implicitWidth + Tokens.t(10) : 0
 
             CoreView {
                 id: core
 
                 width: Tokens.t(40)
                 height: width
-                y: Math.round((header.lineHeight - height) / 2)
+                anchors.verticalCenter: parent.verticalCenter
                 activity: Plant.activity
                 scram: Plant.overTemp
                 showGlow: false
@@ -389,7 +391,7 @@ Item {
 
                 objectName: "filesMenuKey"
                 x: core.width + Tokens.t(10)
-                y: Math.round((header.lineHeight - height) / 2)
+                anchors.verticalCenter: parent.verticalCenter
                 width: Tokens.t(34)
                 icon: "menu"
                 iconSize: 18
@@ -403,14 +405,13 @@ Item {
                 }
             }
             // the menu bar, sliding out to the right of the key (the
-            // title gives way to it, down to t(120), or all the way with
-            // the keys when crowded)
+            // title gives way to it, down to t(120))
             Item {
                 id: menuSlot
 
                 x: menuKey.x + menuKey.width + Tokens.t(6)
-                y: Math.round((header.lineHeight - height) / 2)
-                width: root.menuOut ? Math.max(0, Math.min(menuBar.implicitWidth, header.crowded ? bar.x - x - Tokens.t(10) : tools.x - x - Tokens.t(130))) : 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.menuOut ? Math.max(0, Math.min(menuBar.implicitWidth, bar.x - x - header.keysRoom - Tokens.t(130))) : 0
                 height: menuBar.implicitHeight
                 clip: true
                 visible: width > 0
@@ -432,92 +433,79 @@ Item {
                     onTaken: root.menuOut = false
                 }
             }
-            Column {
-                id: titles
+            // the job's keys, after the menu bar, each only while it has
+            // something to do
+            Row {
+                id: jobKeys
 
                 x: menuSlot.x + menuSlot.width + Tokens.t(10)
-                width: Math.max(0, tools.x - x - Tokens.t(16))
+                anchors.verticalCenter: parent.verticalCenter
                 visible: !header.crowded
-                y: Math.round((header.lineHeight - implicitHeight) / 2)
-                spacing: Tokens.t(4)
+                spacing: Tokens.t(6)
+
+                SetButton {
+                    visible: header.busy
+                    glyph: "cancel"
+                    text: root.slim ? "" : "CANCEL"
+                    implicitWidth: root.slim ? Tokens.t(40) : Math.max(Tokens.t(64), (contentItem.children[0]?.implicitWidth ?? 0) + Tokens.t(22))
+                    tip: header.busy ? (header.job.current || header.job.words) : ""
+                    implicitHeight: Tokens.t(30)
+                    tone: Colours.hazard
+                    onClicked: {
+                        Files.ops.cancel(header.job.id);
+                        root.here.focusView();
+                    }
+                }
+                SetButton {
+                    visible: !header.busy && Files.ops.undoWords !== ""
+                    glyph: "undo"
+                    text: root.slim ? "" : "UNDO"
+                    implicitWidth: root.slim ? Tokens.t(40) : Math.max(Tokens.t(64), (contentItem.children[0]?.implicitWidth ?? 0) + Tokens.t(22))
+                    implicitHeight: Tokens.t(30)
+                    tip: Files.ops.undoWords + " (Ctrl+Z)"
+                    onClicked: {
+                        Files.undo();
+                        root.here.focusView();
+                    }
+                }
+                SetButton {
+                    visible: Files.ops.log.length > 0
+                    glyph: "list"
+                    text: root.slim ? "" : "JOBS"
+                    implicitWidth: root.slim ? Tokens.t(40) : Math.max(Tokens.t(64), (contentItem.children[0]?.implicitWidth ?? 0) + Tokens.t(22))
+                    implicitHeight: Tokens.t(30)
+                    tone: Files.ops.log.length > 0 && Files.ops.log[0].failures.length > 0 ? Colours.accent : Colours.coolant
+                    onClicked: root.jobsOpen = !root.jobsOpen
+                }
+            }
+            // the name, and under it what is running and how far, or what
+            // is on the clipboard, or how the last job went
+            Column {
+                id: title
+
+                x: Math.max(menuSlot.x + menuSlot.width + header.keysRoom + Tokens.t(10), bar.x - Tokens.t(10) - Math.max(name.implicitWidth, status.implicitWidth))
+                width: bar.x - Tokens.t(10) - x
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.t(3)
 
                 Txt {
+                    id: name
+
                     width: parent.width
+                    horizontalAlignment: Text.AlignRight
                     text: "FUEL HANDLING"
-                    elide: Text.ElideRight
+                    elide: Text.ElideLeft
                     color: Colours.bright
                     font.pixelSize: Tokens.font.large
                     font.weight: Font.Bold
                     font.letterSpacing: Tokens.font.trackingWide
                 }
-            }
-            // the keys a finger wants; the rest are in the menus
-            Row {
-                id: tools
-
-                x: bar.x - Tokens.t(10) - width
-                y: Math.round((header.lineHeight - height) / 2)
-                visible: !header.crowded
-                spacing: Tokens.t(6)
-                Tool {
-                    act: "copy"
-                    text: root.slim ? "" : "COPY"
-                }
-                Tool {
-                    act: "cut"
-                    text: root.slim ? "" : "CUT"
-                }
-                Tool {
-                    act: "paste"
-                    text: root.slim ? "" : "PASTE"
-                }
-                Tool {
-                    act: "newFolder"
-                    text: root.slim ? "" : "FOLDER"
-                }
-                Tool {
-                    act: "trash"
-                    text: root.slim ? "" : "TRASH"
-                    tone: Colours.hazard
-                    visible: !root.here.inTrash
-                }
-                Tool {
-                    act: "restore"
-                    text: root.slim ? "" : "RESTORE"
-                    visible: root.here.inTrash
-                }
-                Tool {
-                    act: "dock"
-                    text: root.slim ? "" : "TERMINAL"
-                }
-            }
-            Rectangle {
-                id: bar
-
-                x: parent.width - width
-                width: Tokens.t(4)
-                height: parent.height
-                color: header.busy ? Colours.hazard : Colours.coolant
-            }
-            // the job strip: what is running and how far, or what is on
-            // the clipboard, or what the last job can be taken back from
-            // (as tall with its keys as without, so the header keeps
-            // still as they come and go), the width of the window under
-            // the title and the keys
-            Item {
-                id: strip
-
-                y: header.lineHeight + Tokens.t(6)
-                width: bar.x - Tokens.t(10)
-                height: Math.max(status.implicitHeight, Tokens.t(26))
-
                 Txt {
                     id: status
 
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, parent.width - stripKeys.width - Tokens.t(10))
+                    width: parent.width
+                    horizontalAlignment: Text.AlignRight
                     elide: Text.ElideMiddle
-                    label: true
                     color: header.busy ? Colours.hazard : Colours.coolant
                     font.pixelSize: Tokens.font.tiny
                     text: {
@@ -544,61 +532,30 @@ Item {
                         return "IDLE";
                     }
                 }
-                Row {
-                    id: stripKeys
+            }
+            Rectangle {
+                id: bar
 
-                    x: status.width + Tokens.t(10)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.t(6)
+                x: parent.width - width
+                width: Tokens.t(4)
+                height: parent.height
+                color: header.busy ? Colours.hazard : Colours.coolant
+            }
+            // how far, along the foot of the header
+            Rectangle {
+                visible: header.busy && (header.job.bytesTotal > 0 || header.job.itemsTotal > 1)
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: -Tokens.t(6)
+                width: bar.x - Tokens.t(10)
+                height: Tokens.t(2)
+                color: Colours.alpha(Colours.hazard, 0.25)
 
-                    SetButton {
-                        visible: header.busy
-                        glyph: "cancel"
-                        text: "CANCEL"
-                        tip: header.busy ? (header.job.current || header.job.words) : ""
-                        implicitHeight: Tokens.t(26)
-                        tone: Colours.hazard
-                        onClicked: {
-                            Files.ops.cancel(header.job.id);
-                            root.here.focusView();
-                        }
-                    }
-                    SetButton {
-                        visible: !header.busy && Files.ops.undoWords !== ""
-                        glyph: "undo"
-                        text: "UNDO"
-                        implicitHeight: Tokens.t(26)
-                        tip: Files.ops.undoWords + " (Ctrl+Z)"
-                        onClicked: {
-                            Files.undo();
-                            root.here.focusView();
-                        }
-                    }
-                    SetButton {
-                        visible: Files.ops.log.length > 0
-                        glyph: "list"
-                        text: "JOBS"
-                        implicitHeight: Tokens.t(26)
-                        tone: Files.ops.log.length > 0 && Files.ops.log[0].failures.length > 0 ? Colours.accent : Colours.coolant
-                        onClicked: root.jobsOpen = !root.jobsOpen
-                    }
-                }
-                // how far, under the words
                 Rectangle {
-                    visible: header.busy && (header.job.bytesTotal > 0 || header.job.itemsTotal > 1)
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: -Tokens.t(3)
-                    width: parent.width
-                    height: Tokens.t(2)
-                    color: Colours.alpha(Colours.hazard, 0.25)
-
-                    Rectangle {
-                        height: parent.height
-                        // whichever is further on: many small files
-                        // or one big one
-                        width: parent.width * Math.max(0, Math.min(1, Math.max(header.job.bytesTotal > 0 ? header.job.bytesDone / header.job.bytesTotal : 0, header.job.itemsTotal > 0 ? header.job.itemsDone / header.job.itemsTotal : 0)))
-                        color: Colours.hazard
-                    }
+                    height: parent.height
+                    // whichever is further on: many small files or one
+                    // big one
+                    width: parent.width * Math.max(0, Math.min(1, Math.max(header.job.bytesTotal > 0 ? header.job.bytesDone / header.job.bytesTotal : 0, header.job.itemsTotal > 0 ? header.job.itemsDone / header.job.itemsTotal : 0)))
+                    color: Colours.hazard
                 }
             }
         }
@@ -1241,28 +1198,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    component Tool: SetButton {
-        required property string act
-        readonly property var row: actions.byId(act)
-        readonly property var ctx: actions.context(root.here, false)
-        readonly property var bg: actions.context(root.here, true)
-        readonly property var use: actions.offered(row, ctx) ? ctx : bg
-
-        implicitHeight: Tokens.t(30)
-        glyph: row.glyph
-        // (a row offered nowhere in the menu, the docked
-        // terminal, is a key and a button only)
-        enabled: (row.where.length === 0 || actions.offered(row, use)) && actions.usable(row, use)
-        tip: actions.keysOf(row)
-        text: root.slim ? "" : row.text.toUpperCase()
-        implicitWidth: root.slim ? Tokens.t(40) : Math.max(Tokens.t(64), (contentItem.children[0]?.implicitWidth ?? 0) + Tokens.t(22))
-        onClicked: {
-            row.run(use);
-            if (root.asking === "" && root.here.editing === "")
-                root.here.focusView();
         }
     }
 }
