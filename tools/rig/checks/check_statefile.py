@@ -135,9 +135,10 @@ DATA = {
     "inks.json": {"inks": ["#112233", "", "", "", "", ""]},
     "grapher.json": {"name": "", "rows": [{"expr": "x^2 + 7", "tone": 1}], "view": {"x": 0, "y": 0, "scale": 40}},
     # (a restart in the same login: the rig's session file names its
-    # Hyprland. An `until` past what 240 minutes give is taken as no more
-    # than 240 minutes from now, and the file left as it is)
-    "keep-awake.json": {"minutes": 240, "until": 4102444800000},
+    # Hyprland. The `until` is three hours from when the checks were
+    # loaded, within what 240 minutes give, so it is taken as it is; one
+    # past that is cut and written, see check_keep_awake.py)
+    "keep-awake.json": {"minutes": 240, "until": int(time.time() * 1000) + 3 * 3600000},
 }
 
 NOTES = "notes from the fixture\nsecond line\n"
@@ -173,7 +174,7 @@ TAKEN = [
     ("Finder.rates?.USD ?? null", 1.25),
     ("Apps.counts['rig-fixture.desktop'] ?? null", 5),
     ("[NightLight.loaded, NightLight.night]", [True, 3150]),
-    ("[KeepAwake.ready, KeepAwake.minutes, KeepAwake.until <= Date.now() + 240 * 60000]", [True, 240, True]),
+    ("[KeepAwake.ready, KeepAwake.minutes, KeepAwake.until]", [True, 240, DATA["keep-awake.json"]["until"]]),
 ]
 
 # Files a service writes as the shell starts, whatever they held, and why.

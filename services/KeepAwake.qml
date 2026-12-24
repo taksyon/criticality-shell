@@ -36,6 +36,9 @@ Singleton {
     // a choice not yet in the file (made while it couldn't be read, or
     // before it was read): written once it can be
     property bool owed: false
+    // the longest the expiry waits at a time before it looks again (a
+    // Timer's interval is a 32-bit number of ms); a check shortens it
+    property real longest: 86400000
 
     function set(m: int): void {
         apply(m, m > 0 ? Date.now() + m * 60000 : 0);
@@ -48,14 +51,22 @@ Singleton {
         // only a number of minutes runs out: restarted for -1 (until off)
         // the timer ran once and put it off again a second later
         if (m > 0)
-            expiry.restart();
+            arm();
         else
             expiry.stop();
     }
 
-    // into the file (a side effect of keep awake: never refused)
+    // the expiry, for the time left (or the longest wait): set now, as
+    // Date.now() is no binding's to follow
+    function arm(): void {
+        expiry.interval = Math.min(longest, Math.max(1000, until - Date.now()));
+        expiry.restart();
+    }
+
+    // into the file (a side effect of keep awake: never refused, and no
+    // toast says it was)
     function keep(): void {
-        owed = !(store.canChange() && store.save({
+        owed = !(store.canWrite() && store.save({
                 minutes: minutes,
                 until: until
             }));
@@ -64,17 +75,21 @@ Singleton {
     // what the file holds, at the start (or mended after it couldn't be
     // read): taken in the same login, off in a new one or once its time
     // is up. Off is written back when the file said on, so the next
-    // start reads off too.
+    // start reads off too, and so is an `until` cut to its minutes, so the
+    // next start doesn't give them all again.
     function restore(v: var): void {
         const m = Math.round(Number(v?.minutes) || 0);
         const u = Number(v?.until) || 0;
         const now = Date.now();
         if (Login.restarted && m < 0)
             apply(-1, 0);
-        else if (Login.restarted && m > 0 && u > now)
-            // (no more than it was set for: a clock put back)
-            apply(m, Math.min(u, now + m * 60000));
-        else if (m !== 0 || minutes !== 0)
+        else if (Login.restarted && m > 0 && u > now && u <= now + m * 60000)
+            apply(m, u);
+        else if (Login.restarted && m > 0 && u > now) {
+            // no more than it was set for (a clock put back)
+            apply(m, now + m * 60000);
+            keep();
+        } else if (m !== 0 || minutes !== 0)
             set(0);
     }
 
@@ -92,17 +107,16 @@ Singleton {
         return left >= 60 ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " LEFT" : left + "M LEFT";
     }
 
+    // (its interval set by arm())
     Timer {
         id: expiry
 
-        // (a day at most: a Timer's interval is a 32-bit number of ms)
-        interval: Math.min(86400000, Math.max(1000, root.until - Date.now()))
         onTriggered: if (root.minutes <= 0)
             return;
         else if (Date.now() >= root.until - 500)
             root.set(0);
         else
-            restart();
+            root.arm();
     }
 
     StateFile {

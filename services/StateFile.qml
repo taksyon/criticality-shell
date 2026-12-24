@@ -39,7 +39,9 @@ import Criticality
 //   and do nothing, the first refusal raises a toast (`refusal`, "NAME
 //   can't be read: fix it first", is the IPC reply), nothing is written to
 //   the path and nothing is held for later. A service that starts on one
-//   starts as if there were no file. No .bad copies are made.
+//   starts as if there were no file. No .bad copies are made. A change
+//   made whether or not it can be written (a side effect, kept by the way)
+//   asks canWrite() instead: the same look, but no refusal toast.
 // - Once it reads again (mended in place, or a file that reads put back),
 //   it is taken as an outside change, `taken(value, true)`, for every file
 //   (`follow` or not), and changes are accepted again.
@@ -133,14 +135,21 @@ Scope {
     // file can't be read, garbled since the last look too: the change is
     // refused (the first refusal raises a toast; `refusal` says why).
     function canChange(): bool {
+        if (canWrite())
+            return true;
+        refuse();
+        return false;
+    }
+
+    // Before a save made by the way (a side effect: the change is made
+    // whether or not it can be written): as canChange(), but no toast says
+    // it was refused. False while the file can't be read.
+    function canWrite(): bool {
         if (d.ready && d.path !== "" && !d.looking) {
             rereadTimer.stop();
             reread();
         }
-        if (d.broken === "")
-            return true;
-        refuse();
-        return false;
+        return d.broken === "";
     }
 
     // Write `value` (after `delay`). False, and nothing waits, before the

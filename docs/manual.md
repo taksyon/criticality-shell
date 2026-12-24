@@ -1091,9 +1091,11 @@ the global shortcut `criticality:controls`. On it:
   it in that session. It is kept in
   `$XDG_STATE_HOME/criticality/keep-awake.json` (`{"minutes":60,"until":<ms
   since the epoch>}`; `-1` and `0` for until-off and off, with `until` 0).
-  If that file can't be read, keep awake still turns on and off (a toast
-  says the file can't be read), and what you chose is written once it
-  reads again.
+  If that file can't be read, keep awake still turns on and off: a toast
+  says the file can't be read and that changes to it are refused, which
+  holds for the file, but keep awake's own change is made (in memory, with
+  no second toast), and what you chose is written once the file reads
+  again.
 - **Night light** (see below): AUTO, ON or OFF, and a rod for how warm the
   night is.
 - **Rotation lock**, on a convertible with an accelerometer (see
@@ -4928,7 +4930,9 @@ do something under you (the display layouts, the file manager's panes).
 Changes the user makes on purpose call `canChange()` first and do nothing
 when it is false; what a service keeps by the way (a launch count, a
 window's size, the alarm board's acknowledgements) may go on and only
-lose its save. Keep awake is of the second kind though you set it on
+lose its save; those call `canWrite()` before the save, which looks at
+the file as `canChange()` does but raises no toast saying the change was
+refused. Keep awake is of the second kind though you set it on
 purpose: refusing it would leave you no way to keep the screen awake, so
 it changes in memory and writes what you chose once the file reads again. Keep the file's name and format as they are when moving a
 service over: users' files must load unchanged. `check_statefile.py`

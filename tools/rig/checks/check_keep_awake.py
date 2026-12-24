@@ -7,9 +7,12 @@ left, -1 until turned off. A timed one that ran out while the shell was
 down comes back off, and so does anything in a new login (the session
 file in $XDG_RUNTIME_DIR naming another Hyprland, as services/Login.qml
 reads it); off stays off. A timed one running out writes the file. No
-toast says so on a quiet restore. While the file can't be read keep
+toast says so on a quiet restore. An `until` further off than its
+minutes give is cut to them and written. One longer than the expiry
+waits at a time runs out on time. While the file can't be read keep
 awake still turns on and off (it is a side effect of the file, not
-refused), and what was chosen is written once the file reads again."""
+refused, and no toast says it was), and what was chosen is written once
+the file reads again."""
 
 import json
 import os
@@ -54,6 +57,11 @@ def now_ms():
 def inhibited(rig, want):
     """The frame's inhibitor is there, on the frame, and on or off."""
     rig.wait_probe(INHIBITORS, [[want, True]], 10)
+
+
+def refusals(rig):
+    """The toasts that say a change to the file was refused."""
+    return rig.probe("Toasts.toasts.filter(t => t.title.endsWith('fix it first')).map(t => t.title)")
 
 
 def no_toast(rig):
@@ -184,6 +192,61 @@ def check_new_login_comes_back_off(rig):
     assert rig.probe("KeepAwake.minutes") == 0
 
 
+def check_until_too_far_off_is_cut_and_written(rig):
+    """An `until` further off than its minutes give (the clock put back
+    while the shell was down) comes back as no more than its minutes from
+    now, and that is written, so a restart after it doesn't give them all
+    again."""
+    rig.stop_shell("TERM")
+    put(rig, {"minutes": 60, "until": now_ms() + 10 * 3600000})
+    started = now_ms()
+    rig.start_shell()
+    try:
+        rig.wait_probe("KeepAwake.minutes", 60, 10)
+
+        def cut():
+            data = json.loads(text(rig) or "null")
+            return data if data and data["until"] < started + 2 * 3600000 else None
+
+        data = rig.wait_for(cut, 10, what="the cut until written (%r)" % text(rig))
+        assert data["minutes"] == 60, data
+        assert started + 3600000 <= data["until"] <= now_ms() + 3600000, data
+        assert rig.probe("KeepAwake.until") == data["until"], rig.probe("KeepAwake.until")
+        inhibited(rig, True)
+        no_toast(rig)
+        rig.settle(1.0)
+        restarted(rig)
+        rig.wait_probe("KeepAwake.minutes", 60)
+        assert rig.probe("KeepAwake.until") == data["until"], "given its minutes again: %r" % rig.probe("KeepAwake.until")
+        assert text(rig) == compact(data), text(rig)
+    finally:
+        off(rig)
+
+
+def check_longer_than_one_wait_runs_out_on_time(rig):
+    """One longer than the expiry waits at a time (a day: a Timer's
+    interval is a 32-bit number of ms) is looked at again after a wait and
+    runs out when its time is up, not a whole wait late. The check makes
+    the wait 3 s and the keep awake 4 s: off at 4 s, not 6."""
+    try:
+        rig.ipc("keepAwake", "set", "1500")
+        rig.wait_probe("KeepAwake.minutes", 1500)
+        assert rig.probe("KeepAwake.remaining(Date.now())") in ("25:00 LEFT", "24:59 LEFT"), rig.probe("KeepAwake.remaining(Date.now())")
+        assert json.loads(text(rig))["minutes"] == 1500, text(rig)
+        rig.probe("KeepAwake.longest = 3000")
+        start = time.monotonic()
+        rig.probe("KeepAwake.apply(1, Date.now() + 4000)")
+        rig.settle(3.5)
+        assert rig.probe("KeepAwake.minutes") == 1, "ran out before its time"
+        rig.wait_probe("KeepAwake.minutes", 0, 5.5 - (time.monotonic() - start))
+        took = time.monotonic() - start
+        assert took < 5.5, took
+        rig.wait_for(lambda: text(rig) == compact({"minutes": 0, "until": 0}), 5, what="the file off (%r)" % text(rig))
+    finally:
+        rig.probe("KeepAwake.longest = 86400000")
+        off(rig)
+
+
 def check_unreadable_file_still_keeps_awake(rig):
     """keep-awake.json garbled: keep awake starts off, still turns on and
     off (in memory; the file is left as it is), and once the file reads
@@ -202,6 +265,8 @@ def check_unreadable_file_still_keeps_awake(rig):
         inhibited(rig, True)
         rig.settle(1.0)
         assert text(rig) == garbled, "written over while it couldn't be read: %r" % text(rig)
+        # (made, so no toast says it was refused)
+        assert refusals(rig) == [], refusals(rig)
         rig.ipc("keepAwake", "set", "-1")
         rig.wait_probe("KeepAwake.minutes", -1)
         # mended: the choice made meanwhile is written
@@ -209,6 +274,15 @@ def check_unreadable_file_still_keeps_awake(rig):
         rig.wait_for(lambda: text(rig) == compact({"minutes": -1, "until": 0}), 10, what="the choice written (%r)" % text(rig))
         assert rig.probe("KeepAwake.minutes") == -1
         inhibited(rig, True)
+        # garbled under the running shell: the change is made all the same
+        rig.probe("Toasts.toasts = []")
+        put(rig, garbled)
+        rig.ipc("keepAwake", "set", "60")
+        rig.wait_probe("KeepAwake.minutes", 60)
+        rig.settle(1.0)
+        assert text(rig) == garbled, "written over while it couldn't be read: %r" % text(rig)
+        assert refusals(rig) == [], refusals(rig)
+        assert rig.probe("KeepAwake.owed") is True
     finally:
         # (mended, if the check stopped before it was)
         if text(rig) == garbled:
