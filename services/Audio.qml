@@ -5,6 +5,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
 
+// The sound card through PipeWire: the default output and input with their
+// volume and mute, every sink and source, and the apps playing (streams,
+// grouped by app) for the mixer.
 Singleton {
     id: root
 

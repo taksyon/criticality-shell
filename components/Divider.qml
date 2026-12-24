@@ -2,6 +2,7 @@
 import QtQuick
 import qs.services
 
+// A hairline between two things, lying or `vertical`, in the edge colour.
 Rectangle {
     property bool vertical: false
 

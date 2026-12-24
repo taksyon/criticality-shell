@@ -38,6 +38,14 @@ def check_ipc_script():
     assert r.returncode == 0, "check-ipc.py failed (%d):\n%s" % (r.returncode, r.stdout[-3000:])
 
 
+def check_map_script():
+    """tools/check-map.py passes: docs/map.md is the tree's files with what
+    each says of itself, and no QML file is without its comment."""
+    r = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "check-map.py")], cwd=REPO,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=110)
+    assert r.returncode == 0, "check-map.py failed (%d):\n%s" % (r.returncode, r.stdout[-3000:])
+
+
 def check_qml_syntax():
     """qmllint finds no syntax error in any .qml of the tree."""
     try:

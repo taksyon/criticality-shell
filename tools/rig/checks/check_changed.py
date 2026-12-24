@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = [
     # docs: the static checks alone
     (["docs/manual.md"], [], ["check_load.*", "check_windows.*", "check_calendar.*"], False),
+    (["CLAUDE.md", "docs/dev/recipes.md", "docs/map.md", "tools/check-map.py"], [], ["check_load.*", "check_windows.*"], False),
     # shared parts, and what no rule knows: everything
     (["components/Txt.qml"], ["check_windows.*", "check_assistant_sure.*"], [], True),
     (["services/ShellState.qml"], [], [], True),

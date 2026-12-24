@@ -5,6 +5,8 @@ import QtQuick
 import Quickshell
 import qs.config
 
+// The clock, to the second: `now`, its hours and minutes as the bar shows
+// them (bar.clock.twentyFourHour), and durations as text.
 Singleton {
     id: root
 

@@ -141,6 +141,8 @@ RULES = [
     ("tools/gen-*.py", NAMED, "a generator, run by hand"),
     ("tools/check-settings.py", NAMED, "a static check's script"),
     ("tools/check-ipc.py", NAMED, "a static check's script"),
+    ("tools/check-map.py", NAMED, "a static check's script"),
+    ("CLAUDE.md", NAMED, "docs"),
     ("docs/*", NAMED, "docs"),
     ("README.md", NAMED, "docs"),
     ("LICENSE", NAMED, "the licence"),
