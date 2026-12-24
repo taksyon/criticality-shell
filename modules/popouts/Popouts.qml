@@ -54,7 +54,9 @@ Item {
     // held out by the panel's lock key
     property bool locked: false
     // panels that come and go with one action have no use for a lock
-    readonly property bool lockable: current !== "session" && current !== "traymenu"
+    // (by what the plate is showing, which it goes on showing while it
+    // is put away: by `current` the lock key came up on a menu sliding in)
+    readonly property bool lockable: loader.shown !== "session" && loader.shown !== "traymenu" && loader.shown !== "barmenu"
 
     readonly property bool isOpen: current !== ""
     // the update panel's run: its terminal (TerminalTray), null while there
@@ -510,6 +512,8 @@ Item {
                             return sessionComp;
                         case "traymenu":
                             return trayComp;
+                        case "barmenu":
+                            return barMenuComp;
                         case "window":
                             return windowComp;
                         case "kblayout":
@@ -758,6 +762,13 @@ Item {
 
         TrayMenu {
             trayItem: root.payload
+            onDone: root.close()
+        }
+    }
+    Component {
+        id: barMenuComp
+
+        BarMenu {
             onDone: root.close()
         }
     }

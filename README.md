@@ -83,7 +83,8 @@ Each area links to its section of the [manual](docs/manual.md).
 ### The bar
 
 - **Control-room bar** on any edge, one column or two, with the entries
-  you pick. ([manual](docs/manual.md#whats-on-the-bar))
+  you pick; a right click on it opens its menu, with its settings.
+  ([manual](docs/manual.md#whats-on-the-bar))
 - **A frame that stays dark** until a tool in it wants looking at.
   ([manual](docs/manual.md#frame-tools))
 - **Plates stack in the order you reach for them.**

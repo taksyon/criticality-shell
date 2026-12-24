@@ -358,6 +358,32 @@ Item {
         }
     }
 
+    // A right click on the bar, anywhere but on a tray item or a status
+    // lamp (those take the right button themselves, for a menu or a
+    // switch of their own): the bar's menu (modules/popouts/BarMenu.qml),
+    // at the pointer. Under the entries, so theirs come first; a second
+    // one puts the menu away, from where it is (the anchor stays).
+    Item {
+        id: menuAt
+
+        width: 1
+        height: 1
+    }
+    MouseArea {
+        objectName: "barMenuArea"
+        anchors.fill: parent
+        z: -1
+        acceptedButtons: Qt.RightButton
+        onClicked: m => {
+            if (root.popouts.current !== "barmenu") {
+                menuAt.x = m.x;
+                menuAt.y = m.y;
+            }
+            Sounds.play("key-down", 0.7);
+            root.popouts.openPinned("barmenu", menuAt);
+        }
+    }
+
     Component {
         id: spacer
 

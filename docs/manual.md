@@ -103,6 +103,12 @@ battery, the clock and the wattmeter), with the lamps' own clicks moved to
 the middle and right buttons as above. Every entry that opens a panel shows
 the pointing hand.
 
+A **right click on the bar** itself, anywhere but on a tray item or a
+status lamp (a tray item opens its own menu, and the lamps keep the right
+button for the switches above), opens the bar's menu at the pointer. It
+has one row for now, **BAR SETTINGS**, which opens the settings window on
+its Bar tab. A second right click on the bar puts the menu away.
+
 A panel that comes out of the bar goes back in when the pointer leaves, or,
 if you clicked for it, on Escape or a click elsewhere. The lock key in its
 header keeps it out through all of that and gives the keyboard back, so you

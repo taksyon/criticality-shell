@@ -328,6 +328,53 @@ def check_scroll_settings(rig):
 # ---- a window that follows you ---------------------------------------
 
 
+def check_bar_menu(rig):
+    """A right click on the bar where no entry takes one (its spacer)
+    opens the bar's menu by the pointer; a second one puts it away; its
+    BAR SETTINGS row opens the settings window on the Bar tab and shuts
+    the menu."""
+    pop = "root.panel('popouts', '')"
+    rig.ipc("settings", "close")
+    rig.wait_probe("ShellState.settingsOpen", False)
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+    try:
+        spacer = "root.find(null, 'objectName', 'barMenuArea').parent.spacerItem"
+        at = rig.probe("root.spot(%s)" % spacer)
+        assert at, "the bar has no spacer to click on"
+        # two places on the spacer, a good way apart along the bar (it
+        # stands up the left side here): the menu comes out by each
+        reach = rig.probe(spacer + ".height")
+        assert reach >= 200, "the spacer is too short to tell two clicks apart: %s" % reach
+        rows = []
+        for y in (at[1] - reach // 3, at[1] + reach // 3):
+            rig.click(at[0], y, button="right")
+            rig.wait_probe(pop + ".current", "barmenu")
+            rig.wait_for(lambda: rig.spot("objectName", "barMenu-settings"), 5, what="the menu's row")
+            rig.settle(0.8)
+            rows.append(rig.spot("objectName", "barMenu-settings"))
+            assert rig.probe(pop + ".lockable") is False
+            # a second right click puts it away
+            rig.click(at[0], y, button="right")
+            rig.wait_probe(pop + ".current", "")
+            rig.settle(0.6)
+        moved = rows[1][1] - rows[0][1]
+        want = 2 * (reach // 3)
+        assert abs(moved - want) <= 4, "the menu does not follow the pointer: its row at %s and %s, the clicks %s apart" % (rows[0], rows[1], want)
+        assert abs(rows[0][1] - (at[1] - reach // 3)) < 60, "the menu is not by the pointer: %s, clicked at y %s" % (rows[0], at[1] - reach // 3)
+        rig.click(at[0], at[1], button="right")
+        rig.wait_probe(pop + ".current", "barmenu")
+        rig.settle(0.6)
+        rig.click(*rig.spot("objectName", "barMenu-settings"))
+        rig.wait_probe("ShellState.settingsOpen", True)
+        assert rig.probe("ShellState.settingsSection") == "bar"
+        rig.wait_probe(pop + ".current", "")
+    finally:
+        rig.ipc("bar", "close")
+        rig.ipc("settings", "close")
+        rig.wait_probe("ShellState.settingsOpen", False)
+
+
 def check_summon_plan(rig):
     """Hypr.summonPlan and bringRequest answer as their comments say."""
     plan = "Hypr.summonPlan(%s, %s, %s, %s)"
