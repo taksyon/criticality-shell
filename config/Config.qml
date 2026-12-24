@@ -299,7 +299,10 @@ Singleton {
                 // this motion accounts for most of the shell's CPU use at idle.
                 // The rate follows the load: 5 a second while the machine idles
                 // and the core's rings only creep, up to this figure as they
-                // speed up (and while the battery's charging sweep runs). `0`
+                // speed up (and while the battery's charging sweep runs). The
+                // live wallpaper (`wallpaper.live`) moves at this figure
+                // whatever the load: the whole screen behind your windows is
+                // then drawn this many times a second. `0`
                 // holds all of it still. Larger views of the core (dashboard,
                 // lock screen, core monitor) run at your display's full rate
                 // while they are open.

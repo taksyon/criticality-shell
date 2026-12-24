@@ -114,7 +114,7 @@ QtObject {
                                     step: 0.05
                                 }),
                                 ck("appearance.animateCore", "Spin the core and rings", "The bar's core and its rings turn."),
-                                sp("appearance.ambientFps", "Ambient frames", "Frames a second for the motion that never stops (the bar's core, the charge sweep). Most of the shell's idle CPU: 20 is smooth enough, 0 holds it all still.", 0, 60, 1, "fps")
+                                sp("appearance.ambientFps", "Ambient frames", "Frames a second for the motion that never stops (the bar's core, the charge sweep, the live wallpaper). Most of the shell's idle CPU: 20 is smooth enough, 0 holds it all still.", 0, 60, 1, "fps")
                             ]
                         },
                         {

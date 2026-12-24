@@ -14,28 +14,104 @@ import qs.services
 // activity.
 //
 // It is cheap on purpose. Nothing here is a Canvas: the assemblies are
-// plain rectangles whose colour changes once a plant sample (a second or
-// so), the glow is one gradient drawn once and cached, and only a dozen
-// coolant streaks move, on the shell's ambient tick (services/Pulse.qml)
-// rather than every display frame. It stops moving while `running` is
-// false: the screen locked or off, or a fullscreen window over it.
+// plain rectangles, the glow is one gradient drawn once and cached, and a
+// dozen coolant streaks move. Nothing here is a Behavior either: an
+// animation of its own runs at the display's rate and has this
+// screen-sized window drawn again at every frame. All that moves or eases
+// (the streaks, the glow, the assemblies taking a new sample) is stepped
+// on one tick of its own, appearance.ambientFps times a second. (Not the
+// shell's shared tick, services/Pulse.qml: that one slows with the load,
+// which says nothing about how fast the coolant goes, and to hold it up
+// would have every other part on it drawn as often.) All of it holds as
+// it is while `running` is false: the screen locked or off, or a
+// fullscreen window over it.
 Rectangle {
     id: root
 
+    objectName: "liveCore"
     // over the image, not through it
     color: Colours.background
 
-    // move with the ambient tick; false holds the last frame
+    // false holds the picture as it is
     property bool running: true
-
-    // seconds of ambient motion; held while paused, so the picture
-    // doesn't jump when it resumes
-    property real t: 0
+    readonly property bool moving: running && visible
+    // stepping: not with the ambient motion turned off (ambientFps 0, or
+    // no animation at all), when a sample is shown as it comes
+    readonly property bool ticking: moving && Pulse.cap > 0 && Tokens.anim.speed > 0
 
     readonly property var usage: Plant.monitor.coreUsage
     readonly property int cores: Math.max(1, usage.length)
-    readonly property real mem: Plant.pressure
+    // (not readonly: the rig gives it a figure of its own)
+    property real mem: Plant.pressure
     readonly property real activity: Plant.activity
+
+    // How far the coolant has risen, in sides of the core, added up a
+    // tick at a time. Its speed follows the memory; worked out as time x
+    // speed, every sample that moved the memory figure by a hair rescaled
+    // the whole way come since the shell started, and the streaks leapt,
+    // forwards or back.
+    property real flow: 0
+    // the glow's brightness, eased towards wantGlow() on the tick, and
+    // the seconds it has breathed for
+    property real glow: 0
+    property real clock: 0
+    // The assemblies go from the sample before to the last one as `mix`
+    // runs 0 to 1, on the tick: each core's share as it is shown now is
+    // in `levels`.
+    property var before: []
+    property var after: []
+    property real mix: 1
+    readonly property var levels: {
+        const out = [];
+        for (let i = 0; i < cores; i++) {
+            const a = before[i] ?? 0, b = after[i] ?? 0;
+            out.push(a + (b - a) * mix);
+        }
+        return out;
+    }
+    // when the last tick was taken, in seconds; -1 after a pause, so
+    // that the pause is not taken for one long step
+    property real last: -1
+
+    // (a slow breath, 9 s round, over what the load gives)
+    function wantGlow(): real {
+        return 0.25 + 0.55 * activity * (0.925 + 0.075 * Math.sin(clock * 2 * Math.PI / 9));
+    }
+    // the last sample: eased to from what is shown, or shown at once
+    // where nothing steps
+    function take(): void {
+        before = ticking ? levels : usage;
+        after = usage;
+        mix = ticking ? 0 : 1;
+        if (!ticking)
+            glow = wantGlow();
+    }
+    function step(): void {
+        const now = Date.now() / 1000;
+        // the step in seconds: none for the first tick after a pause, and
+        // none for one too long to be a tick (the machine asleep, the
+        // clock put right)
+        let dt = last < 0 ? 0 : now - last;
+        if (dt < 0 || dt > 1.5)
+            dt = 0;
+        last = now;
+        clock += dt;
+        flow += dt * (0.03 + 0.12 * mem);
+        glow += (wantGlow() - glow) * Math.min(1, dt * 3);
+        if (mix < 1)
+            mix = Math.min(1, mix + dt / (0.6 * Tokens.anim.speed));
+    }
+
+    onUsageChanged: if (moving)
+        take()
+    // (on show again, or the stepping turned off in the middle of an
+    // ease: what the plant says now)
+    onTickingChanged: {
+        last = -1;
+        if (moving)
+            take();
+    }
+    Component.onCompleted: take()
 
     // assemblies across the core's widest row; the core is the circle of
     // them that fits in the shorter side of the screen
@@ -63,23 +139,21 @@ Rectangle {
         return out;
     }
 
-    Connections {
-        target: Pulse
-        enabled: root.running && root.visible
-
-        function onTimeChanged(): void {
-            root.t = Pulse.time;
-        }
+    Timer {
+        interval: Math.round(1000 / Math.max(1, Pulse.cap))
+        repeat: true
+        running: root.ticking
+        onTriggered: root.step()
     }
 
     // the pool's glow: one radial gradient, rendered once to a texture;
-    // only its opacity follows the load
+    // only its opacity follows the load, a breath on top of it
     Shape {
         anchors.centerIn: parent
         width: root.side * 1.5
         height: width
         layer.enabled: true
-        opacity: 0.25 + 0.55 * root.activity * (root.running && root.visible ? Pulse.wave(9, 0.85, 1) : 1)
+        opacity: root.glow
 
         ShapePath {
             strokeWidth: -1
@@ -105,12 +179,6 @@ Rectangle {
             PathRectangle {
                 width: root.side * 1.5
                 height: root.side * 1.5
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 900 * Tokens.anim.speed
             }
         }
     }
@@ -144,7 +212,9 @@ Rectangle {
                 required property int index
 
                 // one core's load, weighted by where the assembly sits
-                property real heat: Math.min(1, (root.usage[index % root.cores] ?? 0) * (0.55 + 0.45 * modelData.peak) * 1.15)
+                // (in 64 steps: a figure that moves by less changes
+                // nothing here, so an idle sample redraws next to none)
+                readonly property real heat: Math.round(Math.min(1, (root.levels[index % root.cores] ?? 0) * (0.55 + 0.45 * modelData.peak) * 1.15) * 64) / 64
 
                 x: modelData.x * root.pitch + (root.pitch - root.cell) / 2
                 y: modelData.y * root.pitch + (root.pitch - root.cell) / 2
@@ -154,12 +224,6 @@ Rectangle {
                 color: Qt.tint(Colours.surfaceContainer, Qt.alpha(Colours.coolant, 0.08 + 0.8 * heat))
                 border.width: 1
                 border.color: Qt.alpha(Colours.coolant, 0.15 + 0.6 * heat)
-
-                Behavior on heat {
-                    NumberAnimation {
-                        duration: 600 * Tokens.anim.speed
-                    }
-                }
             }
         }
 
@@ -178,13 +242,15 @@ Rectangle {
 
                     // a gap between columns, spread across the core
                     readonly property int gap: 1 + Math.round(index * (root.across - 2) / 11)
-                    readonly property real speed: root.side * (0.03 + 0.12 * root.mem) * (0.8 + 0.4 * ((index * 7) % 5) / 4)
+                    // (each a little quicker or slower than the flow)
+                    readonly property real pace: 0.8 + 0.4 * ((index * 7) % 5) / 4
                     readonly property real span: root.side + height
 
                     x: gap * root.pitch - width / 2
                     width: Math.max(1, Tokens.s(2))
                     height: root.pitch * 2.5
-                    y: root.side - ((root.t * speed + index * root.side * 0.37) % span)
+                    objectName: "coolant"
+                    y: root.side - ((root.flow * root.side * pace + index * root.side * 0.37) % span)
                     radius: width / 2
                     opacity: 0.35 + 0.4 * root.mem
                     gradient: Gradient {

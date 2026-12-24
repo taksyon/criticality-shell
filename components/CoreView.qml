@@ -34,7 +34,9 @@ Item {
     property real lastPulse: -1
 
     function advance(dt: real): void {
-        if (dt <= 0 || dt > 0.5)
+        // (a step too long to be a tick is dropped: the machine was
+        // asleep. One of a second is a tick, at ambientFps 1.)
+        if (dt <= 0 || dt > 1.5)
             return;
         clock += dt;
         const rate = 0.3 + activity * 1.7; // ~6 to 40 deg/s

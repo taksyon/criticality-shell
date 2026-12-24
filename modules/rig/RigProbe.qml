@@ -21,8 +21,8 @@
 // root.panel("popouts") one of its plates (isOpen, and `current` for the
 // bar's panels), root.shutter.preview the screenshot preview (its
 // retouching desk, a Retouch, is root.shutter.preview.desk while the
-// window is up), root.find() and root.spot() look an item up and say
-// where it is.
+// window is up), root.liveCore() the live wallpaper, root.find() and
+// root.spot() look an item up and say where it is.
 
 import QtQuick
 import Quickshell
@@ -36,6 +36,15 @@ Scope {
     property var frames: null
     // modules/shutter/Shutter.qml as shell.qml made it
     property var shutter: null
+    // the loader of modules/background/Wallpaper.qml in shell.qml
+    property var wallpaper: null
+
+    // the live wallpaper (modules/background/Core.qml) of the first
+    // screen, or null while it is off
+    function liveCore(): var {
+        const wins = root.wallpaper?.item?.instances ?? [];
+        return wins.length > 0 ? root.find(wins[0].contentItem, "objectName", "liveCore") : null;
+    }
 
     // the frame window (ContentWindow) of the screen with that name, or
     // of the first screen

@@ -37,6 +37,7 @@ right: fix the line in the same change.
 ## One window: the redraw rule
 
 - Frame, bar and drawers are one screen-sized window and Qt redraws all of it on any change. So: `Behavior` blocks are gated `enabled: <item>.visible` (Txt, Icon, Lamp, RodBar, Dial); anything that flashes on the bar goes in `Lift`; anything that never stops goes in `AmbientWindow`; ambient motion steps on `Pulse.time` (services/Pulse.qml), not per frame.
+- The tick's rate follows the CPU load up to `appearance.ambientFps`, and every part on it is drawn as often: motion at a speed of its own that fills a window takes a Timer of its own at `Pulse.cap` instead (the live wallpaper, modules/background/Core.qml). Add up distance a tick at a time (`x += dt * speed`), never `time * speed`: a speed that changes rescales the whole way come. Never put a `Behavior` on a value that changes every tick: it is retargeted each time, never ends, and redraws at the display's rate; ease on the tick instead.
 
 ## Scrolling
 

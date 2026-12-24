@@ -159,10 +159,13 @@ ShellRoot {
         RigProbe {
             frames: drawers
             shutter: camera
+            wallpaper: backdrop
         }
     }
 
     LazyLoader {
+        id: backdrop
+
         active: Config.wallpaper.enabled
 
         Wallpaper {}

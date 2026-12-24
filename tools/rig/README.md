@@ -428,7 +428,10 @@ Besides `shell.qml`, two lines of the shell are there for the probe:
 `modules/drawers/Drawers.qml` names its frame window (`frame`), which is
 how `root.frame()` and `rig.plates()` reach the plates, and
 `modules/shutter/Shutter.qml` hands out its preview (`preview`), which
-is how `root.shutter.preview` reaches the darkroom.
+is how `root.shutter.preview` reaches the darkroom. (`shell.qml` also
+hands the probe the wallpaper's loader, for `root.liveCore()`; the
+object names `liveCore` and `coolant` in `modules/background/Core.qml`
+are there for it.)
 
 ## The safety model
 
