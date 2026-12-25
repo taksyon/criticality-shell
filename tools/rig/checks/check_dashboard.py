@@ -568,3 +568,55 @@ def check_performance_rows_kept_between_samples(rig):
     finally:
         rig.ipc("dashboard", "close")
         rig.wait_plate("dashboard", False, 5)
+
+
+def _tab_key(rig, name):
+    """Where the selector's key for page `name` is, once the plate is all
+    the way down (a key clicked while it still runs out would miss)."""
+    rig.wait_probe('root.panel("dashboard", "").reveal', 1, 5)
+    at = rig.spot("objectName", "dashTab-" + name, top='root.panel("dashboard", "")')
+    assert at is not None, ("no key for the page " + name, rig.plates())
+    return round(at[0]), round(at[1])
+
+
+def check_second_click_on_a_tab_closes(rig):
+    """A click on the selector's key of the page already up puts the
+    dashboard away, as a click elsewhere does; a click on another key turns
+    the page and leaves it down. A page opened from elsewhere (here over
+    IPC) is not a first click, and the lock still holds the plate down."""
+    try:
+        rig.ipc("dashboard", "open", "dashboard")
+        rig.wait_plate("dashboard", True, 5)
+        rig.click(*_tab_key(rig, "media"))
+        rig.wait_probe("ShellState.dashboardTab", 1, 5)
+        time.sleep(0.5)
+        assert rig.probe("ShellState.dashboardOpen") is True, "a click on another page's key put the dashboard away"
+        rig.click(*_tab_key(rig, "media"))
+        rig.wait_probe("ShellState.dashboardOpen", False, 5)
+        rig.wait_plate("dashboard", False, 5)
+
+        # opened on a page over IPC: it stays down, and a click on that
+        # page's key is the first one the selector has had, so it closes
+        rig.ipc("dashboard", "open", "weather")
+        rig.wait_plate("dashboard", True, 5)
+        rig.wait_probe("ShellState.dashboardTab", 3, 5)
+        time.sleep(0.5)
+        assert rig.probe("ShellState.dashboardOpen") is True, "opening on a page over IPC put the dashboard away"
+        rig.click(*_tab_key(rig, "operator"))
+        rig.wait_probe("ShellState.dashboardTab", 4, 5)
+        assert rig.probe("ShellState.dashboardOpen") is True
+        rig.click(*_tab_key(rig, "operator"))
+        rig.wait_probe("ShellState.dashboardOpen", False, 5)
+        rig.wait_plate("dashboard", False, 5)
+
+        # locked down, a second click leaves it be
+        rig.ipc("dashboard", "open", "media")
+        rig.wait_plate("dashboard", True, 5)
+        rig.probe('root.panel("dashboard", "").setLocked(true)')
+        rig.click(*_tab_key(rig, "media"))
+        time.sleep(0.5)
+        assert rig.probe("ShellState.dashboardOpen") is True, "a second click put a locked dashboard away"
+        assert rig.probe("ShellState.dashboardTab") == 1
+    finally:
+        _close(rig)
+        rig.wait_plate("dashboard", False, 5)

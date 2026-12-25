@@ -12,8 +12,9 @@ import qs.modules.popouts
 // frame, holding six pages behind a selector (dashboard, media,
 // performance, weather, operator, simulator). Touch the top edge above it to bring it down;
 // opened over IPC or the global shortcut it stays down ("pinned") and takes
-// the keyboard: 1-6 or arrows switch pages, Escape raises it again. The lock
-// key in its top-left corner keeps it down however it was opened: moving
+// the keyboard: 1-6 or arrows switch pages, Escape raises it again, as does
+// a second click on the key of the page already up. The lock key in its
+// top-left corner keeps it down however it was opened: moving
 // away, clicking elsewhere and Escape leave it be, and it lets go of the
 // keyboard so the windows below can be used. Its toggle shortcut still
 // raises it (and unlocks it).
@@ -370,6 +371,8 @@ Item {
                 terminal: root.termAvailable
                 termOpen: root.termOpen
                 onTabRequested: t => root.tab = t
+                // as a click elsewhere does: the lock still holds it down
+                onCloseRequested: root.close(false)
                 onLockRequested: on => root.setLocked(on)
                 onTermRequested: root.toggleTerm()
                 channelsOpen: root.channelsOpen

@@ -948,13 +948,16 @@ next time, whichever page it was left on:
 Bring it down by touching the top edge above it (`dashboard.showOnHover`), or
 with `crit-shell ipc call dashboard toggle` or the Hyprland global
 shortcut `criticality:dashboard`. Opened that way it stays down and takes the
-keyboard: **1**-**5**, the arrows or Tab change page, Esc raises it. The
+keyboard: **1**-**6**, the arrows or Tab change page, Esc raises it. The
 padlock key at the top left locks it down: it then stays open whatever the
 pointer does and leaves the keyboard to your windows, until you unlock it or
 raise it with the toggle. Turn the
 hex knob or click a page key to change page with the mouse, or call
 `dashboard next` / `dashboard prev` (global shortcuts `criticality:dashboardNext`
-and `criticality:dashboardPrev`).
+and `criticality:dashboardPrev`). A click on the key of the page already up
+raises the console, as a click elsewhere does (a locked one stays down).
+Only the console's own keys count: opening it on a page from the bar, the
+shortcut or IPC is not a first click.
 
 On a touchpad, swipe two fingers left or right over it to turn the page
 (fingers left for the next one), one page per swipe, once the swipe has gone

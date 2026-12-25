@@ -104,6 +104,8 @@ Item {
     readonly property Item currentPage: strip.children[tab] ?? null
 
     signal tabRequested(int tab)
+    // the key of the page already up was clicked again: put the plate away
+    signal closeRequested
     signal lockRequested(bool on)
     signal termRequested
 
@@ -237,12 +239,21 @@ Item {
                     // the legend's room, a margin each side
                     readonly property real need: Tokens.s(12) * 2 + Math.ceil(legend.natural) + 1
 
+                    objectName: "dashTab-" + modelData.name.toLowerCase()
                     width: root.keyWidths[index] ?? root.keyWidth
                     height: Tokens.s(44)
                     latch: true
                     led: true
                     lit: index === root.tab
-                    onClicked: root.tabRequested(index)
+                    // A second click on the lit key dismisses the plate. Only
+                    // this row's keys do: a page opened over IPC, the bar or
+                    // the overview's links never counts as the first click.
+                    onClicked: {
+                        if (index === root.tab)
+                            root.closeRequested();
+                        else
+                            root.tabRequested(index);
+                    }
 
                     // the page's name alone, in the middle of its key
                     FitTxt {
