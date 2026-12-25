@@ -400,7 +400,13 @@
     "tools": {
         "enabled": true,
         "paste": true,
-        "keyNames": {}
+        "keyNames": {},
+        "zones": [
+            "UTC",
+            "America/New_York",
+            "Europe/London",
+            "Asia/Tokyo"
+        ]
     },
     "settings": {
         "size": 0.25

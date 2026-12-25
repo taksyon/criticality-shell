@@ -3661,6 +3661,23 @@ The rest, with no number keys:
   JavaScript's, the shell's own: lookbehind and named groups work, POSIX
   classes like `[[:alpha:]]` and PCRE's extras don't. The first 200
   matches are lit and listed.
+- **Converter**: UNITS and TIME ZONES. Units: pick a family (length,
+  mass, temperature, data in SI and binary sizes, area, volume, speed,
+  time, pressure, energy), type a value (a comma for the point is fine),
+  pick the unit from and to (the arrows key swaps them): the answer is in
+  large, and the value in every other unit of the family is listed below
+  it (click one to make it the unit to). The factors are the definitions
+  (the inch 0.0254 m, the pound 0.45359237 kg, the US gallon 231 cubic
+  inches) in `modules/tools/Measures.js`. Time zones: a time
+  (`2027-03-28 14:30`, or empty for now) on the clock in one zone, shown in
+  each zone of `tools.zones` with its abbreviation, its offset from UTC, a
+  lamp when summer time is on there, and the day when it is another one.
+  The rules come from the system's zone data through Qt (`ZoneClock`), so
+  each zone is read with its rules on that day; a time that is skipped as
+  summer time starts says so and is read as the time it comes to. Add a
+  zone below the list, take one off with its minus key.
+  `crit-shell ipc call instruments unitconvert 3 mi km` converts from the
+  command line, by the units' short names.
 - **Trim**: the [trimmer](#trimmer), on its list of your videos.
 - **Trim sound**: the [sound trimmer](#sound-trimmer), on its list of your
   sound files.
@@ -3668,10 +3685,10 @@ The rest, with no number keys:
 Each can be run by itself: `crit-shell ipc call tools run <key>` (`shot`,
 `text`, `colour`, `emoji`, `clipboard`, `cheatsheet`, `calc`, `timer`,
 `stopwatch`, `keys`, `qrread`, `qrmake`, `ruler`, `magnifier`, `archive`,
-`hash`, `scratch`, `regex`, `trim`, `soundtrim`; and any other app of the apparatus
+`hash`, `scratch`, `regex`, `converter`, `trim`, `soundtrim`; and any other app of the apparatus
 rack by its key, as `services/ShellApps.qml` names it: `files`,
 `settings`, `grapher`, `units`, `term`, ...),
-`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|scratch|regex|trim|soundtrim|close>`,
+`crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|scratch|regex|converter|trim|soundtrim|close>`,
 or as a [launcher command](#launcher). `instruments hashfile <path>` opens
 the checksum window on a file, `instruments hashtext <text>` on a text,
 and `instruments sums` prints what it worked out.
@@ -5809,6 +5826,7 @@ awkward at:
 | Type | What it does |
 |---|---|
 | `JournalModel` | The journal window's lines: a bounded buffer of `journalctl -o json` entries, made plain and filtered by unit, priority and text, with a hold. |
+| `ZoneClock` | Time zones for the converter: a wall time in one zone shown in others, from Qt's zone data, summer time included. |
 | `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
 | `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
 | `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |

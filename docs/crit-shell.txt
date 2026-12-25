@@ -429,6 +429,13 @@ COMMANDS
                                 or minify: the scratch pad's turns, on
                                 that text, printed
     instruments regex           the regex tester, open or shut
+    instruments converter       the unit and time zone converter, open
+                                or shut
+    instruments unitconvert <value> <from> <to>
+                                a value from one unit to another,
+                                printed: unitconvert 3 mi km. The units
+                                by their short names (the converter
+                                lists them)
     instruments trim            the video trimmer, open or shut
     instruments trimfile <path> the trimmer, on that video. A path
                                 starts from / or ~, and a relative one

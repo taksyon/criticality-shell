@@ -930,6 +930,9 @@ QtObject {
                                 f("map", "tools.keyNames", "Key names", "The key trace's names for keys that have none, by XKB key code.", {
                                     keyLabel: "Key code",
                                     valueLabel: "Name"
+                                }),
+                                ls("tools.zones", "Converter time zones", "The zones the converter shows a time in, by their IANA names (Asia/Tokyo), in that order.", {
+                                    hint: "zone name"
                                 })
                             ]
                         },

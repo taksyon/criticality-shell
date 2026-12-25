@@ -56,6 +56,12 @@ Scope {
     }
 
     LazyLoader {
+        active: Instruments.converterOpen
+
+        ConverterWindow {}
+    }
+
+    LazyLoader {
         active: Instruments.trimOpen
 
         TrimWindow {}

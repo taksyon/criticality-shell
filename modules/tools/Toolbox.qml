@@ -240,6 +240,13 @@ Item {
             lamp: Colours.sky
         },
         {
+            key: "converter",
+            icon: "swap_horiz",
+            name: "CONVERTER",
+            detail: "UNITS · TIME ZONES",
+            lamp: Colours.uranium
+        },
+        {
             key: "trim",
             icon: "content_cut",
             name: "TRIM",
@@ -373,6 +380,10 @@ Item {
         case "regex":
             close();
             Instruments.regexOpen = true;
+            return;
+        case "converter":
+            close();
+            Instruments.converterOpen = true;
             return;
         case "trim":
             close();

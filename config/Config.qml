@@ -1554,6 +1554,9 @@ Singleton {
                 // own: `{ "248": "MODE" }`. A key the kernel doesn't know
                 // arrives as key code 248 and reads UNKNOWN.
                 property var keyNames: ({})
+                // The time zones the converter shows a time in, by their
+                // IANA names (`"Asia/Tokyo"`), in that order.
+                property list<string> zones: ["UTC", "America/New_York", "Europe/London", "Asia/Tokyo"]
             }
 
             // the settings window (criticality:settings)

@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
+import "Measures.js" as Measures
 
 // The tool rack's later instruments, and what they share:
 //   QR READ     a region picked with slurp, shot with grim, read by zbarimg
@@ -20,6 +21,8 @@ import qs.services
 //               out or packed
 //   REGEX       a regular expression tried on a text: its matches lit,
 //               their groups listed
+//   CONVERTER   a value in every unit of its family (Measures.js), and a
+//               time in one zone shown in others (ZoneClock, C++)
 //   TRIM        a video with its two ends cut off (ffmpeg)
 //   TRIM SOUND  a sound file with its two ends cut off (ffmpeg)
 // The QR code, the archive, the sums and the trimmers show in windows of
@@ -29,6 +32,7 @@ import qs.services
 //   crit-shell ipc call instruments <qrread|qrmake|ruler|magnifier|archive|hash|trim|soundtrim|close>
 //   crit-shell ipc call instruments hashfile <path>   (hashtext <text>, sums)
 //   crit-shell ipc call instruments scratch | regex | convert <op> <text>
+//   crit-shell ipc call instruments converter | unitconvert <value> <from> <to>
 //   crit-shell ipc call instruments trimfile <path> | soundtrimfile <path>
 Singleton {
     id: root
@@ -543,6 +547,22 @@ printf '%s' "$out"`
         return fail("NO SUCH TURN");
     }
 
+    // ---- converter -------------------------------------------------------
+    property bool converterOpen: false
+
+    // `value` (a typed number) from one unit to another, by their keys in
+    // Measures.js (any family that has both): the number as shown, or
+    // why not
+    function unitConvert(value: string, from: string, to: string): string {
+        const v = Measures.read(value);
+        if (isNaN(v))
+            return "error: not a number";
+        const fam = Measures.families.find(f => Measures.unit(f, from) && Measures.unit(f, to));
+        if (!fam)
+            return "error: no family has both " + from + " and " + to;
+        return Measures.show(Measures.convert(fam, v, from, to));
+    }
+
     // ---- regex tester ----------------------------------------------------
     property bool regexOpen: false
 
@@ -863,6 +883,15 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function regex(): void {
             root.regexOpen = !root.regexOpen;
         }
+        // the unit and time zone converter, open or shut
+        function converter(): void {
+            root.converterOpen = !root.converterOpen;
+        }
+        // a value from one unit to another, printed: unitconvert 3 mi km.
+        // The units by their short names (the converter lists them)
+        function unitconvert(value: string, from: string, to: string): string {
+            return root.unitConvert(value, from, to);
+        }
         // the video trimmer, open or shut
         function trim(): void {
             if (root.trimOpen)
@@ -893,6 +922,7 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
             root.archiveOpen = false;
             root.scratchOpen = false;
             root.regexOpen = false;
+            root.converterOpen = false;
             root.closeHash();
             root.closeTrim();
             root.closeSoundTrim();

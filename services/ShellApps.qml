@@ -634,6 +634,17 @@ Singleton {
             rack: false
             command: "regex"
             detail: "Regex: try a pattern on a text"
+        },
+        ShellApp {
+            key: "converter"
+            name: "CONVERTER"
+            icon: "swap_horiz"
+            words: ""
+            lamp: Colours.hazard
+            on: Config.tools.enabled
+            rack: false
+            command: "convert"
+            detail: "Converter: units, and a time across time zones"
         }
     ]
 

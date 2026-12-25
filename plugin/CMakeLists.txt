@@ -35,6 +35,7 @@
 #                 progress, cancel, name-clash questions and undo
 #   MarkdownInk   colours by Markdown element for a MarkdownText TextEdit
 #   JournalModel  the journal viewer's lines: a bounded buffer, filtered
+#   ZoneClock     time zones for the converter, from Qt's zone data
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
@@ -83,6 +84,7 @@ qt_add_qml_module(criticality
         src/fileops.h src/fileops.cpp
         src/markdownink.h src/markdownink.cpp
         src/journalmodel.h src/journalmodel.cpp
+        src/zoneclock.h src/zoneclock.cpp
 )
 
 find_package(PkgConfig REQUIRED)
