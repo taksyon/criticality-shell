@@ -118,9 +118,10 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
      `modules/bar/`, `ShellState`) means the whole suite.
    - `tools/rig/run --smoke`: about 20 s, a quick look at the whole shell.
    - `tools/rig/run <file or check>`: by name.
-   - `tools/rig/run`: everything, about 14 minutes on the charger (4
-     rigs side by side; 2 on battery, about 25). Before a merge. Rigs
-     are limited machine-wide (rig slots): a run waits for one.
+   - `tools/rig/run`: everything, rigs side by side (as many as the
+     machine runs well on the charger, 2 on battery; the first line
+     says how many). Before a merge. Rigs are limited machine-wide (rig
+     slots): a run waits for one.
    - `tools/rig/run --cpu`: not in any of the above. What the shell's
      main thread costs in each state, against budgets; about ten
      minutes, with no other rig running. After a change to what ticks,

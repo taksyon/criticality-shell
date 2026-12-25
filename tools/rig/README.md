@@ -62,7 +62,8 @@ out under a heavy run). Each runner that brings rigs up holds a rig slot
 while it runs (a lock file in `~/.cache/criticality-rig/slots`,
 `$RIG_SLOTS_DIR`), `$RIG_SLOTS` of them on the machine (default: the
 same number), so runs in several trees at once can't bring up more rigs
-than the machine runs well: with none free a run says so and waits. A
+than the machine runs well: with none free a run says so and waits (a
+`-j` above the slots runs only as many side by side). A
 file whose checks start runners of their own (`STARTS_RIGS = True`,
 check_runner.py) holds one too, and gives those runners a slot dir of
 their own. How long each check took is kept in

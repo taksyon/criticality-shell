@@ -519,9 +519,10 @@ def on_charger():
             # (a mouse's or a headset's own battery is not the machine's)
             if read("scope") != "Device":
                 battery = True
-        elif read("online") == "1":
+        elif read("online") not in ("", "0"):
             # Mains, USB, USB_PD, Wireless, ... (a USB-C port's supply is
-            # scope Device too, and it is how many laptops charge)
+            # scope Device too, and it is how many laptops charge; tcpm
+            # says 2 for a PPS charger)
             return True
     return not battery
 
@@ -576,19 +577,29 @@ def _lock(path, mode, waiting):
     HELD.append(f)
 
 
-def take_slots(machine=False):
-    """Wait for a rig slot and hold it until this process ends: lock files
-    under the cache dir ($RIG_SLOTS_DIR), so runs in other trees count
-    too. Every such runner also holds machine.lock shared; --cpu
-    (machine=True) holds it alone instead, so it waits for every other
-    run to end and none starts while it measures."""
+def slots_dir():
     d = os.environ.get("RIG_SLOTS_DIR") or os.path.join(rigmod.cache_dir(), "slots")
     os.makedirs(d, exist_ok=True)
-    gate = os.path.join(d, "machine.lock")
-    if machine:
+    return d
+
+
+def hold_machine(alone=False):
+    """Hold machine.lock in the slot dir until this process ends: shared
+    for every run (a -j parent and a static run too: they build the
+    package, run qmllint), alone for --cpu, so that it waits for every
+    other run to end and none starts while it measures."""
+    gate = os.path.join(slots_dir(), "machine.lock")
+    if alone:
         _lock(gate, fcntl.LOCK_EX, "rig: waiting for every other run on this machine to end (--cpu measures alone)")
-        return
-    _lock(gate, fcntl.LOCK_SH, "rig: waiting for a --cpu run to end")
+    else:
+        _lock(gate, fcntl.LOCK_SH, "rig: waiting for a --cpu run to end")
+
+
+def take_slot(quiet=False):
+    """Wait for a rig slot and hold it until this process ends: lock files
+    in the slot dir ($RIG_SLOTS_DIR, else the cache dir), so runs in
+    other trees count too. (machine.lock first: hold_machine.)"""
+    d = slots_dir()
     count = slot_count()
     said = False
     while True:
@@ -601,7 +612,7 @@ def take_slots(machine=False):
                 continue
             HELD.append(f)
             return
-        if not said:
+        if not said and not quiet:
             print("rig: waiting for a rig slot (%d on this machine, RIG_SLOTS)" % count, file=sys.stderr, flush=True)
             said = True
         time.sleep(1)
@@ -707,14 +718,27 @@ def main():
         if parent and chosen:
             print("-j %d (%s, %d processors)" % (args.jobs, "on the charger" if on_charger() else "on battery", os.cpu_count() or 0),
                   flush=True)
-    # a runner that brings rigs up itself holds a slot while it runs (a -j
-    # parent's children each take their own), and so does one running a
-    # file that starts runners of its own (STARTS_RIGS: check_runner.py,
-    # whose runners count their slots apart); --cpu has the machine alone
+    # every run holds the machine lock shared, --cpu alone. A runner that
+    # brings rigs up itself holds a slot while it runs (a -j parent's
+    # children each take their own), and so does one running a file that
+    # starts runners of its own (STARTS_RIGS: check_runner.py, whose
+    # runners count their slots apart)
     starts = with_rig or any(getattr(c.module, "STARTS_RIGS", False) for c in checks)
     try:
-        if starts and not parent:
-            take_slots(machine=args.cpu)
+        hold_machine(alone=args.cpu)
+        if parent:
+            # (no more children than slots: one waiting for a slot would
+            # take it out of the longest-first order; and each child
+            # counts the slots as the parent did, charger or not)
+            count = slot_count()
+            os.environ["RIG_SLOTS"] = str(count)
+            if args.jobs > count:
+                print("rig: -j %d: %d rig slots on this machine (RIG_SLOTS), %d side by side" % (args.jobs, count, count),
+                      file=sys.stderr, flush=True)
+                args.jobs = count
+        elif starts:
+            # (a -j child waits without a word: its parent spoke for it)
+            take_slot(quiet=args.worker)
     except KeyboardInterrupt:
         return 1 if args.worker else 130
     if not args.worker:
