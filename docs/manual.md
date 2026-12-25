@@ -1272,7 +1272,9 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   520 high or less, so a window tiled into a quarter of the screen
   keeps its text and keys at their size. What does not fit then
   scrolls: the lists, the penetrations window's buses, the plant
-  room's waste disposal box. Where a window is narrow, its keys make
+  room's waste disposal box, the converter's page, the configuration
+  control's branch page; its commit box gives way to keep rows for the
+  changes. Where a window is narrow, its keys make
   room rather than lie over the rest: the network window's keys go
   under its title and wrap, the alarm history's filter box gets
   narrower.
@@ -5520,6 +5522,7 @@ What is checked of the apps' windows, and where:
 | `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match, in both dispatch syntaxes |
 | `check_apps.check_short_windows_stay_short` | the least height of every window stays at `Tokens.t(380)` or under (`Tokens.s(460)` in a window sized by the UI scale), so each fits a quarter of the screen at text scale 1.2 |
 | `check_apps.check_short_panes_scroll` | at their window's least height the penetrations window's buses and the plant room's waste disposal box end inside the pane and scroll; at the network window's least width, text scale 1.2, its keys lie clear of its title |
+| `check_apps.check_new_short_panes_scroll` | at text scale 1.2 and their window's least size the channel check, records room and sequence of events end their view inside the pane; the configuration control keeps three rows of changes over its commit box, its branch page and DELETE BRANCH stay in their place; the converter's page scrolls |
 | `check_apps.check_units_journal_keeps_room_in_a_short_window` | at that least size, with a unit picked whose status is long, the status gives way and the journal keeps room for several lines |
 | `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |
 | `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |

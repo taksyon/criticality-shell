@@ -44,7 +44,7 @@ AppWindow {
     title: "Converter"
     implicitWidth: Tokens.s(760)
     implicitHeight: Tokens.s(720)
-    minimumSize: Qt.size(Tokens.s(560), Tokens.s(520))
+    minimumSize: Qt.size(Tokens.s(560), Tokens.s(460))
 
     onClosed: Instruments.converterOpen = false
 
@@ -98,420 +98,439 @@ AppWindow {
             tag: win.mode === "units" ? win.family.name : "TIME ZONES"
             accent: Colours.uranium
 
-            Column {
-                id: col
+            // (the page scrolls when the window is shorter than it: the
+            // lists keep room for a few rows, and the keys over them stay
+            // whole)
+            Flickable {
+                id: page
 
-                // the height the panel leaves its content (the panel takes
-                // its height from what it holds, so not parent.height)
-                readonly property real room: win.height - Tokens.s(20) - panel.headerHeight - panel.padding * 2
+                objectName: "converterPage"
+                width: col.width
+                height: col.room
+                contentWidth: col.width
+                contentHeight: col.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
 
-                // (from the window, not the body: the panel's implicit
-                // width is the body's, which would come round again)
-                width: win.width - Tokens.s(20) - panel.padding * 2
-                spacing: Tokens.s(10)
-
-                Row {
-                    spacing: Tokens.s(6)
-
-                    Repeater {
-                        model: [["units", "UNITS"], ["zones", "TIME ZONES"]]
-
-                        Key {
-                            required property var modelData
-
-                            width: Tokens.s(130)
-                            height: Tokens.s(32)
-                            text: modelData[1]
-                            latch: true
-                            lit: win.mode === modelData[0]
-                            lamp: Colours.uranium
-                            onClicked: win.mode = modelData[0]
-                        }
-                    }
+                Coast {
+                    target: page
                 }
 
-                // ---- units -------------------------------------------------
                 Column {
-                    id: unitsPart
+                    id: col
 
-                    visible: win.mode === "units"
-                    width: parent.width
+                    // the height the panel leaves its content (the panel takes
+                    // its height from what it holds, so not parent.height)
+                    readonly property real room: win.height - Tokens.s(20) - panel.headerHeight - panel.padding * 2
+
+                    // (from the window, not the body: the panel's implicit
+                    // width is the body's, which would come round again)
+                    width: win.width - Tokens.s(20) - panel.padding * 2
                     spacing: Tokens.s(10)
 
-                    Flow {
-                        width: parent.width
-                        spacing: Tokens.s(5)
+                    Row {
+                        spacing: Tokens.s(6)
 
                         Repeater {
-                            model: Measures.families
+                            model: [["units", "UNITS"], ["zones", "TIME ZONES"]]
 
                             Key {
                                 required property var modelData
 
-                                width: Tokens.s(124)
-                                height: Tokens.s(28)
-                                text: modelData.name
-                                fontSize: Tokens.font.tiny
+                                width: Tokens.s(130)
+                                height: Tokens.s(32)
+                                text: modelData[1]
                                 latch: true
-                                lit: win.familyKey === modelData.key
+                                lit: win.mode === modelData[0]
                                 lamp: Colours.uranium
-                                onClicked: win.pickFamily(modelData.key)
+                                onClicked: win.mode = modelData[0]
                             }
                         }
                     }
 
-                    Row {
+                    // ---- units -------------------------------------------------
+                    Column {
+                        id: unitsPart
+
+                        visible: win.mode === "units"
                         width: parent.width
-                        spacing: Tokens.s(8)
+                        spacing: Tokens.s(10)
 
-                        Field {
-                            width: parent.width - fromBox.width - swap.width - toBox.width - Tokens.s(24)
-                            height: Tokens.s(36)
-                            border.color: amount.text !== "" && isNaN(win.value) ? Colours.red : Colours.edge
+                        Flow {
+                            width: parent.width
+                            spacing: Tokens.s(5)
 
-                            TextInput {
-                                id: amount
+                            Repeater {
+                                model: Measures.families
 
-                                objectName: "converterValue"
-                                anchors.fill: parent
-                                anchors.margins: Tokens.s(8)
-                                verticalAlignment: TextInput.AlignVCenter
-                                text: "1"
-                                focus: true
-                                selectByMouse: true
-                                clip: true
-                                color: Colours.bright
-                                selectionColor: Colours.coolant
-                                font.family: Tokens.font.mono
-                                font.pixelSize: Tokens.font.body
-                            }
-                        }
-                        SetCombo {
-                            id: fromBox
+                                Key {
+                                    required property var modelData
 
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Tokens.s(190)
-                            options: win.family.units.map(u => ({
-                                        v: u[0],
-                                        l: u[1]
-                                    }))
-                            value: win.from
-                            onPicked: v => win.from = v
-                        }
-                        SetButton {
-                            id: swap
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            glyph: "swap_horiz"
-                            text: ""
-                            tip: "Swap the two units"
-                            onClicked: {
-                                const f = win.from;
-                                win.from = win.to;
-                                win.to = f;
-                            }
-                        }
-                        SetCombo {
-                            id: toBox
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Tokens.s(190)
-                            options: fromBox.options
-                            value: win.to
-                            onPicked: v => win.to = v
-                        }
-                    }
-
-                    // the answer
-                    Txt {
-                        objectName: "converterAnswer"
-                        width: parent.width
-                        text: isNaN(win.value) ? "TYPE A NUMBER" : Measures.show(win.value) + " " + win.from + "  =  " + Measures.show(win.answer) + " " + win.to
-                        elide: Text.ElideRight
-                        color: isNaN(win.value) ? Colours.engraving : Colours.uranium
-                        font.pixelSize: Tokens.font.huge
-                        font.weight: Font.Bold
-                    }
-                    Legend {
-                        text: isNaN(win.value) ? "" : win.name(win.from) + " to " + win.name(win.to)
-                    }
-                    Legend {
-                        text: "IN EVERY UNIT OF " + win.family.name
-                    }
-                }
-                Field {
-                    visible: win.mode === "units"
-                    width: parent.width
-                    height: col.room - unitsPart.height - Tokens.s(42) - col.spacing * 2
-
-                    ListView {
-                        id: every
-
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        clip: true
-                        model: win.family.units
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        Coast {
-                            target: every
-                        }
-
-                        delegate: Item {
-                            id: urow
-
-                            required property var modelData
-                            readonly property bool isTo: modelData[0] === win.to
-                            readonly property bool isFrom: modelData[0] === win.from
-
-                            width: ListView.view.width
-                            height: Tokens.s(30)
-
-                            Rectangle {
-                                anchors.fill: parent
-                                color: urow.isTo ? Colours.alpha(Colours.uranium, 0.12) : umouse.containsMouse ? Colours.surface0 : "transparent"
-                            }
-                            Rectangle {
-                                width: Tokens.s(3)
-                                height: parent.height
-                                visible: urow.isTo || urow.isFrom
-                                color: urow.isTo ? Colours.uranium : Colours.label
-                            }
-                            Txt {
-                                x: Tokens.s(14)
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width * 0.5
-                                text: urow.modelData[1]
-                                elide: Text.ElideRight
-                                color: urow.isTo ? Colours.bright : Colours.text
-                                font.pixelSize: Tokens.font.small
-                            }
-                            Txt {
-                                anchors.right: parent.right
-                                anchors.rightMargin: Tokens.s(14)
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width * 0.45
-                                horizontalAlignment: Text.AlignRight
-                                text: isNaN(win.value) ? "-" : Measures.show(Measures.convert(win.family, win.value, win.from, urow.modelData[0])) + " " + urow.modelData[0]
-                                elide: Text.ElideLeft
-                                color: urow.isTo ? Colours.uranium : Colours.text
-                                font.pixelSize: Tokens.font.small
-                            }
-                            MouseArea {
-                                id: umouse
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("tick");
-                                    win.to = urow.modelData[0];
+                                    width: Tokens.s(124)
+                                    height: Tokens.s(28)
+                                    text: modelData.name
+                                    fontSize: Tokens.font.tiny
+                                    latch: true
+                                    lit: win.familyKey === modelData.key
+                                    lamp: Colours.uranium
+                                    onClicked: win.pickFamily(modelData.key)
                                 }
                             }
                         }
-                    }
-                }
 
-                // ---- time zones --------------------------------------------
-                Column {
-                    id: zonesPart
+                        Row {
+                            width: parent.width
+                            spacing: Tokens.s(8)
 
-                    visible: win.mode === "zones"
-                    width: parent.width
-                    spacing: Tokens.s(10)
+                            Field {
+                                width: parent.width - fromBox.width - swap.width - toBox.width - Tokens.s(24)
+                                height: Tokens.s(36)
+                                border.color: amount.text !== "" && isNaN(win.value) ? Colours.red : Colours.edge
 
-                    Row {
-                        width: parent.width
-                        spacing: Tokens.s(8)
+                                TextInput {
+                                    id: amount
 
-                        Field {
-                            width: Tokens.s(300)
-                            height: Tokens.s(36)
-                            border.color: win.whenBad ? Colours.red : Colours.edge
-
-                            TextInput {
-                                id: when
-
-                                objectName: "converterWhen"
-                                anchors.fill: parent
-                                anchors.margins: Tokens.s(8)
-                                verticalAlignment: TextInput.AlignVCenter
-                                selectByMouse: true
-                                clip: true
-                                color: Colours.bright
-                                selectionColor: Colours.coolant
-                                font.family: Tokens.font.mono
-                                font.pixelSize: Tokens.font.body
+                                    objectName: "converterValue"
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.s(8)
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    text: "1"
+                                    focus: true
+                                    selectByMouse: true
+                                    clip: true
+                                    color: Colours.bright
+                                    selectionColor: Colours.coolant
+                                    font.family: Tokens.font.mono
+                                    font.pixelSize: Tokens.font.body
+                                }
                             }
-                            Txt {
-                                visible: when.text === ""
-                                x: Tokens.s(8)
+                            SetCombo {
+                                id: fromBox
+
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "NOW, OR 2027-03-28 14:30"
-                                label: true
-                                color: Colours.engraving
-                                font.pixelSize: Tokens.font.tiny
+                                width: Tokens.s(190)
+                                options: win.family.units.map(u => ({
+                                            v: u[0],
+                                            l: u[1]
+                                        }))
+                                value: win.from
+                                onPicked: v => win.from = v
+                            }
+                            SetButton {
+                                id: swap
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                glyph: "swap_horiz"
+                                text: ""
+                                tip: "Swap the two units"
+                                onClicked: {
+                                    const f = win.from;
+                                    win.from = win.to;
+                                    win.to = f;
+                                }
+                            }
+                            SetCombo {
+                                id: toBox
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Tokens.s(190)
+                                options: fromBox.options
+                                value: win.to
+                                onPicked: v => win.to = v
                             }
                         }
-                        SetButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "NOW"
-                            onClicked: when.text = ""
+
+                        // the answer
+                        Txt {
+                            objectName: "converterAnswer"
+                            width: parent.width
+                            text: isNaN(win.value) ? "TYPE A NUMBER" : Measures.show(win.value) + " " + win.from + "  =  " + Measures.show(win.answer) + " " + win.to
+                            elide: Text.ElideRight
+                            color: isNaN(win.value) ? Colours.engraving : Colours.uranium
+                            font.pixelSize: Tokens.font.huge
+                            font.weight: Font.Bold
                         }
                         Legend {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "IN"
+                            text: isNaN(win.value) ? "" : win.name(win.from) + " to " + win.name(win.to)
                         }
-                        SetCombo {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - x
-                            free: true
-                            options: ZoneClock.zones
-                            value: win.home
-                            onPicked: v => {
-                                if (ZoneClock.known(v))
-                                    win.home = v;
-                            }
+                        Legend {
+                            text: "IN EVERY UNIT OF " + win.family.name
                         }
                     }
-                    Legend {
+                    Field {
+                        visible: win.mode === "units"
                         width: parent.width
-                        wrapMode: Text.Wrap
-                        readonly property var me: win.faces[0] ?? null
-                        text: win.whenBad ? "NOT A TIME: WRITE IT AS 2027-03-28 14:30" : !me ? "" : (me.moved ? "THAT TIME IS SKIPPED THERE AS SUMMER TIME STARTS: READ AS " + me.time + ".  " : "") + me.weekday + " " + me.date + " " + me.time + "  " + me.abbreviation + "  UTC" + me.offset + (me.dst ? "  SUMMER TIME" : "")
-                        color: win.whenBad || me?.moved ? Colours.hazard : Colours.label
-                    }
-                }
-                Field {
-                    visible: win.mode === "zones"
-                    width: parent.width
-                    height: col.room - zonesPart.height - adder.height - Tokens.s(42) - col.spacing * 3
+                        height: Math.max(Tokens.s(124), col.room - unitsPart.height - Tokens.s(42) - col.spacing * 2)
 
-                    ListView {
-                        id: clocks
+                        ListView {
+                            id: every
 
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        clip: true
-                        model: win.faces.slice(1)
-                        boundsBehavior: Flickable.StopAtBounds
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            clip: true
+                            model: win.family.units
+                            boundsBehavior: Flickable.StopAtBounds
 
-                        Coast {
-                            target: clocks
-                        }
-
-                        delegate: Item {
-                            id: zrow
-
-                            required property var modelData
-                            required property int index
-
-                            width: ListView.view.width
-                            height: Tokens.s(54)
-
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                width: parent.width
-                                height: 1
-                                color: Colours.edge
+                            Coast {
+                                target: every
                             }
-                            // summer time there: a lamp
-                            Rectangle {
-                                x: Tokens.s(12)
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Tokens.s(8)
-                                height: width
-                                radius: width / 2
-                                color: zrow.modelData.dst ? Colours.hazard : Colours.base
-                                border.width: 1
-                                border.color: Colours.edgeStrong
-                            }
-                            Column {
-                                x: Tokens.s(30)
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width * 0.5
-                                spacing: Tokens.s(2)
 
+                            delegate: Item {
+                                id: urow
+
+                                required property var modelData
+                                readonly property bool isTo: modelData[0] === win.to
+                                readonly property bool isFrom: modelData[0] === win.from
+
+                                width: ListView.view.width
+                                height: Tokens.s(30)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: urow.isTo ? Colours.alpha(Colours.uranium, 0.12) : umouse.containsMouse ? Colours.surface0 : "transparent"
+                                }
+                                Rectangle {
+                                    width: Tokens.s(3)
+                                    height: parent.height
+                                    visible: urow.isTo || urow.isFrom
+                                    color: urow.isTo ? Colours.uranium : Colours.label
+                                }
                                 Txt {
-                                    width: parent.width
-                                    text: zrow.modelData.zone.replace(/_/g, " ")
+                                    x: Tokens.s(14)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width * 0.5
+                                    text: urow.modelData[1]
                                     elide: Text.ElideRight
-                                    color: Colours.bright
+                                    color: urow.isTo ? Colours.bright : Colours.text
                                     font.pixelSize: Tokens.font.small
                                 }
-                                Legend {
-                                    width: parent.width
-                                    elide: Text.ElideRight
-                                    text: !zrow.modelData.valid ? "NOT A ZONE THIS MACHINE KNOWS" : zrow.modelData.abbreviation + "  UTC" + zrow.modelData.offset + (zrow.modelData.dst ? "  SUMMER TIME" : "")
-                                    color: zrow.modelData.valid ? Colours.label : Colours.red
-                                }
-                            }
-                            Column {
-                                anchors.right: drop.left
-                                anchors.rightMargin: Tokens.s(12)
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: zrow.modelData.valid
-                                spacing: Tokens.s(2)
-
                                 Txt {
                                     anchors.right: parent.right
-                                    text: zrow.modelData.time ?? ""
-                                    color: Colours.uranium
-                                    font.pixelSize: Tokens.font.large
-                                    font.weight: Font.Bold
+                                    anchors.rightMargin: Tokens.s(14)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width * 0.45
+                                    horizontalAlignment: Text.AlignRight
+                                    text: isNaN(win.value) ? "-" : Measures.show(Measures.convert(win.family, win.value, win.from, urow.modelData[0])) + " " + urow.modelData[0]
+                                    elide: Text.ElideLeft
+                                    color: urow.isTo ? Colours.uranium : Colours.text
+                                    font.pixelSize: Tokens.font.small
                                 }
-                                Legend {
-                                    anchors.right: parent.right
-                                    text: (zrow.modelData.weekday ?? "") + " " + (zrow.modelData.date ?? "") + (zrow.modelData.day > 0 ? "  +" + zrow.modelData.day + " DAY" : zrow.modelData.day < 0 ? "  " + zrow.modelData.day + " DAY" : "")
-                                    color: zrow.modelData.day !== 0 ? Colours.hazard : Colours.label
+                                MouseArea {
+                                    id: umouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Sounds.play("tick");
+                                        win.to = urow.modelData[0];
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- time zones --------------------------------------------
+                    Column {
+                        id: zonesPart
+
+                        visible: win.mode === "zones"
+                        width: parent.width
+                        spacing: Tokens.s(10)
+
+                        Row {
+                            width: parent.width
+                            spacing: Tokens.s(8)
+
+                            Field {
+                                width: Tokens.s(300)
+                                height: Tokens.s(36)
+                                border.color: win.whenBad ? Colours.red : Colours.edge
+
+                                TextInput {
+                                    id: when
+
+                                    objectName: "converterWhen"
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.s(8)
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    selectByMouse: true
+                                    clip: true
+                                    color: Colours.bright
+                                    selectionColor: Colours.coolant
+                                    font.family: Tokens.font.mono
+                                    font.pixelSize: Tokens.font.body
+                                }
+                                Txt {
+                                    visible: when.text === ""
+                                    x: Tokens.s(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "NOW, OR 2027-03-28 14:30"
+                                    label: true
+                                    color: Colours.engraving
+                                    font.pixelSize: Tokens.font.tiny
                                 }
                             }
                             SetButton {
-                                id: drop
-
-                                anchors.right: parent.right
-                                anchors.rightMargin: Tokens.s(10)
                                 anchors.verticalCenter: parent.verticalCenter
-                                glyph: "remove"
-                                text: ""
-                                tip: "Take this zone off the list"
-                                onClicked: win.setZones(Config.tools.zones.filter((z, i) => i !== zrow.index))
+                                text: "NOW"
+                                onClicked: when.text = ""
+                            }
+                            Legend {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "IN"
+                            }
+                            SetCombo {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - x
+                                free: true
+                                options: ZoneClock.zones
+                                value: win.home
+                                onPicked: v => {
+                                    if (ZoneClock.known(v))
+                                        win.home = v;
+                                }
                             }
                         }
+                        Legend {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            readonly property var me: win.faces[0] ?? null
+                            text: win.whenBad ? "NOT A TIME: WRITE IT AS 2027-03-28 14:30" : !me ? "" : (me.moved ? "THAT TIME IS SKIPPED THERE AS SUMMER TIME STARTS: READ AS " + me.time + ".  " : "") + me.weekday + " " + me.date + " " + me.time + "  " + me.abbreviation + "  UTC" + me.offset + (me.dst ? "  SUMMER TIME" : "")
+                            color: win.whenBad || me?.moved ? Colours.hazard : Colours.label
+                        }
                     }
-                    Txt {
-                        anchors.centerIn: parent
-                        visible: Config.tools.zones.length === 0
-                        text: "NO ZONES LISTED: ADD ONE BELOW"
-                        label: true
-                        color: Colours.engraving
+                    Field {
+                        visible: win.mode === "zones"
+                        width: parent.width
+                        height: Math.max(Tokens.s(124), col.room - zonesPart.height - adder.height - Tokens.s(42) - col.spacing * 3)
+
+                        ListView {
+                            id: clocks
+
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            clip: true
+                            model: win.faces.slice(1)
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            Coast {
+                                target: clocks
+                            }
+
+                            delegate: Item {
+                                id: zrow
+
+                                required property var modelData
+                                required property int index
+
+                                width: ListView.view.width
+                                height: Tokens.s(54)
+
+                                Rectangle {
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width
+                                    height: 1
+                                    color: Colours.edge
+                                }
+                                // summer time there: a lamp
+                                Rectangle {
+                                    x: Tokens.s(12)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Tokens.s(8)
+                                    height: width
+                                    radius: width / 2
+                                    color: zrow.modelData.dst ? Colours.hazard : Colours.base
+                                    border.width: 1
+                                    border.color: Colours.edgeStrong
+                                }
+                                Column {
+                                    x: Tokens.s(30)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width * 0.5
+                                    spacing: Tokens.s(2)
+
+                                    Txt {
+                                        width: parent.width
+                                        text: zrow.modelData.zone.replace(/_/g, " ")
+                                        elide: Text.ElideRight
+                                        color: Colours.bright
+                                        font.pixelSize: Tokens.font.small
+                                    }
+                                    Legend {
+                                        width: parent.width
+                                        elide: Text.ElideRight
+                                        text: !zrow.modelData.valid ? "NOT A ZONE THIS MACHINE KNOWS" : zrow.modelData.abbreviation + "  UTC" + zrow.modelData.offset + (zrow.modelData.dst ? "  SUMMER TIME" : "")
+                                        color: zrow.modelData.valid ? Colours.label : Colours.red
+                                    }
+                                }
+                                Column {
+                                    anchors.right: drop.left
+                                    anchors.rightMargin: Tokens.s(12)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: zrow.modelData.valid
+                                    spacing: Tokens.s(2)
+
+                                    Txt {
+                                        anchors.right: parent.right
+                                        text: zrow.modelData.time ?? ""
+                                        color: Colours.uranium
+                                        font.pixelSize: Tokens.font.large
+                                        font.weight: Font.Bold
+                                    }
+                                    Legend {
+                                        anchors.right: parent.right
+                                        text: (zrow.modelData.weekday ?? "") + " " + (zrow.modelData.date ?? "") + (zrow.modelData.day > 0 ? "  +" + zrow.modelData.day + " DAY" : zrow.modelData.day < 0 ? "  " + zrow.modelData.day + " DAY" : "")
+                                        color: zrow.modelData.day !== 0 ? Colours.hazard : Colours.label
+                                    }
+                                }
+                                SetButton {
+                                    id: drop
+
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Tokens.s(10)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    glyph: "remove"
+                                    text: ""
+                                    tip: "Take this zone off the list"
+                                    onClicked: win.setZones(Config.tools.zones.filter((z, i) => i !== zrow.index))
+                                }
+                            }
+                        }
+                        Txt {
+                            anchors.centerIn: parent
+                            visible: Config.tools.zones.length === 0
+                            text: "NO ZONES LISTED: ADD ONE BELOW"
+                            label: true
+                            color: Colours.engraving
+                        }
                     }
-                }
-                Row {
-                    id: adder
+                    Row {
+                        id: adder
 
-                    visible: win.mode === "zones"
-                    width: parent.width
-                    spacing: Tokens.s(8)
+                        visible: win.mode === "zones"
+                        width: parent.width
+                        spacing: Tokens.s(8)
 
-                    SetCombo {
-                        id: addBox
+                        SetCombo {
+                            id: addBox
 
-                        width: parent.width - addKey.width - Tokens.s(8)
-                        free: true
-                        options: ZoneClock.zones
-                        value: ""
-                        onPicked: v => addBox.value = v
-                    }
-                    SetButton {
-                        id: addKey
+                            width: parent.width - addKey.width - Tokens.s(8)
+                            free: true
+                            options: ZoneClock.zones
+                            value: ""
+                            onPicked: v => addBox.value = v
+                        }
+                        SetButton {
+                            id: addKey
 
-                        glyph: "add"
-                        text: "ADD ZONE"
-                        enabled: ZoneClock.known(addBox.value) && !Config.tools.zones.includes(addBox.value)
-                        onClicked: {
-                            win.setZones(Config.tools.zones.concat([addBox.value]));
-                            addBox.value = "";
+                            glyph: "add"
+                            text: "ADD ZONE"
+                            enabled: ZoneClock.known(addBox.value) && !Config.tools.zones.includes(addBox.value)
+                            onClicked: {
+                                win.setZones(Config.tools.zones.concat([addBox.value]));
+                                addBox.value = "";
+                            }
                         }
                     }
                 }

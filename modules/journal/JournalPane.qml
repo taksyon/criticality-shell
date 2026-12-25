@@ -208,6 +208,7 @@ Item {
             ListView {
                 id: list
 
+                objectName: "journalLines"
                 // at the newest line: lines coming in keep it there
                 property bool pinned: true
                 // (the list moved by the pin itself, not by you)

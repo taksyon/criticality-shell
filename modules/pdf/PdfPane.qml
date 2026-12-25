@@ -428,6 +428,7 @@ Item {
         ListView {
             id: view
 
+            objectName: "pdfPages"
             anchors.fill: parent
             anchors.topMargin: Tokens.t(2)
             clip: true

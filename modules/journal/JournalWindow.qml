@@ -12,7 +12,7 @@ AppWindow {
     id: win
 
     app: "journal"
-    minimumSize: Qt.size(Tokens.t(760), Tokens.t(460))
+    minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     onBackingWindowVisibleChanged: Journal.windowShown = backingWindowVisible
     Component.onCompleted: {

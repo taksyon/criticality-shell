@@ -408,6 +408,97 @@ def check_short_panes_scroll(rig):
         rig.wait_probe("Config.appearance.fontScale", 1, 15)
 
 
+def _ends_inside(rig, pane, item, what):
+    """`item` (a find in `pane`) ends inside the pane, and lies inside it
+    left to right."""
+    got = rig.probe("((it, p) => { const a = it.mapToItem(p, 0, 0); return [a.x, a.y + it.height, a.x + it.width, p.width, p.height]; })(%s, %s)"
+                    % (item, pane))
+    assert got[1] <= got[4] + 1, "%s runs past the pane's foot: %r" % (what, got)
+    assert got[0] >= -1 and got[2] <= got[3] + 1, "%s runs off the pane's side: %r" % (what, got)
+    return got
+
+
+def check_new_short_panes_scroll(rig):
+    """The channel check, configuration control, records room and sequence
+    of events panes at their window's least size, text scale 1.2, and the
+    converter at its own: the view at the foot of each ends inside the
+    pane, the configuration control keeps rows for its changes over a
+    commit box that gives way, and its branch keys stay in their column,
+    and the converter's page scrolls (its least height was 520 or more
+    before, and at 380 the converter's list was a row or none)."""
+    import check_gitconsole as gitc
+    import check_journal as jour
+    import check_pdf as pdfc
+    rig.write_config({"appearance": {"fontScale": 1.2}})
+    rig.wait_probe("Tokens.font.scale", 1.2, 15)
+    try:
+        diff = _made(rig, "shortDiff", "diff", 720, "DiffPane")
+        rows = "root.find(%s, 'objectName', 'diffRows')" % diff
+        rig.wait_for(lambda: rig.probe("%s.height > 0" % rows) is True, 5, what="the diff rows laid out")
+        _ends_inside(rig, diff, rows, "the diff's rows")
+        _unmake(rig, "shortDiff")
+
+        rig.ipc("pdf", "open", pdfc._document(rig))
+        rig.wait_for(lambda: rig.probe("PdfReader.pages > 0") is True, 10, what="the document read")
+        rig.ipc("pdf", "close")
+        pdf = _made(rig, "shortPdf", "pdf", 760, "PdfPane")
+        pages = "root.find(%s, 'objectName', 'pdfPages')" % pdf
+        rig.wait_for(lambda: rig.probe("%s.height > 0" % pages) is True, 5, what="the pages laid out")
+        _ends_inside(rig, pdf, pages, "the pages")
+        _unmake(rig, "shortPdf")
+
+        jour._feed(rig, [jour._entry(n) for n in range(40)])
+        rig.ipc("journal", "open")
+        rig.wait_probe("Journal.lines.count", 40, 10)
+        jr = _made(rig, "shortJournal", "journal", 760, "JournalPane")
+        lines = "root.find(%s, 'objectName', 'journalLines')" % jr
+        rig.wait_for(lambda: rig.probe("%s.contentHeight > 0" % lines) is True, 5, what="the lines laid out")
+        _ends_inside(rig, jr, lines, "the journal's lines")
+        assert rig.probe("%s.contentHeight > %s.height" % (lines, lines)) is True, "forty lines fit a short pane"
+        _unmake(rig, "shortJournal")
+        rig.ipc("journal", "close")
+
+        # (the console reads its repository only while its window is open)
+        top = gitc._make_repo(rig)
+        for i in range(10):
+            with open(os.path.join(top, "f%d.txt" % i), "w") as f:
+                f.write("x\n")
+        gitc._git(top, "branch", "fix/a")
+        rig.ipc("gitconsole", "open", top)
+        rig.wait_probe("GitConsole.files.length", 10, 10)
+        git = _made(rig, "shortGit", "gitconsole", 900, "GitConsolePane")
+        changes = "root.find(%s, 'objectName', 'gitChanges')" % git
+        rig.wait_for(lambda: rig.probe("%s.contentHeight > 0" % changes) is True, 5, what="the changes listed")
+        _ends_inside(rig, git, "root.find(%s, 'objectName', 'gitCommitBay')" % git, "the commit box")
+        got = rig.probe("(v => [v.height, v.contentHeight, Tokens.t(84)])(%s)" % changes)
+        assert got[0] >= got[2], "the changes keep less than three rows: %r" % got
+        assert got[1] > got[0], "ten changes fit a short pane: nothing tried %r" % got
+        rig.probe("(p => { p.page = 'branches'; p.pickedBranch = 'fix/a'; return true; })(%s)" % git)
+        page = "root.find(%s, 'objectName', 'gitBranchPage')" % git
+        rig.wait_for(lambda: rig.probe("%s.visible && %s.height > 0" % (page, page)) is True, 5, what="the branch page")
+        _ends_inside(rig, git, page, "the branch page")
+        _ends_inside(rig, page, "root.find(%s, 'objectName', 'gitDeleteBranch')" % git, "DELETE BRANCH, in its column,")
+        _unmake(rig, "shortGit")
+        rig.ipc("gitconsole", "close")
+
+        # (the converter is a window, not a pane in one: made at its least size)
+        rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(
+            "import QtQuick\nimport qs.config\nimport qs.modules.tools\nConverterWindow { objectName: 'shortConv'; visible: true;"
+            " maximumSize: minimumSize; implicitWidth: Tokens.s(560); implicitHeight: Tokens.s(460) }"))
+        page = "root.find(root.made.find(o => o.objectName === 'shortConv').contentItem, 'objectName', 'converterPage')"
+        rig.wait_for(lambda: rig.probe("(f => !!f && f.height > 0)(%s)" % page) is True, 10, what="the converter laid out")
+        got = rig.probe("(f => [f.height, f.contentHeight, f.mapToItem(null, 0, f.height).y, f.Window.height])(%s)" % page)
+        assert got[2] <= got[3] + 1, "the converter's page runs past the window's foot: %r" % got
+        assert (got[1] or 0) > got[0], "the converter's page does not scroll in a short window: %r" % got
+    finally:
+        for name in ("shortDiff", "shortPdf", "shortJournal", "shortGit", "shortConv"):
+            _unmake(rig, name)
+        for app in ("journal", "gitconsole"):
+            rig.ipc(app, "close")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
 # the units' pane, made at the least size of its window (UnitsWindow.qml)
 UNITS_PANE = ("import QtQuick\nimport qs.config\nimport qs.modules.units\n"
               "Item { objectName: 'shortUnits'; width: Tokens.t(860); height: Tokens.t(380); UnitsPane { anchors.fill: parent } }")

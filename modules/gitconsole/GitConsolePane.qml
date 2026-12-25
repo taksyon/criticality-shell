@@ -377,6 +377,7 @@ Item {
                     ListView {
                         id: changes
 
+                        objectName: "gitChanges"
                         anchors.fill: parent
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -498,9 +499,12 @@ Item {
                 Bay {
                     id: commitBay
 
+                    objectName: "gitCommitBay"
                     anchors.bottom: parent.bottom
                     width: body.leftWidth
-                    height: Tokens.t(150)
+                    // (gives way in a short window, down to two lines of
+                    // message, so the list of changes keeps a few rows)
+                    height: Math.max(Tokens.t(110), Math.min(Tokens.t(150), parent.height * 0.45))
                     legend: "COMMIT"
                     note: GitConsole.staged.length + " STAGED  ·  CTRL+ENTER"
 
@@ -706,89 +710,110 @@ Item {
                     }
                 }
 
-                Column {
+                // (what is done to the branch picked, scrolled in a short window)
+                Flickable {
+                    id: branchPage
+
+                    objectName: "gitBranchPage"
                     anchors.left: branchBay.right
                     anchors.leftMargin: Tokens.t(20)
                     anchors.right: parent.right
-                    spacing: Tokens.t(12)
+                    height: parent.height
+                    contentWidth: width
+                    contentHeight: branchDetail.height
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
-                    Txt {
-                        text: pane.picked ? pane.picked.name : "PICK A BRANCH"
-                        width: parent.width
-                        elide: Text.ElideRight
-                        color: pane.picked ? Colours.bright : Colours.label
-                        font.pixelSize: Tokens.font.large
-                        font.weight: Font.Bold
+                    Coast {
+                        target: branchPage
                     }
-                    Txt {
-                        visible: pane.picked !== null
-                        width: parent.width
-                        wrapMode: Text.Wrap
-                        text: pane.picked ? (pane.picked.current ? "THE BRANCH YOU ARE ON" : "NOT CHECKED OUT") + (pane.picked.upstream ? "  ·  FOLLOWS " + pane.picked.upstream : "") : ""
-                        label: true
-                        color: pane.picked && pane.picked.current ? Colours.coolant : Colours.label
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Row {
-                        spacing: Tokens.t(10)
-                        visible: pane.picked !== null && !pane.picked.current
 
-                        Key {
-                            width: Tokens.t(120)
-                            height: Tokens.t(48)
-                            text: "SWITCH"
-                            led: true
-                            lamp: Colours.coolant
-                            onClicked: {
-                                Sounds.play("tab");
-                                GitConsole.switchTo(pane.pickedBranch);
+                    Column {
+                        id: branchDetail
+
+                        width: branchPage.width
+                        spacing: Tokens.t(12)
+
+                        Txt {
+                            text: pane.picked ? pane.picked.name : "PICK A BRANCH"
+                            width: parent.width
+                            elide: Text.ElideRight
+                            color: pane.picked ? Colours.bright : Colours.label
+                            font.pixelSize: Tokens.font.large
+                            font.weight: Font.Bold
+                        }
+                        Txt {
+                            visible: pane.picked !== null
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: pane.picked ? (pane.picked.current ? "THE BRANCH YOU ARE ON" : "NOT CHECKED OUT") + (pane.picked.upstream ? "  ·  FOLLOWS " + pane.picked.upstream : "") : ""
+                            label: true
+                            color: pane.picked && pane.picked.current ? Colours.coolant : Colours.label
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Row {
+                            spacing: Tokens.t(10)
+                            visible: pane.picked !== null && !pane.picked.current
+
+                            Key {
+                                width: Tokens.t(120)
+                                height: Tokens.t(48)
+                                text: "SWITCH"
+                                led: true
+                                lamp: Colours.coolant
+                                onClicked: {
+                                    Sounds.play("tab");
+                                    GitConsole.switchTo(pane.pickedBranch);
+                                }
+                            }
+                            HoldButton {
+                                id: deleteKey
+
+                                objectName: "gitDeleteBranch"
+                                // (narrows rather than run out of the column)
+                                width: Math.min(Tokens.t(380), branchDetail.width - Tokens.t(130))
+                                height: Tokens.t(48)
+                                label: "DELETE BRANCH"
+                                detail: "HOLD: ONLY IF MERGED"
+                                icon: "delete"
+                                accent: Colours.accent
+                                onActivated: GitConsole.deleteBranch(pane.pickedBranch)
                             }
                         }
-                        HoldButton {
-                            id: deleteKey
-
-                            width: Tokens.t(380)
-                            height: Tokens.t(48)
-                            label: "DELETE BRANCH"
-                            detail: "HOLD: ONLY IF MERGED"
-                            icon: "delete"
-                            accent: Colours.accent
-                            onActivated: GitConsole.deleteBranch(pane.pickedBranch)
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Colours.edge
                         }
-                    }
-                    Rectangle {
-                        width: parent.width
-                        height: 1
-                        color: Colours.edge
-                    }
-                    Txt {
-                        text: "NEW BRANCH, FROM WHERE YOU ARE"
-                        label: true
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Row {
-                        spacing: Tokens.t(6)
-
-                        SetField {
-                            id: newBranch
-
-                            width: Tokens.t(300)
-                            height: Tokens.t(30)
-                            scratch: true
-                            hint: "name: fix/the-thing"
-                            onAccepted: createKey.clicked()
+                        Txt {
+                            text: "NEW BRANCH, FROM WHERE YOU ARE"
+                            label: true
+                            font.pixelSize: Tokens.font.tiny
                         }
-                        Key {
-                            id: createKey
+                        Row {
+                            spacing: Tokens.t(6)
 
-                            width: Tokens.t(96)
-                            height: Tokens.t(30)
-                            text: "CREATE"
-                            enabled: newBranch.text.trim() !== ""
-                            onClicked: {
-                                Sounds.play("tab");
-                                if (GitConsole.createBranch(newBranch.text.trim()))
-                                    newBranch.text = "";
+                            SetField {
+                                id: newBranch
+
+                                width: Tokens.t(300)
+                                height: Tokens.t(30)
+                                scratch: true
+                                hint: "name: fix/the-thing"
+                                onAccepted: createKey.clicked()
+                            }
+                            Key {
+                                id: createKey
+
+                                width: Tokens.t(96)
+                                height: Tokens.t(30)
+                                text: "CREATE"
+                                enabled: newBranch.text.trim() !== ""
+                                onClicked: {
+                                    Sounds.play("tab");
+                                    if (GitConsole.createBranch(newBranch.text.trim()))
+                                        newBranch.text = "";
+                                }
                             }
                         }
                     }
