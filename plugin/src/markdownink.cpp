@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "markdownink.h"
 #include "markdownhtml.h"
+#include "pathlinks.h"
 
 #include <QImage>
 #include <QRegularExpression>
@@ -16,6 +17,9 @@ namespace {
 // GitHub's dialect as the TextEdit's own MarkdownText has it, less HTML:
 // a `<` is a letter, whatever follows it
 const QTextDocument::MarkdownFeatures kFeatures = QTextDocument::MarkdownFeatures::fromInt(int(QTextDocument::MarkdownDialectGitHub) | int(QTextDocument::MarkdownNoHTML));
+
+// what marks a link made of a path here, so it is not made again
+constexpr int kPathLink = QTextFormat::UserProperty + 1;
 
 int picturesIn(const QTextDocument *doc)
 {
@@ -95,8 +99,26 @@ void MarkdownInk::setFolder(const QString &f)
         return;
     m_folder = f;
     emit folderChanged();
-    if (m_fills && m_html)
+    if (m_fills && (m_html || m_paths))
         render();
+}
+
+void MarkdownInk::setPaths(bool on)
+{
+    if (on == m_paths)
+        return;
+    m_paths = on;
+    disconnect(m_known);
+    m_waiting.clear();
+    if (on)
+        m_known = connect(PathProbe::instance(), &PathProbe::known, this, [this](const QString &path) {
+            if (m_waiting.contains(path))
+                schedule();
+        });
+    emit pathsChanged();
+    if (m_fills)
+        render();
+    schedule();
 }
 
 // (with `html`, the pictures in the text: those it drew from files are
@@ -209,9 +231,74 @@ QColor MarkdownInk::colour(const char *key) const
     return s.isEmpty() ? QColor() : QColor::fromString(s);
 }
 
+// The paths in the words made links, each where it is: those known to be
+// there now; the rest are asked after, and this runs again when one is
+// found (the words are not laid out again, only their links set).
+void MarkdownInk::linkify()
+{
+    m_waiting.clear();
+    struct Span
+    {
+        int at;
+        int length;
+        QString href;
+    };
+    QList<Span> spans;
+    PathProbe *probe = PathProbe::instance();
+    auto ask = [&](const pathlinks::Found &f, int at, int length) {
+        const PathProbe::State s = probe->state(f.path);
+        if (PathProbe::there(s))
+            spans.append(Span{at, length, pathlinks::href(f.path, f.line, s == PathProbe::Dir)});
+        else
+            m_waiting.insert(f.path);
+    };
+    for (QTextBlock block = m_doc->begin(); block.isValid(); block = block.next()) {
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment frag = it.fragment();
+            if (!frag.isValid())
+                continue;
+            const QTextCharFormat cf = frag.charFormat();
+            if (cf.boolProperty(kPathLink) || cf.isImageFormat())
+                continue;
+            if (cf.isAnchor()) {
+                const pathlinks::Found f = pathlinks::fromHref(cf.anchorHref(), m_folder);
+                if (!f.path.isEmpty())
+                    ask(f, frag.position(), frag.length());
+                continue;
+            }
+            // inline code: only a path that is the whole of it
+            const QList<pathlinks::Found> found = pathlinks::find(frag.text(), m_folder, cf.fontFixedPitch());
+            for (const pathlinks::Found &f : found)
+                ask(f, frag.position() + f.start, f.length);
+        }
+    }
+    if (spans.isEmpty())
+        return;
+    QTextCursor cursor(m_doc);
+    cursor.beginEditBlock();
+    for (const Span &s : spans) {
+        cursor.setPosition(s.at);
+        cursor.setPosition(s.at + s.length, QTextCursor::KeepAnchor);
+        QTextCharFormat f;
+        f.setAnchor(true);
+        f.setAnchorHref(s.href);
+        f.setFontUnderline(true);
+        f.setProperty(kPathLink, true);
+        cursor.mergeCharFormat(f);
+    }
+    cursor.endEditBlock();
+}
+
 void MarkdownInk::apply()
 {
-    if (!m_doc || m_colours.isEmpty())
+    if (!m_doc)
+        return;
+    if (m_paths) {
+        m_busy = true;
+        linkify();
+        m_busy = false;
+    }
+    if (m_colours.isEmpty())
         return;
     m_busy = true;
     const QColor heading[3] = {colour("heading1"), colour("heading2"), colour("heading3")};
@@ -312,4 +399,9 @@ QVariantMap MarkdownInk::look(const QString &text) const
     out[QStringLiteral("table")] = at.currentTable() != nullptr;
     out[QStringLiteral("rule")] = bf.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth);
     return out;
+}
+
+int MarkdownInk::pathsAsked() const
+{
+    return PathProbe::instance()->asked();
 }

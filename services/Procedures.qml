@@ -130,6 +130,20 @@ Singleton {
         return info.exists === true && !info.dir && info.text === true;
     }
 
+    // a file at a line (from 1), where the editor is: on the bench or
+    // beside the assistant's conversation if it is there, else in its
+    // window (a link in the assistant's reply: Markdown.qml)
+    function reveal(path: string, line: int): void {
+        if (!Config.editor.enabled)
+            return;
+        if (!seat || seat === windowSeat) {
+            Windows.summon("editor", false);
+            if (windowSeat && seat !== windowSeat)
+                claim(windowSeat);
+        }
+        open(path, Math.max(0, line - 1), 0);
+    }
+
     // the window, with a file or folder in it if given
     function show(path: string): void {
         if (!Config.editor.enabled)

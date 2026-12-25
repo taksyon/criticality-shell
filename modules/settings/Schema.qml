@@ -734,6 +734,7 @@ QtObject {
                                 sp("assistant.commandFontSize", "Commands size", "Before the text size setting. 0: the shell's own (12).", 0, 40, 1, "px"),
                                 f("font", "assistant.summaryFont", "Summaries font", "The panel's own notes, messages waiting their turn, and an agent's line in the agents list. Empty: the panel font."),
                                 sp("assistant.summaryFontSize", "Summaries size", "Before the text size setting. 0: the shell's own (11).", 0, 40, 1, "px"),
+                                ck("assistant.fileLinks", "File links", "Paths in a reply (absolute, ~/, or from a code tab's folder, with a :line or without) are links once they are found to be there. A click opens the file in the desktop's app for it, or a text file given a line in the shell's editor at that line."),
                                 tx("assistant.markdown.heading1", "Heading 1 colour", "A # heading in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's coolant.", "coolant"),
                                 tx("assistant.markdown.heading2", "Heading 2 colour", "A ## heading in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's pink.", "pink"),
                                 tx("assistant.markdown.heading3", "Heading 3+ colour", "A ### heading and every smaller one in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's hazard.", "hazard"),

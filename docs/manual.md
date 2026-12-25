@@ -3245,6 +3245,20 @@ browser; pictures in a reply are shown as links and never fetched, and
 HTML in a reply is shown as written (Qt's own parser is asked what is a
 picture, and takes no HTML: a reply cannot talk its way round that).
 
+Paths in a reply are links too, once the shell has found them there: an
+absolute path, a `~/` one, or (on a Claude Code tab) one relative to the
+tab's folder, with a line or without (`src/foo.cpp:42`). A click opens the
+file with `xdg-open` (in the shell's editor instead with `editor.openText`),
+and a text file given a line in the shell's editor at that line, on the
+bench if the editor is there. A path that is not there stays words. Inline
+code that is a path is a link, and so is a block of code that is nothing
+but one; a path among other code is not. A link Claude wrote to a path
+(`[foo](src/foo.cpp#L3)`) opens the same way. The pointer on any link shows
+where it leads, whole. Whether a path is there is asked off the GUI thread
+(so a mount that has stopped answering holds up nothing on screen) and
+kept a while: the same path again asks nothing. `assistant.fileLinks`
+turns this off.
+
 | Key | Does |
 |---|---|
 | Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |
@@ -6610,7 +6624,8 @@ awkward at:
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
-| `MarkdownInk` | Colours a Markdown TextEdit's headings, lists, links, code, quotes and tables (`assistant.markdown`); for the document reader, takes its inline HTML and draws its local pictures (`markdownhtml.cpp`). |
+| `MarkdownInk` | Colours a Markdown TextEdit's headings, lists, links, code, quotes and tables (`assistant.markdown`); for the document reader, takes its inline HTML and draws its local pictures (`markdownhtml.cpp`); for the assistant, makes the paths in a reply links (`pathlinks.cpp`). |
+| `PathLinks`, `PathLink` | Paths in a reply's words found and made links once they are there, asked on two threads of their own and kept a while; what such a link leads to (`target`), and a block of code that is nothing but a path, as a link. |
 | `PictureBudget` | The pictures one page of the document reader may draw between its paragraphs: 64 files and 8192 by 8192 pixels, taken by each `MarkdownInk` as it lays its paragraph out and given back when it does again. |
 | `MarkdownBlocks` | Cuts Markdown into the paragraphs and blocks of code `components/Markdown.qml` lays out one by one; a new text is cut again only from the part before its first change, and only the parts that differ are changed, so a reply being written changes its last paragraph and nothing above it. |
 | `Transcript` | An assistant conversation's rows (a channel's `log`), with a ListModel's calls (`count`, `get`, `setProperty`, `append`, `remove`, `clear`); a change to one field of one row tells the view only that. |

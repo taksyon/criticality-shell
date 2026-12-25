@@ -163,7 +163,10 @@ flicker of bad signal before they lock on.
   to another, and the words you select in one answered on their own, as
   a quote. A session started in a terminal or on another machine can be
   taken up on a tab by its id. Replies are coloured by Markdown element (headings, lists,
-  links, code), each colour a setting. Model, effort, mode and commands
+  links, code), each colour a setting. Paths in a reply (absolute, `~/`,
+  or from the tab's folder, `src/foo.cpp:42` too) are links once found
+  there: the desktop's app for the file, or the shell's editor at the
+  line. Model, effort, mode and commands
   are menus rising from their keys. Pictures you send show over your
   message, a click holding one up larger. A focus mode folds each
   stretch of tool calls into one summary row that opens to the calls.

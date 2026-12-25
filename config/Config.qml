@@ -1527,6 +1527,13 @@ Singleton {
                 property string summaryFont: ""
                 // Its size; `0` is the shell's own (11).
                 property int summaryFontSize: 0
+                // Paths in a reply (absolute, `~/`, or from a Claude Code tab's
+                // folder, with a `:line` or without) are links once they are
+                // found to be there: a click opens the file with `xdg-open`, or
+                // a text file given a line in the shell's editor at that line.
+                // Whether each is there is asked off the GUI thread and kept a
+                // while.
+                property bool fileLinks: true
                 // Colours by Markdown element, wherever the shell lays Markdown
                 // out (the assistant's replies, Document control): a `#rrggbb`
                 // colour, or a colour name of the scheme (`coolant`, `hazard`,

@@ -309,6 +309,7 @@
         "commandFontSize": 0,
         "summaryFont": "",
         "summaryFontSize": 0,
+        "fileLinks": true,
         "markdown": {
             "heading1": "",
             "heading2": "",

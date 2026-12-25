@@ -40,6 +40,8 @@
 #   PictureBudget the pictures one page of the document reader may draw
 #   MarkdownBlocks  Markdown cut into paragraphs and blocks of code, changed
 #                 only where the text changed (components/Markdown.qml)
+#   PathLinks     paths in a reply's words made links once they are there,
+#                 asked off the GUI thread and kept (MarkdownInk, PathLink)
 #   Transcript    an assistant conversation's rows (services/Assistant.qml)
 #   JournalModel  the journal viewer's lines: a bounded buffer, filtered
 #   NotifHistory  the event log's record: notifications newest first, bounded,
@@ -107,6 +109,7 @@ qt_add_qml_module(criticality
         src/markdownhtml.h src/markdownhtml.cpp
         src/picturebudget.h src/picturebudget.cpp
         src/markdownblocks.h src/markdownblocks.cpp
+        src/pathlinks.h src/pathlinks.cpp
         src/transcript.h src/transcript.cpp
         src/journalmodel.h src/journalmodel.cpp
         src/notifhistory.h src/notifhistory.cpp

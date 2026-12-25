@@ -2396,6 +2396,10 @@ Item {
                         px: root.messagePx
                         codeFace: root.codeFace
                         codePx: root.codePx
+                        paths: Config.assistant.fileLinks
+                        // (paths relative to a code tab's folder; the CLAUDE
+                        // tab has none of its own)
+                        folder: root.talk.tools ? root.talk.directory : ""
                         onTapped: words => root.tapped(words)
                         onChosen: words => root.chose(words, row.index)
                         onCopied: root.engage()

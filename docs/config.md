@@ -887,6 +887,7 @@ both. See the [manual](manual.md#assistant).
 | `commandFontSize` | `0` | Its size; `0` is the shell's own (12). |
 | `summaryFont` | `""` | The face of the panel's own notes, of messages waiting their turn and of an agent's line in the agents list. Empty is the panel font. |
 | `summaryFontSize` | `0` | Its size; `0` is the shell's own (11). |
+| `fileLinks` | `true` | Paths in a reply (absolute, `~/`, or from a Claude Code tab's folder, with a `:line` or without) are links once they are found to be there: a click opens the file with `xdg-open`, or a text file given a line in the shell's editor at that line. Whether each is there is asked off the GUI thread and kept a while. |
 | `markdown.heading1` | `""` | A `#` heading. Empty: the scheme's `coolant`. |
 | `markdown.heading2` | `""` | A `##` heading. Empty: the scheme's `pink`. |
 | `markdown.heading3` | `""` | A `###` heading and every smaller one. Empty: the scheme's `hazard`. |

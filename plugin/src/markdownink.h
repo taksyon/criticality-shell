@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QQuickTextDocument>
+#include <QSet>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -43,6 +44,12 @@ class QTextDocument;
 // (markdownhtml.h): still never through Qt's HTML importer, and never
 // fetched from the web; only those `budget` (the page's PictureBudget)
 // leaves room for, none without one.
+//
+// `paths` (the assistant's replies) makes the paths in the words links,
+// once each is known to be there (pathlinks.h): absolute, ~/ and, from
+// `folder`, relative ones, with a :line or without. In inline code only a
+// path that is the whole of it; a link whose target is a path is made one
+// to the same, so it opens too.
 class MarkdownInk : public QObject
 {
     Q_OBJECT
@@ -52,6 +59,7 @@ class MarkdownInk : public QObject
     Q_PROPERTY(QString markdown READ markdown WRITE setMarkdown NOTIFY markdownChanged)
     Q_PROPERTY(bool html READ html WRITE setHtml NOTIFY htmlChanged)
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
+    Q_PROPERTY(bool paths READ paths WRITE setPaths NOTIFY pathsChanged)
     Q_PROPERTY(PictureBudget *budget READ budget WRITE setBudget NOTIFY budgetChanged)
 
 public:
@@ -68,6 +76,8 @@ public:
     void setHtml(bool on);
     QString folder() const { return m_folder; }
     void setFolder(const QString &f);
+    bool paths() const { return m_paths; }
+    void setPaths(bool on);
     PictureBudget *budget() const { return m_budget; }
     void setBudget(PictureBudget *b);
     // how many pictures the document holds (none, ever, without `html`:
@@ -82,6 +92,9 @@ public:
     // italic, underline, strike, code, sup, sub, href, align, heading,
     // quote, table, rule}, for the rig
     Q_INVOKABLE QVariantMap look(const QString &text) const;
+    // how many paths were asked of the file system so far, in the whole
+    // shell (a path asked again from what is kept is not counted): for the rig
+    Q_INVOKABLE int pathsAsked() const;
 
 signals:
     void documentChanged();
@@ -89,6 +102,7 @@ signals:
     void markdownChanged();
     void htmlChanged();
     void folderChanged();
+    void pathsChanged();
     void budgetChanged();
 
 private:
@@ -96,6 +110,7 @@ private:
     void schedule();
     void apply();
     void giveBack();
+    void linkify();
     QColor colour(const char *key) const;
 
     QPointer<QQuickTextDocument> m_quick;
@@ -107,6 +122,10 @@ private:
     // what this paragraph's pictures took of the budget
     PictureBudget::Allowance m_spent;
     bool m_html = false;
+    bool m_paths = false;
+    // the paths found in the words whose answer is not in yet
+    QSet<QString> m_waiting;
+    QMetaObject::Connection m_known;
     // `markdown` was given: the document is this object's to fill
     bool m_fills = false;
     bool m_busy = false;

@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Quickshell
 import Criticality
 import qs.config
@@ -17,7 +18,9 @@ import "Highlight.js" as Highlight
 // fetched from wherever the text says: MarkdownInk (C++) lays the words
 // out, and asks Qt's own parser rather than a pattern what is a picture;
 // MarkdownBlocks (C++) cuts the text into its parts.
-// A link opens only when it is http or https. Headings, lists, links,
+// A link opens only when it is http or https, or (with `paths`) a path
+// known to be there (PathLinks): xdg-open's, or at its line in the
+// shell's editor for a text file given one. Headings, lists, links,
 // quotes, tables, inline code, strong and emphasised words each take a
 // colour of their own (assistant.markdown, MarkdownInk). With `html`
 // (the document reader: a file the user opened) the common inline HTML of
@@ -42,6 +45,10 @@ Column {
     // machine: from `folder` when their path is relative
     property bool html: false
     property string folder: ""
+    // make the paths in the words links, once each is known to be there
+    // (absolute, ~/ and, with `folder`, relative ones; in code only a path
+    // that is the whole of it)
+    property bool paths: false
 
     // a press on words that can be selected, and a change to what is
     // selected in them (`words` is the TextEdit)
@@ -55,6 +62,40 @@ Column {
     }
 
     spacing: u(8)
+
+    // A link clicked: a web page in the browser; a path the desktop's app
+    // for it (or the editor's, with editor.openText: Files.open), and a
+    // text file given a line the shell's own editor at that line.
+    function follow(link: string): void {
+        linkTip.words = null;
+        if (/^https?:\/\//i.test(link)) {
+            Qt.openUrlExternally(link);
+            return;
+        }
+        const to = PathLinks.target(link);
+        if (!to.path)
+            return;
+        if (to.line > 0 && to.text && Config.editor.enabled)
+            Procedures.reveal(to.path, to.line);
+        else
+            Files.open(to.path);
+    }
+    // what the tip over a link says: where it leads, whole
+    function tipOf(link: string): string {
+        const to = PathLinks.target(link);
+        return to.path ? to.path + (to.line > 0 ? ":" + to.line : "") : link;
+    }
+    // the pointer came onto a link in `words` (or off one: ""); the
+    // words' `pointer` is where it is on them
+    function point(words: Item, link: string): void {
+        if (link === "") {
+            if (linkTip.words === words)
+                linkTip.words = null;
+            return;
+        }
+        linkTip.text = tipOf(link);
+        linkTip.words = words;
+    }
 
     // the code's colours, on the display glass (dark in every scheme, so
     // the light schemes' darker inks give way to brighter ones there)
@@ -168,18 +209,18 @@ Column {
             selectByMouse: true
             selectionColor: root.selection
             selectedTextColor: root.ink
-            onLinkActivated: link => {
-                if (/^https?:\/\//i.test(link))
-                    Qt.openUrlExternally(link);
-            }
+            onLinkActivated: link => root.follow(link)
+            readonly property point pointer: proseHover.point.position
+            onHoveredLinkChanged: root.point(prose, hoveredLink)
             onSelectedTextChanged: root.chosen(prose)
 
             TapHandler {
                 onTapped: root.tapped(prose)
             }
             HoverHandler {
-                enabled: prose.hoveredLink !== ""
-                cursorShape: Qt.PointingHandCursor
+                id: proseHover
+
+                cursorShape: prose.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
             }
             MarkdownInk {
                 objectName: "markdownInk"
@@ -189,6 +230,7 @@ Column {
                 budget: pictureBudget
                 html: root.html
                 folder: root.folder
+                paths: root.paths
             }
         }
     }
@@ -206,13 +248,22 @@ Column {
             padX: root.u(10)
             padY: root.u(8)
 
+            // (a block that is nothing but a path there is a link to it)
+            PathLink {
+                id: lone
+
+                active: root.paths
+                text: glass.part?.text ?? ""
+                folder: root.folder
+            }
+
             TextEdit {
                 id: codeText
 
                 objectName: "replyCode"
                 width: parent.width - root.u(18)
                 textFormat: TextEdit.RichText
-                text: glass.part ? Highlight.html(glass.part.text, glass.part.lang, root.codeInk) : ""
+                text: !glass.part ? "" : lone.href !== "" ? "<div style=\"white-space:pre-wrap\"><a href=\"" + lone.href + "\">" + Highlight.esc(glass.part.text.trim()) + "</a></div>" : Highlight.html(glass.part.text, glass.part.lang, root.codeInk)
                 wrapMode: TextEdit.WrapAnywhere
                 color: Colours.displayText
                 font.family: root.codeFace
@@ -222,10 +273,19 @@ Column {
                 selectByMouse: true
                 selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
                 selectedTextColor: Colours.displayText
+                palette.link: Colours.displayCoolant
+                onLinkActivated: link => root.follow(link)
+                readonly property point pointer: codeHover.point.position
+                onHoveredLinkChanged: root.point(codeText, hoveredLink)
                 onSelectedTextChanged: root.chosen(codeText)
 
                 TapHandler {
                     onTapped: root.tapped(codeText)
+                }
+                HoverHandler {
+                    id: codeHover
+
+                    cursorShape: codeText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
                 }
             }
             Icon {
@@ -254,6 +314,52 @@ Column {
 
                     interval: 1200
                 }
+            }
+        }
+    }
+    // where the link under the pointer leads, whole (a path is often cut
+    // short in the words, or relative)
+    T.ToolTip {
+        id: linkTip
+
+        objectName: "linkTip"
+        // the words the link is in (the tip is theirs while it is up)
+        property Item words: null
+
+        parent: words
+        visible: words !== null && text !== ""
+        // under the pointer's tip, clear of it (a tip under the pointer
+        // takes the click meant for the link)
+        x: Math.max(0, (words?.pointer.x ?? 0) - root.u(8))
+        y: (words?.pointer.y ?? 0) + root.u(22)
+        delay: 450
+        timeout: 12000
+        padding: root.u(6)
+        leftPadding: root.u(8)
+        rightPadding: root.u(8)
+        implicitWidth: Math.min(root.u(520), tipText.implicitWidth + leftPadding + rightPadding + 1)
+        implicitHeight: tipText.implicitHeight + topPadding + bottomPadding
+        // (closed by the code, never by a press: a popup that closes on one
+        // takes that press, and the click on the link under it was lost)
+        closePolicy: T.Popup.NoAutoClose
+
+        contentItem: Txt {
+            id: tipText
+
+            text: linkTip.text
+            color: Colours.text
+            font.pixelSize: Tokens.font.tiny
+            wrapMode: Text.WrapAnywhere
+        }
+        background: Rectangle {
+            color: Colours.surfaceContainerHigh
+            border.width: 1
+            border.color: Colours.edgeStrong
+
+            Rectangle {
+                width: 2
+                height: parent.height
+                color: Colours.coolant
             }
         }
     }
