@@ -4196,7 +4196,15 @@ in `launcher-order.json` there, with when each was last launched). A
 typed line is ranked by how well it matches, whatever the order. An app started another way counts too when the shell
 is told (`crit-shell ipc call launcher launched <command or desktop id>`):
 the dotfiles' Hyprland app keys (terminal, browser, editor, files, audio,
-the star key) do so on the side as they start it. Apps are started by the shell, so
+the star key) do so on the side as they start it. Without being told,
+the shell also counts an app whose first window Hyprland opens, matched
+to its desktop entry by the window's class (`StartupWMClass`, else the
+entry's id or name), so anything started by any key or from a terminal
+counts once. A window of a launch already counted (from the launcher, or
+told within the minute before) is that same launch, and a second window
+or a dialog of an app that already has one is not counted; nor are the
+shell's own windows, nor apps that are not installed as desktop entries.
+Apps are started by the shell, so
 if it runs as a systemd service, set `launcher.prefix` (for example
 `["app2unit", "--"]`) to give each its own unit; otherwise restarting the
 service stops them too.

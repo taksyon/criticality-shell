@@ -143,8 +143,8 @@ flicker of bad signal before they lock on.
 - **Windows of the apps**: one of each, it follows you between workspaces
   and keeps the size you gave it.
   ([manual](docs/manual.md#windows-of-the-apps))
-- **Launch control**, run up on the same rail: apps (most used, last used
-  or by name), sums, units and currencies, files, the web, and a `:`
+- **Launch control**, run up on the same rail: apps (most used, counting those started by
+  keys too, last used or by name), sums, units and currencies, files, the web, and a `:`
   command deck for the rest. ([manual](docs/manual.md#launcher))
 - **Calculator** and **chronometer**.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))

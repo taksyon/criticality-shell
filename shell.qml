@@ -58,6 +58,9 @@ ShellRoot {
         Toasts.armed;
         // the laptop's own power-mode key is followed from here
         PowerMode.armed;
+        // the launcher's counts see apps opened by keys from the start, not
+        // only once the launcher has been opened
+        Apps.counts;
         // the annunciator checks from here, and the safety record is settled
         Alarms.armed;
         Safety.days;

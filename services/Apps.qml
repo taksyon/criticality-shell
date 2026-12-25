@@ -10,8 +10,8 @@ import qs.config
 
 // The launcher's catalogue: installed applications (desktop entries), how
 // often each has been launched (kept in $XDG_STATE_HOME/criticality), and the
-// search over them. A launch from elsewhere (Hyprland's app keys) is told
-// here so it counts too.
+// search over them. A launch from elsewhere counts too: told here (Hyprland's
+// app keys), or seen as the first window of an app opening.
 //   crit-shell ipc call launcher launched <command or desktop id>
 Singleton {
     id: root
@@ -23,6 +23,12 @@ Singleton {
     property var counts: ({})
     // when each was last launched, ms, by desktop entry id
     property var last: ({})
+    // launches counted here whose window has not come up yet, ms by id: that
+    // window is the same launch, not another one
+    property var pending: ({})
+    // how long a counted launch waits for its window (a slow app's first
+    // start can take a while)
+    readonly property int pendingFor: 60000
 
     // the orders the list can stand in with nothing typed, as the
     // launcher's key steps round them (`brief`: its legend with no room)
@@ -208,6 +214,50 @@ Singleton {
     function credit(e: DesktopEntry): void {
         if (!e)
             return;
+        pending[e.id] = Date.now();
+        count(e);
+    }
+
+    // A window Hyprland opened (`openwindow>>ADDRESS,WORKSPACE,CLASS,TITLE`)
+    // that is an app's first, matched to its desktop entry by class, counts
+    // as a launch: that is how one started by a key of Hyprland's, a
+    // terminal or anything else is seen. Not when it is the window of a
+    // launch already counted (from the launcher or `launcher launched`),
+    // and not when the app already had a window: a second window or a
+    // dialog is not another start. The shell's own windows are no app's.
+    function windowOpened(data: string): void {
+        const parts = data.split(",");
+        if (parts.length < 3)
+            return;
+        const address = parts[0].replace(/^0x/, "");
+        const cls = parts[2];
+        if (!cls || cls === "org.quickshell")
+            return;
+        const found = DesktopEntries.heuristicLookup(cls);
+        const e = found ? entries.find(x => x.id === found.id) : null;
+        if (!e)
+            return;
+        const at = pending[e.id];
+        if (at !== undefined) {
+            delete pending[e.id];
+            if (Date.now() - at < pendingFor)
+                return;
+        }
+        const others = Hyprland.toplevels.values.some(t => String(t.address).replace(/^0x/, "") !== address && t.lastIpcObject?.class === cls);
+        if (!others)
+            count(e);
+    }
+
+    Connections {
+        target: Hyprland
+
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "openwindow")
+                root.windowOpened(event.data);
+        }
+    }
+
+    function count(e: DesktopEntry): void {
         const next = Object.assign({}, counts);
         next[e.id] = (next[e.id] ?? 0) + 1;
         counts = next;
