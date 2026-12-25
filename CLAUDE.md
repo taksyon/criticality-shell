@@ -86,9 +86,10 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
 - QML draws, C++ computes. Nothing ticks while unseen. The frame is one
   window that redraws whole: gate a `Behavior` on `visible`, and put what
   never stops in `Lift` or `AmbientWindow`.
-- Keep a QML file `qmlformat`-clean if it was clean before your change
-  (`qmlformat F | diff - F`; nothing checks this); a file that was not
-  clean is edited by hand and never reformatted whole.
+- QML files are `qmlformat`-clean: keep them so (`qmlformat F | diff - F`;
+  nothing checks this). A file that is not (one changed on a branch made
+  before the one-time format pass) is edited by hand, not reformatted
+  whole, until that branch is merged.
 - Plain English in comments and docs, British spelling in names
   (`Colours`), no em dashes. Comments say why.
 - Escape never closes or hides an app window.

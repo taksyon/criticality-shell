@@ -6,7 +6,8 @@ manager's keys do, and the keys back in the pane once it goes (or with
 the field a row opens). Escape takes a menu down and leaves the window
 up. In a narrow window the title gives way to the bar.
 With the terminal docked, the disks show in the room under the places,
-the one the folder shown is on read out first."""
+the one the folder shown is on read out first. The list's column heads
+sort it."""
 
 RIG = {"group": "files-header", "timeout": 120}
 
@@ -201,4 +202,26 @@ def check_disks_beside_the_docked_terminal(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("storage", "close")
+        rig.ipc("files", "close")
+
+
+def check_column_heads_sort_the_list(rig):
+    """The list's column heads sort it: a click on Size sorts by size,
+    largest first, and its label carries the arrow; a second click turns
+    it round; a click on Name goes back to names, A first."""
+    mark = rig.mark()
+    _open(rig)
+    try:
+        left = PANE + ".panes[0]"
+        state = "[%s.sortBy, %s.reversed]" % (left, left)
+        assert rig.probe(state) == ["name", False], rig.probe(state)
+        rig.click(*_at(rig, "text", "Size", top=left))
+        rig.wait_probe(state, ["size", True], 3)
+        assert rig.probe("root.find(%s, 'text', 'Size ▼') !== null" % left), "no arrow on the Size head"
+        rig.click(*_at(rig, "text", "Size ▼", top=left))
+        rig.wait_probe(state, ["size", False], 3)
+        rig.click(*_at(rig, "text", "Name", top=left))
+        rig.wait_probe(state, ["name", False], 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
         rig.ipc("files", "close")
