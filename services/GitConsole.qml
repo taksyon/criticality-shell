@@ -12,7 +12,10 @@ import Quickshell.Io
 // `--`, and the only calls it knows are the ones written below. Nothing
 // here pushes, fetches, pulls, resets hard, cleans or rebases. Git runs
 // only while the window is open: on opening, after its own actions and on
-// REFRESH, never on a timer.
+// REFRESH, never on a timer. Before any of that, and before each action,
+// services/GitTrust is asked: a repository that names programs of its own
+// (filters, hooks, submodules, ...) is HELD, nothing more is run in it,
+// and the pane shows what they are until TRUST is held.
 //   crit-shell ipc call gitconsole toggle | open [path] | close
 Singleton {
     id: root
@@ -55,7 +58,14 @@ Singleton {
     // what the last call said went wrong, and what the last one did
     property string error: ""
     property string notice: ""
-    readonly property bool busy: job !== null || jobs.length > 0
+    readonly property bool busy: job !== null || jobs.length > 0 || asking > 0
+    // GitTrust asks still out
+    property int asking: 0
+    // the repository is held: it names programs of its own (heldItems, the
+    // lines GitTrust listed) and has not been trusted with these
+    property bool held: false
+    property var heldItems: []
+    property string heldPrint: ""
     // how many status reads have come back (the rig waits on it)
     property int reads: 0
     // the window's pane while it is up (modules/gitconsole/GitConsolePane)
@@ -90,7 +100,8 @@ Singleton {
     property int gen: 0
 
     function git(args: var, done: var): void {
-        if (!root.open)
+        // (nothing at all runs in a held repository)
+        if (!root.open || root.held)
             return;
         jobs = jobs.concat([
             {
@@ -112,7 +123,10 @@ Singleton {
         runner.code = -1;
         // (settings that would have a repository's own config run a program
         // of its choosing on a read are turned off for every call)
-        runner.command = ["git", "-C", j.dir, "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "core.fsmonitor=false", "-c", "core.pager=cat"].concat(j.args);
+        // (and git is kept out of submodules, which run under their own
+        // config: GitTrust lists them, these keep a trusted outer
+        // repository's reads from walking into one)
+        runner.command = ["git", "-C", j.dir, "--no-optional-locks", "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "submodule.recurse=false", "-c", "diff.ignoreSubmodules=all"].concat(j.args);
         runner.running = true;
     }
     function finish(): void {
@@ -185,28 +199,85 @@ Singleton {
         gen++;
         jobs = [];
         forget();
+        held = false;
+        heldItems = [];
+        heldPrint = "";
         repo = p;
         error = "";
         notice = "";
-        git(["rev-parse", "--show-toplevel"], (code, out, err) => {
-            if (code !== 0) {
-                root.error = "NOT A REPOSITORY: " + p;
+        const g = gen;
+        asking++;
+        GitTrust.ask(p, r => {
+            asking--;
+            if (g !== root.gen || !root.open)
+                return;
+            if (r.error) {
+                root.error = r.error;
                 root.repo = "";
                 return;
             }
-            const top = out.trim();
+            const top = r.top;
             root.repo = top;
-            // (the call above ran in the folder typed: what follows runs at
-            // the top, under the same generation)
-            root.jobs = root.jobs.map(j => Object.assign(j, {
-                    dir: top
-                }));
             root.recent = [top].concat(root.recent.filter(r => r !== top)).slice(0, root.recentMax);
             store.save({
                 recent: root.recent
             });
-            root.refresh();
+            root.admit(r, () => root.readAll());
         });
+    }
+    // what GitTrust said: trusted, `then` runs; held, nothing does
+    function admit(r: var, then: var): void {
+        if (r.error) {
+            error = r.error;
+            return;
+        }
+        if (r.trusted) {
+            held = false;
+            heldItems = [];
+            heldPrint = "";
+            then();
+            return;
+        }
+        // (what was read before is let go: it is not shown again until
+        // the repository is trusted)
+        jobs = [];
+        forget();
+        held = true;
+        heldItems = r.items;
+        heldPrint = r.print;
+    }
+    // ask GitTrust again for this repository, then do `then` if it may run
+    function vetted(then: var): void {
+        if (!repo || !open)
+            return;
+        const g = gen, at = repo;
+        asking++;
+        GitTrust.ask(at, r => {
+            asking--;
+            if (g !== root.gen || root.repo !== at || !root.open)
+                return;
+            root.admit(r, then);
+        });
+    }
+    // the hold-to-confirm TRUST on the placard: exactly what was listed
+    function trustHeld(): void {
+        if (!held || !repo || !GitTrust.trust(repo, heldPrint))
+            return;
+        held = false;
+        heldItems = [];
+        heldPrint = "";
+        notice = "TRUSTED " + repo;
+        refresh();
+    }
+    // the placard's way back: the repository is let go of
+    function untrust(): void {
+        gen++;
+        jobs = [];
+        forget();
+        held = false;
+        heldItems = [];
+        heldPrint = "";
+        repo = "";
     }
     function forget(): void {
         files = [];
@@ -247,7 +318,10 @@ Singleton {
 
     // ---- reading ------------------------------------------------------------
     function refresh(): void {
-        if (!repo)
+        vetted(() => root.readAll());
+    }
+    function readAll(): void {
+        if (!repo || held)
             return;
         readStatus();
         readBranches();
@@ -258,7 +332,7 @@ Singleton {
             readCommit();
     }
     function readStatus(): void {
-        git(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"], (code, out, err) => {
+        git(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--ignore-submodules=all"], (code, out, err) => {
             if (code !== 0) {
                 root.error = root.said(err) || "STATUS COULD NOT BE READ";
                 root.reads++;
@@ -377,7 +451,7 @@ Singleton {
     }
     // the diff options for every diff it reads: no external diff program and
     // no text conversion (a repository's config could name one to run)
-    readonly property var diffFlags: ["--no-color", "--no-ext-diff", "--no-textconv"]
+    readonly property var diffFlags: ["--no-color", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"]
 
     function choose(path: string, area: string): void {
         chosenPath = path;
@@ -429,16 +503,20 @@ Singleton {
 
     // ---- actions ------------------------------------------------------------
     // each says what it did, or what git said was wrong, then reads again
+    // (GitTrust is asked first: a filter or hook put in since the last
+    // read holds the repository, and the action does not run)
     function act(args: var, did: string): void {
         error = "";
         notice = "";
-        git(args, (code, out, err) => {
-            if (code !== 0)
-                root.error = root.said(err) || root.said(out) || "GIT SAID NO";
-            else
-                root.notice = did;
+        vetted(() => {
+            root.git(args, (code, out, err) => {
+                if (code !== 0)
+                    root.error = root.said(err) || root.said(out) || "GIT SAID NO";
+                else
+                    root.notice = did;
+            });
+            root.readAll();
         });
-        refresh();
     }
     function stage(path: string): void {
         act(["add", "--", path], "STAGED " + path);

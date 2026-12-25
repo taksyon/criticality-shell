@@ -52,6 +52,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `FuelMap.qml`: The fuel map (modules/fuelmap): the workspaces zoomed out to a line of cards, as the bar's fuel cells are a line of them, to pick one from
 - `Generator.qml`: The turbine generator: what the machine draws, in watts, read as the plant's electrical output (1 W to the megawatt, so a laptop idles at 6 MWe and a ...
 - `GitConsole.qml`: Configuration control, the git console (modules/gitconsole): status, staging, commits, branches and history of one repository
+- `GitTrust.qml`: The trust gate for git: what the git console (services/GitConsole) and the channel check (services/ChannelCheck) ask before any git command that ...
 - `hardware-survey.py`: The penetrations survey: every port and adapter of this machine, read without root from sysfs (and lspci for the PCI names), printed once as JSON
 - `Hardware.qml`: The penetrations survey: what each port and adapter of this machine is and what it can do (modules/hardware)
 - `Hypr.qml`: Hyprland state and dispatchers
@@ -315,6 +316,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `GitConsolePane.qml`: CONFIGURATION CONTROL: one repository's changes, branches and history, as a plant keeps every change to its design under control (services/GitConsole)
 - `GitConsoleWindow.qml`: CONFIGURATION CONTROL, the git console, in a window of its own (GitConsolePane.qml is what it shows): one repository's changes, branches and history
+- `TrustPlacard.qml`: The hold placard over CONFIGURATION CONTROL while a repository is held (services/GitTrust): it names programs of its own, git would run them on a ...
 
 ### modules/grapher
 

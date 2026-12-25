@@ -336,9 +336,15 @@ Item {
             }
         }
 
+        // a held repository: what it would run, and TRUST, over the bays
+        TrustPlacard {
+            anchors.fill: body
+            visible: GitConsole.held
+        }
         Item {
             id: body
 
+            visible: !GitConsole.held
             x: Tokens.t(20)
             anchors.top: repoRow.bottom
             anchors.topMargin: Tokens.t(14)
