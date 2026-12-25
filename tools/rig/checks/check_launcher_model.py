@@ -39,9 +39,29 @@ RIG = {"group": "launcher-model", "timeout": 240}
 
 L = "root.panel('launcher', '')"
 LINE = "root.find(%s, 'objectName', 'launcherLine')" % L
+# root.find, passing over the rows the list has set aside for reuse
+# (pooled: index -1, left where they were drawn)
+FIND = """((top, key, value) => {
+    const walk = i => {
+        if (!i || i.visible === false || i.pooled === true)
+            return null;
+        if (i[key] === value)
+            return i;
+        const kids = Array.from(i.children || []);
+        if (i.contentItem && i.contentItem !== i && !kids.includes(i.contentItem))
+            kids.push(i.contentItem);
+        for (const k of kids) {
+            const found = walk(k);
+            if (found)
+                return found;
+        }
+        return null;
+    };
+    return walk(top);
+})"""
 # the result list (found by a row of it on a launcher from before the
 # model, which named no list)
-LIST = "(root.find(%s, 'objectName', 'launcherList') ?? root.find(%s, 'kind', 'app')?.parent?.parent)" % (L, L)
+LIST = "(root.find(%s, 'objectName', 'launcherList') ?? %s(%s, 'kind', 'app')?.parent?.parent)" % (L, FIND, L)
 MINE = "Apps.entries.filter(e => e.id.startsWith('rigmodel-') || e.id.startsWith('org.rigmodel.')).length"
 
 # Apps.query as it was in JavaScript (services/Apps.qml before the C++
@@ -231,7 +251,7 @@ def check_a_keystroke_keeps_the_rows_it_keeps(rig):
         assert rig.probe(shown)[-1] == ["web", "firefox", "SEARCH " + rig.probe("Finder.webName"), "WEB"], rig.probe(shown)
         rig.probe(LINE + ".text = '6*7'")
         assert rig.probe(shown)[0] == ["calc", "= 42", "6*7", "SUM"], rig.probe(shown)
-        assert rig.probe("root.find(%s, 'text', '= 42') !== null" % LIST) is True
+        assert rig.probe("%s(%s, 'text', '= 42') !== null" % (FIND, LIST)) is True
         rig.probe(LINE + ".text = 'rigdoc'")
         rig.probe("(Finder.filesFor = 'rigdoc', Finder.files = [{ kind: 'file', path: '/rig/docs/rigdoc.txt', name: 'rigdoc.txt', dir: '~/docs' }])")
         assert ["file", "rigdoc.txt", "~/docs", "FILE"] in rig.probe(shown), rig.probe(shown)
@@ -242,6 +262,29 @@ def check_a_keystroke_keeps_the_rows_it_keeps(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("(Finder.files = [], Finder.filesFor = '')")
+        _away(rig)
+
+
+def check_set_aside_rows_are_hidden(rig):
+    """Rows the list sets aside for reuse (index -1) are not on show: from
+    every entry listed down to two rows, the rows left drawn are the two."""
+    _ready(rig)
+    try:
+        _open(rig)
+        stale = rig.probe("""(() => {
+            const line = %s;
+            const list = %s;
+            line.text = '';
+            list.forceLayout();
+            const all = list.count;
+            line.text = 'gnu image';
+            list.forceLayout();
+            const rows = Array.from(list.contentItem.children).filter(r => r.shownTitle !== undefined && r.visible);
+            return [all, list.count, rows.filter(r => r.index < 0).length, rows.map(r => r.index)];
+        })()""" % (LINE, LIST))
+        assert stale[0] > 1000 and stale[1] == 2, stale
+        assert stale[2] == 0, stale
+    finally:
         _away(rig)
 
 

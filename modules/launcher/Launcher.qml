@@ -1725,9 +1725,15 @@ Item {
         readonly property string shownDetail: row.kind === "app" ? row.app?.genericName || row.app?.comment || "" : row.detail
         readonly property string badge: row.kind === "calc" ? "SUM" : row.kind === "convert" ? "CONVERT" : row.kind === "window" ? "WINDOW" : row.kind === "file" ? "FILE" : row.kind === "web" ? "WEB" : (row.app?.runInTerminal ?? false) ? "TERM" : ""
         readonly property string act: row.kind === "app" ? "EXEC ↵" : row.answer ? (row.copy ? "COPY ↵" : "") : row.kind === "window" ? "GO ↵" : row.kind === "file" ? "OPEN ↵" : "SEARCH ↵"
+        // set aside for reuse (index -1): the list leaves such a row where
+        // it was drawn and on show, so it hides itself until it is lent out
+        property bool pooled
 
+        visible: !row.pooled
         width: ListView.view.width
         height: root.rowHeight
+        ListView.onPooled: row.pooled = true
+        ListView.onReused: row.pooled = false
 
         Rectangle {
             anchors.fill: parent
