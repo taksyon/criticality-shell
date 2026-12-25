@@ -141,7 +141,7 @@ Item {
                     Txt {
                         x: Tokens.t(12)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - tag.width - Tokens.t(30)
+                        width: parent.width - tag.width - Tokens.t(38)
                         elide: Text.ElideRight
                         text: row.modelData
                         font.family: Tokens.font.mono
@@ -152,7 +152,8 @@ Item {
                         id: tag
 
                         anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(12)
+                        // (clear of the scroll bar, which lies over the rows)
+                        anchors.rightMargin: Tokens.t(20)
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.said
                         label: true
@@ -227,7 +228,11 @@ Item {
             accent: Colours.coolant
             hint: "OR A PATH: ~/Music/klaxon.ogg"
             none: "NO SOUND FILES FOUND · TYPE A PATH ABOVE"
-            onOpened: path => root.setFile(root.current, path)
+            openText: "USE"
+            onOpened: path => {
+                root.setFile(root.current, path);
+                clearPath();
+            }
             Component.onCompleted: reload()
         }
     }

@@ -29,6 +29,8 @@ Column {
     // the line's hint, and the list's when nothing is found
     property string hint
     property string none
+    // what the key beside the line says it does with the file
+    property string openText: "OPEN"
     // [{ path, name, dir, size, time }]
     property var files: []
     property int picked: 0
@@ -48,6 +50,12 @@ Column {
             opened(pathField.text);
         else if (files[picked])
             opened(files[picked].path);
+    }
+
+    // empty the line: where the list stays up after a file was taken, a
+    // path left in it would be what the key and Enter take next
+    function clearPath(): void {
+        pathField.text = "";
     }
 
     spacing: Tokens.s(10)
@@ -159,7 +167,7 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "media-list
             id: openKey
 
             enabled: pathField.text.trim().length > 0 || !!root.files[root.picked]
-            text: "OPEN"
+            text: root.openText
             onClicked: root.open()
         }
         Key {

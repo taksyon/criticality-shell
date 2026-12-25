@@ -138,9 +138,10 @@ Singleton {
         return true;
     }
 
-    // the user's own file of that name, if they keep any
+    // the user's own file of that name, if they keep any (sounds.own can
+    // be anything in a file written by hand, null too)
     function board(name: string): SoundBoard {
-        if (mapped.directory && Config.sounds.own[name] && mapped.has(name))
+        if (mapped.directory && Config.sounds.own?.[name] && mapped.has(name))
             return mapped;
         return own.directory && own.has(name) ? own : bundled;
     }
@@ -193,6 +194,7 @@ Singleton {
     readonly property string convertScript: `
 dir=$1
 shift
+[ $# -gt 0 ] || [ -d "$dir" ] || exit 0
 mkdir -p "$dir" || exit 1
 keep=" "
 while [ $# -ge 2 ]; do
@@ -265,7 +267,9 @@ done
             bundled.prime();
             if (own.directory)
                 own.prime();
-            if (mapped.directory)
+            // (only with a file mapped: a board primed opens a stream
+            // of its own and holds it awake)
+            if (root.mapping.length > 0 && mapped.directory)
                 mapped.prime();
         }
     }
@@ -440,7 +444,8 @@ done
         speed: root.speed
     }
 
-    // (its directory is set once the WAVs are made: converter)
+    // (its directory is set as the shell starts, when any file is mapped,
+    // and again each time the WAVs have been made: converter)
     SoundBoard {
         id: mapped
 
@@ -479,6 +484,10 @@ done
     Component.onCompleted: {
         claim();
         applyBell();
+        // the WAVs made last time stand until they have been looked over,
+        // so a file of the user's own for power-on is heard now
+        if (mapping.length > 0)
+            mapped.directory = mappedDir;
         makeOwn.restart();
         powerOn();
     }
