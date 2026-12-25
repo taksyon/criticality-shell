@@ -111,9 +111,9 @@ def check_a_picture_another_program_names_is_a_regular_file(rig):
 
 def check_shiftlog_ipc_keeps_no_words_past_a_length(rig):
     rig.wait_probe("ShiftLog.loaded", True, 15)
-    long = "x" * 20001
+    long = "x" * 12001
     before = rig.probe("[ShiftLog.orders.length, JSON.stringify(ShiftLog.log).length]")
-    assert rig.ipc("shiftlog", "add", long).strip() == "too long: 20001 characters, 20000 at most"
+    assert rig.ipc("shiftlog", "add", long).strip() == "too long: 12001 characters, 12000 at most"
     assert rig.ipc("shiftlog", "wo", long).strip().startswith("too long")
     assert rig.ipc("shiftlog", "wo", "fit the new seal").strip() == "work order hung"
     assert rig.ipc("shiftlog", "summary", "fit the new seal", long).strip().startswith("too long")

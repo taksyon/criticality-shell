@@ -689,8 +689,10 @@ Singleton {
     // What an IPC call says to words too long to keep, or "". Any program
     // of the user's can call in, what it says is kept in the log for good
     // and laid out whenever the log is on show: megabytes of it would
-    // hold the shell each time.
-    readonly property int most: 20000
+    // hold the shell each time. (12,000, not more: Quickshell's IPC now and
+    // then leaves an argument much over 16,000 characters with no answer,
+    // and what is allowed should always get one.)
+    readonly property int most: 12000
     function overlong(text: string): string {
         const n = String(text ?? "").length;
         return n > most ? "too long: " + n + " characters, " + most + " at most" : "";
@@ -860,7 +862,7 @@ Singleton {
             root.leaf = "notes";
             root.show(root.todayKey());
         }
-        // a note on today's page, stamped now (20,000 characters at most,
+        // a note on today's page, stamped now (12,000 characters at most,
         // as for every text these calls take)
         function add(text: string): string {
             const no = root.refused() || root.overlong(text);
