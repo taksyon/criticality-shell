@@ -259,6 +259,12 @@ def check_unit_list_is_bounded(rig):
         # a few units: every one listed, the old ones gone once trimmed out
         _burst(rig, 0, cap, "'only-' + (i % 3)")
         assert rig.probe("Journal.lines.units") == ["only-0", "only-1", "only-2"], rig.probe("Journal.lines.units")
+        # cleared while a unit is shown: that unit, still the filter, stays listed
+        rig.probe("Journal.lines.unit = 'only-1'")
+        rig.probe("Journal.lines.clear()")
+        assert rig.probe("Journal.lines.units") == ["only-1"], rig.probe("Journal.lines.units")
+        rig.probe("Journal.lines.unit = ''")
+        rig.wait_probe("Journal.lines.units.length", 0)
     finally:
         rig.ipc("journal", "close")
     rig.wait_probe("Journal.open", False)

@@ -337,7 +337,9 @@ void JournalModel::clear()
     m_cursor.clear();
     m_unitLines.clear();
     m_unitList.clear();
-    m_unitsStale = false;
+    // (made again on the next ask: the unit shown, which clear() keeps, is
+    // still listed)
+    m_unitsStale = true;
     m_unitsSoon.stop();
     Q_EMIT unitsChanged();
     Q_EMIT countChanged();
