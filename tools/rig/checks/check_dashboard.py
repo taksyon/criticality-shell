@@ -552,3 +552,19 @@ def check_popout_core_turns_in_its_own_window(rig):
     # gone with the drawer, or held still in it: no FrameAnimation runs
     rig.wait_for(lambda: (lambda c: c is None or _nothing_runs(c))(rig.probe(POPCORE)), 5, what="the popout's core stopped")
 
+
+def check_performance_rows_kept_between_samples(rig):
+    """The performance page's storage rows are the same items from one
+    telemetry sample to the next (a new array as their model had every row
+    built again every 2 s): a row marked stays marked over a few samples."""
+    find = "root.find(null, 'objectName', '%s')"
+    rig.ipc("dashboard", "open", "performance")
+    try:
+        rig.wait_plate("dashboard", True, 5)
+        rig.wait_probe(find % "diskRow" + " !== null", True, 10)
+        rig.probe("(function(){ %s.objectName = 'diskRowSeen'; return true; })()" % (find % "diskRow"))
+        time.sleep(5)
+        assert rig.probe(find % "diskRowSeen" + " !== null"), "the storage rows were built again"
+    finally:
+        rig.ipc("dashboard", "close")
+        rig.wait_plate("dashboard", False, 5)

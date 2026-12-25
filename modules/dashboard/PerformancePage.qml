@@ -652,14 +652,20 @@ Item {
                     value: tele.disks.length + (tele.disks.length === 1 ? " VOLUME" : " VOLUMES")
                     valueColour: root.diskColour
 
+                    // By count, each row reading its volume by index: a new
+                    // array at every sample would have every row built again
+                    // every 2 s.
                     Repeater {
-                        model: tele.disks.slice(0, 4)
+                        model: Math.min(4, tele.disks.length)
 
                         Column {
                             id: disk
 
-                            required property var modelData
-                            readonly property real share: modelData.size > 0 ? modelData.used / modelData.size : 0
+                            // (the rig finds the rows by it)
+                            objectName: "diskRow"
+                            required property int index
+                            readonly property var volume: tele.disks[index] ?? ({})
+                            readonly property real share: volume.size > 0 ? volume.used / volume.size : 0
 
                             width: parent.width
                             spacing: Tokens.s(3)
@@ -672,7 +678,7 @@ Item {
                                     // (gives way to the figures beside it)
                                     width: Math.min(Tokens.s(150), parent.width - diskUse.implicitWidth - Tokens.s(8))
                                     elide: Text.ElideMiddle
-                                    text: disk.modelData.mount
+                                    text: disk.volume.mount
                                     color: Colours.text
                                     font.pixelSize: Tokens.font.small
                                 }
@@ -680,7 +686,7 @@ Item {
                                     id: diskUse
 
                                     anchors.right: parent.right
-                                    text: root.bytes(disk.modelData.used) + " / " + root.bytes(disk.modelData.size)
+                                    text: root.bytes(disk.volume.used) + " / " + root.bytes(disk.volume.size)
                                     label: true
                                     font.pixelSize: Tokens.font.tiny
                                     font.letterSpacing: 0.5
@@ -783,16 +789,17 @@ Item {
                     valueColour: Colours.label
                     titleColour: root.gpuColour
 
+                    // by count, as the disks are: the bays are sorted into a
+                    // new array at every sample
                     Repeater {
-                        model: root.gpuBays
+                        model: root.gpuBays.length
 
                         Column {
                             id: gpuRow
 
-                            required property var modelData
                             required property int index
                             // null: nothing in this bay
-                            readonly property var unit: modelData
+                            readonly property var unit: root.gpuBays[index] ?? null
                             readonly property string bay: ["PRIMARY", "SECONDARY"][index] ?? "AUX " + (index + 1)
                             readonly property bool on: unit?.state === "active"
                             readonly property bool hasVram: (unit?.vramTotal ?? 0) > 0
