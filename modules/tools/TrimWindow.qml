@@ -26,7 +26,7 @@ AppWindow {
     readonly property string fileName: file.slice(file.lastIndexOf("/") + 1)
 
     title: "Trim video"
-    minimumSize: Qt.size(Tokens.t(760), Tokens.t(560))
+    minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     // the panel's body: the window less its margins, header and padding
     readonly property real bodyHeight: height - Tokens.s(10) * 2 - Tokens.s(34) - Tokens.s(14) * 2

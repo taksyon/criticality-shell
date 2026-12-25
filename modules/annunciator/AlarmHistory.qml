@@ -28,7 +28,7 @@ AppWindow {
     id: win
 
     app: "alarms"
-    minimumSize: Qt.size(Tokens.t(760), Tokens.t(460))
+    minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     // 0 the alarms, 1 the journal, 2 the shell's log
     property int book: 0
@@ -470,6 +470,8 @@ AppWindow {
             height: Tokens.t(28)
 
             Row {
+                id: filterKeys
+
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Tokens.t(12)
 
@@ -625,7 +627,9 @@ AppWindow {
                 SetField {
                     id: search
 
-                    width: Tokens.t(220)
+                    // (narrower where the keys need the room: at the
+                    // window's least width it lay over CLEAR RECORD)
+                    width: Math.max(Tokens.t(120), Math.min(Tokens.t(220), filters.width - filterKeys.width - Tokens.t(40)))
                     scratch: true
                     hint: "filter  (Ctrl+F)"
                     onTextChanged: win.query = text

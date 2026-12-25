@@ -110,6 +110,9 @@ Item {
             Column {
                 x: Tokens.t(14)
                 anchors.verticalCenter: parent.verticalCenter
+                // (short of the keys: at the least width the line ran
+                // under them)
+                width: parent.width - x - headerKeys.width - Tokens.t(12)
                 spacing: Tokens.t(3)
 
                 Txt {
@@ -121,12 +124,16 @@ Item {
                 }
                 Txt {
                     text: [Updates.generation ? "GENERATION " + Updates.generation : "", Updates.version ? "NIXOS " + Updates.version : "", !Updates.checked ? "CHECKING…" : Updates.pending ? "REBUILD PENDING" : Updates.reboot ? "RESTART PENDING" : "UP TO DATE", NixStore.generations.length + " GENERATIONS ON FILE"].filter(s => !!s).join("  ·  ")
+                    width: parent.width
+                    elide: Text.ElideRight
                     label: true
                     color: Updates.pending || Updates.reboot ? Colours.hazard : Colours.coolant
                     font.pixelSize: Tokens.font.tiny
                 }
             }
             Row {
+                id: headerKeys
+
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Tokens.t(8)
@@ -496,64 +503,83 @@ Item {
                 title: "WASTE DISPOSAL"
                 tone: Colours.hazard
 
-                Column {
+                // (it scrolls: in a short window its keys would hang
+                // out of the box)
+                Flickable {
+                    id: wasteView
+
+                    objectName: "wasteView"
                     width: wasteBox.availableWidth
-                    spacing: Tokens.t(8)
+                    height: wasteBox.availableHeight
+                    clip: true
+                    contentHeight: wasteColumn.height
+                    boundsBehavior: Flickable.StopAtBounds
 
-                    Txt {
-                        width: parent.width
-                        text: "STORE  " + NixStore.paths.toLocaleString() + " PATHS"
-                        label: true
-                        color: Colours.label
-                        font.pixelSize: Tokens.font.tiny
+                    Coast {
+                        target: wasteView
                     }
-                    RodBar {
-                        width: parent.width
-                        height: Tokens.t(8)
-                        cells: 30
-                        value: NixStore.fsSize > 0 ? NixStore.fsUsed / NixStore.fsSize : 0
-                        colour: Colours.coolant
-                        overFrom: 0.85
-                    }
-                    Txt {
-                        width: parent.width
-                        text: NixStore.size(NixStore.fsUsed) + " USED  ·  " + NixStore.size(NixStore.fsFree) + " FREE"
-                        wrapMode: Text.Wrap
-                        color: Colours.text
-                        font.pixelSize: Tokens.font.small
-                    }
-                    Txt {
-                        width: parent.width
-                        text: NixStore.surveying ? "SURVEYING THE STORE… (A MINUTE OR TWO)" : NixStore.deadPaths < 0 ? "NOT SURVEYED" : NixStore.deadPaths.toLocaleString() + " DEAD PATHS  ·  " + NixStore.size(NixStore.deadBytes) + " TO FREE"
-                        wrapMode: Text.Wrap
-                        label: true
-                        color: NixStore.surveying ? Colours.coolant : NixStore.deadBytes > 0 ? Colours.hazard : Colours.engraving
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: Tokens.t(6)
 
-                        SetButton {
-                            text: "SURVEY"
-                            glyph: "search"
-                            enabled: !NixStore.surveying
-                            tip: "What garbage collection would free (walks every root: slow)"
-                            onClicked: NixStore.survey()
+                    Column {
+                        id: wasteColumn
+
+                        width: wasteView.width
+                        spacing: Tokens.t(8)
+
+                        Txt {
+                            width: parent.width
+                            text: "STORE  " + NixStore.paths.toLocaleString() + " PATHS"
+                            label: true
+                            color: Colours.label
+                            font.pixelSize: Tokens.font.tiny
                         }
-                        SetButton {
-                            text: "COLLECT"
-                            glyph: "delete_sweep"
-                            tone: Colours.hazard
-                            tip: "Delete what nothing holds (updates.collect)"
-                            onClicked: NixStore.collect()
+                        RodBar {
+                            width: parent.width
+                            height: Tokens.t(8)
+                            cells: 30
+                            value: NixStore.fsSize > 0 ? NixStore.fsUsed / NixStore.fsSize : 0
+                            colour: Colours.coolant
+                            overFrom: 0.85
                         }
-                        SetButton {
-                            text: "PURGE > " + Config.updates.keepDays + "D"
-                            glyph: "local_fire_department"
-                            tone: Colours.accent
-                            tip: "Delete the generations older than " + Config.updates.keepDays + " days, then the garbage (updates.purge)"
-                            onClicked: NixStore.purge()
+                        Txt {
+                            width: parent.width
+                            text: NixStore.size(NixStore.fsUsed) + " USED  ·  " + NixStore.size(NixStore.fsFree) + " FREE"
+                            wrapMode: Text.Wrap
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.small
+                        }
+                        Txt {
+                            width: parent.width
+                            text: NixStore.surveying ? "SURVEYING THE STORE… (A MINUTE OR TWO)" : NixStore.deadPaths < 0 ? "NOT SURVEYED" : NixStore.deadPaths.toLocaleString() + " DEAD PATHS  ·  " + NixStore.size(NixStore.deadBytes) + " TO FREE"
+                            wrapMode: Text.Wrap
+                            label: true
+                            color: NixStore.surveying ? Colours.coolant : NixStore.deadBytes > 0 ? Colours.hazard : Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Flow {
+                            width: parent.width
+                            spacing: Tokens.t(6)
+
+                            SetButton {
+                                text: "SURVEY"
+                                glyph: "search"
+                                enabled: !NixStore.surveying
+                                tip: "What garbage collection would free (walks every root: slow)"
+                                onClicked: NixStore.survey()
+                            }
+                            SetButton {
+                                text: "COLLECT"
+                                glyph: "delete_sweep"
+                                tone: Colours.hazard
+                                tip: "Delete what nothing holds (updates.collect)"
+                                onClicked: NixStore.collect()
+                            }
+                            SetButton {
+                                text: "PURGE > " + Config.updates.keepDays + "D"
+                                glyph: "local_fire_department"
+                                tone: Colours.accent
+                                tip: "Delete the generations older than " + Config.updates.keepDays + " days, then the garbage (updates.purge)"
+                                onClicked: NixStore.purge()
+                            }
                         }
                     }
                 }

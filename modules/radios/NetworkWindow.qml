@@ -10,7 +10,7 @@ AppWindow {
     id: win
 
     app: "network"
-    minimumSize: Qt.size(Tokens.t(760), Tokens.t(480))
+    minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     NetworkPane {
         anchors.fill: parent

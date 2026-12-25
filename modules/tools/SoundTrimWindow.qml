@@ -23,7 +23,7 @@ AppWindow {
     readonly property string fileName: file.slice(file.lastIndexOf("/") + 1)
 
     title: "Trim sound"
-    minimumSize: Qt.size(Tokens.t(720), Tokens.t(440))
+    minimumSize: Qt.size(Tokens.t(720), Tokens.t(380))
 
     // the panel's body: the window less its margins, header and padding
     // (its width set from the window's, not the panel's, which is measured

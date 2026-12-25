@@ -143,7 +143,8 @@ flicker of bad signal before they lock on.
 - **Apparatus rack** (Super+A): every app in the shell, searchable, as a
   list or a grid. ([manual](docs/manual.md#apparatus-rack))
 - **Windows of the apps**: one of each, it follows you between workspaces
-  and keeps the size you gave it.
+  and keeps the size you gave it; each goes down to a quarter of the
+  screen at large text, scrolling what does not fit.
   ([manual](docs/manual.md#windows-of-the-apps))
 - **Launch control**, run up on the same rail: apps (most used, counting those started by
   keys too, last used or by name), sums, units and currencies, files, the web, and a `:`

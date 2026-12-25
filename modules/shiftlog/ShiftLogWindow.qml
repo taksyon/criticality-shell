@@ -19,11 +19,11 @@ AppWindow {
 
     firstWidth: board.width
     firstHeight: board.height
-    // The least size is a clipboard's shape too, so a board held up to
-    // it keeps its shape (on a 768 high screen at text scale 1.2).
-    // Standing up, the pane puts the log over the orders, each the
-    // whole width.
-    minimumSize: Qt.size(Tokens.t(432), Tokens.t(600))
+    // The least size is as narrow as a clipboard but short: the page
+    // scrolls, so a window tiled into a quarter of the screen at text
+    // scale 1.2 still takes it. Standing up, the pane puts the log over
+    // the orders, each the whole width.
+    minimumSize: Qt.size(Tokens.t(432), Tokens.t(380))
 
     ShiftLogPane {
         anchors.fill: parent

@@ -297,22 +297,115 @@ def check_every_app_window_opens_and_closes(rig):
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
-# Windows whose content scrolls or flexes down to a short window: their
-# least height is held low, so at text scale 1.2 they still fit a short
-# screen or a half tile. Measured: each draws whole at Tokens.t(380).
-SHORT_WINDOWS = ["modules/units/UnitsWindow.qml", "modules/displays/DisplaysWindow.qml",
-                 "modules/storage/StorageWindow.qml", "modules/netmon/NetMonWindow.qml"]
+# Every app window's least height, at text scale 1.2 on the user's
+# screen (1800 x 1125 at a scale of 1.6, where Tokens.ui is 1.1), is under
+# a quarter tile's 520: what is taller than that scrolls or flexes in the
+# window, and the window never demands the height of its content.
+# Measured in a rig by hand, each draws whole at its least height.
+LEAST_HEIGHT = {"t": 380, "s": 460}
+# windows made by shell.qml or a module whose least size is not written as
+# one Qt.size(Tokens.x(w), Tokens.x(h)): none today
+LEAST_FREE = set()
+
+
+def _least_sizes():
+    """{file: (unit, width, height)} for every `minimumSize: Qt.size(...)`
+    of a window under modules/."""
+    found = {}
+    for top, _dirs, files in os.walk(os.path.join(REPO, "modules")):
+        for name in files:
+            if not name.endswith(".qml"):
+                continue
+            path = os.path.join(top, name)
+            with open(path) as f:
+                text = f.read()
+            m = re.search(r"^    minimumSize: Qt\.size\(.*$", text, re.M)
+            if not m:
+                continue
+            rel = os.path.relpath(path, REPO)
+            got = re.fullmatch(r"    minimumSize: Qt\.size\(Tokens\.([st])\((\d+)\), Tokens\.\1\((\d+)\)\)", m.group(0))
+            found[rel] = (got.group(1), int(got.group(2)), int(got.group(3))) if got else None
+    return found
 
 
 @static
 def check_short_windows_stay_short():
-    """These windows' least height is at most Tokens.t(380): their lists
-    scroll, so they never demand the height of their content."""
-    for rel in SHORT_WINDOWS:
-        with open(os.path.join(REPO, rel)) as f:
-            m = re.search(r"minimumSize: Qt\.size\(Tokens\.t\((\d+)\), Tokens\.t\((\d+)\)\)", f.read())
-        assert m, rel
-        assert int(m.group(2)) <= 380, (rel, m.group(2))
+    """Every window's least height is at most Tokens.t(380), or
+    Tokens.s(460) in a window sized by the UI scale: their lists scroll,
+    so they never demand the height of their content, and they fit a
+    quarter of the screen at text scale 1.2."""
+    sizes = _least_sizes()
+    assert len(sizes) >= 20, sorted(sizes)
+    for rel, got in sorted(sizes.items()):
+        if rel in LEAST_FREE:
+            continue
+        assert got, "%s: its least size is not Qt.size(Tokens.x(w), Tokens.x(h))" % rel
+        unit, _w, h = got
+        assert h <= LEAST_HEIGHT[unit], "%s: least height Tokens.%s(%d), more than %d" % (rel, unit, h, LEAST_HEIGHT[unit])
+
+
+# panes made at their window's least size, in a window of their own (a
+# positioner lays out only in a window that draws), held at that size
+SHORT_PANE = ("import QtQuick\nimport Quickshell\nimport qs.config\nimport qs.modules.%s\n"
+              "FloatingWindow { objectName: '%s'; title: 'rig %s'; visible: true; color: 'black';"
+              " minimumSize: Qt.size(Tokens.t(%d), Tokens.t(380)); maximumSize: minimumSize;"
+              " implicitWidth: Tokens.t(%d); implicitHeight: Tokens.t(380); %s { objectName: '%sPane'; anchors.fill: parent } }")
+
+
+def _made(rig, name, module, width, pane):
+    rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(SHORT_PANE % (module, name, name, width, width, pane, name)))
+    return "root.find(root.made.find(o => o.objectName === '%s').contentItem, 'objectName', '%sPane')" % (name, name)
+
+
+def _unmake(rig, name):
+    rig.probe("(() => { const o = root.made.find(m => m.objectName === '%s'); root.made = root.made.filter(m => m !== o);"
+              " if (o) o.destroy(); return true; })()" % name)
+
+
+def check_short_panes_scroll(rig):
+    """At their window's least height the penetrations window's list of
+    buses and the plant room's waste disposal box end inside the pane and
+    scroll what does not fit (the buses ran past the foot, SURVEY and
+    COLLECT hung out of their box), and the network window's keys at its
+    least width, text scale 1.2, lie clear of its title."""
+    hw = _made(rig, "shortHardware", "hardware", 860, "HardwarePane")
+    try:
+        buses = "root.find(%s, 'objectName', 'busList')" % hw
+        # (as many buses as a laptop has, without the survey, which runs
+        # only for the window)
+        rig.probe("(() => { Hardware.groups = %s; return true; })()" % json.dumps(
+            [{"key": "bus%d" % i, "title": "BUS %d" % i, "cards": []} for i in range(10)]))
+        rig.wait_for(lambda: rig.probe("%s.contentHeight > Tokens.t(300)" % buses) is True, 5, what="the buses listed")
+        got = rig.probe("(b => [b.mapToItem(%s, 0, b.height).y, %s.height, b.contentHeight, b.height])(%s)" % (hw, hw, buses))
+        assert got[0] <= got[1], "the buses run past the pane's foot: %r" % got
+        assert got[2] > got[3], "ten buses fit a short pane: nothing tried %r" % got
+        # (one window at a time: one under another draws nothing, and its
+        # columns are not laid out)
+        _unmake(rig, "shortHardware")
+        plant = _made(rig, "shortPlant", "plantroom", 900, "PlantPane")
+        waste = "root.find(%s, 'objectName', 'wasteView')" % plant
+        rig.wait_for(lambda: rig.probe("%s.contentHeight > 0" % waste) is True, 5, what="the waste box laid out")
+        got = rig.probe("(v => [v.mapToItem(%s, 0, v.height).y, %s.height])(%s)" % (plant, plant, waste))
+        assert got[0] <= got[1], "the waste box runs past the pane's foot: %r" % got
+        _unmake(rig, "shortPlant")
+        rig.write_config({"appearance": {"fontScale": 1.2}})
+        rig.wait_probe("Tokens.font.scale", 1.2, 15)
+        net = _made(rig, "shortNetwork", "radios", 760, "NetworkPane")
+        keys = "root.find(%s, 'objectName', 'networkKeys')" % net
+        titles = "root.find(%s, 'objectName', 'networkTitles')" % net
+        rig.wait_for(lambda: rig.probe("%s.width > 0" % keys) is True, 5, what="the network keys laid out")
+        got = rig.probe("((k, t, p) => { const a = k.mapToItem(p, 0, 0), b = t.mapToItem(p, 0, 0);"
+                        " return [a.x, a.y, k.width, k.height, b.x, b.y, t.width, t.height]; })(%s, %s, %s)" % (keys, titles, net))
+        kx, ky, kw, kh, tx, ty, tw, th = got
+        clear = kx >= tx + tw or ky >= ty + th
+        assert clear, "the network keys lie over the title: keys %r, title %r" % (got[:4], got[4:])
+        assert kx >= 0 and kx + kw <= rig.probe("%s.width" % net) + 1, "the network keys run off the pane: %r" % got
+    finally:
+        for name in ("shortHardware", "shortPlant", "shortNetwork"):
+            _unmake(rig, name)
+        rig.probe("(() => { Hardware.groups = []; return true; })()")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
 
 
 # the units' pane, made at the least size of its window (UnitsWindow.qml)

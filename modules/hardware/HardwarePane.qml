@@ -110,81 +110,99 @@ Item {
         }
 
         // ---- the buses ---------------------------------------------------
-        Column {
-            id: buses
+        // (a list of its own that scrolls: in a short window the buses
+        // run past the foot, and the window keeps no height for them)
+        Flickable {
+            id: busList
 
+            objectName: "busList"
             x: Tokens.t(20)
             anchors.top: header.bottom
             anchors.topMargin: Tokens.t(16)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Tokens.t(14)
             width: Tokens.t(200)
-            spacing: Tokens.t(5)
+            clip: true
+            contentHeight: buses.height
+            boundsBehavior: Flickable.StopAtBounds
 
-            Txt {
-                text: "BUSES"
-                label: true
-                color: Colours.label
-                font.pixelSize: Tokens.font.tiny
+            Coast {
+                target: busList
             }
-            Repeater {
-                model: Hardware.groups
 
-                Item {
-                    id: bus
+            Column {
+                id: buses
 
-                    required property var modelData
-                    // (by key: the model hands each delegate a copy of
-                    // its group, never the object pane.group is)
-                    readonly property bool chosen: pane.group !== null && pane.group.key === modelData.key
-                    readonly property int live: modelData.cards.filter(c => c.state === "live").length
-                    readonly property bool wants: modelData.cards.some(c => c.state === "warn")
+                width: busList.width
+                spacing: Tokens.t(5)
 
-                    width: buses.width
-                    height: Tokens.t(34)
+                Txt {
+                    text: "BUSES"
+                    label: true
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Repeater {
+                    model: Hardware.groups
 
-                    CutBox {
-                        anchors.fill: parent
-                        tr: Tokens.t(8)
-                        color: bus.chosen ? Colours.plate : "transparent"
-                        borderColor: bus.chosen ? Colours.ion : busMouse.containsMouse ? Colours.label : Colours.plate
-                    }
-                    // its lamp: amber when a card wants a look
-                    Rectangle {
-                        x: Tokens.t(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Tokens.t(8)
-                        height: width
-                        radius: width / 2
-                        color: bus.wants ? Colours.hazard : bus.live > 0 ? Colours.coolant : Colours.base
-                        border.width: 1
-                        border.color: Colours.edgeStrong
-                    }
-                    Txt {
-                        x: Tokens.t(26)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: bus.modelData.title
-                        color: bus.chosen ? Colours.ion : Colours.bright
-                        font.pixelSize: Tokens.font.small
-                        font.letterSpacing: Tokens.font.trackingWide
-                    }
-                    Txt {
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: bus.live + "/" + bus.modelData.cards.length
-                        label: true
-                        color: Colours.label
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    MouseArea {
-                        id: busMouse
+                    Item {
+                        id: bus
 
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            Sounds.play("tab");
-                            pane.picked = bus.modelData.key;
-                            cards.contentY = 0;
+                        required property var modelData
+                        // (by key: the model hands each delegate a copy of
+                        // its group, never the object pane.group is)
+                        readonly property bool chosen: pane.group !== null && pane.group.key === modelData.key
+                        readonly property int live: modelData.cards.filter(c => c.state === "live").length
+                        readonly property bool wants: modelData.cards.some(c => c.state === "warn")
+
+                        width: buses.width
+                        height: Tokens.t(34)
+
+                        CutBox {
+                            anchors.fill: parent
+                            tr: Tokens.t(8)
+                            color: bus.chosen ? Colours.plate : "transparent"
+                            borderColor: bus.chosen ? Colours.ion : busMouse.containsMouse ? Colours.label : Colours.plate
+                        }
+                        // its lamp: amber when a card wants a look
+                        Rectangle {
+                            x: Tokens.t(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Tokens.t(8)
+                            height: width
+                            radius: width / 2
+                            color: bus.wants ? Colours.hazard : bus.live > 0 ? Colours.coolant : Colours.base
+                            border.width: 1
+                            border.color: Colours.edgeStrong
+                        }
+                        Txt {
+                            x: Tokens.t(26)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: bus.modelData.title
+                            color: bus.chosen ? Colours.ion : Colours.bright
+                            font.pixelSize: Tokens.font.small
+                            font.letterSpacing: Tokens.font.trackingWide
+                        }
+                        Txt {
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.t(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: bus.live + "/" + bus.modelData.cards.length
+                            label: true
+                            color: Colours.label
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        MouseArea {
+                            id: busMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Sounds.play("tab");
+                                pane.picked = bus.modelData.key;
+                                cards.contentY = 0;
+                            }
                         }
                     }
                 }
@@ -198,7 +216,7 @@ Item {
             readonly property int columns: Math.max(1, Math.floor((width + Tokens.t(12)) / Tokens.t(380)))
             readonly property real cardWidth: (width - Tokens.t(12) * (columns - 1)) / columns
 
-            anchors.left: buses.right
+            anchors.left: busList.right
             anchors.leftMargin: Tokens.t(20)
             anchors.right: parent.right
             anchors.rightMargin: Tokens.t(20)

@@ -161,16 +161,23 @@ Item {
             x: Tokens.t(20)
             y: Tokens.t(16)
             width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            // Too narrow for the keys beside the title (the window at its
+            // least width, at text scale 1.2), they go under it and wrap.
+            readonly property bool stacked: titles.x + titles.implicitWidth + Tokens.t(20) + headerKeys.natural > width
+
+            height: stacked ? titles.height + Tokens.t(10) + headerKeys.height : Tokens.t(44)
 
             Rectangle {
                 width: Tokens.t(4)
-                height: parent.height
+                height: header.stacked ? titles.height : parent.height
                 color: Network.connected ? Colours.coolant : Colours.accent
             }
             Column {
+                id: titles
+
+                objectName: "networkTitles"
                 x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
+                y: header.stacked ? 0 : Math.round((parent.height - height) / 2)
                 spacing: Tokens.t(3)
 
                 Txt {
@@ -187,20 +194,35 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
             }
-            Row {
+            Flow {
+                id: headerKeys
+
+                objectName: "networkKeys"
+                // its width in one line
+                readonly property real natural: {
+                    let w = 0, n = 0;
+                    for (const c of children)
+                        if (c.visible) {
+                            w += c.width;
+                            n++;
+                        }
+                    return w + Math.max(0, n - 1) * spacing;
+                }
+
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                y: header.stacked ? titles.height + Tokens.t(10) : Math.round((parent.height - height) / 2)
+                width: header.stacked ? parent.width : natural
                 spacing: Tokens.t(14)
 
                 SetSwitch {
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: importKey.implicitHeight
                     text: "NETWORKING"
                     checked: nm.networking
                     tone: Colours.coolant
                     onToggled: nm.run(["networking", checked ? "on" : "off"], "Networking")
                 }
                 SetSwitch {
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: importKey.implicitHeight
                     text: "WI-FI"
                     checked: Network.wifiEnabled
                     tone: Colours.coolant
@@ -209,7 +231,7 @@ Item {
                 // the VPN: which profile (with more than one), and its lever
                 SetCombo {
                     visible: Network.vpns.length > 1
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: importKey.implicitHeight
                     width: Tokens.t(200)
                     options: Network.vpns.map(v => ({
                                 v: v.uuid,
@@ -219,7 +241,7 @@ Item {
                     onPicked: v => Network.vpnUp ? Network.setVpn(true, v) : Network.vpnPick(v)
                 }
                 SetSwitch {
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: importKey.implicitHeight
                     text: Network.vpnError !== "" ? "NO VPN" : Network.vpnDropped ? "VPN DROPPED" : "VPN"
                     checked: Network.vpnUp || Network.vpnError !== ""
                     enabled: !Network.vpnBusy
@@ -227,7 +249,8 @@ Item {
                     onToggled: Network.setVpn(checked, "")
                 }
                 SetButton {
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: importKey
+
                     text: "IMPORT VPN"
                     glyph: "upload_file"
                     tip: "Add a VPN from a WireGuard .conf or OpenVPN .ovpn file"
@@ -238,7 +261,7 @@ Item {
                     }
                 }
                 SetButton {
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: importKey.implicitHeight
                     text: "HIDDEN NETWORK"
                     glyph: "wifi_find"
                     tip: "Join a network that doesn't broadcast its name"
@@ -250,7 +273,7 @@ Item {
                 }
                 SetButton {
                     visible: win.editorAvailable
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: importKey.implicitHeight
                     text: "EDITOR"
                     glyph: "open_in_new"
                     tip: "NetworkManager's own editor: VPNs, 802.1X and the rest"

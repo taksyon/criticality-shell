@@ -1158,8 +1158,8 @@ TINY = (1, 1)
 
 
 def _least(rig):
-    """The window's least size, at the text scale: a clipboard's shape."""
-    return tuple(rig.probe("[Tokens.t(432), Tokens.t(600)]"))
+    """The window's least size, at the text scale."""
+    return tuple(rig.probe("[Tokens.t(432), Tokens.t(380)]"))
 
 
 def _keep(rig, name):
@@ -1394,8 +1394,7 @@ def _clipboard(rig):
     CLIPBOARD_HEIGHT of what the bar and the frame leave of the screen's
     height (sway's workspace, which is the screen less their zones), the
     width in a clipboard's shape, the two held to that room in it. No
-    lower than the window's least size, which is a clipboard's shape too
-    (on a 768 high screen at text scale 1.2)."""
+    lower than the window's least size."""
     room = rig.usable_area()[2:]
     h = max(int(room[1] * CLIPBOARD_HEIGHT + 0.5), _least(rig)[1])
     w = h * CLIPBOARD
@@ -1564,9 +1563,11 @@ def check_window_first_size_fits_a_short_screen(short):
 
 @on_rig(size=(1366, 768), **FLOAT)
 def check_window_first_size_fits_a_768_screen(low):
-    """On a 1366 x 768 screen, a clipboard's shape at text scale 1 and at
-    1.2 too, where most of the height left is under the window's least
-    height: it is that height, and still a clipboard's shape."""
+    """On a 1366 x 768 screen, a clipboard's shape at text scale 1. At
+    1.2 a clipboard most of the height left would be narrower than the
+    window's least width: it is that width, the board's height, and on
+    the screen (the least height is short, so nothing raises it past
+    the room)."""
     try:
         _fresh(low)
         low.probe("Windows.forget('')")
@@ -1575,9 +1576,13 @@ def check_window_first_size_fits_a_768_screen(low):
         low.write_config({"appearance": {"fontScale": 1.2}})
         low.wait_probe("Config.appearance.fontScale", 1.2, 15)
         low.settle(0.5)
-        assert low.usable_area()[3] * CLIPBOARD_HEIGHT < _least(low)[1], low.usable_area()
-        got = _first_float(low, "on a 1366 x 768 screen at text scale 1.2")
-        assert got[1] == _least(low)[1], got
+        room = low.usable_area()[2:]
+        high = int(room[1] * CLIPBOARD_HEIGHT + 0.5)
+        assert high * CLIPBOARD < _least(low)[0], (room, _least(low))
+        low.ipc("shiftlog", "open")
+        low.wait_probe("ShiftLog.windowOpen", True)
+        got = _sized(low, (_least(low)[0], high), "on a 1366 x 768 screen at text scale 1.2")
+        assert got[1] <= room[1], (got, room)
         _keep(low, "shiftlog-clipboard-1366x768-text-1.2")
         _shut_window(low)
     finally:

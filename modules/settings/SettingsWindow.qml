@@ -23,7 +23,7 @@ AppWindow {
     id: win
 
     app: "settings"
-    minimumSize: Qt.size(Tokens.t(720), Tokens.t(460))
+    minimumSize: Qt.size(Tokens.t(720), Tokens.t(380))
 
     Schema {
         id: plan

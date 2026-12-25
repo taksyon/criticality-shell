@@ -12,7 +12,7 @@ AppWindow {
     id: win
 
     app: "editor"
-    minimumSize: Qt.size(Tokens.t(1100), Tokens.t(620))
+    minimumSize: Qt.size(Tokens.t(1100), Tokens.t(380))
 
     EditorSeat {
         anchors.fill: parent

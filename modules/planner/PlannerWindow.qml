@@ -16,7 +16,7 @@ AppWindow {
     firstWidth: Math.round((screen?.width ?? Tokens.t(2160)) * part)
     firstHeight: Math.round((screen?.height ?? Tokens.t(1480)) * part)
     // the month needs room for its seven columns, the day for its form
-    minimumSize: Qt.size(Tokens.s(860), Tokens.s(600))
+    minimumSize: Qt.size(Tokens.s(860), Tokens.s(400))
 
     PlannerPane {
         anchors.fill: parent

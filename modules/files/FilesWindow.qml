@@ -15,7 +15,7 @@ AppWindow {
     firstHeight: Math.round((screen?.height ?? Tokens.t(1480)) * Math.max(0.7, share))
     // narrower than about 1000 the places go to icons, under 640 one pane
     // shows at a time (FilesPane)
-    minimumSize: Qt.size(Tokens.t(560), Tokens.t(480))
+    minimumSize: Qt.size(Tokens.t(560), Tokens.t(380))
 
     FilesPane {
         anchors.fill: parent

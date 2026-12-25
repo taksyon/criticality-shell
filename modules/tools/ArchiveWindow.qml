@@ -30,7 +30,7 @@ AppWindow {
     property bool confirming: false
 
     title: "Capture archive"
-    minimumSize: Qt.size(Tokens.t(720), Tokens.t(480))
+    minimumSize: Qt.size(Tokens.t(720), Tokens.t(380))
 
     onClosed: Instruments.archiveOpen = false
     Component.onCompleted: lister.running = true

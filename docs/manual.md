@@ -1266,6 +1266,16 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   the two windows that keep your size for the login session only: each
   session the assistant first opens at a phone's size and the shift log
   at a clipboard's.
+- **It goes down to a short window.** No window asks for more height
+  than a quarter of the screen gives it: at text scale 1.2 on a screen
+  of 1800 x 1125 (2880 x 1800 at a scale of 1.6) each draws whole at
+  520 high or less, so a window tiled into a quarter of the screen
+  keeps its text and keys at their size. What does not fit then
+  scrolls: the lists, the penetrations window's buses, the plant
+  room's waste disposal box. Where a window is narrow, its keys make
+  room rather than lie over the rest: the network window's keys go
+  under its title and wrap, the alarm history's filter box gets
+  narrower.
 - **Escape never closes or hides it.** A window is closed with your
   close-window key, by its key or shortcut again, or over IPC (`close`,
   or `toggle` once it is in front of you). Escape is left for what is
@@ -1677,9 +1687,9 @@ ringing.
   floating), it is a clipboard's shape: standing up, 9 by 12.5, most of
   the height the bar and the frame leave (88 percent of it: 703 x 976
   on a screen of 2880 x 1800 at a scale of 1.6), the width following.
-  On a short screen with large text (768 high, text scale 1.2) that is
-  under the window's least size, which is a clipboard's shape too, so
-  it is that. On a screen too narrow for it (one stood on end) it is
+  On a short screen with large text (768 high, text scale 1.2) a
+  clipboard that high is narrower than the window's least width, so
+  it is that width and the clipboard's height. On a screen too narrow for it (one stood on end) it is
   held to the width they leave, in the same shape. From then on it
   opens at the size you last gave it, through restarts of the shell, as
   the [assistant's](#in-a-window-of-its-own) does: logging out starts a
@@ -5188,7 +5198,8 @@ What is checked of the apps' windows, and where:
 | `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows), and is raised to the top of the z order as it gets the keyboard |
 | `check_shiftlog.check_work_order_comes_over_the_preview` | the preview's WORK ORDER brings the shift log in front of the preview with the keyboard, from wherever it was (shut and so opening as a tile, under the preview, tiled, on another workspace, in a scratchpad), by the fake Hyprland's z order |
 | `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match, in both dispatch syntaxes |
-| `check_apps.check_short_windows_stay_short` | the least height of the units, displays, storage and effluent monitor windows stays at `Tokens.t(380)` or under |
+| `check_apps.check_short_windows_stay_short` | the least height of every window stays at `Tokens.t(380)` or under (`Tokens.s(460)` in a window sized by the UI scale), so each fits a quarter of the screen at text scale 1.2 |
+| `check_apps.check_short_panes_scroll` | at their window's least height the penetrations window's buses and the plant room's waste disposal box end inside the pane and scroll; at the network window's least width, text scale 1.2, its keys lie clear of its title |
 | `check_apps.check_units_journal_keeps_room_in_a_short_window` | at that least size, with a unit picked whose status is long, the status gives way and the journal keeps room for several lines |
 | `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |
 | `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |
@@ -5208,7 +5219,7 @@ What is checked of the apps' windows, and where:
 | `check_assistant.check_window_first_size_fits_a_short_screen` | on a short screen that first size is held to the room left, in a phone's shape |
 | `check_shiftlog.check_window_first_floats_at_a_clipboard` | at a scale of 1.6, in a new login session the shift log first floats in a clipboard's shape (width 0.72 of the height, within a pixel) in the room left, whatever windows.json had; then at the size you gave it, after a restart too; a clipboard again the next session and at text scale 1.2; the storage window keeps its size across sessions |
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
-| `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least size, a clipboard's shape too; on a 900 x 1440 one held to the width left, in the same shape |
+| `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least width and the clipboard's height, on the screen; on a 900 x 1440 one held to the width left, in the same shape |
 | `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders), at 1130 x 810 (side by side), at 900 x 600 (lying down but too narrow for two columns: the log over the orders) and at the least size, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it took (whole, never cut) and the pencil one after another on a line of the readout |
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it took; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
