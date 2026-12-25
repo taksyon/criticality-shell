@@ -645,6 +645,18 @@ Singleton {
                     // plates. `false`: the whole window is its box again, and
                     // nothing is blurred behind it.
                     property bool darkroom: true
+                    // The shell's windows drawn as one cut-corner plate (the
+                    // archive, the checksum, converter, QR code, regex, scratch
+                    // pad and trimmers) are that plate's shape: see-through round
+                    // it, with the border, shadow and pointer area along its cut
+                    // corners. `false`: they are drawn on their rectangle, as
+                    // without the plugin.
+                    property bool plates: true
+                    // Shaped windows keep their shape in a tile too (the
+                    // plugin's `on_tiled`), as the shell's own windows take a
+                    // tile while `windows.tile` is on. `false`: a tiled window
+                    // is a rectangle, and only floating ones are shaped.
+                    property bool tiled: true
                 }
             }
 

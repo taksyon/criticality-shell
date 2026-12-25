@@ -69,6 +69,7 @@ AppWindow {
     readonly property real dpr: screen?.devicePixelRatio ?? 1
 
     title: "Capture archive"
+    shapePlate: panel.plate
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     onClosed: {
@@ -280,6 +281,8 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
         }
 
         Panel {
+            id: panel
+
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "THE ARCHIVE"

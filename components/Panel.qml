@@ -36,8 +36,13 @@ Item {
 
     // the top-right cut, and the header clears it
     readonly property real cut: Tokens.s(14)
+    // the plate itself, for a window drawn as this panel to take its
+    // outline (AppWindow's shapePlate)
+    readonly property CutBox plate: plateBox
 
     CutBox {
+        id: plateBox
+
         anchors.fill: parent
         tr: root.cut
         bl: Tokens.s(8)

@@ -17,6 +17,7 @@ AppWindow {
     property string did: ""
 
     title: "Scratch pad"
+    shapePlate: panel.plate
     implicitWidth: Tokens.s(680)
     implicitHeight: Tokens.s(640)
     minimumSize: Qt.size(Tokens.s(460), Tokens.s(420))
@@ -50,6 +51,8 @@ AppWindow {
         focus: true
 
         Panel {
+            id: panel
+
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "SCRATCH PAD"

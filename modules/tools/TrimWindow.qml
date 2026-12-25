@@ -28,6 +28,7 @@ AppWindow {
     readonly property string fileName: file.slice(file.lastIndexOf("/") + 1)
 
     title: "Trim video"
+    shapePlate: panel.plate
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     // the panel's body: the window less its margins, header and padding
@@ -56,6 +57,8 @@ AppWindow {
         }
 
         Panel {
+            id: panel
+
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "TRIM VIDEO"

@@ -1,6 +1,7 @@
 // components/AppWindow.qml
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.config
 import qs.services
 
@@ -14,6 +15,9 @@ import qs.services
 // A window with no entry leaves `app` out and says its own title and
 // onClosed. The frame draws nothing and takes no key, and no window
 // goes on Escape: you close it, or its key or its IPC target does.
+// A window drawn as one cut-corner plate names it (`shapePlate`): with
+// the shell's Hyprland plugin the window then takes the plate's outline
+// and is see-through round it (components/WindowShape.qml).
 FloatingWindow {
     id: frame
 
@@ -54,6 +58,25 @@ FloatingWindow {
     // windows.holdTextOnResize says so
     readonly property bool holdText: resizing && Config.windows.holdTextOnResize
 
+    // the cut-corner plate the window is drawn as (a Panel's `plate`),
+    // whose outline it takes with the plugin; null: a rectangle
+    property CutBox shapePlate: null
+    readonly property WindowShape shape: shaper
+
+    WindowShape {
+        id: shaper
+
+        window: frame
+        plate: frame.shapePlate
+    }
+    // (blur too stays behind the plate, not the clear room round it)
+    Region {
+        id: plateRegion
+
+        item: frame.shapePlate
+    }
+    HyprlandWindow.visibleMask: shaper.active ? plateRegion : null
+
     Timer {
         id: settle
 
@@ -64,7 +87,8 @@ FloatingWindow {
     }
 
     title: entry?.title ?? ""
-    color: Colours.base
+    // see-through round the plate while Hyprland draws it in its shape
+    color: shaper.active ? "transparent" : Colours.base
     // (a size kept on a larger screen is held to the one it opens on)
     implicitWidth: Math.max(minimumSize.width, resized ? Math.min(keeper.openW, screen?.width ?? keeper.openW) : firstWidth)
     implicitHeight: Math.max(minimumSize.height, resized ? Math.min(keeper.openH, screen?.height ?? keeper.openH) : firstHeight)

@@ -24,6 +24,7 @@ AppWindow {
     readonly property int shown: 200
 
     title: "Regex"
+    shapePlate: panel.plate
     implicitWidth: Tokens.s(700)
     implicitHeight: Tokens.s(680)
     minimumSize: Qt.size(Tokens.s(460), Tokens.s(460))
@@ -103,6 +104,8 @@ AppWindow {
         focus: true
 
         Panel {
+            id: panel
+
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "REGEX"

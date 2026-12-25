@@ -42,6 +42,7 @@ AppWindow {
     readonly property bool whenBad: when.text.trim() !== "" && faces.length === 0
 
     title: "Converter"
+    shapePlate: panel.plate
     implicitWidth: Tokens.s(760)
     implicitHeight: Tokens.s(720)
     minimumSize: Qt.size(Tokens.s(560), Tokens.s(460))

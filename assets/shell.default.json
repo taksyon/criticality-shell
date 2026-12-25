@@ -31,7 +31,9 @@
             "enabled": true,
             "border": true,
             "passThrough": false,
-            "darkroom": true
+            "darkroom": true,
+            "plates": true,
+            "tiled": true
         }
     },
     "scroll": {

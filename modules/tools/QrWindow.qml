@@ -15,6 +15,7 @@ AppWindow {
     readonly property bool making: Instruments.qrMode === "make"
 
     title: "QR code"
+    shapePlate: panel.plate
     implicitWidth: Tokens.s(520)
     implicitHeight: making ? Tokens.s(660) : Tokens.s(380)
     minimumSize: Qt.size(Tokens.s(360), Tokens.s(280))
@@ -35,6 +36,8 @@ AppWindow {
         }
 
         Panel {
+            id: panel
+
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: win.making ? "QR MAKE" : "QR READ"

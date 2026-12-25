@@ -4840,6 +4840,22 @@ The first shaped window is the darkroom (the screenshot preview,
 trays, following them as they slide out and back. The plates keep their own
 machined lines; the plugin draws nothing round it.
 
+The shell's windows drawn as one cut-corner plate are shaped too: the
+archive, the checksum, the converter, the QR code, the regex tester, the
+scratch pad and the two trimmers. Each sends Hyprland its plate's
+outline, the top right and bottom left corners cut where the plate cuts
+them, at the shell's UI scale, and while Hyprland draws it so the window
+is see-through round the plate (the margin and the cut corners show the
+desktop, not a slab of the window's colour) and blur stays behind the
+plate. The outline is along the plate's edges, so the window keeps its
+size as you resize it and is sent again only when the UI scale changes.
+Without the plugin, with `windows.shapes.plates` off, fullscreen or
+maximised, grouped, or tiled with `windows.shapes.tiled` off, such a
+window is drawn on its rectangle as it always was. The shell's windows
+take a tile while `windows.tile` is on, so `windows.shapes.tiled` (on by
+default, the plugin's `on_tiled`) keeps shapes in a tile; it applies to
+every shaped window, your own rules' too.
+
 Shapes are a tool for windows made with one (a widget, a Quickshell
 window, an app of your own), not a way to reshape ordinary apps. The
 plugin never cuts a window's picture: an app that paints its whole
@@ -4896,10 +4912,11 @@ one), as bright as Hyprland draws it there.
 
 Set from `windows.shapes` ([config](config.md#windows)): shapes on or off
 altogether, the outline, the pointer passing through, the darkroom's
-shape.
+shape, the plate windows' shapes, and shapes in a tile.
 
 Where windows stay rectangles: fullscreen, maximised, tiled, grouped and
-X11 windows (only floating ones are shaped; with `shaped_rule` they have no
+X11 windows (only floating ones are shaped, and tiled ones with
+`windows.shapes.tiled`; with `shaped_rule` they have no
 border meanwhile), and in a screen-share of a single window. A window's own picture isn't
 cut to the shape, nor is the blur behind it (draw your window see-through
 where the shape is empty, and keep blur off it or, in a Quickshell window,

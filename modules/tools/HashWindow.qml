@@ -19,6 +19,7 @@ AppWindow {
     readonly property string match: (Instruments.hashSums, Instruments.sumMatch(expected.text))
 
     title: "Checksum"
+    shapePlate: panel.plate
     implicitWidth: Tokens.s(640)
     implicitHeight: Tokens.s(620)
     minimumSize: Qt.size(Tokens.s(420), Tokens.s(420))
@@ -70,6 +71,8 @@ AppWindow {
         focus: true
 
         Panel {
+            id: panel
+
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "CHECKSUM"

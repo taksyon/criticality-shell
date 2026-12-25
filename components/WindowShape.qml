@@ -1,0 +1,141 @@
+// components/WindowShape.qml
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import qs.config
+import qs.services
+
+// A window's outline for Hyprland: the cut-corner plate the window is drawn
+// as (a CutBox, a Panel's `plate`), given to the shell's Hyprland plugin
+// (crit_shape, hl.plugin.shape.set) so that the border, the shadow and,
+// with pointer pass-through, the clicks follow the plate's corners instead
+// of the window's box. AppWindow makes one for every window and it does
+// nothing until the window names its plate. While `active`, the window is
+// to be see-through round the plate (AppWindow does that), since the plugin
+// never cuts a window's picture itself. Without the plugin, with the
+// setting off, or where the plugin leaves a window a rectangle
+// (fullscreen, maximised, grouped, tiled with windows.shapes.tiled off),
+// nothing is sent and the window is drawn as it always was.
+Scope {
+    id: root
+
+    // the window, and the plate it is drawn as (null: no shape)
+    property QsWindow window: null
+    property CutBox plate: null
+
+    // The plate's outline in the plugin's shape language, in the window's
+    // logical px: a polygon round the plate with its cut corners. The right
+    // and bottom ones are written from the far edge (-N), so the outline
+    // fits the window at any size and Hyprland's resize, which shows the
+    // new size before the shell has answered, never stretches an old one.
+    // Only the margins and the cuts are in it: it changes with the UI
+    // scale, not with the window's size. Measured a moment after the
+    // window or the plate changes size, once the layout has settled (the
+    // plate's place in the window is no property that tells, and reading
+    // it inside a binding would be read in the middle of a layout).
+    property string spec: ""
+
+    function measure(): void {
+        spec = plate && window ? outline(window.width, window.height, plate.width, plate.height, plate.tl, plate.tr, plate.br, plate.bl) : "";
+    }
+
+    function outline(winW: real, winH: real, w: real, h: real, tl: real, tr: real, br: real, bl: real): string {
+        if (w <= 0 || h <= 0 || winW <= 0 || winH <= 0)
+            return "";
+        const at = plate.mapToItem(null, 0, 0);
+        const n = v => String(Math.round(Math.max(0, v) * 100) / 100);
+        const l = n(at.x), t = n(at.y);
+        const r = Math.max(0, winW - at.x - w), b = Math.max(0, winH - at.y - h);
+        const pts = [];
+        const add = (x, y) => pts.push(x + " " + y);
+        // clockwise from the top left, a corner's two points where it is cut
+        if (tl > 0)
+            add(l, n(at.y + tl));
+        add(n(at.x + tl), t);
+        add("-" + n(r + tr), t);
+        if (tr > 0)
+            add("-" + n(r), n(at.y + tr));
+        add("-" + n(r), "-" + n(b + br));
+        if (br > 0)
+            add("-" + n(r + br), "-" + n(b));
+        add(n(at.x + bl), "-" + n(b));
+        if (bl > 0)
+            add(l, "-" + n(b + bl));
+        return "poly:" + pts.join(",");
+    }
+
+    // the window as Hyprland lists it, once the plugin is known to be there
+    readonly property HyprlandToplevel toplevel: spec && Hypr.shapeLoaded ? Hypr.shellToplevel(window.title) : null
+    readonly property var ipc: toplevel?.lastIpcObject ?? null
+    readonly property string address: {
+        const a = toplevel ? String(toplevel.address) : "";
+        return !a || a.startsWith("0x") ? a : "0x" + a;
+    }
+
+    // Whether the plugin draws the window in its shape now: what it leaves
+    // a rectangle (README "What is drawn, and where not") stays the window
+    // it was, as does one Hyprland has not yet said it floats or tiles.
+    readonly property bool active: {
+        const s = Config.windows.shapes;
+        if (!address || !ipc || ipc.floating === undefined || !s.enabled || !s.plates)
+            return false;
+        if (window.fullscreen || window.maximized || (ipc.fullscreen ?? 0) > 0 || (ipc.grouped?.length ?? 0) > 0)
+            return false;
+        return ipc.floating === true || s.tiled;
+    }
+
+    // what was last sent: the address, the spec and the plugin's round
+    // (sent again when the plugin is found anew: a reload drops the rule)
+    property string sent: ""
+    property string sentAddress: ""
+
+    function sync(): void {
+        const want = active ? [address, spec, Hypr.shapeRound].join("\n") : "";
+        if (want === sent)
+            return;
+        if (active)
+            Hypr.setPlateShape(address, window.title, spec);
+        else if (sentAddress)
+            Hypr.clearPlateShape(sentAddress, window.title);
+        sent = want;
+        sentAddress = active ? address : "";
+    }
+
+    onPlateChanged: Qt.callLater(measure)
+    onActiveChanged: Qt.callLater(sync)
+    onSpecChanged: Qt.callLater(sync)
+    onAddressChanged: Qt.callLater(sync)
+
+    Connections {
+        target: root.window
+
+        function onWidthChanged(): void {
+            Qt.callLater(root.measure);
+        }
+        function onHeightChanged(): void {
+            Qt.callLater(root.measure);
+        }
+    }
+    Connections {
+        target: root.plate
+
+        function onWidthChanged(): void {
+            Qt.callLater(root.measure);
+        }
+        function onHeightChanged(): void {
+            Qt.callLater(root.measure);
+        }
+    }
+    Connections {
+        target: Hypr
+
+        function onShapeRoundChanged(): void {
+            Qt.callLater(root.sync);
+        }
+    }
+
+    // (closed: the rule that hides Hyprland's own border goes off, so the
+    // window opens as a rectangle again unless it is given its shape)
+    Component.onDestruction: if (sentAddress)
+        Hypr.clearPlateShape("", window?.title ?? "")
+}
