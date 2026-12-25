@@ -9,9 +9,8 @@ import qs.config
 
 // EVERY PROCESS, for the processes window (modules/processes): what the fuel
 // channels (services/Channels.qml) show the top eight of, in full. Read from
-// /proc only while something shows it (`listeners`), every `interval` ms:
-// one `cat` of every /proc/<pid>/stat and one `stat` for the owners, parsed
-// here. CPU is worked out from the ticks between two reads (100% a whole
+// /proc by the plugin's ProcessMonitor only while a pane is on screen
+// (`viewers`), every `interval` ms. CPU is worked out from the ticks between two reads (100% a whole
 // core, as top counts it); memory is the resident set.
 //
 // The one picked keeps a history (its CPU and memory, a sample a read) for
@@ -22,7 +21,11 @@ Singleton {
     id: root
 
     property bool windowOpen: false
+    // panes that exist (the list is kept while any does) and panes on
+    // screen (it is read only while one is)
     property int listeners: 0
+    property int viewers: 0
+    readonly property bool sampling: monitor.running
     property int interval: Config.plant.interval
 
     // every process: {pid, ppid, name, state, cpu, mem, uid, own}
@@ -39,23 +42,13 @@ Singleton {
     // its command line, read once when it is picked
     property string pickedCommand: ""
 
-    // from the reader's first line
-    property int myUid: -1
     property int shellPid: -1
-    property int clockTicks: 100
-    property int pageSize: 4096
-
-    // pid -> {ticks, start} from the read before, and when it was
-    property var last: ({})
-    property real lastAt: 0
 
     readonly property var signalNames: ["TERM", "INT", "HUP", "STOP", "CONT", "USR1", "USR2", "KILL"]
 
     onListenersChanged: if (listeners <= 0) {
         list = [];
         byPid = {};
-        last = {};
-        lastAt = 0;
         pick(-1);
     }
 
@@ -112,62 +105,24 @@ Singleton {
         return b >= gib ? (b / gib).toFixed(b >= 10 * gib ? 0 : 1) + "G" : b >= 1024 * 1024 ? Math.round(b / (1024 * 1024)) + "M" : Math.round(b / 1024) + "K";
     }
 
-    function parse(text: string): void {
-        const now = Date.now();
-        const parts = text.split("\n--owners--\n");
-        const lines = parts[0].split("\n");
-        const head = lines.shift().split(" ");
-        shellPid = parseInt(head[0]);
-        myUid = parseInt(head[1]);
-        clockTicks = parseInt(head[2]) || 100;
-        pageSize = parseInt(head[3]) || 4096;
-
-        const owners = {};
-        for (const l of (parts[1] ?? "").split("\n")) {
-            const sp = l.indexOf(" ");
-            if (sp > 0)
-                owners[l.slice(6, sp)] = parseInt(l.slice(sp + 1));
-        }
-
-        const dt = lastAt > 0 ? (now - lastAt) / 1000 : 0;
-        const seen = {};
+    // a sample from the monitor: its cpu is in cores, shown here in per cent
+    function take(rows: var): void {
         const out = [];
         const map = {};
-        for (const l of lines) {
-            // "pid (comm) state ppid ...": the comm may hold spaces and
-            // brackets, so the fields are counted from its last ')'
-            const close = l.lastIndexOf(")");
-            if (close < 0)
-                continue;
-            const open = l.indexOf(" (");
-            const pid = parseInt(l.slice(0, open));
-            const f = l.slice(close + 2).split(" ");
-            if (!(pid > 0) || f.length < 22)
-                continue;
-            const ticks = Number(f[11]) + Number(f[12]);
-            const start = f[19];
-            seen[pid] = {
-                ticks: ticks,
-                start: start
-            };
-            const before = last[pid];
-            const cpu = dt > 0 && before && before.start === start ? Math.max(0, (ticks - before.ticks) / clockTicks / dt * 100) : 0;
-            const uid = owners[pid] ?? -1;
+        for (const r of rows) {
             const p = {
-                pid: pid,
-                ppid: parseInt(f[1]),
-                name: l.slice(open + 2, close),
-                state: f[0],
-                cpu: cpu,
-                mem: Number(f[21]) * pageSize,
-                uid: uid,
-                own: uid === myUid && pid !== shellPid
+                pid: r.pid,
+                ppid: r.ppid,
+                name: r.name,
+                state: r.state,
+                cpu: r.cpu * 100,
+                mem: r.mem,
+                uid: r.uid,
+                own: r.own
             };
             out.push(p);
-            map[pid] = p;
+            map[p.pid] = p;
         }
-        last = seen;
-        lastAt = now;
         byPid = map;
         list = out;
 
@@ -180,23 +135,23 @@ Singleton {
         }
     }
 
-    Timer {
-        running: root.listeners > 0
+    // read in C++ (plugin ProcessMonitor), only while a pane is on screen
+    ProcessMonitor {
+        id: monitor
+
+        everything: true
+        running: root.listeners > 0 && root.viewers > 0
         interval: Math.max(1000, root.interval)
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!reader.running)
-            reader.running = true
+        onUpdated: if (root.listeners > 0)
+            root.take(channels)
     }
 
-    // $PPID is the shell itself: the one process not to signal
+    // the shell's own pid, the one process not to signal: read once
     Process {
-        id: reader
-
-        command: ["sh", "-c", "echo \"$PPID $(id -u) $(getconf CLK_TCK) $(getconf PAGESIZE)\"; cat /proc/[0-9]*/stat 2>/dev/null; echo --owners--; stat -c '%n %u' /proc/[0-9]* 2>/dev/null"]
+        running: root.listeners > 0 && root.shellPid < 0
+        command: ["sh", "-c", "echo $PPID"]
         stdout: StdioCollector {
-            onStreamFinished: if (root.listeners > 0)
-                root.parse(text)
+            onStreamFinished: root.shellPid = parseInt(text) || -1
         }
     }
 

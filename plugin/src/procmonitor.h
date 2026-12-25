@@ -18,6 +18,10 @@
 //             one core flat out, as top's 100%), `mem` resident bytes, `own`
 //             whether the process is this user's (so it can be signalled).
 //   total     how many processes there are
+//   everything  true for every process, unsorted, as the processes window
+//             (services/Processes.qml) takes them: { pid, ppid, name, state,
+//             cpu, mem, uid, own }, with the kernel's comm for the name and
+//             no command line read. `limit` and `sortBy` are then not used.
 //
 // A process's CPU is the change in its utime + stime between two samples,
 // so the first sample after `running` goes true reads 0 for everything; a
@@ -30,6 +34,7 @@ class ProcessMonitor : public QObject
     Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY intervalChanged)
     Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY limitChanged)
     Q_PROPERTY(QString sortBy READ sortBy WRITE setSortBy NOTIFY sortByChanged)
+    Q_PROPERTY(bool everything READ everything WRITE setEverything NOTIFY everythingChanged)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY updated)
     Q_PROPERTY(int total READ total NOTIFY updated)
 
@@ -44,6 +49,9 @@ public:
     void setLimit(int limit);
     QString sortBy() const { return m_sortBy; }
     void setSortBy(const QString &key);
+
+    bool everything() const { return m_everything; }
+    void setEverything(bool everything);
 
     QVariantList channels() const { return m_channels; }
     int total() const { return m_total; }
@@ -60,6 +68,7 @@ Q_SIGNALS:
     void intervalChanged();
     void limitChanged();
     void sortByChanged();
+    void everythingChanged();
     void updated();
 
 private:
@@ -72,6 +81,7 @@ private:
     QElapsedTimer m_clock;
     qint64 m_lastMs = -1;
     int m_limit = 8;
+    bool m_everything = false;
     QString m_sortBy = QStringLiteral("cpu");
     QHash<qint64, Seen> m_seen;
     QVariantList m_channels;

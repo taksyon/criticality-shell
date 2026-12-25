@@ -26,6 +26,7 @@ QByteArray slurp(const QString &path, qint64 max = 4096)
 struct Stat {
     QString name;
     char state = '?';
+    qint64 ppid = 0;
     quint64 ticks = 0;
     quint64 start = 0;
     quint64 rssPages = 0;
@@ -49,6 +50,7 @@ Stat readStat(qint64 pid)
     if (f.size() < 22)
         return s;
     s.state = f[0].isEmpty() ? '?' : f[0][0];
+    s.ppid = f[1].toLongLong();
     s.ticks = f[11].toULongLong() + f[12].toULongLong();
     s.start = f[19].toULongLong();
     s.rssPages = f[21].toULongLong();
@@ -106,15 +108,21 @@ void ProcessMonitor::setRunning(bool running)
     if (running == m_timer.isActive())
         return;
     if (running) {
-        m_seen.clear();
-        m_lastMs = -1;
+        // the processes window comes back from hidden with its last sample
+        // kept, so its first rates are the average over the time away, not 0
+        if (!m_everything) {
+            m_seen.clear();
+            m_lastMs = -1;
+        }
+        const bool first = m_lastMs < 0;
         m_timer.start();
         refresh();
         // the first sample has nothing to take a rate from
-        QTimer::singleShot(500, this, [this] {
-            if (m_timer.isActive())
-                refresh();
-        });
+        if (first)
+            QTimer::singleShot(500, this, [this] {
+                if (m_timer.isActive())
+                    refresh();
+            });
     } else {
         m_timer.stop();
     }
@@ -152,6 +160,16 @@ void ProcessMonitor::setSortBy(const QString &key)
         refresh();
 }
 
+void ProcessMonitor::setEverything(bool everything)
+{
+    if (everything == m_everything)
+        return;
+    m_everything = everything;
+    Q_EMIT everythingChanged();
+    if (m_timer.isActive())
+        refresh();
+}
+
 void ProcessMonitor::refresh()
 {
     static const double hz = double(::sysconf(_SC_CLK_TCK));
@@ -185,6 +203,30 @@ void ProcessMonitor::refresh()
     }
     m_seen = seen;
     m_total = int(rows.size());
+
+    if (m_everything) {
+        const QString kPid = QStringLiteral("pid"), kPpid = QStringLiteral("ppid"), kName = QStringLiteral("name"),
+                      kState = QStringLiteral("state"), kCpu = QStringLiteral("cpu"), kMem = QStringLiteral("mem"),
+                      kUid = QStringLiteral("uid"), kOwn = QStringLiteral("own");
+        const qint64 self = QCoreApplication::applicationPid();
+        QVariantList all;
+        all.reserve(qsizetype(rows.size()));
+        for (const Row &r : rows) {
+            QVariantMap m;
+            m.insert(kPid, r.pid);
+            m.insert(kPpid, r.stat.ppid);
+            m.insert(kName, r.stat.name);
+            m.insert(kState, QString(QChar::fromLatin1(r.stat.state)));
+            m.insert(kCpu, r.cpu);
+            m.insert(kMem, double(r.stat.rssPages) * page);
+            m.insert(kUid, r.uid == uid_t(-1) ? -1 : qint64(r.uid));
+            m.insert(kOwn, r.uid == me && r.pid != self);
+            all.append(m);
+        }
+        m_channels = all;
+        Q_EMIT updated();
+        return;
+    }
 
     const bool byMem = m_sortBy == QLatin1String("mem");
     const auto heavier = [byMem](const Row &a, const Row &b) {

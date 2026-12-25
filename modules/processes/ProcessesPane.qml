@@ -30,8 +30,29 @@ Item {
     focus: true
     Keys.onEscapePressed: root.dismissed()
 
-    Component.onCompleted: Processes.listeners++
-    Component.onDestruction: Processes.listeners--
+    Component.onCompleted: {
+        Processes.listeners++;
+        if (onScreen && !counted) {
+            counted = true;
+            Processes.viewers++;
+        }
+    }
+    Component.onDestruction: {
+        Processes.listeners--;
+        if (counted)
+            Processes.viewers--;
+    }
+
+    // read only while the window is on screen: hidden or minimised, the
+    // list holds what it had and catches up the moment it shows again
+    readonly property bool onScreen: visible && (Window.window?.visible ?? false)
+    property bool counted: false
+    onOnScreenChanged: {
+        if (onScreen === counted)
+            return;
+        counted = onScreen;
+        Processes.viewers += onScreen ? 1 : -1;
+    }
 
     // "cpu", "mem", "name" or "pid"
     property string sortBy: "cpu"
