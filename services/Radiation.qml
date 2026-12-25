@@ -17,9 +17,11 @@ import qs.config
 // setpoint is 2.5 µSv/h and HIGH 25 µSv/h, and the tube's sensitivity is an
 // SBM-20's (about 175 counts per minute per µSv/h).
 //
-// It ticks fast (10 Hz) while something shows it (`listeners`, counted up
-// and down by whatever displays it) and once a second otherwise, so the
-// operator's dose keeps adding up in the background.
+// It ticks fast (10 Hz) while something with the speaker shows it
+// (`listeners`, counted up and down by whatever displays it), once a second
+// while a page shows only the figures (`watchers`), and not at all
+// otherwise: then the alarm level follows the true rate straight away, and
+// the dose and the trend are made up in one step when a view comes back.
 Singleton {
     id: root
 
@@ -30,6 +32,8 @@ Singleton {
     readonly property real highLevel: 25
 
     property int listeners: 0
+    property int watchers: 0
+    readonly property bool ticking: listeners > 0 || watchers > 0
 
     property int lastLevel: 0
     onLevelChanged: {
@@ -45,7 +49,10 @@ Singleton {
     property real cps: trueRate * sensitivity
     readonly property real cpm: cps * 60
     readonly property real doseRate: cps / sensitivity // µSv/h
-    readonly property int level: doseRate >= highLevel ? 2 : doseRate >= alertLevel ? 1 : 0
+    // unseen, the meter is not stepped, and the alarm goes on what the tube
+    // is exposed to (the reading's own mean)
+    readonly property real alarmRate: ticking ? doseRate : trueRate
+    readonly property int level: alarmRate >= highLevel ? 2 : alarmRate >= alertLevel ? 1 : 0
     readonly property string levelName: ["NORMAL", "ALERT", "HIGH RAD"][level]
 
     // dose since the shell started, µSv
@@ -97,10 +104,32 @@ Singleton {
     }
 
     property real lastTick: Date.now()
-    property real lastTrace: 0
+    property real lastTrace: Date.now() - 2000
+
+    // a view is back after a time unseen: the dose for the gap at the
+    // present rate, the trend's missed points, the meter at its mean
+    function catchUp(): void {
+        const now = Date.now();
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
+        if (dt > 0)
+            shiftDose += trueRate * dt / 3600;
+        const missed = Math.min(traceCapacity, Math.floor((now - lastTrace) / 2000));
+        if (missed > 0) {
+            lastTrace = now;
+            const t = trace.slice(Math.max(0, trace.length - (traceCapacity - missed)));
+            const v = Math.log10(Math.max(0.01, trueRate));
+            for (let i = 0; i < missed; i++)
+                t.push(v);
+            trace = t;
+        }
+        cps = trueRate * sensitivity;
+    }
+    onTickingChanged: if (ticking)
+        catchUp()
 
     Timer {
-        running: true
+        running: root.ticking
         repeat: true
         interval: root.listeners > 0 ? 100 : 1000
         onTriggered: {

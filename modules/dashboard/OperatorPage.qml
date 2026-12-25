@@ -48,6 +48,17 @@ Item {
         when: root.live
         restoreMode: Binding.RestoreNone
     }
+    // the tube is counted only while some page shows it
+    property bool watching: false
+    function watch(): void {
+        if (watching === live)
+            return;
+        watching = live;
+        Radiation.watchers += live ? 1 : -1;
+    }
+    Component.onCompleted: watch()
+    Component.onDestruction: if (watching)
+        Radiation.watchers--
     readonly property int dayNum: Math.floor(now.getTime() / 86400000)
     readonly property real gap: Tokens.s(8)
 
@@ -72,9 +83,12 @@ Item {
 
     implicitHeight: column.implicitHeight
 
-    onLiveChanged: if (live && uid === "") {
-        info.running = true;
-        hardware.running = true;
+    onLiveChanged: {
+        watch();
+        if (live && uid === "") {
+            info.running = true;
+            hardware.running = true;
+        }
     }
 
     Process {
