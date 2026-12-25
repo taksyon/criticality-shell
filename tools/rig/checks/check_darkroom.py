@@ -967,3 +967,68 @@ def check_mark_menu(rig):
     time.sleep(0.3)
     errors = rig.log_errors(since=mark)
     assert not errors, "\n".join(errors[:12])
+
+
+# ---- the outline Hyprland is sent (windows.shapes.darkroomBorder) ------
+
+WIN = PREVIEW + ".window"
+# the boxes of the window's input region: the plate's and the trays'
+BOXES_JS = WIN + ".outlineParts.boxes.map(h => [h.x, h.y, h.width, h.height])"
+PLATE_JS = "(function () { const p = %s.outlineParts.plate; return [p.x, p.y, p.width, p.height]; })()" % WIN
+
+
+def _points(spec):
+    assert spec.startswith("poly:") and "|" not in spec, spec
+    return [tuple(float(v) for v in p.split()) for p in spec[len("poly:"):].split(",")]
+
+
+def check_outline(rig):
+    """The darkroom's outline for the plugin is one polygon on the plates'
+    own edges: the plate alone with its two cut corners while the desk is
+    in; with it out, the trays too, out to the far edges of their boxes
+    and never past the window's input region."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-outline.png")
+    _png(path, SIZE, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing && %s !== null" % (DESK, PREVIEW, WIN), True, 10)
+        rig.settle(0.8)
+        x, y, w, h = rig.probe(PLATE_JS)
+        cut = rig.probe(WIN + ".outlineParts.face.tl")
+        assert cut > 0, cut
+        # the desk in: the plate, its top left and bottom right corners cut
+        pts = _points(rig.probe(WIN + ".outlineSpec()"))
+        want = [(x, y + cut), (x + cut, y), (x + w, y), (x + w, y + h - cut), (x + w - cut, y + h), (x, y + h)]
+        assert len(pts) == 6 and all(abs(a - b) < 0.02 for p, q in zip(pts, want) for a, b in zip(p, q)), (pts, want)
+        # the desk out: the trays' edges, gussets, cuts and notches
+        win = _window(rig)
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+        rig.wait_probe(WIN + ".trayOut", 1, 5)
+        pts = _points(rig.probe(WIN + ".outlineSpec()"))
+        boxes = rig.probe(BOXES_JS)
+        tool, ink = boxes[1], boxes[2]
+        assert len(pts) > 20, pts
+        # (the boxes stand a pixel round each plate)
+        assert abs(min(p[0] for p in pts) - (tool[0] + 1)) < 0.02, (pts, tool)
+        assert abs(max(p[0] for p in pts) - (ink[0] + ink[2] - 1)) < 0.02, (pts, ink)
+        inside = lambda p: any(b[0] <= p[0] <= b[0] + b[2] and b[1] <= p[1] <= b[1] + b[3] for b in boxes)
+        assert all(inside(p) for p in pts), [p for p in pts if not inside(p)]
+        # each tray meets the plate's side along a gusset, not its box's corner
+        left = [p for p in pts if p[0] == x]
+        assert len(left) == 4, left
+        assert not any(p[1] in (tool[1] + 1, tool[1] + tool[3] - 1) for p in left), (left, tool)
+        # off (the rig has no plugin): nothing sent
+        assert rig.probe(WIN + ".outlined") is False
+        assert rig.probe(WIN + ".outlineSent") == ""
+    finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])

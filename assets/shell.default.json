@@ -32,6 +32,7 @@
             "border": true,
             "passThrough": false,
             "darkroom": true,
+            "darkroomBorder": false,
             "plates": true,
             "tiled": true
         }

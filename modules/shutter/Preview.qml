@@ -76,6 +76,8 @@ Scope {
     property bool touched: false
     // the Retouch item, while the window is up
     property var desk: null
+    // the window, while it is up (the test rig reads its outline)
+    property var window: null
     property string tool: "pen"
     // the one to go back to after the picker
     property string lastTool: "pen"
@@ -734,7 +736,14 @@ Scope {
             mask: shaped ? outline : null
             HyprlandWindow.visibleMask: shaped ? outline : null
 
-            Component.onCompleted: plate.forceActiveFocus()
+            Component.onCompleted: {
+                root.window = win;
+                plate.forceActiveFocus();
+            }
+            Component.onDestruction: {
+                if (root.window === win)
+                    root.window = null;
+            }
 
             // ---- the retouching desk's trays ------------------------
             // Each is a plate of its own that slides out from under the
@@ -865,6 +874,188 @@ Scope {
                 Region {
                     item: menuHit
                 }
+            }
+
+            // ---- the outline Hyprland draws (shapes.darkroomBorder) ----
+            // With the border on, the plugin is sent the plates' own edges
+            // as one polygon instead of the boxes above: the plate with its
+            // cut corners, and each tray as far as it is out, with its
+            // gussets, cut ends and notch (Geom.plate, as MachinedPlate
+            // draws it), so the border runs along the plates' lines with no
+            // gap. The key's name, the keys card and the menu, where they
+            // stand clear of the plates, are rectangles of their own; one
+            // that overlaps them (or the plate while it arrives, with its
+            // glitch bands) has the window take its input region for that
+            // moment. Off, the window keeps criticality.lua's rule ("input
+            // nodraw") and the plates only their own lines.
+            readonly property bool outlined: shaped && (Config.windows.shapes?.darkroomBorder ?? false) && Hypr.shapeLoaded
+            readonly property HyprlandToplevel toplevel: outlined ? Hypr.shellToplevel(title) : null
+            readonly property string address: {
+                const a = toplevel ? String(toplevel.address) : "";
+                return !a || a.startsWith("0x") ? a : "0x" + a;
+            }
+            // everything the outline is made from, so it is made again
+            // when any of it moves (at most every 30 ms while trays slide)
+            readonly property var outlineFrom: [plate.x, plate.y, plate.width, plate.height, height, trayY, toolClip.x, toolClip.width, toolTray.width, toolTray.height, inkClip.x, inkClip.width, inkTray.width, inkTray.height, arrive.active, plateFace.tl, plateFace.tr, plateFace.br, plateFace.bl, tipHit.x, tipHit.y, tipHit.width, tipHit.height, keysHit.x, keysHit.y, keysHit.width, keysHit.height, menuHit.x, menuHit.y, menuHit.width, menuHit.height]
+            // what it is made from, for the test rig (ids are not properties)
+            readonly property var outlineParts: ({
+                    plate: plate,
+                    face: plateFace,
+                    boxes: [plateHit, toolHit, inkHit]
+                })
+            // what was last sent: the address, the spec and the plugin's round
+            property string outlineSent: ""
+            property string outlineAddress: ""
+
+            onOutlineFromChanged: {
+                if (outlined && !outlineLater.running)
+                    outlineLater.start();
+            }
+            onOutlinedChanged: outlineLater.restart()
+            onAddressChanged: outlineLater.restart()
+
+            Timer {
+                id: outlineLater
+
+                interval: 30
+                onTriggered: win.sendOutline()
+            }
+            Connections {
+                target: Hypr
+
+                function onShapeRoundChanged(): void {
+                    outlineLater.restart();
+                }
+            }
+
+            function sendOutline(): void {
+                const on = outlined && address !== "";
+                const spec = on ? outlineSpec() : "";
+                const want = on ? [address, spec, Hypr.shapeRound].join("\n") : "";
+                if (want === outlineSent)
+                    return;
+                if (on)
+                    Hypr.setPlateShape(address, spec);
+                else if (outlineAddress)
+                    Hypr.clearPlateShape(outlineAddress);
+                outlineSent = want;
+                outlineAddress = on ? address : "";
+            }
+
+            // The part of a tray's outline outside the plate's side: its
+            // points from the frame out and back (a chain, without the
+            // closing edge along the frame, which is inside the plate), cut
+            // where it crosses the side. `out(p)` is how far a point is
+            // past the side; a tray half out can cross it more than once
+            // (at its notch), so the parts come back in order, each from
+            // the side and back to it.
+            function trayRuns(chain: var, out: var): var {
+                const runs = [];
+                let run = null;
+                for (let i = 0; i < chain.length; i++) {
+                    const p = chain[i], d = out(p);
+                    if (i > 0) {
+                        const q = chain[i - 1], e = out(q);
+                        if ((e > 0) !== (d > 0)) {
+                            const t = e / (e - d);
+                            const x = Qt.point(q.x + (p.x - q.x) * t, q.y + (p.y - q.y) * t);
+                            if (run) {
+                                run.push(x);
+                                runs.push(run);
+                                run = null;
+                            } else {
+                                run = [x];
+                            }
+                        }
+                    }
+                    if (d > 0) {
+                        if (!run)
+                            run = [];
+                        run.push(p);
+                    }
+                }
+                if (run)
+                    runs.push(run);
+                return runs;
+            }
+
+            // the plugin's spec for the plates and what stands clear of them
+            function outlineSpec(): string {
+                const fallback = "input";
+                const px = plate.x, py = plate.y, pw = plate.width;
+                const ph = Math.min(plate.height, height - plate.y);
+                if (arrive.active || pw <= 0 || ph <= 0)
+                    return fallback;
+                const tl = plateFace.tl, tr = plateFace.tr, br = plateFace.br, bl = plateFace.bl;
+
+                // each tray's outline in the window: the tool tray is drawn
+                // mirrored (its frame on its right), the ink tray as it is
+                const chain = (tray, clip, flip) => {
+                    const pts = tray.geo.outline.slice(0, -1);
+                    return pts.map(p => Qt.point(clip.x + tray.x + (flip ? tray.width - p.x : p.x), clip.y + tray.y + p.y));
+                };
+                const inkRuns = trayOut > 0 ? trayRuns(chain(inkTray, inkClip, false), p => p.x - (px + pw)) : [];
+                const toolRuns = trayOut > 0 ? trayRuns(chain(toolTray, toolClip, true), p => px - p.x) : [];
+                // a tray must meet the plate along its straight side, past
+                // the corners' cuts (a window too short for it can hang one
+                // above the plate)
+                const onSide = (runs, from, to) => runs.every(r => r[0].y >= from && r[r.length - 1].y <= to && r[r.length - 1].y >= from && r[0].y <= to);
+                if (!onSide(inkRuns, py + tr, py + ph - br) || !onSide(toolRuns, py + tl, py + ph - bl))
+                    return fallback;
+
+                // clockwise from the top left corner
+                const pts = [];
+                const add = p => pts.push(p);
+                if (tl > 0) {
+                    add(Qt.point(px, py + tl));
+                    add(Qt.point(px + tl, py));
+                } else {
+                    add(Qt.point(px, py));
+                }
+                if (tr > 0) {
+                    add(Qt.point(px + pw - tr, py));
+                    add(Qt.point(px + pw, py + tr));
+                } else {
+                    add(Qt.point(px + pw, py));
+                }
+                for (const r of inkRuns)
+                    r.forEach(add);
+                if (br > 0) {
+                    add(Qt.point(px + pw, py + ph - br));
+                    add(Qt.point(px + pw - br, py + ph));
+                } else {
+                    add(Qt.point(px + pw, py + ph));
+                }
+                if (bl > 0) {
+                    add(Qt.point(px + bl, py + ph));
+                    add(Qt.point(px, py + ph - bl));
+                } else {
+                    add(Qt.point(px, py + ph));
+                }
+                // up the left side: the tool tray's runs the other way
+                for (const r of toolRuns.slice().reverse())
+                    r.slice().reverse().forEach(add);
+                if (pts.length > 64)
+                    return fallback;
+
+                // the key's name, the keys card and the menu: inside the
+                // plate they need nothing; clear of the polygon's bounds a
+                // rectangle each (the plugin keeps a polygon's bounds clear
+                // of other parts); otherwise the input region it is
+                const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+                const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+                const n = v => String(Math.round(v * 100) / 100);
+                const rects = [];
+                for (const h of [tipHit, keysHit, menuHit]) {
+                    if (h.width <= 0 || h.height <= 0)
+                        continue;
+                    if (h.x >= px && h.y >= py && h.x + h.width <= px + pw && h.y + h.height <= py + ph)
+                        continue;
+                    if (h.x <= maxX + 1 && minX - 1 <= h.x + h.width && h.y <= maxY + 1 && minY - 1 <= h.y + h.height)
+                        return fallback;
+                    rects.push([h.x, h.y, h.width, h.height].map(n).join(","));
+                }
+                return "poly:" + pts.map(p => n(p.x) + " " + n(p.y)).join(",") + (rects.length ? " | rects:" + rects.join(";") : "");
             }
 
             Item {
@@ -1614,6 +1805,8 @@ Scope {
                 // outlined like a window (Hyprland's active border is the
                 // accent at 90%), but finer: one device pixel
                 CutBox {
+                    id: plateFace
+
                     anchors.fill: parent
                     tl: Tokens.s(12)
                     br: Tokens.s(12)

@@ -645,6 +645,13 @@ Singleton {
                     // plates. `false`: the whole window is its box again, and
                     // nothing is blurred behind it.
                     property bool darkroom: true
+                    // The darkroom's plates and trays get the outline too:
+                    // the border and shadow along their exact edges (the
+                    // plate's cut corners, the trays' gussets, cut ends and
+                    // notches), following the trays as they slide. With
+                    // `darkroom` and `border`. `false`: the plates keep only
+                    // their own lines.
+                    property bool darkroomBorder: false
                     // The shell's windows drawn as one cut-corner plate (the
                     // archive, the checksum, converter, QR code, regex, scratch
                     // pad and trimmers) are that plate's shape: see-through round

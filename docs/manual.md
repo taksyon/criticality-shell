@@ -4889,7 +4889,14 @@ underneath, and focus-follows-mouse moves on to it.
 The first shaped window is the darkroom (the screenshot preview,
 [Screenshots](#screenshots)): its window is the shape of its plate and its
 trays, following them as they slide out and back. The plates keep their own
-machined lines; the plugin draws nothing round it.
+machined lines; the plugin draws nothing round it. With
+`windows.shapes.darkroomBorder` on it does: the shell sends Hyprland the
+plates' exact edges as one polygon (the plate's cut corners, each tray's
+gussets, stepped cut and notch, as far as the tray is out), and the border
+and shadow run along them with no gap. The key's name, the keys card and the
+menu are rectangles of their own where they stand clear of the plates;
+where one overlaps them, or while the plate arrives, the window takes its
+input region's boxes for that moment.
 
 The shell's windows drawn as one cut-corner plate are shaped too: the
 archive, the checksum, the converter, the QR code, the regex tester, the
