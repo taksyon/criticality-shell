@@ -47,7 +47,8 @@ Singleton {
 
     // ---- adding and dropping subscriptions (the calendar's IMPORT) ------
     // shell.json is read, given the one change and written back whole, as
-    // the settings window does it: the other keys stay as they were.
+    // the settings window does it: the other keys stay as they were. A
+    // machine with a list of its own in `hosts` has it changed there.
     // Returns "" or why not.
     function editSubscriptions(change: var): string {
         cfg.reload();
@@ -60,13 +61,14 @@ Singleton {
         }
         if (doc === null || typeof doc !== "object" || Array.isArray(doc))
             return "shell.json isn't a JSON object";
-        if (doc.calendar === null || typeof doc.calendar !== "object" || Array.isArray(doc.calendar))
-            doc.calendar = {};
-        const list = Array.isArray(doc.calendar.subscriptions) ? doc.calendar.subscriptions.slice() : [];
+        // (this machine's own list, if it has one in `hosts`)
+        const at = Config.writtenAt(doc, "calendar.subscriptions");
+        const was = Config.valueIn(doc, at);
+        const list = Array.isArray(was) ? was.slice() : [];
         const why = change(list);
         if (why)
             return why;
-        doc.calendar.subscriptions = list;
+        Config.putIn(doc, at, list);
         cfg.setText(JSON.stringify(doc, null, 4) + "\n");
         return "";
     }

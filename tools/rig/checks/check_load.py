@@ -2,6 +2,7 @@
 """The shell comes up clean on the rig, and the rig's own parts work."""
 
 import glob
+import json
 import os
 import re
 import time
@@ -100,6 +101,22 @@ def check_safety_settings(rig):
     assert conf["battery"]["criticalAction"] == ""
     assert conf["osd"]["brightness"] is False
     assert rig.probe("[Config.idle.enabled, Config.polkit.enabled, Config.battery.criticalAction, Config.osd.brightness]") == [False, False, "", False]
+    # nor through this machine's entry of hosts, which the shell lays over
+    # the rest (Config.inForce)
+    host = rig.probe("Config.hostName")
+    assert host, "the shell has no host name"
+    conf = rig.write_config({"hosts": {host: {"idle": {"enabled": True, "hosts": {host: {"enabled": True}}}, "polkit": {"enabled": True},
+                                              "battery": {"criticalAction": "hibernate"}, "osd": {"brightness": True},
+                                              "toasts": {"timeout": 4567}}}})
+    assert conf["hosts"][host] == {"idle": {}, "polkit": {}, "battery": {}, "osd": {}, "toasts": {"timeout": 4567}}, conf["hosts"][host]
+    rig.wait_probe("Config.toasts.timeout", 4567)
+    assert rig.probe("[Config.idle.enabled, Config.polkit.enabled, Config.battery.criticalAction, Config.osd.brightness]") == [False, False, "", False]
+    # (written whole, as write_config would keep the entry)
+    del conf["hosts"]
+    with open(rig.config_path + ".tmp", "w") as f:
+        f.write(json.dumps(conf, indent=4) + "\n")
+    os.replace(rig.config_path + ".tmp", rig.config_path)
+    rig.wait_probe("Config.hosts", {})
     # and its world is the scratch dir
     assert rig.probe("Config.path") == rig.config_path
     assert rig.probe("Quickshell.env('XDG_RUNTIME_DIR')") == rig.run_dir

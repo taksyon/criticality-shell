@@ -10,6 +10,10 @@ import qs.services
 // one key changed: the keys keep their order and anything the shell doesn't
 // know stays. Config watches the same file, so a change here is live as
 // soon as it is written.
+//
+// A key this machine has its own value of (its entry of `hosts`) reads and
+// is set there; hostOnly() gives a key such a value, shared() takes it away
+// so the shared one applies again.
 Item {
     id: root
 
@@ -26,8 +30,13 @@ Item {
     property bool pending: false
     property real savedAt: 0
 
-    // { key, before, after, at }: `before` undefined for a key that wasn't
-    // in the file. A step of several is { batch: [...] }
+    // this machine's name, as Config looks its entry of `hosts` up
+    readonly property string host: Config.hostName
+
+    // { key, path, before, after, at }: `path` where in the file it was
+    // written (["hosts", host, ...] for this machine's own), `before`
+    // undefined for a key that wasn't there. A step of several is
+    // { batch: [...] }
     property var undone: []
     property var redone: []
     readonly property bool canUndo: undone.length > 0
@@ -42,14 +51,25 @@ Item {
         return JSON.stringify(a) === JSON.stringify(b);
     }
 
+    // where a change of the key goes: this machine's entry when it has
+    // the key, the shared key otherwise
+    function where(key: string): var {
+        return Config.writtenAt(doc, key);
+    }
+
+    // this machine has a value of its own for the key
+    function hosted(key: string): bool {
+        rev;
+        return Config.hosted(doc, key);
+    }
+
+    // the key as the file has it for this machine (its own value, laid
+    // over the shared one as Config does), or undefined
     function raw(key: string): var {
-        let o = doc;
-        for (const part of key.split(".")) {
-            if (o === null || typeof o !== "object" || Array.isArray(o))
-                return undefined;
-            o = o[part];
-        }
-        return o;
+        const mine = Config.valueIn(doc, where(key));
+        if (!hosted(key))
+            return mine;
+        return Config.laid(Config.valueIn(doc, key.split(".")), mine);
     }
 
     // a key's value: the file's, or the default
@@ -59,23 +79,21 @@ Item {
         return v === undefined ? schema.byKey[key]?.d : v;
     }
 
+    // the value every other machine has (the shared key, or the default)
+    function sharedValue(key: string): var {
+        rev;
+        const v = Config.valueIn(doc, key.split("."));
+        return v === undefined ? schema.byKey[key]?.d : v;
+    }
+
     function isDefault(key: string): bool {
         return same(value(key), schema.byKey[key]?.d);
     }
 
-    function put(key: string, v: var): void {
+    // the value at `path` of the file (undefined takes it out)
+    function put(path: var, v: var): void {
         const next = JSON.parse(JSON.stringify(doc));
-        const parts = key.split(".");
-        let o = next;
-        for (const part of parts.slice(0, -1)) {
-            if (o[part] === null || typeof o[part] !== "object" || Array.isArray(o[part]))
-                o[part] = {};
-            o = o[part];
-        }
-        if (v === undefined)
-            delete o[parts[parts.length - 1]];
-        else
-            o[parts[parts.length - 1]] = v;
+        Config.putIn(next, path, v);
         doc = next;
     }
 
@@ -88,25 +106,48 @@ Item {
     function set(key: string, v: var): void {
         if (readOnly || broken || same(value(key), v))
             return;
-        const before = raw(key);
+        step(key, where(key), v, true);
+    }
+
+    // `v` written at `path` as a step of its own, or (joining: a drag, or
+    // a word being typed) as part of the last one on the same place: one
+    // step, not fifty
+    function step(key: string, path: var, v: var, joining: bool): void {
+        const before = Config.valueIn(doc, path);
         const last = undone[undone.length - 1];
-        // a drag, or a word being typed: one step, not fifty
-        if (last && last.key === key && Date.now() - last.at < 900) {
+        if (joining && last && last.key === key && same(last.path, path) && Date.now() - last.at < 900) {
             last.after = v;
             last.at = Date.now();
         } else {
             undone = [...undone,
                 {
                     key: key,
+                    path: path,
                     before: before,
                     after: v,
-                    at: Date.now()
+                    at: joining ? Date.now() : 0
                 }
             ].slice(-200);
         }
         redone = [];
-        put(key, v);
+        put(path, v);
         commit();
+    }
+
+    // a value of this machine's own for the key, starting at the one in
+    // force; changes to it from here on are this machine's alone
+    function hostOnly(key: string): void {
+        if (readOnly || broken || !host || hosted(key) || key.split(".")[0] === "hosts")
+            return;
+        step(key, ["hosts", host].concat(key.split(".")), value(key), false);
+    }
+
+    // this machine's own value of the key dropped: the shared one applies
+    // here again
+    function shared(key: string): void {
+        if (readOnly || broken || !hosted(key))
+            return;
+        step(key, where(key), undefined, false);
     }
 
     function reset(key: string): void {
@@ -121,16 +162,18 @@ Item {
         for (const key of keys) {
             if (isDefault(key))
                 continue;
+            const path = where(key);
             batch.push({
                 key: key,
-                before: raw(key),
+                path: path,
+                before: Config.valueIn(doc, path),
                 after: schema.byKey[key].d
             });
         }
         if (batch.length === 0)
             return 0;
-        for (const step of batch)
-            put(step.key, step.after);
+        for (const s of batch)
+            put(s.path, s.after);
         undone = [...undone,
             {
                 batch: batch
@@ -141,30 +184,30 @@ Item {
         return batch.length;
     }
 
-    function replay(step: var, forward: bool): void {
-        for (const s of step.batch ?? [step])
-            put(s.key, forward ? s.after : s.before);
+    function replay(done: var, forward: bool): void {
+        for (const s of done.batch ?? [done])
+            put(s.path, forward ? s.after : s.before);
         commit();
     }
 
     function undo(): void {
         if (!canUndo || readOnly)
             return;
-        const step = undone[undone.length - 1];
+        const last = undone[undone.length - 1];
         // (closed: a later change to the same key is its own step)
-        step.at = 0;
+        last.at = 0;
         undone = undone.slice(0, -1);
-        redone = [...redone, step];
-        replay(step, false);
+        redone = [...redone, last];
+        replay(last, false);
     }
 
     function redo(): void {
         if (!canRedo || readOnly)
             return;
-        const step = redone[redone.length - 1];
+        const next = redone[redone.length - 1];
         redone = redone.slice(0, -1);
-        undone = [...undone, step];
-        replay(step, true);
+        undone = [...undone, next];
+        replay(next, true);
     }
 
     function reload(): void {

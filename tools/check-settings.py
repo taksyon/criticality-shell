@@ -21,6 +21,9 @@ is not there.
   check-settings.py           exit 1 on anything stale or missing
   check-settings.py --write   write the two files first, then check
 
+A key may stand outside the sections (hosts): its table's marker names
+it, "<!-- keys hosts -->", and lists that one key.
+
 A table's marker names the section it lists, "<!-- keys bar.clock -->",
 and may name the keys it takes ("<!-- keys updates: collect purge -->";
 the section's own table then leaves them out) or the heading of its third
@@ -126,9 +129,10 @@ def read_config():
             stack.append(node)
             continue
         m = re.match(r"property ([\w<>]+) (\w+): (.+)$", strip_comment(line))
-        if m and len(stack) > 1:
+        if m:
+            # (one of the adapter's own, outside every section: hosts)
             parent = stack[-1]
-            path = parent.path + "." + m.group(2)
+            path = (parent.path + "." if parent.path else "") + m.group(2)
             try:
                 default = literal(m.group(3))
             except ValueError:
@@ -153,7 +157,8 @@ def find(top, path):
 
 
 def check_aliases(top):
-    """Config.<section> is an alias of each section of the adapter."""
+    """Config.<section> is an alias of each section of the adapter (and
+    of each key outside the sections)."""
     aliases = re.findall(r"^    readonly property alias (\w+): adapter\.(\w+)$", CONFIG.read_text(), re.M)
     for name, target in aliases:
         if name != target or find(top, target) is None:
@@ -285,7 +290,9 @@ def doc_tables(top, text):
     out, at = [], 0
     for start, end, prefix, keys, column in marks:
         node = find(top, prefix)
-        if node is None or node.kind != "JsonObject":
+        # a key outside the sections is a table of its one row
+        alone = node is not None and node.kind != "JsonObject" and "." not in prefix
+        if node is None or node.kind != "JsonObject" and not alone:
             problem(f"docs/config.md:{start + 1}: no section {prefix} in config/Config.qml")
             continue
         wanted = None
@@ -295,13 +302,13 @@ def doc_tables(top, text):
                 if find(top, key) is None:
                     problem(f"docs/config.md:{start + 1}: no setting {key} in config/Config.qml")
         table = [f"| Key | Default | {column} |", "|---|---|---|"]
-        for row in rows(node, prefix, wanted):
+        for row in [node] if alone else rows(node, prefix, wanted):
             if row.path in covered:
                 problem(f"docs/config.md:{start + 1}: {row.path} is in the table at line {covered[row.path] + 1} too")
             covered[row.path] = start
             if not row.doc:
                 problem(f"config/Config.qml:{row.line}: {row.path} has no comment over it for docs/config.md")
-            name = row.path[len(prefix) + 1:]
+            name = row.path if alone else row.path[len(prefix) + 1:]
             table.append(f"| `{name}` | {code(json.dumps(row.value(), ensure_ascii=False))} | {cell(row.doc)} |")
         # (a blank line ends the table before the mark: a line that is not
         # blank would be read as one more row)

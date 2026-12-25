@@ -861,6 +861,16 @@ QtObject {
                             fields: [
                                 sl("settings.size", "Opening size", "The share of the screen's area this window opens at. It's a window like any other, and can be resized from there.", 0.1, 0.9, 0.05, true)
                             ]
+                        },
+                        {
+                            title: "Per machine",
+                            fields: [
+                                f("map", "hosts", "Machines", "Settings a machine has of its own, where one shell.json serves several: its host name, and the part of shell.json that differs there as JSON, such as { \"bar\": { \"side\": \"left\" } }. A field this machine has its own value for carries a HOST tag; right-click a field to give it one, or to go back to the shared value.", {
+                                    keyLabel: "Host name",
+                                    valueLabel: "Its settings (JSON)",
+                                    json: true
+                                })
+                            ]
                         }
                     ]
                 }

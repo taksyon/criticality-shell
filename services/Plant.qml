@@ -37,7 +37,7 @@ Singleton {
 
     // plant.hosts gives a machine its own tempWarn and sensor, as
     // idle.hosts does its timeouts: { "yoga9i": { "tempWarn": 98 } }
-    readonly property string hostName: hostFile.text().trim()
+    readonly property string hostName: Config.hostName
     // the system, from os-release: its fields by name ({ ID, NAME, ... }).
     // (Read here, not by the dashboard's pages: a page's own FileView is
     // read again by its bindings as the shell shuts down, half gone.)
@@ -74,13 +74,6 @@ Singleton {
     // how hard the rings spin in the logo: idle drift to full tilt
     readonly property real activity: Math.min(1, 0.15 + power * 1.1)
 
-    FileView {
-        id: hostFile
-
-        path: "/etc/hostname"
-        blockLoading: true
-        printErrors: false
-    }
     FileView {
         id: osFile
 

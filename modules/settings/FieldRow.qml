@@ -9,7 +9,9 @@ import qs.components
 
 // One setting: its name at the left, the control that sets it at the right
 // (which control is the field's `kind`: see Schema). A diamond marks one
-// that is off its default; right-click for the menu that puts it back.
+// that is off its default, a HOST tag one this machine has a value of its
+// own for (its entry of `hosts`); right-click for the menu that puts it
+// back, or makes it this machine's or shared again.
 FocusScope {
     id: root
 
@@ -24,6 +26,8 @@ FocusScope {
         store.rev;
         return !store.isDefault(key);
     }
+    // this machine's own value (hosts.<name>.<key>), not the shared one
+    readonly property bool hosted: store.hosted(key)
     readonly property bool locked: store.readOnly || store.broken !== ""
     // a tick box carries its own name; the rest get the name column
     readonly property bool selfNamed: fd.kind === "check"
@@ -110,7 +114,7 @@ FocusScope {
 
         visible: !root.selfNamed
         x: root.gutter
-        width: root.nameWidth - Tokens.t(6)
+        width: root.nameWidth - Tokens.t(6) - (root.hosted ? hostTag.width + Tokens.t(6) : 0)
         height: root.tall ? Tokens.t(28) : root.height
         text: root.fd.label
         color: nameHover.hovered ? Colours.bright : Colours.text
@@ -121,6 +125,32 @@ FocusScope {
             id: nameHover
 
             onHoveredChanged: root.ui.hint(hovered ? name : null, root.fd, nameHover)
+        }
+    }
+
+    // a value of this machine's own: after the name, or a tick box's text
+    Rectangle {
+        id: hostTag
+
+        visible: root.hosted
+        x: root.selfNamed ? control.x + (control.item?.implicitWidth ?? 0) + Tokens.t(8) : name.x + Math.min(name.implicitWidth, name.width) + Tokens.t(6)
+        y: Math.round((root.tall ? Tokens.t(28) : root.height) / 2 - height / 2)
+        width: hostText.implicitWidth + Tokens.t(8)
+        height: hostText.implicitHeight + Tokens.t(2)
+        radius: Tokens.t(2)
+        color: "transparent"
+        border.width: 1
+        border.color: Colours.coolant
+
+        Txt {
+            id: hostText
+
+            anchors.centerIn: parent
+            text: "HOST"
+            color: Colours.coolant
+            font.pixelSize: Tokens.font.tiny
+            font.weight: Font.Bold
+            font.letterSpacing: Tokens.font.tracking
         }
     }
 

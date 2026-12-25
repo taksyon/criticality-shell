@@ -197,11 +197,19 @@ AppWindow {
                 book.rev;
                 return !!fd && !book.isDefault(fd.k);
             }
+            readonly property bool hosted: !!fd && book.hosted(fd.k)
 
             T.Action {
                 text: "Reset to default"
                 enabled: fieldMenu.changed && !book.readOnly
                 onTriggered: book.reset(fieldMenu.fd.k)
+            }
+            // a value of this machine's own (hosts.<name>), or the shared
+            // one again
+            T.Action {
+                text: fieldMenu.hosted ? "Back to the shared value" : "Only on this machine (" + book.host + ")"
+                enabled: !!fieldMenu.fd && !book.readOnly && book.host !== "" && fieldMenu.fd.k !== "hosts"
+                onTriggered: fieldMenu.hosted ? book.shared(fieldMenu.fd.k) : book.hostOnly(fieldMenu.fd.k)
             }
             SetMenuSeparator {}
             T.Action {
@@ -860,6 +868,7 @@ AppWindow {
                         id: sheet
 
                         readonly property var fd: desk.shownField
+                        readonly property bool hosted: !!fd && book.hosted(fd.k)
 
                         x: Tokens.t(14)
                         y: Tokens.t(12)
@@ -917,6 +926,16 @@ AppWindow {
                             maximumLineCount: 3
                             elide: Text.ElideRight
                         }
+                        Txt {
+                            width: parent.width
+                            visible: sheet.hosted
+                            text: sheet.hosted ? "HOST  " + book.host + " has its own value. The others have " + JSON.stringify(book.sharedValue(sheet.fd.k)) : ""
+                            color: Colours.coolant
+                            font.pixelSize: Tokens.font.tiny
+                            wrapMode: Text.WrapAnywhere
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                        }
                         SetButton {
                             visible: !!sheet.fd
                             text: "Reset to default"
@@ -927,6 +946,13 @@ AppWindow {
                                 return !!sheet.fd && !book.readOnly && !book.isDefault(sheet.fd.k);
                             }
                             onClicked: book.reset(sheet.fd.k)
+                        }
+                        SetButton {
+                            visible: !!sheet.fd && book.host !== "" && sheet.fd.k !== "hosts"
+                            text: sheet.hosted ? "Back to the shared value" : "Only on this machine"
+                            glyph: sheet.hosted ? "public" : "computer"
+                            enabled: !book.readOnly
+                            onClicked: sheet.hosted ? book.shared(sheet.fd.k) : book.hostOnly(sheet.fd.k)
                         }
                     }
                 }

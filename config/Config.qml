@@ -7,7 +7,9 @@ import Quickshell.Io
 
 // User settings, read from $XDG_CONFIG_HOME/criticality/shell.json (or the
 // path in $CRITICALITY_CONFIG). Every key is optional: anything missing keeps
-// the default below. The file is watched, so edits apply live.
+// the default below. The file is watched, so edits apply live. Its `hosts`
+// gives a machine keys of its own, laid over the rest where the shell runs
+// on that machine (one shell.json shared by several through git).
 //
 // This file is where a setting is made: the adapter below holds every key,
 // its type and its default, and the comment right over a key (no blank
@@ -71,12 +73,27 @@ Singleton {
     readonly property alias clock: adapter.clock
     readonly property alias files: adapter.files
     readonly property alias editor: adapter.editor
+    readonly property alias hosts: adapter.hosts
 
-    // The file as it was last read, for telling which keys have been
-    // taken out of it since: those go back to their defaults
+    // this machine's name, which `hosts` (and plant.hosts, idle.hosts) are
+    // looked up by: /etc/hostname, or $CRITICALITY_HOST in its place (a
+    // machine known by another name, and the rig, which fakes one)
+    readonly property string hostName: Quickshell.env("CRITICALITY_HOST") || hostFile.text().trim()
+    // where the adapter reads the settings in force from: shell.json with
+    // this machine's entry of `hosts` laid over it. Written here, not
+    // applied key by key after the file is read, so a key the machine
+    // overrides never stands for a moment at the shared value (a scheme
+    // or a font size changed twice at every save)
+    readonly property string inForcePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/shell.in-force.json"
+
+    // The settings in force as they were last read (the file with this
+    // machine's entry laid over it), for telling which keys have been
+    // taken out since: those go back to their defaults
     // (assets/shell.default.json), as a key that was never there has them.
     // Quickshell's adapter only sets what the file holds
     property var lastDoc: null
+    // the settings in force couldn't be written down (said once)
+    property bool inForceFailed: false
     // how many changes of the file have been seen, and how many of them
     // the read now under way (or the last one) began after
     property int changes: 0
@@ -108,6 +125,93 @@ Singleton {
         }
     }
 
+    function plain(v: var): bool {
+        return v !== null && typeof v === "object" && !Array.isArray(v);
+    }
+
+    // the value at `parts` (["bar", "side"]) of a parsed shell.json, or
+    // undefined
+    function valueIn(doc: var, parts: var): var {
+        let at = doc;
+        for (const part of parts) {
+            if (!plain(at))
+                return undefined;
+            at = at[part];
+        }
+        return at;
+    }
+
+    // `value` put at `parts` of `doc`, making the objects on the way;
+    // undefined takes the key out, and with it what that leaves empty of
+    // a machine's entry of `hosts` (the shared part keeps its objects)
+    function putIn(doc: var, parts: var, value: var): void {
+        const trail = [doc];
+        let at = doc;
+        for (const part of parts.slice(0, -1)) {
+            if (!plain(at[part]))
+                at[part] = {};
+            at = at[part];
+            trail.push(at);
+        }
+        const last = parts[parts.length - 1];
+        if (value !== undefined) {
+            at[last] = value;
+            return;
+        }
+        delete at[last];
+        if (parts[0] !== "hosts")
+            return;
+        for (let i = trail.length - 1; i > 0 && Object.keys(trail[i]).length === 0; i--)
+            delete trail[i - 1][parts[i - 1]];
+    }
+
+    // this machine's entry of `hosts` in a parsed shell.json, or null
+    function hostEntry(doc: var): var {
+        const own = hostName && plain(doc?.hosts) ? doc.hosts[hostName] : undefined;
+        return plain(own) ? own : null;
+    }
+
+    // `over` laid on `base`: objects merged key by key, anything else
+    // (a list, a number) replaced whole. A new value; neither is changed
+    function laid(base: var, over: var): var {
+        if (!plain(base) || !plain(over))
+            return over === undefined ? undefined : JSON.parse(JSON.stringify(over));
+        const out = JSON.parse(JSON.stringify(base));
+        for (const key of Object.keys(over))
+            out[key] = laid(base[key], over[key]);
+        return out;
+    }
+
+    // the settings in force on this machine: `doc` with its entry of
+    // `hosts` laid over it (`hosts` itself is not overridden from there)
+    function inForce(doc: var): var {
+        const own = hostEntry(doc);
+        if (own === null)
+            return doc;
+        const out = JSON.parse(JSON.stringify(doc));
+        for (const key of Object.keys(own)) {
+            if (key !== "hosts")
+                out[key] = laid(out[key], own[key]);
+        }
+        return out;
+    }
+
+    // whether this machine's entry of `hosts` in `doc` holds the dotted
+    // key: then that is where the key is read from, and written to
+    function hosted(doc: var, key: string): bool {
+        const parts = key.split(".");
+        const own = hostEntry(doc);
+        return parts[0] !== "hosts" && own !== null && valueIn(own, parts) !== undefined;
+    }
+
+    // where a write of the dotted key goes in `doc`: this machine's entry
+    // of `hosts` when that already holds the key (so a machine that has
+    // its own value keeps it to itself), the shared key otherwise
+    function writtenAt(doc: var, key: string): var {
+        const parts = key.split(".");
+        return hosted(doc, key) ? ["hosts", hostName].concat(parts) : parts;
+    }
+
     // every key of `was` that `now` has lost, under the adapter's object
     // `at`, set to what `defaults` says
     function restore(at: var, was: var, now: var, defaults: var): void {
@@ -129,11 +233,15 @@ Singleton {
     }
 
     function fileRead(text: string): void {
-        const doc = parsed(text);
-        // a file that isn't JSON (half written, say) changes nothing, and
-        // the adapter set nothing from it either
-        if (doc === null)
+        const raw = parsed(text);
+        // a file that isn't JSON (half written, say) changes nothing
+        if (raw === null)
             return;
+        const doc = inForce(raw);
+        // the adapter takes it from there at once (the write is blocking,
+        // and the adapter follows what its file view holds even should the
+        // write fail)
+        inForceFile.setText(JSON.stringify(doc, null, 4) + "\n");
         if (lastDoc !== null) {
             // parsed once, not at every save of the settings window
             if (defaultsRead.doc === undefined)
@@ -143,6 +251,14 @@ Singleton {
                 restore(adapter, lastDoc, doc, defaults);
         }
         lastDoc = doc;
+    }
+
+    FileView {
+        id: hostFile
+
+        path: "/etc/hostname"
+        blockLoading: true
+        printErrors: false
     }
 
     FileView {
@@ -211,6 +327,23 @@ Singleton {
             root.reading = false;
             if (root.changes !== root.readAt)
                 reread.restart();
+        }
+    }
+
+    // The settings in force: what fileRead hands it, never read back from
+    // the disk (no preload, no watch), so another shell writing the same
+    // file changes nothing here. The adapter follows its text
+    FileView {
+        id: inForceFile
+
+        path: root.inForcePath
+        preload: false
+        blockWrites: true
+        printErrors: false
+        onSaveFailed: err => {
+            if (!root.inForceFailed)
+                console.warn("Config: couldn't write", root.inForcePath, "-", FileViewError.toString(err), "(the settings still apply)");
+            root.inForceFailed = true;
         }
 
         JsonAdapter {
@@ -2093,6 +2226,18 @@ Singleton {
                 // five-pointed star it was drawn as.
                 property bool smartShapes: true
             }
+
+            // Settings a machine has of its own, for one shell.json shared by
+            // several: a host name (as in `/etc/hostname`) to a part of this
+            // file, laid over the rest when the shell runs on that machine, as
+            // in `{ "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": {
+            // "side": "left" } } }`. Objects are merged key by key (a host can
+            // add to a map, not take a key out of it); a list or a value
+            // replaces the shared one. A change to a key the machine has here
+            // (the settings window, the bar dragged to another edge) is
+            // written here, and to the shared key otherwise. `plant.hosts` and
+            // `idle.hosts` still work, and win over this.
+            property var hosts: ({})
         }
     }
 }

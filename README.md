@@ -259,6 +259,9 @@ flicker of bad signal before they lock on.
 - **Network and Bluetooth** windows.
 - **Settings window**: every key, with help beside it and Ctrl+Z.
   ([manual](docs/manual.md#settings))
+- **Per-machine settings**: one `shell.json` shared by several machines,
+  each with keys of its own, marked HOST in the settings window.
+  ([manual](docs/manual.md#one-file-several-machines))
 - **Alarm history**: the annunciator's past and the journal behind it.
 - **Operating procedures cheatsheet** (Super+/): keys as keycaps.
   ([manual](docs/manual.md#cheatsheet))
@@ -365,7 +368,8 @@ Every option lives in `~/.config/criticality/shell.json`, reread when the
 file is saved; anything left out keeps its default
 ([assets/shell.default.json](assets/shell.default.json)). The settings
 window edits the same file. [docs/config.md](docs/config.md) describes
-every key.
+every key. Its `hosts` gives a machine keys of its own, for one file shared
+by several.
 
 ## Credits
 

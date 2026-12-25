@@ -162,6 +162,9 @@ def write_doc(rig, doc, in_place=False):
     for section, keys in SAFETY.items():
         for key, value in keys.items():
             assert doc.get(section, {}).get(key) == value, "refusing to write %s.%s = %r" % (section, key, doc.get(section, {}).get(key))
+            # nor may a machine's own entry of hosts set them
+            for name, entry in (doc.get("hosts") or {}).items():
+                assert not has(entry, section + "." + key), "refusing to write hosts.%s.%s.%s" % (name, section, key)
     write_text(rig, json.dumps(doc, indent=4, ensure_ascii=False) + "\n", in_place)
 
 
@@ -999,7 +1002,9 @@ def config_doc_rows():
             continue
         m = re.match(r"^\| `([\w.]+)` \| (.*?) \| ", line)
         if m and section and in_table:
-            rows.setdefault(section + "." + m.group(1), m.group(2).strip())
+            # (a key outside the sections, under a heading of its own: hosts)
+            key = section if m.group(1) == section and "." not in section else section + "." + m.group(1)
+            rows.setdefault(key, m.group(2).strip())
     return rows, sections
 
 

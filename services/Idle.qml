@@ -38,8 +38,8 @@ import qs.config
 Singleton {
     id: root
 
-    // this machine's name, and what idle.hosts says of it
-    readonly property string hostName: hostFile.text().trim()
+    // this machine's name (Config's), and what idle.hosts says of it
+    readonly property string hostName: Config.hostName
     readonly property var host: {
         const h = Config.idle.hosts?.[hostName];
         return h !== null && typeof h === "object" ? h : ({});
@@ -100,14 +100,6 @@ Singleton {
     }
     readonly property int lockAt: Math.max(0, Number(opt("lock")) || 0)
     readonly property int warning: lockAt > 0 ? Math.max(0, Math.min(Number(opt("warning")) || 0, lockAt - 5)) : 0
-
-    FileView {
-        id: hostFile
-
-        path: "/etc/hostname"
-        blockLoading: true
-        printErrors: false
-    }
 
     // the vigilance plate is down, counting
     readonly property bool vigilant: warnMonitor.isIdle && root.enabled && lockAt > 0 && warning > 0 && !ShellState.sessionLocked

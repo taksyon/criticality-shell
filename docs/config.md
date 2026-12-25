@@ -20,6 +20,8 @@ another file.
 - **Commands are lists.** Settings that run a program take the program and
   its arguments as separate strings, as in `["systemctl", "suspend"]`. There
   is no shell in between, so wrap shell syntax in `["sh", "-c", "..."]`.
+- **One file, several machines.** [`hosts`](#hosts) gives a machine keys of
+  its own, laid over the rest of the file when the shell runs there.
 
 The sections:
 
@@ -1213,6 +1215,51 @@ The windows:
 
 Red windows are alarms and amber ones (`load`, `battery`, `charger`, `dispatch`, `userUnits`,
 `volume`, `burnup`, `restart`, `firewall`, and `ids` below severity 1) are warnings.
+
+## hosts
+
+Settings a machine has of its own, for a `shell.json` shared by several
+(kept in git, say). Each entry is a host name, as in `/etc/hostname`, and
+under it a part of `shell.json` written as the whole file is: the shell on
+that machine runs with it laid over the rest, and the other machines never
+see it.
+
+```json
+{
+  "appearance": { "fontScale": 1 },
+  "bar": { "side": "top" },
+  "hosts": {
+    "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": { "side": "left" } },
+    "vengeance": { "plant": { "tempWarn": 90 } }
+  }
+}
+```
+
+- **It is merged key by key.** An object (a section, or a map such as
+  `sounds.own`) takes the entry's keys and keeps its other ones, so an
+  entry can add to a map or change one of its keys, never take a key out.
+  A list, a number or a string replaces the shared one whole.
+- **Edits apply live**, as anywhere in the file: an entry changed or taken
+  out is followed at once, and a key it no longer has goes back to the
+  shared value (or the default).
+- **Changes stay where they belong.** A key this machine has in its entry
+  is written there when the settings window changes it, and so is the bar
+  dragged to another edge and any other change the shell writes itself;
+  every other key is written to the shared part. The settings window marks
+  such a key with a HOST tag, and its right-click menu (and the details
+  pane) gives a key a value of this machine's own or takes it back to the
+  shared one.
+- `$CRITICALITY_HOST`, set, is the name looked up in place of
+  `/etc/hostname`.
+- `plant.hosts` and `idle.hosts` still work as before, and win over
+  `hosts` for the keys they give.
+
+<!-- keys hosts -->
+| Key | Default | What it does |
+|---|---|---|
+| `hosts` | `{}` | Settings a machine has of its own, for one shell.json shared by several: a host name (as in `/etc/hostname`) to a part of this file, laid over the rest when the shell runs on that machine, as in `{ "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": { "side": "left" } } }`. Objects are merged key by key (a host can add to a map, not take a key out of it); a list or a value replaces the shared one. A change to a key the machine has here (the settings window, the bar dragged to another edge) is written here, and to the shared key otherwise. `plant.hosts` and `idle.hosts` still work, and win over this. |
+
+<!-- /keys -->
 
 ## Example
 

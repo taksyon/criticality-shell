@@ -1437,6 +1437,13 @@ class Rig:
             base = self.read_config()
         conf = deep_merge(deep_merge(base, overrides), SAFETY)
         conf["idle"]["hosts"] = {}
+        # a machine's own entry of hosts is laid over the rest by the shell:
+        # it may not set a safety key either
+        for entry in (conf.get("hosts") or {}).values():
+            for section, keys in SAFETY.items():
+                if isinstance(entry, dict) and isinstance(entry.get(section), dict):
+                    for key in keys:
+                        entry[section].pop(key, None)
         tmp = self.config_path + ".tmp"
         with open(tmp, "w") as f:
             json.dump(conf, f, indent=4)

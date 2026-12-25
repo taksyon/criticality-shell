@@ -435,6 +435,35 @@ Text sizes are logical pixels, so they follow your monitor scale. The default
 body text is 14 px and the smallest labels 11 px, the usual desktop sizes; set
 `appearance.fontScale` if that reads too small or too large on your screens.
 
+### One file, several machines
+
+One `shell.json` can serve several machines (kept in git, say) and still
+give each a few settings of its own. Its `hosts` key holds, for each host
+name (as in `/etc/hostname`), a part of the file written as the whole file
+is; on that machine the shell runs with it laid over the rest:
+
+```json
+{
+  "bar": { "side": "top" },
+  "hosts": {
+    "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": { "side": "left" } }
+  }
+}
+```
+
+On `yoga9i` the bar stands on the left with larger text; everywhere else it
+is on top. Objects are merged key by key (an entry can add to a map, not
+take a key out of it), a list or a value replaces the shared one whole, and
+an edit to an entry applies live like any other. A change the shell writes
+(the [settings window](#settings), the bar dragged to another edge, a
+calendar subscribed to) goes into this machine's entry when the entry
+already has that key, and to the shared part otherwise, so the other
+machines keep theirs. `$CRITICALITY_HOST` names the machine in place of
+`/etc/hostname`. The older `plant.hosts` and `idle.hosts` still work, and
+win over `hosts` for the keys they give. What the shell runs with, the
+entry laid over the file, is written to
+`$XDG_RUNTIME_DIR/criticality/shell.in-force.json`.
+
 ### Colours
 
 Eight schemes of its own come with it, and ten taken from well-known
@@ -4570,6 +4599,13 @@ it is centred there; on the same screen it keeps where you left it.
   listed in their own faces), radio buttons, and for a list a list view with
   keys to add, remove and reorder. An amber diamond marks one that is off
   its default; right-click it to put it back, or to copy its key.
+- A teal **HOST** tag marks a setting this machine has a value of its own
+  for ([one file, several machines](#one-file-several-machines)): a change
+  to it is written for this machine alone. Right-click a setting (or use
+  the key under its details) for **Only on this machine**, which starts
+  it at the value it has now, or **Back to the shared value**, which drops
+  the machine's own. The details show the value the other machines have.
+  Settings › Per machine lists every machine's entry as JSON.
 - At the right, what the setting under the pointer does, over the file as a
   **tree**: click a leaf to go to its control. Drag the dividers to give a
   pane more room; F9 puts the right one away.

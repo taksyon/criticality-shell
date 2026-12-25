@@ -11,6 +11,8 @@ import qs.config
 // bar dragged to another edge). The file is read, given the one change and
 // written back whole, as the settings window does it: the other keys stay
 // as they were, in their order. Config reads the file again as it changes.
+// A key this machine has in its entry of `hosts` is changed there, not in
+// the shared part (Config.writtenAt).
 //
 // It also keeps the bar's size for each edge (bar.sideSizes). However the
 // bar moves (dragged, the settings window's Side, the file edited), the
@@ -113,17 +115,10 @@ Singleton {
         }
         if (doc === null || typeof doc !== "object" || Array.isArray(doc))
             return "shell.json isn't a JSON object";
-        for (const key of Object.keys(changes)) {
-            const path = key.split(".");
-            let at = doc;
-            for (let i = 0; i < path.length - 1; i++) {
-                const next = at[path[i]];
-                if (next === null || typeof next !== "object" || Array.isArray(next))
-                    at[path[i]] = {};
-                at = at[path[i]];
-            }
-            at[path[path.length - 1]] = changes[key];
-        }
+        // a key this machine has its own value of (hosts.<name>) is
+        // written there, and stays this machine's; any other is shared
+        for (const key of Object.keys(changes))
+            Config.putIn(doc, Config.writtenAt(doc, key), changes[key]);
         cfg.setText(JSON.stringify(doc, null, 4) + "\n");
         return "";
     }

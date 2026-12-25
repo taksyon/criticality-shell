@@ -575,5 +575,6 @@
         "editor": [],
         "textLanguages": "eng",
         "smartShapes": true
-    }
+    },
+    "hosts": {}
 }
