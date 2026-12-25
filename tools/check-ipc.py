@@ -103,7 +103,7 @@ GROUPS = [
     ("Session", ["lock", "keepAwake", "idle", "nightlight", "updates", "plant-room", "nix", "drives", "polkit",
                  "scroll"]),
     ("Screens and power", ["displays", "units", "calendar", "storage", "hardware", "journal", "processes", "netmon", "perimeter",
-                           "shiftlog", "files", "editor", "reader", "mimic", "instruments", "alarm", "session", "vpn",
+                           "shiftlog", "files", "editor", "diff", "reader", "mimic", "instruments", "alarm", "session", "vpn",
                            "tablet", "charge"]),
     ("Alarms, messages and sounds", ["alarms", "lamps", "toast", "sounds"]),
     ("The log", ["log"]),

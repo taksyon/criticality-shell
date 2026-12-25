@@ -17,6 +17,7 @@ import qs.modules.background
 import qs.modules.annunciator
 import qs.modules.assistant
 import qs.modules.cheatsheet
+import qs.modules.diff
 import qs.modules.displays
 import qs.modules.files
 import qs.modules.grapher

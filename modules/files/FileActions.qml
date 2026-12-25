@@ -245,6 +245,17 @@ QtObject {
             run: c => c.pane.edit()
         },
         {
+            // two files picked, or one against what git holds of it
+            id: "compare",
+            text: "Compare",
+            textFor: c => c.n === 2 ? "Compare the two" : "Compare with git HEAD",
+            glyph: "difference",
+            group: "open",
+            where: ["file", "multi"],
+            shown: c => c.n === 1 || c.n === 2,
+            run: c => ChannelCheck.show(c.paths[0], c.n === 2 ? c.paths[1] : "", "")
+        },
+        {
             id: "otherPane",
             text: "Open in the other pane",
             glyph: "vertical_split",

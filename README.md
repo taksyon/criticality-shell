@@ -216,6 +216,10 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#fuel-map))
 - **Units**, **processes** and **spent fuel pool** (disk usage).
   ([manual](docs/manual.md#units-storage-and-processes))
+- **Channel check**: two files, or a file and its git past, side by side
+  with the changed words lit, change to change, unified at a key; also
+  from the file manager's menu.
+  ([manual](docs/manual.md#channel-check-the-diff-window))
 - **Penetrations**: every port and adapter of the machine (USB, USB-C,
   displays, audio, PCI, power, firmware) and what it can do.
   ([manual](docs/manual.md#penetrations-the-hardware-window))

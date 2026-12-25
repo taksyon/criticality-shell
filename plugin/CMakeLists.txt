@@ -36,6 +36,8 @@
 #   MarkdownInk   colours by Markdown element for a MarkdownText TextEdit
 #   JournalModel  the journal viewer's lines: a bounded buffer, filtered
 #   ZoneClock     time zones for the converter, from Qt's zone data
+#   DiffModel     two files, or a file and a git revision, compared as
+#                 side-by-side rows with word marks, off the GUI thread
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
@@ -85,6 +87,7 @@ qt_add_qml_module(criticality
         src/markdownink.h src/markdownink.cpp
         src/journalmodel.h src/journalmodel.cpp
         src/zoneclock.h src/zoneclock.cpp
+        src/diffmodel.h src/diffmodel.cpp
 )
 
 find_package(PkgConfig REQUIRED)

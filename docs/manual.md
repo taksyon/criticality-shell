@@ -1562,6 +1562,48 @@ in the `systemd-journal`, `adm` or `wheel` group. Check: `check_journal.py`
 (the rig's `journalctl` is a stand-in its check feeds), and the window's
 lines in `check_windows.py`.
 
+### Channel check: the diff window
+
+CHANNEL CHECK (COMPARE on the apparatus rack, `:diff` in the launcher,
+Compare in [fuel handling](#fuel-handling)'s menu) puts two files side by
+side, as an operator reads two redundant channels against each other, the
+lines that disagree tinted (red taken out of A, green put into B) and the
+words that changed inside a changed line lit brighter. Put a path on
+CHANNEL A and one on CHANNEL B; leave B empty to read A against git, at
+REVISION (HEAD when that is empty too) in the repository A is in. Two
+folders work as well, a title row before each file in them.
+
+- One list holds both sides, so they scroll together. Shift+wheel, or Left
+  and Right, move along lines too long for their half.
+- **NEXT** and **PREV** (n and Shift+N, F7 and Shift+F7, Alt+Down and
+  Alt+Up) go from change to change, round from the last to the first. The
+  header counts the lines put in and taken out and says which change is
+  in view; the strip at the right shows where all of them are in the file
+  (green put in, red taken out, amber both), the part in view framed, and
+  a click on it goes there.
+- **UNIFIED** (u) makes one column of it: each change's removed lines over
+  its added ones, the old and new numbers before them.
+- **RELOAD** (F5) compares again, after either file changed.
+
+It never writes either file. git does the comparing (`git diff
+--no-index`, or `git diff <revision> -- <file>`, with the whole file as
+context), and the plugin's `DiffModel` reads its output, pairs the lines
+and finds the changed words off the shell's main thread, so a file of a
+hundred thousand lines does not hold the shell up. Comparisons of more than
+about 96 MB of git output are refused. A mark is placed by its column in
+the fixed font: a line of wide characters (CJK, some emoji) has its marks a
+little off. Nothing runs while the window is shut.
+
+From the command line:
+
+```
+crit-shell ipc call diff open <a> <b>          # b "" for a against HEAD
+crit-shell ipc call diff revision <file> <rev>
+crit-shell ipc call diff toggle|close
+```
+
+Checks: `check_diff.py`, and the window's lines in `check_windows.py`.
+
 ### Effluent monitor
 
 A network monitor, named for a plant's stack monitor. It reads
@@ -1912,16 +1954,17 @@ where the pane has been.
 Shift+F10 from the keys, `m` with vim keys) opens a menu of what can be done
 there, each row with its key:
 
-- on a file: Open, Open with…, Open in the editor, Terminal here (in the
+- on a file: Open, Open with…, Open in the editor, Compare with git HEAD
+  (in the [channel check](#channel-check-the-diff-window)), Terminal here (in the
   folder shown), Cut, Copy, Paste (into the folder shown; grey when there
   is nothing to paste), Copy path, Copy or Move to the other pane, Rename,
   Compress…, Extract here and to the other pane (an archive, when `bsdtar`
   or `tar`/`unzip`/`7z` and `zip`/`zstd` are on the PATH), Move to trash,
   Delete permanently, Properties;
-- on a folder: the same, with Open in the other pane, Paste into, Terminal
+- on a folder: the same (less Compare), with Open in the other pane, Paste into, Terminal
   here (in that folder) and Bookmark this folder;
 - on several picked: what applies to all, with the count ("Move 5 to
-  trash");
+  trash"), and with exactly two picked, Compare the two;
 - on the folder's empty space: Terminal here, Paste (grey when there is
   nothing to paste), Copy path, New (file, folder), Undo, Select all,
   Invert the selection, Search subfolders, Sort by (name,
@@ -5851,6 +5894,7 @@ awkward at:
 | `LanguagePool` | The editor's built-in server and formatter tables with the user's overrides, the project folder a file belongs to, one running server per command and folder shared by its buffers, and idle shutdown. A server that isn't installed is skipped without a word; one that fails isn't retried until asked. |
 | `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover, go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
 | `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
+| `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 
 ## Credits

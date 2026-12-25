@@ -89,6 +89,22 @@ Singleton {
             detail: "Document control: a Markdown file, laid out or as text"
         },
         ShellApp {
+            key: "diff"
+            name: "COMPARE"
+            icon: "difference"
+            words: "diff compare files changes git revision channel check"
+            about: "Two files, or a file and its git past, side by side"
+            lamp: Colours.ion
+            holder: ChannelCheck
+            flag: "open"
+            opens: () => ChannelCheck.show("", "", "")
+            window: "qs.modules.diff.DiffWindow"
+            title: "Channel check"
+            command: "diff"
+            commandIcon: "difference"
+            detail: "Channel check: compare two files, or a file with git"
+        },
+        ShellApp {
             key: "assistant"
             name: "ASSISTANT"
             icon: "forum"
