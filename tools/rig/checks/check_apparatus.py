@@ -144,7 +144,7 @@ def check_not_on_the_rack(rig):
     """The dashboard, the launcher and the simulator have no key."""
     keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
     assert not {"dashboard", "launcher", "simulator"} & set(keys), keys
-    assert len(keys) == 40, len(keys)
+    assert len(keys) == 44, len(keys)
 
 
 def check_sound_trimmer_has_a_key(rig):
