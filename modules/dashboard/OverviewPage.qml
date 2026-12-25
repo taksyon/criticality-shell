@@ -4,7 +4,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Criticality
 import qs.config
 import qs.services
@@ -26,13 +25,6 @@ Item {
     signal openPage(int tab)
 
     implicitHeight: column.implicitHeight
-
-    FileView {
-        id: hostFile
-
-        path: "/etc/hostname"
-        printErrors: false
-    }
 
     component Field: Column {
         property string name
@@ -128,7 +120,7 @@ Item {
                         }
                         Field {
                             name: "STATION"
-                            value: hostFile.text().trim().toUpperCase()
+                            value: Plant.hostName.toUpperCase()
                         }
                         Field {
                             name: "ON LINE"

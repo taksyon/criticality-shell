@@ -225,22 +225,8 @@ Item {
 
     // The system, from os-release: its name, and its logo where Nerd Fonts
     // has one (the Font Logos set, drawn by the panel font when it's a Nerd
-    // Font, as the bundled one is).
-    FileView {
-        id: osFile
-
-        path: "/etc/os-release"
-        printErrors: false
-    }
-    readonly property var os: {
-        const out = {};
-        for (const line of osFile.text().split("\n")) {
-            const m = line.match(/^([A-Z_]+)=(.*)$/);
-            if (m)
-                out[m[1]] = m[2].replace(/^["']|["']$/g, "");
-        }
-        return out;
-    }
+    // Font, as the bundled one is). Plant reads os-release.
+    readonly property var os: Plant.os
     readonly property var osLogos: ({
             nixos: 0xf313, arch: 0xf303, debian: 0xf306, ubuntu: 0xf31b, fedora: 0xf30a, opensuse: 0xf314, gentoo: 0xf30d,
             alpine: 0xf300, void: 0xf32e, manjaro: 0xf312, linuxmint: 0xf30e, pop: 0xf32a, endeavouros: 0xf322, artix: 0xf31f,
@@ -253,13 +239,6 @@ Item {
         const ids = [os.ID ?? "", ...(os.ID_LIKE ?? "").split(/\s+/)].map(i => i.toLowerCase().replace(/^opensuse.*/, "opensuse"));
         const hit = ids.find(i => osLogos[i]);
         return String.fromCodePoint(hit ? osLogos[hit] : 0xf31a);
-    }
-
-    FileView {
-        id: hostFile
-
-        path: "/etc/hostname"
-        printErrors: false
     }
 
     // keycard zones: one per group, lit if the operator is in it
@@ -347,7 +326,7 @@ Item {
                         Field {
                             width: Tokens.s(165)
                             name: "STATION"
-                            value: hostFile.text().trim().toUpperCase()
+                            value: Plant.hostName.toUpperCase()
                         }
                         Field {
                             width: Tokens.s(165)

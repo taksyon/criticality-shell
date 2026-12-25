@@ -40,6 +40,18 @@ Singleton {
     // plant.hosts gives a machine its own tempWarn and sensor, as
     // idle.hosts does its timeouts: { "yoga9i": { "tempWarn": 98 } }
     readonly property string hostName: hostFile.text().trim()
+    // the system, from os-release: its fields by name ({ ID, NAME, ... }).
+    // (Read here, not by the dashboard's pages: a page's own FileView is
+    // read again by its bindings as the shell shuts down, half gone.)
+    readonly property var os: {
+        const out = {};
+        for (const line of osFile.text().split("\n")) {
+            const m = line.match(/^([A-Z_]+)=(.*)$/);
+            if (m)
+                out[m[1]] = m[2].replace(/^["']|["']$/g, "");
+        }
+        return out;
+    }
     readonly property var host: {
         const h = Config.plant.hosts?.[hostName];
         return h !== null && typeof h === "object" ? h : ({});
@@ -69,6 +81,12 @@ Singleton {
 
         path: "/etc/hostname"
         blockLoading: true
+        printErrors: false
+    }
+    FileView {
+        id: osFile
+
+        path: "/etc/os-release"
         printErrors: false
     }
 
