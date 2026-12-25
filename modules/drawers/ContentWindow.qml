@@ -924,6 +924,7 @@ PanelWindow {
         z: -3
         enabled: win.grabbing
         mask: win.mask
+        keyboardWanted: win.wantsKeyboard
         onAway: win.everyPlate("clickedAway")
     }
 

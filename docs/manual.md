@@ -2581,9 +2581,10 @@ lift, slowing to a stop (`scroll.coast`); fingers back on the pad catch it.
 While a plate holds the keyboard (the launcher, a pinned bar panel, the
 emoji picker and the like), Hyprland hands every wheel tick to the shell,
 wherever the pointer is: a tick over a plate goes to it as ever, and one
-beside every plate counts as a click there, once a stroke. The rest of
-that stroke does nothing, and the next one goes to the window under the
-pointer.
+beside every plate on that screen counts as a click there, once a stroke.
+The rest of that stroke does nothing (nor do keys typed meanwhile), and
+the next one goes to the window under the pointer. On another screen the
+wheel does nothing then; a click there puts the plate away.
 Hyprland scales touchpad scrolling before the shell gets it, by
 `input:touchpad:scroll_factor` on the shell's panels and by a window rule's
 `scroll_touchpad` in its windows (the settings window, the alarm history,
@@ -4972,8 +4973,9 @@ has to match, a match at the start of the name or of a word in it ranks
 first, and the apps you launch most come first among equals. With nothing
 typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away, and so does the wheel (or
-two fingers on the touchpad) turned anywhere beside the plates, over a
-window, say: once a stroke, and the rest of that stroke scrolls nothing,
+two fingers on the touchpad) turned anywhere beside the plates on the
+launcher's own screen, over a window, say (on another screen only a click
+does): once a stroke, and the rest of that stroke scrolls nothing,
 not the window under the pointer nor a launcher brought back meanwhile.
 The wheel over the launcher's list scrolls it as ever. It takes the
 keyboard while it's out.

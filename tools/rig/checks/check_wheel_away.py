@@ -2,8 +2,9 @@
 """A wheel beside every plate while the frame holds its focus grab puts
 the launcher away, as a click there does (modules/drawers/WheelAway.qml),
 once a stroke: the rest of it does nothing, not even to a launcher put
-out again meanwhile. A wheel over the launcher's list still scrolls it and
-leaves it out.
+out again meanwhile, and keys typed meanwhile miss the launcher put
+away. A wheel over the launcher's list still scrolls it and leaves it
+out.
 
 What stays untested here: sway has no focus grab, so it never sends the
 frame a wheel outside its input mask, as Hyprland does while the grab is
@@ -15,7 +16,12 @@ holds through the rest of a stroke, or the grab's being granted at all
 (the catcher follows the grab the frame asks for). A mouse wheel's ticks
 come through Qt; a touchpad stroke's phases (ScrollBegin, ScrollUpdate,
 ScrollEnd) cannot be given to TestEvent, so they go to the catcher's
-`take` directly."""
+`take` directly. Nor is a wheel on another screen, which Hyprland sends
+to this frame at a point outside its window, and Qt to no item: there
+the wheel leaves the launcher out (a click puts it away), a limit the
+manual states. The keys of the rest of a stroke are given to the frame
+window by TestEvent too: Hyprland's keeping the keyboard on the frame
+while the grab is held is not tested."""
 
 import os
 import time
@@ -110,6 +116,43 @@ def check_wheel_beside_the_plates_puts_the_launcher_away(rig):
     _rest(rig)
     assert rig.probe(CATCHER + ".enabled") is False
     assert rig.probe("root.frame('').grabbing") is False
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+# One key (a "q") to the frame window, as a QKeyEvent it delivers to its
+# item with the active focus
+KEY = """(() => {
+    const t = Qt.createQmlObject('import QtTest\\nTestEvent {}', root.frame('').contentItem);
+    try {
+        return t.keyClick(Qt.Key_Q, 0, -1);
+    } finally {
+        t.destroy();
+    }
+})()"""
+
+LINE = "root.find(root.panel('launcher', ''), 'objectName', 'launcherLine')"
+
+
+def check_keys_after_a_wheel_away_miss_the_launcher(rig):
+    """Through the rest of a stroke that put the launcher away, the frame
+    holds the grab, and with it (on Hyprland) the keyboard: a key then
+    goes to nothing, not to the launcher put away, so its line stays as
+    it was and it is not pinned (nor would Enter launch its pick)."""
+    mark = rig.mark()
+    x, y = _outside(rig)
+    _open(rig)
+    # (in one go: the line is found while the launcher is on show)
+    seen = rig.probe("""(() => {
+        const line = %s;
+        line.text = 'rigwheel';
+        %s;
+        const out = [%s, %s.swallowing, line.activeFocus, %s];
+        out.push(line.text, root.panel('launcher', '').pinned);
+        line.text = '';
+        return out;
+    })()""" % (LINE, WHEEL % ("root.frame('').contentItem", x, y), IS_OPEN, CATCHER, KEY))
+    assert seen == [False, True, False, True, "rigwheel", False], seen
+    _rest(rig)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 

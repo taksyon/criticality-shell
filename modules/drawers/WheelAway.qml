@@ -17,12 +17,21 @@ import QtQuick
 // stroke is taken and does nothing (`swallowing`, which the frame counts
 // as holding the grab, so the rest still comes here and not to the window
 // under the pointer, nor to a plate put out meanwhile). The stroke is over
-// at its ScrollEnd, or once the ticks have stopped a moment.
+// at its ScrollEnd, or once the ticks have stopped a moment. Its keys come
+// here too, and do nothing, unless a plate still wants them.
+//
+// Only on the frame's own screen: Hyprland sends a wheel on another
+// screen to this frame as well, but at a point outside its window, and Qt
+// gives that to no item, so the wheel there leaves the plates out (a
+// click there still puts them away).
 MouseArea {
     id: root
 
     // the frame window's input mask (a Region and those inside it)
     required property var mask
+
+    // whether a plate still wants the keyboard (the frame's wantsKeyboard)
+    property bool keyboardWanted: false
 
     // the rest of a stroke that put the plates away is being taken
     property bool swallowing: false
@@ -71,6 +80,13 @@ MouseArea {
         swallowing = true;
         quiet.restart();
         away();
+        // Hyprland leaves the keyboard on the frame while the grab is
+        // held, so the keys of the rest of the stroke would go to the
+        // plate put away (Enter launching the launcher's pick): with no
+        // plate wanting them now, they come here and do nothing. (A
+        // plate put out meanwhile takes the focus back as it opens.)
+        if (!keyboardWanted)
+            forceActiveFocus();
         return true;
     }
 
