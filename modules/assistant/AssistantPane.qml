@@ -764,6 +764,12 @@ Item {
             if (r.role === "tool" && r.ref === ref) {
                 agentsOut = false;
                 view.stick = false;
+                // (a call folded into its stretch has no height: the
+                // view would land on the row after it, so the stretch
+                // is opened first)
+                const of = root.focusing ? (root.stretches.of[i] ?? -1) : -1;
+                if (of >= 0 && root.opened[root.stretchKey(of)] !== true)
+                    root.toggleStretch(of);
                 bringIn(i);
                 engage();
                 return true;
@@ -1020,8 +1026,9 @@ Item {
         }
         return null;
     }
-    // what Claude said in reply to your last message, every word of it
-    // (not its updates on how the work went), as one
+    // what COPY copies: every row headed CLAUDE since your last message,
+    // in order, a blank line between them; not the rows headed CLAUDE ·
+    // UPDATE (its word on how the work went), nor the tools' rows
     function lastReply(): string {
         const t = lastTurn;
         if (t === null)
@@ -2814,9 +2821,9 @@ Item {
                 height: endTag.y + endTag.height + Tokens.s(6)
 
                 // Under the last reply, once it is in: a little room, then
-                // a row of small keys for it. COPY copies all Claude said
-                // in reply to your last message; RETRY sends that
-                // message again. (No thumbs: the CLI has no way to rate a
+                // a row of small keys for it. COPY copies Claude's
+                // messages since your last one, not its UPDATE rows
+                // (lastReply); RETRY sends that message again. (No thumbs: the CLI has no way to rate a
                 // reply from here.)
                 Row {
                     id: replyActs

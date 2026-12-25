@@ -3281,8 +3281,10 @@ shown as written, uncoloured; any other name gets strings, numbers, comments
 and the common keywords), and a key on each
 message (under the pointer) copies the whole of it. Under the last
 reply, once it is in, there is a little more room and a row of small
-keys: COPY puts everything Claude said in reply to your last message on
-the clipboard (not its updates on how the work went), and RETRY sends
+keys: COPY puts on the clipboard every message headed CLAUDE since your
+last message, in order and a blank line between them (not the ones
+headed CLAUDE · UPDATE, its word on how the work went, nor the tools'
+calls and what they gave back), and RETRY sends
 that message again for another reply, after the one there is (what was
 attached to it is not sent again, and Claude sees its first answer: the
 CLI has no way to take a reply back). There are no thumbs up or down:

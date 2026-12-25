@@ -12,7 +12,7 @@ each of these on a 540 px plate and the narrowest one."""
 
 import subprocess
 
-from rig import RigError, tool
+from rig import RigError, Skip, tool
 
 RIG = {
     "size": (1800, 1125),
@@ -281,6 +281,37 @@ def check_agents_key_raises_a_plate_over_the_conversation(rig):
         shut(rig)
 
 
+def check_agent_eye_opens_a_folded_stretch(rig):
+    """Focus mode on, the agent's call folded inside a stretch of tool
+    rows (a row of no height): the eye key opens that stretch, so the call
+    itself is on show in the view, not the rows after it."""
+    try:
+        rig.probe("Config.assistant.focus = true")
+        rig.probe("Assistant.code.clear()")
+        rows = [("you", "look round", "", "", ""), ("tool", "ls", "Bash", "ok", "c1"), ("tool", "pwd", "Bash", "ok", "c2"),
+                ("tool", "look into it", "Agent", "ok", "agent-x"), ("tool", "true", "Bash", "ok", "c3")]
+        rows += [("claude", "Filler %d: the rods are lowered a notch." % i, "", "", "") for i in range(30)]
+        for role, body, tag, outcome, ref in rows:
+            rig.probe("Assistant.code.add(%r, %r, %r, %r, %r)" % (role, body, tag, outcome, ref))
+        opened(rig, "code")
+        rig.wait_for(lambda: rig.probe(PANE + ".stretches.of[3]") == 1 or None, 5, what="the calls folded into a stretch")
+        rig.probe(VIEW + ".positionViewAtEnd()")
+        rig.settle(0.4)
+        assert rig.probe(PANE + ".openAgent('agent-x')") is True
+        rig.settle(0.5)
+        rig.shot("agent-eye-folded")
+        on = """(function(v) {
+            for (const d of v.contentItem.children)
+                if (d.index === 3 && d.visible && !d.pooled && d.height > 0)
+                    return d.y < v.contentY + v.height && d.y + d.height > v.contentY;
+            return false;
+        })(%s)""" % VIEW
+        rig.wait_for(lambda: rig.probe(on) or None, 5,
+                     what="the agent's call on show (top row %r, contentY %r)" % (tool_row_at_top(rig), rig.probe(VIEW + ".contentY")))
+    finally:
+        shut(rig)
+
+
 def pasted(rig):
     paste = tool("wl-paste")
     r = subprocess.run([paste, "--no-newline"], env=rig.env(), stdin=subprocess.DEVNULL,
@@ -291,8 +322,15 @@ def pasted(rig):
 def check_last_reply_has_copy_and_retry(rig):
     """Under the last reply, once it is in: room, then COPY and RETRY,
     clear of the reply and of the END tag, none while a reply comes.
-    COPY puts Claude's reply on the clipboard; RETRY sends your last
+    COPY puts Claude's messages since your last one on the clipboard
+    (not its UPDATE rows); RETRY sends your last
     message again and a second reply comes."""
+    # (what COPY put on the clipboard is read back: without wl-paste the
+    # check would pass with COPY never looked at)
+    try:
+        tool("wl-paste")
+    except RigError as e:
+        raise Skip("COPY cannot be read back: %s" % e)
     try:
         opened(rig, "chat")
         assert rig.probe("Assistant.chat.send('slow first')") is True
@@ -319,15 +357,13 @@ def check_last_reply_has_copy_and_retry(rig):
             assert k["y"] >= last["y"] + last["h"] + geo["s"] - 0.5, "a key too close under the reply: %r %r" % (k, last)
             assert not overlap(k, tag), "a key over the END tag: %r %r" % (k, tag)
         assert not overlap(keys[0], keys[1]), keys
-        # COPY: the reply, as Claude wrote it
-        try:
-            tool("wl-paste")
-            have_paste = True
-        except RigError:
-            have_paste = False
+        # COPY: every CLAUDE message since your last one, a blank line
+        # between, and not an UPDATE row
+        rig.probe("(Assistant.chat.add('claude', 'Working on it.', 'update'), Assistant.chat.add('claude', 'One more thing.'))")
+        rig.settle(0.3)
+        want = "Slow reply to: slow first\n\nOne more thing."
         click(rig, "replyCopyKey")
-        if have_paste:
-            rig.wait_for(lambda: (pasted(rig) or "") == "Slow reply to: slow first" or None, 5, what="the reply on the clipboard")
+        rig.wait_for(lambda: (pasted(rig) or "") == want or None, 5, what="the reply on the clipboard (%r)" % pasted(rig))
         # RETRY: the same words again, and another reply
         n = rig.probe("Assistant.chat.log.count")
         click(rig, "replyRetryKey")
