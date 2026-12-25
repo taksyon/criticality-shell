@@ -201,6 +201,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#fuel-map))
 - **Units**, **processes** and **spent fuel pool** (disk usage).
   ([manual](docs/manual.md#units-storage-and-processes))
+- **Penetrations**: every port and adapter of the machine (USB, USB-C,
+  displays, audio, PCI, power, firmware) and what it can do.
+  ([manual](docs/manual.md#penetrations-the-hardware-window))
 - **Effluent monitor**: every connection on the network, with marks on what
   looks wrong, and Suricata's alerts if you run it.
   ([manual](docs/manual.md#effluent-monitor))

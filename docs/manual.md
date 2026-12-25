@@ -1471,6 +1471,31 @@ crit-shell ipc call displays reset    # forget the kept layouts
   shell's. A finger resting still on a zone, or two at once, open nothing
   ([Palm rejection](#palm-rejection)).
 
+### Penetrations: the hardware window
+
+PENETRATIONS (HARDWARE on the apparatus rack, `:hardware` in the launcher,
+`crit-shell ipc call hardware toggle|open|close`) lists every port and
+adapter of the machine, as a plant lists the lines through its
+containment wall, and says in a line what each can do. The buses down the
+left are USB (each socket, with its USB 2 and USB 3 halves, what it holds,
+and the devices with their speed, class and power draw), USB-C (power and
+data roles, power delivery, alternate modes such as DisplayPort, the
+partner plugged in, Thunderbolt and USB4 devices), DISPLAY (each connector,
+the screen on it by its EDID name, its modes), AUDIO (cards, codecs and the
+jacks the kernel can sense), STORAGE, CAMERA, NETWORK (adapters, Bluetooth,
+radios switched off), POWER (battery health and cycles, chargers and USB-C
+supplies), PCI (each device, its driver and its PCIe link) and BOARD (the
+machine, board and firmware, from DMI). The count by a bus is how many of
+its cards are live; its lamp is amber when one wants a look (an
+overcurrent, a battery under 70% of its new size, a radio off). Up and Down
+step through the buses.
+
+It is read without root, from sysfs and `lspci`, by
+`services/hardware-survey.py`: when the window opens, on REFRESH (or F5),
+and when udev sees a device come or go while it is open. Nothing is read
+while it is shut. Checks: `check_hardware.py`, and the window's lines in
+`check_windows.py`.
+
 ### Effluent monitor
 
 A network monitor, named for a plant's stack monitor. It reads

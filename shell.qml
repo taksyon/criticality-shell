@@ -20,6 +20,7 @@ import qs.modules.cheatsheet
 import qs.modules.displays
 import qs.modules.files
 import qs.modules.grapher
+import qs.modules.hardware
 import qs.modules.mimic
 import qs.modules.netmon
 import qs.modules.planner

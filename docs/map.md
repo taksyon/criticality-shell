@@ -50,6 +50,8 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `FrameTools.qml`: How the tools in the frame show themselves (border.tools): "slots" a lit slot for each in the frame, shining softly at rest "dark" the same slots ...
 - `FuelMap.qml`: The fuel map (modules/fuelmap): the workspaces zoomed out to a line of cards, as the bar's fuel cells are a line of them, to pick one from
 - `Generator.qml`: The turbine generator: what the machine draws, in watts, read as the plant's electrical output (1 W to the megawatt, so a laptop idles at 6 MWe and a ...
+- `hardware-survey.py`: The penetrations survey: every port and adapter of this machine, read without root from sysfs (and lspci for the PCI names), printed once as JSON
+- `Hardware.qml`: The penetrations survey: what each port and adapter of this machine is and what it can do (modules/hardware)
 - `Hypr.qml`: Hyprland state and dispatchers
 - `Idle.qml`: The vigilance device: the shell's own idle timeouts (idle.enabled), in place of hypridle
 - `KeepAwake.qml`: Keep awake: holds off the idle timeouts (dimming, locking, sleeping) for a while or until turned off
@@ -297,6 +299,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `MathField.qml`: A line of mathematics, typed where it is set: the cursor moves through the fraction, the power and the root themselves (Editor.js)
 - `Maths.js`: The graphing calculator's mathematics: reading a line and working it out
 - `Plot.qml`: The graph paper: a grid that picks its own steps, the axes, and every line of the sheet that draws
+
+### modules/hardware
+
+- `HardwarePane.qml`: THE PENETRATIONS: each port and adapter of the machine, as the lines through a containment wall are listed, and what it can do (services/Hardware)
+- `HardwareWindow.qml`: THE PENETRATIONS in a window of their own (HardwarePane.qml is what it shows): each port of the machine and what it can do
 
 ### modules/idle
 
@@ -669,6 +676,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_files_deck.py`: Fuel handling's sample deck (modules/files/FilesDeck.qml): with a sound under the cursor the foot of the places shows its name, PLAY and where it is ...
 - `check_files_header.py`: Fuel handling's header, as the editor's: the core and the menu key at the top left, the key sliding the menu bar out (FILE, EDIT, VIEW, GO, HELP), a ...
 - `check_fuelmap.py`: The fuel map (modules/fuelmap/FuelMapWindow.qml) on its way into a workspace: the card it zooms into shows the wallpaper round its windows, as the ...
+- `check_hardware.py`: The penetrations, the hardware window: the survey is read when the window opens and on REFRESH, never while it is shut, and its helper reads ports ...
 - `check_idle.py`: The idle dimmer and wluma: wluma (automatic brightness), where it runs, is stopped while the backlight is dimmed and started again after, so it does ...
 - `check_keep_awake.py`: Keep awake (services/KeepAwake.qml) over a restart of the shell: what is set is kept in keep-awake.json ({"minutes": N, "until": ms}, compact) and is ...
 - `check_launcher_counts.py`: The launcher's "most used" counts an app whose first window Hyprland opens (started by a key of Hyprland's or anything else), matched to its desktop ...
@@ -728,7 +736,7 @@ function. Where each target is handled:
 - `services/Recorder.qml`: record
 - `services/Scroll.qml`: scroll
 - `services/Session.qml`: session
-- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, network-window, plant-room
+- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, network-window, plant-room
 - `services/ShellState.qml`: apps, assistant, assistant-window, bar, bay, brightness, calc, calendar, controls, dashboard, emoji, launcher, osd, panels, settings, switcher, terminal, tools
 - `services/ShiftLog.qml`: shiftlog
 - `services/Sounds.qml`: sounds

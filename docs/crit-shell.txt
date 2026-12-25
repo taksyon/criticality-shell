@@ -312,6 +312,8 @@ COMMANDS
                                 filesystem, as a du treemap of a mount
     storage open <path>         open it, straight to a mount or a
                                 directory ("" as it was)
+    hardware toggle|open|close  the penetrations: each port and adapter
+                                of the machine and what it can do
     processes toggle|open|close the processes window: search, sort by
                                 CPU, memory, name or PID, tree by
                                 parent, signals to your own processes

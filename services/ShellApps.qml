@@ -294,6 +294,24 @@ Singleton {
             title: "Spent fuel pool"
         },
         ShellApp {
+            key: "hardware"
+            name: "HARDWARE"
+            icon: "usb"
+            words: "ports usb thunderbolt pci devices lspci lsusb hardware interface penetrations"
+            about: "Every port of the machine and what it can do"
+            lamp: Colours.ion
+            holder: Hardware
+            flag: "open"
+            window: "qs.modules.hardware.HardwareWindow"
+            title: "Penetrations"
+            // the penetrations: each port and adapter of the machine and
+            // what it can do
+            ipc: "hardware"
+            command: "hardware"
+            commandIcon: "memory"
+            detail: "Penetrations: every port and adapter, and what it can do"
+        },
+        ShellApp {
             key: "displays"
             name: "DISPLAYS"
             icon: "desktop_windows"
