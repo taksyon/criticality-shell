@@ -53,6 +53,13 @@ Rectangle {
         else if (isVideo)
             Instruments.openTrim(file);
     }
+    // a key of the deck takes the keyboard as it is clicked: hand it back
+    // to the directory, or the arrows and the vim keys stop moving the
+    // cursor until a row is clicked
+    function keysBack(): void {
+        if (pane)
+            pane.focusView();
+    }
 
     objectName: "filesDeck"
     implicitHeight: !wanted ? 0 : isSound ? Tokens.t(112) : Tokens.t(84)
@@ -163,7 +170,10 @@ Rectangle {
             enabled: !!root.player
             glyph: root.playing ? "stop" : "play_arrow"
             text: root.playing ? "STOP" : "PLAY"
-            onClicked: root.toggle()
+            onClicked: {
+                root.toggle();
+                root.keysBack();
+            }
         }
         SetButton {
             objectName: "filesDeckTrim"
@@ -172,7 +182,10 @@ Rectangle {
             text: "TRIM"
             tone: root.isSound ? Colours.coolant : Colours.uranium
             tip: root.isSound ? "Open it in the sound trimmer" : "Open it in the trimmer"
-            onClicked: root.trim()
+            onClicked: {
+                root.trim();
+                root.keysBack();
+            }
         }
     }
 }

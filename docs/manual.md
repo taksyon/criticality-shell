@@ -1909,24 +1909,27 @@ files). For several things picked, their count and total size.
 
 **The sample deck.** With a sound file under the cursor (wav, mp3, flac,
 ogg, opus, m4a and the other kinds the sound trimmer reads), the foot of
-the places shows it: its name, **PLAY** (**STOP** while it plays), where it
-is and how long it runs, and a bar to click to go to a point of it. **TRIM**
-opens it in the [sound trimmer](#sound-trimmer). With a video under the
-cursor (mp4, mkv, webm, mov, m4v, avi) the deck holds only **TRIM**, which
-opens it in the [trimmer](#trimmer). Moving the cursor off the file stops it; the deck
-is away on any other file, in the trash, and while the places are icons.
+the places shows it: its name, **PLAY** (**STOP** while it plays; PLAY
+again goes on from there), where it is and how long it runs, and a bar to
+click to play from a point of it. **TRIM** opens it in the
+[sound trimmer](#sound-trimmer). With a video under the cursor (mp4, mkv,
+webm, mov, m4v, avi) the deck holds only **TRIM**, which opens it in the
+[trimmer](#trimmer). The keys stay with the directory after a click on the
+deck, and moving the cursor off the file stops it. The deck is away on any
+other file, in the trash, while the places are icons, and where it would
+leave the places under some four rows (a short window with the terminal
+docked).
 
 **Storage.** While the terminal is docked (F4, Ctrl+`), the room under the
 places beside it reads out the disk the folder shown is on: where it is
 mounted, its device and filesystem (ext4, btrfs...), its size, a bar of ten
-cells, and what is used (with the percentage) and free. Under it, the disks:
-every mounted filesystem, the fullest
-first, with how full it is (the bar amber from `alarms.diskPercent`) and
-what is free, as the pane's foot counts it. The one the pane the keys are
-in is on is outlined. A click opens the
-[spent fuel pool](#units-storage-and-processes) on it, to see what fills it.
-It is read as it shows, every half a minute while it does, and as each
-job ends; reading it starts no scan.
+cells, and what is used (with the percentage) and free. Under it, the
+disks: every mounted filesystem, the fullest first, with how full it is
+(the bar amber from `alarms.diskPercent`) and what is free, as the pane's
+foot counts it. The one the pane the keys are in is on is outlined. A click
+opens the [spent fuel pool](#units-storage-and-processes) on it, to see
+what fills it. It is read as it shows, every half a minute while it does,
+and as each job ends; reading it starts no scan.
 
 ### Night light
 

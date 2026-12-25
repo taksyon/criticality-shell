@@ -1,9 +1,11 @@
 # tools/rig/checks/check_files_deck.py
 """Fuel handling's sample deck (modules/files/FilesDeck.qml): with a sound
 under the cursor the foot of the places shows its name, PLAY and where it
-is; PLAY plays it (or says why not) and STOP stops it; TRIM opens it in the
-sound trimmer, and on a video in the trimmer. On any other file the deck is
-away. The rig has no sound: what is checked is the player's state."""
+is; PLAY plays it (or says why not) and STOP stops it; the keys stay with
+the directory after a click on the deck, and moving the cursor off the file
+stops it; TRIM opens it in the sound trimmer, and on a video in the
+trimmer. On any other file the deck is away. The rig has no sound: what is
+checked is the player's state."""
 
 import os
 import struct
@@ -15,6 +17,8 @@ PANE = "Files.pane"
 HERE = PANE + ".here"
 DECK = PANE + ".deck"
 TITLE = "Fuel handling"
+# how long the tone runs
+SECONDS = 20
 
 
 def _rect(rig):
@@ -32,7 +36,9 @@ def _at(rig, value):
 
 
 def _fixtures(rig):
-    """A two-second tone, a video's name and a text file in ~/Music/deck."""
+    """A tone of twenty seconds (long enough not to run out under the
+    check, so that a stop is STOP's or the cursor's doing), a video's name
+    and a text file in ~/Music/deck."""
     d = os.path.join(rig.home, "Music", "deck")
     os.makedirs(d, exist_ok=True)
     tone = os.path.join(d, "tone.wav")
@@ -40,7 +46,7 @@ def _fixtures(rig):
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(8000)
-        w.writeframes(b"".join(struct.pack("<h", (i % 40 - 20) * 600) for i in range(16000)))
+        w.writeframes(b"".join(struct.pack("<h", (i % 40 - 20) * 600) for i in range(8000 * SECONDS)))
     clip = os.path.join(d, "clip.mp4")
     open(clip, "wb").close()
     note = os.path.join(d, "notes.txt")
@@ -61,7 +67,9 @@ def _js(s):
 def check_deck_plays_and_trims(rig):
     """The deck follows the file under the cursor: none on a text file, a
     sound's name with PLAY on a .wav, TRIM alone on a video. PLAY plays
-    (or the readout says why it can't), STOP stops; TRIM opens the sound
+    (or the readout says why it can't), STOP stops it where it is; a click
+    on the deck leaves the keys with the directory, and the cursor moved
+    off the sound stops it and lets go of the player; TRIM opens the sound
     trimmer on the sound and the trimmer on the video."""
     mark = rig.mark()
     d, tone, clip, note = _fixtures(rig)
@@ -86,13 +94,31 @@ def check_deck_plays_and_trims(rig):
         rig.wait_for(lambda: rig.probe("%s.playing || %s.fault !== ''" % (DECK, DECK)), 8, what="PLAY to play or say why not")
         played = rig.probe(DECK + ".playing")
         if played:
-            rig.wait_probe("%s.duration > 1500 && %s.position > 0" % (DECK, DECK), True, 8)
-            assert rig.probe("root.find(%s, 'objectName', 'filesDeckTime').text" % PANE).endswith("/ 00:02.0")
+            # (a second and a half in, so that going on from there and
+            # starting again can be told apart below)
+            rig.wait_probe("%s.duration > 1500 && %s.position > 1500" % (DECK, DECK), True, 8)
+            assert rig.probe("root.find(%s, 'objectName', 'filesDeckTime').text" % PANE).endswith("/ 00:%02d.0" % SECONDS)
             rig.click(*_at(rig, "filesDeckPlay"))
             rig.wait_probe(DECK + ".playing", False, 5)
+            # stopped by STOP, well before its end, and it stays there
+            at = rig.probe(DECK + ".position")
+            assert 1500 < at < SECONDS * 500, "STOP left it at %s ms of %s" % (at, SECONDS * 1000)
+            rig.click(*_at(rig, "filesDeckPlay"))
+            rig.wait_probe(DECK + ".playing", True, 5)
+            again = rig.probe(DECK + ".position")
+            assert again > at - 500, "PLAY after STOP at %s ms went on from %s" % (at, again)
         else:
             fault = rig.probe(DECK + ".fault")
             assert rig.probe("root.find(%s, 'objectName', 'filesDeckTime').text" % PANE) == fault
+
+        # the click on PLAY left the keys with the directory: Up moves the
+        # cursor off the sound, which stops it and lets go of the player
+        # (a key sent twice would land on the video: no player there either)
+        rig.key_until("Up", lambda: rig.probe(HERE + ".currentPath") != tone, what="Up to move the cursor after a click on the deck")
+        rig.wait_probe("%s.playing || !!%s.player" % (DECK, DECK), False, 5)
+        _cursor_on(rig, d, tone)
+        rig.wait_probe("!!%s.player" % DECK, True, 5)
+        assert rig.probe(DECK + ".playing") is False, "back on the sound, it plays by itself"
 
         rig.click(*_at(rig, "filesDeckTrim"))
         rig.wait_probe("Instruments.soundTrimOpen", True, 5)
