@@ -223,6 +223,10 @@ Item {
                 width: reading.width - Tokens.t(48)
                 // (what was typed, saved or not; nothing while unseen)
                 text: reading.visible ? Reader.draft : ""
+                // (the user's own file: its HTML is taken, and its pictures
+                // drawn from beside it)
+                html: true
+                folder: Reader.path.slice(0, Reader.path.lastIndexOf("/"))
                 face: Tokens.font.mono
                 px: Tokens.font.body
                 onTapped: words => {

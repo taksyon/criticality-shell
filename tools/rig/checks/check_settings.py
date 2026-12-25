@@ -50,7 +50,7 @@ COMMENT_BY_END = {
     ".qml": "// %s", ".js": "// %s", ".cpp": "// %s", ".h": "// %s", ".hpp": "// %s", ".c": "// %s",
     ".py": "# %s", ".sh": "# %s", ".nix": "# %s", ".install": "# %s", ".lua": "-- %s",
     ".mk": "# %s", ".frag": "// %s", ".vert": "// %s",
-    ".md": "<!-- %s -->", ".xml": "<!-- %s -->",
+    ".md": "<!-- %s -->", ".xml": "<!-- %s -->", ".desktop": "# %s",
 }
 # Files that cannot carry a comment: pictures, sounds, compiled shaders,
 # JSON, and data

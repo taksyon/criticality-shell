@@ -5,6 +5,7 @@ SYNOPSIS
     crit-shell [-d]
     crit-shell ipc call <target> <function> [arguments...]
     crit-shell ipc show
+    crit-shell read <file>
     crit-shell-restart [command...]
     crit-shell help | --help | -h
 
@@ -35,6 +36,13 @@ STARTING AND STOPPING
         relaunched after a crash has no arguments for the pattern to
         match: "crit-shell list --all" shows its process ID, for
         "crit-shell kill --pid <id>".
+
+OPENING A FILE
+    crit-shell read <file>
+        Open a Markdown file in the running shell's document reader.
+        A relative path is taken from the folder it is called in (the
+        "reader file" call takes it from home). The reader's .desktop
+        entry, criticality-reader.desktop, runs this for text/markdown.
 
 COMMANDS
     Each is "crit-shell ipc call" and then one of these lines. Every

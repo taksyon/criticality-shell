@@ -8,8 +8,11 @@ file asked for, until SAVE or REVERT; Ctrl+E, Ctrl+S and the path line
 work from the keyboard, and Fuel handling's Open with opens a Markdown
 file here. Headings and strong words take their colours
 (assistant.markdown, MarkdownInk), and a colour given badly is the
-scheme's own."""
+scheme's own. A README's inline HTML is laid out as it means, with local
+pictures drawn and nothing fetched (MarkdownHtml), and the package's
+criticality-reader.desktop opens a file here through `crit-shell read`."""
 
+import json
 import os
 
 PLANT = "# Reactor log\n\nCore **stable**.\n\n- rods in\n- pumps on\n\n```python\ndef scram(): return 'now'\n```\n"
@@ -288,4 +291,158 @@ def check_reader_colours_by_element(rig):
     finally:
         rig.probe("Config.assistant.markdown.heading1 = ''")
         rig.probe("Config.assistant.markdown.strong = ''")
+        _shut(rig)
+
+
+# A Markdown file written as a project's README is: inline HTML the
+# reader takes as what it means (markdownhtml.h), and some it must not.
+HTML = """<p align="center"><img src="pics/dot.png" alt="station logo" width="40"></p>
+
+<h2 align="center">Reactor <i>manual</i></h2>
+
+Rods<br>pumps, <b>scram</b>, <em>coolant</em>, <kbd>Ctrl</kbd>, x<sup>sq</sup>, H<sub>low</sub>, <a href="https://example.invalid/m">the handbook</a>, `<b>literal</b>`, <blink>odd</blink>.
+
+<!-- operator note:
+
+hidden -->
+
+<img src="https://pictures.invalid/remote.png" alt="remote plant"> ![local](pics/dot.png) <img src="/dev/zero" alt="zero device"> <img src="pics/pipe.png" alt="a pipe">
+
+<details>
+<summary>Shift notes</summary>
+
+Kept open.
+</details>
+
+<div align="right">signed off</div>
+
+<img src="pics/wide.png" alt="a wide picture">
+
+<table>
+<tr><th>Loop</th><td>primary</td></tr>
+</table>
+"""
+
+# what MarkdownInk made of the first place each word is found, and the
+# pictures drawn (INKS can meet a paragraph twice: once each)
+LOOKS = ("(function(words) { const inks = [...new Set(%s)]; const out = {}; for (const w of words) for (const k of inks) { const l = k.look(w);"
+         " if (l.found) { out[w] = l; break; } } out.pictures = inks.reduce((n, k) => n + k.pictures(), 0); return out; })(%%s)" % INKS)
+
+
+# the logo as laid out, in the first paragraph: a picture alone on a
+# centred line is given a no-break space, or Qt Quick draws it at the
+# left (and QTextDocument.find reads a no-break space as a space)
+LOGO = " \ufffc"
+
+# each paragraph's laid out width, and the page's
+WIDTHS = ("(function walk(i, out) { if (!i) return out; if (i.objectName === 'replyProse' && i.visible) out.push([i.contentWidth, i.width]);"
+          " for (const k of (i.children || [])) walk(k, out); if (i.contentItem && i.contentItem !== i) walk(i.contentItem, out); return out; })(%s, [])")
+
+
+def _png(path, w=40, h=20):
+    """A small red PNG."""
+    import struct
+    import zlib
+    raw = b"".join(b"\x00" + b"\xff\x00\x00" * w for _ in range(h))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def check_reader_takes_inline_html(rig):
+    """The common inline HTML of a README laid out as it means (bold,
+    italics, code, keys, super- and subscript, links, line breaks,
+    headings and paragraphs aligned, details open with its summary, a
+    table, comments hidden); a local picture drawn from beside the file,
+    one on the web and one at a device or a pipe left as their alt text;
+    an unknown tag and a tag in code shown as written."""
+    mark = rig.mark()
+    pics = os.path.join(rig.home, "notes", "pics")
+    os.makedirs(pics, exist_ok=True)
+    _png(os.path.join(pics, "dot.png"))
+    _png(os.path.join(pics, "wide.png"), 4000, 10)
+    pipe = os.path.join(pics, "pipe.png")
+    if not os.path.exists(pipe):
+        os.mkfifo(pipe)
+    try:
+        _open(rig, "readme.md", HTML)
+        _laid(rig, "scram")
+        words = "\n".join(rig.probe(WORDS % (PANE, "replyProse")))
+        for gone in ("<p", "<img", "<h2", "<br", "<b>scram", "<details", "<summary", "<div", "<table", "<td", "operator note", "hidden -->", "station logo"):
+            assert gone not in words, "%r is still on the page: %r" % (gone, words)
+        for kept in ("<b>literal</b>", "<blink>odd</blink>", "remote plant", "zero device", "a pipe", "▾ Shift notes", "Kept open."):
+            assert kept in words, "%r is not on the page: %r" % (kept, words)
+        want = ["Reactor", "manual", "scram", "coolant", "Ctrl", "sq", "low", "the handbook", "<b>literal</b>", "remote plant",
+                "Shift notes", "signed off", "Loop", "primary", "pumps", LOGO]
+        got = rig.wait_for(lambda: (lambda o: o if all(w in o for w in want) else None)(rig.probe(LOOKS % json.dumps(want))), 10, what="every word laid out")
+        expect = [
+            ("Reactor", "heading", 2), ("Reactor", "align", "center"), ("manual", "italic", True),
+            ("scram", "bold", True), ("coolant", "italic", True), ("Ctrl", "code", True),
+            ("sq", "sup", True), ("low", "sub", True), ("the handbook", "href", "https://example.invalid/m"),
+            ("<b>literal</b>", "code", True), ("<b>literal</b>", "bold", False),
+            ("remote plant", "href", "https://pictures.invalid/remote.png"),
+            ("Shift notes", "bold", True), ("signed off", "align", "right"),
+            (LOGO, "align", "center"), ("Loop", "table", True), ("Loop", "bold", True), ("primary", "table", True), ("pumps", "table", False),
+        ]
+        wrong = ["%r: %s is %r, not %r" % (w, k, got[w].get(k), v) for w, k, v in expect if got[w].get(k) != v]
+        assert not wrong, "\n".join(wrong)
+        # the logo, the Markdown picture and the wide one, from pics/
+        # beside the file; none wider than the page
+        assert got["pictures"] == 3, "%d pictures drawn, not 3" % got["pictures"]
+        wide = rig.probe(WIDTHS % PANE)
+        assert wide and all(w <= page + 1 for w, page in wide), "a paragraph wider than the page: %r" % wide
+        rig.shot("reader-html")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+        return "%d words looked at" % len(want)
+    finally:
+        _shut(rig)
+
+
+def check_reader_opens_from_its_desktop_entry(rig):
+    """The package's criticality-reader.desktop says it opens Markdown,
+    and its Exec, run as a file manager runs it (a path from where it was
+    called), opens the file in the running shell's reader: through
+    `crit-shell read`, with the package's own wrapper pointed at the rig's
+    shell."""
+    import shlex
+    import subprocess
+    mark = rig.mark()
+    entry = os.path.join(rig.pkg, "share", "applications", "criticality-reader.desktop")
+    assert os.path.exists(entry), "the package installs no %s" % entry
+    keys = {}
+    with open(entry) as f:
+        for line in f:
+            if "=" in line and not line.startswith("#"):
+                k, v = line.rstrip("\n").split("=", 1)
+                keys[k] = v
+    assert keys.get("Type") == "Application" and keys.get("NoDisplay") == "true", keys
+    assert {"text/markdown", "text/x-markdown"} <= set(keys.get("MimeType", "").split(";")), keys.get("MimeType")
+    argv = shlex.split(keys["Exec"])
+    outer = os.path.join(rig.pkg, "bin", "crit-shell")
+    assert argv[:2] == [outer, "read"] and argv[2:] == ["%f"], "Exec is %r" % keys["Exec"]
+    # the package's crit-shell, its Quickshell the rig's (which runs the
+    # rig's copy of the shell)
+    with open(outer) as f:
+        text = f.read()
+    inner = os.path.join(rig.pkg, "libexec", "crit-shell")
+    assert inner in text, outer
+    here = os.path.join(rig.dir, "crit-shell-outer")
+    with open(here, "w") as f:
+        f.write(text.replace(inner, rig.wrapper))
+    os.chmod(here, 0o755)
+    try:
+        with open(_path(rig, "other.md"), "w") as f:
+            f.write("# Other plant\n")
+        for cwd, arg, want in ((rig.home, "notes/other.md", _path(rig, "other.md")),
+                               (os.path.join(rig.home, "notes"), _path(rig), _path(rig))):
+            r = subprocess.run([here, "read", arg], cwd=cwd, env=rig.env(), stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+            assert r.returncode == 0, r.stdout
+            rig.wait_probe("Reader.windowOpen", True)
+            rig.wait_probe("Reader.path", want)
+            rig.wait_probe("Reader.read", True)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
         _shut(rig)

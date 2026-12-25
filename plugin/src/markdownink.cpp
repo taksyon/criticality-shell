@@ -1,6 +1,7 @@
 // plugin/src/markdownink.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "markdownink.h"
+#include "markdownhtml.h"
 
 #include <QRegularExpression>
 #include <QTextBlock>
@@ -53,9 +54,41 @@ void MarkdownInk::setMarkdown(const QString &md)
     render();
 }
 
+void MarkdownInk::setHtml(bool on)
+{
+    if (on == m_html)
+        return;
+    m_html = on;
+    emit htmlChanged();
+    if (m_fills)
+        render();
+}
+
+void MarkdownInk::setFolder(const QString &f)
+{
+    if (f == m_folder)
+        return;
+    m_folder = f;
+    emit folderChanged();
+    if (m_fills && m_html)
+        render();
+}
+
+// (with `html`, the pictures in the text: those it drew from files are
+// the only ones there can be, and a picture taken out leaves its format
+// behind in the document's list)
 int MarkdownInk::pictures() const
 {
-    return m_doc ? picturesIn(m_doc) : 0;
+    if (!m_doc)
+        return 0;
+    if (!m_html)
+        return picturesIn(m_doc);
+    int n = 0;
+    for (QTextBlock b = m_doc->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it)
+            if (it.fragment().charFormat().isImageFormat())
+                n += it.fragment().length();
+    return n;
 }
 
 // The Markdown into the document, with no HTML taken and no picture left.
@@ -65,12 +98,14 @@ int MarkdownInk::pictures() const
 // text loses its marks, which leaves a link where each picture was (and
 // costs code in that same text its `!`, the price of not guessing where
 // code is). Should a picture come through all the same, the text is laid
-// out as plain text.
+// out as plain text. With `html`, every `![` is made a link at once,
+// with a sign that says it was a picture (MarkdownHtml), and code keeps
+// its `!`.
 void MarkdownInk::render()
 {
     if (!m_doc)
         return;
-    QString md = m_markdown;
+    QString md = m_html ? MarkdownHtml::unpicture(MarkdownHtml::mark(m_markdown)) : m_markdown;
     if (md.contains(QLatin1String("!["))) {
         QTextDocument scratch;
         scratch.setMarkdown(md, kFeatures);
@@ -87,6 +122,8 @@ void MarkdownInk::render()
     m_doc->setMarkdown(md, kFeatures);
     if (picturesIn(m_doc) > 0)
         m_doc->setPlainText(m_markdown);
+    else if (m_html)
+        MarkdownHtml::apply(m_doc, m_folder);
 }
 
 void MarkdownInk::setColours(const QVariantMap &c)
@@ -192,4 +229,35 @@ QString MarkdownInk::colourOf(const QString &text) const
     at.setPosition(found.selectionStart() + 1);
     const QBrush b = at.charFormat().foreground();
     return b.style() == Qt::NoBrush ? QString() : b.color().name();
+}
+
+QVariantMap MarkdownInk::look(const QString &text) const
+{
+    QVariantMap out;
+    const QTextCursor found = m_doc ? m_doc->find(text) : QTextCursor();
+    out[QStringLiteral("found")] = !found.isNull();
+    if (found.isNull())
+        return out;
+    QTextCursor at(m_doc);
+    at.setPosition(found.selectionStart() + 1);
+    const QTextCharFormat cf = at.charFormat();
+    const QTextBlockFormat bf = at.blockFormat();
+    out[QStringLiteral("bold")] = cf.fontWeight() >= QFont::Bold;
+    out[QStringLiteral("italic")] = cf.fontItalic();
+    out[QStringLiteral("underline")] = cf.fontUnderline();
+    out[QStringLiteral("strike")] = cf.fontStrikeOut();
+    out[QStringLiteral("code")] = cf.fontFixedPitch();
+    out[QStringLiteral("sup")] = cf.verticalAlignment() == QTextCharFormat::AlignSuperScript;
+    out[QStringLiteral("sub")] = cf.verticalAlignment() == QTextCharFormat::AlignSubScript;
+    out[QStringLiteral("href")] = cf.isAnchor() ? cf.anchorHref() : QString();
+    const Qt::Alignment a = bf.alignment() & Qt::AlignHorizontal_Mask;
+    out[QStringLiteral("align")] = a & Qt::AlignHCenter ? QStringLiteral("center")
+                                   : a & Qt::AlignRight ? QStringLiteral("right")
+                                   : a & Qt::AlignJustify ? QStringLiteral("justify")
+                                                          : QStringLiteral("left");
+    out[QStringLiteral("heading")] = bf.headingLevel();
+    out[QStringLiteral("quote")] = bf.intProperty(QTextFormat::BlockQuoteLevel);
+    out[QStringLiteral("table")] = at.currentTable() != nullptr;
+    out[QStringLiteral("rule")] = bf.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth);
+    return out;
 }

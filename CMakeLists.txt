@@ -30,4 +30,8 @@ if(INSTALL_SHELL)
         DESTINATION "${INSTALL_QSCONFDIR}")
     # the scheme drawn from the wallpaper (services/Colours.qml runs it)
     install(PROGRAMS tools/gen-schemes.py DESTINATION "${INSTALL_QSCONFDIR}/tools")
+    # the document reader as an application, for text/markdown: its Exec
+    # runs `crit-shell read`, from PATH (nix/package.nix makes it the
+    # package's own)
+    install(FILES packaging/criticality-reader.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 endif()

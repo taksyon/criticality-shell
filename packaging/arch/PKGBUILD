@@ -84,7 +84,9 @@ package() {
   DESTDIR="$pkgdir" cmake --install build
   local share=/usr/share/criticality-shell src="$srcdir/$pkgname"
 
-  # crit-shell: Quickshell on the shell's directory; `help` is its own page
+  # crit-shell: Quickshell on the shell's directory; `help` is its own
+  # page, `read FILE` opens a file in the running shell's document reader
+  # (what the reader's .desktop entry, installed by cmake, runs)
   install -Dm644 "$src/docs/crit-shell.txt" "$pkgdir/usr/share/doc/criticality-shell/crit-shell.txt"
   install -Dm644 "$src/docs/manual.md" "$src/docs/config.md" "$src/README.md" -t "$pkgdir/usr/share/doc/criticality-shell/"
   install -d "$pkgdir/usr/bin" "$pkgdir/usr/share/man/man1"
@@ -93,6 +95,10 @@ package() {
 case \$1 in
   help | --help | -h) exec cat /usr/share/doc/criticality-shell/crit-shell.txt ;;
   --quickshell-help) shift; exec quickshell --help "\$@" ;;
+  read)
+    f=\${2:-}
+    case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
+    exec quickshell -p $share ipc call reader file "\$f" ;;
 esac
 exec quickshell -p $share "\$@"
 EOF

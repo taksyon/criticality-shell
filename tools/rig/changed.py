@@ -152,6 +152,7 @@ RULES = [
     ("LICENSE", NAMED, "the licence"),
     (".gitignore", NAMED, "git's ignore list"),
     (".luarc.json", NAMED, "the Lua language server's settings"),
+    ("packaging/criticality-reader.desktop", NAMED, "the reader's .desktop entry, installed by the package"),
     ("packaging/*", NAMED, "packaging, not used by the rig"),
     ("hyprland-plugin/*", NAMED, "the Hyprland plugin, which the rig has no Hyprland for"),
     ("assets/words/README.md", NAMED, "docs"),

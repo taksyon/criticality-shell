@@ -209,7 +209,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays
   out replies, with an EDIT toggle to a plain text box, SAVE and REVERT;
-  what you typed is kept until one of the two.
+  what you typed is kept until one of the two. A README's inline HTML
+  (bold, links, centred headings, tables, details, local pictures) is
+  laid out, never run, and it can be the default app for Markdown.
   ([manual](docs/manual.md#document-control-markdown-reader))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.

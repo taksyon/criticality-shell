@@ -34,6 +34,12 @@ class QTextDocument;
 // (an ordered list's), table. What is not named keeps the TextEdit's own
 // colour. Precedence inside a block: link, code, then the block's own
 // (heading, quote, table), then strong and emphasis.
+//
+// `html` (the document reader's, for a file the user opened) takes the
+// common inline HTML of a Markdown file as what it means, and draws
+// pictures from files on this machine, from `folder` when relative
+// (markdownhtml.h): still never through Qt's HTML importer, and never
+// fetched from the web.
 class MarkdownInk : public QObject
 {
     Q_OBJECT
@@ -41,6 +47,8 @@ class MarkdownInk : public QObject
     Q_PROPERTY(QQuickTextDocument *document READ document WRITE setDocument NOTIFY documentChanged)
     Q_PROPERTY(QVariantMap colours READ colours WRITE setColours NOTIFY coloursChanged)
     Q_PROPERTY(QString markdown READ markdown WRITE setMarkdown NOTIFY markdownChanged)
+    Q_PROPERTY(bool html READ html WRITE setHtml NOTIFY htmlChanged)
+    Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
 
 public:
     explicit MarkdownInk(QObject *parent = nullptr) : QObject(parent) {}
@@ -51,16 +59,27 @@ public:
     void setColours(const QVariantMap &c);
     QString markdown() const { return m_markdown; }
     void setMarkdown(const QString &md);
-    // how many pictures the document holds (none, ever: what the rig asks)
+    bool html() const { return m_html; }
+    void setHtml(bool on);
+    QString folder() const { return m_folder; }
+    void setFolder(const QString &f);
+    // how many pictures the document holds (none, ever, without `html`:
+    // what the rig asks)
     Q_INVOKABLE int pictures() const;
     // the colour set at the first place `text` is found ("" for none, or
     // not found): what the rig reads to see an element was coloured
     Q_INVOKABLE QString colourOf(const QString &text) const;
+    // what is made of the first place `text` is found: {found, bold,
+    // italic, underline, strike, code, sup, sub, href, align, heading,
+    // quote, table, rule}, for the rig
+    Q_INVOKABLE QVariantMap look(const QString &text) const;
 
 signals:
     void documentChanged();
     void coloursChanged();
     void markdownChanged();
+    void htmlChanged();
+    void folderChanged();
 
 private:
     void render();
@@ -72,6 +91,8 @@ private:
     QPointer<QTextDocument> m_doc;
     QVariantMap m_colours;
     QString m_markdown;
+    QString m_folder;
+    bool m_html = false;
     // `markdown` was given: the document is this object's to fill
     bool m_fills = false;
     bool m_busy = false;

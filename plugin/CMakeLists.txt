@@ -36,6 +36,7 @@
 #   FileOps       the file manager's jobs: copy, move, trash, delete, with
 #                 progress, cancel, name-clash questions and undo
 #   MarkdownInk   colours by Markdown element for a MarkdownText TextEdit
+#   MarkdownHtml  the document reader's inline HTML (internal to MarkdownInk)
 #   JournalModel  the journal viewer's lines: a bounded buffer, filtered
 #   ZoneClock     time zones for the converter, from Qt's zone data
 #   FileFacts     what a path is, asked without opening it
@@ -93,6 +94,7 @@ qt_add_qml_module(criticality
         src/dirmodel.h src/dirmodel.cpp
         src/fileops.h src/fileops.cpp
         src/markdownink.h src/markdownink.cpp
+        src/markdownhtml.h src/markdownhtml.cpp
         src/journalmodel.h src/journalmodel.cpp
         src/zoneclock.h src/zoneclock.cpp
         src/filefacts.h src/filefacts.cpp

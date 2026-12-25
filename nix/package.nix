@@ -190,7 +190,10 @@ stdenv.mkDerivation (finalAttrs: {
       --add-flags "-p $out/share/criticality-shell"
 
     # `crit-shell help` (and --help, -h) prints the shell's own page, which
-    # is also crit-shell(1); anything else goes to Quickshell as before
+    # is also crit-shell(1); `crit-shell read FILE` opens a file in the
+    # document reader of the running shell (from where it was called: the
+    # shell's own folder is not the caller's), which is what the reader's
+    # .desktop entry runs; anything else goes to Quickshell as before
     install -Dm644 ../docs/crit-shell.txt $out/share/doc/criticality-shell/crit-shell.txt
     mkdir -p $out/libexec $out/share/man/man1
     mv $out/bin/crit-shell $out/libexec/crit-shell
@@ -199,10 +202,16 @@ stdenv.mkDerivation (finalAttrs: {
     case \$1 in
       help | --help | -h) exec cat $out/share/doc/criticality-shell/crit-shell.txt ;;
       --quickshell-help) shift; exec $out/libexec/crit-shell --help "\$@" ;;
+      read)
+        f=\''${2:-}
+        case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
+        exec $out/libexec/crit-shell ipc call reader file "\$f" ;;
     esac
     exec $out/libexec/crit-shell "\$@"
     EOF
     chmod +x $out/bin/crit-shell
+    substituteInPlace $out/share/applications/criticality-reader.desktop \
+      --replace-fail "Exec=crit-shell " "Exec=$out/bin/crit-shell "
     {
       echo '.TH CRIT-SHELL 1 "" "criticality-shell ${finalAttrs.version}" "User Commands"'
       sed -e 's/\\/\\e/g' -e "s/^\\([.']\\)/\\\\\\&\\1/" -e 's/^[A-Z][A-Z '"'"']*$/.fi\n.SH "&"\n.nf/' $out/share/doc/criticality-shell/crit-shell.txt

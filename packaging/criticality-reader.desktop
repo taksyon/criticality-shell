@@ -1,0 +1,17 @@
+# packaging/criticality-reader.desktop
+# DOCUMENT CONTROL, the shell's Markdown reader, as an application other
+# programs can open a Markdown file with (xdg-open, a file manager, the
+# default for text/markdown). `crit-shell read` hands the file to the
+# running shell; there is no reader without the shell. Kept out of menus:
+# the shell's own launcher and rack already open the reader.
+[Desktop Entry]
+Type=Application
+Name=Document Control
+GenericName=Markdown Reader
+Comment=Read a Markdown file in criticality-shell's document reader
+Exec=crit-shell read %f
+Icon=text-markdown
+Terminal=false
+NoDisplay=true
+MimeType=text/markdown;text/x-markdown;
+Categories=Utility;

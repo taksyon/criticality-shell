@@ -18,7 +18,10 @@ import "Highlight.js" as Highlight
 // out, and asks Qt's own parser rather than a pattern what is a picture.
 // A link opens only when it is http or https. Headings, lists, links,
 // quotes, tables, inline code, strong and emphasised words each take a
-// colour of their own (assistant.markdown, MarkdownInk).
+// colour of their own (assistant.markdown, MarkdownInk). With `html`
+// (the document reader: a file the user opened) the common inline HTML of
+// a Markdown file is taken as what it means and pictures are drawn from
+// files on this machine, still never fetched (MarkdownHtml).
 Column {
     id: root
 
@@ -34,6 +37,10 @@ Column {
     // sizes as a form window's (Tokens.t, the text size: the shift log's
     // notes) or the frame's (Tokens.s: the assistant, the reader)
     property bool form: false
+    // take inline HTML as HTML, and draw pictures from files on this
+    // machine: from `folder` when their path is relative
+    property bool html: false
+    property string folder: ""
 
     // a press on words that can be selected, and a change to what is
     // selected in them (`words` is the TextEdit)
@@ -114,11 +121,35 @@ Column {
         return false;
     }
 
+    // With `html`, paragraphs as they are laid out: one an HTML comment,
+    // a <div>, <p>, <center> or <table> is open at runs on into the next
+    // (MarkdownInk reads tags one paragraph at a time), and one of only
+    // comments and the tags round a block (a lone </details>) is none.
+    // Only a count of tags, never a guard: what is code is still the
+    // parser's to say.
+    function held(paras: var): var {
+        const out = [];
+        let run = "";
+        const count = (t, re) => (t.match(re) || []).length;
+        for (const p of paras) {
+            run = run === "" ? p : run + "\n\n" + p;
+            const opened = run.lastIndexOf("<!--") > run.lastIndexOf("-->") || count(run, /<(div|p|center|table)(\s[^>]*)?>/gi) > count(run, /<\/(div|p|center|table)\s*>/gi);
+            if (opened)
+                continue;
+            if (!/^\s*((<!--[\s\S]*?-->|<\/?(details|div|p|center|picture)(\s[^>]*)?>)\s*)*$/i.test(run))
+                out.push(run);
+            run = "";
+        }
+        if (run !== "")
+            out.push(run);
+        return out;
+    }
+
     // [{code, text, lang, long}]
     function parts(md: string): var {
         const out = [];
         const prose = t => {
-            for (const p of t.split(/\n[ \t]*\n/))
+            for (const p of root.html ? root.held(t.split(/\n[ \t]*\n/)) : t.split(/\n[ \t]*\n/))
                 if (p.trim() !== "")
                     out.push({
                         code: false,
@@ -172,6 +203,7 @@ Column {
             kept.remove(now.length, kept.count - now.length);
     }
     onTextChanged: refresh()
+    onHtmlChanged: refresh()
     Component.onCompleted: refresh()
 
     ListModel {
@@ -237,6 +269,8 @@ Column {
                 document: prose.textDocument
                 colours: root.elementInk
                 markdown: prose.part?.text ?? ""
+                html: root.html
+                folder: root.folder
             }
         }
     }
