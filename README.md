@@ -228,7 +228,7 @@ flicker of bad signal before they lock on.
   ruler, magnifier, checksums, a regex tester, video and sound trimmers
   and more.
   ([manual](docs/manual.md#tool-rack))
-- **Freeze-frame screenshots**, with a darkroom to retouch them (zoom in to mark small things).
+- **Freeze-frame screenshots**, with a darkroom to retouch them (zoom in to mark small things, save to a folder and name of your choosing).
   ([manual](docs/manual.md#screenshots))
 - **Screen recorder**, with desktop audio and the mic.
 - **Glyph register**: emoji, symbols and Nerd Font glyphs.

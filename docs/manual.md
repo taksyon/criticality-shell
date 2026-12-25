@@ -4568,6 +4568,15 @@ Until you save it the
 shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.
 
+**Save as.** **Shift+S** (or the SAVE AS key) asks where first: a card over
+the shot lists the folders in `screenshot.directory` (or in the folder you
+last saved to this way, while the shell runs); a click goes into one, `..`
+up. Type the name over the one offered (`.png` is added if it has no
+ending; a name with a `/` in it is a path, from the folder on show, or
+from `/` or `~`) and press Enter or SAVE HERE. Nothing is written over: a
+name that is taken is refused on the card. Esc or CANCEL puts the card
+away and leaves the preview up. The shot is saved with its marks.
+
 **The retouching desk.** With **E** (or the EDIT key) two trays slide out of
 the preview's sides: tools, undo, redo and CLEAR on the left; colours, line
 weight (fine to start with) and FILL on the right. The tools stand in groups:

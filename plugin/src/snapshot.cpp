@@ -72,6 +72,25 @@ QString Snapshot::keep(const QString &from, const QString &dir)
     return to;
 }
 
+QString Snapshot::keepAs(const QString &from, const QString &to)
+{
+    if (!QFileInfo::exists(from) || to.isEmpty() || QFileInfo::exists(to))
+        return {};
+    if (!QDir().mkpath(QFileInfo(to).absolutePath()) || !QFile::copy(from, to))
+        return {};
+    return QFileInfo(to).absoluteFilePath();
+}
+
+bool Snapshot::exists(const QString &path)
+{
+    return !path.isEmpty() && QFileInfo::exists(path);
+}
+
+QStringList Snapshot::folders(const QString &dir)
+{
+    return QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name | QDir::IgnoreCase);
+}
+
 bool Snapshot::discard(const QString &path)
 {
     const QFileInfo info(path);

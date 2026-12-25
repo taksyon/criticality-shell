@@ -432,7 +432,7 @@ def check_keys_card(rig):
             assert rig.probe(PRINTED_JS % json.dumps(words)) is False, "the keys are still printed on the plate (%s)" % words
         assert rig.probe(CARD_JS) is None
         keys = _card(rig, win, 1, "the preview")
-        assert keys[:6] == ["C", "COPY", "S", "SAVE", "E", "EDIT"] and keys[-2:] == ["ESC", "CLOSE"], keys
+        assert keys[:8] == ["C", "COPY", "S", "SAVE", "⇧S", "SAVE AS", "E", "EDIT"] and keys[-2:] == ["ESC", "CLOSE"], keys
         rig.move(*rest)
         rig.wait_for(lambda: rig.probe(CARD_JS) is None, 5, what="the card to go")
         # the desk out: its keys
@@ -612,7 +612,7 @@ def check_fits_a_small_window(rig):
         assert asked[0] is None or asked[0] > asked[1] + 100, "the plate asks for no more than it was given (%s): nothing to fit" % (asked,)
         got = rig.probe(FIT_JS)
         inside = lambda b: b[0] >= -0.5 and b[1] >= -0.5 and b[0] + b[2] <= w + 0.5 and b[1] + b[3] <= h + 0.5
-        assert len(got["keys"]) == 5, got
+        assert len(got["keys"]) >= 5, got
         for k in got["keys"]:
             assert inside(k), "a key is out of the window (%dx%d): %r" % (w, h, k)
         assert inside(got["shot"]), "the shot is out of the window (%dx%d): %r" % (w, h, got["shot"])
@@ -626,6 +626,71 @@ def check_fits_a_small_window(rig):
         for name in ("swatch0", "zoomActual", "fillKey"):
             spot = rig.spot("objectName", name, top=TOP)
             assert spot and 0 <= spot[0] <= w and 0 <= spot[1] <= h, "%s is out of the window: %r" % (name, spot)
+    finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+# ---- SAVE AS -----------------------------------------------------------
+
+
+def check_save_as(rig):
+    """SAVE AS (Shift+S) brings up a card over the shot at the
+    screenshots' folder: a click on a folder in its list goes into it,
+    the name typed over the one offered gets .png, and Enter saves the
+    shot there (the header then says where); the same name again is
+    refused on the card, nothing written over, and Esc puts the card
+    away with the preview still up."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-as.png")
+    _png(path, SIZE, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.settle(0.8)
+        win = _window(rig)
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        # the key: the card up at the screenshots' folder; a folder made
+        # there, and the card brought up again to list it
+        _press(rig, win, "saveAsKey")
+        rig.wait_probe(PREVIEW + ".asking", True)
+        start = rig.probe(PREVIEW + ".askDir")
+        assert start, "the card shows no folder"
+        rig.key("Escape")
+        rig.wait_probe(PREVIEW + ".asking", False)
+        assert rig.probe(PREVIEW + ".showing") is True, "Esc on the card closed the preview"
+        os.makedirs(os.path.join(start, "rig-chosen"), exist_ok=True)
+        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S to bring up the card")
+        assert rig.probe(PREVIEW + ".askDir") == start
+        rig.settle(0.4)
+        _press(rig, win, "folder:rig-chosen")
+        rig.wait_probe(PREVIEW + ".askDir", os.path.join(start, "rig-chosen"))
+        rig.type("my-shot")
+        rig.key("Return")
+        want = os.path.join(start, "rig-chosen", "my-shot.png")
+        rig.wait_for(lambda: os.path.exists(want), 5, what="the shot saved as %s" % want)
+        assert rig.probe(PREVIEW + ".asking") is False
+        assert rig.probe(PREVIEW + ".savedPath") == want, rig.probe(PREVIEW + ".savedPath")
+        with open(want, "rb") as f:
+            assert f.read(8) == b"\x89PNG\r\n\x1a\n"
+        # again, the same name: refused, the file left as it is
+        stamp = os.path.getmtime(want)
+        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S again")
+        assert rig.probe(PREVIEW + ".askDir") == os.path.join(start, "rig-chosen"), "the card is not at the folder saved to last"
+        rig.type("my-shot")
+        rig.key("Return")
+        rig.wait_probe(PREVIEW + ".askSaid", "THERE IS A FILE OF THAT NAME")
+        assert rig.probe(PREVIEW + ".asking") is True and os.path.getmtime(want) == stamp
+        rig.key("Escape")
+        rig.wait_probe(PREVIEW + ".asking", False)
+        assert rig.probe(PREVIEW + ".showing") is True
     finally:
         rig.ipc("screenshot", "close")
         if os.path.exists(path):

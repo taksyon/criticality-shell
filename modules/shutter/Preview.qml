@@ -17,7 +17,7 @@ import qs.components
 // the workspace it was taken on, and stays there), not an overlay. Nothing is on disk yet (unless screenshot.autoSave is on);
 // the shot sits in the runtime directory, in memory, until it's saved here
 // or the preview closes.
-//   C copy   S save   E edit   Shift+W to a work order
+//   C copy   S save   Shift+S save as   E edit   Shift+W to a work order
 //   Enter copy and close   Esc, or the window closed: close
 // WORK ORDER (Shift+W) hands the shot as it is on show, marks and all, to the
 // shift log, which comes up with it in hand for a card or a new order to
@@ -33,6 +33,10 @@ import qs.components
 // and erasing with undo; the screen ruler's key is at the head of the tray. Copy and save then take the shot with
 // its marks. Shift+E hands it to screenshot.editor instead, if one is set
 // (none is by default).
+//
+// SAVE AS (Shift+S) asks where first: a card over the shot with the
+// folders to go through, from screenshot.directory (or the last one saved
+// to by it), and the name to give it; nothing is written over.
 //
 // The ink is one of the scheme's ten colours, one mixed on the wheel, or
 // one picked off the shot; six of your own are kept between sessions in
@@ -142,6 +146,7 @@ Scope {
     ]) : [
         { key: "C", does: "COPY" },
         { key: "S", does: "SAVE" },
+        { key: "⇧S", does: "SAVE AS" },
         { key: "E", does: "EDIT" }
     ].concat(canHandOff ? [
         { key: "⇧E", does: editorName }
@@ -168,7 +173,7 @@ Scope {
         markedPath = "";
         markedRevision = -1;
         orderedRevision = -1;
-        saveFailed = orderFailed = copied = handedOff = editing = touched = false;
+        saveFailed = orderFailed = copied = handedOff = editing = touched = asking = false;
         root.screen = screen ?? Quickshell.screens[0] ?? null;
         showing = true;
     }
@@ -178,6 +183,7 @@ Scope {
             return;
         showing = false;
         editing = false;
+        asking = false;
         if (path !== plainPath && !handedOff)
             files.discard(path);
         path = plainPath = markedPath = "";
@@ -220,6 +226,68 @@ Scope {
         saveFailed = kept === "";
         if (kept !== "")
             plainPath = kept;
+    }
+
+    // SAVE AS: the card up (`asking`), at the folder saved to by it last
+    // or screenshot.directory, the name a new one's
+    property bool asking: false
+    property string askDir: ""
+    property var askFolders: []
+    property string askSaid: ""
+    property string lastAskDir: ""
+    property string askName: ""
+
+    function saveAs(): void {
+        if (desk)
+            desk.commit();
+        askSaid = "";
+        askName = files.newPath(Config.screenshot.directory).split("/").pop();
+        browse(lastAskDir !== "" && files.exists(lastAskDir) ? lastAskDir : files.directory(Config.screenshot.directory));
+        asking = true;
+    }
+    function browse(dir: string): void {
+        askDir = dir.replace(/\/+$/, "") || "/";
+        askFolders = files.folders(askDir);
+    }
+    // the shot as it is on show to the folder on show under `name` (".png"
+    // added if it has no ending); a name with a / in it is a path, from the
+    // folder on show or, from / or ~, from there. false, and said on the
+    // card, if it is not written
+    function saveTo(name: string): bool {
+        name = name.trim();
+        if (name === "" || name.endsWith("/")) {
+            askSaid = "NAME IT FIRST";
+            return false;
+        }
+        const home = Quickshell.env("HOME");
+        let to = name.startsWith("/") ? name : name === "~" || name.startsWith("~/") ? home + name.slice(1) : askDir.replace(/\/$/, "") + "/" + name;
+        if (!/\.[A-Za-z0-9]{1,5}$/.test(to.split("/").pop()))
+            to += ".png";
+        if (files.exists(to)) {
+            askSaid = "THERE IS A FILE OF THAT NAME";
+            return false;
+        }
+        let ok = false;
+        if (edited) {
+            ok = desk.save(to);
+            if (ok) {
+                markedPath = to;
+                markedRevision = revision;
+            }
+        } else {
+            const kept = files.keepAs(plainPath || path, to);
+            ok = kept !== "";
+            if (ok)
+                plainPath = kept;
+        }
+        if (!ok) {
+            askSaid = "COULDN'T SAVE THERE";
+            return false;
+        }
+        saveFailed = false;
+        lastAskDir = to.replace(/\/[^\/]*$/, "") || "/";
+        asking = false;
+        return true;
     }
 
     // The shot as it is on show onto a work order: a copy of it among the
@@ -1142,7 +1210,7 @@ Scope {
                 readonly property real shotW: Math.max(1, Math.round(natW * shown))
                 readonly property real shotH: Math.max(1, Math.round(natH * shown))
                 // the keys in one row
-                readonly property real keysWide: Tokens.s(108) * 4 + orderKey.width + keyRow.spacing * 4
+                readonly property real keysWide: Tokens.s(108) * 4 + saveAsKey.width + orderKey.width + keyRow.spacing * 5
                 // the least the stage is, for the trays to come out of
                 readonly property real trayStage: toolTray.height + win.trayDrop + Tokens.s(14) - chrome
 
@@ -1181,7 +1249,7 @@ Scope {
                         else if (k === Qt.Key_C)
                             root.copy();
                         else if (k === Qt.Key_S)
-                            root.save();
+                            shift ? root.saveAs() : root.save();
                         else if (root.editing && (k === Qt.Key_Plus || k === Qt.Key_Equal))
                             root.zoomBy(1.5, -1, -1);
                         else if (root.editing && k === Qt.Key_Minus)
@@ -1207,7 +1275,7 @@ Scope {
                     } else if (k === Qt.Key_C) {
                         root.copy();
                     } else if (k === Qt.Key_S) {
-                        root.save();
+                        shift ? root.saveAs() : root.save();
                     } else if (k === Qt.Key_W && shift) {
                         // (plain W is a tool's, F the fill's)
                         root.toOrder();
@@ -1552,6 +1620,17 @@ Scope {
                         onClicked: root.save()
                     }
                     Key {
+                        id: saveAsKey
+
+                        objectName: "saveAsKey"
+                        width: Math.max(Tokens.s(108), implicitWidth)
+                        text: "SAVE AS"
+                        led: true
+                        latch: true
+                        lit: root.asking
+                        onClicked: root.asking ? root.asking = false : root.saveAs()
+                    }
+                    Key {
                         width: Tokens.s(108)
                         text: "EDIT"
                         led: true
@@ -1575,6 +1654,191 @@ Scope {
                         text: "CLOSE"
                         led: true
                         onClicked: root.close()
+                    }
+                }
+
+                // ---- SAVE AS: where, and under what name ----------------
+                // A card over the shot: the folder on show and the
+                // folders in it to go into (.. up), the name, SAVE HERE.
+                // Enter saves, Esc puts the card away (the preview stays).
+                Item {
+                    id: askCard
+
+                    objectName: "saveAsCard"
+                    visible: root.asking
+                    x: Math.round((plate.width - width) / 2)
+                    y: Math.round(stage.y)
+                    width: Math.min(plate.width - plate.pad * 2, Tokens.s(560))
+                    height: Math.max(Tokens.s(260), Math.min(stage.height, Tokens.s(440)))
+                    onVisibleChanged: {
+                        if (visible) {
+                            nameField.text = root.askName;
+                            nameField.select(0, nameField.text.replace(/\.png$/, "").length);
+                            nameField.forceActiveFocus();
+                        } else {
+                            plate.forceActiveFocus();
+                        }
+                    }
+
+                    // clicks on the card stay on it, off the shot
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    }
+                    CutBox {
+                        anchors.fill: parent
+                        tl: Tokens.s(10)
+                        br: Tokens.s(10)
+                        color: Colours.alpha(Colours.crust, 0.97)
+                        borderColor: Colours.accent
+                    }
+                    // a scan line down its left edge, lit
+                    Rectangle {
+                        x: Tokens.s(10)
+                        y: Tokens.s(14)
+                        width: Tokens.s(3)
+                        height: Tokens.s(18)
+                        color: Colours.accent
+                    }
+                    Txt {
+                        id: askTitle
+
+                        x: Tokens.s(22)
+                        y: Tokens.s(14)
+                        text: "SAVE AS"
+                        label: true
+                        color: Colours.bright
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.s(16)
+                        anchors.left: askTitle.right
+                        anchors.leftMargin: Tokens.s(14)
+                        anchors.baseline: askTitle.baseline
+                        horizontalAlignment: Text.AlignRight
+                        // a long path cut from the left keeps its end
+                        elide: Text.ElideLeft
+                        text: root.tilde(root.askDir)
+                        color: Colours.coolant
+                        font.pixelSize: Tokens.font.small
+                    }
+
+                    ListView {
+                        id: askList
+
+                        objectName: "saveAsFolders"
+                        x: Tokens.s(14)
+                        y: askTitle.y + askTitle.height + Tokens.s(10)
+                        width: parent.width - Tokens.s(28)
+                        height: nameBox.y - y - Tokens.s(10)
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: (root.askDir === "/" ? [] : [".."]).concat(root.askFolders)
+
+                        delegate: ListRow {
+                            required property string modelData
+
+                            objectName: "folder:" + modelData
+                            width: askList.width
+                            icon: modelData === ".." ? "arrow_upward" : "folder"
+                            text: modelData
+                            accent: Colours.accent
+                            onClicked: root.browse(modelData === ".." ? (root.askDir.replace(/\/[^\/]*$/, "") || "/") : (root.askDir === "/" ? "" : root.askDir) + "/" + modelData)
+                        }
+
+                        Coast {
+                            target: askList
+                        }
+                    }
+
+                    // the name: typed, Enter saves
+                    Item {
+                        id: nameBox
+
+                        x: Tokens.s(14)
+                        y: askKeys.y - height - Tokens.s(8)
+                        width: parent.width - Tokens.s(28)
+                        height: Tokens.s(34)
+
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.s(5)
+                            br: Tokens.s(5)
+                            color: Colours.plate
+                            borderColor: nameField.activeFocus ? Colours.accent : Colours.edge
+                        }
+                        Txt {
+                            id: nameLabel
+
+                            x: Tokens.s(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "NAME"
+                            label: true
+                            color: Colours.label
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        TextInput {
+                            id: nameField
+
+                            objectName: "saveAsName"
+                            anchors.left: nameLabel.right
+                            anchors.leftMargin: Tokens.s(10)
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Colours.bright
+                            selectionColor: Colours.alpha(Colours.accent, 0.4)
+                            selectedTextColor: Colours.bright
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.body
+                            clip: true
+                            selectByMouse: true
+                            onTextEdited: root.askSaid = ""
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    root.saveTo(text);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Escape) {
+                                    root.asking = false;
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        id: askKeys
+
+                        x: Tokens.s(14)
+                        y: parent.height - height - Tokens.s(14)
+                        spacing: Tokens.s(10)
+
+                        Key {
+                            objectName: "saveHere"
+                            width: Math.max(Tokens.s(124), implicitWidth)
+                            text: "SAVE HERE"
+                            led: true
+                            lamp: Colours.coolant
+                            onClicked: root.saveTo(nameField.text)
+                        }
+                        Key {
+                            width: Math.max(Tokens.s(108), implicitWidth)
+                            text: "CANCEL"
+                            onClicked: root.asking = false
+                        }
+                    }
+                    Txt {
+                        anchors.left: askKeys.right
+                        anchors.leftMargin: Tokens.s(12)
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.s(14)
+                        anchors.verticalCenter: askKeys.verticalCenter
+                        elide: Text.ElideRight
+                        text: root.askSaid
+                        label: true
+                        color: Colours.error
+                        font.pixelSize: Tokens.font.tiny
                     }
                 }
 
