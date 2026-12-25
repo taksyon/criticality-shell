@@ -143,11 +143,16 @@ Singleton {
 
     // `value` put at `parts` of `doc`, making the objects on the way;
     // undefined takes the key out, and with it what that leaves empty of
-    // a machine's entry of `hosts` (the shared part keeps its objects)
+    // a machine's entry of `hosts` (the shared part keeps its objects).
+    // A null on the way in an entry (a section taken out there, so at its
+    // defaults) becomes those defaults first: made an empty object, the
+    // section's shared keys would come back with the one written
     function putIn(doc: var, parts: var, value: var): void {
         const trail = [doc];
         let at = doc;
-        for (const part of parts.slice(0, -1)) {
+        for (const [i, part] of parts.slice(0, -1).entries()) {
+            if (at[part] === null && parts[0] === "hosts" && i >= 2)
+                at[part] = inForceUnderNull(doc, parts.slice(2, i + 1));
             if (!plain(at[part]))
                 at[part] = {};
             at = at[part];
@@ -163,6 +168,31 @@ Singleton {
             return;
         for (let i = trail.length - 1; i > 0 && Object.keys(trail[i]).length === 0; i--)
             delete trail[i - 1][parts[i - 1]];
+    }
+
+    // what an entry of `hosts` holds in place of a null at `parts` (a
+    // section taken out on this machine) for the same settings in force:
+    // the section's defaults, with a null for each shared key they lack
+    function inForceUnderNull(doc: var, parts: var): var {
+        const def = defaultOf(parts.join("."));
+        return entryValue(valueIn(doc, parts), plain(def) ? def : {});
+    }
+
+    // how much of `path` (one in this machine's entry: ["hosts", name,
+    // ...]) leads to a null above its last key, the null's own part
+    // included, or 0: a write there replaces that null whole (putIn)
+    function nullOn(doc: var, path: var): int {
+        if (path[0] !== "hosts")
+            return 0;
+        let at = doc;
+        for (let i = 0; i < path.length - 1; i++) {
+            if (!plain(at))
+                return 0;
+            at = at[path[i]];
+            if (at === null && i >= 2)
+                return i + 1;
+        }
+        return 0;
     }
 
     // this machine's entry of `hosts` in a parsed shell.json, or null
@@ -228,11 +258,24 @@ Singleton {
     }
 
     // whether this machine's entry of `hosts` in `doc` holds the dotted
-    // key: then that is where the key is read from, and written to
+    // key, or a null above it (a section taken out on this machine): then
+    // that is where the key is read from, and written to
     function hosted(doc: var, key: string): bool {
         const parts = key.split(".");
         const own = hostEntry(doc);
-        return parts[0] !== "hosts" && own !== null && valueIn(own, parts) !== undefined;
+        if (parts[0] === "hosts" || own === null)
+            return false;
+        let at = own;
+        for (const part of parts) {
+            if (!plain(at))
+                return false;
+            at = at[part];
+            if (at === null)
+                return true;
+            if (at === undefined)
+                return false;
+        }
+        return true;
     }
 
     // where a write of the dotted key goes in `doc`: this machine's entry

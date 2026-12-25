@@ -312,6 +312,58 @@ def check_null_in_the_entry_takes_a_key_out(rig):
         _put_back(rig, text)
 
 
+def check_null_section_in_the_entry(rig):
+    """A whole section null in this machine's entry puts it at its defaults
+    here, and its keys count as this machine's: the settings window shows
+    the default, and a write of one of them (ShellJson, the window) goes
+    into the entry, the null giving way to the section's defaults with the
+    key written, so the shared section changes nothing here and stays as it
+    was for the others; undone in the window, the null is back."""
+    text = _text(rig)
+    base = json.loads(text)
+    defaults = rig.probe("Config.defaultOf('files')")
+    assert defaults == {"inShell": False, "vimKeys": False, "preview": True}, "files' defaults changed (%r): fix the check" % defaults
+    shared = {"inShell": False, "vimKeys": True, "preview": False, "rigOnly": 1}
+
+    def entry():
+        return json.loads(_text(rig)).get("hosts", {}).get(HOST, {}).get("files", "gone")
+
+    try:
+        doc = _with_hosts(base, {HOST: {"files": None}}, files=shared)
+        _write(rig, doc)
+        rig.wait_probe("Config.hosts", doc["hosts"], 10)
+        rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [False, True], 10)
+        rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(STORE))
+        rig.wait_probe(BOOK + ".sharedValue('files.preview')", False, 10)
+        assert rig.probe("[%s.hosted('files.preview'), %s.value('files.preview')]" % (BOOK, BOOK)) == [True, True], \
+            "under a null section the window shows %r, not this machine's default" % rig.probe("[%s.hosted('files.preview'), %s.value('files.preview')]" % (BOOK, BOOK))
+
+        # the reproduction: a write of a key under the null
+        assert rig.probe("ShellJson.put('files.preview', false)") == ""
+        after = json.loads(_text(rig))
+        assert after["files"] == shared, "the put went to the shared section: %r" % after["files"]
+        assert entry() == {"inShell": False, "vimKeys": False, "preview": False, "rigOnly": None}, \
+            "the null did not give way to the section's defaults and the key: %r" % entry()
+        rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [False, False], 10)
+
+        # the window, through a null again: one step, undone to the null
+        doc = _with_hosts(base, {HOST: {"files": None}}, files=shared)
+        _write(rig, doc)
+        rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [False, True], 10)
+        rig.wait_for(lambda: rig.probe(BOOK + ".value('files.preview')") is True, 10, what="the window to read the null again")
+        rig.probe(BOOK + ".set('files.vimKeys', true)")
+        rig.wait_for(lambda: entry() == {"inShell": False, "vimKeys": True, "preview": True, "rigOnly": None}, 10,
+                     what="the window's write to replace the null with the defaults and the key")
+        assert json.loads(_text(rig))["files"] == shared, "the window's write changed the shared section"
+        rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [True, True], 10)
+        rig.probe(BOOK + ".undo()")
+        rig.wait_for(lambda: entry() is None, 10, what="the undo to put the null back")
+        rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [False, True], 10)
+    finally:
+        rig.probe("(() => { const o = %s; if (o) o.destroy(); return true; })()" % BOOK)
+        _put_back(rig, text)
+
+
 def check_bar_sizes_go_with_the_side(rig):
     """The bar moved on a machine whose entry holds bar.side: the size it
     stood at on the edge it left (bar.sideSizes) and the one put back on

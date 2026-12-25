@@ -1243,7 +1243,10 @@ see it.
   of what that machine runs with: a key of a shared map is dropped there
   (`"sounds": { "own": { "power-on": null } }`), and a setting goes back
   to its default. The settings window writes such a null itself when a
-  key of a map is taken out on a machine whose entry holds the map.
+  key of a map is taken out on a machine whose entry holds the map. A
+  whole section set to `null` (`"files": null`) puts every key of it at
+  its default there, and its keys count as this machine's: a change to
+  one replaces the null with the section's defaults and that change.
 - **Edits apply live**, as anywhere in the file: an entry changed or taken
   out is followed at once, and a key it no longer has goes back to the
   shared value (or the default).

@@ -455,7 +455,8 @@ On `yoga9i` the bar stands on the left with larger text; everywhere else it
 is on top. Objects are merged key by key, a list or a value replaces the
 shared one whole, and a key set to `null` in an entry is taken out there
 (a key of a shared map dropped on one machine, or a setting at its
-default); an edit to an entry applies live like any other. A change the shell writes
+default, or a whole section at its defaults, whose keys are then written
+to the entry); an edit to an entry applies live like any other. A change the shell writes
 (the [settings window](#settings), the bar dragged to another edge, a
 calendar subscribed to) goes into this machine's entry when the entry
 already has that key, and to the shared part otherwise, so the other

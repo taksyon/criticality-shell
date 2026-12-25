@@ -120,6 +120,16 @@ Item {
     // a word being typed) as part of the last one on the same place: one
     // step, not fifty
     function step(key: string, path: var, v: var, joining: bool): void {
+        // through a null in this machine's entry (a section taken out
+        // here): the step is the whole section, so undone it is a null
+        // again, not the defaults that the write put in its place
+        const cut = Config.nullOn(doc, path);
+        if (cut > 0) {
+            const next = JSON.parse(JSON.stringify(doc));
+            Config.putIn(next, path, v);
+            path = path.slice(0, cut);
+            v = Config.valueIn(next, path);
+        }
         const before = Config.valueIn(doc, path);
         const last = undone[undone.length - 1];
         if (joining && last && last.key === key && same(last.path, path) && Date.now() - last.at < 900) {
