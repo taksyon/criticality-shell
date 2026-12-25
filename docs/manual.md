@@ -651,23 +651,34 @@ them.
 
 ### Sizing a plate
 
-The assistant plate can be made wider or narrower, and taller or
-shorter, by dragging its edges. With the pointer on its free edge (the
-one away from the frame) or on its top or bottom edge, the cursor turns
-to a resize arrow and a thin teal line lights along that edge; drag it,
-and the plate follows, with its width (W) or height (H) shown in plate
-units while you drag. The top and bottom edges move together, as the
-plate stays level with its slot in the frame. It never gets narrower
-than 320 units or wider than half the screen, nor shorter than 260 or
-taller than the frame has room for. A double click on an edge gives that
-length back to its default (the width is then `assistant.width` again).
-A width dragged wins over `assistant.width` until then; changing
-`assistant.width` in the settings afterwards lets the dragged width go.
+The assistant plate, the event log, the launcher and the emoji picker can
+be made wider or narrower, and taller or shorter, by dragging their
+edges. With the pointer on an edge that can move, the cursor turns to a
+resize arrow and a thin teal line lights along that edge; drag it, and
+the plate follows, with its width (W) or height (H) shown in plate units
+while you drag. A double click on an edge gives that length back to its
+default, which is the setting's again. A size dragged wins over the
+setting until then; changing the setting afterwards lets the dragged
+size go.
 
-The size is kept in `$XDG_STATE_HOME/criticality/plates.json` (by plate,
-in plate units, so it follows the UI scale) and is the plate's size from
-then on, after a restart too. The other plates keep the size they give
-themselves for now.
+| Plate | Its width | Its height | Limits |
+|---|---|---|---|
+| Assistant | the free edge (`assistant.width`) | top or bottom: both move, as it stays level with its slot | 320 units to half the screen wide, 260 to what the frame has room for |
+| Event log | the free edge (`notifications.logWidth`) | its foot (its top stays in the corner; as tall as the frame to start with) | 300 units to half the screen wide, 200 units to the frame's height |
+| Launcher | either side: both move, as it stays centred (`launcher.width`) | its top, in whole rows (`launcher.shown`) | 420 to 1400 units wide, 3 to 20 rows, never more than the screen has room for |
+| Emoji picker | either side, in whole glyphs (`emoji.columns`) | its top, in whole rows (`emoji.rows`) | 8 to 28 glyphs across, 3 to 14 rows, never more than the screen has room for |
+
+A launcher brought up by the pointer (`launcher.showOnHover`) stays up
+while one of its edges is held, even with the pointer outside it, and
+goes once you let go out of it.
+
+The sizes are kept in `$XDG_STATE_HOME/criticality/plates.json` (by
+plate, in plate units, so they follow the UI scale) and are the plates'
+sizes from then on, after a restart too, on every screen. The other
+plates keep the size they give themselves: the dashboard's pages, the
+bar's panels (the calendar and the clock among them), the calculator,
+the chronometer, the control panel, the apparatus rack and the tool rack
+are laid out to fixed sizes their contents do not reflow from.
 
 ## Annunciator
 
@@ -6466,7 +6477,8 @@ item (`p`) on the screen in question:
   plate](#sizing-a-plate)). `p => p.isOpen ? p.sizing : null`, where the
   item gives `{box, inset, edges, width, height, least, most}`: the drawn
   plate (a child of the item, as `hitbox` is), how far it sits inside that
-  box at top and bottom (optional), its free edges with a gain each
+  box at top and bottom (optional; or `margins: {left, top, right,
+  bottom}`, the body within the box past its gussets), its free edges with a gain each
   (`{left: 1, top: 2, bottom: 2}`; 2 on an axis it is centred on), what
   it holds now and its least and most `[width, height]`, in px. The frame
   hangs `modules/drawers/PlateGrips.qml` on it, which writes

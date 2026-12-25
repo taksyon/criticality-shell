@@ -89,7 +89,9 @@ Each area links to its section of the [manual](docs/manual.md).
   ([manual](docs/manual.md#frame-tools))
 - **Plates stack in the order you reach for them.**
   ([manual](docs/manual.md#which-plate-is-on-top))
-- **Drag the assistant plate's edges to size it**, kept across restarts.
+- **Drag a plate's edges to size it** (the assistant, the event log, the
+  launcher, the emoji picker), kept across restarts; a double click puts
+  an edge back.
   ([manual](docs/manual.md#sizing-a-plate))
 - **Live reactor core logo** that spins up with CPU load, and SCRAMs when
   the machine runs hot.
