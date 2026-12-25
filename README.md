@@ -189,7 +189,8 @@ flicker of bad signal before they lock on.
   can hold its text while you resize it and re-wrap once you stop.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays
-  out replies, with an EDIT toggle to a plain text box and SAVE.
+  out replies, with an EDIT toggle to a plain text box, SAVE and REVERT;
+  what you typed is kept until one of the two.
   ([manual](docs/manual.md#document-control-markdown-reader))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.

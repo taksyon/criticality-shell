@@ -1964,7 +1964,8 @@ opens, a long press picks the row and opens the menu.
 (`xdg-open`), or in [Procedures](#procedures-text-editor) when
 `editor.openText` is on and the file is text (found out off the main
 thread). A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
-**Open with…** lists Document control for a Markdown file and the shell's editor, then the applications that say
+**Open with…** lists the shell's editor and, for a Markdown file,
+[Document control](#document-control-markdown-reader), then the applications that say
 they take the file's type (the default first, as `gio mime` has it), then
 the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
 default for the type.
@@ -2933,17 +2934,32 @@ and fenced code on the display glass in its language's colours, with a
 key to copy it. As in the assistant, HTML in the file is shown as written
 and pictures become their links: nothing is fetched.
 
-- **EDIT** (Ctrl+E) swaps the page for the file's plain text in a box on
-  the glass; **READ** swaps back. The header's lamp and line go amber
-  with UNSAVED while the box differs from the file.
-- **SAVE** (Ctrl+S) writes the box back to the file, whole. A file that
-  is not there yet is made by the first save. A change made to the file
-  elsewhere is read again; unsaved typing stays in the box.
+- **EDIT** (Ctrl+E) swaps the page for its plain text in a box on the
+  glass; **READ** (Ctrl+E again) swaps back and lays out what you typed,
+  saved or not. The header's lamp and line go amber with UNSAVED while
+  what is here differs from the file.
+- **SAVE** (Ctrl+S) writes it to the file, whole. A file that is not
+  there yet (NEW FILE on the header) is made by the first save.
+  **REVERT** drops what you typed for the file's own text.
+- What you typed is kept until one of those two: through READ and EDIT,
+  through the window shut and opened again (not through a restart of the
+  shell), and when the file is changed elsewhere, which is read again
+  only for the comparison. Another file asked for meanwhile (the path
+  line, Open with, the IPC call) is not opened: the header says UNSAVED:
+  SAVE OR REVERT BEFORE ANOTHER FILE.
 - The line under the header is the file's path: type another and press
-  Enter to open it (`~` is your home folder).
+  Enter to open it (`~` is your home folder, and a path that does not
+  start with `/` is taken from there). Only Enter opens: a path half
+  typed waits, marked amber at its end, and Escape takes it back.
 - From Fuel handling: **Open with…** on a `.md` or `.markdown` file lists
-  Document control first.
+  Document control near the top, after the shell's editor.
 - Escape does nothing here; the window shuts by its close or the IPC call.
+
+A colour for a kind of Markdown is set under `assistant.markdown`
+([Assistant](#assistant)); the reader has no settings of its own. The
+edit box is a plain one: no undo beyond the box's own, no search, and a
+file's CRLF line ends become LF once you type in it. For more than
+that, open the file in [Procedures](#procedures-text-editor).
 
 ```
 crit-shell ipc call reader toggle | open | close

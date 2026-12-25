@@ -10,9 +10,10 @@ import qs.modules.settings
 
 // DOCUMENT CONTROL: a Markdown file, laid out as the assistant lays out
 // its replies (components/Markdown.qml), under a header with the file's
-// name and its keys. EDIT (Ctrl+E) swaps the page for the file's plain
-// text on the display glass, to type in; SAVE (Ctrl+S) writes it back
-// whole. The path line under the header opens another file (Enter).
+// name and its keys. EDIT (Ctrl+E) swaps the page for its plain text on
+// the display glass, to type in, and READ lays out what was typed; SAVE
+// (Ctrl+S) writes it to the file whole, REVERT drops it for the file's
+// own text. The path line under the header opens another file (Enter).
 // Escape does nothing here: the window shuts by its own close or IPC.
 Item {
     id: root
@@ -25,8 +26,18 @@ Item {
             return;
         Sounds.play("tick");
         Reader.edit(!Reader.editing);
+        // (the keys go with what is on show: Ctrl+E must find the pane
+        // again once the box is out of sight)
         if (Reader.editing)
             box.forceActiveFocus();
+        else
+            root.forceActiveFocus();
+    }
+    function revert(): void {
+        if (!Reader.dirty)
+            return;
+        Sounds.play("tick");
+        Reader.revert();
     }
 
     // Ctrl+S and Ctrl+E, from the pane or the edit box
@@ -81,7 +92,7 @@ Item {
                 objectName: "readerStatus"
                 width: parent.width
                 elide: Text.ElideRight
-                text: Reader.path === "" ? "NO FILE" : ["DOCUMENT CONTROL", Reader.editing ? "EDIT" : "READ", Reader.fault !== "" ? Reader.fault.toUpperCase() : Reader.dirty ? "UNSAVED" : "ON FILE"].join("  ·  ")
+                text: Reader.path === "" ? "NO FILE" : ["DOCUMENT CONTROL", Reader.editing ? "EDIT" : "READ", Reader.fault !== "" ? Reader.fault.toUpperCase() : Reader.refused !== "" ? "UNSAVED: SAVE OR REVERT BEFORE ANOTHER FILE" : Reader.dirty ? "UNSAVED" : Reader.missing ? "NEW FILE" : "ON FILE"].join("  ·  ")
                 label: true
                 color: root.lamp
                 font.pixelSize: Tokens.font.tiny
@@ -103,8 +114,17 @@ Item {
                 onClicked: root.toggleEdit()
             }
             SetButton {
+                objectName: "readerRevert"
+                enabled: Reader.dirty
+                glyph: "undo"
+                text: "REVERT"
+                tone: Colours.hazard
+                tip: "Drop what was typed: the file's own text again"
+                onClicked: root.revert()
+            }
+            SetButton {
                 objectName: "readerSave"
-                enabled: Reader.path !== "" && (Reader.dirty || Reader.fault !== "")
+                enabled: Reader.dirty
                 glyph: "save"
                 text: "SAVE"
                 tone: Colours.hazard
@@ -118,13 +138,19 @@ Item {
     SetField {
         id: where
 
+        objectName: "readerPath"
         x: header.x
         y: header.y + header.height + Tokens.t(12)
         width: header.width
         value: Reader.path
         hint: "Path to a Markdown file (Enter opens it)"
-        onPicked: t => Reader.show(t)
-        Keys.onReturnPressed: Reader.show(text)
+        // Enter alone opens: a path half typed is not opened by a click
+        // elsewhere (it waits, marked, and Escape takes it back)
+        onAccepted: {
+            Reader.show(text);
+            if (Reader.refused === "")
+                sync();
+        }
     }
 
     // ---- the page ----------------------------------------------------
@@ -154,10 +180,11 @@ Item {
         Txt {
             anchors.centerIn: parent
             width: parent.width - Tokens.t(40)
-            visible: Reader.path === ""
+            // (not in the moment between a file asked for and read)
+            visible: Reader.path === "" || (Reader.read && !Reader.editing && Reader.draft === "")
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: "NO DOCUMENT LOADED\nType a path above, or open a .md file with DOCUMENT CONTROL from Fuel handling"
+            text: Reader.path === "" ? "NO DOCUMENT LOADED\nType a path above, or open a .md file with DOCUMENT CONTROL from Fuel handling" : Reader.fault !== "" ? "NOT READ\n" + Reader.fault : Reader.missing ? "NO SUCH FILE YET\nEDIT (Ctrl+E) to write it, SAVE (Ctrl+S) to make it" : "AN EMPTY FILE\nEDIT (Ctrl+E) to write in it"
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.small
@@ -180,6 +207,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             T.ScrollBar.vertical: T.ScrollBar {
                 width: Tokens.t(6)
+                // (no bar down a page that is all on show)
+                visible: size < 1
                 contentItem: Rectangle {
                     color: Colours.edgeStrong
                 }
@@ -192,7 +221,8 @@ Item {
                 x: Tokens.t(24)
                 y: Tokens.t(20)
                 width: reading.width - Tokens.t(48)
-                text: reading.visible ? Reader.text : ""
+                // (what was typed, saved or not; nothing while unseen)
+                text: reading.visible ? Reader.draft : ""
                 face: Tokens.font.mono
                 px: Tokens.font.body
                 onTapped: words => {
@@ -219,6 +249,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             T.ScrollBar.vertical: T.ScrollBar {
                 width: Tokens.t(6)
+                // (no bar down a page that is all on show)
+                visible: size < 1
                 contentItem: Rectangle {
                     color: Colours.displayEdge
                 }
@@ -250,17 +282,34 @@ Item {
                 renderType: TextEdit.NativeRendering
                 selectByMouse: true
                 persistentSelection: true
+                // The box holds the draft while it is on show: filled as
+                // edit mode comes on (and in a new window that opens in
+                // it), and again when the draft changes under it (the
+                // file read anew, REVERT). A fill is not typing: only
+                // what you type goes back to the draft.
+                property bool filling: false
+                function fill(): void {
+                    if (!Reader.editing || text === Reader.draft)
+                        return;
+                    filling = true;
+                    text = Reader.draft;
+                    filling = false;
+                }
+
                 onCursorRectangleChanged: editing.follow(cursorRectangle)
-                onTextChanged: if (Reader.editing)
+                onTextChanged: if (Reader.editing && !filling && text !== Reader.draft)
                     Reader.draft = text
                 Keys.onPressed: event => root.keyed(event)
+                Component.onCompleted: fill()
 
                 Connections {
                     target: Reader
 
                     function onEditingChanged(): void {
-                        if (Reader.editing)
-                            box.text = Reader.draft;
+                        box.fill();
+                    }
+                    function onDraftChanged(): void {
+                        box.fill();
                     }
                 }
             }

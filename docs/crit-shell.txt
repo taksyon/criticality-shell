@@ -403,8 +403,10 @@ COMMANDS
                                 off)
     editor unsaved              paths with unsaved edits, one per line
     reader toggle|open|close    the Markdown reader's window
-    reader file <path>          open it on a Markdown file (a path, ~
-                                for home, or a file:// URL)
+    reader file <path>          open it on a Markdown file (a path, from
+                                home unless it starts with /, or a
+                                file:// URL); not while what is typed is
+                                unsaved
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments qrread          pick a region of the screen and read the
                                 QR code in it, onto the clipboard

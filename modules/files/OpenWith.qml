@@ -11,7 +11,8 @@ import qs.components
 import qs.modules.settings
 
 // OPEN WITH (Shift+Enter, o with vim keys): the shell's own editor (when it
-// is on), the applications that say they open this kind of file, the
+// is on) and, for a Markdown file, its reader (Document control), the
+// applications that say they open this kind of file, the
 // default first, then every other application. The kind comes from FileOps.describe (off the GUI
 // thread) and the applications for it from `gio mime <type>`, which reads
 // the same mimeapps.list everything else on the desktop does.
