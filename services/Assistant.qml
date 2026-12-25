@@ -1767,12 +1767,22 @@ Singleton {
 
         // ---- attachments ----
 
+        // Whether `path` is a picture this shell saved from the clipboard:
+        // right in its cache folder, under the name the attach script
+        // gives. Only such a file is ever removed after use: what says a
+        // file is temporary is text read from a script, and the clipboard
+        // is anyone's to fill.
+        function ours(path: string): bool {
+            const cut = path.lastIndexOf("/");
+            return path.slice(0, cut) === root.cacheDir && /^clipboard-[0-9]{6}-[0-9]+\.(png|jpeg|webp|gif)$/.test(path.slice(cut + 1));
+        }
+
         function attach(path: string, temp = false): void {
             if (path === "" || attachments.some(a => a.path === path) || reading.some(r => r.path === path))
                 return;
             reading = reading.concat([{
                     path: path,
-                    temp: temp
+                    temp: temp && ours(path)
                 }]);
             readNext();
         }

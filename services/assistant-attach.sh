@@ -55,7 +55,15 @@ clip)
             case $u in
                 file://*)
                     # %20 and the like, back to what they stand for
-                    printf 'F %b\n' "$(printf %s "$u" | sed 's|^file://||; s/\\/\\\\/g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
+                    p=$(printf '%b' "$(printf %s "$u" | sed 's|^file://||; s/\\/\\\\/g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')")
+                    # (a line is a file here: a name with a line end in it
+                    # (%0A) would say a second line of its own choosing, a
+                    # picture of ours to be removed after use among them.
+                    # No such name is attached by a paste.)
+                    if printf %s "$p" | LC_ALL=C grep -q '[[:cntrl:]]' || [ "$(printf %s "$p" | wc -l)" -gt 0 ]; then
+                        continue
+                    fi
+                    printf 'F %s\n' "$p"
                     ;;
             esac
         done

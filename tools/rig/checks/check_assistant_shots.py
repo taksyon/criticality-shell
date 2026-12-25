@@ -102,3 +102,44 @@ def check_sent_pictures_are_shown_and_kept_by_path(rig):
         rig.probe("(function(p) { if (p && 'lightbox' in p) p.lightbox = null; })(%s)" % PANE)
         rig.probe("Assistant.chat.clear()")
         rig.ipc("assistant", "close")
+
+
+def check_only_a_picture_of_ours_is_removed_after_use(rig):
+    """What the clipboard holds is anyone's to choose. A copied file whose
+    name has a line end in it (%0A) said a second line through the attach
+    script, "I <path>", which is how a picture the shell saved itself is
+    told: a file to remove once used. The script drops such a name, and
+    whatever is said, only a file right in the cache folder under the
+    script's own name is ever treated as temporary."""
+    import subprocess
+    from rig import REPO
+
+    fake = os.path.join(rig.dir, "fakebin")
+    os.makedirs(fake, exist_ok=True)
+    with open(os.path.join(fake, "wl-paste"), "w") as f:
+        f.write("#!/bin/sh\ncase \"$*\" in\n  -l) echo text/uri-list;;\n"
+                "  *) printf 'file:///tmp/a%%0AI%%20/home/x/victim\\r\\nfile:///tmp/plain%%20name.txt\\r\\n';;\nesac\n")
+    os.chmod(os.path.join(fake, "wl-paste"), 0o755)
+    said = subprocess.run(["sh", os.path.join(REPO, "services", "assistant-attach.sh"), "clip", os.path.join(rig.dir, "unused")],
+                          env=dict(os.environ, PATH=fake + ":" + os.environ["PATH"]), capture_output=True, text=True, timeout=20).stdout
+    assert said.splitlines() == ["F /tmp/plain name.txt"], said
+
+    cache = os.path.join(rig.dir, "cache", "criticality", "assistant")
+    os.makedirs(os.path.join(cache, "deeper"), exist_ok=True)
+    victim = os.path.join(rig.dir, "thesis.png")
+    nested = os.path.join(cache, "deeper", "clipboard-120000-2.png")
+    named = os.path.join(cache, "notes.png")
+    pasted = os.path.join(cache, "clipboard-120000-3.png")
+    for p in (victim, nested, named, pasted):
+        png(p, 40, 40)
+    rig.probe("Assistant.chat.clear()")
+    for p in (victim, nested, named, pasted):
+        rig.probe("Assistant.chat.attach(%s, true)" % json.dumps(p))
+    rig.wait_probe("Assistant.chat.attachments.length", 4, 10)
+    assert rig.probe("Assistant.chat.attachments.map(a => a.temp)") == [False, False, False, True]
+    for _ in range(4):
+        rig.probe("Assistant.chat.detach(0)")
+    rig.wait_for(lambda: not os.path.exists(pasted), 5, what="the pasted picture removed")
+    rig.settle(0.5)
+    for p in (victim, nested, named):
+        assert os.path.exists(p), "removed a file that is not a pasted picture of ours: " + p
