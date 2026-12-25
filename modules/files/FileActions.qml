@@ -647,6 +647,26 @@ QtObject {
             where: ["background", "trashbg"],
             run: c => c.pane.refresh()
         },
+        // a PDF under the cursor: its preview's page turned (keys only,
+        // never in a menu; with Alt, since PgDown alone moves the cursor)
+        {
+            id: "previewNext",
+            text: "Next page of a PDF's preview",
+            key: "Alt+PgDown",
+            group: "view",
+            where: [],
+            enabled: c => root.win.preview.live && root.win.preview.isPdf && root.win.preview.pdfPages > 1,
+            run: c => root.win.preview.turn(1)
+        },
+        {
+            id: "previewPrev",
+            text: "Page before, in a PDF's preview",
+            key: "Alt+PgUp",
+            group: "view",
+            where: [],
+            enabled: c => root.win.preview.live && root.win.preview.isPdf && root.win.preview.pdfPages > 1,
+            run: c => root.win.preview.turn(-1)
+        },
         // ---- places ---------------------------------------------------------
         {
             id: "mount",

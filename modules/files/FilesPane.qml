@@ -29,7 +29,8 @@ import qs.modules.settings
 // folder, Delete to the trash, Shift+Delete for good (held), Ctrl+Z undo,
 // Ctrl+H hidden files, Ctrl+G grid, Ctrl+L the path, Ctrl+F or just typing
 // to search, Ctrl+Shift+F to search the folders under this one, Shift+Enter
-// to choose what opens a file, Alt+Enter its properties, Ctrl+E (or EDIT)
+// to choose what opens a file, Alt+PgDown/PgUp the pages of a PDF's preview,
+// Alt+Enter a file's properties, Ctrl+E (or EDIT)
 // the picked files in the text editor (Procedures), Menu or Shift+F10 the
 // menu. With files.vimKeys on, vim's keys too (h j k l, gg, G, /, yy, dd, p,
 // v, r, a, A, D, u, m...), and typing no longer searches.

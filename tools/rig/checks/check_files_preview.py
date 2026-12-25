@@ -3,15 +3,23 @@
 under the cursor shows at the foot of the places, read at the size shown
 (a 4000x3000 picture is never decoded whole); a video shows a poster frame
 made by ffmpeg into the cache dir; a text file shows none. Folded by its
-head (files.preview) it reads nothing and makes no poster."""
+head (files.preview) it reads nothing and makes no poster. A PDF shows its
+first page drawn by pdftocairo into the cache dir and its page count, and
+Alt+PgDown and Alt+PgUp turn its pages; a broken one and one locked by a
+password say so in a line."""
 
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
+import sys
+import zlib
 
-from rig import Skip, in_rig
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_pdf import make_pdf  # noqa: E402
+from rig import Skip, in_rig  # noqa: E402
 
 RIG = {"group": "files-preview", "timeout": 300}
 
@@ -21,6 +29,17 @@ PV = PANE + ".preview"
 # names a shell, ffmpeg's protocols or its patterns could misread
 HOSTILE_NAMES = ("q'\"$(touch PWNED).mp4", "http:x.mp4", "-a%d.mp4")
 IMG = "root.find(%s, 'objectName', 'filesPreviewImage')" % PANE
+TITLE = "Fuel handling"
+
+
+def _found(name):
+    return "root.find(%s, 'objectName', %s)" % (PANE, json.dumps(name))
+
+
+def _fault_line(rig):
+    """The line the preview says a PDF's fault in, or None while it is not
+    shown (root.find passes over what is hidden)."""
+    return rig.probe("(f => f && f.visible ? f.text : null)(%s)" % _found("filesPreviewFault"))
 
 
 def _ffmpeg(rig):
@@ -150,4 +169,89 @@ def check_preview_pictures_posters_and_folds(rig):
     finally:
         if rig.probe("Config.files.preview") is False:
             rig.probe(PV + ".fold()")
+        rig.ipc("files", "close")
+
+
+def _png(path, w, h):
+    """A small grey PNG, written by hand (no ffmpeg needed)."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\0" + b"\x80" * (w * 3) for _ in range(h))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def _png_size(path):
+    with open(path, "rb") as f:
+        head = f.read(24)
+    assert head[:8] == b"\x89PNG\r\n\x1a\n", "%s is not a PNG" % path
+    return struct.unpack(">II", head[16:24])
+
+
+def check_preview_pdf_pages_and_faults(rig):
+    """A three-page PDF shows its first page (a PNG in the cache dir, no
+    larger than 1024 px a side) and PAGE 1/3 in the head; Alt+PgDown turns
+    to page 2 and Alt+PgUp back; a PDF cut short shows NOT A READABLE PDF,
+    and one locked by a password LOCKED, in a line under the icon; a
+    picture beside them still shows as before."""
+    mark = rig.mark()
+    home = rig.probe('Quickshell.env("HOME")')
+    d = os.path.join(home, "Documents", "preview-pdf")
+    os.makedirs(d, exist_ok=True)
+    doc = make_pdf([(612, 792, ["First page"]), (842, 595, ["A landscape page"]), (612, 792, ["Third page"])])
+    good, cut, locked, pic = (os.path.join(d, n) for n in ("three.pdf", "cut.pdf", "locked.pdf", "pic.png"))
+    with open(good, "wb") as f:
+        f.write(doc)
+    with open(cut, "wb") as f:
+        f.write(doc[: len(doc) // 3])
+    # (a standard security handler whose check values match no password,
+    # the empty one included: poppler asks for one and draws nothing)
+    with open(locked, "wb") as f:
+        f.write(doc.replace(b"/Root 1 0 R >>", b"/Root 1 0 R /Encrypt << /Filter /Standard /V 1 /R 2 /O <%s> /U <%s> /P -4 >> "
+                            b"/ID [<00112233445566778899aabbccddeeff> <00112233445566778899aabbccddeeff>] >>" % (b"ab" * 32, b"cd" * 32)))
+    _png(pic, 64, 48)
+    rig.ipc("files", "open", d)
+    rig.wait_probe(PANE + " !== null && Files.windowOpen", True, 8)
+    cache = rig.probe(PV + ".cacheDir")
+    try:
+        # (a click in the directory, for the keys to go there)
+        rect = rig.wait_for(lambda: [w["rect"] for w in rig.windows() if w["title"] == TITLE][0], 5, what="the window")
+        rig.settle(1.0)
+        rig.click(rect[0] + rect[2] // 2, rect[1] + rect[3] * 3 // 4)
+        rig.settle(0.3)
+
+        _on(rig, d, good)
+        rig.wait_probe(PV + ".stage", "ready", 20)
+        assert rig.probe(PV + ".pdfPages") == 3, rig.probe(PV + ".pdfPages")
+        first = rig.probe(PV + ".pagePicture")
+        assert first.startswith(cache + "/") and first.endswith(".png"), first
+        w, h = _png_size(first)
+        assert h > w and max(w, h) <= 1024, "page 1 drawn %dx%d" % (w, h)
+        assert rig.probe(_found("filesPreviewTitle") + ".text").upper() == "PAGE 1/3"
+        assert _fault_line(rig) is None
+
+        rig.key_until("alt+Page_Down", lambda: rig.probe(PV + ".pdfPage") == 2, what="Alt+PgDown to turn to page 2")
+        rig.wait_probe(PV + ".stage", "ready", 20)
+        second = rig.probe(PV + ".pagePicture")
+        w, h = _png_size(second)
+        assert second != first and w > h, "page 2 (landscape) drawn %dx%d at %s" % (w, h, second)
+        assert rig.probe(_found("filesPreviewTitle") + ".text").upper() == "PAGE 2/3"
+        assert rig.probe(HERE + ".currentPath") == good, "Alt+PgDown moved the cursor"
+        rig.key_until("alt+Page_Up", lambda: rig.probe(PV + ".pdfPage") == 1, what="Alt+PgUp back to page 1")
+        rig.wait_probe(PV + ".stage", "ready", 20)
+        assert rig.probe(PV + ".pagePicture") == first, "page 1 was not taken from the cache"
+
+        for path, said in ((cut, "Not a readable PDF"), (locked, "Locked: it needs a password")):
+            _on(rig, d, path)
+            rig.wait_probe(PV + ".stage", "fault", 20)
+            assert _fault_line(rig) == said, _fault_line(rig)
+            assert rig.probe(PV + ".shown") == "", "a picture shown for a PDF that cannot be read"
+
+        # the picture beside them, as before
+        _on(rig, d, pic)
+        rig.wait_probe(PV + ".stage", "ready", 10)
+        assert rig.probe(IMG + ".implicitWidth") > 0 and rig.probe(PV + ".shown").endswith("/pic.png")
+        assert _fault_line(rig) is None
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
         rig.ipc("files", "close")

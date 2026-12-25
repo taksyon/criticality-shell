@@ -193,8 +193,8 @@ flicker of bad signal before they lock on.
   orders between machines through a file in a git repo you keep
   ([manual](docs/manual.md#shift-log-sync)).
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
-  trash, a menu bar, a terminal docked below, a preview of the picture
-  or video under the cursor, a search inside files that opens each
+  trash, a menu bar, a terminal docked below, a preview of the picture,
+  video or PDF (page by page) under the cursor, a search inside files that opens each
   match in the editor at its line, a deck that plays the sound under it or
   opens it in a trimmer, and a name cut short shown whole as the pointer
   rests on it.

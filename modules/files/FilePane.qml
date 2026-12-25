@@ -762,7 +762,7 @@ Item {
             step(k === Qt.Key_Down ? 1 : -1, shift);
         else if (!alt && !ctrl && grid && (k === Qt.Key_Right || k === Qt.Key_Left))
             stepSide(k === Qt.Key_Right ? 1 : -1, shift);
-        else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) {
+        else if (!alt && (k === Qt.Key_PageDown || k === Qt.Key_PageUp)) {
             page(k === Qt.Key_PageDown ? 2 : -2);
             if (shift)
                 selectRange(anchor, current);

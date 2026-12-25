@@ -2246,7 +2246,7 @@ for the job come and go: **CANCEL** while one runs, **UNDO** after one,
 
 - Moving: arrows, Home/End, PgUp/PgDn, Enter opens, Backspace or Alt+Up up
   a folder, Alt+Left/Right back and forward, Tab the other pane, Ctrl+L the
-  path.
+  path, Alt+PgDn/PgUp the pages of a PDF's preview.
 - Picking: a click picks a row, Ctrl+click adds one, Shift+click or
   Shift+arrows take exactly the rows from where it started; Space picks the
   row under the cursor, Ctrl+A all, Ctrl+I the others. With nothing picked,
@@ -2384,8 +2384,16 @@ video that is really a playlist, a concat list or a stream description
 gets no poster rather than one made from what it names. A click on its head (**PREVIEW**, or **POSTER**) folds it
 to that head, and again opens it; the choice is kept (`files.preview`).
 Folded, while the window is away, or on any other file, it reads nothing
-and runs no ffmpeg. PDFs are not previewed: the package has no program
-that draws a page. A sound has the deck, not a picture of its wave: the
+and runs no ffmpeg. A PDF shows its first page, drawn by poppler's
+`pdftocairo` away from the panel (no more than 1,024 px a side, whatever
+size the page claims) into the same folder, named for the PDF's path,
+size and time, the page and the size; the newest 200 pages are kept. Its
+head reads the page and the count (**PAGE 1/12**), and **Alt+PgDown** and
+**Alt+PgUp** turn the pages while the cursor is on it. A PDF that cannot be
+read says so in a line on the screen instead of a picture: **NOT A
+READABLE PDF** (broken or not a PDF at all), **LOCKED: IT NEEDS A
+PASSWORD**, **TOO SLOW TO READ** (pdfinfo gave up after 10 seconds) or
+**POPPLER'S TOOLS ARE NOT INSTALLED**. A sound has the deck, not a picture of its wave: the
 deck's **TRIM** opens the sound trimmer, which would make the manager heavy
 if it were built in. Like the deck, the preview is away while the places
 are icons, and where it would leave them under some four rows.
