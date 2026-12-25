@@ -1041,6 +1041,7 @@ AppWindow {
     Plot {
         id: plot
 
+        objectName: "plotPaper"
         x: side.x + side.width
         y: Tokens.t(10)
         width: plotHold.laidWidth

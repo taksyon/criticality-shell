@@ -593,10 +593,10 @@ Singleton {
                 // grapher's paper) keeps the size it had and is laid out
                 // again once, a moment after the size stops changing,
                 // instead of on every step the compositor sends; a picture
-                // of it as it was fades into the new (none with animations
-                // off). The keys, panels and frame still follow the drag;
-                // text grown past the edge is cut until you let go.
-                // `false`: the text follows every step.
+                // of it as it was fades into the new. With animations off
+                // nothing is held. The keys, panels and frame still follow
+                // the drag; text grown past the edge is cut until you let
+                // go. `false`: the text follows every step.
                 property bool holdTextOnResize: false
                 // Vim's basic keys in the text fields of the shell's windows
                 // and panels (the settings' fields, the shift log's boxes, the

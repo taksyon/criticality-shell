@@ -115,9 +115,9 @@ FloatingWindow {
     Timer {
         id: settle
 
-        // (a rest, not a motion: the same at any animation speed, since
-        // at 0 a rest of none would be no hold at all)
-        interval: 400
+        // (a rest, not a motion, but a shell at animation speed 0 wants
+        // the text at once too)
+        interval: Tokens.anim.slow
         onTriggered: frame.land()
     }
 
@@ -143,11 +143,12 @@ FloatingWindow {
         Qt.callLater(tell);
     }
     // (not as it first comes up, nor while unseen: that is no resize;
-    // the size it comes to is the settled one at once)
+    // the size it comes to is the settled one at once, as it is at
+    // animation speed 0, where a rest of none holds nothing)
     function stir(): void {
         if (!Config.windows.holdTextOnResize)
             return;
-        if (backingWindowVisible)
+        if (backingWindowVisible && settle.interval > 0)
             settle.restart();
         else
             rest();

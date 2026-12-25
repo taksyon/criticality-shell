@@ -89,9 +89,6 @@ Item {
     // rests and not at every step. Without windows.holdTextOnResize, or
     // on the bench, it is the view's width directly.
     readonly property real laidWidth: reflow.laidWidth
-    // times the text was laid out at a new width (the rig counts the
-    // reflows a series of resizes costs)
-    property int reflows: 0
 
     // a second view's file is where the original's is, renamed or saved as
     Binding {
@@ -822,7 +819,6 @@ Item {
                     // a link into the Nix store, say: shown, not typed in
                     readOnly: doc.readOnly
                     wrapMode: buffer.wrap ? TextEdit.Wrap : TextEdit.NoWrap
-                    onWidthChanged: buffer.reflows++
                     // (the gutter and `fm`, so charWidth, are in edit.font)
                     font.family: Procedures.face
                     font.pixelSize: buffer.codePx

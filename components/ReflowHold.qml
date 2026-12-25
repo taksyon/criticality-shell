@@ -32,9 +32,6 @@ Item {
     readonly property bool held: holding()
     readonly property real laidWidth: holding() && keptWidth > 0 ? keptWidth : liveWidth
     readonly property real laidHeight: holding() && keptHeight > 0 ? keptHeight : liveHeight
-    // times the part was laid out at a new width (the rig counts the
-    // reflows a run of resize steps costs)
-    property int reflows: 0
     // the size it was laid out at when the window last rested
     property real keptWidth: 0
     property real keptHeight: 0
@@ -60,6 +57,12 @@ Item {
         if (Math.abs(keptWidth - liveWidth) < 1 && Math.abs(keptHeight - liveHeight) < 1)
             return;
         fade.stop();
+        // (the size it is taken at, kept through the fade: where this is
+        // the held size, as over the shift log's page, it takes the new one
+        // as the part is laid out again, and a picture filling it would be
+        // drawn stretched into it)
+        shot.width = width;
+        shot.height = height;
         shot.sourceItem = target;
         shot.opacity = 1;
         shot.visible = true;
@@ -98,7 +101,6 @@ Item {
         } else
             drop();
     }
-    onLaidWidthChanged: reflows++
     Component.onCompleted: keep()
     Component.onDestruction: drop()
 
@@ -135,7 +137,7 @@ Item {
     ShaderEffectSource {
         id: shot
 
-        anchors.fill: parent
+        objectName: "reflowShot"
         visible: false
         live: false
         hideSource: false
