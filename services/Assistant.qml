@@ -3577,19 +3577,19 @@ Singleton {
     // A conversation found there, picked on `c`'s history: its transcript
     // read (one at a time), then taken up on the tab (Channel.takeOutside).
     function readOutside(c: var, entry: var): void {
-        if (reader.running)
+        if (outsideReader.running)
             return;
         opening = {
             channel: c,
             entry: entry
         };
-        reader.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, ["read", projectsDir, String(entry.file)]);
-        reader.running = true;
+        outsideReader.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, ["read", projectsDir, String(entry.file)]);
+        outsideReader.running = true;
     }
     // the one being read: {channel, entry}
     property var opening: null
     Process {
-        id: reader
+        id: outsideReader
 
         stdout: StdioCollector {
             onStreamFinished: {
