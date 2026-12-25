@@ -67,14 +67,15 @@ Column {
     // the scheme's), or the scheme's own pick. Picked to read as a
     // console: cyan, magenta and amber headings, green code, amber list
     // marks, the body left in the plate's ink so it reads as before.
+    // What is neither (half typed in the settings, or a word that is
+    // something else of Colours) is the scheme's own pick too: taken as
+    // given it would be no colour, which draws black.
     function tone(set: string, own: color): color {
         const v = String(set ?? "").trim();
-        if (v === "")
-            return own;
-        if (v.startsWith("#"))
+        if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v))
             return v;
-        const c = Colours[v];
-        return c !== undefined && typeof c !== "function" ? c : own;
+        const c = /^[a-z]\w*$/i.test(v) ? Colours[v] : undefined;
+        return c !== undefined && c !== null && typeof c === "object" && c.r !== undefined ? c : own;
     }
     readonly property var elementInk: {
         const m = Config.assistant.markdown;

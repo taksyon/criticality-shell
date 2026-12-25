@@ -1290,7 +1290,8 @@ Singleton {
                 // Colours by Markdown element, wherever the shell lays Markdown
                 // out (the assistant's replies, Document control): a `#rrggbb`
                 // colour, or a colour name of the scheme (`coolant`, `hazard`,
-                // `pink`, ...). Empty is the scheme's own pick, given with each.
+                // `pink`, ...). Empty, or what is neither, is the scheme's own
+                // pick, given with each.
                 property JsonObject markdown: JsonObject {
                     // A `#` heading. Empty: the scheme's `coolant`.
                     property string heading1: ""

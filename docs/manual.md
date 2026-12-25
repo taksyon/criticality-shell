@@ -2417,7 +2417,7 @@ keeps the plate's ink. Each is a setting under `assistant.markdown`
 (`heading1`, `heading2`, `heading3`, `strong`, `emphasis`, `link`,
 `code`, `quote`, `bullet`, `number`, `table`): a `#rrggbb` colour or a
 colour name of the scheme (`accent`, `hazard`, `mauve`, ...), empty for the
-scheme's own. The same colours are used by Document control, which lays
+scheme's own; what is neither is taken as empty. The same colours are used by Document control, which lays
 Markdown out with the same renderer.
 
 The conversation is set as a column of text, not from edge to edge: room
