@@ -188,7 +188,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with your language servers, Vim's keys or
   your own nvim, in a window or on a bench beside the assistant, a
-  right-click menu on the text and a search across the folder's files; it
+  right-click menu on the text, a search across the folder's files and two
+  files side by side in a split; it
   can hold its text while you resize it and re-wrap once you stop.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays

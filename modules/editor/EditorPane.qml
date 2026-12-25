@@ -67,6 +67,17 @@ FocusScope {
     readonly property var term: termShown >= 0 && termShown < terms.length ? terms[termShown] : null
     // every tab, and the one shown, as the tab strip has them
     readonly property var tabList: buffers.concat(terms)
+
+    // The split: a second file beside (or below) the one with the keys.
+    // `buffer` is always the focused pane's, so the tabs, the status
+    // strip, find, the language server and saving follow the keys; `twin`
+    // is the other pane's file, and `twinFirst` puts it left (or above).
+    // A file is in one pane at a time: its TextEdit holds the text, and
+    // one QTextDocument cannot be laid out by two of them.
+    property string splitDir: ""
+    property var twin: null
+    property bool twinFirst: false
+    readonly property bool splitShown: splitDir !== "" && !!twin && !!buffer && twin !== buffer && !term
     readonly property int tabShown: termShown >= 0 ? buffers.length + termShown : current
     // the engine's program wasn't found: said once
     property bool engineWarned: false
@@ -288,7 +299,7 @@ FocusScope {
         if (i < 0 || i >= buffers.length)
             return;
         termShown = -1;
-        current = i;
+        take(i);
         const b = buffers[i];
         tree.reveal(b.path);
         if (Procedures.seat)
@@ -328,6 +339,13 @@ FocusScope {
         // a discard: no recovery copy is left to be offered
         if (b.dirty)
             b.doc.discardRecovery();
+        // a pane's file goes, and with it the split: the other pane's
+        // stays, with the keys if they were in the pane that went
+        const heir = splitDir !== "" && b === buffer ? twin : null;
+        if (splitDir !== "" && (b === buffer || b === twin)) {
+            splitDir = "";
+            twin = null;
+        }
         const was = current;
         buffers = buffers.filter(x => x !== b);
         if (i < was)
@@ -336,6 +354,8 @@ FocusScope {
             current = buffers.length - 1;
         else
             current = was;
+        if (heir && buffers.indexOf(heir) >= 0)
+            current = buffers.indexOf(heir);
         if (asking !== "" && askBuffer === b)
             unask();
         b.destroy();
@@ -376,8 +396,119 @@ FocusScope {
         if (b !== buffer) {
             const i = buffers.indexOf(b);
             if (i >= 0)
-                current = i;
+                take(i);
         }
+    }
+    // the file to the focused pane: the other pane's own file moves the
+    // keys over there, its pane and all
+    function take(i: int): void {
+        const b = buffers[i];
+        if (splitDir !== "" && b === twin && b !== buffer) {
+            twin = buffer;
+            twinFirst = !twinFirst;
+        }
+        current = i;
+    }
+
+    // ---- the split ----------------------------------------------------------------
+    // the next tab (or the one before) beside this one; with a path, that
+    // file. Vim's :vsplit with no file shows the same one twice, which this
+    // can't (see twin): it takes the next file, and says so with only one.
+    function splitWith(dir: string, path: string): string {
+        if (term || !buffer)
+            return "Nothing to split";
+        if (splitShown && path === "") {
+            splitDir = dir;
+            keep();
+            return "";
+        }
+        const was = buffer;
+        const into = path !== "" ? null : (buffers[current + 1] ?? buffers[current - 1] ?? null);
+        if (path === "" && !into) {
+            const why = "A split shows two different files: open a second one first";
+            Toasts.show("Nothing to split beside", why, "vertical_split", "info", -1, Procedures.toastFrom);
+            return why;
+        }
+        twin = was;
+        twinFirst = true;
+        splitDir = dir;
+        if (into)
+            select(buffers.indexOf(into));
+        else
+            open(path, -1, 0);
+        if (buffer === was) {
+            unsplit();
+            return path !== "" && buffers.some(b => b.path === path) ? "A split shows two different files" : "";
+        }
+        Sounds.play("tick");
+        keep();
+        return "";
+    }
+    // Ctrl+\ and Ctrl+Shift+\: on, turned the other way, or off
+    function toggleSplit(dir: string): void {
+        if (splitShown && splitDir === dir)
+            unsplit();
+        else
+            splitWith(dir, "");
+    }
+    // back to one pane, the focused one's file
+    function unsplit(): void {
+        if (splitDir === "")
+            return;
+        splitDir = "";
+        twin = null;
+        keep();
+        if (buffer && Procedures.seat)
+            Qt.callLater(() => buffer.focusText());
+    }
+    // the keys to the other pane
+    function otherPane(): void {
+        if (splitShown)
+            select(buffers.indexOf(twin));
+    }
+    // Ctrl+W and a letter, in Vim's keys: the panes, then the tree and vty
+    function windowKey(b: var, what: string): string {
+        const beside = splitDir === "beside";
+        // the other pane lies that way from the focused one
+        const toward = {
+            left: beside && twinFirst,
+            right: beside && !twinFirst,
+            up: !beside && twinFirst,
+            down: !beside && !twinFirst
+        };
+        switch (what) {
+        case "beside":
+        case "below":
+            return splitWith(what, "");
+        case "only":
+            unsplit();
+            return "";
+        case "next":
+            if (splitShown)
+                otherPane();
+            else
+                showTree();
+            return "";
+        case "close":
+        case "closeNow":
+            if (!splitShown)
+                return vimAction(b, what, null);
+            {
+                const heir = twin;
+                unsplit();
+                select(buffers.indexOf(heir));
+            }
+            return "";
+        }
+        if (splitShown && toward[what])
+            otherPane();
+        else if (what === "left")
+            showTree();
+        else if (what === "down") {
+            dock.open = true;
+            Qt.callLater(dock.grabKeys);
+        }
+        return "";
     }
 
     // ---- editor.engine: nvim, Vim or a command, in a terminal tab ----------------
@@ -1263,6 +1394,10 @@ FocusScope {
         case "edit":
             Procedures.open(where(arg, b), -1, 0);
             return "";
+        case "split":
+            return splitWith(arg.dir, arg.path === "" ? "" : where(arg.path, b));
+        case "window":
+            return windowKey(b, arg);
         case "tab":
             select(Math.max(0, Math.min(buffers.length - 1, arg - 1)));
             return "";
@@ -1421,9 +1556,13 @@ FocusScope {
                 Procedures.zoomBy(-1);
             else if (k === Qt.Key_0 && !shift)
                 Procedures.zoomBy(0);
+            else if (k === Qt.Key_Backslash || k === Qt.Key_Bar)
+                toggleSplit(shift || k === Qt.Key_Bar ? "below" : "beside");
             else
                 return false;
-        } else if (k === Qt.Key_F3 && !ctrl && !alt)
+        } else if (k === Qt.Key_F6 && !ctrl && !alt)
+            otherPane();
+        else if (k === Qt.Key_F3 && !ctrl && !alt)
             findBar.next(shift);
         else if (k === Qt.Key_F8 && !ctrl && !alt)
             nextFault(shift);
@@ -1528,6 +1667,11 @@ FocusScope {
                         fresh: false
                     }))),
             active: (pane.term ?? pane.buffer)?.path ?? "",
+            split: pane.splitShown ? {
+                dir: pane.splitDir,
+                other: pane.twin.path,
+                otherFirst: pane.twinFirst
+            } : null,
             tree: pane.treeShown,
             vty: dock.open,
             treeWidth: pane.treeWidth,
@@ -1579,6 +1723,13 @@ FocusScope {
                 const t = terms.find(x => x.kind === "nvim");
                 if (t && t.take(s.active, -1))
                     showTerm(t);
+            }
+            // the split, if both its files came back
+            const other = s.split ? buffers.find(b => b.path === s.split.other) : null;
+            if (other && buffer && other !== buffer && (s.split.dir === "beside" || s.split.dir === "below")) {
+                twin = other;
+                twinFirst = s.split.otherFirst === true;
+                splitDir = s.split.dir;
             }
             dock.open = s.vty === true;
         } else {
@@ -1874,6 +2025,37 @@ FocusScope {
                     }
                     SetMenuSeparator {}
                     Act {
+                        text: pane.splitShown && pane.splitDir === "beside" ? "Close the split" : "Split beside"
+                        keys: "Ctrl+\\"
+                        glyph: "vertical_split"
+                        enabled: !pane.term && pane.buffers.length > 1
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.menuThen = () => pane.toggleSplit("beside");
+                        }
+                    }
+                    Act {
+                        text: pane.splitShown && pane.splitDir === "below" ? "Close the split" : "Split below"
+                        keys: "Ctrl+Shift+\\"
+                        glyph: "horizontal_split"
+                        enabled: !pane.term && pane.buffers.length > 1
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.menuThen = () => pane.toggleSplit("below");
+                        }
+                    }
+                    Act {
+                        text: "The other pane"
+                        keys: "F6"
+                        glyph: "swap_horiz"
+                        enabled: pane.splitShown
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.menuThen = () => pane.otherPane();
+                        }
+                    }
+                    SetMenuSeparator {}
+                    Act {
                         text: "Larger text"
                         keys: "Ctrl+="
                         glyph: "zoom_in"
@@ -2076,6 +2258,7 @@ FocusScope {
                 height: implicitHeight
                 buffers: pane.tabList
                 current: pane.tabShown
+                second: pane.splitShown ? pane.buffers.indexOf(pane.twin) : -1
                 onPicked: i => pane.pickTab(i)
                 onClosing: i => pane.closeTab(i)
             }
@@ -2096,6 +2279,43 @@ FocusScope {
                 y: findBar.y + findBar.height
                 width: parent.width
                 height: parent.height - y - vimLine.height - faultList.height - status.height
+                // a pane of the split, the gap between them its seam
+                readonly property real seam: Tokens.t(10)
+                readonly property size half: Qt.size(Math.floor((width - seam) / 2), Math.floor((height - seam) / 2))
+
+                // the split's seam, and the pane with the keys lit along
+                // its edge: a live channel beside a cold one
+                Item {
+                    z: 3
+                    visible: pane.splitShown
+                    x: pane.buffer?.x ?? 0
+                    y: pane.buffer?.y ?? 0
+                    width: pane.buffer?.width ?? 0
+                    height: pane.buffer?.height ?? 0
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "transparent"
+                        border.color: Colours.alpha(Colours.coolant, 0.55)
+                        border.width: 1
+                    }
+                    Rectangle {
+                        width: pane.splitDir === "beside" ? parent.width : Tokens.t(3)
+                        height: pane.splitDir === "beside" ? Tokens.t(3) : parent.height
+                        color: Colours.coolant
+                    }
+                }
+                Rectangle {
+                    objectName: "editorSplitSeam"
+                    z: 3
+                    visible: pane.splitShown
+                    readonly property bool beside: pane.splitDir === "beside"
+                    x: beside ? page.half.width + (page.seam - width) / 2 : (page.width - width) / 2
+                    y: beside ? (page.height - height) / 2 : page.half.height + (page.seam - height) / 2
+                    width: beside ? Tokens.t(2) : Tokens.t(48)
+                    height: beside ? Tokens.t(48) : Tokens.t(2)
+                    color: Colours.edge
+                }
 
                 // nothing open
                 Column {
@@ -2244,8 +2464,16 @@ FocusScope {
         CodeBuffer {
             id: made
 
-            anchors.fill: parent
-            visible: pane.buffer === made
+            // 0 the whole page, 1 the first pane of a split, 2 the second;
+            // -1 not shown
+            readonly property int slot: !pane.splitShown ? (pane.buffer === made ? 0 : -1) : made === pane.buffer ? (pane.twinFirst ? 2 : 1) : made === pane.twin ? (pane.twinFirst ? 1 : 2) : -1
+            readonly property bool beside: pane.splitDir === "beside"
+
+            x: slot === 2 && beside ? parent.width - width : 0
+            y: slot === 2 && !beside ? parent.height - height : 0
+            width: slot > 0 && beside ? page.half.width : parent.width
+            height: slot > 0 && !beside ? page.half.height : parent.height
+            visible: slot >= 0
         }
     }
     // an engine's tab, made by openOutside()

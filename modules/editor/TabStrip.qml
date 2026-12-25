@@ -18,6 +18,8 @@ Item {
     // the CodeBuffers (and TermBuffers), in order, and the one shown
     property var buffers: []
     property int current: -1
+    // the tab shown in the split's other pane (EditorPane.twin), -1 for none
+    property int second: -1
 
     signal picked(int index)
     signal closing(int index)
@@ -113,6 +115,15 @@ Item {
                         width: parent.width - x
                         height: Tokens.t(2)
                         color: Colours.coolant
+                    }
+                    // in the other pane: a cold rule along its foot
+                    Rectangle {
+                        visible: tab.index === strip.second
+                        x: Tokens.t(6)
+                        y: parent.height - height - 1
+                        width: parent.width - x - Tokens.t(6)
+                        height: Tokens.t(2)
+                        color: Colours.alpha(Colours.coolant, 0.4)
                     }
                     Icon {
                         id: glyph

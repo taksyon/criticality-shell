@@ -1749,50 +1749,121 @@ var NORMAL = {
             v.sync();
         }
     },
+    // windows: the editor's split panes (EditorPane.windowKey), and past
+    // them the tree (h) and the vty (j)
     "<C-w>h": {
         run: function (v) {
-            v.host.action("focusTree");
+            v.say(v.host.action("window", "left") || "");
         }
     },
     "<C-w><C-h>": {
         run: function (v) {
-            v.host.action("focusTree");
+            v.say(v.host.action("window", "left") || "");
         }
     },
     "<C-w>j": {
         run: function (v) {
-            v.host.action("focusTerm");
+            v.say(v.host.action("window", "down") || "");
         }
     },
     "<C-w><C-j>": {
         run: function (v) {
-            v.host.action("focusTerm");
+            v.say(v.host.action("window", "down") || "");
+        }
+    },
+    "<C-w>k": {
+        run: function (v) {
+            v.say(v.host.action("window", "up") || "");
+        }
+    },
+    "<C-w><C-k>": {
+        run: function (v) {
+            v.say(v.host.action("window", "up") || "");
+        }
+    },
+    "<C-w>l": {
+        run: function (v) {
+            v.say(v.host.action("window", "right") || "");
+        }
+    },
+    "<C-w><C-l>": {
+        run: function (v) {
+            v.say(v.host.action("window", "right") || "");
         }
     },
     "<C-w>w": {
         run: function (v) {
-            v.host.action("focusTree");
+            v.say(v.host.action("window", "next") || "");
         }
     },
     "<C-w><C-w>": {
         run: function (v) {
-            v.host.action("focusTree");
+            v.say(v.host.action("window", "next") || "");
         }
     },
-    "<C-w>l": {
-        run: function () {}
+    "<C-w>W": {
+        run: function (v) {
+            v.say(v.host.action("window", "next") || "");
+        }
     },
-    "<C-w>k": {
-        run: function () {}
+    "<C-w>p": {
+        run: function (v) {
+            v.say(v.host.action("window", "next") || "");
+        }
+    },
+    "<C-w><C-p>": {
+        run: function (v) {
+            v.say(v.host.action("window", "next") || "");
+        }
+    },
+    "<C-w>v": {
+        run: function (v) {
+            v.say(v.host.action("window", "beside") || "");
+        }
+    },
+    "<C-w><C-v>": {
+        run: function (v) {
+            v.say(v.host.action("window", "beside") || "");
+        }
+    },
+    "<C-w>s": {
+        run: function (v) {
+            v.say(v.host.action("window", "below") || "");
+        }
+    },
+    "<C-w><C-s>": {
+        run: function (v) {
+            v.say(v.host.action("window", "below") || "");
+        }
+    },
+    "<C-w>o": {
+        run: function (v) {
+            v.say(v.host.action("window", "only") || "");
+        }
+    },
+    "<C-w><C-o>": {
+        run: function (v) {
+            v.say(v.host.action("window", "only") || "");
+        }
     },
     "<C-w>c": {
         run: function (v) {
-            v.host.action("close");
+            v.say(v.host.action("window", "close") || "");
+        }
+    },
+    "<C-w><C-c>": {
+        run: function (v) {
+            v.say(v.host.action("window", "close") || "");
         }
     },
     "<C-w>q": {
         run: function (v) {
-            v.host.action("close");
+            v.say(v.host.action("window", "close") || "");
+        }
+    },
+    "<C-w><C-q>": {
+        run: function (v) {
+            v.say(v.host.action("window", "close") || "");
         }
     },
     "ZZ": {
@@ -4190,13 +4261,13 @@ var EX = [{
         name: "quit",
         min: "q",
         run: function (v, a) {
-            return v.host.action(a.bang ? "closeNow" : "close");
+            return v.host.action("window", a.bang ? "closeNow" : "close");
         }
     }, {
         name: "close",
         min: "clo",
         run: function (v, a) {
-            return v.host.action(a.bang ? "closeNow" : "close");
+            return v.host.action("window", a.bang ? "closeNow" : "close");
         }
     }, {
         name: "qall",
@@ -4233,6 +4304,30 @@ var EX = [{
         min: "exi",
         run: function (v) {
             return v.host.action("saveClose");
+        }
+    }, {
+        name: "split",
+        min: "sp",
+        run: function (v, a) {
+            return v.host.action("split", {
+                dir: "below",
+                path: a.arg
+            });
+        }
+    }, {
+        name: "vsplit",
+        min: "vs",
+        run: function (v, a) {
+            return v.host.action("split", {
+                dir: "beside",
+                path: a.arg
+            });
+        }
+    }, {
+        name: "only",
+        min: "on",
+        run: function (v) {
+            return v.host.action("window", "only");
         }
     }, {
         name: "edit",

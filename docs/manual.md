@@ -3034,6 +3034,37 @@ Closing the window puts the editor away without losing anything: its
 tabs, their unsaved edits and undo, and the vty's shell are all there when
 it comes back.
 
+### Split view
+
+Two files side by side: **Ctrl+\\** puts the next tab (or the one
+before it, at the end) beside the file you are in, and **Ctrl+Shift+\\**
+puts it below; the same key again closes the split, the other one turns
+it. The View menu has both, and "The other pane". The pane with the keys
+is lit along its edge, and its file is the lit tab; the other pane's tab
+has a dim rule along its foot. **F6**, or a click in the other pane, moves
+the keys over. The tabs, the status strip, find, the faults, the language
+server's cards and Ctrl+S all follow the pane with the keys. Picking a tab
+opens that file in the focused pane, except the other pane's own file,
+which moves the keys there instead. Closing either pane's file (Ctrl+W, or
+its tab's cross) leaves the other file alone in one pane. The split, its
+direction and its two files come back with the session.
+
+A file is in one pane at a time: two views of the same file are not
+offered. The text of a file belongs to the one text field that draws it,
+and a second view sharing that text and its undo would need the editor's
+buffers to keep the document apart from the view, a deeper change than
+this. With one file open the split says so and does nothing. With the
+editor on the bench the split works the same, in the bench's narrower
+space.
+
+With Vim's keys on, `:vsplit file` (`:vs`) and `:split file` (`:sp`) open
+a file in a new pane (with no file, the next tab), `:only` (`:on`) and
+Ctrl+W o leave one pane, Ctrl+W v and s split, Ctrl+W h j k l move to the
+pane that way (past the panes, h is the tree and j the vty, as before),
+Ctrl+W w (or W, p) goes to the other pane, and `:q`, `:close`, Ctrl+W c
+and q close the focused pane while it is split, keeping its file open as
+a tab.
+
 ### Resizing the window
 
 A long file lags behind the pointer when you drag the window's edge: its
@@ -3391,7 +3422,8 @@ as you type a search. What it has, checked key for key against nvim:
   definition, `K` the card for the word, `gl` the faults' card, `]d [d`
   the next and previous fault, Ctrl+O and Ctrl+I (Tab) back and forward
   through the jumps (a search, `G`, `%`, a definition), Ctrl+W h / l / j
-  the tree, the text and the vty, `ZZ ZQ`.
+  the tree, the text and the vty, `ZZ ZQ`; the split's windows (Ctrl+W
+  v s o w c, `:vs :sp :on`) in [Split view](#split-view).
 - **`:` commands:** `:w` (`:w name` to save as), `:wa :q :q! :qa :wq :x
   :wqa`, `:e file` (relative to the project), `:e!`, `:bn :bp :bd`,
   `:tabe`, `:<line>`, `:s/pat/rep/flags` on any range (`%`, `'<,'>`,
