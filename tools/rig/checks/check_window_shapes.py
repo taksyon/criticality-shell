@@ -6,18 +6,28 @@ plate, corners where the panel cuts them, at the UI scale, written from
 the far edges so it fits any size; without the plugin (the fake Hyprland
 refuses every eval, as a Hyprland without it has no hl.plugin.shape)
 nothing is sent and the window is drawn on its rectangle as before; with
-the plugin taken as there, each window sends its outline and the rule
-that hides Hyprland's own border, and is see-through round the plate;
-fullscreen, tiled with windows.shapes.tiled off and windows.shapes.plates
-off take the shape back. Real clipping (Hyprland, the plugin) is not
-tested here: the rig has neither."""
+the plugin taken as there, each window sends its outline and tags itself
+for the rule (hypr/criticality.lua) that hides Hyprland's own border, and
+is see-through round the plate, the plate itself kept opaque; fullscreen,
+grouped, tiled with windows.shapes.tiled off and windows.shapes.plates off
+take the shape back; a second question whether the plugin is there, asked
+while one is out, never reads as no plugin. Real clipping, the tag's rule
+and what Hyprland draws (Hyprland, the plugin) are not tested here: the
+rig has neither."""
 
 import json
+import os
+import re
+import time
+
+from rig import REPO, static
 
 RIG = {"group": "window_shapes"}
 
 ARCHIVE = "Instruments.archiveView"
 TITLE = "Capture archive"
+TAG_ON = 'hl.dispatch(hl.dsp.window.tag({ tag = "+criticality-plate", window = "address:%s" }))'
+TAG_OFF = 'hl.dispatch(hl.dsp.window.tag({ tag = "-criticality-plate", window = "address:%s" }))'
 # how each plate window opens, and its title
 WINDOWS = [
     ("Instruments.hashOpen = true", "Checksum"),
@@ -103,7 +113,7 @@ def check_without_the_plugin_nothing_is_sent(rig):
     assert rig.probe(ARCHIVE + ".shape.active") is False
     assert _base(rig, ARCHIVE), rig.probe("String(%s.color)" % ARCHIVE)
     assert not _sets(rig, address, since), _sets(rig, address, since)
-    assert not [x for x in _evals(rig, since) if "criticalityPlates" in x]
+    assert not [x for x in _evals(rig, since) if "criticality-plate" in x]
     # (the archive's panel has a binding loop of its own, from before,
     # which check_archive.py lets by too)
     errors = rig.log_errors(since=mark, allow=[r'QML Panel at .*Binding loop detected for property "implicitWidth"'])
@@ -123,7 +133,7 @@ def check_with_the_plugin_the_outline_is_sent(rig):
     want = 'hl.plugin.shape.set("address:%s", "%s")' % (address, spec)
     rig.wait_for(lambda: any(want in x for x in _sets(rig, address, since)), 10, what="the archive's outline sent")
     sent = _sets(rig, address, since)[-1]
-    assert 'title = "^(Capture archive)$"' in sent and "no_shadow = true" in sent and "r:set_enabled(true)" in sent, sent
+    assert TAG_ON % address in sent, sent
     assert sent.startswith("if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then"), sent
     rig.wait_probe(ARCHIVE + ".color.a", 0)
     # once: a resize sends nothing more (the outline is the same at any size)
@@ -137,7 +147,9 @@ def check_with_the_plugin_the_outline_is_sent(rig):
     mark = len(_evals(rig))
     rig.ctl("fullscreen", 1, address)
     rig.wait_for(lambda: _clears(rig, address, mark), 10, what="the shape cleared for fullscreen")
-    assert "r:set_enabled(false)" in _clears(rig, address, mark)[-1]
+    # (the tag off outside the plugin's guard: a plugin unloaded since
+    # would leave the window without its border)
+    assert _clears(rig, address, mark)[-1].startswith(TAG_OFF % address), _clears(rig, address, mark)[-1]
     rig.wait_probe("String(%s.color) === String(Colours.base)" % ARCHIVE, True)
     mark = len(_evals(rig))
     rig.ctl("fullscreen", 0)
@@ -200,3 +212,97 @@ def check_outline_follows_the_ui_scale(rig):
     finally:
         rig.write_config({"appearance": {"fontScale": 1}, "windows": {"shapes": {"plates": True}}})
         rig.ipc("instruments", "close")
+
+
+def check_grouped_windows_take_the_shape_back(rig):
+    """Grouped (togglegroup, moveintogroup) the archive is a rectangle
+    again, out of the group (togglegroup 0, moveoutofgroup) shaped again:
+    the window list is asked anew on each of those events."""
+    address = _open(rig, "Instruments.archiveOpen = true", TITLE, ARCHIVE)
+    rig.probe("Hypr.shapeLoaded = true")
+    shaped = "(() => { Hypr.shapeLoaded = true; return %s.shape.active; })()" % ARCHIVE
+    try:
+        rig.wait_probe(shaped, True)
+        for on, off in (("on", "off"), ("into", "outof")):
+            mark = len(_evals(rig))
+            rig.ctl("group", address, on)
+            rig.wait_probe(shaped, False)
+            rig.wait_for(lambda: _clears(rig, address, mark), 10, what="the shape cleared, grouped (%s)" % on)
+            rig.wait_probe("String(%s.color) === String(Colours.base)" % ARCHIVE, True)
+            rig.ctl("group", address, off)
+            rig.wait_probe(shaped, True)
+    finally:
+        rig.ctl("group", address, "off")
+        rig.ipc("instruments", "close")
+
+
+def check_plate_stays_opaque_with_transparency(rig):
+    """With appearance.transparency the plate's own fill is see-through;
+    while the window round it is clear, an opaque fill in the plate's
+    shape lies under it, so it is as solid as before (and as every other
+    app window), and goes with the shape."""
+    _open(rig, "Instruments.archiveOpen = true", TITLE, ARCHIVE)
+    rig.probe("Hypr.shapeLoaded = true")
+    shaped = "(() => { Hypr.shapeLoaded = true; return %s.shape.active; })()" % ARCHIVE
+    try:
+        rig.write_config({"appearance": {"transparency": 0.5}})
+        rig.wait_probe("Colours.panelOpacity", 0.5)
+        rig.wait_probe(shaped, True)
+        assert rig.probe(ARCHIVE + ".shapePlate.color.a") < 0.9
+        got = rig.wait_probe(
+            "(() => { const w = %s, f = w.shapeFill, p = w.shapePlate, a = p.mapToItem(null, 0, 0);"
+            " return !!f && f.visible && f.color.a === 1 && String(f.color) === String(Colours.base)"
+            " && f.x === a.x && f.y === a.y && f.width === p.width && f.height === p.height"
+            " && f.tl === p.tl && f.tr === p.tr && f.br === p.br && f.bl === p.bl"
+            " && f.z < 0; })()" % ARCHIVE, True)
+        assert got
+        rig.write_config({"windows": {"shapes": {"plates": False}}})
+        rig.wait_probe(shaped, False)
+        assert rig.probe(ARCHIVE + ".shapeFill.visible") is False
+        assert _base(rig, ARCHIVE)
+    finally:
+        rig.write_config({"appearance": {"transparency": 0}, "windows": {"shapes": {"plates": True}}})
+        rig.ipc("instruments", "close")
+
+
+def check_asking_again_never_reads_as_no_plugin(rig):
+    """The plugin there (the fake answers the shell's question "ok", a
+    second late): asked again while an answer is out, as a setting and a
+    reload do, shapeLoaded stays true throughout and the newest answer is
+    the one read."""
+    rig.ctl("shapes", "on", 1)
+    try:
+        rig.probe("Hypr.applyShape()")
+        rig.wait_probe("Hypr.shapeLoaded", True, timeout=10)
+        rounds = rig.probe("Hypr.shapeRound")
+        rig.probe("(() => { Hypr.applyShape(); Hypr.applyShape(); return true; })()")
+        seen = set()
+        end = time.monotonic() + 3.5
+        while time.monotonic() < end:
+            seen.add(rig.probe("Hypr.shapeLoaded"))
+            time.sleep(0.05)
+        assert seen == {True}, "shapeLoaded flickered: %r" % seen
+        assert rig.probe("Hypr.shapeRound") > rounds
+        assert rig.probe("Hypr.shapeProbeAgain") is False
+    finally:
+        rig.ctl("shapes", "off")
+        rig.probe("Hypr.applyShape()")
+        rig.wait_probe("Hypr.shapeLoaded", False, timeout=10)
+
+
+@static
+def check_criticality_lua_hides_the_border_of_a_tagged_plate():
+    """The tag the shell gives a shaped plate window (Hypr.plateTag) is the
+    one hypr/criticality.lua's rule, made at config load, matches, and that
+    rule takes Hyprland's border, shadow and rounding off as shaped_rule
+    does, naming no plugin field (it is read before the plugin loads)."""
+    with open(os.path.join(REPO, "services", "Hypr.qml")) as f:
+        tag = re.search(r'readonly property string plateTag: "([^"]+)"', f.read()).group(1)
+    with open(os.path.join(REPO, "hypr", "criticality.lua")) as f:
+        lua = f.read()
+    m = re.search(r'hl\.window_rule\(\{\s*match = \{ class = "\^\(org\\\\\.quickshell\)\$", tag = "%s" \},(.*?)\}\)' % re.escape(tag), lua, re.S)
+    assert m, "no rule in criticality.lua for the tag %r" % tag
+    body = m.group(1)
+    for want in ("rounding = 0", 'border_color = "rgba(00000000) rgba(00000000)"', "no_shadow = true"):
+        assert want in body, (want, body)
+    assert "crit_shape" not in body, body

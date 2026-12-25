@@ -344,9 +344,11 @@ when "pointer passes through" is on). The darkroom (screenshot preview) is
 the first user: its rule is `input nodraw`, its shape the plates and trays
 it gives as its input region, its borders its own. The shell's windows drawn as one
 cut-corner plate (the archive and the tools) are the second: each sends
-`set()` a `poly:` of its plate's outline, with a rule by its title that
-hides Hyprland's border as `shaped_rule` does (components/WindowShape.qml
-in the shell), and `windows.shapes.tiled` sends `on_tiled`.
+`set()` a `poly:` of its plate's outline and tags itself
+`criticality-plate`, which a rule `criticality.lua` makes at config load
+turns into what `shaped_rule` hides (components/WindowShape.qml in the
+shell); `windows.shapes.tiled` sends `on_tiled`, which holds for every
+shaped window, those of `shaped_rule` too.
 
 ### The shape language
 

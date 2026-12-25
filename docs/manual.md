@@ -4847,14 +4847,21 @@ outline, the top right and bottom left corners cut where the plate cuts
 them, at the shell's UI scale, and while Hyprland draws it so the window
 is see-through round the plate (the margin and the cut corners show the
 desktop, not a slab of the window's colour) and blur stays behind the
-plate. The outline is along the plate's edges, so the window keeps its
+plate. The plate itself stays as solid as any other app window, whatever
+`appearance.transparency` says. Meanwhile the window carries the tag
+`criticality-plate`, and a rule `criticality.lua` makes when your config
+loads takes Hyprland's own border, shadow and rounding off a window so
+tagged, as `shaped_rule` does. The outline is along the plate's edges, so the window keeps its
 size as you resize it and is sent again only when the UI scale changes.
 Without the plugin, with `windows.shapes.plates` off, fullscreen or
 maximised, grouped, or tiled with `windows.shapes.tiled` off, such a
 window is drawn on its rectangle as it always was. The shell's windows
 take a tile while `windows.tile` is on, so `windows.shapes.tiled` (on by
-default, the plugin's `on_tiled`) keeps shapes in a tile; it applies to
-every shaped window, your own rules' too.
+default, the plugin's `on_tiled`) keeps shapes in a tile. It is the
+plugin's one option for every shaped window, not only the shell's: your
+own `shaped_rule` windows keep their shape in a tile too while it is on,
+and are tiled as rectangles (with no border, as `shaped_rule` hides it)
+once it is off.
 
 Shapes are a tool for windows made with one (a widget, a Quickshell
 window, an app of your own), not a way to reshape ordinary apps. The
@@ -5887,7 +5894,11 @@ rule the shell made to put its window back after a restart, and every
 eval that named it, as JSON; `evaldelay <seconds>` makes the eval that
 makes that rule answer that much later (0 for at once), and `evalhold`
 holds it after that too, until `evalgo` (a minute at most); `evals`
-prints every `hyprctl eval` it was sent, refused or not, as JSON.
+prints every `hyprctl eval` it was sent, refused or not, as JSON;
+`group <address> on|off|into|outof` groups a window or takes it out, with
+Hyprland's event for it (`togglegroup`, `moveintogroup`, `moveoutofgroup`);
+`shapes on [<seconds>]` answers the shell's question whether the plugin
+has window shapes "ok" (that much later), `shapes off` refuses it again.
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
 `FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
 dispatch that moves a window by its address (to a workspace, to a place,

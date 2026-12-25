@@ -76,6 +76,28 @@ FloatingWindow {
         item: frame.shapePlate
     }
     HyprlandWindow.visibleMask: shaper.active ? plateRegion : null
+    // The plate's own fill is see-through with appearance.transparency,
+    // over the window's colour until now; while the window round it is
+    // clear, it is laid over this, so the plate stays as opaque as every
+    // other app window
+    readonly property CutBox shapeFill: plateFill
+
+    CutBox {
+        id: plateFill
+
+        z: -1
+        visible: shaper.active
+        x: shaper.at.x
+        y: shaper.at.y
+        width: frame.shapePlate?.width ?? 0
+        height: frame.shapePlate?.height ?? 0
+        tl: frame.shapePlate?.tl ?? 0
+        tr: frame.shapePlate?.tr ?? 0
+        br: frame.shapePlate?.br ?? 0
+        bl: frame.shapePlate?.bl ?? 0
+        color: Colours.base
+        borderWidth: 0
+    }
 
     Timer {
         id: settle

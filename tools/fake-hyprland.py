@@ -38,6 +38,15 @@ Drive it from another shell:
                                            sent, made or refused, as JSON)
     ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
                                            done that much later; 0 to stop)
+    ./fake-hyprland.py ctl group ADDRESS on | off | into | outof
+                                           (the window grouped or not, and
+                                           Hyprland's event for it:
+                                           togglegroup, or moveintogroup /
+                                           moveoutofgroup)
+    ./fake-hyprland.py ctl shapes on [SECONDS] | off
+                                           (the shell's question whether the
+                                           plugin has shapes answered "ok",
+                                           that many seconds late; off: refused)
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
 and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes
@@ -140,6 +149,11 @@ class Desktop:
         self.pids = {}
         # where each window is, by the same: see place()
         self.places = {}
+        # the windows in a group, by the same (ctl group)
+        self.grouped = set()
+        # the plugin's shapes answered as there (ctl shapes), and how late
+        self.shapes = False
+        self.shapes_delay = 0.0
         # the shell's coming-back rule ({key, enabled, class, title,
         # workspace, floating, at, pinned}), or None; and every eval that
         # named it, in order
@@ -216,7 +230,7 @@ class Desktop:
                 "pid": self.pids.get(i, 4000 + i), "xwayland": xw, "pinned": at["pinned"],
                 "fullscreen": 2 if (self.fullscreen and wid == self.active
                                     and self.fullscreen_only in (0, i)) else 0,
-                "fullscreenClient": 0, "grouped": [], "tags": [], "swallowing": "0x0",
+                "fullscreenClient": 0, "grouped": [addr(i)] if i in self.grouped else [], "tags": [], "swallowing": "0x0",
                 "focusHistoryID": 0 if i == self.focus_addr else i,
             })
         return out
@@ -568,6 +582,11 @@ def is_come_back_rule(req):
     return LUA and req.startswith("eval ") and "criticalityComeBack" in req and "hl.window_rule(" in req
 
 
+def is_shape_probe(req):
+    """The shell's question whether the plugin has shapes (Hypr.shapeProbe)."""
+    return req.startswith("eval ") and 'error("no shape")' in req
+
+
 def answer_late(c, req, delay):
     """The rule's eval answered `delay` seconds late, as a slow hyprctl
     would be: the rule is only made then."""
@@ -602,6 +621,8 @@ def answer(req):
             return (getattr(D, "submap", "") or "default") + "\n"
         if req.startswith("eval "):
             D.said.append(req[len("eval "):])
+        if D.shapes and is_shape_probe(req):
+            return "ok"
         if req.startswith("eval ") and LUA and "criticalityComeBack" in req:
             try:
                 return come_back_eval(req[len("eval "):])
@@ -625,7 +646,10 @@ def serve_requests():
             c.settimeout(2)
             req = c.recv(65536).decode(errors="replace")
             delay = D.eval_delay
-            if delay > 0 and is_come_back_rule(req.strip()):
+            probe = D.shapes and is_shape_probe(req.strip())
+            if probe:
+                delay = D.shapes_delay
+            if delay > 0 and (probe or is_come_back_rule(req.strip())):
                 late = True
                 threading.Thread(target=answer_late, args=(c, req, delay), daemon=True).start()
             else:
@@ -739,6 +763,17 @@ def serve_control():
                 c.sendall(json.dumps({"rule": D.rule, "evals": D.evals}).encode())
                 c.close()
                 continue
+            elif what == "group":
+                i = window_index(args[1])
+                if i:
+                    (D.grouped.add if args[2] in ("on", "into") else D.grouped.discard)(i)
+                    if args[2] in ("on", "off"):
+                        emit(f"togglegroup>>{int(args[2] == 'on')},{args[1][2:]}")
+                    else:
+                        emit(f"move{args[2]}group>>{args[1][2:]}")
+            elif what == "shapes":
+                D.shapes = args[1] == "on"
+                D.shapes_delay = float(args[2]) if len(args) > 2 else 0.0
             elif what == "evals":
                 c.sendall(json.dumps(D.said).encode())
                 c.close()

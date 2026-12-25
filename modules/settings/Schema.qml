@@ -165,7 +165,7 @@ QtObject {
                                 ck("windows.shapes.passThrough", "Pointer passes through", "The pointer goes through the empty parts of a shaped window to whatever is underneath: clicks, hover and scrolling reach the window or desktop below. A dragged window dropped over one lands on the shaped window's box, not on what is underneath."),
                                 ck("windows.shapes.darkroom", "Darkroom", "The screenshot preview is the shape of its plates and trays: with the pointer passing through, the room round them no longer takes clicks, and blur stays behind the plates."),
                                 ck("windows.shapes.plates", "Plate windows", "The shell's windows drawn as one cut-corner plate (the archive, checksum, converter, QR code, regex, scratch pad, trimmers) are that plate's shape: see-through round it, the border and the pointer area along its corners."),
-                                ck("windows.shapes.tiled", "Shaped in a tile", "Shaped windows keep their shape when tiled, as the shell's windows are while they take a tile. Off, only floating windows are shaped.")
+                                ck("windows.shapes.tiled", "Shaped in a tile", "Shaped windows keep their shape when tiled, as the shell's windows are while they take a tile, and your own shaped_rule windows too. Off, only floating windows are shaped.")
                             ]
                         },
                         {

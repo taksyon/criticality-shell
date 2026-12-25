@@ -688,7 +688,11 @@ The fake Hyprland and the stand-ins:
   `rig.ctl("evalhold")` holds it after that too, until `rig.ctl("evalgo")`
   (a minute at most). Every other eval is refused, and kept: `rig.ctl(
   "evals")` prints each one the shell sent as JSON, for a check of what
-  Hyprland was told where the fake does not act on it.
+  Hyprland was told where the fake does not act on it; but `rig.ctl(
+  "shapes", "on", 0.5)` answers the shell's question whether the plugin
+  has window shapes "ok" (that late), until `rig.ctl("shapes", "off")`.
+  `rig.ctl("group", address, "on")` groups a window (`off`, or `into` and
+  `outof` for the move events) and sends Hyprland's event for it.
 - `rig.dispatches(since=0)`: every dispatch the shell sent, a line each.
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`

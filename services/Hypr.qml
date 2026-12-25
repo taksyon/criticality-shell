@@ -212,8 +212,12 @@ Singleton {
     function applyShape(): void {
         if (!available || !takesLua())
             return;
-        shapeProbe.running = false;
-        shapeProbe.running = true;
+        // (one asked while one is out is asked again once it is answered:
+        // a probe stopped half way answers nothing, read as no plugin)
+        if (shapeProbe.running)
+            shapeProbeAgain = true;
+        else
+            shapeProbe.running = true;
         Quickshell.execDetached(["hyprctl", "eval", shapeLua]);
     }
 
@@ -224,6 +228,8 @@ Singleton {
     // loaded anew knows no shape
     property bool shapeLoaded: false
     property int shapeRound: 0
+    // a newer question waits for the one out: only the newest answer counts
+    property bool shapeProbeAgain: false
 
     Process {
         id: shapeProbe
@@ -231,43 +237,52 @@ Singleton {
         command: ["hyprctl", "eval", "if not (hl.plugin and hl.plugin.shape and hl.plugin.shape.set) then error(\"no shape\") end"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.shapeProbeAgain)
+                    return;
                 root.shapeLoaded = text.trim() === "ok";
                 if (root.shapeLoaded)
                     root.shapeRound++;
             }
         }
+        onExited: {
+            if (!root.shapeProbeAgain)
+                return;
+            root.shapeProbeAgain = false;
+            running = true;
+        }
     }
 
     // A shell window drawn as a cut-corner plate given the plate's outline
-    // (`spec`, the plugin's shape language), and a rule by its title that
-    // hides Hyprland's own border, shadow and rounding round its box, as
-    // criticality.lua's shaped_rule does (set() alone leaves them). The
-    // rules are kept in a Lua global by title, to be switched off again.
-    function plateRuleLua(title: string): string {
-        const t = String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        return `_G.criticalityPlates = _G.criticalityPlates or {}; `
-            + `local r = _G.criticalityPlates[${lua(title)}] or hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = ${lua("^(" + t + ")$")} }, `
-            + `rounding = 0, border_color = "rgba(00000000) rgba(00000000)", no_shadow = true }); `
-            + `_G.criticalityPlates[${lua(title)}] = r; `;
+    // (`spec`, the plugin's shape language) and the tag `criticality-plate`,
+    // which a rule criticality.lua makes at config load turns into what
+    // shaped_rule gives a window: no border colour, shadow or rounding of
+    // Hyprland's own round its box (set() alone leaves them). A tag, not a
+    // rule made now: Hyprland re-reads the rules of a window whose tags
+    // change (Actions::tag), so it holds for a window already open, the rule
+    // is there again after every reload, and without the plugin nothing is
+    // ever tagged, so nothing looks different.
+    readonly property string plateTag: "criticality-plate"
+
+    function plateTagLua(address: string, on: bool): string {
+        return `hl.dispatch(hl.dsp.window.tag({ tag = ${lua((on ? "+" : "-") + plateTag)}, window = ${lua("address:" + address)} }))`;
     }
-    function plateShapeLua(address: string, title: string, spec: string): string {
-        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then ${plateRuleLua(title)}r:set_enabled(true); `
-            + `hl.plugin.shape.set(${lua("address:" + address)}, ${lua(spec)}) end`;
+    function plateShapeLua(address: string, spec: string): string {
+        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then `
+            + `hl.plugin.shape.set(${lua("address:" + address)}, ${lua(spec)}); ${plateTagLua(address, true)} end`;
     }
-    // back to a rectangle: the rule off, and the shape cleared (no
-    // `address`: the window is gone, only the rule goes off)
-    function plateClearLua(address: string, title: string): string {
-        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.clear then `
-            + `local r = _G.criticalityPlates and _G.criticalityPlates[${lua(title)}]; if r then r:set_enabled(false) end`
-            + (address ? `; hl.plugin.shape.clear(${lua("address:" + address)})` : "") + ` end`;
+    // back to a rectangle: the tag off (plugin or not: one unloaded since
+    // leaves it on) and the shape cleared
+    function plateClearLua(address: string): string {
+        return `${plateTagLua(address, false)}; if hl.plugin and hl.plugin.shape and hl.plugin.shape.clear then `
+            + `hl.plugin.shape.clear(${lua("address:" + address)}) end`;
     }
-    function setPlateShape(address: string, title: string, spec: string): void {
+    function setPlateShape(address: string, spec: string): void {
         if (available)
-            Quickshell.execDetached(["hyprctl", "eval", plateShapeLua(address, title, spec)]);
+            Quickshell.execDetached(["hyprctl", "eval", plateShapeLua(address, spec)]);
     }
-    function clearPlateShape(address: string, title: string): void {
+    function clearPlateShape(address: string): void {
         if (available)
-            Quickshell.execDetached(["hyprctl", "eval", plateClearLua(address, title)]);
+            Quickshell.execDetached(["hyprctl", "eval", plateClearLua(address)]);
     }
 
     // touch.*: the plugin's crit_palm, which holds a resting hand's touches
@@ -888,9 +903,9 @@ Singleton {
             if (["activespecial", "focusedmon", "moveworkspace"].includes(n)) {
                 Hyprland.refreshMonitors();
                 Hyprland.refreshWorkspaces();
-            } else if (["openwindow", "closewindow", "movewindow", "fullscreen", "changefloatingmode"].includes(n)) {
+            } else if (["openwindow", "closewindow", "movewindow", "fullscreen", "changefloatingmode", "togglegroup", "moveintogroup", "moveoutofgroup"].includes(n)) {
                 // (fullscreen: to learn which kind, from the window's mode;
-                // floated or tiled: a plate's shape follows it)
+                // floated, tiled, grouped or not: a plate's shape follows it)
                 Hyprland.refreshToplevels();
                 Hyprland.refreshWorkspaces();
             } else if (n === "configreloaded") {

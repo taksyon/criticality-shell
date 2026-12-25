@@ -654,8 +654,10 @@ Singleton {
                     property bool plates: true
                     // Shaped windows keep their shape in a tile too (the
                     // plugin's `on_tiled`), as the shell's own windows take a
-                    // tile while `windows.tile` is on. `false`: a tiled window
-                    // is a rectangle, and only floating ones are shaped.
+                    // tile while `windows.tile` is on; your own `shaped_rule`
+                    // windows as well, since it is one option for all. `false`:
+                    // a tiled window is a rectangle, and only floating ones are
+                    // shaped.
                     property bool tiled: true
                 }
             }

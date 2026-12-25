@@ -348,6 +348,21 @@ function M.setup(opts)
         })
     end
     hl.window_rule({ match = exposure, no_dim = true })
+    -- The shell's windows drawn as one cut-corner plate (the archive, the
+    -- tools) tag themselves `criticality-plate` while the plugin draws them
+    -- in their plate's shape (components/WindowShape.qml), and then lose
+    -- Hyprland's own border, shadow and rounding round their box, as
+    -- shaped_rule's windows do. Made here, not by the shell at run time:
+    -- Hyprland re-reads a window's rules when its tags change, so it holds
+    -- for a window already open and after every reload. It names no plugin
+    -- field, so it is safe before the plugin loads; without the plugin
+    -- nothing is tagged and it never applies.
+    hl.window_rule({
+        match = { class = "^(org\\.quickshell)$", tag = "criticality-plate" },
+        rounding = 0,
+        border_color = "rgba(00000000) rgba(00000000)",
+        no_shadow = true,
+    })
 
     if opts.autostart ~= false then
         hl.on("hyprland.start", function()

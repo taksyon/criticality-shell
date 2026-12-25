@@ -34,9 +34,14 @@ Scope {
     // plate's place in the window is no property that tells, and reading
     // it inside a binding would be read in the middle of a layout).
     property string spec: ""
+    // where the plate is in the window, measured with the spec: AppWindow
+    // fills it opaque while the window round it is see-through
+    property point at: Qt.point(0, 0)
 
     function measure(): void {
         spec = plate && window ? outline(window.width, window.height, plate.width, plate.height, plate.tl, plate.tr, plate.br, plate.bl) : "";
+        if (spec)
+            at = plate.mapToItem(null, 0, 0);
     }
 
     function outline(winW: real, winH: real, w: real, h: real, tl: real, tr: real, br: real, bl: real): string {
@@ -94,9 +99,9 @@ Scope {
         if (want === sent)
             return;
         if (active)
-            Hypr.setPlateShape(address, window.title, spec);
+            Hypr.setPlateShape(address, spec);
         else if (sentAddress)
-            Hypr.clearPlateShape(sentAddress, window.title);
+            Hypr.clearPlateShape(sentAddress);
         sent = want;
         sentAddress = active ? address : "";
     }
@@ -133,9 +138,4 @@ Scope {
             Qt.callLater(root.sync);
         }
     }
-
-    // (closed: the rule that hides Hyprland's own border goes off, so the
-    // window opens as a rectangle again unless it is given its shape)
-    Component.onDestruction: if (sentAddress)
-        Hypr.clearPlateShape("", window?.title ?? "")
 }
