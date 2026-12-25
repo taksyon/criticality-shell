@@ -1192,7 +1192,7 @@ QtObject {
                             fields: [
                                 tx("recording.directory", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings"),
                                 ck("recording.hardware", "Encode on the GPU", "VA-API when it can; software if not."),
-                                ck("recording.trimAfter", "Trim after recording", "A finished recording opens in the trimmer, to cut off its ends. Off: only the notification.")
+                                ck("recording.trimAfter", "Trim after recording", "A finished recording opens in TRIM VIDEO, to cut off its ends. Off: only the notification.")
                             ]
                         }
                     ]

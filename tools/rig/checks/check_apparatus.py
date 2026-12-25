@@ -148,8 +148,8 @@ def check_not_on_the_rack(rig):
 
 
 def check_sound_trimmer_has_a_key(rig):
-    """TRIM SOUND stands right after TRIM, is found by its name (TRIM
-    itself first for "trim") and by "audio", and started it puts the
+    """TRIM SOUND stands right after TRIM VIDEO, is found by its name
+    (TRIM VIDEO first for "trim") and by "audio", and started it puts the
     rack away and opens the sound trimmer."""
     _open(rig)
     try:
@@ -166,6 +166,53 @@ def check_sound_trimmer_has_a_key(rig):
         rig.ipc("instruments", "close")
         rig.ipc("apps", "close")
         rig.wait_probe("Instruments.soundTrimOpen", False)
+
+
+# the launcher's deck of commands, found in its plate by what it alone has
+_COMMANDS = "(() => { function w(i){ if(!i) return null; if (i.commands !== undefined && i.schemeNotes !== undefined) return i;" \
+            " for (const k of (i.children||[])) { const f = w(k); if (f) return f; }" \
+            " if (i.contentItem && i.contentItem!==i) return w(i.contentItem); return null; }" \
+            " return w(root.panel('launcher', '')); })()"
+
+
+def check_video_trimmer_is_named_trim_video(rig):
+    """The video trimmer is TRIM VIDEO to you: its key on the apparatus
+    rack and on the tool rack, and its launcher command, :trimvideo,
+    which :trim (its old word) still finds first and opens. Its key in
+    code and its IPC calls keep the old name."""
+    _open(rig)
+    try:
+        names = dict(rig.probe(RACK + ".rack.apps.map(a => [a.key, a.name])"))
+        assert names.get("trim") == "TRIM VIDEO", names.get("trim")
+        assert _found(rig, "trim video")[0] == "trim", _found(rig, "trim video")
+    finally:
+        rig.ipc("apps", "close")
+    try:
+        rig.ipc("tools", "open")
+        rig.wait_plate("tools", True, 10)
+        rig.wait_for(lambda: rig.spot("text", "TRIM VIDEO"), 10, what="the TRIM VIDEO key on the tool rack")
+    finally:
+        rig.ipc("tools", "close")
+        rig.wait_plate("tools", False, 10)
+    # (the launcher's own line, put there as `launcher command` puts it)
+    rig.ipc("launcher", "command", "trim")
+    rig.wait_plate("launcher")
+    try:
+        rig.wait_for(lambda: rig.probe(_COMMANDS + ".word") == "trim", 5, what=":trim on the line")
+        rows = rig.probe(_COMMANDS + ".results.map(c => [c.name, c.detail])")
+        assert rows and rows[0][0] == "trimvideo", rows
+        assert rows[0][1].startswith("Trim video"), rows
+        # (a click on the command line gives it the keys, as check_desktop's
+        # LAUNCHER_LINE)
+        rig.click(900, 728)
+        rig.key_until("Return", lambda: rig.probe("Instruments.trimOpen") is True, what=":trim to open TRIM VIDEO")
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Trim video"], 20, what="the video trimmer's window")
+    finally:
+        rig.ipc("instruments", "close")
+        rig.ipc("launcher", "close")
+        rig.wait_probe("Instruments.trimOpen", False)
+        # (the launcher keeps a line put away: the next check starts on none)
+        rig.probe("root.panel('launcher', '').forget()")
 
 
 def check_one_size(rig):

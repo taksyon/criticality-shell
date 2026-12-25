@@ -36,8 +36,9 @@ import qs.components
 //                         start, which finds a cleared one too), Enter
 //                         shows the card
 //   :screenshot :text :colour :emoji :clipboard :cheatsheet :calc :timer
-//   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive :trim
-//   :soundtrim            the tool rack's instruments, each by itself
+//   :stopwatch :keys :qrread :qrmake :ruler :magnifier :archive
+//   :trimvideo (:trim finds it too) :soundtrim
+//                         the tool rack's instruments, each by itself
 //   :term                 the dashboard's terminal tray
 //   :settings :network :bluetooth :alarms
 //                         the settings, network, Bluetooth and alarm

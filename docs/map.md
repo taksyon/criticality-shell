@@ -529,7 +529,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `SoundTrimWindow.qml`: THE SOUND TRIMMER: a sound file with its two ends cut off
 - `Toolbox.qml`: The tool rack: a plate that floats up in the middle of the screen with the desk's small instruments on it, a key each: 1 SCREENSHOT the frozen ...
 - `TrimDeck.qml`: The trimmer's deck (TrimWindow.qml): the video, a strip of its frames with a handle at each end, and the keys
-- `TrimWindow.qml`: THE TRIMMER: a video with its two ends cut off
+- `TrimWindow.qml`: TRIM VIDEO, the video trimmer: a video with its two ends cut off
 
 ### modules/units
 

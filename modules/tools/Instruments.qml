@@ -23,7 +23,7 @@ import "Measures.js" as Measures
 //               their groups listed
 //   CONVERTER   a value in every unit of its family (Measures.js), and a
 //               time in one zone shown in others (ZoneClock, C++)
-//   TRIM        a video with its two ends cut off (ffmpeg)
+//   TRIM VIDEO  a video with its two ends cut off (ffmpeg)
 //   TRIM SOUND  a sound file with its two ends cut off (ffmpeg)
 // The QR code, the archive, the sums and the trimmers show in windows of
 // their own (QrWindow, ArchiveWindow, HashWindow, TrimWindow,
@@ -892,14 +892,14 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function unitconvert(value: string, from: string, to: string): string {
             return root.unitConvert(value, from, to);
         }
-        // the video trimmer, open or shut
+        // TRIM VIDEO, the video trimmer, open or shut
         function trim(): void {
             if (root.trimOpen)
                 root.closeTrim();
             else
                 root.openTrim("");
         }
-        // the trimmer, on that video. A path starts from / or ~, and a
+        // TRIM VIDEO, on that video. A path starts from / or ~, and a
         // relative one from ~ ("$PWD/x" for here)
         function trimfile(path: string): void {
             root.openTrim(path);

@@ -18,6 +18,10 @@ Item {
     // why it can't play ("" while it can)
     property string fault: ""
 
+    // it played to the end of the file (the trimmer's LOOP goes round from
+    // there, since the end handle may lie past the last position it gives)
+    signal ended
+
     // (a fault was the last file's)
     onSourceChanged: fault = ""
 
@@ -25,6 +29,9 @@ Item {
         fault = "";
         player.position = Math.round(ms);
         player.play();
+        // (from the end of the file the player may start over from 0)
+        if (Math.abs(player.position - ms) > 100)
+            player.position = Math.round(ms);
     }
 
     function stop(): void {
@@ -49,5 +56,7 @@ Item {
         onErrorOccurred: (error, text) => {
             root.fault = text || "It can't be played";
         }
+        onMediaStatusChanged: if (mediaStatus === MediaPlayer.EndOfMedia)
+            root.ended()
     }
 }

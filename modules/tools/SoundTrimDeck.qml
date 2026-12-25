@@ -12,18 +12,20 @@ import qs.components
 // with a handle at each end. What lies between the handles is kept; the
 // rest is dimmed and goes. Drag a handle, click to bring the nearer one
 // there, or move the one that is lit with the arrows. PLAY plays what is
-// kept, from the start handle. SAVE writes <name>-trim beside the file and
-// asks before it replaces one (Instruments.cutSound). SAVE OVER cuts the
-// file itself, once it has asked, and then shows what is left of it. FADE
-// fades the two ends in and out.
+// kept, from the start handle; with LOOP lit it goes round and round, and
+// follows the handles as they move, until stopped or unlit. SAVE writes
+// <name>-trim beside the file and asks before it replaces one
+// (Instruments.cutSound). SAVE OVER cuts the file itself, once it has
+// asked, and then shows what is left of it. FADE fades the two ends in
+// and out.
 //
 // The waveform is read once, by ffprobe and ffmpeg in a process of their
 // own, as the peaks of some hundreds of slices of the sound, so a long
 // file never holds the shell up. The player is loaded by name
 // (SoundTrimPlayer.qml): without Qt Multimedia only PLAY is missing.
 //   Space play, stop · Tab the other handle · ←/→ move it a tenth of a
-//   second (Shift: a second) · R reset · F fade · Ctrl+S save · Escape
-//   stops playing, or the question
+//   second (Shift: a second) · R reset · F fade · L loop · Ctrl+S save ·
+//   Escape stops playing, or the question
 Item {
     id: root
 
@@ -40,6 +42,9 @@ Item {
     // the handle the arrows move: "in" or "out"
     property string held: "in"
     property bool fade: false
+    // what is kept plays round and round (unlit while it plays, it goes
+    // on to the end handle and stops there)
+    property bool loop: false
     readonly property bool trimmed: ready && (inAt > 0 || outAt < total)
     // the least that can be kept
     readonly property real least: Math.min(100, total)
@@ -106,9 +111,20 @@ Item {
             stop();
             return;
         }
+        begin();
+    }
+
+    // play from the start handle (a loop's every round starts here)
+    function begin(): void {
         // (faded in, it begins silent)
         player.item.volume = fade && fadeLength > 0 ? 0 : 1;
         player.item.play(inAt);
+    }
+
+    // a loop's next round, if it still loops
+    function round(): void {
+        if (loop && playing)
+            begin();
     }
 
     // `mode` as Instruments.cutSound takes it: "ask", "over", "next" or
@@ -155,6 +171,8 @@ Item {
             reset();
         else if (k === Qt.Key_F)
             fade = !fade;
+        else if (k === Qt.Key_L)
+            loop = !loop;
         else if (k === Qt.Key_Escape && (clash || asking)) {
             clash = "";
             asking = false;
@@ -242,19 +260,32 @@ Item {
         }
     }
 
-    // stops at the end handle, and fades as the cut will
+    // stops at the end handle, or goes round to the start one, and fades
+    // as the cut will
     Connections {
         target: root.canPlay ? player.item : null
 
         function onPositionChanged(): void {
             if (!root.playing)
                 return;
-            if (root.at >= root.outAt) {
-                root.stop();
+            // (a start handle moved past the playhead takes it along; a
+            // little short of it is the player landing near where it was put)
+            if (root.at >= root.outAt || (root.loop && root.at < root.inAt - 50)) {
+                // (round again once this change is over: a seek from inside
+                // it would be a binding loop on the player's position)
+                if (root.loop)
+                    Qt.callLater(root.round);
+                else
+                    root.stop();
                 return;
             }
             const f = root.fadeLength;
             player.item.volume = root.fade && f > 0 ? Math.max(0, Math.min(1, (root.at - root.inAt) / f, (root.outAt - root.at) / f)) : 1;
+        }
+        // the end of the file, with the end handle there: round again
+        function onEnded(): void {
+            if (root.loop && root.ready)
+                root.begin();
         }
     }
 
@@ -458,7 +489,9 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     const x = mouse.x + anchors.margins;
                     const dIn = Math.abs(x - strip.at(root.inAt)), dOut = Math.abs(x - strip.at(root.outAt));
                     root.held = dIn < dOut || (dIn === dOut && x < strip.at(root.inAt)) ? "in" : "out";
-                    root.stop();
+                    // (a loop plays on, and follows the handle)
+                    if (!root.loop)
+                        root.stop();
                     drag(mouse.x);
                 }
                 onPositionChanged: mouse => drag(mouse.x)
@@ -528,6 +561,14 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 Key {
                     latch: true
                     led: true
+                    lit: root.loop
+                    lamp: Colours.coolant
+                    text: "LOOP"
+                    onClicked: root.loop = !root.loop
+                }
+                Key {
+                    latch: true
+                    led: true
                     lit: root.fade
                     lamp: Colours.coolant
                     text: "FADE"
@@ -592,7 +633,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 wrapMode: Text.WordWrap
                 label: true
                 color: root.clash || root.asking ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
-                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? WHAT IS CUT OFF CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · CTRL+S SAVES"
+                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? WHAT IS CUT OFF CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
             }
         }
     }

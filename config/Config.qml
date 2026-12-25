@@ -1158,7 +1158,7 @@ Singleton {
                 // that won't start, the recording falls back to the CPU at
                 // once. `false` always uses the CPU.
                 property bool hardware: true
-                // A finished recording opens in the trimmer, to cut off its
+                // A finished recording opens in TRIM VIDEO, to cut off its
                 // ends. `false`: only the notification.
                 property bool trimAfter: true
             }

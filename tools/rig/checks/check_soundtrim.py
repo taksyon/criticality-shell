@@ -11,7 +11,7 @@ it can't write in, and a relative path.
 The test sound is a tone made with ffmpeg in the rig's home: six seconds,
 loud but for a quiet second from 2 s to 3 s. The rig has no sound, so
 playing is checked by its state alone (the player runs, its position
-goes on, it stops at the end handle)."""
+goes on, it stops at the end handle, or goes round with LOOP lit)."""
 
 import hashlib
 import json
@@ -564,6 +564,84 @@ def check_play_and_escape_leave_it_open(rig):
             assert len(wins) == 1 and wins[0]["visible"], "Escape put the window away: %r" % wins
             assert rig.probe(OPEN) is True
     finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def _positions(rig, seconds):
+    """[playing, position] of the deck every 0.1 s for `seconds`."""
+    seen = []
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        seen.append(_deck(rig, "[d.playing, d.at]"))
+        time.sleep(0.1)
+    return seen
+
+
+def _wraps(seen):
+    """How many times the position went back by more than a third of a
+    second (a round of the loop)."""
+    return sum(1 for (_, a), (_, b) in zip(seen, seen[1:]) if b < a - 300)
+
+
+def check_loop_goes_round_and_follows_the_handles(rig):
+    """LOOP lit (its key), PLAY goes round what is kept: it keeps playing
+    past the end handle, back at the start one each time. Moved while it
+    loops, it follows the handles; at the very end of the file it goes
+    round too; L puts it out, and then it stops at the end handle. Space
+    stops a loop for good. By its state alone: the rig has no sound."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        if not _deck(rig, "d.canPlay"):
+            raise Skip("no Qt Multimedia in the package: PLAY is not there")
+        rig.probe("%s.setIn(1000)" % DECK)
+        rig.probe("%s.setOut(2000)" % DECK)
+        _click_in(rig, win)
+        _press(rig, "LOOP", lambda: _deck(rig, "d.loop") is True, "LOOP lit")
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing")
+        # (1 s kept: in 3.5 s it goes round more than twice, and never
+        # stops or strays outside the handles, give or take a position)
+        seen = _positions(rig, 3.5)
+        assert all(p for p, _ in seen), "the loop stopped: %r" % seen
+        assert all(900 <= at <= 2500 for _, at in seen), "it played outside the handles: %r" % seen
+        assert _wraps(seen) >= 2, "it went round %d times in 3.5 s: %r" % (_wraps(seen), seen)
+        # the handles moved on while it loops: it follows them
+        rig.probe("%s.setOut(3800)" % DECK)
+        rig.probe("%s.setIn(3000)" % DECK)
+        rig.wait_for(lambda: 2900 <= _deck(rig, "d.at") <= 3800, 3, what="the loop at the moved handles")
+        seen = _positions(rig, 2.5)
+        assert all(p for p, _ in seen), "the loop stopped after the handles moved: %r" % seen
+        assert all(2900 <= at <= 4300 for _, at in seen), "it played outside the moved handles: %r" % seen
+        assert _wraps(seen) >= 2, "it went round %d times at the moved handles: %r" % (_wraps(seen), seen)
+        # the end handle at the end of the file: round from there too
+        rig.probe("%s.setOut(%d)" % (DECK, LENGTH * 1000))
+        rig.probe("%s.setIn(5300)" % DECK)
+        rig.wait_for(lambda: _deck(rig, "d.at") >= 5200, 3, what="the loop at the end of the file")
+        seen = _positions(rig, 2.5)
+        assert _wraps(seen) >= 2, "it went round %d times at the end of the file: %r" % (_wraps(seen), seen)
+        assert _deck(rig, "d.playing") is True, "the loop stopped at the end of the file"
+        # put out while it plays: on to the end handle, and it stops there
+        rig.probe("%s.setIn(3000)" % DECK)
+        rig.probe("%s.setOut(4000)" % DECK)
+        rig.wait_for(lambda: 2900 <= _deck(rig, "d.at") <= 3800, 3, what="the loop back between 3 s and 4 s")
+        rig.key_until("l", lambda: _deck(rig, "d.loop") is False, what="L to put LOOP out")
+        rig.wait_for(lambda: _deck(rig, "d.playing") is False, 3, what="it to stop at the end handle, unlit")
+        stopped = _deck(rig, "d.at")
+        assert 3900 <= stopped <= 4500, "unlit, it stopped at %d, not at the end handle (4000)" % stopped
+        # lit again, Space stops the loop and it stays stopped
+        rig.key_until("l", lambda: _deck(rig, "d.loop") is True, what="L to light LOOP")
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it looping again")
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is False, what="Space to stop the loop")
+        time.sleep(1.5)
+        assert _deck(rig, "d.playing") is False, "the loop started again by itself"
+    finally:
+        try:
+            rig.probe("(d => { if (d) d.loop = false; })(%s)" % DECK)
+        except RigError:
+            pass
         _shut(rig)
     _errors(rig, mark)
 

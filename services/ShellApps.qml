@@ -503,14 +503,16 @@ Singleton {
         },
         ShellApp {
             key: "trim"
-            name: "TRIM"
+            name: "TRIM VIDEO"
             icon: "content_cut"
             words: "video cut crop clip recording editor ends"
             about: "Cut the ends off a recording"
             lamp: Colours.uranium
             on: Config.tools.enabled
-            command: "trim"
-            detail: "Trim: cut the ends off a video"
+            // (":trim", its old word, still finds it: a command is found by
+            // what it starts with)
+            command: "trimvideo"
+            detail: "Trim video: cut the ends off a video"
         },
         ShellApp {
             key: "soundtrim"

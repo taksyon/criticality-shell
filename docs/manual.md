@@ -314,7 +314,7 @@ fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
 calculator's sums), libvterm (the terminal tray's screen) and KDE's
 KSyntaxHighlighting (the text editor's syntax colours) for the shell to run, and for the tool rack `cliphist`,
-`hyprpicker`, `ffmpeg` and Qt Multimedia (the trimmers) and `tesseract` with English (a `tesseract` earlier on your
+`hyprpicker`, `ffmpeg` and Qt Multimedia (TRIM VIDEO and the sound trimmer) and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
 clipboard history ([Tool rack](#tool-rack)).
 
@@ -1152,7 +1152,7 @@ the global shortcut `criticality:controls`. On it:
   (default: Recordings/ in your XDG videos directory), and a notification says
   where. A red lamp blinks in the control panel's corner while it runs. Encoding is on the GPU
   (VA-API) when it can be, else on the CPU (`recording.hardware`). A finished
-  recording opens in the [trimmer](#trimmer), to cut off its ends
+  recording opens in [TRIM VIDEO](#trim-video), to cut off its ends
   (`recording.trimAfter`; off for only the notification).
 - **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
   minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
@@ -2303,8 +2303,8 @@ the places shows it: its name, **PLAY** (**STOP** while it plays; PLAY
 again goes on from there), where it is and how long it runs, and a bar to
 click to play from a point of it. **TRIM** opens it in the
 [sound trimmer](#sound-trimmer). With a video under the cursor (mp4, mkv,
-webm, mov, m4v, avi) the deck holds only **TRIM**, which opens it in the
-[trimmer](#trimmer). The keys stay with the directory after a click on the
+webm, mov, m4v, avi) the deck holds only **TRIM**, which opens it in
+[TRIM VIDEO](#trim-video). The keys stay with the directory after a click on the
 deck, and moving the cursor off the file stops it. The deck is away on any
 other file, in the trash, while the places are icons, and where it would
 leave the places under some four rows (a short window with the terminal
@@ -4019,7 +4019,7 @@ The rest, with no number keys:
   names the whole path first; with no `gio`, it deletes for good). A
   picture reached through a link under the pictures folder is shown but
   never deleted from here: the line says so. TRIM takes a
-  recording to the trimmer. The list is read when the window opens and
+  recording to [TRIM VIDEO](#trim-video). The list is read when the window opens and
   on RELOAD (at most 6,000 files, newest kept).
 - **Checksum**: the MD5, SHA-1, SHA-256 and SHA-512 sums of a text you
   type or paste, or of a file (FILE, then its path, or drop the file on
@@ -4061,7 +4061,8 @@ The rest, with no number keys:
   zone below the list, take one off with its minus key.
   `crit-shell ipc call instruments unitconvert 3 mi km` converts from the
   command line, by the units' short names.
-- **Trim**: the [trimmer](#trimmer), on its list of your videos.
+- **Trim video**: [TRIM VIDEO](#trim-video), the video trimmer, on its
+  list of your videos.
 - **Trim sound**: the [sound trimmer](#sound-trimmer), on its list of your
   sound files.
 
@@ -4094,12 +4095,14 @@ crit-shell ipc call tools toggle        # or open, close
 crit-shell ipc call tools clipboard     # straight to the clipboard history
 ```
 
-### Trimmer
+### Trim video
 
-A window that cuts the two ends off a video and nothing more. It opens by
-itself on a recording you have just made (`recording.trimAfter`), from TRIM
-on the tool rack or the apps rack, from the archive's TRIM key, as `:trim`
-in the launcher, or on any file:
+TRIM VIDEO, the video trimmer: a window that cuts the two ends off a video
+and nothing more. It opens by itself on a recording you have just made
+(`recording.trimAfter`), from TRIM VIDEO on the tool rack or the apps rack,
+from the archive's TRIM key, as `:trimvideo` in the launcher (`:trim`, its
+old name, still finds it), or on any file. Its IPC calls and its key for
+`tools run` kept the old name, `trim`, so binds made for them still work:
 
 ```bash
 crit-shell ipc call instruments trim                  # the list of videos
@@ -4141,7 +4144,7 @@ so and the rest of the shell is as it was.
 
 ### Sound trimmer
 
-The trimmer's twin for sound: a window that cuts the two ends off a sound
+The twin of [TRIM VIDEO](#trim-video) for sound: a window that cuts the two ends off a sound
 file and nothing more. It opens from TRIM SOUND on the tool rack or the
 [apparatus rack](#apparatus-rack), as
 `:soundtrim` in the launcher, or on any file:
@@ -4169,13 +4172,18 @@ and the nearer one comes there. The handle that is lit is the one the
 arrow keys move; Tab, or a click on START or END, lights the other. The
 readings give both ends, what is kept and the whole length. PLAY plays
 what is kept, from the start handle, with a playhead, and stops at the
-end handle.
+end handle. With LOOP lit it goes round instead: back to the start handle
+each time it reaches the end one, until you stop it. Move a handle while
+it loops (drag it, or the arrows) and the loop follows; drag the start
+handle past the playhead and it starts again from there. Put LOOP out
+while it plays and it plays on to the end handle and stops.
 
 | Key | Does |
 |---|---|
 | Space | play, stop |
 | Tab | light the other handle |
 | ← → | move the lit handle a tenth of a second (with Shift, a second) |
+| L | LOOP on or off |
 | F | FADE on or off |
 | R | both handles back to the ends |
 | Ctrl+S | SAVE |
@@ -4212,7 +4220,7 @@ played.
 
 The waveform is read once by `ffmpeg` in a process of its own, so even an
 hour of sound takes only a few seconds and the shell does not wait for it.
-PLAY needs Qt Multimedia, as the trimmer does; without it the rest of the
+PLAY needs Qt Multimedia, as TRIM VIDEO does; without it the rest of the
 window works and says what is missing.
 
 ## On-screen keyboard

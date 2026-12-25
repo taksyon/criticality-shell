@@ -463,10 +463,11 @@ COMMANDS
                                 printed: unitconvert 3 mi km. The units
                                 by their short names (the converter
                                 lists them)
-    instruments trim            the video trimmer, open or shut
-    instruments trimfile <path> the trimmer, on that video. A path
-                                starts from / or ~, and a relative one
-                                from ~ ("$PWD/x" for here)
+    instruments trim            TRIM VIDEO, the video trimmer, open or
+                                shut
+    instruments trimfile <path> TRIM VIDEO, on that video. A path starts
+                                from / or ~, and a relative one from ~
+                                ("$PWD/x" for here)
     instruments soundtrim       the sound trimmer, open or shut
     instruments soundtrimfile <path>
                                 the sound trimmer, on that sound file

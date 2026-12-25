@@ -810,7 +810,7 @@ Screen recordings, made with `wf-recorder` from the control panel's record key,
 |---|---|---|
 | `directory` | `""` | Where recordings are saved, as `Recording_<date>.mp4`. `""` is `Recordings/` in your XDG videos directory. A leading `~` works. |
 | `hardware` | `true` | Encode on the GPU with VA-API (`/dev/dri/renderD128`). If that won't start, the recording falls back to the CPU at once. `false` always uses the CPU. |
-| `trimAfter` | `true` | A finished recording opens in the trimmer, to cut off its ends. `false`: only the notification. |
+| `trimAfter` | `true` | A finished recording opens in TRIM VIDEO, to cut off its ends. `false`: only the notification. |
 
 <!-- /keys -->
 

@@ -33,7 +33,7 @@ import qs.components
 //     CHECKSUM     MD5 and SHA sums of a text or a file
 //     SCRATCH PAD  base64, URL encoding, JSON
 //     REGEX        a regular expression tried on a text
-//     TRIM         a video with its ends cut off
+//     TRIM VIDEO   a video with its ends cut off
 //     TRIM SOUND   a sound file with its ends cut off
 // (those ten: Instruments.qml and the windows beside it; no number key)
 //
@@ -249,7 +249,7 @@ Item {
         {
             key: "trim",
             icon: "content_cut",
-            name: "TRIM",
+            name: "TRIM VIDEO",
             detail: "VIDEO · CUT ENDS",
             lamp: Colours.uranium
         },
