@@ -9,6 +9,7 @@
 #include <QVariantMap>
 
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -34,6 +35,19 @@ const QStringList &strayNames()
         QStringLiteral("flake.nix"), QStringLiteral(".envrc"),
     };
     return names;
+}
+
+// root's, also as a user namespace shows it: unmapped owners (root among
+// them) read as the overflow uid there
+bool rootOwned(const struct stat &st)
+{
+    static const uid_t overflow = [] {
+        QFile f(QStringLiteral("/proc/sys/kernel/overflowuid"));
+        bool ok = false;
+        const uint v = f.open(QIODevice::ReadOnly) ? f.readAll().trimmed().toUInt(&ok) : 0;
+        return ok ? uid_t(v) : uid_t(65534);
+    }();
+    return st.st_uid == 0 || (st.st_uid == overflow && st.st_uid != ::getuid());
 }
 
 QString homeReal()
@@ -182,7 +196,7 @@ QStringList FolderTrust::strayAbove(const QString &realFolder) const
         if (covers(at) || at == home || at == real)
             continue;
         struct stat st {};
-        if (statOf(at, &st) && st.st_uid == 0 && !(st.st_mode & (S_IWGRP | S_IWOTH)))
+        if (statOf(at, &st) && rootOwned(st) && !(st.st_mode & (S_IWGRP | S_IWOTH)))
             continue;
         for (const QString &name : strayNames()) {
             const QString path = (at == QLatin1String("/") ? QString() : at) + u'/' + name;
