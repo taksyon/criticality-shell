@@ -150,8 +150,12 @@ Item {
     // a list in the conversation's place: "" | history | commands | agents
     // | model | files | tabs
     property string sheet: ""
+    // a menu rising from its key in the bank, over the conversation:
+    // "" | model | effort | mode | commands (one PlateMenu, `bankMenu`)
+    property string menu: ""
     onTabChanged: {
         sheet = "";
+        menu = "";
         confirming = "";
         // (`talk` may not have followed `tab` yet)
         if (Assistant.channel(tab).tools)
@@ -252,7 +256,11 @@ Item {
         nameSaid = said === "named" || said === "unnamed" ? "" : said;
         Sounds.play(nameSaid === "" ? "key-up" : "lockout");
     }
-    onSheetChanged: nameSaid = ""
+    onSheetChanged: {
+        nameSaid = "";
+        if (sheet !== "")
+            menu = "";
+    }
 
     // The folder list (`sheet` "folder"), from a tab's row of the tabs
     // list: the folders to go through, hidden ones too, from the one the
@@ -528,9 +536,15 @@ Item {
         sheet = sheet === name ? "" : name;
         if (sheet === "files")
             browse(browseDir || root.talk.directory);
-        if (sheet === "model" && talk.tools)
-            Assistant.checkUltracode(talk.model);
         now = Date.now();
+        engage();
+    }
+    function toggleMenu(name: string): void {
+        menu = menu === name ? "" : name;
+        if (menu !== "")
+            sheet = "";
+        if (menu === "model" && talk.tools)
+            Assistant.checkUltracode(talk.model);
         engage();
     }
 
@@ -2234,23 +2248,6 @@ Item {
             items: root.passRows
             onPicked: index => root.passTo(index)
         }
-        Sheet {
-            id: commandSheet
-
-            readonly property var names: root.talk.commands.length > 0 ? root.talk.commands : Assistant.stockCommands
-
-            visible: root.sheet === "commands"
-            title: "COMMANDS"
-            items: commandSheet.names.map(c => ({
-                        label: "/" + c
-                    }))
-            // into what is being typed, for anything to be added
-            onPicked: index => {
-                entry.text = "/" + commandSheet.names[index] + " ";
-                entry.cursorPosition = entry.length;
-                root.sheet = "";
-            }
-        }
         // the agents Claude has set going: those at work first
         Sheet {
             id: agentSheet
@@ -2262,73 +2259,6 @@ Item {
             empty: "NO AGENTS SET GOING YET"
             pickable: false
             items: agentSheet.choices
-        }
-        Sheet {
-            id: modelSheet
-
-            readonly property var choices: [
-                {
-                    head: true,
-                    label: "MODEL"
-                }
-            ].concat(Assistant.models.map(m => ({
-                        label: m === "" ? "default" : m,
-                        detail: m === "" ? ((root.talk.tools ? Config.assistant.codeModel : Config.assistant.model) || "the CLI's own") : "",
-                        lit: root.talk.pickModel === m,
-                        model: m
-                    })), [
-                {
-                    head: true,
-                    label: "EFFORT"
-                }
-            ], Assistant.efforts.map(e => ({
-                        label: e === "" ? "default" : e,
-                        lit: root.talk.effort === e,
-                        effort: e
-                    })), [
-                {
-                    head: true,
-                    label: "ULTRACODE"
-                }
-            ], root.talk.tools ? [
-                {
-                    label: "off",
-                    lit: !root.ultraOn,
-                    ultra: false
-                },
-                {
-                    label: "on",
-                    detail: root.talk.ultracodeAvailable !== 0 ? "workflows of subagents" : root.talk.ultracode ? "asked for, not to be had here" : "not to be had here",
-                    lit: root.ultraOn,
-                    ultra: true
-                }
-            ] : [
-                {
-                    label: "off",
-                    detail: "on the claude code tab only",
-                    lit: true,
-                    ultra: false
-                }
-            ])
-
-            visible: root.sheet === "model"
-            title: "MODEL, EFFORT AND ULTRACODE"
-            items: modelSheet.choices
-            onPicked: index => {
-                const it = modelSheet.choices[index];
-                if (it.ultra !== undefined) {
-                    root.ultra(it.ultra);
-                    return;
-                }
-                if (it.model !== undefined) {
-                    root.talk.pickModel = it.model;
-                    if (root.talk.tools)
-                        Assistant.checkUltracode(root.talk.model);
-                } else {
-                    root.talk.effort = it.effort;
-                }
-                Assistant.save();
-            }
         }
         Sheet {
             id: fileSheet
@@ -2905,6 +2835,10 @@ Item {
             id: bank
 
             readonly property real small: Tokens.s(38)
+            // the effort key of its own only where the model key keeps
+            // room for its name; narrower (the floated window), effort is
+            // a part of the model menu
+            readonly property bool roomy: width >= Tokens.s(470)
 
             width: parent.width
             spacing: Tokens.s(6)
@@ -2922,6 +2856,9 @@ Item {
             }
             // slash commands: Claude Code's (the other tab has none)
             Key {
+                id: commandKey
+
+                objectName: "commandKey"
                 width: bank.small
                 height: Tokens.s(30)
                 cut: Tokens.s(4)
@@ -2929,9 +2866,9 @@ Item {
                 fontSize: Tokens.font.body
                 enabled: root.talk.tools
                 latch: true
-                lit: root.sheet === "commands"
+                lit: root.menu === "commands"
                 lamp: Colours.peach
-                onClicked: root.toggleSheet("commands")
+                onClicked: root.toggleMenu("commands")
             }
             // the agents Claude has set going (Claude Code's), and
             // how many are at work
@@ -2964,24 +2901,41 @@ Item {
                 }
             }
             Key {
-                width: Math.max(0, bank.width - bank.small * 3 - agentKey.width - modeKey.width - bank.spacing * 5)
+                id: modelKey
+
+                objectName: "modelKey"
+                width: Math.max(0, bank.width - bank.small * 3 - agentKey.width - (effortKey.visible ? effortKey.width + bank.spacing : 0) - modeKey.width - bank.spacing * 5)
                 height: Tokens.s(30)
                 cut: Tokens.s(4)
                 // (ULTRA first, where it can't be cut short)
-                text: (root.ultraOn ? "ULTRA · " : "") + (root.talk.model || "MODEL") + (root.talk.effort ? " · " + root.talk.effort : "")
+                text: (root.ultraOn ? "ULTRA · " : "") + (root.talk.model || "MODEL") + (!bank.roomy && root.talk.effort ? " · " + root.talk.effort : "")
                 fontSize: Tokens.font.tiny
                 latch: true
-                lit: root.sheet === "model"
+                lit: root.menu === "model"
                 lamp: Colours.peach
-                onClicked: root.toggleSheet("model")
+                onClicked: root.toggleMenu("model")
             }
-            // the permission mode: each press, the next
+            Key {
+                id: effortKey
+
+                objectName: "effortKey"
+                visible: bank.roomy
+                width: Tokens.s(72)
+                height: Tokens.s(30)
+                cut: Tokens.s(4)
+                text: root.talk.effort || "EFFORT"
+                fontSize: Tokens.font.tiny
+                latch: true
+                lit: root.menu === "effort"
+                lamp: Colours.peach
+                onClicked: root.toggleMenu("effort")
+            }
+            // the permission mode, from a menu
             Key {
                 id: modeKey
 
-                readonly property var order: ["manual", "auto", "edits", "plan"]
-
-                width: Tokens.s(92)
+                objectName: "modeKey"
+                width: Tokens.s(80)
                 height: Tokens.s(30)
                 cut: Tokens.s(4)
                 text: root.talk.tools ? root.talk.mode : "NO TOOLS"
@@ -2990,10 +2944,8 @@ Item {
                 led: root.talk.tools
                 lit: root.talk.tools && root.talk.mode !== "manual"
                 lamp: root.talk.mode === "plan" ? Colours.coolant : root.talk.mode === "auto" ? Colours.accent : Colours.hazard
-                onClicked: {
-                    root.talk.setMode(order[(order.indexOf(root.talk.mode) + 1) % order.length]);
-                    root.engage();
-                }
+                latch: true
+                onClicked: root.toggleMenu("mode")
             }
             Key {
                 width: bank.small
@@ -3043,7 +2995,7 @@ Item {
 
                             // a question, a sheet or a permission asked:
                             // Escape answers it, the first time
-                            passEscape: root.confirming !== "" || root.sheet !== "" || root.talk.ask !== null
+                            passEscape: root.menu !== "" || root.confirming !== "" || root.sheet !== "" || root.talk.ask !== null
                         }
 
                         width: entryView.width
@@ -3083,6 +3035,11 @@ Item {
                             const ctrl = event.modifiers & Qt.ControlModifier;
                             const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
                             const asking = root.talk.ask !== null;
+                            // an open menu has the arrows, Enter and Escape
+                            if (bankMenu.keyPressed(event)) {
+                                event.accepted = true;
+                                return;
+                            }
                             if (event.key === Qt.Key_Escape) {
                                 // (locked, the last Escape only lets go of the keyboard)
                                 if (root.confirming !== "")
@@ -3237,6 +3194,117 @@ Item {
                 color: Colours.peach
                 font.pixelSize: Tokens.font.small
             }
+        }
+    }
+
+    // The bank's menus (model, effort, mode, commands): one plate rising
+    // from the key pressed, over the conversation, kept inside the pane.
+    PlateMenu {
+        id: bankMenu
+
+        readonly property var stock: [
+            {
+                key: "manual",
+                detail: "asks before it acts"
+            },
+            {
+                key: "auto",
+                detail: "acts, asks when unsure"
+            },
+            {
+                key: "edits",
+                detail: "edits files unasked"
+            },
+            {
+                key: "plan",
+                detail: "plans, changes nothing"
+            }
+        ]
+        readonly property var commandNames: root.talk.commands.length > 0 ? root.talk.commands : Assistant.stockCommands
+
+        objectName: "bankMenu"
+        visible: root.menu !== "" && root.shown
+        z: 20
+        anchor: root.menu === "model" ? modelKey : root.menu === "effort" ? effortKey : root.menu === "mode" ? modeKey : root.menu === "commands" ? commandKey : null
+        title: root.menu === "model" ? (bank.roomy ? "MODEL" : "MODEL AND EFFORT") : root.menu === "effort" ? "EFFORT" : root.menu === "mode" ? "PERMISSION MODE" : root.menu === "commands" ? "COMMANDS" : ""
+        items: root.menu === "model" ? Assistant.models.map(m => ({
+                    label: m === "" ? "default" : m,
+                    detail: m === "" ? ((root.talk.tools ? Config.assistant.codeModel : Config.assistant.model) || "the CLI's own") : "",
+                    lit: root.talk.pickModel === m,
+                    model: m
+                })).concat(bank.roomy ? [] : [
+            {
+                head: true,
+                label: "EFFORT"
+            }
+        ], bank.roomy ? [] : Assistant.efforts.map(e => ({
+                    label: e === "" ? "default" : e,
+                    lit: root.talk.effort === e,
+                    effort: e
+                })), [
+            {
+                head: true,
+                label: "ULTRACODE"
+            }
+        ], root.talk.tools ? [
+            {
+                label: "off",
+                lit: !root.ultraOn,
+                ultra: false
+            },
+            {
+                label: "on",
+                detail: root.talk.ultracodeAvailable !== 0 ? "workflows of subagents" : root.talk.ultracode ? "asked for, not to be had here" : "not to be had here",
+                lit: root.ultraOn,
+                ultra: true
+            }
+        ] : [
+            {
+                label: "off",
+                detail: "on the claude code tab only",
+                lit: true,
+                enabled: false
+            }
+        ]) : root.menu === "effort" ? Assistant.efforts.map(e => ({
+                    label: e === "" ? "default" : e,
+                    lit: root.talk.effort === e,
+                    effort: e
+                })) : root.menu === "mode" ? stock.map(m => ({
+                    label: m.key,
+                    detail: m.detail,
+                    lit: root.talk.mode === m.key,
+                    mode: m.key
+                })) : root.menu === "commands" ? commandNames.map(c => ({
+                    label: "/" + c,
+                    command: c
+                })) : []
+        onDismissed: {
+            root.menu = "";
+            root.engage();
+        }
+        onPicked: index => {
+            const it = items[index];
+            if (it.command !== undefined) {
+                // into what is being typed, for anything to be added
+                entry.text = "/" + it.command + " ";
+                entry.cursorPosition = entry.length;
+            } else if (it.mode !== undefined) {
+                root.talk.setMode(it.mode);
+            } else if (it.ultra !== undefined) {
+                root.menu = "";
+                root.ultra(it.ultra);
+                return;
+            } else if (it.model !== undefined) {
+                root.talk.pickModel = it.model;
+                if (root.talk.tools)
+                    Assistant.checkUltracode(root.talk.model);
+                Assistant.save();
+            } else {
+                root.talk.effort = it.effort;
+                Assistant.save();
+            }
+            root.menu = "";
+            root.engage();
         }
     }
 }

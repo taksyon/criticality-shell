@@ -2774,6 +2774,12 @@ Under the conversation is a row of keys:
   it, Escape doesn't. Claude is told the new name with the file, which
   is how to tell two pasted screenshots apart ("before", "after"); the
   file on the disk keeps its own.
+- **/**, **model**, **effort** and **mode** open menus that rise from
+  their key over the conversation, drawn as a plate: the row under the
+  pointer or the keys is lit, the one chosen now has a lit lamp. Up and
+  Down move, Enter or a click takes the row, Escape (or a click outside,
+  or the key again) puts the menu away and nothing else. The menu stays
+  inside the plate or the window; a long one scrolls.
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
   typing. The CLAUDE tab has none.
@@ -2802,8 +2808,11 @@ Under the conversation is a row of keys:
   leaves them be. The question goes by itself when the agents finish. The
   list starts afresh with each new conversation; the rows are only to
   read.
-- The **model** key lists the models (default, fable, opus, sonnet, haiku),
-  the efforts (default, low to max) and ULTRACODE. Each tab keeps its own
+- The **model** key lists the models (default, fable, opus, sonnet, haiku)
+  and ULTRACODE; the **effort** key the efforts (default, low to max).
+  Where the bank is too narrow for both (the floated window at its
+  usual size) there is no effort key: the efforts are in the model menu,
+  and the model key reads the effort after the model. Each tab keeps its own
   choice; "default" is `assistant.model` / `assistant.codeModel`, then the
   CLI's. ULTRACODE on (the CLAUDE CODE tab only: the other has no tools)
   lets Claude run workflows of many agents at once, at whatever effort,
@@ -2816,8 +2825,8 @@ Under the conversation is a row of keys:
   can't be had the row says so and it can't be turned on; if it was on
   already, the key leaves ULTRA off and the row reads "asked for, not to
   be had here".
-- The **mode** key is Claude Code's permission mode, the next at each
-  press: MANUAL (it asks leave, as above), AUTO (Claude Code's own auto
+- The **mode** key is Claude Code's permission mode, picked from its
+  menu: MANUAL (it asks leave, as above), AUTO (Claude Code's own auto
   mode decides what needs asking), EDITS (file edits go through unasked;
   commands are still asked), PLAN (it only plans, and asks leave to leave
   the plan). Pressed during a turn, it changes over at once.
