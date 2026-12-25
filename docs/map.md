@@ -271,7 +271,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `EditorBench.qml`: The procedures bench: the editor (EditorPane, the one there is) on a wide plate slid out from under the assistant plate's free edge, the assistant's ...
 - `EditorDepot.qml`: Where the one editor lives (shell.qml loads this the first time the editor is wanted, and keeps it)
 - `EditorPane.qml`: PROCEDURES: the text editor itself (EditorDepot keeps the one there is; the window and the bench show it)
-- `EditorSeat.qml`: Where a host (the window, the bench) puts the editor
+- `EditorSeat.qml`: Where a host (the window, the bench, the assistant's window) puts the editor
 - `EditorWindow.qml`: PROCEDURES, the text editor, in a window of its own (EditorPane.qml is what it shows; it sits here while the window holds it)
 - `FaultList.qml`: The faults the language server finds in the file shown, in a list under the text (Ctrl+Shift+M, or Faults in the VIEW menu): errors, warnings and ...
 - `FileTree.qml`: The editor's file tree: the project folder (Procedures.root) down the left, folders opened in place

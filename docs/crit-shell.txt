@@ -408,10 +408,12 @@ COMMANDS
     editor openAt <path> <line> open a file at a line (from 1)
     editor bench <path>         the editor on the bench out of the
                                 assistant plate on the focused screen
-                                (the plate comes out too), on that file
-                                or folder; "" brings it out or puts it
-                                back (the window, with assistant.enabled
-                                off)
+                                (the plate comes out too), or beside the
+                                conversation in the assistant's window
+                                while that is where the assistant is, on
+                                that file or folder; "" brings it out or
+                                puts it back (the editor's window, with
+                                assistant.enabled off)
     editor unsaved              paths with unsaved edits, one per line
     diff toggle                 the channel check: two files, or a file
                                 and a git revision of it, side by side

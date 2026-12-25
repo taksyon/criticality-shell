@@ -1735,7 +1735,9 @@ Singleton {
                 // The EDITOR key beside the assistant plate's tabs, which
                 // slides the editor out from under it, as tall as the plate and
                 // across the rest of the screen ([the
-                // bench](manual.md#the-bench)). `false` takes it away; the
+                // bench](manual.md#the-bench)), and the same key in the
+                // assistant's window, which lays the editor beside the
+                // conversation there. `false` takes both keys away; the
                 // shortcut and IPC still bring it out. The bench needs the
                 // assistant (`assistant.enabled`): with that off, the shortcut
                 // and IPC open the window instead.

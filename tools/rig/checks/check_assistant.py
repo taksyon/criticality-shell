@@ -939,6 +939,65 @@ def check_window_ipc(rig):
         assert runtime_json(rig, WINDOW_FILE) == {}
 
 
+def check_window_editor_beside_the_conversation(rig):
+    """The window's EDITOR key lays the editor (the one there is) beside
+    the conversation, as the plate's brings out the bench; `editor bench`
+    goes to the window while it is where the assistant is; the last host
+    opened holds the editor and the other shows where it went."""
+    held = "Procedures.seat !== null && Procedures.seat === Procedures.assistantSeat"
+    with scene(rig):
+        address = open_window(rig, "chat")
+        click_item(rig, "window", "objectName", "benchKey")
+        rig.wait_probe("Assistant.windowBench", True, 5)
+        rig.wait_probe(held, True, 15)
+        rig.wait_probe("Procedures.pane !== null && Procedures.pane.visible && Procedures.pane.width > 100", True, 15)
+        # the phone's width it first floats at: the editor under the
+        # conversation, the two not over each other
+        geo = rig.probe("""(function(s) { const b = s.parent; const p = b.parent.children.find(c => c.place === "window");
+            return {bx: b.x, by: b.y, bw: b.width, bh: b.height, py: p.y, ph: p.height}; })(Procedures.assistantSeat)""")
+        assert geo["by"] >= geo["py"] + geo["ph"] and geo["bh"] > 100 and geo["bw"] > 100, geo
+        # the plate out, the keyboard in another window: `editor bench` is
+        # the plate's, and the window's bay says where the editor went
+        rig.ipc("assistant", "chat")
+        wait_pane(rig, "plate", tab="chat")
+        other = [c["address"] for c in json.loads(rig.hyprctl("clients", "-j")) if c["address"] != address and c["workspace"]["id"] == 2][0]
+        rig.ctl("focus", other)
+        rig.wait_probe("Assistant.windowToplevel?.activated ?? true", False, 5)
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe("Procedures.seat?.objectName ?? ''", "bench:HEADLESS-1", 15)
+        assert rig.probe("Procedures.assistantSeat.elsewhere") == "ON THE BENCH"
+        assert rig.probe("Assistant.windowBench") is True
+        # the keyboard in the assistant's window: the request is the
+        # window's, even with the plate out (in, then out and the editor
+        # taken back from the bench, which then says where it went)
+        rig.ctl("focus", address)
+        rig.wait_probe("Assistant.windowToplevel?.activated ?? false", True, 5)
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe("Assistant.windowBench", False, 5)
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe(held, True, 15)
+        rig.ipc("assistant", "close")
+        rig.wait_probe("Assistant.plateOut", None, 5)
+        # no plate out: `editor bench ""` is the window's, in and out
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe("Assistant.windowBench", False, 5)
+        rig.wait_probe("Procedures.seat", None, 10)
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe(held, True, 15)
+        # its key puts it away again; the editor is parked, not lost
+        click_item(rig, "window", "objectName", "benchKey")
+        rig.wait_probe("Assistant.windowBench", False, 5)
+        rig.wait_probe("Procedures.seat", None, 10)
+        assert rig.probe("Procedures.pane !== null") is True
+        # a window put up again opens without it
+        click_item(rig, "window", "objectName", "benchKey")
+        rig.wait_probe(held, True, 15)
+        rig.ipc("assistant-window", "close")
+        rig.wait_probe("Assistant.windowOpen", False)
+        rig.wait_probe("Assistant.windowBench", False, 5)
+        rig.wait_probe("Procedures.seat", None, 10)
+
+
 def front_steps(rig, address):
     """The keyboard and the top of the z order (Hypr.frontRequest)."""
     if rig.lua:

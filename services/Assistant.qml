@@ -577,6 +577,13 @@ Singleton {
     // is set), and the tab it is on, which it keeps while it is shut.
     property bool windowOpen: false
     property string windowTab: "chat"
+    // The editor (Procedures) laid beside the conversation in the window:
+    // its EDITOR key, or `editor bench` while the window is where the
+    // assistant is (Procedures.bench). It goes with the window: a window
+    // put up again opens without it.
+    property bool windowBench: false
+    onWindowOpenChanged: if (!windowOpen)
+        windowBench = false
     // The tab last on show, on a plate or in the window: where either
     // opens when it isn't asked for one. Kept with the conversations, so
     // it outlives the shell.

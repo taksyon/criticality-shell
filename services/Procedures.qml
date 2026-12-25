@@ -25,7 +25,10 @@ import qs.config
 // the plate's EDITOR key, `editor bench` or
 // criticality:editorBench bring it out (with the plate, if that was away). Opening the bench takes the
 // editor from the window and TAKE in the window takes it back; whichever
-// has it not shows a placard.
+// has it not shows a placard. The assistant's own window has the same
+// panel beside its conversation (AssistantWindow, Assistant.windowBench):
+// the same key, and the same request while that window is where the
+// assistant is. Of all the hosts, the last one opened holds the editor.
 //
 // open() asks the editor for a file or a folder; show() does that in the
 // window. A folder becomes the project folder; a file outside the project
@@ -46,6 +49,9 @@ Singleton {
     property Item seat: null
     // the window's own seat, while the window is up
     property Item windowSeat: null
+    // the assistant window's seat beside its conversation, while that
+    // window is up
+    property Item assistantSeat: null
     // where a toast of the editor's says it came from: the app, unless the
     // editor is on a bench, which a click must not take it away from
     readonly property string toastFrom: seat && seat !== windowSeat ? "" : "app:editor"
@@ -261,6 +267,23 @@ Singleton {
             return;
         }
         started = true;
+        // The assistant's window, when that is where the assistant is: it
+        // has the keyboard (Hyprland says), or no plate is out. With the
+        // plate out and the window not in use, the plate's bench as ever.
+        if (Assistant.windowOpen && (Assistant.windowToplevel?.activated === true || !Assistant.plateOut)) {
+            if (!path && Assistant.windowBench) {
+                Assistant.windowBench = false;
+                return;
+            }
+            Assistant.windowBench = true;
+            Assistant.summonWindow(false, "");
+            // a path is for this host: it takes the editor if another has it
+            if (assistantSeat && seat !== assistantSeat)
+                claim(assistantSeat);
+            if (path)
+                open(path, -1, 0);
+            return;
+        }
         ShellState.editorBenchRequested(!path, expand(path));
     }
     // why a path from IPC can't be used: the shell's working folder isn't
@@ -301,8 +324,10 @@ Singleton {
             return "";
         }
         // the editor on the bench out of the assistant plate on the focused
-        // screen (the plate comes out too), on that file or folder; "" brings
-        // it out or puts it back (the window, with assistant.enabled off)
+        // screen (the plate comes out too), or beside the conversation in the
+        // assistant's window while that is where the assistant is, on that
+        // file or folder; "" brings it out or puts it back (the editor's
+        // window, with assistant.enabled off)
         function bench(path: string): string {
             const why = proc.unplaced(path);
             if (why === "")

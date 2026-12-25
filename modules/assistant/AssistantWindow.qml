@@ -3,12 +3,14 @@ import QtQuick
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.editor
 
 // THE ASSISTANT in a window of its own (AssistantPane.qml is what it shows,
 // as the plate out of the frame does): Claude where a window can go, on
 // any workspace, floating at the size you give it or tiled if you tile it.
 // The plate and the window show the same conversations, and both can
-// be up at once. The key in the plate's header sends the assistant here,
+// be up at once. Its EDITOR key lays the editor beside the conversation,
+// as the plate's slides the bench out (`benchOut`). The key in the plate's header sends the assistant here,
 // with its tab and what was typed; the one in this header sends it back.
 //   crit-shell ipc call assistant-window toggle | open | close | chat | code
 // It follows you as every window of an app does (Assistant.summonWindow
@@ -31,6 +33,33 @@ AppWindow {
     firstHeight: phone.height
     minimumSize: Qt.size(Tokens.s(360), Tokens.s(340))
 
+    readonly property real room: Tokens.s(16)
+    // The editor (Procedures, the one there is) beside the conversation:
+    // the EDITOR key by the tabs, or `editor bench` while this window is
+    // where the assistant is. Side by side when the window leaves the
+    // conversation and the editor each a working width; in a narrower
+    // window (the phone's size it first floats at) the editor goes under
+    // the conversation instead, rather than squeezing either.
+    readonly property bool benchOut: Config.editor.enabled && Assistant.windowBench
+    readonly property bool side: width - room * 3 >= Tokens.s(360) + Tokens.s(480)
+    // the editor's own window shortcuts (F4, Ctrl+`, ...) only while it was
+    // the last of the two clicked, so typing to Claude never sets them off
+    property bool editorEngaged: false
+
+    function toggleBench(): void {
+        Assistant.windowBench = !Assistant.windowBench;
+    }
+    onBenchOutChanged: {
+        if (benchOut) {
+            Procedures.started = true;
+            editorEngaged = true;
+        } else {
+            editorEngaged = false;
+            pane.engage();
+        }
+        Sounds.move(benchOut ? "tray-out" : "tray-in");
+    }
+
     // up: the keys go to the box to type in
     onBackingWindowVisibleChanged: if (backingWindowVisible)
         pane.engage()
@@ -38,20 +67,78 @@ AppWindow {
     AssistantPane {
         id: pane
 
-        readonly property real room: Tokens.s(16)
-
         // a column no wider than is good to read, in the middle of a
-        // window made wider than that
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: room
-        width: Math.min(parent.width - room * 2, Tokens.t(860))
-        height: parent.height - room * 2
+        // window made wider than that; with the editor beside it, a
+        // column at the left and the rest for the editor
+        x: win.benchOut && win.side ? win.room : (parent.width - width) / 2
+        y: win.room
+        width: win.benchOut && win.side ? Math.min(Tokens.t(860), Math.max(Tokens.s(360), (parent.width - win.room * 3) * 0.38)) : Math.min(parent.width - win.room * 2, Tokens.t(860))
+        height: win.benchOut && !win.side ? Math.round((parent.height - win.room * 3) * 0.45) : parent.height - win.room * 2
         place: "window"
         shown: win.backingWindowVisible
         inView: shown && Assistant.windowInView
         tab: Assistant.windowTab
+        benchOn: Config.editor.enabled && Config.editor.bench
+        benchOut: win.benchOut
         onTabChanged: Assistant.windowTab = tab
         onPopRequested: Assistant.dock(tab, draft())
+        onBenchToggled: win.toggleBench()
+        onTypingChanged: if (typing)
+            win.editorEngaged = false
+    }
+
+    // the editor's bay: a coolant seam on the side it meets the
+    // conversation, and the editor (or the placard saying where it is)
+    Item {
+        id: bay
+
+        objectName: "assistantBay"
+        visible: win.benchOut
+        x: win.side ? pane.x + pane.width + win.room : win.room
+        y: win.side ? win.room : pane.y + pane.height + win.room
+        width: win.side ? parent.width - x - win.room : parent.width - win.room * 2
+        height: win.side ? parent.height - win.room * 2 : parent.height - y - win.room
+
+        Rectangle {
+            x: win.side ? -Math.round(win.room / 2) - width / 2 : 0
+            y: win.side ? 0 : -Math.round(win.room / 2) - height / 2
+            width: win.side ? Tokens.s(2) : bay.width
+            height: win.side ? bay.height : Tokens.s(2)
+            color: Colours.coolant
+            opacity: seat.holds ? 0.9 : 0.35
+        }
+
+        EditorSeat {
+            id: seat
+
+            anchors.fill: parent
+            objectName: "assistant"
+            wanted: win.benchOut && win.backingWindowVisible
+            keys: win.editorEngaged
+            margin: 0
+            holdText: win.holdText
+        }
+
+        // a press anywhere on the editor gives it the keys back (after
+        // typing to Claude); only watching, so the press still lands
+        Item {
+            anchors.fill: parent
+            z: 1000
+
+            PointHandler {
+                acceptedButtons: Qt.AllButtons
+                onActiveChanged: {
+                    if (!active || win.editorEngaged)
+                        return;
+                    win.editorEngaged = true;
+                    Qt.callLater(() => {
+                        const p = Procedures.pane;
+                        if (p && seat.holds && !p.focus)
+                            p.focusEditor();
+                    });
+                }
+            }
+        }
     }
 
     // turned to a tab from outside (a notification clicked, ipc chat | code)

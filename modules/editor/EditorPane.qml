@@ -2335,8 +2335,13 @@ FocusScope {
                         label: true
                         color: Colours.label
                     }
+                    // (wrapped within the room: the assistant window's
+                    // editor can be narrow)
                     Txt {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(implicitWidth, parent.parent.width - Tokens.t(24))
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
                         text: "Pick a file from the tree (Ctrl+O), or make one (Ctrl+N)"
                         color: Colours.overlay0
                         font.pixelSize: Tokens.font.small

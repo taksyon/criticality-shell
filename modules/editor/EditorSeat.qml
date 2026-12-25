@@ -4,7 +4,7 @@ import qs.config
 import qs.services
 import qs.components
 
-// Where a host (the window, the bench) puts the editor. While `wanted` (the
+// Where a host (the window, the bench, the assistant's window) puts the editor. While `wanted` (the
 // host is up and showing) it takes the one editor for itself
 // (Procedures.seat) and the editor fills it; letting go parks it, with
 // everything in it kept. When another host has taken it, a placard says
@@ -29,6 +29,8 @@ Item {
         // (a bench whose editor another screen's bench took names that screen)
         if (n.startsWith("bench"))
             return seat.objectName.startsWith("bench") ? "ON THE BENCH ON " + n.slice(n.indexOf(":") + 1) : "ON THE BENCH";
+        if (n === "assistant")
+            return "IN THE ASSISTANT WINDOW";
         return n === "window" ? "IN THE WINDOW" : "PUT AWAY";
     }
 
@@ -45,12 +47,16 @@ Item {
     Component.onCompleted: {
         if (objectName === "window")
             Procedures.windowSeat = seat;
+        else if (objectName === "assistant")
+            Procedures.assistantSeat = seat;
         if (wanted)
             take();
     }
     Component.onDestruction: {
         if (Procedures.windowSeat === seat)
             Procedures.windowSeat = null;
+        if (Procedures.assistantSeat === seat)
+            Procedures.assistantSeat = null;
         Procedures.release(seat);
     }
 

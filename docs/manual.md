@@ -3294,6 +3294,30 @@ that brings it over, with its files, undo and vty as they were.
 to it. When the bench goes back in, the editor goes back to an
 open window by itself.
 
+#### In the assistant's window
+
+The assistant's [own window](#in-a-window-of-its-own) has the same EDITOR
+key beside its tabs, and it lays the same editor beside the conversation
+inside the window: the conversation keeps a column on the left and the
+editor takes the rest, behind a coolant seam. In a window too narrow for
+both side by side (the phone's size it first floats at) the editor goes
+under the conversation instead. The key again, or the window shutting,
+puts it away; a window put up again opens without it.
+
+`editor bench` and `criticality:editorBench` go to the window rather than
+the plate while the window is where the assistant is: Hyprland says it
+has the keyboard, or no assistant plate is out. With a plate out and the
+keyboard elsewhere they work the plate's bench as above.
+
+It is still the one editor: of the editor's window, the plate's bench and
+the assistant's window, the last one opened holds it, and the others show
+where it is (PROCEDURES ARE IN THE ASSISTANT WINDOW, ON THE BENCH, IN THE
+WINDOW) with TAKE. When the holder lets go, a host still showing its
+editor space takes it back by itself. The keys work as on the bench: the
+editor's own shortcuts only after a click in it, never while you type to
+Claude. `editor bench <path>` sent to the window takes the editor there
+before opening the path.
+
 It goes back in with the assistant plate (Escape there, a click elsewhere,
 the plate's slot), with its own key, slot or shortcut, and when the dashboard,
 the control panel, the apparatus rack or a bar panel opened
@@ -5491,6 +5515,7 @@ What is checked of the apps' windows, and where:
 | `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
 | `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
+| `check_assistant.check_window_editor_beside_the_conversation` | the window's EDITOR key lays the one editor beside (under, when narrow) the conversation; `editor bench` goes to the window when it has the keyboard or no plate is out, and to the plate's bench otherwise; the last host opened holds the editor and the other says where it is; the window shutting puts it away |
 | `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had, at ui 1 and at ui 1.1; then at the size you gave it, through a tile, a float again where it is (the shell sends no resize) and a restart; the storage window keeps its size across sessions |
 | `check_assistant.check_window_left_open_in_a_session_before_comes_back_at_a_phone_size` | left open under another Hyprland, the window comes back at 440 x 956 and keeps nothing of the old size |
 | `check_assistant.check_window_size_holds_onto_the_first_build_with_a_session_file` | no session file but a window's kept file: the same session, and the size you gave holds |
