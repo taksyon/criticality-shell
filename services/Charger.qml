@@ -98,9 +98,13 @@ Singleton {
         interval: 5000
         onTriggered: root.read()
     }
+    // only a laptop has a charger port to read (BatteryPanel and the
+    // charger alarm show it for nothing else); with no USB supply seen yet
+    // it looks less often, for one plugged in while already on mains
+    readonly property bool polling: !UPower.onBattery && !!UPower.displayDevice?.isLaptopBattery
     Timer {
-        running: !UPower.onBattery
-        interval: 30000
+        running: root.polling
+        interval: root.known ? 30000 : 120000
         repeat: true
         onTriggered: root.read()
     }
