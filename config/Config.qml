@@ -377,6 +377,13 @@ Singleton {
                 // with the shell's `setup()`; with hyprland.conf, write the
                 // window rule for class `org.quickshell` yourself.
                 property bool tile: true
+                // While a heavy window (the editor) is being resized, its
+                // text keeps the width it had and re-wraps once, a moment
+                // after the size stops changing, instead of on every step
+                // the compositor sends. The keys, panels and frame still
+                // follow the drag; text grown past the edge is cut until you
+                // let go. `false`: the text follows every step.
+                property bool holdTextOnResize: false
                 // windows of other shapes than a rectangle (the shell's
                 // Hyprland plugin, crit_shape: a window rule or
                 // hl.plugin.shape.set gives a window its shape)

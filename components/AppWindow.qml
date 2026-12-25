@@ -43,6 +43,31 @@ FloatingWindow {
     // a size is kept for it (it only changes while the window is shut)
     readonly property bool resized: (keeper?.openW ?? 0) > 0 && (keeper?.openH ?? 0) > 0
 
+    // The size is changing (a drag on its edge sends a step at a time),
+    // until it has rested a moment: a heavy pane holds its text's width
+    // meanwhile, since laying it out again at every step is what makes
+    // the window lag behind the pointer.
+    // (a flag of its own: settle.running drops for a moment at each
+    // restart, which would let the text go at every step)
+    property bool resizing: false
+    // the size it came to rest at last (the size itself while it rests)
+    property size settledSize: Qt.size(width, height)
+    // what a heavy pane is to do: hold its text while resizing, when
+    // windows.holdTextOnResize says so
+    readonly property bool holdText: resizing && Config.windows.holdTextOnResize
+
+    Timer {
+        id: settle
+
+        // (a rest, not a motion, but a shell at animation speed 0 wants
+        // the text at once too)
+        interval: Tokens.anim.slow
+        onTriggered: {
+            frame.settledSize = Qt.size(frame.width, frame.height);
+            frame.resizing = false;
+        }
+    }
+
     title: entry?.title ?? ""
     color: Colours.base
     // (a size kept on a larger screen is held to the one it opens on)
@@ -63,6 +88,14 @@ FloatingWindow {
     function report(): void {
         Qt.callLater(tell);
     }
+    // (not as it first comes up: that is no resize)
+    function stir(): void {
+        if (backingWindowVisible) {
+            resizing = true;
+            settle.restart();
+        } else
+            settledSize = Qt.size(width, height);
+    }
     function tell(): void {
         if (backingWindowVisible && !fullscreen && !maximized)
             keeper?.sized(width, height);
@@ -72,8 +105,14 @@ FloatingWindow {
     // not shut by you)
     onClosed: if (entry && !ShellApps.leaving)
         entry.close()
-    onWidthChanged: report()
-    onHeightChanged: report()
+    onWidthChanged: {
+        report();
+        stir();
+    }
+    onHeightChanged: {
+        report();
+        stir();
+    }
     onBackingWindowVisibleChanged: report()
     Component.onCompleted: if (app && !entry)
         console.warn("AppWindow: no app", app)

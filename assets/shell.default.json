@@ -25,6 +25,7 @@
     "windows": {
         "unfocusOnLeave": true,
         "tile": true,
+        "holdTextOnResize": false,
         "shapes": {
             "enabled": true,
             "border": true,

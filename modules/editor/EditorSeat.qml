@@ -20,6 +20,9 @@ Item {
     // the room the editor leaves round its edges here (the bench's plate
     // has its own)
     property real margin: Tokens.t(14)
+    // the host is being resized and the editor's text keeps its width
+    // till it rests (the window's AppWindow.holdText; the bench never)
+    property bool holdText: false
     readonly property bool holds: Procedures.seat === seat
     readonly property string elsewhere: {
         const n = Procedures.seat?.objectName ?? "";

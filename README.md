@@ -181,8 +181,9 @@ flicker of bad signal before they lock on.
   the sound under the cursor or opens it in a trimmer.
   ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with your language servers, Vim's keys or
-  your own nvim, in a window or on a bench beside the assistant, and a
-  right-click menu on the text and a search across the folder's files.
+  your own nvim, in a window or on a bench beside the assistant, a
+  right-click menu on the text and a search across the folder's files; it
+  can hold its text while you resize it and re-wrap once you stop.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.

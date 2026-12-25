@@ -71,6 +71,21 @@ Item {
     readonly property real charWidth: (fm.font, fm.advanceWidth(" "))
     // (:set wrap and :set number, with the vim keys, hold for the session)
     readonly property bool wrap: pane.options.wrap ?? Config.editor.wrap
+    // The width the text is laid out at: the view's, but kept at its last
+    // while the seat's window is being resized (EditorSeat.holdText), so
+    // the text re-wraps once when the size rests and not at every step.
+    property real textWidth: 0
+    // times the text was laid out at a new width (the rig counts the
+    // reflows a series of resizes costs)
+    property int reflows: 0
+    readonly property bool holdText: Procedures.seat?.holdText ?? false
+    // (a step later: the view's width changes before the window says it
+    // is being resized; a width never taken yet is taken at once)
+    function takeWidth(): void {
+        if (!holdText || textWidth <= 0)
+            textWidth = flick.width;
+    }
+    onHoldTextChanged: takeWidth()
 
     // the file in, or a new file for one that isn't there (the first save
     // makes it; until then its recovery copy keeps what is typed). False
@@ -705,6 +720,7 @@ Item {
                 flickableDirection: buffer.wrap ? Flickable.VerticalFlick : Flickable.AutoFlickDirection
                 boundsBehavior: Flickable.StopAtBounds
                 pixelAligned: true
+                onWidthChanged: Qt.callLater(buffer.takeWidth)
                 // the card is for a place in the text: it goes as that moves
                 onContentYChanged: buffer.pane.scrolled(buffer)
                 onContentXChanged: buffer.pane.scrolled(buffer)
@@ -733,7 +749,7 @@ Item {
                 TextEdit {
                     id: edit
 
-                    width: buffer.wrap ? flick.width : Math.max(flick.width, implicitWidth)
+                    width: buffer.wrap ? buffer.textWidth : Math.max(buffer.textWidth, implicitWidth)
                     leftPadding: Tokens.t(6)
                     rightPadding: Tokens.t(6)
                     topPadding: Tokens.t(4)
@@ -742,6 +758,7 @@ Item {
                     // a link into the Nix store, say: shown, not typed in
                     readOnly: doc.readOnly
                     wrapMode: buffer.wrap ? TextEdit.Wrap : TextEdit.NoWrap
+                    onWidthChanged: buffer.reflows++
                     // (the gutter and `fm`, so charWidth, are in edit.font)
                     font.family: Procedures.face
                     font.pixelSize: buffer.codePx

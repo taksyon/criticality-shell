@@ -2918,6 +2918,18 @@ Closing the window puts the editor away without losing anything: its
 tabs, their unsaved edits and undo, and the vty's shell are all there when
 it comes back.
 
+### Resizing the window
+
+A long file lags behind the pointer when you drag the window's edge: its
+text is laid out again at every step Hyprland sends. With
+`windows.holdTextOnResize` on (Settings, Window resizing, "Hold text while
+resizing"; off by default while it is tried out) the text keeps the width
+it had while the size keeps changing, and re-wraps once, a moment after
+you stop (`Tokens.anim.slow`, about 0.4 s). The tree, the tabs, the strips
+and the frame still follow the drag. While you shrink the window, the
+text past the new edge is cut until you let go. Only the editor in its
+window holds its text; on the bench it follows every step.
+
 ### The bench
 
 The same editor also slides out from under the [assistant](#assistant)'s

@@ -146,6 +146,12 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Window resizing",
+                            fields: [
+                                ck("windows.holdTextOnResize", "Hold text while resizing", "While you drag the editor's edge, its text keeps its width and re-wraps once, a moment after you stop, instead of on every step. The keys and panels still follow the drag; text past the edge is cut until you let go.")
+                            ]
+                        },
+                        {
                             title: "Window shapes",
                             fields: [
                                 ck("windows.shapes.enabled", "Shaped windows", "Windows drawn in a shape (a cross, cut corners, an outline of rectangles) and given it by a crit_shape window rule or hl.plugin.shape.set get their border and pointer area along it. For windows made that way, like the darkroom: an ordinary app's picture is never cut. Off, every window is a rectangle again. Needs the shell's Hyprland plugin."),
