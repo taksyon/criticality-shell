@@ -700,9 +700,11 @@ def check_usage_is_read_by_its_pace(rig):
         told({"seven_day": {"utilization": 0.4, "left": 3.5 * day}, "five_hour": {"utilization": 0.2, "left": 1800}}, [five, ["7D 40%", "uranium"], None])
         # the whole week's, and beside it the fuller limit of its own, a
         # little ahead of its time; the five hours left out of this event
-        # keeps its last word
-        told({"seven_day": {"utilization": 0.3, "left": 3.5 * day}, "seven_day_overage_included": {"utilization": 0.55, "left": 3.5 * day}},
-             [five, ["7D 30%", "coolant"], ["LIMIT 55%", "hazard"]])
+        # keeps its last word. (The week's figure rises: one set back in
+        # the same second as the last event, its time to start over the
+        # same, is an allowance given again, paced from then.)
+        told({"seven_day": {"utilization": 0.45, "left": 3.5 * day}, "seven_day_overage_included": {"utilization": 0.55, "left": 3.5 * day}},
+             [five, ["7D 45%", "uranium"], ["LIMIT 55%", "hazard"]])
         # three quarters gone with more than half the week to go; the five
         # hours' time is up, and nothing is known of the next
         told({"five_hour": {"utilization": 0.2, "left": -300}, "seven_day": {"utilization": 0.51, "left": 4.3 * day},
