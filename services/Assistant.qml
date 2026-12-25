@@ -123,11 +123,23 @@ Singleton {
     // "max", "pro", ... as the CLI names the plan
     property string plan: ""
     // the plan's allowance in use, 0..1, as the CLI last told it; -1 not
-    // known. The week's is the fullest of the week's limits it names.
-    // (The CLI names a window only while the plan has it: there may be no
-    // five hours.)
+    // known. The week's is the whole week's, as the plan's page on the
+    // web shows it (the fullest of the week's limits where the CLI names
+    // no whole week). (The CLI names a window only while the plan has it:
+    // there may be no five hours.)
     property real used5h: -1
     property real used7d: -1
+    // A weekly limit of its own that some requests count toward as well
+    // (a model's), the fullest of them while it is fuller than the whole
+    // week's: it may run out first, and the web's figure does not say so.
+    // -1 none. Its time to start over and its `since` as the week's.
+    property real usedOwn: -1
+    property real resetsOwn: 0
+    property real sinceOwn: 0
+    // whose it is, as "FABLE": the model a request that counted toward it
+    // ran on ("" not known yet); by scope, as requests claim them
+    property string ownName: ""
+    property var scopeNames: ({})
     // when each starts over, epoch seconds (0: not known)
     property real resets5h: 0
     property real resets7d: 0
@@ -179,7 +191,7 @@ Singleton {
     // rate_limit_info). An event leaves out a limit that was not
     // touched by the request it is about: the last word on a window
     // stands until a newer one, or until its time to start over is past.
-    function counted(info: var): void {
+    function counted(info: var, model = ""): void {
         const w = info?.unifiedWindows;
         if (!w || typeof w !== "object")
             return;
@@ -190,34 +202,48 @@ Singleton {
             used5h = used;
             resets5h = resets;
         }
-        // the week's: the fullest of its limits. They are the windows
-        // named seven_day..., and the scopes that start over when one of
-        // those does: a limit kept for one kind of use is among the
+        // The week's limits: the windows named seven_day... (the whole
+        // week's is seven_day), and the scopes that start over when one
+        // of those does: a limit kept for one kind of use is among the
         // windows only in the events of that use, and among the scopes
-        // in the others.
-        let used = -1, resets = 0;
+        // in the others. The fullest that is not the whole week's is the
+        // week's own limit.
+        let own = null;
         const times = [];
         for (const k in w) {
             if (!k.startsWith("seven_day") || w[k]?.utilization === undefined)
                 continue;
             times.push(Number(w[k].resetsAt ?? 0));
-            if (Number(w[k].utilization) > used) {
-                used = Number(w[k].utilization);
-                resets = Number(w[k].resetsAt ?? 0);
-            }
+            if (k !== "seven_day" && (!own || Number(w[k].utilization) > own.used))
+                own = { used: Number(w[k].utilization), resets: Number(w[k].resetsAt ?? 0), name: "" };
         }
         const scopes = info.usageScopes ?? {};
-        for (const scope of [scopes.claimed].concat(Object.values(scopes.others ?? {}))) {
+        // (a scope this request counted toward is its model's)
+        const m = /^claude-([a-z]+)/.exec(String(model));
+        if (scopes.claimed?.usage_scope && m && scopeNames[scopes.claimed.usage_scope] !== m[1].toUpperCase())
+            scopeNames = Object.assign({}, scopeNames, { [scopes.claimed.usage_scope]: m[1].toUpperCase() });
+        const listed = Object.entries(scopes.others ?? {}).map(([id, sc]) => Object.assign({ usage_scope: id }, sc));
+        for (const scope of [scopes.claimed].concat(listed)) {
             const when = Number(scope?.resets_at ?? 0);
-            if (scope?.utilization !== undefined && when > 0 && times.includes(when) && Number(scope.utilization) > used) {
-                used = Number(scope.utilization);
-                resets = when;
-            }
+            if (scope?.utilization !== undefined && when > 0 && times.includes(when) && (!own || Number(scope.utilization) > own.used))
+                own = { used: Number(scope.utilization), resets: when, name: scopeNames[scope.usage_scope] ?? "" };
         }
-        if (used >= 0) {
-            since7d = began(used, resets, used7d, resets7d, since7d, now);
-            used7d = used;
-            resets7d = resets;
+        const week = w.seven_day?.utilization !== undefined ? { used: Number(w.seven_day.utilization), resets: Number(w.seven_day.resetsAt ?? 0) } : own;
+        if (week) {
+            since7d = began(week.used, week.resets, used7d, resets7d, since7d, now);
+            used7d = week.used;
+            resets7d = week.resets;
+            if (own && own !== week && own.used > week.used) {
+                sinceOwn = began(own.used, own.resets, usedOwn, resetsOwn, sinceOwn, now);
+                usedOwn = own.used;
+                resetsOwn = own.resets;
+                ownName = own.name;
+            } else {
+                usedOwn = -1;
+                resetsOwn = 0;
+                sinceOwn = 0;
+                ownName = "";
+            }
         }
         usedAt = Date.now();
     }
@@ -1291,6 +1317,9 @@ Singleton {
         // picked on the plate; "" leaves it to the config, then to the CLI
         property string pickModel: ""
         property string effort: ""
+        // the model the CLI said it runs on at the last turn, as
+        // "claude-fable-5-2" ("" not told)
+        property string runModel: ""
         readonly property string model: pickModel || String((tools ? Config.assistant.codeModel : Config.assistant.model) || "")
         // manual | auto | edits | plan (the code tab's)
         property string mode: "manual"
@@ -2552,6 +2581,8 @@ Singleton {
                     if (!busy && proc.running)
                         begin("THINKING", true);
                     session = String(m.session_id ?? session);
+                    if (m.model)
+                        runModel = String(m.model);
                     // (a job's own: the setting may have changed since)
                     sessionDir = String(job?.dir ?? directory);
                     if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0)
@@ -2610,7 +2641,7 @@ Singleton {
                     add("note", "ultracode: " + String(m.response.error ?? "refused"));
                 break;
             case "rate_limit_event":
-                root.counted(m.rate_limit_info);
+                root.counted(m.rate_limit_info, runModel);
                 break;
             case "result":
                 endLive();

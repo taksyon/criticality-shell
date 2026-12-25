@@ -1429,6 +1429,7 @@ Item {
             readonly property var hues: [Colours.coolant, Colours.uranium, Colours.hazard, Colours.accent]
             readonly property bool has5h: Assistant.used5h >= 0 && !(Assistant.resets5h > 0 && Assistant.resets5h * 1000 <= at)
             readonly property bool has7d: Assistant.used7d >= 0 && !(Assistant.resets7d > 0 && Assistant.resets7d * 1000 <= at)
+            readonly property bool hasOwn: Assistant.usedOwn >= 0 && !(Assistant.resetsOwn > 0 && Assistant.resetsOwn * 1000 <= at)
 
             function hue(used: real, level: int): color {
                 return level >= 0 ? hues[level] : used >= 0.9 ? Colours.accent : Colours.engraving;
@@ -1450,7 +1451,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             // (on show while there is a figure at all, so that the clock
             // below runs until the last of them is out of date)
-            visible: Assistant.used5h >= 0 || Assistant.used7d >= 0
+            visible: Assistant.used5h >= 0 || Assistant.used7d >= 0 || Assistant.usedOwn >= 0
             spacing: Tokens.s(5)
 
             Timer {
@@ -1508,6 +1509,37 @@ Item {
                 SetTip {
                     want: over7d.hovered
                     text: usage.tip(Assistant.used7d, Assistant.resets7d, 7 * 86400, Assistant.since7d, "the week's")
+                }
+            }
+            Txt {
+                visible: (usage5h.visible || usage7d.visible) && usageOwn.visible
+                text: "·"
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+            // a weekly limit of a model's own, fuller than the whole
+            // week's: named after the model once a request on it counted
+            // toward it
+            Txt {
+                id: usageOwn
+
+                // (the rig reads it here)
+                readonly property string tip: usage.tip(Assistant.usedOwn, Assistant.resetsOwn, 7 * 86400, Assistant.sinceOwn, Assistant.ownName ? `${Assistant.ownName}'s own weekly` : "a separate weekly") + " The whole week's is a separate figure (7D), the one the plan's page shows."
+
+                objectName: "usageOwn"
+                visible: usage.hasOwn
+                text: `${Assistant.ownName || "LIMIT"} ${Math.round(Assistant.usedOwn * 100)}%`
+                label: true
+                color: usage.hue(Assistant.usedOwn, Assistant.pace(Assistant.usedOwn, Assistant.resetsOwn, 7 * 86400, usage.at, Assistant.sinceOwn))
+                font.pixelSize: Tokens.font.tiny
+
+                HoverHandler {
+                    id: overOwn
+                }
+                SetTip {
+                    want: overOwn.hovered
+                    text: usageOwn.tip
                 }
             }
         }

@@ -2618,9 +2618,12 @@ installed) and whatever account that is signed in to, so there is no API
 key to set: sign in once with `claude auth login` in a terminal. What it
 uses comes out of that account's allowance, the same as Claude Code in a
 terminal does. The header shows how much of it is used, as the CLI last
-told it: `7D` the week's (the fullest of the week's limits, where the
-plan has more than one) and `5H` the five hours', when the plan has such
-a limit. Each is in the colour of whether it will last until it starts
+told it: `7D` the whole week's (the figure the plan's page on the web
+shows), `5H` the five hours', when the plan has such a limit, and, when
+a model has a weekly limit of its own that is fuller than the whole
+week's, that one too, which may run out first: `FABLE 80%`, named after
+the model once a request on it has counted toward it (`LIMIT` until
+then). Each is in the colour of whether it will last until it starts
 over, at the pace it has been used at since it last did: teal when there
 is no way it runs out, green when it should last, amber when it more
 likely than not runs out first, red when it very likely does, or is out.

@@ -83,6 +83,8 @@ import time
 HERE = os.path.dirname(os.path.realpath(__file__))
 # the session system/init names: "s-1", or the prompt's "sess NAME"
 SESSION = "s-1"
+# the model it says it runs on (--model, as the real CLI resolves it)
+MODEL = "claude-opus-5-5"
 
 
 def out(message):
@@ -291,7 +293,12 @@ def main():
         out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"), "response": {"applied": {"ultracodeAvailable": True}}}})
         return 0
     text = words_of(message)
-    global SESSION
+    global SESSION, MODEL
+    # (the model the shell asked for, as the real CLI names it once it is
+    # resolved)
+    if "--model" in args and args[args.index("--model") + 1:]:
+        asked = args[args.index("--model") + 1]
+        MODEL = asked if asked.startswith("claude-") else "claude-%s-5-5" % asked
     words = text.split()
     if "sess" in words[:-1]:
         SESSION = "s-" + words[words.index("sess") + 1]
@@ -299,7 +306,7 @@ def main():
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     with open(os.path.join(HERE, "claude.log"), "a") as log:
         log.write(json.dumps({"args": args, "text": text}) + "\n")
-    out({"type": "system", "subtype": "init", "session_id": SESSION, "slash_commands": ["compact", "review"]})
+    out({"type": "system", "subtype": "init", "session_id": SESSION, "slash_commands": ["compact", "review"], "model": MODEL})
     time.sleep(0.2)
     if text.startswith("slow"):
         time.sleep(4)
