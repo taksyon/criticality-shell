@@ -11,7 +11,10 @@ import Criticality
 // (modules/diff). Either two paths, or one file against a git revision of
 // it (HEAD unless another is named). The comparing is git's and the
 // DiffModel's, off the GUI thread; it runs only while the window is open,
-// and neither file is ever written.
+// and neither file is ever written. A file read against git is first put
+// to services/GitTrust: a repository that names programs of its own
+// (filters, hooks, an fsmonitor, submodules) is held, nothing of git's runs
+// in it, and the pane says to trust it in CONFIGURATION CONTROL.
 //   crit-shell ipc call diff toggle | open <a> <b> | revision <file> <rev> | close
 Singleton {
     id: root
@@ -24,9 +27,17 @@ Singleton {
     // one column instead of two
     property bool unified: false
 
+    // A against git needs its repository trusted; `cleared` is the A that
+    // GitTrust passed, `held` the top folder of one it held ("" none)
+    readonly property bool needsTrust: right === "" && left !== ""
+    property string cleared: ""
+    property string held: ""
+    property int asking: 0
+
     readonly property DiffModel model: DiffModel {
         active: root.open
-        left: root.left
+        // (an A not yet passed is no A: the model runs nothing for it)
+        left: root.needsTrust && root.cleared !== root.left ? "" : root.left
         right: root.right
         revision: root.right === "" ? root.revision : ""
         unified: root.unified
@@ -41,6 +52,57 @@ Singleton {
             p = Quickshell.env("HOME") + p.slice(1);
         return p;
     }
+    // ask GitTrust for A's repository, then compare (F5 comes here too, so
+    // a filter put in since is caught)
+    function reload(): void {
+        if (!needsTrust || !open) {
+            held = "";
+            model.reload();
+            return;
+        }
+        const a = left;
+        const cut = a.replace(/\/+$/, "").lastIndexOf("/");
+        const up = cut < 0 ? "." : cut === 0 ? "/" : a.slice(0, cut);
+        asking++;
+        // (A itself first, for a folder, which the model reads in; a file
+        // is not a folder git can start in, so then the folder it is in)
+        GitTrust.ask(a, r => {
+            if (!r.error)
+                root.judged(a, r);
+            else
+                GitTrust.ask(up, r2 => root.judged(a, r2));
+        });
+    }
+    function judged(a: string, r: var): void {
+        asking--;
+        if (root.left !== a || !root.needsTrust)
+            return;
+        // (not in a repository: the model runs only rev-parse, which runs
+        // nothing of a repository's, and says so itself)
+        if (r.error || r.trusted) {
+            root.held = "";
+            if (root.cleared === a)
+                root.model.reload();
+            else
+                root.cleared = a;
+        } else {
+            root.cleared = "";
+            root.held = r.top;
+        }
+    }
+    onLeftChanged: reload()
+    onRightChanged: reload()
+    onOpenChanged: if (open)
+        reload()
+    Connections {
+        target: GitTrust
+
+        function onTrustsChanged(): void {
+            if (root.held !== "")
+                root.reload();
+        }
+    }
+
     // a and b compared (b "" for a against the revision); "" and "" leave
     // what was there
     function show(a: string, b: string, rev: string): void {
@@ -49,7 +111,7 @@ Singleton {
             left = plain(a);
             right = plain(b);
             revision = (rev ?? "").trim();
-            model.reload();
+            reload();
         }
     }
 

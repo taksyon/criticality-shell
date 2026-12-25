@@ -628,8 +628,13 @@ Read readSame(const QString &path, DiffModel::Result &out)
 
 void work(const QString &left, const QString &right, const QString &revision, const Cancel &cancel, DiffModel::Result &out)
 {
-    const QStringList common{QStringLiteral("-c"), QStringLiteral("core.quotePath=false")};
+    // (no fsmonitor, pager or submodule walk of a repository's: ChannelCheck
+    // has GitTrust pass the repository first, these are the second line)
+    const QStringList common{QStringLiteral("--no-optional-locks"), QStringLiteral("-c"), QStringLiteral("core.quotePath=false"),
+                             QStringLiteral("-c"), QStringLiteral("core.fsmonitor=false"), QStringLiteral("-c"), QStringLiteral("core.pager=cat"),
+                             QStringLiteral("-c"), QStringLiteral("submodule.recurse=false"), QStringLiteral("-c"), QStringLiteral("diff.ignoreSubmodules=all")};
     const QStringList opts{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"), QStringLiteral("--no-textconv"),
+                           QStringLiteral("--ignore-submodules=all"),
                            // no a/ and b/: an absolute path keeps its first slash
                            QStringLiteral("--no-prefix"), QStringLiteral("-U99999999")};
     const QFileInfo li(left);
@@ -647,7 +652,11 @@ void work(const QString &left, const QString &right, const QString &revision, co
         }
         out.leftTitle = left;
         out.rightTitle = right;
-        r = git(common + opts + QStringList{QStringLiteral("--no-index"), QStringLiteral("--"), left, right}, cancel);
+        // (from /, with whole paths: run in the shell's folder or by the
+        // files, git would read that repository's config and attributes)
+        r = git(common + QStringList{QStringLiteral("-C"), QStringLiteral("/")} + opts
+                    + QStringList{QStringLiteral("--no-index"), QStringLiteral("--"), li.absoluteFilePath(), QFileInfo(right).absoluteFilePath()},
+                cancel);
         // --no-index: 1 means they differ
         if (r.code == 1)
             r.code = 0;

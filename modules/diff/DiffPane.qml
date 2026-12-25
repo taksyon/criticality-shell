@@ -89,7 +89,7 @@ Item {
             const alt = e.modifiers & Qt.AltModifier;
             const shift = e.modifiers & Qt.ShiftModifier;
             if (e.key === Qt.Key_F5) {
-                pane.model.reload();
+                ChannelCheck.reload();
             } else if (e.key === Qt.Key_F7) {
                 pane.go(shift ? -1 : 1);
             } else if (e.key === Qt.Key_N) {
@@ -157,6 +157,8 @@ Item {
                     color: pane.model.status === "error" ? Colours.accent : pane.model.status === "same" ? Colours.uranium : Colours.ion
                     text: {
                         const m = pane.model;
+                        if (ChannelCheck.held !== "")
+                            return "REPOSITORY HELD: " + ChannelCheck.held;
                         if (m.status === "error")
                             return m.error;
                         if (m.status === "working")
@@ -212,7 +214,7 @@ Item {
                     lamp: Colours.hazard
                     onClicked: {
                         Sounds.play("tab");
-                        pane.model.reload();
+                        ChannelCheck.reload();
                     }
                 }
             }
@@ -395,8 +397,8 @@ Item {
 
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: pane.model.status === "error" ? "CHANNEL FAULT" : "NO SIGNAL"
-                color: pane.model.status === "error" ? Colours.accent : Colours.label
+                text: ChannelCheck.held !== "" ? "REPOSITORY HELD" : pane.model.status === "error" ? "CHANNEL FAULT" : "NO SIGNAL"
+                color: ChannelCheck.held !== "" ? Colours.hazard : pane.model.status === "error" ? Colours.accent : Colours.label
                 font.pixelSize: Tokens.font.large
                 font.letterSpacing: Tokens.font.trackingWide
             }
@@ -407,7 +409,18 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 color: Colours.label
                 font.pixelSize: Tokens.font.small
-                text: pane.model.status === "error" ? pane.model.error : "Put a file on channel A, and a second on channel B or nothing to read it against git. Two files picked in FUEL HANDLING go here with Compare."
+                // (held: the repository names programs of its own, which git
+                // would run to compare; services/GitTrust)
+                text: ChannelCheck.held !== "" ? ChannelCheck.held + " runs programs of its own, which git would start to compare. Nothing has run. Trust it in CONFIGURATION CONTROL to compare it." : pane.model.status === "error" ? pane.model.error : "Put a file on channel A, and a second on channel B or nothing to read it against git. Two files picked in FUEL HANDLING go here with Compare."
+            }
+            Key {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: ChannelCheck.held !== ""
+                width: Tokens.t(330)
+                height: Tokens.t(40)
+                icon: "verified_user"
+                text: "OPEN IN CONFIGURATION CONTROL"
+                onClicked: GitConsole.show(ChannelCheck.held)
             }
         }
     }
