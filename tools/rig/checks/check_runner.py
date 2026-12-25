@@ -37,9 +37,11 @@ def wait(predicate, timeout, what):
         time.sleep(0.3)
 
 
-def start(tmp, args):
+def start(tmp, args, extra=None):
     """A runner in a session of its own, its output in tmp/out."""
-    env = dict(os.environ, TMPDIR=tmp, RIG_PKG=package())
+    # (slots of its own: the run this check is in holds the machine's)
+    env = dict(os.environ, TMPDIR=tmp, RIG_PKG=package(), RIG_SLOTS_DIR=os.path.join(tmp, "slots"))
+    env.update(extra or {})
     out = open(os.path.join(tmp, "out"), "wb")
     try:
         return subprocess.Popen([sys.executable, RUN] + args, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -124,6 +126,32 @@ def check_ctrl_c_twice_with_jobs():
         assert "(interrupted)" in output(tmp), output(tmp)
         assert left(tmp) == [], "left running: %s" % left(tmp)
         assert rig_dirs(tmp) == [], rig_dirs(tmp)
+    scene(body)
+
+
+def check_a_run_waits_for_a_rig_slot():
+    """With every rig slot held, a runner waits, says so, and brings its
+    rig up only once one is let go."""
+    import fcntl
+
+    def body(tmp, procs):
+        slots = os.path.join(tmp, "slots")
+        os.makedirs(slots)
+        held = open(os.path.join(slots, "0.lock"), "w")
+        fcntl.flock(held, fcntl.LOCK_EX)
+        try:
+            p = start(tmp, ["layout.big_left"], {"RIG_SLOTS": "1"})
+            procs.append(p)
+            wait(lambda: "waiting for a rig slot" in output(tmp) or p.poll() is not None, 60, "the runner to wait")
+            time.sleep(3)
+            assert p.poll() is None and "rig up in" not in output(tmp) and rig_dirs(tmp) == [], output(tmp)
+        finally:
+            held.close()
+        wait(lambda: "rig up in" in output(tmp) or p.poll() is not None, 150, "the rig to be up")
+        assert p.poll() is None, output(tmp)
+        os.kill(p.pid, signal.SIGTERM)
+        assert p.wait(120) == 130, (p.returncode, output(tmp))
+        assert left(tmp) == [], "left running: %s" % left(tmp)
     scene(body)
 
 

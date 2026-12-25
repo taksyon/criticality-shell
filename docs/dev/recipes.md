@@ -10,7 +10,7 @@ right: fix the line in the same change.
 
 - New file: line 1 is a comment with its repo-relative path (`// modules/x/Y.qml`, `# tools/x.py`, `-- hypr/x.lua`); static check `check_settings.check_first_line_path_comments`. QML under `services/`, `components/`, `modules/` needs a comment right over its root object: its first sentence is the file's line in `docs/map.md`.
 - Three generated outputs, never hand-edited. `tools/check-settings.py --write` makes `assets/shell.default.json` and the key tables in `docs/config.md`. `tools/check-ipc.py --write` makes the COMMANDS list in `docs/crit-shell.txt`. `tools/check-map.py --write` makes `docs/map.md`, stale after any file is added, removed or re-described, or an IPC target added. Without `--write` each only checks.
-- Checks: `tools/rig/run static` (no rig: those three scripts, qmllint, sound names); `tools/rig/run --changed` while working (always adds every static check, and `check_load` whenever a file of the shell itself changed; a docs-only or check-only diff starts no rig for it); `tools/rig/run -j 2` before a merge. Feature commits carry `docs/manual.md` and the README's feature list in the same change.
+- Checks: `tools/rig/run static` (no rig: those three scripts, qmllint, sound names); `tools/rig/run --changed` while working (always adds every static check, and `check_load` whenever a file of the shell itself changed; a docs-only or check-only diff starts no rig for it); `tools/rig/run` (the whole suite, rigs side by side) before a merge; `--smoke` for a quick look. Feature commits carry `docs/manual.md` and the README's feature list in the same change.
 
 ## 1. Config key
 

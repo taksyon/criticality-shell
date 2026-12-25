@@ -174,6 +174,12 @@ RULES = [
 # (check_load.py), and it keeps every file it writes in the scratch dir
 ALWAYS = ["check_load.*", "check_settings.check_state_lands_in_the_scratch_dir"]
 
+# tools/rig/run --smoke: a quick look at the whole shell, about 2 min: it
+# starts and reads its settings, one window, one panel, one layer, and a
+# shell that comes back after it is killed
+SMOKE = ["check_static.*", "check_load.*", "check_windows.check_window_opens_at_its_size", "check_windows.check_bar_battery",
+         "check_windows.check_layer_cheatsheet", "check_rig.check_restart"]
+
 # what a check does that meets all that the checks before it on its rig
 # did: the whole log read, or the shell started again
 WHOLE_RIG = re.compile(r"\blog_errors\(\s*\)|\b(restart_shell|start_shell|stop_shell)\(")

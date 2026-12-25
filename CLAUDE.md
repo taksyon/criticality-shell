@@ -116,8 +116,11 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
      plates, schemes); `--changed --list` says what and how long. A
      shared file (`components/`, `config/`, `modules/drawers/`,
      `modules/bar/`, `ShellState`) means the whole suite.
-   - `tools/rig/run <file or check> -j 2`: by name.
-   - `tools/rig/run -j 2`: everything, about 20 minutes. Before a merge.
+   - `tools/rig/run --smoke`: about 20 s, a quick look at the whole shell.
+   - `tools/rig/run <file or check>`: by name.
+   - `tools/rig/run`: everything, about 14 minutes on the charger (4
+     rigs side by side; 2 on battery, about 25). Before a merge. Rigs
+     are limited machine-wide (rig slots): a run waits for one.
    - `tools/rig/run --cpu`: not in any of the above. What the shell's
      main thread costs in each state, against budgets; about ten
      minutes, with no other rig running. After a change to what ticks,

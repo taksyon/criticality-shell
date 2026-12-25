@@ -8,7 +8,11 @@
                                      "check_" left out or not)
     tools/rig/run --list             name them and do nothing
     tools/rig/run --keep ...         leave a failed check's scratch dir
-    tools/rig/run -j 3 ...           three rigs side by side
+    tools/rig/run -j 3 ...           three rigs side by side (without -j:
+                                     4 on the charger, 2 on battery,
+                                     never more than half the processors)
+    tools/rig/run --smoke            a quick look at the whole shell
+                                     (changed.SMOKE): about 2 min
     tools/rig/run --changed [BASE]   only the checks the files changed
                                      against BASE can break (default: the
                                      merge-base with origin/main, and the
@@ -469,12 +473,114 @@ def run_workers(groups, args, results, counts):
     return failed[0]
 
 
+def on_charger():
+    """True on mains: a charger online, or no battery at all."""
+    base = "/sys/class/power_supply"
+    battery = False
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return True
+    for name in names:
+        try:
+            with open(os.path.join(base, name, "type")) as f:
+                kind = f.read().strip()
+        except OSError:
+            continue
+        if kind == "Battery":
+            battery = True
+            continue
+        try:
+            with open(os.path.join(base, name, "online")) as f:
+                if kind in ("Mains", "USB") and f.read().strip() == "1":
+                    return True
+        except OSError:
+            pass
+    return not battery
+
+
+def default_jobs():
+    """How many rigs side by side when -j isn't given: 4 on the charger,
+    2 on battery (some chargers drop out under a heavy run), never more
+    than half the processors."""
+    return max(1, min(4 if on_charger() else 2, (os.cpu_count() or 2) // 2))
+
+
+def slot_count():
+    """How many rigs may be up at once on this machine, over every run
+    and tree: $RIG_SLOTS, else default_jobs()."""
+    try:
+        return max(1, int(os.environ["RIG_SLOTS"]))
+    except (KeyError, ValueError):
+        return default_jobs()
+
+
+def take_slots(every=False):
+    """Wait for a rig slot (every slot for --cpu, which needs the machine
+    to itself) and hold it until this process ends: lock files under the
+    cache dir ($RIG_SLOTS_DIR), so runs in other trees count too. Returns
+    the held files."""
+    d = os.environ.get("RIG_SLOTS_DIR") or os.path.join(rigmod.cache_dir(), "slots")
+    os.makedirs(d, exist_ok=True)
+    count = slot_count()
+    held = []
+    mine = set()
+    if every:
+        # one collector at a time: two each holding some slots and
+        # waiting for the rest would wait for ever (a runner that takes
+        # one slot never waits holding another)
+        gate = open(os.path.join(d, "every.lock"), "w")
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        held.append(gate)
+    said = False
+    while True:
+        for k in range(count):
+            if k in mine:
+                continue
+            f = open(os.path.join(d, "%d.lock" % k), "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                continue
+            held.append(f)
+            mine.add(k)
+            if not every:
+                return held
+        if every and len(mine) == count:
+            return held
+        if not said:
+            print("rig: waiting for %s (%d on this machine, RIG_SLOTS)" % ("every rig slot" if every else "a rig slot", count),
+                  file=sys.stderr, flush=True)
+            said = True
+        time.sleep(1)
+
+
+def prune_times(names):
+    """Drop the times of checks this tree doesn't have (after a whole run)."""
+    try:
+        with open(os.path.join(rigmod.cache_dir(), "times.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            times = load_times()
+            kept = {k: v for k, v in times.items() if k in names}
+            if len(kept) == len(times):
+                return
+            tmp = times_path() + ".%d" % os.getpid()
+            with open(tmp, "w") as f:
+                json.dump(kept, f, indent=0, sort_keys=True)
+            os.replace(tmp, times_path())
+    except OSError:
+        pass
+
+
 def main():
     ap = argparse.ArgumentParser(prog="tools/rig/run", description="Run the rig's checks.", epilog="See tools/rig/README.md.")
     ap.add_argument("names", nargs="*", help="checks to run: a file (load), a function, module.function; globs work")
     ap.add_argument("--list", action="store_true", help="name the checks and do nothing")
     ap.add_argument("--keep", action="store_true", help="leave a failed check's scratch dir and print where it is")
-    ap.add_argument("-j", "--jobs", type=int, default=1, help="how many rigs to run side by side (default 1)")
+    ap.add_argument("-j", "--jobs", type=int, default=None,
+                    help="how many rigs to run side by side (default: 4 on the charger, 2 on battery, at most half the processors)")
+    ap.add_argument("--smoke", action="store_true", help="a quick look at the whole shell: changed.SMOKE, about 2 min")
     ap.add_argument("--results", help="where failures leave their screenshot and log (default: a new dir under $TMPDIR)")
     ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
                     help="only the checks that the files changed against BASE can break (default: the merge-base with "
@@ -483,6 +589,9 @@ def main():
                     help="the CPU checks (check_cpu.py), which run alone: one rig at a time, never with -j or --changed")
     ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
+    chosen = args.jobs is None
+    if chosen:
+        args.jobs = 1 if args.cpu or args.worker else default_jobs()
 
     # before anything is looked for or started
     if args.cpu and (args.jobs > 1 or args.changed is not None or args.worker):
@@ -501,6 +610,8 @@ def main():
     if args.worker:
         # the parent names its checks in full
         checks = [c for c in checks if c.name in args.names]
+    if args.smoke:
+        checks = [c for c in checks if any(fnmatch.fnmatchcase(c.name, p) for p in changedmod.SMOKE)]
     choice = None
     if args.changed is not None:
         try:
@@ -552,9 +663,17 @@ def main():
     # check_record_region failed so). A handler set here is the default
     # again in every program it starts.
     signal.signal(signal.SIGINT, signal.default_int_handler)
+    parent = args.jobs > 1 and len(groups) > 1 and not args.worker
     if not args.worker:
         # rigs whose runner was killed before it could stop them
         rigmod.reap(lambda text: print(text, file=sys.stderr))
+        if parent and chosen:
+            print("-j %d (%s, %d processors)" % (args.jobs, "on the charger" if on_charger() else "on battery", os.cpu_count() or 0),
+                  flush=True)
+    # a runner that brings rigs up itself holds a slot while it runs (a -j
+    # parent's children each take their own); --cpu holds every slot
+    slots = take_slots(every=args.cpu) if with_rig and not parent else []
+    if not args.worker:
         # a check file's word before anything is started: a line from its
         # before_run(the names of its checks in this run) refuses the run
         # (check_cpu.py: another rig is up)
@@ -577,7 +696,7 @@ def main():
             # the package is built once, before any rig or child starts,
             # and a failed build is said plainly
             rigmod.package()
-        if args.jobs > 1 and len(groups) > 1 and not args.worker:
+        if parent:
             broken = run_workers(groups, args, results, counts)
         else:
             for key, members in groups.items():
@@ -591,6 +710,8 @@ def main():
         print("rig: %s" % e, file=sys.stderr)
         return 2
     save_times(runner.times)
+    if not args.worker and not args.names and args.changed is None and not args.smoke and not args.cpu and not interrupted:
+        prune_times({c.name for c in discover(alone=False) + discover(alone=True)})
     if args.worker:
         return 1 if counts["FAIL"] or interrupted else 0
     # a check file's last word on the run (check_cpu.py: its table), said
