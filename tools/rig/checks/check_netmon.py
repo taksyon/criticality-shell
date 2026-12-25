@@ -161,15 +161,22 @@ def check_the_reader_sees_its_own_sockets(rig):
         assert sorted(d["name"] for d in r["dev"]) == names, (r["dev"], names)
 
         # 100 KB one way: the sender's bytes_acked and the receiver's
-        # bytes_received both grow by it, and so does the loopback
+        # bytes_received both grow by it, and so does the loopback. The far
+        # end has read it all once _send returns, but the last ACK may be
+        # delayed, so the sender's count is waited for
         _send(helper, 100000)
-        r2, mine2 = socks()
-        out2 = find(mine2, proto="tcp", state="ESTAB", lport=h["cport"])
-        inn2 = find(mine2, proto="tcp", state="ESTAB", lport=h["port"], rport=h["cport"])
-        assert out2["bytes"] >= out["bytes"] + 100000, (out, out2)
-        assert inn2["bytes"] >= inn["bytes"] + 100000, (inn, inn2)
-        lo2 = [d for d in r2["dev"] if d["name"] == "lo"][0]
-        assert lo2["rx"] >= lo[0]["rx"] + 100000, (lo, lo2)
+
+        def grown():
+            r2, mine2 = socks()
+            out2 = find(mine2, proto="tcp", state="ESTAB", lport=h["cport"])
+            inn2 = find(mine2, proto="tcp", state="ESTAB", lport=h["port"], rport=h["cport"])
+            assert out2["bytes"] >= out["bytes"] + 100000, (out, out2)
+            assert inn2["bytes"] >= inn["bytes"] + 100000, (inn, inn2)
+            lo2 = [d for d in r2["dev"] if d["name"] == "lo"][0]
+            assert lo2["rx"] >= lo[0]["rx"] + 100000, (lo, lo2)
+            return True
+
+        rig.wait_for(grown, 5, what="the byte counts to grow by 100 KB")
 
         # the window: the same sockets read through NetMon, with a rate
         rig.ipc("netmon", "open")

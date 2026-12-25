@@ -30,7 +30,6 @@ pkgbase = criticality-shell
 	depends = grep
 	depends = procps-ng
 	depends = util-linux
-	depends = iproute2
 	depends = curl
 	depends = glib2
 	depends = bc

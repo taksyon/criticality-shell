@@ -26,7 +26,7 @@ depends=(
   'ttf-hack-nerd' 'ttf-dejavu' 'ttf-material-symbols-variable'
   # what the shell runs in the ordinary course of things
   'python' 'bash' 'coreutils' 'findutils' 'gawk' 'grep' 'procps-ng' 'util-linux'
-  'iproute2' 'curl' 'glib2' 'bc' 'libnotify' 'wl-clipboard' 'brightnessctl'
+  'curl' 'glib2' 'bc' 'libnotify' 'wl-clipboard' 'brightnessctl'
 )
 makedepends=('git' 'cmake' 'ninja' 'wayland-protocols')
 optdepends=(

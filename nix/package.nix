@@ -44,7 +44,6 @@
   python3,
   xdg-user-dirs,
   util-linux,
-  iproute2,
   getent,
   whisper-cpp,
   pciutils,
@@ -168,8 +167,7 @@ stdenv.mkDerivation (finalAttrs: {
           # external screens' brightness (DDC/CI); the tablet-mode switch
           ddcutil
           libinput
-          # the effluent monitor's sockets (ss) and host names (getent)
-          iproute2
+          # the effluent monitor's host names (getent)
           getent
           # the assistant's dictation (whisper-cli; the model is the
           # user's to fetch: assistant.dictation names it)

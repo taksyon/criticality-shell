@@ -49,9 +49,11 @@ struct Owner {
 // ss's names for the kernel's states (include/net/tcp_states.h)
 QString stateName(int s)
 {
-    // (12 is TCP_NEW_SYN_RECV, a request socket, which ss also calls SYN-RECV)
-    static const char *const names[] = {"UNKNOWN", "ESTAB",      "SYN-SENT", "SYN-RECV", "FIN-WAIT-1", "FIN-WAIT-2", "TIME-WAIT",
-                                        "UNCONN",  "CLOSE-WAIT", "LAST-ACK", "LISTEN",   "CLOSING",    "SYN-RECV"};
+    // (12 is TCP_NEW_SYN_RECV, a request socket, which ss also calls SYN-RECV;
+    // 13 is TCP_BOUND_INACTIVE, bound but not listening, which ss calls UNCONN)
+    static const char *const names[] = {"UNKNOWN",    "ESTAB",      "SYN-SENT", "SYN-RECV", "FIN-WAIT-1",
+                                        "FIN-WAIT-2", "TIME-WAIT",  "UNCONN",   "CLOSE-WAIT", "LAST-ACK",
+                                        "LISTEN",     "CLOSING",    "SYN-RECV", "UNCONN"};
     return QString::fromLatin1(s >= 0 && s < int(std::size(names)) ? names[s] : "UNKNOWN");
 }
 
